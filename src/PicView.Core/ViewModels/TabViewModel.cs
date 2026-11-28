@@ -175,9 +175,14 @@ public class TabViewModel : IDisposable
         Func<string, string, int> compareNames = Services?.Platform is { } platform
             ? platform.CompareStrings
             : string.CompareOrdinal;
-        // The Date field sorts by the dates read from the file manager, where there are any
-        return new FileOrdering(order, compareNames, Services?.Dates is { CanRead: true } dates ? dates.Known : null);
+        // The Date field sorts by the dates read under the rule in effect, where there are any (ADR-0052)
+        var rule = DateRule.For(Services?.Orders);
+        return new FileOrdering(order, compareNames, DatesFor(rule) is { CanRead: true } dates ? dates.Known : null,
+            rule.Fallback);
     }
+
+    // The dates of the file manager while following it, else the EXIF dates taken: never the one for the other
+    private FileDates? DatesFor(DateRule rule) => rule.FollowsFileManager ? Services?.Dates : Services?.TakenDates;
 
     /// Unique identifier for this tab.
     public uint Id { get; } = TabIDGenerator.GetNextId();
@@ -1008,12 +1013,12 @@ public class TabViewModel : IDisposable
             return;
         }
 
-        // Its neighbours in the new order, as a relist preloads them
+        // Its neighbors in the new order, as a relist preloads them
         var files = iterator.Files;
         var index = iterator.CurrentIndex;
-        if (Services is { } services && index >= 0 && index < files.Count)
+        if (Services != null && index >= 0 && index < files.Count)
         {
-            services.Cache.Preload(Id, files[index], false, GetTabCancellation().Token);
+            Services.Cache.Preload(Id, files[index], false, GetTabCancellation().Token);
         }
     }
 
@@ -1074,14 +1079,15 @@ public class TabViewModel : IDisposable
     internal Task ReadingDates => Volatile.Read(ref _readingDates);
 
     /// <summary>
-    /// Reads the dates the file manager shows for the files this tab browses, when they are in a Date order, in the
-    /// background, and sorts them again when the dates read put them in another order than the file system's dates
-    /// did (ADR-0051). Dates read before, by this tab or another, are not read again, so then the files are only
-    /// checked. An archive's pages are not read: their dates are their entries'.
+    /// Reads the dates of the files this tab browses, when they are in a Date order, in the background: the dates the
+    /// file manager shows while following it (ADR-0051), else the EXIF dates taken (ADR-0052). Sorts them again when
+    /// the dates read put them in another order than the file system's dates did. Dates read before, by this tab or
+    /// another, are not read again, so then the files are only checked. An archive's pages are not read: their dates
+    /// are their entries'.
     /// </summary>
     private void ReadDates()
     {
-        if (IsDisposed || Services?.Dates is not { CanRead: true } dates ||
+        if (IsDisposed || DatesFor(DateRule.For(Services?.Orders)) is not { CanRead: true } dates ||
             ImageIterator is not { Files.Count: > 0 } iterator || iterator.Ordering.Order.By is not SortFilesBy.Date ||
             iterator.Files[0].DirectoryName is not { } folder || Archives.IsExtractionFolder(folder))
         {
@@ -1093,7 +1099,7 @@ public class TabViewModel : IDisposable
         {
             try
             {
-                await dates.ReadAsync(files).ConfigureAwait(false);
+                await dates.ReadAsync(files, NavigationCts.Token).ConfigureAwait(false);
                 if (IsDisposed || ImageIterator is not { } current)
                 {
                     return;
@@ -1110,7 +1116,7 @@ public class TabViewModel : IDisposable
             {
                 DebugHelper.LogDebug(nameof(TabViewModel), nameof(ReadDates), e);
             }
-        }));
+        }, NavigationCts.Token));
     }
 
     /// <summary>
@@ -1125,7 +1131,8 @@ public class TabViewModel : IDisposable
     /// <summary>
     /// Follows the settings the tab reads, once: the looping of the window the tab is in derives Next and Prev again,
     /// showing a pair (the window's Side-by-Side or this tab's comparing) derives them and has the shown file iterated
-    /// to again, and including subdirectories lists the folder again. The File Order is not followed here: the tab's
+    /// to again, including subdirectories lists the folder again, and following the file manager or not sorts files in
+    /// a Date order again by the other rule's dates (ADR-0052). The File Order is not followed here: the tab's
     /// Listed Directory has it, and <see cref="DirectoryOrders"/> sorts the tab's files again when it changes.
     /// The window's settings switch to the next window's when the tab moves there, which catches up in the same way.
     /// </summary>
@@ -1159,6 +1166,16 @@ public class TabViewModel : IDisposable
                 if (ImageIterator is { Files.Count: > 0 } && FileInfo.CurrentValue is { } file)
                 {
                     await Task.Run(() => Load.LoadAsync(file.FullName, new LoadOptions(Relist: true)).AsTask(), x).ConfigureAwait(false);
+                }
+            }),
+            // The Date field takes its dates by another rule now (ADR-0052), so files in a Date order are sorted by
+            // the dates known under it, and the rest are read
+            settings.IsFollowingSystemSorting.Skip(1).SubscribeAwait(async (_, _) =>
+            {
+                if (ImageIterator is { Files.Count: > 0, Ordering.Order.By: SortFilesBy.Date })
+                {
+                    await ResortAsync(redate: true).ConfigureAwait(false);
+                    ReadDates();
                 }
             }));
     }

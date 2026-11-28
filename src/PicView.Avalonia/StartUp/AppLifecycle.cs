@@ -13,11 +13,13 @@ using PicView.Avalonia.Navigation;
 using PicView.Avalonia.Navigation.Services;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.SettingsManagement;
-using PicView.Core.Config;
+using PicView.Avalonia.UI;
 using PicView.Core.DebugTools;
 using PicView.Core.FileAssociations;
 using PicView.Core.FileHandling;
 using PicView.Core.FileHistory;
+using PicView.Core.FileSorting;
+using PicView.Core.Localization;
 using PicView.Core.Navigation;
 using PicView.Core.ProcessHandling;
 using PicView.Core.Thumbnailing;
@@ -498,7 +500,7 @@ public sealed class AppLifecycle
     // The user is asked to let PicView ask the file manager here, where the platform wants that, so the question
     // follows their own click. Refused, the setting stays on and no folder is followed, and they are told where to
     // allow it
-    private async Task FollowFileManagerAsync(PicView.Core.FileSorting.DirectoryOrders orders, CancellationToken ct)
+    private async Task FollowFileManagerAsync(DirectoryOrders orders, CancellationToken ct)
     {
         if (orders.RequestAccess())
         {
@@ -507,9 +509,9 @@ public sealed class AppLifecycle
         }
 
         if (_core.MainWindows.ActiveWindow.CurrentValue is { ToolTip: not null } active &&
-            PicView.Core.Localization.TranslationManager.Translation.FollowSystemSortingNotAllowed is { Length: > 0 } message)
+            TranslationManager.Translation.FollowSystemSortingNotAllowed is { Length: > 0 } message)
         {
-            PicView.Avalonia.UI.TooltipHelper.ShowTooltipMessage(active, message, center: true, TimeSpan.FromSeconds(8));
+            TooltipHelper.ShowTooltipMessage(active, message, center: true, TimeSpan.FromSeconds(8));
         }
     }
 
@@ -538,8 +540,9 @@ public sealed class AppLifecycle
             new TabServices(_core.SharedCache, thumbnails, fileWatcher, imageLoader,
                 platform, _core.GlobalSettings)
             {
-                Orders = new PicView.Core.FileSorting.DirectoryOrders(platform.FolderOrders),
-                Dates = new PicView.Core.FileSorting.FileDates(platform.FileDates)
+                Orders = new DirectoryOrders(platform.FolderOrders),
+                Dates = new FileDates(platform.FileDates),
+                TakenDates = new FileDates(new ExifFileDates())
             },
             navigation);
     }

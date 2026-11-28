@@ -1882,6 +1882,13 @@ public class TabOwnershipTests : IDisposable
         }
     }
 
+    // Following a file manager that shows no folder, so the Date field takes the dates it shows (ADR-0052)
+    private void ComposeFollowing(IFileDateSource fileDates, IFileDateSource? takenDates = null)
+    {
+        Settings.Sorting.FollowSystemSorting = true;
+        ComposeServices(fileManager: new FakeFileManager(), fileDates: fileDates, takenDates: takenDates);
+    }
+
     // The four files with file system dates a day apart in the order of their names, so by Date they are a, b, c, d
     // until the file manager says otherwise
     private void CreateDatedFiles()
@@ -1902,7 +1909,8 @@ public class TabOwnershipTests : IDisposable
         var fileDates = new FakeFileDates();
         // d was taken long before its file was written, as a photo copied here later
         fileDates.Dates["d.jpg"] = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        ComposeServices(fileDates: fileDates);
+        var takenDates = new FakeFileDates();
+        ComposeFollowing(fileDates, takenDates);
         CreateDatedFiles();
         TestOrderings.SetDefault(SortFilesBy.Date);
         var tab = CreateWindow().WindowTabs.ActiveTab.Value;
@@ -1917,6 +1925,7 @@ public class TabOwnershipTests : IDisposable
         Assert.Equal("c.jpg", tab.FileInfo.CurrentValue?.Name);
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
         Assert.Equal(ByName, fileDates.Asked.Order());
+        Assert.Empty(takenDates.Asked);
         // Listed, then sorted again once the dates were read
         Assert.Equal([FileListChangeKind.Listed, FileListChangeKind.Listed], changes.Select(c => c.Kind));
     }
@@ -1926,7 +1935,7 @@ public class TabOwnershipTests : IDisposable
     {
         var fileDates = new FakeFileDates();
         fileDates.Dates["d.jpg"] = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        ComposeServices(fileDates: fileDates);
+        ComposeFollowing(fileDates);
         CreateDatedFiles();
         TestOrderings.SetDefault(SortFilesBy.Date);
         var window = CreateWindow();
@@ -1954,7 +1963,7 @@ public class TabOwnershipTests : IDisposable
     {
         var fileDates = new FakeFileDates();
         fileDates.Dates["d.jpg"] = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        ComposeServices(fileDates: fileDates);
+        ComposeFollowing(fileDates);
         CreateDatedFiles();
         var window = CreateWindow();
         var tab = window.WindowTabs.ActiveTab.Value;
@@ -1985,6 +1994,130 @@ public class TabOwnershipTests : IDisposable
 
         Assert.Equal(ByName.Reverse(), NamesOf(tab));
         Assert.Equal(FileListChangeKind.Listed, Assert.Single(changes).Kind);
+    }
+
+    #endregion
+
+    #region The Date order takes the EXIF dates taken when not following the file manager
+
+    // Whether the setting is on with no file manager to follow, as on Linux, or off with one
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task Load_OfAFolderInDateOrder_NotFollowing_ReadsTheDatesTaken_AndSortsAgainByThem(bool settingOn,
+        bool hasFileManager)
+    {
+        Settings.Sorting.FollowSystemSorting = settingOn;
+        var fileDates = new FakeFileDates();
+        fileDates.Dates["a.jpg"] = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var takenDates = new FakeFileDates();
+        takenDates.Dates["d.jpg"] = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        ComposeServices(fileManager: hasFileManager ? new FakeFileManager() : null, fileDates: fileDates,
+            takenDates: takenDates);
+        CreateDatedFiles();
+        TestOrderings.SetDefault(SortFilesBy.Date);
+        var tab = CreateWindow().WindowTabs.ActiveTab.Value;
+        var changes = new ConcurrentQueue<FileListChange>();
+        tab.Initialize(changes.Enqueue);
+
+        await OpenAsync(tab, "c.jpg");
+        await tab.ReadingDates;
+        await tab.Resorting;
+
+        Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
+        Assert.Equal("c.jpg", tab.FileInfo.CurrentValue?.Name);
+        Assert.Equal("c.jpg", ListedAtShownIndex(tab));
+        Assert.Equal(ByName, takenDates.Asked.Order());
+        Assert.Empty(fileDates.Asked);
+        // Listed, then sorted again once the dates were read
+        Assert.Equal([FileListChangeKind.Listed, FileListChangeKind.Listed], changes.Select(c => c.Kind));
+    }
+
+    [Fact]
+    public async Task Load_InDateOrder_NotFollowing_ListsAFileWithNoDateTakenByItsCreationTime()
+    {
+        ComposeServices(takenDates: new FakeFileDates());
+        CreateDatedFiles();
+        // Written before every file was created, which the file manager's date would put first
+        File.SetLastWriteTimeUtc(PathOf("d.jpg"), new DateTime(1999, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        TestOrderings.SetDefault(SortFilesBy.Date);
+        var tab = CreateWindow().WindowTabs.ActiveTab.Value;
+        var changes = new ConcurrentQueue<FileListChange>();
+        tab.Initialize(changes.Enqueue);
+
+        await OpenAsync(tab, "c.jpg");
+        await tab.ReadingDates;
+        await tab.Resorting;
+
+        Assert.Equal(ByName, NamesOf(tab));
+        Assert.Equal(FileListChangeKind.Listed, Assert.Single(changes).Kind);
+    }
+
+    [Fact]
+    public async Task FollowSystemSorting_Toggled_SortsATabInDateOrderAgain_ByTheOtherRulesDates()
+    {
+        Settings.Sorting.FollowSystemSorting = false;
+        var fileDates = new FakeFileDates();
+        // The file manager shows a as the newest, and d was taken before all of them
+        fileDates.Dates["a.jpg"] = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var takenDates = new FakeFileDates();
+        takenDates.Dates["d.jpg"] = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        ComposeServices(fileManager: new FakeFileManager(), fileDates: fileDates, takenDates: takenDates);
+        CreateDatedFiles();
+        TestOrderings.SetDefault(SortFilesBy.Date);
+        var tab = CreateWindow().WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "c.jpg");
+        await tab.ReadingDates;
+        await tab.Resorting;
+        Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
+        Assert.Empty(fileDates.Asked);
+        var following = _core.Services!.GlobalSettings.IsFollowingSystemSorting;
+
+        following.Value = true;
+
+        await WaitUntilAsync(() => NamesOf(tab) is ["b.jpg", "c.jpg", "d.jpg", "a.jpg"]);
+        Assert.True(Settings.Sorting.FollowSystemSorting);
+        Assert.Equal(ByName, fileDates.Asked.Order());
+        Assert.Equal("c.jpg", tab.FileInfo.CurrentValue?.Name);
+        Assert.Equal("c.jpg", ListedAtShownIndex(tab));
+        var taken = takenDates.Asked.Count;
+
+        following.Value = false;
+
+        // The dates taken were read before, so only the three without one are asked for again
+        await WaitUntilAsync(() => NamesOf(tab) is ["d.jpg", "a.jpg", "b.jpg", "c.jpg"] &&
+                                   takenDates.Asked.Count == taken + 3);
+        await tab.ReadingDates;
+        await tab.Resorting;
+        Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
+        Assert.Equal(4, fileDates.Asked.Count);
+        Assert.Equal("c.jpg", ListedAtShownIndex(tab));
+    }
+
+    [Fact]
+    public async Task FollowSystemSorting_Toggled_LeavesATabInAnotherOrderAlone()
+    {
+        Settings.Sorting.FollowSystemSorting = false;
+        var fileDates = new FakeFileDates();
+        var takenDates = new FakeFileDates();
+        ComposeServices(fileManager: new FakeFileManager(), fileDates: fileDates, takenDates: takenDates);
+        CreateDatedFiles();
+        var tab = CreateWindow().WindowTabs.ActiveTab.Value;
+        var changes = new ConcurrentQueue<FileListChange>();
+        tab.Initialize(changes.Enqueue);
+        await OpenAsync(tab, "c.jpg");
+        var following = _core.Services!.GlobalSettings.IsFollowingSystemSorting;
+
+        following.Value = true;
+        following.Value = false;
+        await tab.ReadingDates;
+        await tab.Resorting;
+
+        Assert.Equal(ByName, NamesOf(tab));
+        Assert.Equal(FileListChangeKind.Listed, Assert.Single(changes).Kind);
+        Assert.Empty(fileDates.Asked);
+        Assert.Empty(takenDates.Asked);
     }
 
     #endregion
@@ -2512,8 +2645,10 @@ public class TabOwnershipTests : IDisposable
 
     // The tabs' services, which their Load lists the folder with in their window's order
     private void ComposeServices(IPlatformSpecificService? platform = null, IFileWatcherService? watcher = null,
-        IFolderOrderSource? fileManager = null, TimeSpan? askLimit = null, IFileDateSource? fileDates = null) =>
-        _core.InitializeNavigation(TestTabServices.For(_core.SharedCache, platform: platform, watcher: watcher) with
+        IFolderOrderSource? fileManager = null, TimeSpan? askLimit = null, IFileDateSource? fileDates = null,
+        IFileDateSource? takenDates = null) =>
+        _core.InitializeNavigation(TestTabServices.For(_core.SharedCache, platform: platform, watcher: watcher,
+                takenDates: takenDates) with
             {
                 Orders = new DirectoryOrders(fileManager, askLimit),
                 Dates = new FileDates(fileDates)

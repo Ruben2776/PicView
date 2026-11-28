@@ -69,6 +69,38 @@ public class FileOrderingTests : IDisposable
 
     private static string[] Names(IEnumerable<FileInfo> files) => files.Select(f => f.Name).ToArray();
 
+    [Fact]
+    public void Sort_ByDate_CreationTimeFallback_OrdersUnreadFilesByCreationTime()
+    {
+        // a was written before b was created, so the earlier of its times is its write time
+        var a = CreateDated("a.txt", 5, 1);
+        var b = CreateDated("b.txt", 2, 3);
+        var ordering = new FileOrdering(new FileOrder(SortFilesBy.Date, true), string.CompareOrdinal, null,
+            DateFallback.CreationTime);
+
+        Assert.Equal(["b.txt", "a.txt"], Names(ordering.Sort([a, b])));
+    }
+
+    [Fact]
+    public void Sort_ByDate_DefaultFallback_KeepsTheEarlierOfCreatedAndWritten()
+    {
+        var a = CreateDated("a.txt", 5, 1);
+        var b = CreateDated("b.txt", 2, 3);
+
+        Assert.Equal(["a.txt", "b.txt"], Names(Ordering(SortFilesBy.Date).Sort([a, b])));
+    }
+
+    [Fact]
+    public void Sort_ByDate_ReadDateBeatsTheCreationTimeFallback()
+    {
+        var a = CreateDated("a.txt", 5, 1);
+        var b = CreateDated("b.txt", 2, 3);
+        var ordering = new FileOrdering(new FileOrder(SortFilesBy.Date, true), string.CompareOrdinal,
+            file => file.Name == "a.txt" ? BaseTime.AddDays(-10) : null, DateFallback.CreationTime);
+
+        Assert.Equal(["a.txt", "b.txt"], Names(ordering.Sort([a, b])));
+    }
+
     [Theory]
     [InlineData(SortFilesBy.FileSize)]
     [InlineData(SortFilesBy.CreationTime)]

@@ -1,6 +1,7 @@
-using PicView.Core.Thumbnailing;
+using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.Navigation.Interfaces;
+using PicView.Core.Thumbnailing;
 using PicView.Core.ViewModels;
 
 namespace PicView.Core.Navigation;
@@ -20,10 +21,17 @@ public sealed record TabServices(
     /// <summary>
     /// The File Order of each Listed Directory, which the tabs made with these services share.
     /// </summary>
-    public FileSorting.DirectoryOrders Orders { get; init; } = new();
+    public DirectoryOrders Orders { get; init; } = new();
 
     /// <summary>
-    /// The dates read from the file manager, which the Date field of a File Order sorts by (ADR-0051).
+    /// The dates read from the file manager, which the Date field of a File Order sorts by while following it
+    /// (ADR-0051).
     /// </summary>
-    public FileSorting.FileDates Dates { get; init; } = new();
+    public FileDates Dates { get; init; } = new();
+
+    /// <summary>
+    /// The EXIF dates taken, with the creation time as fallback, which the Date field of a File Order sorts by while
+    /// not following the file manager (ADR-0052).
+    /// </summary>
+    public FileDates TakenDates { get; init; } = new();
 }

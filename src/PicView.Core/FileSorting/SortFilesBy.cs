@@ -40,8 +40,9 @@ public enum SortFilesBy
     Random = 6,
 
     /// <summary>
-    /// Sort files by the date the file manager shows for them: the date taken when known, else the earlier of the
-    /// creation and last write time.
+    /// Sort files by date. With Follow System Sorting on, the date the file manager shows for them: the date taken when
+    /// known, else the earlier of the creation and last write time. With it off, the EXIF date taken, else the creation
+    /// time (ADR-0052).
     /// </summary>
     Date = 7
 }

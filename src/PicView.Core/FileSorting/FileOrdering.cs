@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace PicView.Core.FileSorting;
 
 /// <summary>
@@ -6,12 +8,24 @@ namespace PicView.Core.FileSorting;
 public readonly record struct ArchiveEntryOrderKey(string Name, string Key, long Size, DateTime? Modified);
 
 /// <summary>
+/// The date a file takes for the Date field where no date was read for it: the earlier of its creation and last write
+/// time, as the file manager shows it, or its creation time alone, as the EXIF date taken is ordered by (ADR-0052).
+/// </summary>
+public enum DateFallback
+{
+    EarlierOfCreatedAndWritten,
+    CreationTime
+}
+
+/// <summary>
 /// A <see cref="FileOrder"/> with the name comparison to apply it with: the one comparison for files and archive entries.
 /// </summary>
 /// <param name="knownDate">The date read from the file manager for a file, which the Date field takes before the
 /// file system's; null, or a null result, where none was read.</param>
+/// <param name="dateFallback">The date a file takes where none was read for it.</param>
 public sealed class FileOrdering(FileOrder order, Func<string, string, int> compareNames,
-    Func<FileInfo, DateTime?>? knownDate = null)
+    Func<FileInfo, DateTime?>? knownDate = null,
+    DateFallback dateFallback = DateFallback.EarlierOfCreatedAndWritten)
 {
     // What the file system reports for a file that does not exist.
     private static readonly DateTime MissingFileTime = DateTime.FromFileTimeUtc(0);
@@ -73,7 +87,7 @@ public sealed class FileOrdering(FileOrder order, Func<string, string, int> comp
         var list = new List<FileInfo>(files);
         if (Order.By == SortFilesBy.Random)
         {
-            Random.Shared.Shuffle(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list));
+            Random.Shared.Shuffle(CollectionsMarshal.AsSpan(list));
             return list;
         }
 
@@ -190,8 +204,9 @@ public sealed class FileOrdering(FileOrder order, Func<string, string, int> comp
     }
 
     /// <summary>
-    /// The date the file manager shows for <paramref name="file"/>, as far as the file system gives it: the earlier of
-    /// its creation and last write time. A file with either of them missing has no date, as the file manager shows
+    /// The date <paramref name="file"/> takes for the Date field: the date read for it when there is one, else by the
+    /// <see cref="DateFallback"/> of this ordering. The earlier of its creation and last write time, as the file manager
+    /// shows it, or its creation time alone. A file with either of them missing has no date, as the file manager shows
     /// none for it, and goes before every dated file. The one place the Date field takes a file's date from, so a
     /// date taken, once known, has one place to take precedence in.
     /// </summary>
@@ -200,6 +215,11 @@ public sealed class FileOrdering(FileOrder order, Func<string, string, int> comp
         if (knownDate?.Invoke(file) is { } known)
         {
             return known;
+        }
+
+        if (dateFallback is DateFallback.CreationTime)
+        {
+            return TimeOf(file, SortFilesBy.CreationTime);
         }
 
         try

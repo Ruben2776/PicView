@@ -18,10 +18,15 @@ public static class TestTabServices
 {
     public static TabServices For(SharedImageCache cache, Thumbnails? thumbnails = null,
         IFileWatcherService? watcher = null, IImageModelLoader? imageLoader = null,
-        IPlatformSpecificService? platform = null, GlobalSettingsViewModel? globalSettings = null) =>
+        IPlatformSpecificService? platform = null, GlobalSettingsViewModel? globalSettings = null,
+        IFileDateSource? takenDates = null) =>
         new(cache, thumbnails ?? NoThumbnails(cache), watcher ?? new NoFileWatcher(),
             imageLoader ?? new NoImageModelLoader(), platform ?? new OrdinalPlatform(),
-            globalSettings ?? StartedSettings.New());
+            globalSettings ?? StartedSettings.New())
+        {
+            // No source reads no real file: the EXIF dates taken are a test's own, when it gives any
+            TakenDates = new FileDates(takenDates)
+        };
 
     /// <summary>
     /// Thumbnails that are never given, for a suite whose tabs need them but show no gallery.

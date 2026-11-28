@@ -4,8 +4,8 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.Navigation;
-using PicView.Core.FileHistory;
 using PicView.Core.DebugTools;
+using PicView.Core.FileHistory;
 using PicView.Core.FileSorting;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Navigation;
@@ -48,7 +48,7 @@ public static class QuickLoad
                     // Listed once: the tab's Load browses these files instead of listing the folder again
                     var folderFollowed = await FollowAsync(core, check.Value.Data).ConfigureAwait(false);
                     var ordering = new FileOrdering(folderFollowed ?? OrderOf(core, check.Value.Data),
-                        core.PlatformService.CompareStrings);
+                        core.PlatformService.CompareStrings, null, DateRule.For(core.Services?.Orders).Fallback);
                     var files = FileListRetriever.RetrieveFiles(new FileInfo(check.Value.Data), ordering);
                     result = files.Count is 0
                         ? LoadResult.Failed()
@@ -334,7 +334,8 @@ public static class QuickLoad
         public static ListedFiles Of(CoreViewModel core, FileInfo listFrom, FileOrder order, string? directory,
             FileOrder? followed)
         {
-            var ordering = new FileOrdering(order, core.PlatformService.CompareStrings);
+            var ordering = new FileOrdering(order, core.PlatformService.CompareStrings, null,
+                DateRule.For(core.Services?.Orders).Fallback);
             return new ListedFiles(core.PlatformService.GetFiles(listFrom, order), ordering, directory, followed);
         }
     }

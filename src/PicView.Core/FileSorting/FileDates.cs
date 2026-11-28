@@ -4,22 +4,23 @@ using PicView.Core.DebugTools;
 namespace PicView.Core.FileSorting;
 
 /// <summary>
-/// Reads the date the platform's file manager shows for a file: on Windows, Explorer's Date column, which is the date
-/// taken of a file that has one.
+/// Reads the date a Date sort takes for a file: the date the platform's file manager shows (on Windows, Explorer's Date
+/// column, which is the date taken of a file that has one), or the EXIF date taken with the creation time as fallback
+/// (ADR-0052).
 /// </summary>
 public interface IFileDateSource
 {
     /// <summary>
-    /// The date the file manager shows for the file at <paramref name="path"/>; <see cref="DateTime.MinValue"/> when
-    /// it shows none; null when it could not be asked. Opens the file, so it is slow: not for the UI thread, and
-    /// not once per comparison.
+    /// The date for the file at <paramref name="path"/>; <see cref="DateTime.MinValue"/> when it has none; null when it
+    /// could not be asked. Opens the file, so it is slow: not for the UI thread, and not once per comparison.
     /// </summary>
     DateTime? DateOf(string path);
 }
 
 /// <summary>
-/// The dates read from the file manager so far, for the Date field of a File Order (ADR-0051). One for the whole
-/// application, so a file's date is read once, whichever tab lists it.
+/// The dates read so far for the Date field of a File Order (ADR-0051, ADR-0052). One per date rule for the whole
+/// application, so a file's date is read once, whichever tab lists it, and dates under one rule never mix with the
+/// other's.
 /// </summary>
 /// <param name="source">Reads a file's date; null where the file system's dates are all there is.</param>
 public sealed class FileDates(IFileDateSource? source = null)
