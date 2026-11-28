@@ -380,6 +380,12 @@ public class Zoom
     /// </summary>
     public bool AvoidZoomingOut { get; set; } = true;
 
+    /// <summary>
+    /// Whether the image can be dragged at any zoom level and anywhere, even fully outside the viewer, instead of being
+    /// kept inside it. Does not apply to the crop tool.
+    /// </summary>
+    public bool IsPanningUnrestricted { get; set; }
+
     public bool ResetZoomOnChange { get; set; } = true;
 
     /// <summary>

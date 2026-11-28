@@ -235,6 +235,7 @@ public class SettingsViewModel : IDisposable
     public BindableReactiveProperty<bool> IsUsingTouchpad { get; } = new(Settings.Zoom.IsUsingTouchPad);
 
     public BindableReactiveProperty<bool> IsAvoidingZoomingOut { get; } = new(Settings.Zoom.AvoidZoomingOut);
+    public BindableReactiveProperty<bool> IsPanningUnrestricted { get; } = new(Settings.Zoom.IsPanningUnrestricted);
     public BindableReactiveProperty<bool> IsResettingZoomOnImageChange { get; } = new(Settings.Zoom.ResetZoomOnChange);
 
     public BindableReactiveProperty<bool> IsZoomAnimated { get; } = new(Settings.Zoom.IsZoomAnimated);
@@ -278,6 +279,7 @@ public class SettingsViewModel : IDisposable
             GoBackCommand,
             GoForwardCommand,
             IsAvoidingZoomingOut,
+            IsPanningUnrestricted,
             IsBackButtonEnabled,
             IsEscLeavingFullscreen,
             IsForwardButtonEnabled,
@@ -356,6 +358,23 @@ public class SettingsViewModel : IDisposable
 
         Observable.EveryValueChanged(this, x => x.IsAvoidingZoomingOut.CurrentValue)
             .Subscribe(x => Settings.Zoom.AvoidZoomingOut = x).AddTo(ref _disposables);
+
+        // Unrestricted panning takes the left press and zooming out of the way, so it turns off what would conflict
+        IsPanningUnrestricted
+            .Subscribe(x =>
+            {
+                Settings.Zoom.IsPanningUnrestricted = x;
+                if (!x)
+                {
+                    return;
+                }
+
+                IsNavigatingByClicking.Value = false;
+                IsAvoidingZoomingOut.Value = false;
+                Settings.Navigation.IsNavigatingByClicking = false;
+                Settings.Zoom.AvoidZoomingOut = false;
+            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsZoomAnimated.CurrentValue)
             .Subscribe(x => Settings.Zoom.IsZoomAnimated = x).AddTo(ref _disposables);

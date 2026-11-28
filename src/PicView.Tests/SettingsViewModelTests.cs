@@ -409,5 +409,39 @@ public class SettingsViewModelTests
         {
             _items.Add(callback);
         }
+
+    }
+
+    [Fact]
+    public void IsPanningUnrestricted_TurnedOn_WritesItAndTurnsOffClickNavigationAndAvoidZoomingOut()
+    {
+        Settings.Navigation.IsNavigatingByClicking = true;
+        Settings.Zoom.AvoidZoomingOut = true;
+        using var vm = Started(NewSettings());
+        vm.IsNavigatingByClicking.Value = true;
+        vm.IsAvoidingZoomingOut.Value = true;
+
+        vm.IsPanningUnrestricted.Value = true;
+
+        Assert.True(Settings.Zoom.IsPanningUnrestricted);
+        Assert.False(vm.IsNavigatingByClicking.Value);
+        Assert.False(vm.IsAvoidingZoomingOut.Value);
+        Assert.False(Settings.Navigation.IsNavigatingByClicking);
+        Assert.False(Settings.Zoom.AvoidZoomingOut);
+    }
+
+    [Fact]
+    public void IsPanningUnrestricted_TurnedOff_LeavesTheOtherTwoAsTheyAre()
+    {
+        using var vm = Started(NewSettings());
+        vm.IsPanningUnrestricted.Value = true;
+        vm.IsAvoidingZoomingOut.Value = true;
+        Settings.Zoom.AvoidZoomingOut = true;
+
+        vm.IsPanningUnrestricted.Value = false;
+
+        Assert.False(Settings.Zoom.IsPanningUnrestricted);
+        Assert.True(vm.IsAvoidingZoomingOut.Value);
+        Assert.True(Settings.Zoom.AvoidZoomingOut);
     }
 }
