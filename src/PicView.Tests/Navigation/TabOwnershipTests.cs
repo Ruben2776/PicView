@@ -1655,6 +1655,45 @@ public class TabOwnershipTests : IDisposable
     }
 
     [Fact]
+    public async Task Reload_OfAFolderSortedInTheFileManagerSince_ListsItInTheNewOrder_AndShowsTheSameFile()
+    {
+        Settings.Sorting.FollowSystemSorting = true;
+        var fileManager = new FakeFileManager();
+        ComposeServices(fileManager: fileManager);
+        CreateFiles();
+        var window = CreateWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "c.jpg");
+        Assert.Equal(ByName, NamesOf(tab));
+        fileManager.Shown[_folder] = BySizeOrder;
+
+        await window.WindowTabs.ReloadAsync(checksFileOrder: true);
+
+        Assert.Equal(BySize, NamesOf(tab));
+        Assert.Equal("c.jpg", ListedAtShownIndex(tab));
+        Assert.Equal(BySizeOrder, _core.Services!.Orders.OrderOf(_folder));
+        Assert.Equal(ByNameOrder, DirectoryOrders.Default);
+    }
+
+    [Fact]
+    public async Task Reload_WithFollowingOff_DoesNotAskTheFileManager()
+    {
+        Settings.Sorting.FollowSystemSorting = false;
+        var fileManager = new FakeFileManager();
+        fileManager.Shown[_folder] = BySizeOrder;
+        ComposeServices(fileManager: fileManager);
+        CreateFiles();
+        var window = CreateWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "c.jpg");
+
+        await window.WindowTabs.ReloadAsync(checksFileOrder: true);
+
+        Assert.Equal(ByName, NamesOf(tab));
+        Assert.Empty(fileManager.Asked);
+    }
+
+    [Fact]
     public async Task Load_WithFollowingOff_DoesNotAskTheFileManager()
     {
         Settings.Sorting.FollowSystemSorting = false;

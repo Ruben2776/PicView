@@ -558,7 +558,6 @@ public class FunctionsMapper : IActionRunner
 
     #endregion
     
-    
     #region Toggle UI functions
 
     private ValueTask ToggleScroll() =>
@@ -807,15 +806,9 @@ public class FunctionsMapper : IActionRunner
         return ValueTask.CompletedTask;
     }
 
-    /// <inheritdoc cref="Core.Navigation.Interfaces.IImageIterator.ReloadAsync"/>
-    private async ValueTask Reload()
-    {
-        // A tab that never browsed files, such as a New Tab, has nothing to reload
-        if (_vm.WindowTabs.ActiveTab.CurrentValue.ImageIterator is { } iterator)
-        {
-            await iterator.ReloadAsync().ConfigureAwait(false);
-        }
-    }
+    /// <inheritdoc cref="TabOverviewViewModel.ReloadAsync"/>
+    private ValueTask Reload() =>
+        _vm.WindowTabs.ReloadAsync(checksFileOrder: true);
 
     private async ValueTask ResizeImage() =>
         await ResizeWindow().ConfigureAwait(false);

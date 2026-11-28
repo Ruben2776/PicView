@@ -507,13 +507,28 @@ public class TabOverviewViewModel
         await SharedNavigation.NavigateByIncrementsAsync(tab, skipAmount, forwards, ct).ConfigureAwait(false);
     }
 
-    public async ValueTask ReloadAsync(TabViewModel? senderTab = null)
+    /// <summary>
+    /// Shows the files <paramref name="senderTab"/>, or the active tab, shows again, decoded anew.
+    /// </summary>
+    /// <param name="checksFileOrder">Whether the reload may check the order first. It does only while Follow System
+    /// Sorting is on, which this does not override: the file manager is then asked for the order it shows the tab's
+    /// folder in, and a folder sorted there since the tab listed it is sorted again, in every tab that lists it,
+    /// before the reload shows it.</param>
+    public async ValueTask ReloadAsync(TabViewModel? senderTab = null, bool checksFileOrder = false)
     {
         var tab = senderTab ?? ActiveTab.Value;
         // A tab that never browsed files, such as a New Tab, has nothing to reload
         if (tab.ImageIterator is not { } iterator)
         {
             return;
+        }
+
+        // Archives are not asked for, as when following is turned on
+        if (checksFileOrder && tab.ListedDirectory.CurrentValue is { } directory && Directory.Exists(directory) &&
+            await _orders.FollowAsync(directory).ConfigureAwait(false) is not null)
+        {
+            // A changed order starts the re-sort without waiting for it; the reload shows the file where it now is
+            await tab.Resorting.ConfigureAwait(false);
         }
 
         await iterator.ReloadAsync().ConfigureAwait(false);
