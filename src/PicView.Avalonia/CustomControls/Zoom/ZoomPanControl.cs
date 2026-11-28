@@ -281,7 +281,16 @@ public class ZoomPanControl : Decorator
             // (Bounds is the old size until this returns). At once, also after an animated step inside a window
             // that had stopped growing, whose transitions are still set
             SetTransitions(false);
-            ConstrainTranslationToBounds(finalSize);
+            if (IsUnrestricted && ShowsWholeChildByWindowSize)
+            {
+                // The window is the image's frame while it follows the zoom, so it stays centred even when unrestricted
+                CenterChild(finalSize);
+            }
+            else
+            {
+                ConstrainTranslationToBounds(finalSize);
+            }
+
             UpdateChildTransform();
             return finalSize;
         }
@@ -385,6 +394,12 @@ public class ZoomPanControl : Decorator
         ZoomPreviewer?.IsVisible = false;
 
         SetTransitionsAndScale(1.0, CenterPoint(), animated);
+        if (IsUnrestricted)
+        {
+            // Nothing keeps a dragged image in place, so the scale alone would not bring it back
+            CenterChild();
+            UpdateChildTransform();
+        }
     }
 
     /// <summary>
@@ -392,7 +407,7 @@ public class ZoomPanControl : Decorator
     /// </summary>
     public void ResetZoomSlim()
     {
-        if (Scale is 1.0)
+        if (Scale is 1.0 && !IsUnrestricted)
         {
             return;
         }
@@ -401,6 +416,11 @@ public class ZoomPanControl : Decorator
         TranslateX = 0;
         TranslateY = 0;
         SetScaleImmediate(1.0, CenterPoint());
+        if (IsUnrestricted)
+        {
+            CenterChild();
+            UpdateChildTransform();
+        }
     }
 
     /// <summary>
@@ -500,7 +520,7 @@ public class ZoomPanControl : Decorator
 
         var p = e.GetPosition(this);
         if (!StartsPan(Host, e.GetCurrentPoint(this).Properties.IsLeftButtonPressed, Scale, e.KeyModifiers,
-                IsSpaceHeld, IsAligning))
+                IsSpaceHeld, IsAligning, IsUnrestricted))
         {
             return;
         }
@@ -550,12 +570,19 @@ public class ZoomPanControl : Decorator
 
     /// <summary>
     /// Whether a press starts a pan: a left press on an image zoomed in, which in the viewer is not a press with
-    /// Shift alone, in the crop needs Space held, and in the comparison is not made while aligning.
+    /// Shift alone, in the crop needs Space held, and in the comparison is not made while aligning. With
+    /// <paramref name="isUnrestricted"/>, outside the crop, the image need not be zoomed in.
     /// </summary>
     internal static bool StartsPan(ZoomPanHost host, bool isLeftPressed, double scale, KeyModifiers modifiers,
-        bool isSpaceHeld, bool isAligning = false)
+        bool isSpaceHeld, bool isAligning = false, bool isUnrestricted = false)
     {
-        if (!isLeftPressed || !(Math.Abs(scale) > 1.0001))
+        if (!isLeftPressed)
+        {
+            return false;
+        }
+
+        var isZoomedIn = Math.Abs(scale) > 1.0001;
+        if (!isZoomedIn && (!isUnrestricted || host is ZoomPanHost.Crop))
         {
             return false;
         }
@@ -811,22 +838,7 @@ public class ZoomPanControl : Decorator
 
     private void ConstrainTranslationToBounds(Size controlSize)
     {
-        if (Child == null)
-        {
-            return;
-        }
-
-
-        // We need the child's size in local coordinates
-        var childSize = Child.Bounds.Size;
-        if (childSize.Width <= 0 || childSize.Height <= 0 || double.IsNaN(childSize.Width) ||
-            double.IsNaN(childSize.Height))
-        {
-            // Fallback to desired size
-            childSize = Child.DesiredSize;
-        }
-
-        if (childSize.Width <= 0 || childSize.Height <= 0)
+        if (IsUnrestricted || !TryGetChildSize(out var childSize))
         {
             return;
         }
@@ -887,6 +899,49 @@ public class ZoomPanControl : Decorator
 
         TranslateX = desiredTx;
         TranslateY = desiredTy;
+    }
+
+    /// <summary>
+    /// Whether panning leaves the image where it is dragged, at any scale, as the setting asks; the crop always keeps
+    /// the image inside its bounds.
+    /// </summary>
+    private bool IsUnrestricted => Settings.Zoom.IsPanningUnrestricted && Host is not ZoomPanHost.Crop;
+
+    /// <summary>
+    /// Centres the scaled child in the control, as the bounds do while panning is restricted.
+    /// </summary>
+    private void CenterChild() => CenterChild(Bounds.Size);
+
+    private void CenterChild(Size controlSize)
+    {
+        if (!TryGetChildSize(out var childSize))
+        {
+            return;
+        }
+
+        TranslateX = (controlSize.Width - childSize.Width * Scale) / 2.0;
+        TranslateY = (controlSize.Height - childSize.Height * Scale) / 2.0;
+    }
+
+    /// <summary>
+    /// The child's size in local coordinates, falling back to its desired size before it is arranged.
+    /// </summary>
+    private bool TryGetChildSize(out Size childSize)
+    {
+        childSize = default;
+        if (Child == null)
+        {
+            return false;
+        }
+
+        childSize = Child.Bounds.Size;
+        if (childSize.Width <= 0 || childSize.Height <= 0 || double.IsNaN(childSize.Width) ||
+            double.IsNaN(childSize.Height))
+        {
+            childSize = Child.DesiredSize;
+        }
+
+        return childSize.Width > 0 && childSize.Height > 0;
     }
 
     #endregion

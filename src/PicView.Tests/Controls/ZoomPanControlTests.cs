@@ -69,23 +69,30 @@ public class ZoomPanControlTests
     }
 
     [Theory]
-    // host, left pressed, scale, modifiers, Space held, aligning => pans
-    [InlineData(ZoomPanHost.ImageViewer, true, 2.0, KeyModifiers.None, false, false, true)]
-    [InlineData(ZoomPanHost.ImageViewer, true, 2.0, KeyModifiers.Shift, false, false, false)]
-    [InlineData(ZoomPanHost.ImageViewer, true, 1.0, KeyModifiers.None, false, false, false)]
-    [InlineData(ZoomPanHost.ImageViewer, false, 2.0, KeyModifiers.None, false, false, false)]
-    [InlineData(ZoomPanHost.Crop, true, 2.0, KeyModifiers.None, false, false, false)]
-    [InlineData(ZoomPanHost.Crop, true, 2.0, KeyModifiers.None, true, false, true)]
-    [InlineData(ZoomPanHost.Crop, true, 2.0, KeyModifiers.Shift, true, false, true)]
-    [InlineData(ZoomPanHost.Crop, true, 1.0, KeyModifiers.None, true, false, false)]
-    [InlineData(ZoomPanHost.Crop, true, 0.5, KeyModifiers.None, true, false, false)]
-    [InlineData(ZoomPanHost.Comparison, true, 2.0, KeyModifiers.None, false, false, true)]
-    [InlineData(ZoomPanHost.Comparison, true, 2.0, KeyModifiers.None, false, true, false)]
-    [InlineData(ZoomPanHost.Comparison, true, 2.0, KeyModifiers.Shift, false, false, false)]
-    [InlineData(ZoomPanHost.Comparison, true, 1.0, KeyModifiers.None, false, false, false)]
+    // host, left pressed, scale, modifiers, Space held, aligning, unrestricted => pans
+    [InlineData(ZoomPanHost.ImageViewer, true, 2.0, KeyModifiers.None, false, false, false, true)]
+    [InlineData(ZoomPanHost.ImageViewer, true, 2.0, KeyModifiers.Shift, false, false, false, false)]
+    [InlineData(ZoomPanHost.ImageViewer, true, 1.0, KeyModifiers.None, false, false, false, false)]
+    [InlineData(ZoomPanHost.ImageViewer, false, 2.0, KeyModifiers.None, false, false, false, false)]
+    [InlineData(ZoomPanHost.Crop, true, 2.0, KeyModifiers.None, false, false, false, false)]
+    [InlineData(ZoomPanHost.Crop, true, 2.0, KeyModifiers.None, true, false, false, true)]
+    [InlineData(ZoomPanHost.Crop, true, 2.0, KeyModifiers.Shift, true, false, false, true)]
+    [InlineData(ZoomPanHost.Crop, true, 1.0, KeyModifiers.None, true, false, false, false)]
+    [InlineData(ZoomPanHost.Crop, true, 0.5, KeyModifiers.None, true, false, false, false)]
+    [InlineData(ZoomPanHost.Comparison, true, 2.0, KeyModifiers.None, false, false, false, true)]
+    [InlineData(ZoomPanHost.Comparison, true, 2.0, KeyModifiers.None, false, true, false, false)]
+    [InlineData(ZoomPanHost.Comparison, true, 2.0, KeyModifiers.Shift, false, false, false, false)]
+    [InlineData(ZoomPanHost.Comparison, true, 1.0, KeyModifiers.None, false, false, false, false)]
+    [InlineData(ZoomPanHost.ImageViewer, true, 1.0, KeyModifiers.None, false, false, true, true)]
+    [InlineData(ZoomPanHost.ImageViewer, true, 0.5, KeyModifiers.None, false, false, true, true)]
+    [InlineData(ZoomPanHost.ImageViewer, true, 1.0, KeyModifiers.Shift, false, false, true, false)]
+    [InlineData(ZoomPanHost.Comparison, true, 1.0, KeyModifiers.None, false, false, true, true)]
+    [InlineData(ZoomPanHost.Comparison, true, 1.0, KeyModifiers.None, false, true, true, false)]
+    [InlineData(ZoomPanHost.Crop, true, 1.0, KeyModifiers.None, true, false, true, false)]
     internal void StartsPan_HostAndInput_FollowsTheHost(ZoomPanHost host, bool left, double scale,
-        KeyModifiers modifiers, bool space, bool aligning, bool expected)
-        => Assert.Equal(expected, ZoomPanControl.StartsPan(host, left, scale, modifiers, space, aligning));
+        KeyModifiers modifiers, bool space, bool aligning, bool unrestricted, bool expected)
+        => Assert.Equal(expected,
+            ZoomPanControl.StartsPan(host, left, scale, modifiers, space, aligning, isUnrestricted: unrestricted));
 
     [AvaloniaFact]
     public void Press_CropHostWithoutSpace_DoesNotPan()
@@ -220,6 +227,136 @@ public class ZoomPanControlTests
 
             Assert.Equal([1.2], raised);
         });
+
+    [AvaloniaFact]
+    public void Pan_Unrestricted_PassesTheEdge()
+    {
+        Settings.Zoom.IsPanningUnrestricted = true;
+        Hosted(ZoomPanHost.ImageViewer, (window, control, _) =>
+        {
+            DragRight400(window);
+
+            Assert.Equal(200, control.TranslateX);
+        });
+    }
+
+    [AvaloniaFact]
+    public void Pan_UnrestrictedAtScaleOne_Pans()
+    {
+        Settings.Zoom.IsPanningUnrestricted = true;
+        Hosted(ZoomPanHost.ImageViewer, (window, control, _) =>
+        {
+            control.SetScaleImmediate(1);
+
+            Drag(window);
+
+            Assert.Equal(-50, control.TranslateX);
+        });
+    }
+
+    [AvaloniaFact]
+    public void ResetZoom_UnrestrictedAfterPanAtScaleOne_Recentres()
+    {
+        Settings.Zoom.IsPanningUnrestricted = true;
+        Hosted(ZoomPanHost.ImageViewer, (window, control, _) =>
+        {
+            control.SetScaleImmediate(1);
+            Drag(window);
+
+            control.ResetZoom(false);
+
+            Assert.Equal(0, control.TranslateX);
+            Assert.Equal(0, control.TranslateY);
+        });
+    }
+
+    [AvaloniaFact]
+    public void ResetZoomSlim_UnrestrictedAfterPanAtScaleOne_Recentres()
+    {
+        Settings.Zoom.IsPanningUnrestricted = true;
+        Hosted(ZoomPanHost.ImageViewer, (window, control, _) =>
+        {
+            control.SetScaleImmediate(1);
+            Drag(window);
+
+            control.ResetZoomSlim();
+
+            Assert.Equal(0, control.TranslateX);
+            Assert.Equal(0, control.TranslateY);
+        });
+    }
+
+    [AvaloniaFact]
+    public void Resize_Unrestricted_KeepsTheDisplacedImage()
+    {
+        Settings.Zoom.IsPanningUnrestricted = true;
+        Hosted(ZoomPanHost.ImageViewer, (window, control, _) =>
+        {
+            DragRight400(window);
+
+            window.Width = 500;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(200, control.TranslateX);
+        });
+    }
+
+    [AvaloniaFact]
+    public void Pan_UnrestrictedCropHost_StillClamps()
+    {
+        Settings.Zoom.IsPanningUnrestricted = true;
+        Hosted(ZoomPanHost.Crop, (window, control, _) =>
+        {
+            Space(window, down: true);
+
+            DragRight400(window);
+
+            Assert.Equal(0, control.TranslateX);
+        });
+    }
+
+    [AvaloniaFact]
+    public void ZoomInAWindowThatFollowsTheZoom_UnrestrictedAfterPan_CentresInTheNewSize()
+    {
+        Settings.Zoom.IsPanningUnrestricted = true;
+        var child = new Border { Width = 400, Height = 300, Background = Brushes.Black };
+        var control = new ZoomPanControl
+        {
+            Host = ZoomPanHost.ImageViewer, Child = child, Width = 400, Height = 300, WindowGrowthLimit = 2
+        };
+        var window = new Window { Width = 1000, Height = 800, Content = control };
+        try
+        {
+            window.Show();
+            control.Initialize();
+            Dispatcher.UIThread.RunJobs();
+            window.MouseDown(new Point(500, 400), MouseButton.Left);
+            window.MouseMove(new Point(450, 400));
+            window.MouseUp(new Point(450, 400), MouseButton.Left);
+            Assert.Equal(-50, control.TranslateX);
+
+            // The window follows the zoom, so the control takes the scaled image's size
+            control.Width = 480;
+            control.Height = 360;
+            control.SetScaleImmediate(1.2);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(0, control.TranslateX, 6);
+            Assert.Equal(0, control.TranslateY, 6);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // A press at the left edge of the view, dragged 400 to the right
+    private static void DragRight400(Window window)
+    {
+        window.MouseDown(new Point(0, 150), MouseButton.Left);
+        window.MouseMove(new Point(400, 150));
+        window.MouseUp(new Point(400, 150), MouseButton.Left);
+    }
 
     // A press at the centre of the view, dragged 50 to the left
     private static void Drag(Window window)
