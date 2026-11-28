@@ -59,6 +59,44 @@ public class KeybindRouterTests
     }
 
     [Fact]
+    public async Task KeyDown_RepeatedModifier_IsNotHeldDown()
+    {
+        var router = Router();
+
+        // Windows repeats a held Ctrl, as while it is held to navigate with Ctrl and the wheel
+        await router.KeyDownAsync(new Keybind(Key.LeftCtrl, KeyModifiers.Control), null);
+        await router.KeyDownAsync(new Keybind(Key.LeftCtrl, KeyModifiers.Control), null);
+        await router.KeyDownAsync(new Keybind(Key.LeftCtrl, KeyModifiers.Control), null);
+
+        Assert.False(router.IsKeyHeldDown);
+    }
+
+    [Fact]
+    public async Task KeyDown_KeyAfterAHeldModifier_IsNotHeldDownUntilItRepeats()
+    {
+        _keymap = Keymap.Empty.Assign(new Keybind(Key.Right, KeyModifiers.Control), "Next");
+        var router = Router();
+        await router.KeyDownAsync(new Keybind(Key.LeftCtrl, KeyModifiers.Control), null);
+        await router.KeyDownAsync(new Keybind(Key.LeftCtrl, KeyModifiers.Control), null);
+
+        await router.KeyDownAsync(new Keybind(Key.Right, KeyModifiers.Control), null);
+        Assert.False(router.IsKeyHeldDown);
+        await router.KeyDownAsync(new Keybind(Key.Right, KeyModifiers.Control), null);
+        Assert.True(router.IsKeyHeldDown);
+    }
+
+    [Fact]
+    public async Task KeyDown_DifferentKey_IsNotHeldDown()
+    {
+        var router = Router();
+        await router.KeyDownAsync(new Keybind(Key.Left), null);
+
+        await router.KeyDownAsync(new Keybind(Key.Right), null);
+
+        Assert.False(router.IsKeyHeldDown);
+    }
+
+    [Fact]
     public async Task KeyUp_StopsHeldNavigation()
     {
         var router = Router();
@@ -94,7 +132,8 @@ public class KeybindRouterTests
     public async Task Escape_HeldDown_DoesNotCloseTheWindow()
     {
         var router = Router();
-        await router.KeyDownAsync(new Keybind(Key.Right), null);
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+        _calls.Clear();
 
         await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
 
@@ -143,7 +182,8 @@ public class KeybindRouterTests
         Settings.WindowProperties.EscLeavesFullscreen = true;
         _vm.WindowModeState.Value = WindowModeState.Opening(autoFit: false).ToggleFullscreen();
         var router = Router();
-        await router.KeyDownAsync(new Keybind(Key.Right), null);
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+        _windowModeCalls.Clear();
 
         await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
 

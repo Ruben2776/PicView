@@ -71,13 +71,17 @@ public sealed class KeybindRouter
         }
 #endif
 
+        var previous = _lastKeyDown;
         _lastKeyDown = keybind;
-        _keyDownCount++;
-        IsKeyHeldDown = _keyDownCount > 1;
+        // Windows repeats a held modifier too, so only a repeat of the same other key is held down. Holding Ctrl to
+        // navigate with Ctrl and the wheel would otherwise throttle each step to the navigation speed
         if (IsModifierKey(keybind.Key))
         {
             return;
         }
+
+        _keyDownCount = previous.Key == keybind.Key ? _keyDownCount + 1 : 1;
+        IsKeyHeldDown = _keyDownCount > 1;
 
         var state = _inputMode();
         // A text box or Keybind box in a dialog keeps the keys it edits with, such as a Confirm bound to a letter
