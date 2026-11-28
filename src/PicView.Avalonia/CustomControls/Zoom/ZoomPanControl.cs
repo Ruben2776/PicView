@@ -281,16 +281,7 @@ public class ZoomPanControl : Decorator
             // (Bounds is the old size until this returns). At once, also after an animated step inside a window
             // that had stopped growing, whose transitions are still set
             SetTransitions(false);
-            if (IsUnrestricted && ShowsWholeChildByWindowSize)
-            {
-                // The window is the image's frame while it follows the zoom, so it stays centred even when unrestricted
-                CenterChild(finalSize);
-            }
-            else
-            {
-                ConstrainTranslationToBounds(finalSize);
-            }
-
+            PlaceAfterResize(finalSize);
             UpdateChildTransform();
             return finalSize;
         }
@@ -302,7 +293,7 @@ public class ZoomPanControl : Decorator
             _wasArrangedAtViewportSize = false;
             var arranged = base.ArrangeOverride(finalSize);
             SetTransitions(false);
-            ConstrainTranslationToBounds(finalSize);
+            PlaceAfterResize(finalSize);
             UpdateChildTransform();
             return arranged;
         }
@@ -396,7 +387,7 @@ public class ZoomPanControl : Decorator
         SetTransitionsAndScale(1.0, CenterPoint(), animated);
         if (IsUnrestricted)
         {
-            // Nothing keeps a dragged image in place, so the scale alone would not bring it back
+            // Nothing keeps a dragged image in place, so the scale alone would not bring it back to the center
             CenterChild();
             UpdateChildTransform();
         }
@@ -407,7 +398,8 @@ public class ZoomPanControl : Decorator
     /// </summary>
     public void ResetZoomSlim()
     {
-        if (Scale is 1.0 && !IsUnrestricted)
+        // A dragged image is placed again even at 1, as when unrestricted panning was turned off after the drag
+        if (Scale is 1.0 && !IsUnrestricted && !IsOutsideBounds())
         {
             return;
         }
@@ -838,9 +830,56 @@ public class ZoomPanControl : Decorator
 
     private void ConstrainTranslationToBounds(Size controlSize)
     {
-        if (IsUnrestricted || !TryGetChildSize(out var childSize))
+        if (!IsUnrestricted)
         {
+            ClampTranslation(controlSize);
+        }
+    }
+
+    private void ClampTranslation(Size controlSize)
+    {
+        if (TryGetClampedTranslation(controlSize, out var clamped))
+        {
+            TranslateX = clamped.X;
+            TranslateY = clamped.Y;
+        }
+    }
+
+    /// <summary>
+    /// Whether the image sits where the bounds would not keep it.
+    /// </summary>
+    private bool IsOutsideBounds() =>
+        TryGetClampedTranslation(Bounds.Size, out var clamped) &&
+        (!clamped.X.Equals(TranslateX) || !clamped.Y.Equals(TranslateY));
+
+    /// <summary>
+    /// Places the image again after the control changed size for the zoom. While the window shows all of the image,
+    /// it is the image's frame, so each axis is centered while it fits and kept inside it otherwise, as when
+    /// restricted. Past that, an unrestricted image keeps the point shown at the center of the control.
+    /// </summary>
+    private void PlaceAfterResize(Size finalSize)
+    {
+        if (!IsUnrestricted || ShowsWholeChildByWindowSize)
+        {
+            ClampTranslation(finalSize);
             return;
+        }
+
+        // Bounds is the old size until the arrange returns
+        TranslateX += (finalSize.Width - Bounds.Width) / 2.0;
+        TranslateY += (finalSize.Height - Bounds.Height) / 2.0;
+    }
+
+    /// <summary>
+    /// The translation that keeps the scaled child covering the control: centered on an axis where it fits, and with
+    /// no gap at either edge where it is larger.
+    /// </summary>
+    private bool TryGetClampedTranslation(Size controlSize, out Point clamped)
+    {
+        clamped = default;
+        if (!TryGetChildSize(out var childSize))
+        {
+            return false;
         }
 
         // Without rotation, the scaled content bounds are straightforward
@@ -897,8 +936,8 @@ public class ZoomPanControl : Decorator
             }
         }
 
-        TranslateX = desiredTx;
-        TranslateY = desiredTy;
+        clamped = new Point(desiredTx, desiredTy);
+        return true;
     }
 
     /// <summary>
@@ -908,19 +947,17 @@ public class ZoomPanControl : Decorator
     private bool IsUnrestricted => Settings.Zoom.IsPanningUnrestricted && Host is not ZoomPanHost.Crop;
 
     /// <summary>
-    /// Centres the scaled child in the control, as the bounds do while panning is restricted.
+    /// Centers the scaled child in the control, as the bounds do while panning is restricted.
     /// </summary>
-    private void CenterChild() => CenterChild(Bounds.Size);
-
-    private void CenterChild(Size controlSize)
+    private void CenterChild()
     {
         if (!TryGetChildSize(out var childSize))
         {
             return;
         }
 
-        TranslateX = (controlSize.Width - childSize.Width * Scale) / 2.0;
-        TranslateY = (controlSize.Height - childSize.Height * Scale) / 2.0;
+        TranslateX = (Bounds.Width - childSize.Width * Scale) / 2.0;
+        TranslateY = (Bounds.Height - childSize.Height * Scale) / 2.0;
     }
 
     /// <summary>

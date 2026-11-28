@@ -255,7 +255,7 @@ public class ZoomPanControlTests
     }
 
     [AvaloniaFact]
-    public void ResetZoom_UnrestrictedAfterPanAtScaleOne_Recentres()
+    public void ResetZoom_UnrestrictedAfterPanAtScaleOne_Recenters()
     {
         Settings.Zoom.IsPanningUnrestricted = true;
         Hosted(ZoomPanHost.ImageViewer, (window, control, _) =>
@@ -271,7 +271,7 @@ public class ZoomPanControlTests
     }
 
     [AvaloniaFact]
-    public void ResetZoomSlim_UnrestrictedAfterPanAtScaleOne_Recentres()
+    public void ResetZoomSlim_UnrestrictedAfterPanAtScaleOne_Recenters()
     {
         Settings.Zoom.IsPanningUnrestricted = true;
         Hosted(ZoomPanHost.ImageViewer, (window, control, _) =>
@@ -316,7 +316,7 @@ public class ZoomPanControlTests
     }
 
     [AvaloniaFact]
-    public void ZoomInAWindowThatFollowsTheZoom_UnrestrictedAfterPan_CentresInTheNewSize()
+    public void ZoomInAWindowThatFollowsTheZoom_UnrestrictedAfterPan_CentersInTheNewSize()
     {
         Settings.Zoom.IsPanningUnrestricted = true;
         var child = new Border { Width = 400, Height = 300, Background = Brushes.Black };
@@ -343,6 +343,95 @@ public class ZoomPanControlTests
 
             Assert.Equal(0, control.TranslateX, 6);
             Assert.Equal(0, control.TranslateY, 6);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ArrangeInAWindowThatFollowsTheZoom_UnrestrictedWithOneAxisCapped_KeepsThePanOnThatAxis()
+    {
+        Settings.Zoom.IsPanningUnrestricted = true;
+        // A panorama whose width has stopped growing with the window while its height still follows the zoom
+        FollowingTheZoom(800, 200, growthLimit: 3, (window, control) =>
+        {
+            control.Width = 800;
+            control.Height = 300;
+            control.SetScaleImmediate(1.5);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseDown(new Point(500, 400), MouseButton.Left);
+            window.MouseMove(new Point(450, 400));
+            window.MouseUp(new Point(450, 400), MouseButton.Left);
+            var panned = control.TranslateX;
+
+            control.Height = 301;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(panned, control.TranslateX, 6);
+        });
+    }
+
+    [AvaloniaFact]
+    public void FitTakesItsSizeBack_UnrestrictedPastTheGrowthLimit_KeepsTheViewCenter()
+    {
+        Settings.Zoom.IsPanningUnrestricted = true;
+        FollowingTheZoom(400, 300, growthLimit: 2, (_, control) =>
+        {
+            control.Width = 800;
+            control.Height = 600;
+            control.SetScaleImmediate(3);
+            Dispatcher.UIThread.RunJobs();
+            var center = control.ViewCenter;
+
+            control.Width = double.NaN;
+            control.Height = double.NaN;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(center.X, control.ViewCenter.X, 6);
+            Assert.Equal(center.Y, control.ViewCenter.Y, 6);
+        });
+    }
+
+    [AvaloniaFact]
+    public void ResetZoomSlim_AfterUnrestrictedIsTurnedOff_RecentersTheDraggedImage()
+    {
+        Settings.Zoom.IsPanningUnrestricted = true;
+        Hosted(ZoomPanHost.ImageViewer, (window, control, _) =>
+        {
+            control.SetScaleImmediate(1);
+            Drag(window);
+            Settings.Zoom.IsPanningUnrestricted = false;
+
+            control.ResetZoomSlim();
+
+            Assert.Equal(0, control.TranslateX);
+            Assert.Equal(0, control.TranslateY);
+        });
+    }
+
+    /// <summary>
+    /// Runs <paramref name="test"/> on a control the size of a child of <paramref name="width"/> by
+    /// <paramref name="height"/>, in a larger window, that takes the scaled image's size while it zooms below
+    /// <paramref name="growthLimit"/>, as it does inside a window that follows the zoom.
+    /// </summary>
+    private static void FollowingTheZoom(double width, double height, double growthLimit,
+        Action<Window, ZoomPanControl> test)
+    {
+        var child = new Border { Width = width, Height = height, Background = Brushes.Black };
+        var control = new ZoomPanControl
+        {
+            Host = ZoomPanHost.ImageViewer, Child = child, Width = width, Height = height,
+            WindowGrowthLimit = growthLimit
+        };
+        var window = new Window { Width = 1000, Height = 800, Content = control };
+        try
+        {
+            window.Show();
+            control.Initialize();
+            Dispatcher.UIThread.RunJobs();
+            test(window, control);
         }
         finally
         {
