@@ -1,9 +1,7 @@
-using PicView.Core.Config;
 using PicView.Core.Localization;
 using PicView.Core.Navigation;
 using PicView.Core.ViewModels;
 using R3;
-using Xunit;
 
 namespace PicView.Tests.Gallery;
 
@@ -51,6 +49,38 @@ public class GalleryNavigationTests
         await tabOverview.NavigateDirectionalAsync(false, NavigateTo.Next);
 
         // Assert
+        Assert.False(wasCalled);
+    }
+
+    [Fact]
+    public async Task FileOrGalleryItem_WhenGalleryIsExpanded_MovesTheGallerySelectionLeftAndRight()
+    {
+        // The bottom bar's arrows move through the expanded gallery instead of changing the file
+        var tabOverview = new TabOverviewViewModel(null!);
+        var tab = tabOverview.ActiveTab.Value;
+        tab.Gallery.Switcher.ToggleExpanded();
+
+        var captured = new List<NavigateTo>();
+        using var subscription = tab.Gallery.NavigateGalleryCommand.Subscribe(captured.Add);
+
+        await tabOverview.NextFileOrGalleryItem();
+        await tabOverview.PrevFileOrGalleryItem();
+
+        Assert.Equal([NavigateTo.Next, NavigateTo.Previous], captured);
+    }
+
+    [Fact]
+    public async Task FileOrGalleryItem_WhenGalleryIsNotExpanded_DoesNotNavigateGallery()
+    {
+        var tabOverview = new TabOverviewViewModel(null!);
+        var tab = tabOverview.ActiveTab.Value;
+
+        var wasCalled = false;
+        using var subscription = tab.Gallery.NavigateGalleryCommand.Subscribe(_ => wasCalled = true);
+
+        await tabOverview.NextFileOrGalleryItem();
+        await tabOverview.PrevFileOrGalleryItem();
+
         Assert.False(wasCalled);
     }
 

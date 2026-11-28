@@ -1,4 +1,4 @@
-<UserControl
+﻿<UserControl
     Height="{CompiledBinding BottombarHeight.Value}"
     IsVisible="{CompiledBinding IsBottomToolbarShown.Value}"
     x:Class="PicView.Avalonia.Views.UC.BottomBar"
@@ -865,7 +865,7 @@
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
                     BorderThickness="0,0,1,0"
                     Classes="hover"
-                    Command="{CompiledBinding WindowTabs.PrevFile}"
+                    Command="{CompiledBinding WindowTabs.PrevFileOrGalleryItem}"
                     ContextMenu="{StaticResource MainContextMenu}"
                     Data="{StaticResource FilledArrowLeftGeometry}"
                     Focusable="False"
@@ -873,18 +873,24 @@
                     Height="{CompiledBinding BottombarHeight.Value}"
                     IconHeight="20"
                     IconWidth="17"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value,
-                                                FallbackValue=False}"
                     IsTabStop="False"
                     Width="80"
-                    x:Name="PreviousButton" />
+                    x:Name="PreviousButton">
+                    <!--  The expanded gallery moves its selection, whether or not the file can go back  -->
+                    <customControls:IconButton.IsEnabled>
+                        <MultiBinding Converter="{x:Static BoolConverters.Or}" FallbackValue="False">
+                            <Binding Path="WindowTabs.ActiveTab.Value.Gallery.IsGalleryExpanded.Value" />
+                            <Binding Path="WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value" />
+                        </MultiBinding>
+                    </customControls:IconButton.IsEnabled>
+                </customControls:IconButton>
 
                 <customControls:IconButton
                     Background="{DynamicResource BottomBarNavBtnBackground}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
                     BorderThickness="0,0,1,0"
                     Classes="hover"
-                    Command="{CompiledBinding WindowTabs.NextFile}"
+                    Command="{CompiledBinding WindowTabs.NextFileOrGalleryItem}"
                     ContextMenu="{StaticResource MainContextMenu}"
                     Data="{StaticResource FilledArrowRightGeometry}"
                     Focusable="False"
@@ -892,11 +898,17 @@
                     Height="{CompiledBinding BottombarHeight.Value}"
                     IconHeight="20"
                     IconWidth="17"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value,
-                                                FallbackValue=False}"
                     IsTabStop="False"
                     Width="80"
-                    x:Name="NextButton" />
+                    x:Name="NextButton">
+                    <!--  The expanded gallery moves its selection, whether or not the file can go forward  -->
+                    <customControls:IconButton.IsEnabled>
+                        <MultiBinding Converter="{x:Static BoolConverters.Or}" FallbackValue="False">
+                            <Binding Path="WindowTabs.ActiveTab.Value.Gallery.IsGalleryExpanded.Value" />
+                            <Binding Path="WindowTabs.ActiveTab.Value.CanNavigateForwards.Value" />
+                        </MultiBinding>
+                    </customControls:IconButton.IsEnabled>
+                </customControls:IconButton>
 
                 <customControls:IconButton
                     Background="{DynamicResource BottomBarToolBtnBackground}"
