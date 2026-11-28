@@ -517,6 +517,7 @@
   "UniformToFill": "均一塗りつぶし",
   "Unknown": "不明",
   "Unpin": "ピン留め解除",
+  "UnrestrictedPanning": "画像をウィンドウの外まで自由に移動できるようにする",
   "UnselectAll": "すべて選択解除",
   "UnsupportedFile": "サポートされていないファイル",
   "Up": "上",

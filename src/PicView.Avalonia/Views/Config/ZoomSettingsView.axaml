@@ -49,7 +49,18 @@
                 x:Name="AllowZoomOutToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
                 IsChecked="{CompiledBinding SettingsViewModel.IsAvoidingZoomingOut.Value}"
+                IsEnabled="{CompiledBinding !SettingsViewModel.IsPanningUnrestricted.Value}"
                 Text="{CompiledBinding Translation.AllowZoomOut.Value,
+                                       Mode=OneWay}" />
+        </Border>
+
+        <!--  Unrestricted panning  -->
+        <Border ui:SearchProperties.Key="UnrestrictedPanning" Classes="searchBorder">
+            <customControls:TextToggleButton
+                x:Name="UnrestrictedPanningToggleButton"
+                Classes="MenuItemHover settingsToggleButton"
+                IsChecked="{CompiledBinding SettingsViewModel.IsPanningUnrestricted.Value}"
+                Text="{CompiledBinding Translation.UnrestrictedPanning.Value,
                                        Mode=OneWay}" />
         </Border>
 

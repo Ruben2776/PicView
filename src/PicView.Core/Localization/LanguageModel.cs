@@ -528,6 +528,7 @@ public class LanguageModel
     public string? UniformToFill { get; set; }
     public string? Unknown { get; set; }
     public string? Unpin { get; set; }
+    public string? UnrestrictedPanning { get; set; }
     public string? UnselectAll { get; set; }
     public string? UnsupportedFile { get; set; }
     public string? Up { get; set; }

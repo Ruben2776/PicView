@@ -517,6 +517,7 @@
   "UniformToFill": "均匀填充",
   "Unknown": "未知",
   "Unpin": "取消固定",
+  "UnrestrictedPanning": "允许将图像自由移动到窗口之外",
   "UnselectAll": "取消全选",
   "UnsupportedFile": "不支持的文件格式",
   "Up": "上",

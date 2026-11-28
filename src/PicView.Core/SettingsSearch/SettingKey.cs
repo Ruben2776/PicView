@@ -69,6 +69,7 @@ public enum SettingKey
     ZoomToFit,
     ResetZoom,
     AllowZoomOut,
+    UnrestrictedPanning,
     AnimatedZoom,
     ZoomPercentagePopup,
     ZoomPreviewer,

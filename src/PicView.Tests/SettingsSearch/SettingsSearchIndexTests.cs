@@ -63,6 +63,16 @@ public class SettingsSearchIndexTests
         Assert.Equal("Appearance-a", theme.CategoryName);
     }
 
+    [Fact]
+    public void Search_UnrestrictedPanningName_SuggestsTheZoomToggle()
+    {
+        var found = SettingsSearchIndex.Search(BuildIn("a"), "UnrestrictedPanning-a");
+
+        var item = Assert.Single(found);
+        Assert.Equal(SettingKey.UnrestrictedPanning, item.Key);
+        Assert.Equal(SettingsCategory.Zoom, item.Category);
+    }
+
     [Theory]
     [InlineData("NavigateBackwards-a", SettingKey.WhenDeletingFile)]
     [InlineData("NavigateForwards-a", SettingKey.WhenDeletingFile)]

@@ -74,6 +74,7 @@
                 Classes="MenuItemHover settingsToggleButton"
                 IsChecked="{CompiledBinding SettingsViewModel.IsNavigatingByClicking.Value,
                                             Mode=TwoWay}"
+                IsEnabled="{CompiledBinding !SettingsViewModel.IsPanningUnrestricted.Value}"
                 Text="{CompiledBinding Translation.NavigateByClicking.Value,
                                        Mode=OneWay}"
                 x:Name="IsNavigatingByClickingToggleButton" />

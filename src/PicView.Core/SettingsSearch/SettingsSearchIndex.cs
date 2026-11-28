@@ -137,6 +137,8 @@ public static class SettingsSearchIndex
             "Reset");
         Add(SettingKey.AllowZoomOut, t.AllowZoomOut,
             "Out Minimum");
+        Add(SettingKey.UnrestrictedPanning, t.UnrestrictedPanning,
+            t.Pan, "Free Canvas Edge Clamp Viewport Move Drag");
         Add(SettingKey.AnimatedZoom, t.UseAnimatedZoom,
             "Animation Smooth");
         Add(SettingKey.ZoomPercentagePopup, t.ShowZoomPercentagePopup,

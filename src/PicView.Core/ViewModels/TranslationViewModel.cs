@@ -423,6 +423,7 @@ public class TranslationViewModel
         Uniform.Value = t.Uniform;
         UniformToFill.Value = t.UniformToFill;
         Unpin.Value = t.Unpin;
+        UnrestrictedPanning.Value = t.UnrestrictedPanning;
         UnselectAll.Value = t.UnselectAll;
         UseAnimatedZoom.Value = t.UseAnimatedZoom;
         UsingMouse.Value = t.UsingMouse;
@@ -858,6 +859,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Uniform { get; } = new();
     public BindableReactiveProperty<string?> UniformToFill { get; } = new();
     public BindableReactiveProperty<string?> Unpin { get; } = new();
+    public BindableReactiveProperty<string?> UnrestrictedPanning { get; } = new();
     public BindableReactiveProperty<string?> UnselectAll { get; } = new();
     public BindableReactiveProperty<string?> UseAnimatedZoom { get; } = new();
     public BindableReactiveProperty<string?> UsingMouse { get; } = new();
