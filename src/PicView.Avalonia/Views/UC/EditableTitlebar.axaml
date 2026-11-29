@@ -1,46 +1,47 @@
 ﻿<UserControl
-    x:Class="PicView.Avalonia.Views.UC.EditableTitlebar"
-    xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
-    xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     Height="{CompiledBinding TitlebarHeight.Value,
                              Mode=OneWay}"
+    ToolTip.Tip="{Binding WindowTabs.ActiveTab.Value.Titles.TitleTooltip, Mode=OneWay}"
+    x:Class="PicView.Avalonia.Views.UC.EditableTitlebar"
     x:DataType="vm:MainWindowViewModel"
-    ToolTip.Tip="{Binding WindowTabs.ActiveTab.Value.Titles.TitleTooltip, Mode=OneWay}">
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Panel>
         <TextBlock
-            x:Name="TextBlock"
-            Height="{CompiledBinding TitlebarHeight.Value,
-                                     Mode=OneWay}"
-            VerticalAlignment="Center"
             FontFamily="avares://PicView.Avalonia/Assets/Fonts/Roboto-Medium.ttf#Roboto"
             FontSize="13"
             FontWeight="Medium"
+            Height="{CompiledBinding TitlebarHeight.Value,
+                                     Mode=OneWay}"
             IsTabStop="False"
             IsVisible="{CompiledBinding !IsEditableTitlebarOpen.Value}"
             LineHeight="30"
             Text="{CompiledBinding WindowTabs.ActiveTab.Value.Titles.Title,
                                    Mode=OneWay}"
             TextAlignment="Center"
-            TextTrimming="CharacterEllipsis" />
+            TextTrimming="CharacterEllipsis"
+            VerticalAlignment="Center"
+            x:Name="TextBlock" />
         <Border
             BorderBrush="{DynamicResource AccentColor}"
             BorderThickness="1"
+            Height="28"
             IsVisible="{CompiledBinding IsEditableTitlebarOpen.Value}">
             <customControls:FuncTextBox
-                x:Name="TextBox"
-                Height="{CompiledBinding TitlebarHeight.Value,
-                                         Mode=OneWay}"
-                Padding="0"
-                VerticalAlignment="Center"
+                BorderThickness="0"
                 FontFamily="avares://PicView.Avalonia/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                 FontSize="13"
                 FontWeight="Medium"
                 IsTabStop="False"
                 LineHeight="28"
+                Padding="0"
+                ScrollViewer.VerticalScrollBarVisibility="Disabled"
                 SelectionForegroundBrush="{DynamicResource SecondaryTextColor}"
-                TextAlignment="Center" />
+                TextAlignment="Center"
+                VerticalContentAlignment="Center"
+                x:Name="TextBox" />
         </Border>
     </Panel>
 </UserControl>
