@@ -292,11 +292,7 @@
             <Color x:Key="ImageInfoSeparatorColor">#FF3A3A3A</Color>
 
             <!--  StartUpMenu  -->
-            <ConicGradientBrush Center="50%,50%" x:Key="StartUpMenuBackground">
-                <GradientStop Color="#ECECECFF" Offset="0.0" />
-                <GradientStop Color="#C6CDF1" Offset="0.5" />
-                <GradientStop Color="#ECECECFF" Offset="1.0" />
-            </ConicGradientBrush>
+            <Color x:Key="StartUpMenuBackground">#fff</Color>
             <Color x:Key="StartUpMenuForeground">#FF616161</Color>
 
             <!--  PopUp  -->
