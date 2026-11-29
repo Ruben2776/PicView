@@ -80,14 +80,14 @@ public static partial class StringExtensions
     public static string CombineWithPercentage(double zoomValue)
     {
         Span<char> buffer = stackalloc char[32];
-        if (!zoomValue.TryFormat(buffer, out var zoomLength))
+        if (!zoomValue.TryFormat(buffer, out var zoomLength, provider: CultureInfo.InvariantCulture))
         {
             return string.Empty;
         }
 
         return string.Create(zoomLength + 1, (zoomValue, zoomLength), static (destination, state) =>
         {
-            state.zoomValue.TryFormat(destination[..state.zoomLength], out _);
+            state.zoomValue.TryFormat(destination[..state.zoomLength], out _, provider: CultureInfo.InvariantCulture);
             destination[state.zoomLength] = '%';
         });
     }
