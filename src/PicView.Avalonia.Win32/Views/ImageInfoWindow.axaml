@@ -229,7 +229,7 @@
                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                             Converter={x:Static ObjectConverters.IsNotNull}}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
-                Text="{CompiledBinding Translation.DuplicateFile.Value,
+                Text="{CompiledBinding Translation.ShowInFolder.Value,
                                        Mode=OneWay}"
                 TextMargin="5,0,5,0"
                 TextMaxWidth="{CompiledBinding InfoWindow.ExtraTextBoxMaxWidth.Value}"
