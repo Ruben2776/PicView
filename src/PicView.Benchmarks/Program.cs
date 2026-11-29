@@ -1,5 +1,5 @@
 using BenchmarkDotNet.Running;
-using PicView.Benchmarks.StringBenchmarks;
+using PicView.Benchmarks.MetadataBenchmarks;
 
 /*
 
@@ -19,4 +19,5 @@ dotnet run -c Release --project src/PicView.Benchmarks
 //BenchmarkRunner.Run<ConfigBenchmark>();
 //BenchmarkRunner.Run<ImageCacheBenchmarks>();
 //BenchmarkRunner.Run<AspectRatioBenchmark>();
-BenchmarkRunner.Run<ImageTitleBenchmark>();
+//BenchmarkRunner.Run<ImageTitleBenchmark>();
+BenchmarkRunner.Run<SdMetadataBenchmark>();

@@ -188,4 +188,21 @@ public sealed class ImageTitleFormatterTests : IDisposable
         Assert.Equal(titles.BaseTitle + " - PicView", titles.TitleWithAppName);
         Assert.Equal(first.FullName + firstDetails + second.FullName + secondDetails, titles.FilePathTitle);
     }
+
+    [Fact]
+    public void GenerateTitleForSideBySide_OneNameInsideTheOther_SwapsEachNameOnce()
+    {
+        // "1.jpg" is also the end of "11.jpg", and its path must not be written into the second name
+        var first = CreateFile("1.jpg", 900);
+        var second = CreateFile("11.jpg", 900);
+        FileInfo[] files = [first, second];
+
+        var titles = ImageTitleFormatter.GenerateTitleForSideBySide(
+            new ImageTitleInfo(first, 800, 600, 0, 2), new ImageTitleInfo(second, 800, 600, 1, 2), 100, files);
+
+        var firstDetails = " (800 x 600, 4:3) 900 B ⇜ || ⇝ ";
+        var secondDetails = $" (800 x 600, 4:3) 900 B [0 & 1 / 2 {Files}]";
+        Assert.Equal("1.jpg" + firstDetails + "11.jpg" + secondDetails, titles.BaseTitle);
+        Assert.Equal(first.FullName + firstDetails + second.FullName + secondDetails, titles.FilePathTitle);
+    }
 }

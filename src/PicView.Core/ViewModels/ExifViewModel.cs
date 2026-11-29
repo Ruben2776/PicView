@@ -998,7 +998,7 @@ public class ExifViewModel : IDisposable
     {
         var normalized = SdMetadataParser.Normalize(value);
         var lineEnd = normalized.IndexOf('\n');
-        return SdMetadataParser.IsSettingsLine(lineEnd < 0 ? normalized : normalized[..lineEnd]);
+        return SdMetadataParser.IsSettingsLine(lineEnd < 0 ? normalized : normalized.AsSpan(0, lineEnd));
     }
 
     private static string? GetField(SdMetadata sd, SdField field) => field switch

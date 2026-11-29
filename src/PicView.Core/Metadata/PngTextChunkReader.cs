@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
@@ -12,7 +13,7 @@ namespace PicView.Core.Metadata;
 /// </summary>
 internal static class PngTextChunkReader
 {
-    private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    internal static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <summary>
     /// Largest single text chunk that will be decoded. ComfyUI workflows run to a few
@@ -61,9 +62,10 @@ internal static class PngTextChunkReader
             {
                 stream.ReadExactly(chunkHeader);
                 var length = BinaryPrimitives.ReadUInt32BigEndian(chunkHeader[..4]);
-                var type = Encoding.ASCII.GetString(chunkHeader[4..]);
+                // Compared as bytes: a PNG has one chunk per block of image data, and none of those needs a string
+                ReadOnlySpan<byte> type = chunkHeader[4..];
 
-                if (type is "IEND")
+                if (type.SequenceEqual("IEND"u8))
                 {
                     break;
                 }
@@ -74,17 +76,28 @@ internal static class PngTextChunkReader
                     break;
                 }
 
-                if (type is "tEXt" or "zTXt" or "iTXt")
+                var isText = type.SequenceEqual("tEXt"u8);
+                var isCompressedText = type.SequenceEqual("zTXt"u8);
+                if (isText || isCompressedText || type.SequenceEqual("iTXt"u8))
                 {
-                    var data = new byte[length];
-                    stream.ReadExactly(data);
+                    (string Keyword, string Text)? entry;
 
-                    var entry = type switch
+                    // Only the decoded strings leave this block, so the chunk is read into a pooled array. A rented
+                    // array is longer than asked for, which is why every decoder is handed the slice
+                    var rented = ArrayPool<byte>.Shared.Rent((int)length);
+                    try
                     {
-                        "tEXt" => DecodeText(data),
-                        "zTXt" => DecodeCompressedText(data),
-                        _ => DecodeInternationalText(data)
-                    };
+                        var data = new ArraySegment<byte>(rented, 0, (int)length);
+                        stream.ReadExactly(data);
+
+                        entry = isText ? DecodeText(data)
+                            : isCompressedText ? DecodeCompressedText(data)
+                            : DecodeInternationalText(data);
+                    }
+                    finally
+                    {
+                        ArrayPool<byte>.Shared.Return(rented);
+                    }
 
                     if (entry is not null)
                     {
@@ -124,9 +137,10 @@ internal static class PngTextChunkReader
     }
 
     /// <summary>zTXt: keyword, null separator, compression method, then zlib-deflated Latin-1 text.</summary>
-    private static (string Keyword, string Text)? DecodeCompressedText(byte[] data)
+    private static (string Keyword, string Text)? DecodeCompressedText(ArraySegment<byte> chunk)
     {
-        var separator = Array.IndexOf(data, (byte)0);
+        ReadOnlySpan<byte> data = chunk;
+        var separator = data.IndexOf((byte)0);
         if (separator <= 0 || data.Length < separator + 2)
         {
             return null;
@@ -138,8 +152,8 @@ internal static class PngTextChunkReader
             return null;
         }
 
-        var keyword = Encoding.Latin1.GetString(data, 0, separator);
-        var text = Inflate(data.AsSpan(separator + 2), Encoding.Latin1);
+        var keyword = Encoding.Latin1.GetString(data[..separator]);
+        var text = Inflate(chunk.Slice(separator + 2), Encoding.Latin1);
         return text is null ? null : (keyword, text);
     }
 
@@ -147,34 +161,34 @@ internal static class PngTextChunkReader
     /// iTXt: keyword, null, compression flag, compression method, language tag, null,
     /// translated keyword, null, then UTF-8 text that is deflated when the flag is set.
     /// </summary>
-    private static (string Keyword, string Text)? DecodeInternationalText(byte[] data)
+    private static (string Keyword, string Text)? DecodeInternationalText(ArraySegment<byte> chunk)
     {
-        var separator = Array.IndexOf(data, (byte)0);
+        ReadOnlySpan<byte> data = chunk;
+        var separator = data.IndexOf((byte)0);
         if (separator <= 0 || data.Length < separator + 3)
         {
             return null;
         }
 
-        var keyword = Encoding.Latin1.GetString(data, 0, separator);
+        var keyword = Encoding.Latin1.GetString(data[..separator]);
         var isCompressed = data[separator + 1] != 0;
         var compressionMethod = data[separator + 2];
 
-        var languageEnd = Array.IndexOf(data, (byte)0, separator + 3);
+        var languageEnd = IndexOfNull(data, separator + 3);
         if (languageEnd < 0)
         {
             return null;
         }
 
-        var translatedEnd = Array.IndexOf(data, (byte)0, languageEnd + 1);
+        var translatedEnd = IndexOfNull(data, languageEnd + 1);
         if (translatedEnd < 0)
         {
             return null;
         }
 
-        var payload = data.AsSpan(translatedEnd + 1);
         if (!isCompressed)
         {
-            return (keyword, Encoding.UTF8.GetString(payload));
+            return (keyword, Encoding.UTF8.GetString(data[(translatedEnd + 1)..]));
         }
 
         if (compressionMethod != 0)
@@ -182,18 +196,30 @@ internal static class PngTextChunkReader
             return null;
         }
 
-        var text = Inflate(payload, Encoding.UTF8);
+        var text = Inflate(chunk.Slice(translatedEnd + 1), Encoding.UTF8);
         return text is null ? null : (keyword, text);
     }
 
-    private static string? Inflate(ReadOnlySpan<byte> compressed, Encoding encoding)
+    /// <summary>
+    /// The index in <paramref name="data"/> of the first null byte at or after <paramref name="start"/>, or -1.
+    /// </summary>
+    private static int IndexOfNull(ReadOnlySpan<byte> data, int start)
+    {
+        var index = data[start..].IndexOf((byte)0);
+        return index < 0 ? -1 : start + index;
+    }
+
+    /// <summary>
+    /// Inflates <paramref name="compressed"/> into text. It takes the array rather than a span because a stream can
+    /// wrap an array without copying it.
+    /// </summary>
+    private static string? Inflate(ArraySegment<byte> compressed, Encoding encoding)
     {
         try
         {
-            using var input = new MemoryStream(compressed.ToArray());
+            using var input = new MemoryStream(compressed.Array!, compressed.Offset, compressed.Count, writable: false);
             using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-            var inflated = ReadAtMost(zlib, MaxInflatedLength);
-            return inflated is null ? null : encoding.GetString(inflated);
+            return ReadTextAtMost(zlib, MaxInflatedLength, encoding);
         }
         catch (Exception e)
         {
@@ -203,24 +229,32 @@ internal static class PngTextChunkReader
     }
 
     /// <summary>
-    /// Reads <paramref name="source"/> to its end, or returns null as soon as it gives more than
-    /// <paramref name="maxLength"/> bytes.
+    /// Reads <paramref name="source"/> to its end and decodes it as text, or returns null as soon as it gives more
+    /// than <paramref name="maxLength"/> bytes.
     /// </summary>
-    internal static byte[]? ReadAtMost(Stream source, int maxLength)
+    internal static string? ReadTextAtMost(Stream source, int maxLength, Encoding encoding)
     {
         using var output = new MemoryStream();
-        var buffer = new byte[81920];
-        int read;
-        while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+        var buffer = ArrayPool<byte>.Shared.Rent(81920);
+        try
         {
-            if (output.Length + read > maxLength)
+            int read;
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
             {
-                return null;
+                if (output.Length + read > maxLength)
+                {
+                    return null;
+                }
+
+                output.Write(buffer, 0, read);
             }
 
-            output.Write(buffer, 0, read);
+            // Decoded from the stream's own buffer, without a copy of everything that was read
+            return encoding.GetString(output.GetBuffer(), 0, (int)output.Length);
         }
-
-        return output.ToArray();
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 }

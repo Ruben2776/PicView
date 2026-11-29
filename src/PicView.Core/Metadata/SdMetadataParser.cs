@@ -11,6 +11,11 @@ namespace PicView.Core.Metadata;
 internal static class SdMetadataParser
 {
     /// <summary>
+    /// Room for the settings a JSON payload gives, at most seven, so the list never has to grow.
+    /// </summary>
+    private const int SettingsCapacity = 8;
+
+    /// <summary>
     /// Parses the plain-text block written by Automatic1111, Forge and SD.Next:
     /// <code>
     /// a prompt, possibly several lines
@@ -20,47 +25,63 @@ internal static class SdMetadataParser
     /// </summary>
     public static SdMetadata ParseA1111(string text, string generator = "Automatic1111")
     {
-        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        // The prompt, the negative prompt and the settings are three stretches of the text, one after the other, so
+        // the lines are walked where they are and only the three results become strings
+        var all = text.Replace("\r\n", "\n", StringComparison.Ordinal).AsSpan();
 
         // The settings line is the last key: value line; everything above it is prompt text,
         // which may itself contain colons and commas.
-        var settingsIndex = -1;
-        for (var i = lines.Length - 1; i >= 0; i--)
+        var settingsStart = -1;
+        for (var lineEnd = all.Length;;)
         {
-            if (!IsSettingsLine(lines[i]))
+            var lineBreak = all[..lineEnd].LastIndexOf('\n');
+            if (IsSettingsLine(all[(lineBreak + 1)..lineEnd]))
             {
-                continue;
+                settingsStart = lineBreak + 1;
+                break;
             }
 
-            settingsIndex = i;
-            break;
+            if (lineBreak < 0)
+            {
+                break;
+            }
+
+            lineEnd = lineBreak;
         }
 
-        var promptEnd = settingsIndex < 0 ? lines.Length : settingsIndex;
+        // Everything above the settings line, without the line break that ends it
+        var above = settingsStart < 0 ? all : all[..Math.Max(settingsStart - 1, 0)];
 
         const string negativeMarker = "Negative prompt:";
-        var negativeIndex = -1;
-        for (var i = 0; i < promptEnd; i++)
+        var negativeStart = -1;
+        for (var lineStart = 0;;)
         {
-            if (!lines[i].StartsWith(negativeMarker, StringComparison.OrdinalIgnoreCase))
+            var lineLength = above[lineStart..].IndexOf('\n');
+            var line = lineLength < 0 ? above[lineStart..] : above.Slice(lineStart, lineLength);
+            if (line.StartsWith(negativeMarker, StringComparison.OrdinalIgnoreCase))
             {
-                continue;
+                negativeStart = lineStart;
+                break;
             }
 
-            negativeIndex = i;
-            break;
+            if (lineLength < 0)
+            {
+                break;
+            }
+
+            lineStart += lineLength + 1;
         }
 
         string? negative = null;
-        if (negativeIndex >= 0)
+        var promptPart = above;
+        if (negativeStart >= 0)
         {
-            var negativeLines = lines[negativeIndex..promptEnd];
-            negativeLines[0] = negativeLines[0][negativeMarker.Length..];
-            negative = string.Join('\n', negativeLines).Trim();
+            negative = above[(negativeStart + negativeMarker.Length)..].Trim().ToString();
+            promptPart = above[..Math.Max(negativeStart - 1, 0)];
         }
 
-        var prompt = string.Join('\n', lines[..(negativeIndex >= 0 ? negativeIndex : promptEnd)]).Trim();
-        var settings = settingsIndex < 0 ? null : string.Join('\n', lines[settingsIndex..]).Trim();
+        var prompt = promptPart.Trim().ToString();
+        var settings = settingsStart < 0 ? null : all[settingsStart..].Trim().ToString();
 
         return new SdMetadata
         {
@@ -113,7 +134,7 @@ internal static class SdMetadataParser
     /// both colons and commas (prompt weighting, LoRA syntax), so at least two well-formed pairs
     /// are required before a line is taken for settings rather than prompt text.
     /// </summary>
-    internal static bool IsSettingsLine(string line)
+    internal static bool IsSettingsLine(ReadOnlySpan<char> line)
     {
         var trimmed = line.Trim();
         if (trimmed.Length == 0 || !char.IsLetter(trimmed[0]))
@@ -127,9 +148,9 @@ internal static class SdMetadataParser
         }
 
         var pairs = 0;
-        foreach (var segment in trimmed.Split(", ", StringSplitOptions.TrimEntries))
+        foreach (var segment in trimmed.Split(", ".AsSpan()))
         {
-            if (IsKeyValuePair(segment) && ++pairs >= 2)
+            if (IsKeyValuePair(trimmed[segment].Trim()) && ++pairs >= 2)
             {
                 return true;
             }
@@ -139,7 +160,7 @@ internal static class SdMetadataParser
     }
 
     /// <summary>Matches "Some key: value", where the key is a short run of plain words.</summary>
-    private static bool IsKeyValuePair(string segment)
+    private static bool IsKeyValuePair(ReadOnlySpan<char> segment)
     {
         var colon = segment.IndexOf(": ", StringComparison.Ordinal);
         if (colon <= 0 || colon > 32 || !char.IsLetter(segment[0]))
@@ -147,7 +168,7 @@ internal static class SdMetadataParser
             return false;
         }
 
-        foreach (var c in segment.AsSpan(0, colon))
+        foreach (var c in segment[..colon])
         {
             if (!char.IsLetterOrDigit(c) && c is not (' ' or '_' or '-' or '/' or '+'))
             {
@@ -178,7 +199,7 @@ internal static class SdMetadataParser
 
             string? prompt = null;
             string? negative = null;
-            var settings = new List<string>();
+            var settings = new List<string>(SettingsCapacity);
 
             if (sampler.HasValue && sampler.Value.TryGetProperty("inputs", out var samplerInputs))
             {
@@ -219,7 +240,7 @@ internal static class SdMetadataParser
                 Prompt = prompt,
                 NegativePrompt = negative,
                 Settings = settings.Count == 0 ? null : string.Join(", ", settings),
-                Raw = Prettify(workflowJson ?? promptJson)
+                Raw = workflowJson is null ? Prettify(nodes) : Prettify(workflowJson)
             };
         }
         catch (Exception e)
@@ -387,13 +408,15 @@ internal static class SdMetadataParser
         try
         {
             string? negative = null;
-            var settings = new List<string>();
+            string? indentedComment = null;
+            var settings = new List<string>(SettingsCapacity);
             var prompt = NullIfEmpty(description);
 
             if (!string.IsNullOrWhiteSpace(commentJson) && commentJson.TrimStart().StartsWith('{'))
             {
                 using var document = JsonDocument.Parse(commentJson);
                 var root = document.RootElement;
+                indentedComment = Prettify(root);
 
                 // V4+ keeps the base prompt and each character's prompt separately; the Description
                 // chunk and "prompt" only hold the base, so the V4 captions take precedence.
@@ -420,7 +443,8 @@ internal static class SdMetadataParser
                 Prompt = prompt,
                 NegativePrompt = negative,
                 Settings = settings.Count == 0 ? null : string.Join(", ", settings),
-                Raw = commentJson is null ? description ?? string.Empty : Prettify(commentJson)
+                Raw = indentedComment ??
+                      (commentJson is null ? description ?? string.Empty : Prettify(commentJson))
             };
         }
         catch (Exception e)
@@ -477,7 +501,7 @@ internal static class SdMetadataParser
                 return null;
             }
 
-            var settings = new List<string>();
+            var settings = new List<string>(SettingsCapacity);
             AppendSetting(settings, root, "steps", "Steps");
             AppendSetting(settings, root, "cfg_scale", "CFG scale");
             AppendSetting(settings, root, "scheduler", "Sampler");
@@ -499,7 +523,7 @@ internal static class SdMetadataParser
                 Prompt = prompt,
                 NegativePrompt = negative,
                 Settings = settings.Count == 0 ? null : string.Join(", ", settings),
-                Raw = Prettify(json)
+                Raw = Prettify(root)
             };
         }
         catch (Exception e)
@@ -531,13 +555,29 @@ internal static class SdMetadataParser
             _ => null
         };
 
-        if (string.IsNullOrWhiteSpace(text) ||
-            settings.Exists(s => s.StartsWith($"{label}:", StringComparison.Ordinal)))
+        if (string.IsNullOrWhiteSpace(text) || HasSetting(settings, label))
         {
             return;
         }
 
         settings.Add($"{label}: {text}");
+    }
+
+    /// <summary>
+    /// True when <paramref name="settings"/> already holds a "<paramref name="label"/>: ..." entry.
+    /// </summary>
+    private static bool HasSetting(List<string> settings, string label)
+    {
+        foreach (var setting in settings)
+        {
+            if (setting.Length > label.Length && setting[label.Length] == ':' &&
+                setting.StartsWith(label, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -548,18 +588,27 @@ internal static class SdMetadataParser
         try
         {
             using var document = JsonDocument.Parse(json);
-            using var buffer = new MemoryStream();
-            using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
-            {
-                document.WriteTo(writer);
-            }
-
-            return Encoding.UTF8.GetString(buffer.ToArray());
+            return Prettify(document.RootElement);
         }
         catch (JsonException)
         {
             return json;
         }
+    }
+
+    /// <summary>
+    /// Re-indents JSON that is already parsed, so a payload that was just read is not parsed a second time.
+    /// </summary>
+    private static string Prettify(JsonElement json)
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+        {
+            json.WriteTo(writer);
+        }
+
+        // Decoded from the stream's own buffer, without a copy of the whole text
+        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;

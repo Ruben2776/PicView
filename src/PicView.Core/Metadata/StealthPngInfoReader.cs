@@ -112,26 +112,17 @@ internal static class StealthPngInfoReader
             return null;
         }
 
-        if (compressed)
-        {
-            data = Inflate(data);
-            if (data is null)
-            {
-                return null;
-            }
-        }
-
-        var text = Encoding.UTF8.GetString(data);
+        var text = compressed ? Inflate(data) : Encoding.UTF8.GetString(data);
         return string.IsNullOrWhiteSpace(text) ? null : new StealthPayload(text, mode, compressed);
     }
 
-    private static byte[]? Inflate(byte[] compressed)
+    private static string? Inflate(byte[] compressed)
     {
         try
         {
             using var input = new MemoryStream(compressed);
             using var gzip = new GZipStream(input, CompressionMode.Decompress);
-            return PngTextChunkReader.ReadAtMost(gzip, PngTextChunkReader.MaxInflatedLength);
+            return PngTextChunkReader.ReadTextAtMost(gzip, PngTextChunkReader.MaxInflatedLength, Encoding.UTF8);
         }
         catch (Exception e)
         {

@@ -86,7 +86,9 @@ public static class ImageTitleFormatter
         using var sb = ZString.CreateStringBuilder(true);
 
         // First image details
-        sb.Append(first.FileInfo.Name);
+        var firstName = first.FileInfo.Name;
+        var secondName = second.FileInfo.Name;
+        sb.Append(firstName);
         sb.Append(" (");
         sb.Append(first.Width);
         sb.Append(" x ");
@@ -99,7 +101,8 @@ public static class ImageTitleFormatter
         sb.Append(" \u21dc || \u21dd ");
 
         // Second image details
-        sb.Append(second.FileInfo.Name);
+        var secondNameStart = sb.Length;
+        sb.Append(secondName);
         sb.Append(" (");
         sb.Append(second.Width);
         sb.Append(" x ");
@@ -124,13 +127,17 @@ public static class ImageTitleFormatter
         
         sb.Advance(WriteZoomPercentage(sb.GetSpan(MaxZoomLength), zoom));
 
-        var baseTitle = sb.ToString();
-        var fullTitle = $"{baseTitle} - {StringExtensions.AppName}";
-        
-        // Construct FilePathTitle replacing the file names with their full paths
-        var filePathTitle = baseTitle;
-        filePathTitle = filePathTitle.Replace(first.FileInfo.Name, first.FileInfo.FullName);
-        filePathTitle = filePathTitle.Replace(second.FileInfo.Name, second.FileInfo.FullName);
+        var title = sb.AsSpan();
+        var baseTitle = title.ToString();
+        var fullTitle = string.Concat(title, AppNameSuffix);
+
+        // The full-path title is the base title with each name swapped for its path. The names sit where they were
+        // appended, so the title is put together around them in one go, with nothing to search for
+        var filePathTitle = string.Concat(
+            first.FileInfo.FullName,
+            title[firstName.Length..secondNameStart],
+            second.FileInfo.FullName,
+            title[(secondNameStart + secondName.Length)..]);
 
         return new WindowTitles
         {

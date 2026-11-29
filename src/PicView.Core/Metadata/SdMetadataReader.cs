@@ -24,11 +24,13 @@ public static class SdMetadataReader
     {
         try
         {
-            var container = SniffContainer(fileInfo);
+            var container = SdContainer.Other;
 
             if (fileInfo is { Exists: true })
             {
+                // One stream serves both the file type and the text chunks
                 using var stream = new FileStream(fileInfo.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
+                container = SniffContainer(stream);
                 var chunks = PngTextChunkReader.Read(stream);
                 if (chunks is not null)
                 {
@@ -292,17 +294,34 @@ public static class SdMetadataReader
 
         try
         {
-            Span<byte> header = stackalloc byte[12];
             using var stream = new FileStream(fileInfo.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var read = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
-            header = header[..read];
+            return SniffContainer(stream);
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(SdMetadataReader), nameof(SniffContainer), e);
+        }
 
-            if (header.StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }))
+        return SdContainer.Other;
+    }
+
+    /// <summary>Identifies the file type from the first bytes of <paramref name="stream"/>.</summary>
+    private static SdContainer SniffContainer(Stream stream)
+    {
+        try
+        {
+            Span<byte> buffer = stackalloc byte[12];
+            stream.Position = 0;
+            var read = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            ReadOnlySpan<byte> header = buffer[..read];
+            ReadOnlySpan<byte> jpegSignature = [0xFF, 0xD8, 0xFF];
+
+            if (header.StartsWith(PngTextChunkReader.Signature))
             {
                 return SdContainer.Png;
             }
 
-            if (header.StartsWith(new byte[] { 0xFF, 0xD8, 0xFF }))
+            if (header.StartsWith(jpegSignature))
             {
                 return SdContainer.Jpeg;
             }
