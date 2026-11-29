@@ -278,6 +278,24 @@ public class WindowModeSwitcherTests
     }
 
     [AvaloniaFact]
+    public void ResizedByHand_AutoFitWindow_LiftsTheFitsLimitsAtOnce()
+    {
+        Settings.WindowProperties.AutoFit = true;
+        var (switcher, _, vm, window) = CreateWindow();
+        window.SizeToContent = SizeToContent.WidthAndHeight;
+        vm.WindowMaxWidth.Value = 400;
+        vm.WindowMaxHeight.Value = 300;
+
+        // As Windows arranges the window, as Win+Left does, before it reads the window's limits
+        switcher.ResizedByHand();
+
+        Assert.False(vm.WindowModeState.Value.AutoFit);
+        Assert.Equal(SizeToContent.Manual, window.SizeToContent);
+        Assert.Equal(double.NaN, vm.WindowMaxWidth.Value);
+        Assert.Equal(double.NaN, vm.WindowMaxHeight.Value);
+    }
+
+    [AvaloniaFact]
     public void Remembered_StaysInItsWindow()
     {
         var (first, _, _, _) = CreateWindow();

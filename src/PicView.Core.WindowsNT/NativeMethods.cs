@@ -20,6 +20,12 @@ public static partial class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AllowSetForegroundWindow(uint dwProcessId);
 
+    // Whether Windows arranged the window, as snapping it with Win+Left or Win+Right does. Missing before Windows 10
+    // build 20348
+    [LibraryImport("User32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindowArranged(IntPtr hwnd);
+
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetNamedPipeServerProcessId(SafePipeHandle Pipe, out uint ServerProcessId);

@@ -31,6 +31,7 @@ public partial class WinMainWindow : MainWindow
         SharedTitleBar = Titlebar;
         SharedMainView = MainView;
         UIHelper.Initialize(this);
+        ArrangedWindowHook.Attach(this);
     }
 
     protected override IWindowProvider CreateWindowProvider() => new Win32WindowProvider();
