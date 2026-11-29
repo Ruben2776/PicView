@@ -25,6 +25,9 @@ public static class SettingsSearchIndex
             t.FileManagement, t.PermanentlyDelete, t.DeleteFile, "Delete Confirm Dialog");
         Add(SettingKey.ConfirmRecycle, t.ShowConfirmationDialogWhenMovingFileToRecycleBin,
             t.FileManagement, t.MoveToRecycleBin, t.DeleteFile, "Delete Trash Confirm Dialog");
+        Add(SettingKey.RecycleOnSave, t.RecycleFilesWhenSaving,
+            t.FileManagement, t.MoveToRecycleBin, t.Save, t.Crop, t.Resize, t.ConvertTo, t.OptimizeImage,
+            "Trash Backup Overwrite");
         Add(SettingKey.FileHistory, t.OpenFileHistory,
             t.FileManagement, t.FileHistoryEnabled, t.FileHistoryDisabled, "Recent History");
         Add(SettingKey.FullPathInTitleBar, t.ShowFullPathInTitleBar,

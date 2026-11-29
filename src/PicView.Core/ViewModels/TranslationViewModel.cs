@@ -226,6 +226,7 @@ public class TranslationViewModel
         MouseWheel.Value = t.MouseWheel;
         MotionPhoto.Value = t.MotionPhoto;
         MoveToRecycleBin.Value = t.MoveToRecycleBin;
+        RecycleFilesWhenSaving.Value = t.RecycleFilesWhenSaving;
         MoveWindow.Value = t.MoveWindow;
         Navigate.Value = t.Navigate;
         NavigateBackwards.Value = t.NavigateBackwards;
@@ -662,6 +663,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> MouseWheel { get; } = new();
     public BindableReactiveProperty<string?> MotionPhoto { get; } = new();
     public BindableReactiveProperty<string?> MoveToRecycleBin { get; } = new();
+    public BindableReactiveProperty<string?> RecycleFilesWhenSaving { get; } = new();
     public BindableReactiveProperty<string?> MoveWindow { get; } = new();
     public BindableReactiveProperty<string?> Navigate { get; } = new();
     public BindableReactiveProperty<string?> NavigateBackwards { get; } = new();
@@ -893,4 +895,4 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> IsUsingTouchpad { get; } = new();
 
     #endregion
-}
+}

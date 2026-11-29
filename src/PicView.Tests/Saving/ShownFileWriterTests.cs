@@ -538,6 +538,52 @@ public class ShownFileWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task OverItself_RecycleOnSaveOff_WritesWithNoBackup()
+    {
+        Settings.UIProperties.RecycleOnSave = false;
+        var source = WriteImage("source.png", MagickColors.Red, 2, 1);
+        var tab = await LoadTabAsync(source);
+        tab.Orientation.TurnRight();
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, OverItself());
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        Assert.Empty(_platform.Deleted);
+        AssertSize(source, 1, 2);
+    }
+
+    [Fact]
+    public async Task Copy_OntoExistingFile_RecycleOnSaveOff_RecyclesNothing()
+    {
+        Settings.UIProperties.RecycleOnSave = false;
+        var source = WriteImage("source.png", MagickColors.Red, 2, 1);
+        var existing = WriteImage("existing.png", MagickColors.Blue, 4, 4);
+        var tab = CreateTab(source);
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, CopyTo(existing));
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        Assert.Empty(_platform.Deleted);
+        AssertSize(existing, 2, 1);
+    }
+
+    [Fact]
+    public async Task Replace_RecycleOnSaveOff_DeletesTheOriginalPermanently()
+    {
+        Settings.UIProperties.RecycleOnSave = false;
+        var source = WriteImage("a.png", MagickColors.Red, 2, 1);
+        var tab = await LoadTabAsync(source);
+        var newPath = Path.Combine(_testDirectory, "a.jpg");
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, ReplaceWith(newPath));
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        Assert.False(File.Exists(source));
+        Assert.Empty(_platform.Deleted);
+        Assert.Equal(newPath, tab.Model.FileInfo?.FullName);
+    }
+
+    [Fact]
     public async Task OverItself_RecyclesTheBackupQuietly()
     {
         var source = WriteImage("source.png", MagickColors.Red, 2, 1);

@@ -209,6 +209,12 @@ public class UIProperties
     public bool ShowPermanentDeletionConfirmation { get; set; } = true;
 
     /// <summary>
+    /// Whether saving, cropping, resizing, converting and optimizing send the file they write over or replace to the
+    /// Recycle Bin (Trash). When false the file is written over, or deleted, with no copy kept.
+    /// </summary>
+    public bool RecycleOnSave { get; set; } = true;
+
+    /// <summary>
     /// Indicates whether the application limits the background color to just behind the picture.
     /// </summary>
     public bool IsConstrainBackgroundColorEnabled { get; set; } = false;

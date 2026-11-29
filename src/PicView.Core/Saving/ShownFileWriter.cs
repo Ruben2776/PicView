@@ -201,14 +201,14 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
         await ResetEffectsAsync(result).ConfigureAwait(false);
     }
 
-    // Sends the original to the Recycle Bin when its drive has one, and deletes it only on a drive with none. When the
-    // recycle fails it is kept: the user may have refused the shell's "delete permanently?" for a file too large for
-    // the bin. A failure is logged: the new file is written and shown
+    // Sends the original to the Recycle Bin when its drive has one and the user keeps Recycle On Save on, and deletes it
+    // otherwise. When the recycle fails it is kept: the user may have refused the shell's "delete permanently?" for a
+    // file too large for the bin. A failure is logged: the new file is written and shown
     private static async ValueTask RemoveOriginalAsync(IPlatformSpecificService? platform, string original)
     {
         try
         {
-            if (platform is not null && platform.CanMoveToRecycleBin(original))
+            if (Settings.UIProperties.RecycleOnSave && platform is not null && platform.CanMoveToRecycleBin(original))
             {
                 if (!await platform.DeleteFile(original, recycle: true).ConfigureAwait(false))
                 {
@@ -282,10 +282,11 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
     // TODO: a future Undo/Redo (Ctrl+Z, Ctrl+Y) should restore the overwritten file from this recycled copy.
     // Sends a copy of the file at path to the Recycle Bin before it is written over. The copy is made in the temp
     // folder, so it is the temp folder's drive that needs a bin, and it is recycled quietly: a plain Save asks nothing.
-    // A failure is logged, the copy is left for TempFileManager.Cleanup and the write goes on
+    // A failure is logged, the copy is left for TempFileManager.Cleanup and the write goes on. With Recycle On Save off
+    // no copy is made
     private static async ValueTask BackUpToRecycleBinAsync(IPlatformSpecificService? platform, string path)
     {
-        if (platform is null)
+        if (platform is null || !Settings.UIProperties.RecycleOnSave)
         {
             return;
         }

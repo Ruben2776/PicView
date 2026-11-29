@@ -364,6 +364,7 @@
   "RawCamera": "Rå kamera",
   "RawMetadata": "Rå metadata",
   "RecentFiles": "Senaste filer",
+  "RecycleFilesWhenSaving": "Flytta filer till papperskorgen när de skrivs över eller konverteras",
   "Red": "Röd",
   "RedEyeReduction": "Ta bort röda ögon",
   "Reload": "Hämta igen",

@@ -364,6 +364,7 @@
   "RawCamera": "صورة خام من الكاميرا",
   "RawMetadata": "Raw metadata",
   "RecentFiles": "الملفات الأخيرة",
+  "RecycleFilesWhenSaving": "نقل الملفات إلى سلة المحذوفات عند الحفظ فوقها أو تحويلها",
   "Red": "أحمر",
   "RedEyeReduction": "تقليل احمرار العين",
   "Reload": "إعادة التحميل",

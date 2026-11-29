@@ -364,6 +364,7 @@
   "RawCamera": "RAWカメラ",
   "RawMetadata": "生のメタデータ",
   "RecentFiles": "最近使ったファイル",
+  "RecycleFilesWhenSaving": "上書き保存または変換するときにファイルをごみ箱に移動する",
   "Red": "赤",
   "RedEyeReduction": "赤目軽減",
   "Reload": "再読み込み",

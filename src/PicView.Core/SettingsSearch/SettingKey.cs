@@ -10,6 +10,7 @@ public enum SettingKey
     ApplicationStartup,
     ConfirmPermanentDelete,
     ConfirmRecycle,
+    RecycleOnSave,
     FileHistory,
     FullPathInTitleBar,
     WhenDeletingFile,

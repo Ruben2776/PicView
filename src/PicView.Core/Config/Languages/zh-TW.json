@@ -364,6 +364,7 @@
   "RawCamera": "Raw 相機",
   "RawMetadata": "原始中繼資料",
   "RecentFiles": "最近檔案",
+  "RecycleFilesWhenSaving": "覆寫儲存或轉換檔案時將其移至資源回收筒",
   "Red": "紅色",
   "RedEyeReduction": "紅眼縮減",
   "Reload": "重新載入",

@@ -364,6 +364,7 @@
   "RawCamera": "Raw 카메라",
   "RawMetadata": "원시 메타데이터",
   "RecentFiles": "최근 파일",
+  "RecycleFilesWhenSaving": "덮어쓰거나 변환할 때 파일을 휴지통으로 이동",
   "Red": "빨강",
   "RedEyeReduction": "적목 감소",
   "Reload": "다시 불러오기",

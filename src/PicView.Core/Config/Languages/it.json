@@ -364,6 +364,7 @@
   "RawCamera": "Fotocamera Raw",
   "RawMetadata": "Metadati grezzi",
   "RecentFiles": "File recenti",
+  "RecycleFilesWhenSaving": "Sposta i file nel cestino quando vengono sovrascritti o convertiti",
   "Red": "Rosso",
   "RedEyeReduction": "Riduzione occhi rossi",
   "Reload": "Ricaricare",

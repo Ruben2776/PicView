@@ -79,6 +79,18 @@
             </StackPanel>
         </Border>
 
+        <Border ui:SearchProperties.Key="RecycleOnSave" Classes="searchBorder">
+            <StackPanel>
+                <customControls:TextToggleButton
+                    x:Name="RecycleOnSaveToggleButton"
+                    Classes="MenuItemHover settingsToggleButton"
+                    IsChecked="{CompiledBinding SettingsViewModel.IsRecyclingOnSave.Value,
+                                                Mode=TwoWay}"
+                    Text="{CompiledBinding Translation.RecycleFilesWhenSaving.Value,
+                                           Mode=OneWay}" />
+            </StackPanel>
+        </Border>
+
         <Border ui:SearchProperties.Key="FileHistory" Classes="searchBorder">
             <customControls:TextToggleButton
                 x:Name="FileHistoryToggleButton"
@@ -124,4 +136,4 @@
             </StackPanel>
         </Border>
     </StackPanel>
-</UserControl>
+</UserControl>

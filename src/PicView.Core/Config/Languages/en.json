@@ -364,6 +364,7 @@
   "RawCamera": "Raw Camera",
   "RawMetadata": "Raw metadata",
   "RecentFiles": "Recent files",
+  "RecycleFilesWhenSaving": "Move files to the recycle bin when saving over or converting them",
   "Red": "Red",
   "RedEyeReduction": "Red eye reduction",
   "Reload": "Reload",

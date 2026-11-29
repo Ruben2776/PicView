@@ -364,6 +364,7 @@
   "RawCamera": "Cámara Raw",
   "RawMetadata": "Metadatos sin procesar",
   "RecentFiles": "Archivos recientes",
+  "RecycleFilesWhenSaving": "Mover archivos a la papelera al sobrescribirlos o convertirlos",
   "Red": "Rojo",
   "RedEyeReduction": "Reducción de ojos rojos",
   "Reload": "Recargar",

@@ -364,6 +364,7 @@
   "RawCamera": "Caméra Raw",
   "RawMetadata": "Métadonnées brutes",
   "RecentFiles": "Fichiers récents",
+  "RecycleFilesWhenSaving": "Déplacer les fichiers vers la corbeille lors de leur écrasement ou conversion",
   "Red": "Rouge",
   "RedEyeReduction": "Réduction des yeux rouges",
   "Reload": "Recharger",
