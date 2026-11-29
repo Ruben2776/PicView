@@ -34,14 +34,15 @@
                     Width="{CompiledBinding ParentWindowContext.ScrollViewerWidth.Value}"
                     x:Name="StackScrollViewer">
                     <Border
-                        Background="{CompiledBinding ParentWindowContext.WindowSettings.ConstrainedImageBackground.Value,
-                                                     Mode=OneWay}"
                         Height="{CompiledBinding ParentWindowContext.ImageHeight.Value}"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Width="{CompiledBinding ParentWindowContext.ImageWidth.Value}">
                         <Grid x:Name="StackHost">
+                            <!--  A paints the constrained background in the exact rectangle of its image  -->
                             <customControls:PicBox
+                                ImageBackground="{CompiledBinding ParentWindowContext.WindowSettings.ConstrainedImageBackground.Value,
+                                                                  Mode=OneWay}"
                                 ImageType="{CompiledBinding $parent[uc:ComparisonViewer].Comparison.ImageTypeA.Value}"
                                 Source="{CompiledBinding $parent[uc:ComparisonViewer].Comparison.ImageA.Value,
                                                          Converter={StaticResource DisplayableConverter}}"

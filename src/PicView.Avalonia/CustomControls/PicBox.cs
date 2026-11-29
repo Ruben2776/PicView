@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -48,6 +48,12 @@ public class PicBox : Control
             nameof(StretchDirection),
             StretchDirection.Both);
     
+    /// <summary>
+    /// Defines the <see cref="ImageBackground"/> property.
+    /// </summary>
+    public static readonly StyledProperty<IBrush?> ImageBackgroundProperty =
+        AvaloniaProperty.Register<PicBox, IBrush?>(nameof(ImageBackground));
+
     /// <summary>
     ///     Defines the <see cref="ImageType" /> property.
     /// </summary>
@@ -146,6 +152,17 @@ public class PicBox : Control
         set => SetValue(StretchDirectionProperty, value);
     }
 
+    /// <summary>
+    /// Gets or sets the brush painted under the image, in exactly the rectangle the image is drawn in. A container's
+    /// background would not do: layout rounds its size to whole pixels while the image keeps its aspect ratio, which
+    /// leaves a sliver of background showing past the image's bottom or right edge.
+    /// </summary>
+    public IBrush? ImageBackground
+    {
+        get => GetValue(ImageBackgroundProperty);
+        set => SetValue(ImageBackgroundProperty, value);
+    }
+
     /// <inheritdoc />
     protected override bool BypassFlowDirectionPolicies => true;
     
@@ -153,7 +170,8 @@ public class PicBox : Control
     
     static PicBox()
     {
-        AffectsRender<PicBox>(SourceProperty, StretchProperty, StretchDirectionProperty, BlendModeProperty);
+        AffectsRender<PicBox>(SourceProperty, StretchProperty, StretchDirectionProperty, BlendModeProperty,
+            ImageBackgroundProperty);
         AffectsMeasure<PicBox>(SourceProperty, StretchProperty, StretchDirectionProperty);
         AutomationProperties.ControlTypeOverrideProperty.OverrideDefaultValue<PicBox>(AutomationControlType.Image);
     }
@@ -336,12 +354,6 @@ public class PicBox : Control
 
     private void RenderImageSource(DrawingContext context, IImage source)
     {
-        // A running animation draws over the whole control; the still image under it would show through transparency
-        if (Player is not null)
-        {
-            return;
-        }
-
         var viewPort = new Rect(Bounds.Size);
         var sourceSize = GetImageSize(source);
 
@@ -350,6 +362,28 @@ public class PicBox : Control
         var destRect = viewPort
             .CenterRect(new Rect(scaledSize))
             .Intersect(viewPort);
+
+        // With a background, the background and the image are drawn with aliased edges, so both cover exactly the same
+        // pixels. Anti-aliased, a pixel the image's edge only partly covers would be partly covered by the background
+        // too, which would blend into it as a faint line along the edge wherever a zoom puts the edge between pixels
+        var background = ImageBackground;
+        var edgeMode = background is null ? EdgeMode.Unspecified : EdgeMode.Aliased;
+
+        // Under a running animation too, which draws over the whole control
+        if (background is not null)
+        {
+            using (context.PushRenderOptions(new RenderOptions { EdgeMode = edgeMode }))
+            {
+                context.FillRectangle(background, destRect);
+            }
+        }
+
+        // A running animation draws over the whole control; the still image under it would show through transparency
+        if (Player is not null)
+        {
+            return;
+        }
+
         var sourceRect = new Rect(sourceSize)
             .CenterRect(new Rect(destRect.Size / scale));
 
@@ -358,7 +392,8 @@ public class PicBox : Control
             BitmapBlendingMode = BlendMode,
             BitmapInterpolationMode = Settings.ImageScaling.IsScalingSetToNearestNeighbor
                 ? BitmapInterpolationMode.None
-                : BitmapInterpolationMode.HighQuality
+                : BitmapInterpolationMode.HighQuality,
+            EdgeMode = edgeMode
         };
         try
         {

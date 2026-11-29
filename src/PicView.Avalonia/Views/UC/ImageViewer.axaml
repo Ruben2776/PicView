@@ -36,9 +36,8 @@
                         Width="{Binding ParentWindowContext.ImageWidth.Value}"
                         Height="{Binding ParentWindowContext.ImageHeight.Value}"
                         HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Background="{CompiledBinding ParentWindowContext.WindowSettings.ConstrainedImageBackground.Value,
-                                                     Mode=OneWay}">
+                        VerticalAlignment="Center">
+                        <!--  Each PicBox paints the constrained background in the exact rectangle of its image  -->
                         <DockPanel
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
@@ -46,6 +45,8 @@
                             <Grid DockPanel.Dock="{CompiledBinding ParentWindowContext.GlobalSettings.IsSideBySideRightToLeft.Value, Mode=OneWay, Converter={StaticResource SideBySideDockConverter}}">
                                 <customControls:PicBox
                                     x:Name="MainImage"
+                                    ImageBackground="{CompiledBinding ParentWindowContext.WindowSettings.ConstrainedImageBackground.Value,
+                                                                      Mode=OneWay}"
                                     ImageType="{Binding ImageType.Value}"
                                     IsPlaybackSuspended="{Binding Gallery.IsGalleryExpanded.Value}"
                                     Playback="{Binding Animation.Primary.Value}"
@@ -59,6 +60,8 @@
                                 IsVisible="{CompiledBinding ParentWindowContext.WindowSettings.IsSideBySide.Value, Mode=OneWay}">
                                 <customControls:PicBox
                                     x:Name="SecondaryImage"
+                                    ImageBackground="{CompiledBinding ParentWindowContext.WindowSettings.ConstrainedImageBackground.Value,
+                                                                      Mode=OneWay}"
                                     ImageType="{Binding SecondaryImageType.Value}"
                                     IsPlaybackSuspended="{Binding Gallery.IsGalleryExpanded.Value}"
                                     Playback="{Binding Animation.Secondary.Value}"
