@@ -2,8 +2,8 @@
 using Avalonia.Threading;
 using PicView.Avalonia.Animations;
 using PicView.Avalonia.CustomControls;
-using PicView.Core.Gallery;
 using PicView.Core.DebugTools;
+using PicView.Core.Gallery;
 using PicView.Core.ViewModels;
 using R3;
 using VerticalAlignment = Avalonia.Layout.VerticalAlignment;
@@ -137,5 +137,15 @@ public static class TooltipHelper
         {
             _isRunning = false;
         }
+    }
+    
+    public static void HideTooltipMessage(MainWindow mainWindow)
+    {
+        mainWindow.UIHelper.GetToolTipMessage.IsVisible = false;
+        if (_isRunning)
+        {
+            _cancellationTokenSource?.Cancel();
+        }
+        
     }
 }

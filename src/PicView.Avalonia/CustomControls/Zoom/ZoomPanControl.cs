@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.UC;
 
 namespace PicView.Avalonia.CustomControls.Zoom;
@@ -383,13 +384,17 @@ public class ZoomPanControl : Decorator
         }
 
         ZoomPreviewer?.IsVisible = false;
-
         SetTransitionsAndScale(1.0, CenterPoint(), animated);
         if (IsUnrestricted)
         {
             // Nothing keeps a dragged image in place, so the scale alone would not bring it back to the center
             CenterChild();
             UpdateChildTransform();
+        }
+
+        if (TopLevel.GetTopLevel(this) is MainWindow mainWindow)
+        {
+            TooltipHelper.HideTooltipMessage(mainWindow);
         }
     }
 
