@@ -38,7 +38,7 @@
                             Placement="BottomEdgeAlignedLeft">
                             <Border
                                 Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderBrush="{DynamicResource MainMenuBorderColor}"
                                 BorderThickness="1">
                                 <ItemsPresenter
                                     Name="PART_ItemsPresenter"

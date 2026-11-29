@@ -61,6 +61,7 @@
             <Color x:Key="MenuBackgroundColor">#F3292929</Color>
             <Color x:Key="MenuButtonBackground">#303030</Color>
             <Color x:Key="MenuBorderColor">#373535</Color>
+            <Color x:Key="MainMenuBorderColor">Transparent</Color>
 
             <Color x:Key="DisabledMenuBackgroundColor">#FA373737</Color>
             <Color x:Key="DisabledMenuForegroundColor">#A9A5AC</Color>
@@ -234,6 +235,7 @@
             <Color x:Key="MenuBackgroundColor">#fff</Color>
             <Color x:Key="MenuButtonBackground">#fff</Color>
             <Color x:Key="MenuBorderColor">#FFDBDBDB</Color>
+            <Color x:Key="MainMenuBorderColor">#CAE1F9</Color>
 
             <Color x:Key="DisabledMenuBackgroundColor">#E3DFE7</Color>
             <Color x:Key="DisabledMenuForegroundColor">#A9A5AC</Color>
