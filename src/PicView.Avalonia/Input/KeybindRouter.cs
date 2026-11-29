@@ -205,8 +205,8 @@ public sealed class KeybindRouter
 
     /// <summary>
     /// What Escape does when no Input Mode claims it: closes the main menu (open while the UI is hidden), else the
-    /// newest secondary window this window opened, else, unless Escape is held down, leaves fullscreen when the
-    /// settings say so, or closes this window.
+    /// newest secondary window this window opened, else, unless Escape is held down, leaves the active tab's
+    /// comparison, else leaves fullscreen when the settings say so, or closes this window.
     /// </summary>
     private async ValueTask CloseOnEscapeAsync(MainWindowViewModel vm)
     {
@@ -225,6 +225,13 @@ public sealed class KeybindRouter
 
         if (IsKeyHeldDown)
         {
+            return;
+        }
+
+        // Comparing is the active tab's own, and Escape returns it to the image viewer
+        if (vm.WindowTabs.ActiveTab.CurrentValue is { } activeTab && activeTab.IsComparing.Value)
+        {
+            activeTab.SetComparing(false);
             return;
         }
 
