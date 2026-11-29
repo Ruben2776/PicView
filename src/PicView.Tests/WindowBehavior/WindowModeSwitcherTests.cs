@@ -179,6 +179,63 @@ public class WindowModeSwitcherTests
     }
 
     [AvaloniaFact]
+    public void OnNativeState_MaximizedByTheOperatingSystemWithAutoFit_ReentersItWithoutTheFitsLimits()
+    {
+        Settings.WindowProperties.AutoFit = true;
+        var (switcher, adapter, vm, window) = CreateWindow();
+        window.SizeToContent = SizeToContent.WidthAndHeight;
+        vm.WindowMaxWidth.Value = 400;
+        vm.WindowMaxHeight.Value = 300;
+
+        // As Win+Up does: the native state changes first, while the window is still limited to its Fit
+        window.WindowState = WindowState.Maximized;
+        switcher.OnNativeStateAsync(WindowState.Maximized);
+
+        Assert.Equal([WindowMode.Maximized], adapter.Reentered);
+        Assert.Equal([new Limits(SizeToContent.Manual, double.NaN, double.NaN)], adapter.LimitsWhenReentered);
+        Assert.Equal(WindowMode.Maximized, vm.WindowModeState.Value.Mode);
+    }
+
+    [AvaloniaFact]
+    public void OnNativeState_MaximizedByTheOperatingSystemWithoutAutoFit_IsNotReentered()
+    {
+        Settings.WindowProperties.AutoFit = false;
+        var (switcher, adapter, _, window) = CreateWindow();
+
+        window.WindowState = WindowState.Maximized;
+        switcher.OnNativeStateAsync(WindowState.Maximized);
+
+        Assert.Empty(adapter.Reentered);
+    }
+
+    [AvaloniaFact]
+    public void ToggleMaximized_WithAutoFit_LiftsTheLimitsFirstSoIsNotReentered()
+    {
+        Settings.WindowProperties.AutoFit = true;
+        var (switcher, adapter, _, _) = CreateWindow();
+
+        switcher.ToggleMaximized();
+
+        Assert.Equal([WindowMode.Maximized], adapter.Entered);
+        Assert.Empty(adapter.Reentered);
+    }
+
+    [AvaloniaFact]
+    public void OnNativeState_RestoredFromMinimizedToMaximized_IsNotReentered()
+    {
+        Settings.WindowProperties.AutoFit = true;
+        Settings.WindowProperties.Maximized = true;
+        var (switcher, adapter, _, window) = CreateWindow();
+        switcher.Start(isAppStart: true);
+        switcher.OnNativeStateAsync(WindowState.Minimized);
+
+        window.WindowState = WindowState.Maximized;
+        switcher.OnNativeStateAsync(WindowState.Maximized);
+
+        Assert.Empty(adapter.Reentered);
+    }
+
+    [AvaloniaFact]
     public void SetAutoFit_NormalWindow_FollowsItsContentAndWritesNothing()
     {
         var (switcher, _, vm, window) = CreateWindow();
@@ -246,9 +303,15 @@ public class WindowModeSwitcherTests
         return (switcher, adapter, vm, window);
     }
 
+    private readonly record struct Limits(SizeToContent SizeToContent, double MaxWidth, double MaxHeight);
+
     private sealed class RecordingAdapter : IWindowModeAdapter
     {
         public List<WindowMode> Entered { get; } = [];
+
+        public List<WindowMode> Reentered { get; } = [];
+
+        public List<Limits> LimitsWhenReentered { get; } = [];
 
         public bool SkipsInitialNativeState => false;
 
@@ -256,6 +319,14 @@ public class WindowModeSwitcherTests
         {
             Entered.Add(state.Mode);
             WindowModeSwitcher.SetNativeState(window, state.Mode);
+        }
+
+        public void ReenterNativeState(MainWindow window, WindowModeState state)
+        {
+            Reentered.Add(state.Mode);
+            var vm = (MainWindowViewModel)window.DataContext!;
+            LimitsWhenReentered.Add(new Limits(window.SizeToContent, vm.WindowMaxWidth.Value,
+                vm.WindowMaxHeight.Value));
         }
     }
 }

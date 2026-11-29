@@ -174,6 +174,11 @@ public sealed class WindowModeSwitcher(MainWindow window, IWindowModeAdapter ada
         }
         else
         {
+            // The operating system got there first, as Win+Up maximizes the window, while an AutoFit window was still
+            // limited to its Fit
+            var isNativeStateLimited = previous is { Mode: WindowMode.Normal, AutoFit: true } &&
+                                       next.Mode is not WindowMode.Normal &&
+                                       window.WindowState == ToWindowState(next.Mode);
             if (next.Mode is WindowMode.Normal)
             {
                 window.WindowFitter.FollowContent();
@@ -184,6 +189,10 @@ public sealed class WindowModeSwitcher(MainWindow window, IWindowModeAdapter ada
             }
 
             adapter.EnterNativeState(window, next);
+            if (isNativeStateLimited)
+            {
+                adapter.ReenterNativeState(window, next);
+            }
 
             if (next.Mode is not WindowMode.Maximized &&
                 vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.Value is NavigableView { Viewer: { } viewer })
