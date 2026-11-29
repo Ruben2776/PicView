@@ -17,8 +17,6 @@ public static class TooltipHelper
 {
     private const double Speed = 0.5;
     
-    private static bool _isRunning;
-    
     private static CancellationTokenSource? _cancellationTokenSource;
     
     /// <summary>
@@ -67,14 +65,16 @@ public static class TooltipHelper
 
     public static async Task ShowTooltipMessageAsync(object message, bool center, MainWindow mainWindow, TimeSpan interval)
     {
+        // Each call owns its own token and runs its own fade. The newest call cancels the one before it, so the
+        // message on screen always has a call waiting to fade it out.
+        // ReSharper disable once MethodHasAsyncOverload
+        _cancellationTokenSource?.Cancel();
+        var cts = new CancellationTokenSource();
+        _cancellationTokenSource = cts;
         try
         {
             var endAnimation = AnimationsHelper.OpacityAnimation(1, 0, Speed);
 
-            // ReSharper disable once MethodHasAsyncOverload
-            _cancellationTokenSource?.Cancel();
-            _cancellationTokenSource = new CancellationTokenSource();
-            
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 var toolTip = mainWindow.UIHelper.GetToolTipMessage;
@@ -83,51 +83,34 @@ public static class TooltipHelper
                     return;
                 }
                 toolTip.ToolTipMessageText.Text = message.ToString();
-                mainWindow.UIHelper.GetToolTipMessage.IsVisible = true;
-                
-                if (!_isRunning)
+                toolTip.IsVisible = true;
+
+                Thickness tooltipMargin;
+                if (center)
                 {
-                    Thickness tooltipMargin;
-                    if (center)
-                    {
-                        tooltipMargin = new Thickness(0);
-                    }
-                    else
-                    {
-                        if (mainWindow.DataContext is MainWindowViewModel vm && vm.WindowTabs.ActiveTab.CurrentValue.Gallery.IsDockedGalleryVisible.CurrentValue)
-                        {
-                            var galleryHeight = GalleryDocking.ReservedBy(vm.WindowTabs.ActiveTab.CurrentValue.Gallery.Appearance.Value).Height;
-                            tooltipMargin = new Thickness(0, 0, 0,  galleryHeight + 15);
-                        }
-                        else
-                        {
-                            tooltipMargin = new Thickness(0, 0, 0, 15);
-                        }
-                    }
-                    mainWindow.UIHelper.GetToolTipMessage.Margin = tooltipMargin;
-                    mainWindow.UIHelper.GetToolTipMessage.VerticalAlignment =  
-                        center ? VerticalAlignment.Center : VerticalAlignment.Bottom;
+                    tooltipMargin = new Thickness(0);
+                }
+                else if (mainWindow.DataContext is MainWindowViewModel vm &&
+                         vm.WindowTabs.ActiveTab.CurrentValue.Gallery.IsDockedGalleryVisible.CurrentValue)
+                {
+                    var galleryHeight = GalleryDocking.ReservedBy(vm.WindowTabs.ActiveTab.CurrentValue.Gallery.Appearance.Value).Height;
+                    tooltipMargin = new Thickness(0, 0, 0, galleryHeight + 15);
                 }
                 else
                 {
-                    toolTip.Opacity = 1;
+                    tooltipMargin = new Thickness(0, 0, 0, 15);
                 }
-            }, DispatcherPriority.Normal, _cancellationTokenSource.Token);
+                toolTip.Margin = tooltipMargin;
+                toolTip.VerticalAlignment = center ? VerticalAlignment.Center : VerticalAlignment.Bottom;
+                toolTip.Opacity = 1;
+            }, DispatcherPriority.Normal, cts.Token);
 
-            if (!_isRunning)
-            {
-                _isRunning = true;
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    mainWindow.UIHelper.GetToolTipMessage.Opacity = 1;
-                }, DispatcherPriority.Normal, _cancellationTokenSource.Token);
-                await Task.Delay(interval, _cancellationTokenSource.Token).ConfigureAwait(true);
-                await endAnimation.RunAsync(mainWindow.UIHelper.GetToolTipMessage, _cancellationTokenSource.Token).ConfigureAwait(true);
-            }
+            await Task.Delay(interval, cts.Token).ConfigureAwait(true);
+            await endAnimation.RunAsync(mainWindow.UIHelper.GetToolTipMessage, cts.Token).ConfigureAwait(true);
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException)
         {
-            // ignored
+            // A newer message, or HideTooltipMessage, took over
         }
         catch (Exception e)
         {
@@ -135,17 +118,17 @@ public static class TooltipHelper
         }
         finally
         {
-            _isRunning = false;
+            if (ReferenceEquals(_cancellationTokenSource, cts))
+            {
+                _cancellationTokenSource = null;
+            }
+            cts.Dispose();
         }
     }
-    
+
     public static void HideTooltipMessage(MainWindow mainWindow)
     {
         mainWindow.UIHelper.GetToolTipMessage.IsVisible = false;
-        if (_isRunning)
-        {
-            _cancellationTokenSource?.Cancel();
-        }
-        
+        _cancellationTokenSource?.Cancel();
     }
 }
