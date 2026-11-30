@@ -32,7 +32,7 @@ public abstract class TabFixture : IDisposable
     protected readonly ConcurrentDictionary<string, TaskCompletionSource> _decodesRequested = new();
 
     // A folder of the test's own, for the tests whose tabs browse files
-    protected readonly string _folder = Path.Combine(Path.GetTempPath(), "PicViewTabOwnershipTests_" + Guid.NewGuid());
+    protected readonly string _folder = Path.Combine(Path.GetTempPath(), "PicViewTabTests_" + Guid.NewGuid());
 
     // The files CreateFiles writes, by name and by size
     protected static readonly string[] ByName = ["a.jpg", "b.jpg", "c.jpg", "d.jpg"];

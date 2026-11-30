@@ -679,7 +679,7 @@ public class TabFileOrderTests : TabFixture
     }
 
     [Fact]
-    public async Task ListDirectory_OnAClosedTab_ListsNothing()
+    public async Task Record_OnAClosedTab_ListsNothing()
     {
         ComposeServices();
         CreateFiles();
