@@ -207,17 +207,21 @@ public class ActionAvailabilityTests
     public void SubscriberChangingAnInput_LastValuesWin()
     {
         using var vm = NewWindow();
-        using var renamer = vm.Availability.HasFile.AsObservable().Subscribe(vm, static (hasFile, window) =>
+        ShowFile(vm.WindowTabs.ActiveTab.Value);
+        vm.WindowSettings.IsScrollingEnabled.Value = false;
+        // CanZoom is written before CanCrop, so a pass that went on after its subscriber derived would write CanCrop
+        // from the inputs it read before the rename
+        using var renamer = vm.Availability.CanZoom.AsObservable().Subscribe(vm, static (canZoom, window) =>
         {
-            if (hasFile)
+            if (!canZoom)
             {
                 window.IsEditableTitlebarOpen.Value = true;
             }
         });
 
-        ShowFile(vm.WindowTabs.ActiveTab.Value);
+        vm.WindowSettings.IsScrollingEnabled.Value = true;
 
-        Assert.True(vm.Availability.HasFile.Value);
+        Assert.False(vm.Availability.CanZoom.Value);
         Assert.False(vm.Availability.CanCrop.Value);
     }
 

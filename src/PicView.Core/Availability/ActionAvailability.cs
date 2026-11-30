@@ -16,7 +16,12 @@ namespace PicView.Core.Availability;
 /// One thread at a time writes the answers, and it holds no lock while it does, so a subscriber is notified with
 /// nothing held. A <see cref="Derive"/> call marks the answers stale; if another call is writing them, it returns, and
 /// that call derives again from the inputs as they are then. So an input changed by a subscriber, or on another thread
-/// at the same moment, still ends with the last values' answers.
+/// at the same moment, still ends with the last values' answers once the loop settles. Until then a subscriber can see
+/// an answer from inputs that have since changed, written earlier in the same pass.
+/// </para>
+/// <para>
+/// A thread whose input change another thread's loop picks up returns before the answers reflect it. So an answer
+/// read right after changing an input reflects that change only if no other thread was writing the answers.
 /// </para>
 /// </remarks>
 public sealed class ActionAvailability : IDisposable
@@ -184,7 +189,9 @@ public sealed class ActionAvailability : IDisposable
                 WriteAnswers(CurrentInputs());
             }
 
-            Volatile.Write(ref _deriving, 0);
+            // A full fence, not a volatile write: a volatile write may pass the reads of stale and disposed below,
+            // and a call that marks stale or a Dispose that sees this one still writing would leave its change to it
+            Interlocked.Exchange(ref _deriving, 0);
             if (_isDisposed)
             {
                 DisposeAnswersIfIdle();
@@ -259,7 +266,9 @@ public sealed class ActionAvailability : IDisposable
         DisposeAnswersIfIdle();
     }
 
-    // Disposes the answers unless a call is writing them, which then disposes them as it finishes
+    // Disposes the answers unless a call is writing them, which then disposes them as it finishes. The compare-exchange
+    // is a full fence, so Dispose's disposed flag is visible before it reads the writer's flag, as the writer's release
+    // in Derive is before it reads disposed: one of the two always sees the other and disposes them
     private void DisposeAnswersIfIdle()
     {
         if (Interlocked.CompareExchange(ref _deriving, 1, 0) != 0)
