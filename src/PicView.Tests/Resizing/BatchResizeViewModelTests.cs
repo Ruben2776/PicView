@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using ImageMagick;
 using PicView.Core.BatchResize;
 using PicView.Core.Localization;
@@ -257,10 +258,48 @@ public class BatchResizeViewModelTests : IDisposable
         await finished.Task.WaitAsync(TimeSpan.FromSeconds(45), TestContext.Current.CancellationToken);
     }
 
+    [AvaloniaFact]
+    public async Task SelectAndAddFolder_FilesListedOffTheUIThread_AddsThemOnTheUIThread()
+    {
+        var file = new FileInfo(Path.Combine(_folder, "photo.png"));
+        // Listed as the app lists, finishing on a pool thread
+        using var vm = CreateViewModel(listFiles: async _ =>
+        {
+            await Task.Delay(10).ConfigureAwait(false);
+            return [file];
+        });
+        var added = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.SelectedFiles.Value.CollectionChanged += (_, _) => added.TrySetResult(Dispatcher.UIThread.CheckAccess());
+
+        vm.SelectAndAddFolderCommand.Execute(Unit.Default);
+
+        Assert.True(await added.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Equal([file], vm.SelectedFiles.Value);
+    }
+
+    [Fact]
+    public async Task PrefillAsync_AFileAddedWhileTheFolderLists_IsKept()
+    {
+        var shown = new FileInfo(Path.Combine(_folder, "photo.png"));
+        var added = new FileInfo(Path.Combine(_folder, "added.png"));
+        var listing = new TaskCompletionSource<IReadOnlyList<FileInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var vm = CreateViewModel(listFiles: _ => new ValueTask<IReadOnlyList<FileInfo>>(listing.Task));
+
+        var prefilling = vm.PrefillAsync(shown, 200, 100);
+        // The user adds a file before the folder around the shown one is listed, as the file manager may be slow
+        vm.SelectedFiles.Value.Add(added);
+        listing.SetResult([shown, new FileInfo(Path.Combine(_folder, "other.png"))]);
+        await prefilling;
+
+        Assert.Contains(added, vm.SelectedFiles.Value);
+    }
+
     private BatchResizeViewModel CreateViewModel(Properties? remembered = null,
-        Func<FileInfo, IReadOnlyList<FileInfo>>? getFiles = null) =>
+        Func<FileInfo, IReadOnlyList<FileInfo>>? getFiles = null,
+        Func<FileInfo, ValueTask<IReadOnlyList<FileInfo>>>? listFiles = null) =>
         new(() => Task.FromResult(_folder), () => Task.FromResult<string?>(null),
-            file => ValueTask.FromResult(getFiles?.Invoke(file) ?? []), _located.Add, remembered ?? new Properties());
+            listFiles ?? (file => ValueTask.FromResult(getFiles?.Invoke(file) ?? [])), _located.Add,
+            remembered ?? new Properties());
 
     private FileInfo CreateImage(string name)
     {

@@ -88,10 +88,11 @@ public sealed class BatchResizeViewModel : IDisposable
         });
         SelectAndAddFolderCommand = new ReactiveCommand(async (_, _) =>
         {
-            var directory = await selectDirectory().ConfigureAwait(false);
+            // Back on the clicking thread each time, which the list's bindings are on: the files are listed off it
+            var directory = await selectDirectory().ConfigureAwait(true);
             if (!string.IsNullOrWhiteSpace(directory))
             {
-                foreach (var file in await _getFiles(new FileInfo(directory)).ConfigureAwait(false))
+                foreach (var file in await _getFiles(new FileInfo(directory)).ConfigureAwait(true))
                 {
                     SelectedFiles.Value.Add(file);
                 }
@@ -226,10 +227,20 @@ public sealed class BatchResizeViewModel : IDisposable
         _isLinkingSize = false;
         _aspectRatio = pixelWidth > 0 && pixelHeight > 0 ? (double)pixelWidth / pixelHeight : 0;
 
+        if (file is null)
+        {
+            SelectedFiles.Value = [];
+            return;
+        }
+
+        var untouched = SelectedFiles.Value = [];
         // Back on the caller's thread, which the list's bindings are on
-        SelectedFiles.Value = file is null
-            ? []
-            : new ObservableCollection<FileInfo>(await _getFiles(file).ConfigureAwait(true));
+        var listed = await _getFiles(file).ConfigureAwait(true);
+        // The window is open while the folder lists, so files the user added or removed meanwhile are theirs to keep
+        if (ReferenceEquals(SelectedFiles.Value, untouched) && untouched.Count is 0)
+        {
+            SelectedFiles.Value = new ObservableCollection<FileInfo>(listed);
+        }
     }
 
     /// <summary>
