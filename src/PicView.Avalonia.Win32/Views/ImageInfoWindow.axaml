@@ -106,8 +106,7 @@
                 IconHeight="17"
                 IconMargin="10,0,5,0"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull}}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 Text="{CompiledBinding Translation.DeleteFile.Value,
                                        Mode=OneWay}"
@@ -178,8 +177,7 @@
                 IconHeight="17"
                 IconMargin="10,0,5,0"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull}}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 Text="{CompiledBinding Translation.OpenWith.Value,
                                        Mode=OneWay}"
@@ -202,8 +200,7 @@
                 IconHeight="17"
                 IconMargin="10,0,5,0"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull}}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 Text="{CompiledBinding Translation.DuplicateFile.Value,
                                        Mode=OneWay}"
@@ -226,8 +223,7 @@
                 IconHeight="17"
                 IconMargin="10,0,5,0"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull}}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 Text="{CompiledBinding Translation.ShowInFolder.Value,
                                        Mode=OneWay}"

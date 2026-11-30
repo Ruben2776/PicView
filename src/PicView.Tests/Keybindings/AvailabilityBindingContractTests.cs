@@ -1,0 +1,195 @@
+using System.Text.RegularExpressions;
+using PicView.Core.Availability;
+
+namespace PicView.Tests.Keybindings;
+
+/// <summary>
+/// ADR-0054: every item that runs a ruled Action binds the answer of the rule
+/// <see cref="ActionRules.RuleOf"/> names. An item names its Action twice, once in <c>CommandParameter</c> and once in
+/// its binding, and this is what catches the two drifting apart.
+/// </summary>
+public partial class AvailabilityBindingContractTests
+{
+    [Fact]
+    public void RuledActionItem_BindsItsRule()
+    {
+        var total = 0;
+        var offenders = new List<string>();
+
+        foreach (var (relative, text) in AxamlFiles())
+        {
+            foreach (Match element in StartTagRegex().Matches(text))
+            {
+                var parameter = ActionParameterRegex().Match(element.Value);
+                if (!parameter.Success || IsInsideComment(text, element.Index))
+                {
+                    continue;
+                }
+
+                var action = parameter.Groups["action"].Value;
+                var rule = ActionRules.RuleOf(action);
+                if (rule == ActionRule.Always)
+                {
+                    continue;
+                }
+
+                total++;
+                var property = rule == ActionRule.ShowsCloseImage ? "IsVisible" : "IsEnabled";
+                var expected = rule switch
+                {
+                    ActionRule.CanNavigateForwards or ActionRule.CanNavigateBackwards => $".{rule}.Value",
+                    _ => $"Availability.{rule}.Value"
+                };
+
+                if (!BindsPath(element.Value, property, expected))
+                {
+                    var line = LineOf(text, element.Index);
+                    offenders.Add($"{relative}:{line} Actions.{action} → {property} ending in {expected}");
+                }
+            }
+        }
+
+        Assert.True(total > 0, "No item running a ruled Action was found; the scan is broken.");
+        Assert.True(offenders.Count == 0, "Items that run a ruled Action without binding its rule:\n" +
+                                          string.Join("\n", offenders));
+    }
+
+    /// <summary>
+    /// ADR-0017: the navigation flags are <c>bool</c>s, so a converter like <c>IsNotNull</c> turns them into "always
+    /// enabled".
+    /// </summary>
+    [Fact]
+    public void NoBinding_RunsANavigationFlagThroughAConverter()
+    {
+        var offenders = new List<string>();
+
+        foreach (var (relative, text) in AxamlFiles())
+        {
+            foreach (Match binding in IsEnabledBindingRegex().Matches(text))
+            {
+                if (IsInsideComment(text, binding.Index))
+                {
+                    continue;
+                }
+
+                if (binding.Value.Contains("CanNavigate", StringComparison.Ordinal) &&
+                    binding.Value.Contains("Converter=", StringComparison.Ordinal))
+                {
+                    offenders.Add($"{relative}:{LineOf(text, binding.Index)}");
+                }
+            }
+        }
+
+        Assert.True(offenders.Count == 0, "IsEnabled bindings that run a navigation flag through a converter:\n" +
+                                          string.Join("\n", offenders));
+    }
+
+    [Theory]
+    [InlineData("<MenuItem IsEnabled=\"{CompiledBinding Availability.CanCrop.Value, Mode=OneWay}\" />", true)]
+    [InlineData("<MenuItem IsEnabled=\"{Binding Path=Availability.CanCrop.Value}\" />", true)]
+    [InlineData("<Button IsEnabled=\"{CompiledBinding ParentWindowContext.Availability.CanCrop.Value}\" />", true)]
+    [InlineData("<MenuItem IsEnabled=\"{CompiledBinding !Availability.CanCrop.Value}\" />", false)]
+    [InlineData("<MenuItem IsEnabled=\"{CompiledBinding Availability.CanCrop.Value, Converter={x:Static ObjectConverters.IsNotNull}}\" />", false)]
+    [InlineData("<MenuItem IsEnabled=\"{CompiledBinding Availability.CanPrint.Value}\" />", false)]
+    [InlineData("<MenuItem IsEnabled=\"True\" />", false)]
+    [InlineData("<MenuItem />", false)]
+    public void BindsPath_Element_IsSeenOnlyForTheRulesPath(string element, bool bound)
+    {
+        Assert.Equal(bound, BindsPath(element, "IsEnabled", "Availability.CanCrop.Value"));
+    }
+
+    private static bool BindsPath(string element, string property, string expected)
+    {
+        var attribute = Regex.Match(element, $"\\s{property}=\"(?<value>[^\"]*)\"");
+        if (!attribute.Success)
+        {
+            return false;
+        }
+
+        var value = attribute.Groups["value"].Value;
+        var binding = BindingRegex().Match(value);
+        if (!binding.Success)
+        {
+            return false;
+        }
+
+        if (value.Contains("Converter=", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var path = FirstArgument(binding.Groups["args"].Value).Trim();
+        if (path.StartsWith("Path=", StringComparison.Ordinal))
+        {
+            path = path["Path=".Length..].Trim();
+        }
+
+        return !path.StartsWith('!') && path.EndsWith(expected, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The binding's first argument, up to the first comma outside brackets and parentheses.
+    /// </summary>
+    private static string FirstArgument(string args)
+    {
+        var depth = 0;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case '(' or '[' or '{':
+                    depth++;
+                    break;
+                case ')' or ']' or '}':
+                    depth--;
+                    break;
+                case ',' when depth == 0:
+                    return args[..i];
+            }
+        }
+
+        return args;
+    }
+
+    private static IEnumerable<(string Relative, string Text)> AxamlFiles()
+    {
+        foreach (var file in Directory.EnumerateFiles(SourceTree.Src, "*.axaml", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(SourceTree.Src, file);
+            var parts = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (parts.Contains("bin") || parts.Contains("obj"))
+            {
+                continue;
+            }
+
+            yield return (relative, File.ReadAllText(file));
+        }
+    }
+
+    private static int LineOf(string text, int index) => text.AsSpan(0, index).Count('\n') + 1;
+
+    private static bool IsInsideComment(string text, int index)
+    {
+        var open = text.LastIndexOf("<!--", index, StringComparison.Ordinal);
+        if (open < 0)
+        {
+            return false;
+        }
+
+        var close = text.LastIndexOf("-->", index, StringComparison.Ordinal);
+        return close < open;
+    }
+
+    // A start tag, whose quoted attribute values may hold '>'
+    [GeneratedRegex(@"<[\w:.]+(?:\s+[\w:.]+\s*=\s*""[^""]*"")*\s*/?>")]
+    private static partial Regex StartTagRegex();
+
+    [GeneratedRegex(@"\sCommandParameter=""\{x:Static\s+\w+:Actions\.(?<action>\w+)\}""")]
+    private static partial Regex ActionParameterRegex();
+
+    [GeneratedRegex(@"^\{(?:Compiled)?Binding\s+(?<args>.*)\}$", RegexOptions.Singleline)]
+    private static partial Regex BindingRegex();
+
+    [GeneratedRegex(@"\sIsEnabled=""\{[^""]*\}""")]
+    private static partial Regex IsEnabledBindingRegex();
+}

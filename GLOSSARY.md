@@ -24,6 +24,10 @@ _Avoid_: Keybindings, shortcut map
 The single mode a window is in, which decides what its Keybinds do. It follows from the window's own UI and its active tab, and when several apply, the highest-ranked one wins.
 _Avoid_: Context, state, focus, dialog mode
 
+**Action Availability**:
+Whether an Action can run for a Main Window's active Tab. The window derives it once per rule, and menus, buttons and the Action's own guard read it.
+_Avoid_: Can-execute, enabled state
+
 **Contextual Action**:
 A generic Action, such as `Confirm`, `Cancel`, `PlayPause`, `NextFrame`, `SpeedUp` or the arrows `Up`, `Down`, `Left` and `Right`, whose meaning comes from the current Input Mode. When the mode gives it no meaning, each lower-ranked Non-blocking Input Mode that also applies is asked in turn, then Normal, and when none gives it a meaning, its Keybind falls through to the ordinary Action bound to the same Keybind. A Blocking Input Mode asks no other mode. This is why Escape stops a playing motion photo, before it closes the window, and why the arrow keys move through the Expanded Gallery but otherwise scroll a tall image, rotate it, or go to the previous or next file. `Cancel` (Escape) and `Copy` (the platform's copy keys) are fixed to their keys; the others can be rebound.
 _Avoid_: Mode action, special key

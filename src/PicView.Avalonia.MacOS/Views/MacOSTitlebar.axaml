@@ -65,7 +65,7 @@
             Icon="{StaticResource SearchImage}"
             IconHeight="13"
             IconWidth="13"
-            IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+            IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}"
             IsRepeatEnabled="False"
             IsTabStop="False"
             Margin="0"

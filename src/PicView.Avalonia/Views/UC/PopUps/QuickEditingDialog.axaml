@@ -178,6 +178,7 @@
                     IconHeight="15"
                     IconMargin="15,0,10,0"
                     IconWidth="15"
+                    IsEnabled="{CompiledBinding Availability.CanCrop.Value, Mode=OneWay}"
                     Margin="6,0,4,8"
                     Text="{CompiledBinding Translation.Crop.Value,
                                            Mode=OneWay}"

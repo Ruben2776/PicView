@@ -55,8 +55,7 @@
                 Icon="{StaticResource ZoomOutImage}"
                 IconHeight="18"
                 IconWidth="21"
-                IsEnabled="{CompiledBinding !ParentWindowContext.WindowSettings.IsScrollingEnabled.Value,
-                                            Mode=OneWay}"
+                IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanZoom.Value, Mode=OneWay}"
                 IsTabStop="False" />
 
             <customControls:IconButton
@@ -73,8 +72,7 @@
                 Icon="{StaticResource ZoomImage}"
                 IconHeight="18"
                 IconWidth="21"
-                IsEnabled="{CompiledBinding !ParentWindowContext.WindowSettings.IsScrollingEnabled.Value,
-                                            Mode=OneWay}"
+                IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanZoom.Value, Mode=OneWay}"
                 IsTabStop="False" />
 
             <customControls:IconButton
@@ -93,6 +91,7 @@
                 Foreground="{DynamicResource TitleBarForeground}"
                 IconHeight="16"
                 IconWidth="16"
+                IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanTransform.Value, Mode=OneWay}"
                 IsRepeatEnabled="False"
                 ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.RotateRight.Value,
                                               Mode=OneWay}" />
@@ -111,8 +110,7 @@
                 Foreground="{DynamicResource TitleBarForeground}"
                 IconHeight="16"
                 IconWidth="16"
-                IsEnabled="{CompiledBinding Image.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull}}"
+                IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanTransform.Value, Mode=OneWay}"
                 IsRepeatEnabled="False"
                 ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.RotateLeft.Value,
                                               Mode=OneWay}" />
@@ -133,6 +131,7 @@
                 Foreground="{DynamicResource TitleBarForeground}"
                 IconHeight="17"
                 IconWidth="17"
+                IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanTransform.Value, Mode=OneWay}"
                 IsRepeatEnabled="False"
                 ToolTip.Tip="{CompiledBinding Orientation.FlipLabel.Value,
                                               Mode=OneWay}">

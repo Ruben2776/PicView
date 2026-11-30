@@ -32,7 +32,7 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.OpenWith}"
                         Header="{Binding Translation.OpenWith.Value, Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Save  -->
                     <NativeMenuItem
@@ -40,10 +40,7 @@
                         CommandParameter="{x:Static keybindings:Actions.Save}"
                         Header="{CompiledBinding Translation.Save.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                    Converter={x:Static ObjectConverters.IsNotNull},
-                                                    FallbackValue=False,
-                                                    Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Save as  -->
                     <NativeMenuItem
@@ -51,10 +48,7 @@
                         CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                         Header="{CompiledBinding Translation.SaveAs.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                    Converter={x:Static ObjectConverters.IsNotNull},
-                                                    FallbackValue=False,
-                                                    Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Print  -->
                     <NativeMenuItem
@@ -62,20 +56,14 @@
                         CommandParameter="{x:Static keybindings:Actions.Print}"
                         Header="{CompiledBinding Translation.Print.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                    Converter={x:Static ObjectConverters.IsNotNull},
-                                                    FallbackValue=False,
-                                                    Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanPrint.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Save as PDF  -->
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.SaveAsPDF}"
                         Header="{Binding Translation.SaveAsPdf.Value}"
-                        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                    Converter={x:Static ObjectConverters.IsNotNull},
-                                                    FallbackValue=False,
-                                                    Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanPrint.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Locate on disk  -->
                     <NativeMenuItem
@@ -83,10 +71,7 @@
                         CommandParameter="{x:Static keybindings:Actions.OpenInExplorer}"
                         Header="{CompiledBinding Translation.ShowInFolder.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                    Converter={x:Static ObjectConverters.IsNotNull},
-                                                    FallbackValue=False,
-                                                    Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -96,10 +81,7 @@
                         CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
                         Header="{CompiledBinding Translation.DeleteFile.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                    Converter={x:Static ObjectConverters.IsNotNull},
-                                                    FallbackValue=False,
-                                                    Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -109,10 +91,7 @@
                         CommandParameter="{x:Static keybindings:Actions.Reload}"
                         Header="{CompiledBinding Translation.Reload.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                    Converter={x:Static ObjectConverters.IsNotNull},
-                                                    FallbackValue=False,
-                                                    Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
                     <!--  New window  -->
@@ -140,10 +119,7 @@
                         CommandParameter="{x:Static keybindings:Actions.Rename}"
                         Header="{CompiledBinding Translation.RenameFile.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                    Converter={x:Static ObjectConverters.IsNotNull},
-                                                    FallbackValue=False,
-                                                    Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -152,7 +128,7 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.ShowFileProperties}"
                         Header="{Binding Translation.FileProperties.Value}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
 
 
                 </NativeMenu>
@@ -165,17 +141,17 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.CopyImage}"
                         Header="{Binding Translation.CopyImage.Value}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding Availability.CanCopyImage.Value, FallbackValue=False, Mode=OneWay}" />
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.CopyFile}"
                         Header="{Binding Translation.CopyFile.Value}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.CopyBase64}"
                         Header="{Binding Translation.Copy.Value, StringFormat='{}{0} base64'}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Paste}"
@@ -187,7 +163,8 @@
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Crop}"
-                        Header="{Binding Translation.Crop.Value}" />
+                        Header="{Binding Translation.Crop.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanCrop.Value, Mode=OneWay}" />
 
                 </NativeMenu>
             </NativeMenuItem>
@@ -274,19 +251,22 @@
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Flip}"
-                        Header="{Binding WindowTabs.ActiveTab.Value.Orientation.FlipLabel.Value}" />
+                        Header="{Binding WindowTabs.ActiveTab.Value.Orientation.FlipLabel.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}" />
 
                     <!--  Rotate left  -->
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.RotateLeft}"
-                        Header="{Binding Translation.RotateLeft.Value}" />
+                        Header="{Binding Translation.RotateLeft.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}" />
 
                     <!--  Rotate right  -->
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.RotateRight}"
-                        Header="{Binding Translation.RotateRight.Value}" />
+                        Header="{Binding Translation.RotateRight.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}" />
 
                     <!--  Rotate 0  -->
                     <NativeMenuItem
@@ -294,6 +274,7 @@
                         CommandParameter="{x:Static keybindings:Actions.Rotate0}"
                         Header="0°"
                         IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated0.Value, Mode=OneWay}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
                         ToggleType="Radio" />
 
                     <!--  Rotate 90  -->
@@ -302,6 +283,7 @@
                         CommandParameter="{x:Static keybindings:Actions.Rotate90}"
                         Header="90°"
                         IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated90.Value, Mode=OneWay}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
                         ToggleType="Radio" />
 
                     <!--  Rotate 180  -->
@@ -310,6 +292,7 @@
                         CommandParameter="{x:Static keybindings:Actions.Rotate180}"
                         Header="180°"
                         IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated180.Value, Mode=OneWay}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
                         ToggleType="Radio" />
 
                     <!--  Rotate 270  -->
@@ -318,6 +301,7 @@
                         CommandParameter="{x:Static keybindings:Actions.Rotate270}"
                         Header="270°"
                         IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated270.Value, Mode=OneWay}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
                         ToggleType="Radio" />
 
                     <NativeMenuItemSeparator />
@@ -326,19 +310,22 @@
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.ZoomIn}"
-                        Header="{Binding Translation.ZoomIn.Value}" />
+                        Header="{Binding Translation.ZoomIn.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanZoom.Value, Mode=OneWay}" />
 
                     <!--  Zoom out  -->
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.ZoomOut}"
-                        Header="{Binding Translation.ZoomOut.Value}" />
+                        Header="{Binding Translation.ZoomOut.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanZoom.Value, Mode=OneWay}" />
 
                     <!--  Reset Zoom  -->
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.ResetZoom}"
-                        Header="{Binding Translation.ResetZoom.Value}" />
+                        Header="{Binding Translation.ResetZoom.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -346,7 +333,8 @@
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Crop}"
-                        Header="{Binding Translation.Crop.Value}" />
+                        Header="{Binding Translation.Crop.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanCrop.Value, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -354,7 +342,8 @@
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.SetAsWallpaper}"
-                        Header="{Binding Translation.SetAsWallpaper.Value}" />
+                        Header="{Binding Translation.SetAsWallpaper.Value}"
+                        IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -362,7 +351,8 @@
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
-                        Header="{Binding Translation.OptimizeImage.Value}" />
+                        Header="{Binding Translation.OptimizeImage.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanOptimize.Value, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -433,7 +423,7 @@
                                 Header="{CompiledBinding Translation.FileName.Value,
                                                          Mode=OneWay}"
                                 IsChecked="{Binding WindowTabs.IsSortedByName.Value, Mode=OneWay}"
-                                IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                                 ToggleType="Radio" />
 
                             <!--  Sort files by size  -->
@@ -443,7 +433,7 @@
                                 Header="{CompiledBinding Translation.FileSize.Value,
                                                          Mode=OneWay}"
                                 IsChecked="{Binding WindowTabs.IsSortedByFileSize.Value, Mode=OneWay}"
-                                IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                                 ToggleType="Radio" />
 
                             <!--  Sort files by extension  -->
@@ -453,7 +443,7 @@
                                 Header="{CompiledBinding Translation.FileExtension.Value,
                                                          Mode=OneWay}"
                                 IsChecked="{Binding WindowTabs.IsSortedByExtension.Value, Mode=OneWay}"
-                                IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                                 ToggleType="Radio" />
 
                             <!--  Sort files by creation time  -->
@@ -463,7 +453,7 @@
                                 Header="{CompiledBinding Translation.Created.Value,
                                                          Mode=OneWay}"
                                 IsChecked="{Binding WindowTabs.IsSortedByCreationTime.Value, Mode=OneWay}"
-                                IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                                 ToggleType="Radio" />
 
                             <!--  Sort files by last access time  -->
@@ -473,7 +463,7 @@
                                 Header="{CompiledBinding Translation.LastAccessTime.Value,
                                                          Mode=OneWay}"
                                 IsChecked="{Binding WindowTabs.IsSortedByLastAccessTime.Value, Mode=OneWay}"
-                                IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                                 ToggleType="Radio" />
 
                             <!--  Sort files by last write time  -->
@@ -483,7 +473,7 @@
                                 Header="{CompiledBinding Translation.Modified.Value,
                                                          Mode=OneWay}"
                                 IsChecked="{Binding WindowTabs.IsSortedByLastWriteTime.Value, Mode=OneWay}"
-                                IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                                 ToggleType="Radio" />
 
                             <!--  Sort files by date  -->
@@ -493,7 +483,7 @@
                                 Header="{CompiledBinding Translation.Date.Value,
                                                          Mode=OneWay}"
                                 IsChecked="{Binding WindowTabs.IsSortedByDate.Value, Mode=OneWay}"
-                                IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                                 ToggleType="Radio" />
 
                             <!--  Sort files randomly  -->
@@ -503,7 +493,7 @@
                                 Header="{CompiledBinding Translation.Random.Value,
                                                          Mode=OneWay}"
                                 IsChecked="{Binding WindowTabs.IsSortedByRandomization.Value, Mode=OneWay}"
-                                IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                                 ToggleType="Radio" />
 
                             <NativeMenuItemSeparator />
@@ -516,7 +506,7 @@
                                                          Mode=OneWay}"
                                 IsChecked="{CompiledBinding WindowTabs.IsAscending.Value,
                                                             Mode=OneWay}"
-                                IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                                 ToggleType="Radio" />
 
                             <!--  Sort files descending  -->
@@ -527,7 +517,7 @@
                                                          Mode=OneWay}"
                                 IsChecked="{CompiledBinding !WindowTabs.IsAscending.Value,
                                                             Mode=OneWay}"
-                                IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                                 ToggleType="Radio" />
 
                             <NativeMenuItemSeparator />
@@ -599,7 +589,7 @@
                         CommandParameter="{x:Static keybindings:Actions.NextFolder}"
                         Header="{CompiledBinding Translation.NextFolder.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Previous folder  -->
                     <NativeMenuItem
@@ -607,7 +597,7 @@
                         CommandParameter="{x:Static keybindings:Actions.PrevFolder}"
                         Header="{CompiledBinding Translation.PrevFolder.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -617,7 +607,7 @@
                         CommandParameter="{x:Static keybindings:Actions.NextArchive}"
                         Header="{CompiledBinding Translation.NextArchive.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Previous archive  -->
                     <NativeMenuItem
@@ -625,7 +615,7 @@
                         CommandParameter="{x:Static keybindings:Actions.PrevArchive}"
                         Header="{CompiledBinding Translation.PrevArchive.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
 
                 </NativeMenu>
             </NativeMenuItem>

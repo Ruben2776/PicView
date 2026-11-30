@@ -80,7 +80,8 @@
                         <customControls:StyledMenuItem
                             Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                             CommandParameter="{x:Static keybindings:Actions.Save}"
-                            Header="{Binding Translation.Save.Value, Mode=OneWay}">
+                            Header="{Binding Translation.Save.Value, Mode=OneWay}"
+                            IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
                             <MenuItem.Icon>
                                 <Path
                                     Data="{StaticResource SaveGeometry}"
@@ -93,7 +94,8 @@
                         <customControls:StyledMenuItem
                             Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                             CommandParameter="{x:Static keybindings:Actions.SaveAs}"
-                            Header="{Binding Translation.SaveAs.Value, Mode=OneWay}">
+                            Header="{Binding Translation.SaveAs.Value, Mode=OneWay}"
+                            IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
                             <MenuItem.Icon>
                                 <Path
                                     Data="{StaticResource SaveGeometry}"
@@ -106,7 +108,8 @@
                         <customControls:StyledMenuItem
                             Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                             CommandParameter="{x:Static keybindings:Actions.CopyImage}"
-                            Header="{Binding Translation.CopyImage.Value, Mode=OneWay}">
+                            Header="{Binding Translation.CopyImage.Value, Mode=OneWay}"
+                            IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.CanCopyImage.Value, Mode=OneWay}">
                             <MenuItem.Icon>
                                 <Path
                                     Data="{StaticResource CopyGeometry}"
@@ -120,7 +123,8 @@
                         <customControls:StyledMenuItem
                             Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                             CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFilled}"
-                            Header="{Binding Translation.SetAsWallpaper.Value, Mode=OneWay}">
+                            Header="{Binding Translation.SetAsWallpaper.Value, Mode=OneWay}"
+                            IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
                             <MenuItem.Icon>
                                 <Image Classes="WallpaperImage" />
                             </MenuItem.Icon>

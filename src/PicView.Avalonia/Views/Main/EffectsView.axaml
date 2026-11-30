@@ -66,7 +66,8 @@
                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.Save}"
                 Header="{CompiledBinding Translation.Save.Value,
-                                         Mode=OneWay}">
+                                         Mode=OneWay}"
+                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path
                         Width="12"
@@ -79,7 +80,8 @@
             <customControls:StyledMenuItem
                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.SaveAs}"
-                Header="{CompiledBinding Translation.SaveAs.Value}">
+                Header="{CompiledBinding Translation.SaveAs.Value}"
+                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path
                         Width="12"
@@ -93,7 +95,8 @@
                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.CopyImage}"
                 Header="{CompiledBinding Translation.CopyImage.Value,
-                                         Mode=OneWay}">
+                                         Mode=OneWay}"
+                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.CanCopyImage.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path
                         Width="12"
@@ -108,7 +111,8 @@
                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.SetAsWallpaper}"
                 Header="{CompiledBinding Translation.SetAsWallpaper.Value,
-                                         Mode=OneWay}">
+                                         Mode=OneWay}"
+                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image Classes="WallpaperImage" />
                 </MenuItem.Icon>
@@ -216,7 +220,8 @@
                     Classes="ToolButtonStyle accentHover"
                     Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.Save}"
-                    CornerRadius="4">
+                    CornerRadius="4"
+                    IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
                     <TextBlock
                         Classes="txt"
                         Foreground="{StaticResource SecondaryTextColor}"
@@ -231,7 +236,8 @@
                                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                                 CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                                 Header="{CompiledBinding Translation.SaveAs.Value,
-                                                         Mode=OneWay}" />
+                                                         Mode=OneWay}"
+                                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}" />
                         </MenuFlyout>
                     </SplitButton.Flyout>
                 </SplitButton>

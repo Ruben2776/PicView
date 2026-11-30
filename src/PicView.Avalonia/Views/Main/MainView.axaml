@@ -36,9 +36,7 @@
                 CommandParameter="{x:Static keybindings:Actions.Save}"
                 Header="{CompiledBinding Translation.Save.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="SavePath" />
                 </MenuItem.Icon>
@@ -50,8 +48,7 @@
                 CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                 Header="{CompiledBinding Translation.SaveAs.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull}}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="SavePath" />
                 </MenuItem.Icon>
@@ -76,9 +73,7 @@
                 CommandParameter="{x:Static keybindings:Actions.OpenWith}"
                 Header="{CompiledBinding Translation.OpenWith.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}"
                 x:Name="OpenWithMenuItem">
                 <MenuItem.Icon>
                     <Image
@@ -94,9 +89,7 @@
                 CommandParameter="{x:Static keybindings:Actions.OpenInExplorer}"
                 Header="{CompiledBinding Translation.ShowInFolder.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="ShowInFolderPath" />
                 </MenuItem.Icon>
@@ -118,7 +111,7 @@
                     Header="{CompiledBinding Translation.FileName.Value,
                                              Mode=OneWay}"
                     IsChecked="{Binding WindowTabs.IsSortedByName.Value, Mode=OneWay}"
-                    IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                     ToggleType="Radio" />
 
                 <!--  Sort files by size  -->
@@ -129,7 +122,7 @@
                     Header="{CompiledBinding Translation.FileSize.Value,
                                              Mode=OneWay}"
                     IsChecked="{Binding WindowTabs.IsSortedByFileSize.Value, Mode=OneWay}"
-                    IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                     ToggleType="Radio" />
 
                 <!--  Sort files by extension  -->
@@ -140,7 +133,7 @@
                     Header="{CompiledBinding Translation.FileExtension.Value,
                                              Mode=OneWay}"
                     IsChecked="{Binding WindowTabs.IsSortedByExtension.Value, Mode=OneWay}"
-                    IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                     ToggleType="Radio" />
 
                 <!--  Sort files by creation time  -->
@@ -151,7 +144,7 @@
                     Header="{CompiledBinding Translation.Created.Value,
                                              Mode=OneWay}"
                     IsChecked="{Binding WindowTabs.IsSortedByCreationTime.Value, Mode=OneWay}"
-                    IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                     ToggleType="Radio" />
 
                 <!--  Sort files by last access time  -->
@@ -162,7 +155,7 @@
                     Header="{CompiledBinding Translation.LastAccessTime.Value,
                                              Mode=OneWay}"
                     IsChecked="{Binding WindowTabs.IsSortedByLastAccessTime.Value, Mode=OneWay}"
-                    IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                     ToggleType="Radio" />
 
                 <!--  Sort files by last write time  -->
@@ -173,7 +166,7 @@
                     Header="{CompiledBinding Translation.Modified.Value,
                                              Mode=OneWay}"
                     IsChecked="{Binding WindowTabs.IsSortedByLastWriteTime.Value, Mode=OneWay}"
-                    IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                     ToggleType="Radio" />
 
                 <!--  Sort files by date  -->
@@ -184,7 +177,7 @@
                     Header="{CompiledBinding Translation.Date.Value,
                                              Mode=OneWay}"
                     IsChecked="{Binding WindowTabs.IsSortedByDate.Value, Mode=OneWay}"
-                    IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                     ToggleType="Radio" />
 
                 <!--  Sort files randomly  -->
@@ -195,7 +188,7 @@
                     Header="{CompiledBinding Translation.Random.Value,
                                              Mode=OneWay}"
                     IsChecked="{Binding WindowTabs.IsSortedByRandomization.Value, Mode=OneWay}"
-                    IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                     ToggleType="Radio" />
 
                 <Separator />
@@ -209,7 +202,7 @@
                                              Mode=OneWay}"
                     IsChecked="{CompiledBinding WindowTabs.IsAscending.Value,
                                                 Mode=OneWay}"
-                    IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                     ToggleType="Radio" />
 
                 <!--  Sort files descending  -->
@@ -221,7 +214,7 @@
                                              Mode=OneWay}"
                     IsChecked="{CompiledBinding !WindowTabs.IsAscending.Value,
                                                 Mode=OneWay}"
-                    IsEnabled="{Binding !GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
                     ToggleType="Radio" />
 
                 <Separator IsVisible="{CompiledBinding GlobalSettings.CanFollowSystemSorting}" />
@@ -560,10 +553,7 @@
                     CommandParameter="{x:Static keybindings:Actions.NextFolder}"
                     Header="{CompiledBinding Translation.NextFolder.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image
                             Height="14"
@@ -578,10 +568,7 @@
                     CommandParameter="{x:Static keybindings:Actions.PrevFolder}"
                     Header="{CompiledBinding Translation.PrevFolder.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image
                             Height="14"
@@ -596,7 +583,7 @@
                     CommandParameter="{x:Static keybindings:Actions.NextArchive}"
                     Header="{CompiledBinding Translation.NextArchive.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    IsEnabled="{Binding Availability.HasFile.Value, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image
                             Height="14"
@@ -611,7 +598,7 @@
                     CommandParameter="{x:Static keybindings:Actions.PrevArchive}"
                     Header="{CompiledBinding Translation.PrevArchive.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    IsEnabled="{Binding Availability.HasFile.Value, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image
                             Height="14"
@@ -623,7 +610,7 @@
 
             <Separator />
 
-            <customControls:StyledMenuItem Header="{Binding Translation.SetAsWallpaper.Value}" IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+            <customControls:StyledMenuItem Header="{Binding Translation.SetAsWallpaper.Value}" IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image Classes="WallpaperImage" />
                 </MenuItem.Icon>
@@ -634,9 +621,7 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFilled}"
                     Header="{CompiledBinding Translation.Fill.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -648,9 +633,7 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFitted}"
                     Header="{CompiledBinding Translation.Fit.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -662,9 +645,7 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperStretched}"
                     Header="{CompiledBinding Translation.Stretch.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -677,9 +658,7 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperCentered}"
                     Header="{CompiledBinding Translation.Center.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -691,9 +670,7 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperTiled}"
                     Header="{CompiledBinding Translation.Tile.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -707,9 +684,7 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsLockScreen}"
                     Header="{CompiledBinding Translation.SetAsLockScreenImage.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False}"
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}"
                     x:Name="LockScreenItem">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
@@ -789,10 +764,7 @@
                     CommandParameter="{x:Static keybindings:Actions.ShowFileProperties}"
                     Header="{CompiledBinding Translation.FileProperties.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image
                             Height="12"
@@ -843,10 +815,7 @@
                     CommandParameter="{x:Static keybindings:Actions.Flip}"
                     Header="{CompiledBinding WindowTabs.ActiveTab.Value.Orientation.FlipLabel.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanTransform.Value, FallbackValue=False, Mode=OneWay}"
                     StaysOpenOnClick="True">
                     <MenuItem.Icon>
                         <Image Classes="FlipImage">
@@ -863,10 +832,7 @@
                     CommandParameter="{x:Static keybindings:Actions.RotateLeft}"
                     Header="{CompiledBinding Translation.RotateLeft.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanTransform.Value, FallbackValue=False, Mode=OneWay}"
                     StaysOpenOnClick="True">
                     <MenuItem.Icon>
                         <Path Classes="RotateLeftPath" />
@@ -879,10 +845,7 @@
                     CommandParameter="{x:Static keybindings:Actions.RotateRight}"
                     Header="{CompiledBinding Translation.RotateRight.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanTransform.Value, FallbackValue=False, Mode=OneWay}"
                     StaysOpenOnClick="True">
                     <MenuItem.Icon>
                         <Path Classes="RotateRightPath" />
@@ -970,10 +933,7 @@
                 CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
                 Header="{CompiledBinding Translation.DeleteFile.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False,
-                                            Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="RecyclePath" />
                 </MenuItem.Icon>
@@ -1008,7 +968,7 @@
                     Command="{Binding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.CopyImage}"
                     Header="{Binding Translation.CopyImage.Value, Mode=OneWay}"
-                    IsEnabled="{Binding WindowTabs.ActiveTab.Value.Image.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{Binding Availability.CanCopyImage.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Path Classes="CopyPath" />
                     </MenuItem.Icon>
@@ -1019,7 +979,7 @@
                     Command="{Binding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.CopyFilePath}"
                     Header="{Binding Translation.FileCopyPath.Value, Mode=OneWay}"
-                    IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Path Classes="CopyPath" />
                     </MenuItem.Icon>
@@ -1029,7 +989,7 @@
                 <customControls:StyledMenuItem
                     Command="{Binding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.CopyBase64}"
-                    IsEnabled="{Binding WindowTabs.ActiveTab.Value.Image.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Header>
                         <TextBlock>
                             <Run Text="{Binding Translation.Copy.Value, Mode=OneWay}" />
@@ -1091,7 +1051,7 @@
                     Command="{Binding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.DuplicateFile}"
                     Header="{Binding Translation.DuplicateFile.Value, Mode=OneWay}"
-                    IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Path Classes="DuplicatePath" />
                     </MenuItem.Icon>
@@ -1104,7 +1064,7 @@
                 Command="{Binding RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.CopyFile}"
                 Header="{Binding Translation.CopyFile.Value, Mode=OneWay}"
-                IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}">
+                IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="CopyPath" />
                 </MenuItem.Icon>

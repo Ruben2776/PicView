@@ -41,6 +41,7 @@
                         Icon="{StaticResource RefreshCcwOff}"
                         IconHeight="15"
                         IconWidth="15"
+                        IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanTransform.Value, Mode=OneWay}"
                         ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ResetZoom.Value}" />
 
                     <customControls:IconButton

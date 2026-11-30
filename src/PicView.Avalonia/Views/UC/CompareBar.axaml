@@ -483,6 +483,7 @@
                             Icon="{StaticResource ZoomOutImage}"
                             IconHeight="14"
                             IconWidth="14"
+                            IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanZoom.Value, Mode=OneWay}"
                             ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ZoomOut.Value}"
                             x:Name="ZoomOutButton" />
                         <TextBlock
@@ -500,6 +501,7 @@
                             Icon="{StaticResource ZoomInImage}"
                             IconHeight="14"
                             IconWidth="14"
+                            IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanZoom.Value, Mode=OneWay}"
                             ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ZoomIn.Value}"
                             x:Name="ZoomInButton" />
                     </StackPanel>
@@ -513,6 +515,7 @@
                         Icon="{StaticResource RefreshCcwOff}"
                         IconHeight="16"
                         IconWidth="16"
+                        IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanTransform.Value, Mode=OneWay}"
                         ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ResetZoom.Value}"
                         x:Name="ResetZoomButton" />
 

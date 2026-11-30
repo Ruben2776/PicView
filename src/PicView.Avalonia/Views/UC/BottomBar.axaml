@@ -146,9 +146,7 @@
                 CommandParameter="{x:Static keybindings:Actions.NextFolder}"
                 Header="{CompiledBinding Translation.NextFolder.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image
                         Height="14"
@@ -163,10 +161,7 @@
                 CommandParameter="{x:Static keybindings:Actions.PrevFolder}"
                 Header="{CompiledBinding Translation.PrevFolder.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False,
-                                            Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image
                         Height="14"
@@ -183,7 +178,7 @@
                 CommandParameter="{x:Static keybindings:Actions.NextArchive}"
                 Header="{CompiledBinding Translation.NextArchive.Value,
                                          Mode=OneWay}"
-                IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                IsEnabled="{Binding Availability.HasFile.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image
                         Height="14"
@@ -198,7 +193,7 @@
                 CommandParameter="{x:Static keybindings:Actions.PrevArchive}"
                 Header="{CompiledBinding Translation.PrevArchive.Value,
                                          Mode=OneWay}"
-                IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                IsEnabled="{Binding Availability.HasFile.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image
                         Height="14"
@@ -232,6 +227,7 @@
                 GroupName="RotationGroup"
                 Header="0°"
                 IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated0.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
                 ToggleType="Radio"
                 x:Name="Rotation0Item" />
             <customControls:StyledMenuItem
@@ -240,6 +236,7 @@
                 GroupName="RotationGroup"
                 Header="90°"
                 IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated90.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
                 ToggleType="Radio"
                 x:Name="Rotation90Item" />
             <customControls:StyledMenuItem
@@ -248,6 +245,7 @@
                 GroupName="RotationGroup"
                 Header="180°"
                 IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated180.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
                 ToggleType="Radio"
                 x:Name="Rotation180Item" />
             <customControls:StyledMenuItem
@@ -256,13 +254,15 @@
                 GroupName="RotationGroup"
                 Header="270°"
                 IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated270.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
                 ToggleType="Radio"
                 x:Name="Rotation270Item" />
             <Separator />
             <customControls:StyledMenuItem
                 Command="{CompiledBinding RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.Flip}"
-                Header="{CompiledBinding WindowTabs.ActiveTab.Value.Orientation.FlipLabel.Value}">
+                Header="{CompiledBinding WindowTabs.ActiveTab.Value.Orientation.FlipLabel.Value}"
+                IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path
                         Data="{StaticResource FlipGeometry}"
@@ -524,9 +524,7 @@
                 CommandParameter="{x:Static keybindings:Actions.Save}"
                 Header="{CompiledBinding Translation.Save.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="SavePath" />
                 </MenuItem.Icon>
@@ -538,8 +536,7 @@
                 CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                 Header="{CompiledBinding Translation.SaveAs.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull}}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="SavePath" />
                 </MenuItem.Icon>
@@ -551,10 +548,7 @@
                 CommandParameter="{x:Static keybindings:Actions.Print}"
                 Header="{CompiledBinding Translation.Print.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False,
-                                            Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.CanPrint.Value, FallbackValue=False, Mode=OneWay}"
                 x:Name="PrintMenuItem">
                 <MenuItem.Icon>
                     <Path Classes="PrintPath" />
@@ -567,9 +561,7 @@
                 CommandParameter="{x:Static keybindings:Actions.OpenWith}"
                 Header="{CompiledBinding Translation.OpenWith.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}"
                 x:Name="OpenWithMenuItem">
                 <MenuItem.Icon>
                     <Image
@@ -585,9 +577,7 @@
                 CommandParameter="{x:Static keybindings:Actions.OpenInExplorer}"
                 Header="{CompiledBinding Translation.ShowInFolder.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="ShowInFolderPath" />
                 </MenuItem.Icon>
@@ -601,10 +591,7 @@
                 CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
                 Header="{CompiledBinding Translation.DeleteFile.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False,
-                                            Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}"
                 x:Name="DeleteFileMenuItem">
                 <MenuItem.Icon>
                     <Path Classes="RecyclePath" />
@@ -631,7 +618,7 @@
                 </MenuItem.Icon>
 
                 <!--  Copy image  -->
-                <customControls:StyledMenuItem Header="{CompiledBinding Translation.CopyImage.Value, Mode=OneWay}" IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}">
+                <customControls:StyledMenuItem Header="{CompiledBinding Translation.CopyImage.Value, Mode=OneWay}" IsEnabled="{CompiledBinding Availability.CanCopyImage.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Path Classes="CopyPath" />
                     </MenuItem.Icon>
@@ -642,10 +629,7 @@
                     Command="{CompiledBinding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.CopyFile}"
                     Header="{Binding Translation.FileCopyPath.Value, Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Path Classes="CopyPath" />
                     </MenuItem.Icon>
@@ -655,10 +639,7 @@
                 <customControls:StyledMenuItem
                     Command="{CompiledBinding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.CopyBase64}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Header>
                         <TextBlock>
                             <Run Text="{CompiledBinding Translation.Copy.Value, Mode=OneWay}" />
@@ -678,10 +659,7 @@
                     CommandParameter="{x:Static keybindings:Actions.DuplicateFile}"
                     Header="{CompiledBinding Translation.DuplicateFile.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Path Classes="DuplicatePath" />
                     </MenuItem.Icon>
@@ -695,10 +673,7 @@
                 CommandParameter="{x:Static keybindings:Actions.CopyFile}"
                 Header="{CompiledBinding Translation.CopyFile.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
-                                            FallbackValue=False,
-                                            Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="CopyPath" />
                 </MenuItem.Icon>
@@ -780,23 +755,12 @@
                     Icon="{StaticResource ZoomOutImage}"
                     IconHeight="16"
                     IconWidth="18"
+                    IsEnabled="{CompiledBinding Availability.CanZoom.Value, Mode=OneWay}"
                     IsTabStop="False"
                     ToolTip.HorizontalOffset="15"
                     ToolTip.Tip="{CompiledBinding Translation.ZoomOut.Value}"
                     Width="38"
-                    x:Name="ZoomOutButton">
-                    <!--  Disabled on the start-up menu, with no image, and while scrolling, which shows the image at its fitted width  -->
-                    <customControls:IconButton.IsEnabled>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding
-                                Converter="{x:Static ObjectConverters.IsNotNull}"
-                                FallbackValue="False"
-                                Mode="OneWay"
-                                Path="WindowTabs.ActiveTab.Value.Image.Value" />
-                            <Binding Mode="OneWay" Path="!WindowSettings.IsScrollingEnabled.Value" />
-                        </MultiBinding>
-                    </customControls:IconButton.IsEnabled>
-                </customControls:IconButton>
+                    x:Name="ZoomOutButton" />
 
                 <customControls:IconButton
                     Background="{DynamicResource BottomBarToolBtnBackground}"
@@ -811,23 +775,12 @@
                     Icon="{StaticResource ZoomImage}"
                     IconHeight="16"
                     IconWidth="18"
+                    IsEnabled="{CompiledBinding Availability.CanZoom.Value, Mode=OneWay}"
                     IsTabStop="False"
                     ToolTip.HorizontalOffset="15"
                     ToolTip.Tip="{CompiledBinding Translation.ZoomIn.Value}"
                     Width="38"
-                    x:Name="ZoomInButton">
-                    <!--  Disabled on the start-up menu, with no image, and while scrolling, which shows the image at its fitted width  -->
-                    <customControls:IconButton.IsEnabled>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding
-                                Converter="{x:Static ObjectConverters.IsNotNull}"
-                                FallbackValue="False"
-                                Mode="OneWay"
-                                Path="WindowTabs.ActiveTab.Value.Image.Value" />
-                            <Binding Mode="OneWay" Path="!WindowSettings.IsScrollingEnabled.Value" />
-                        </MultiBinding>
-                    </customControls:IconButton.IsEnabled>
-                </customControls:IconButton>
+                    x:Name="ZoomInButton" />
 
                 <customControls:IconButton
                     Background="{DynamicResource BottomBarToolBtnBackground}"
@@ -842,23 +795,12 @@
                     Icon="{StaticResource RefreshCcwOff}"
                     IconHeight="17"
                     IconWidth="17"
+                    IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
                     IsTabStop="False"
                     ToolTip.HorizontalOffset="15"
                     ToolTip.Tip="{CompiledBinding Translation.ResetZoom.Value}"
                     Width="38"
-                    x:Name="ResetZoomButton">
-                    <!--  Disabled on the start-up menu, with no image, and while scrolling, as the zoom buttons are  -->
-                    <customControls:IconButton.IsEnabled>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding
-                                Converter="{x:Static ObjectConverters.IsNotNull}"
-                                FallbackValue="False"
-                                Mode="OneWay"
-                                Path="WindowTabs.ActiveTab.Value.Image.Value" />
-                            <Binding Mode="OneWay" Path="!WindowSettings.IsScrollingEnabled.Value" />
-                        </MultiBinding>
-                    </customControls:IconButton.IsEnabled>
-                </customControls:IconButton>
+                    x:Name="ResetZoomButton" />
 
                 <customControls:IconButton
                     Background="{DynamicResource BottomBarNavBtnBackground}"
@@ -924,10 +866,7 @@
                     Icon="{StaticResource RotateCcwImage}"
                     IconHeight="16"
                     IconWidth="16"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanTransform.Value, FallbackValue=False, Mode=OneWay}"
                     IsRepeatEnabled="False"
                     Margin="0"
                     ToolTip.HorizontalOffset="15"
@@ -949,10 +888,7 @@
                     Icon="{StaticResource RotateCwImage}"
                     IconHeight="16"
                     IconWidth="16"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanTransform.Value, FallbackValue=False, Mode=OneWay}"
                     IsRepeatEnabled="False"
                     Margin="0"
                     ToolTip.HorizontalOffset="15"
@@ -975,10 +911,7 @@
                     Icon="{StaticResource RepeatImage}"
                     IconHeight="16"
                     IconWidth="16"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.Image.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull},
-                                                FallbackValue=False,
-                                                Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanTransform.Value, FallbackValue=False, Mode=OneWay}"
                     IsRepeatEnabled="False"
                     Margin="0"
                     ToolTip.HorizontalOffset="15"
