@@ -605,6 +605,40 @@ public class CompareBarTests
     });
 
     [AvaloniaFact]
+    public void CompareBar_ZoomOut_IsEnabledOnlyWhileTheWindowCanZoom() => WithWindow((window, vm, tab) =>
+    {
+        var previousAvoidZoomingOut = Settings.Zoom.AvoidZoomingOut;
+        // No floor at 100%, so the window's zoom answer alone decides
+        Settings.Zoom.AvoidZoomingOut = false;
+        try
+        {
+            var bar = Compare(window, tab);
+            var zoomOutButton = Assert.IsAssignableFrom<Button>(bar.FindControl<Button>("ZoomOutButton"));
+            Assert.True(zoomOutButton.IsEnabled);
+
+            tab.Gallery.IsGalleryExpanded.Value = true;
+            Settle(window);
+            Assert.False(zoomOutButton.IsEnabled);
+
+            tab.Gallery.IsGalleryExpanded.Value = false;
+            Settle(window);
+            Assert.True(zoomOutButton.IsEnabled);
+
+            vm.WindowSettings.IsScrollingEnabled.Value = true;
+            Settle(window);
+            Assert.False(zoomOutButton.IsEnabled);
+
+            vm.WindowSettings.IsScrollingEnabled.Value = false;
+            Settle(window);
+            Assert.True(zoomOutButton.IsEnabled);
+        }
+        finally
+        {
+            Settings.Zoom.AvoidZoomingOut = previousAvoidZoomingOut;
+        }
+    });
+
+    [AvaloniaFact]
     public void CompareBar_Comparing_HasNoBarPinButton() => WithWindow((window, _, tab) =>
     {
         var bar = Compare(window, tab);

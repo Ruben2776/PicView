@@ -66,7 +66,8 @@ public class ActionAvailabilityTests
         Assert.False(availability.CanTransform.Value);
         Assert.False(availability.ShowsCloseImage.Value);
         Assert.False(availability.CanZoom.Value);
-        Assert.Equal(!vm.GlobalSettings.IsFollowingSystemSorting.Value, availability.CanSort.Value);
+        // A window with no file manager to follow can always sort
+        Assert.True(availability.CanSort.Value);
     }
 
     [Fact]
@@ -126,6 +127,8 @@ public class ActionAvailabilityTests
         var availability = vm.Availability;
         var following = vm.GlobalSettings.IsFollowingSystemSorting;
         var wasFollowing = following.Value;
+        // As at App Start on a platform with a file manager, so following takes effect
+        vm.GlobalSettings.CanFollowSystemSorting = true;
 
         try
         {
@@ -353,10 +356,34 @@ public class ActionAvailabilityTests
         Assert.True(zoomed);
 
         vm.Availability.Dispose();
+        var derives = vm.Availability.DeriveCount;
         var error = Record.Exception(() => vm.WindowSettings.IsScrollingEnabled.Value = true);
 
         Assert.Null(error);
         Assert.Equal(zoomed, vm.Availability.CanZoom.Value);
+        // No input reaches the module at all once disposed: a subscription left alive would still ask for a derive
+        Assert.Equal(derives, vm.Availability.DeriveCount);
+    }
+
+    [Fact]
+    public void CanSort_FollowingStoredButCannotFollow_IsOn()
+    {
+        using var vm = NewWindow();
+        var following = vm.GlobalSettings.IsFollowingSystemSorting;
+        var wasFollowing = following.Value;
+        Assert.False(vm.GlobalSettings.CanFollowSystemSorting);
+
+        try
+        {
+            // Stored as on, but the platform has no file manager to follow, so no file manager order is in effect
+            following.Value = true;
+
+            Assert.True(vm.Availability.CanSort.Value);
+        }
+        finally
+        {
+            following.Value = wasFollowing;
+        }
     }
 
     [Fact]

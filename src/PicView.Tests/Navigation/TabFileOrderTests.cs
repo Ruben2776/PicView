@@ -230,7 +230,8 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task SortAsync_WhileFollowingTheFileManager_ChangesNoOrder()
     {
-        ComposeServices();
+        // A platform with a file manager, so following is in effect and not only stored
+        ComposeServices(fileManager: new FakeFileManager());
         CreateFiles();
         SetFollowing(true);
         var window = CreateWindow();
@@ -955,7 +956,7 @@ public class TabFileOrderTests : TabFixture
 
         Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
-        Assert.Equal(ByName, takenDates.Asked.Order());
+        Assert.Equal(ByName, takenDates.Asked.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Empty(fileDates.Asked);
     }
 

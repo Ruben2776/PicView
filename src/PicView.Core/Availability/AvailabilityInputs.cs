@@ -17,7 +17,8 @@ namespace PicView.Core.Availability;
 /// <param name="IsScrollingEnabled">The window scrolls instead of zooming with the wheel.</param>
 /// <param name="IsSideBySide">The window is in Side-by-Side.</param>
 /// <param name="IsRenaming">The title bar is being edited to rename the file.</param>
-/// <param name="IsFollowingSystemSorting">The file order follows the system's sorting.</param>
+/// <param name="IsFollowingSystemSorting">The file order follows the file manager's: Follow System Sorting is on and
+/// the platform has a file manager to follow.</param>
 public readonly record struct AvailabilityInputs(
     string? FilePath,
     bool HasImage,

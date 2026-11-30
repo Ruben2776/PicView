@@ -80,12 +80,8 @@ public partial class CompareBar : UserControl, IDisposable
             }, DebugHelper.LogError(nameof(CompareBar), nameof(TabZoom.FactorPercent)))
             .AddTo(ref _subscriptions);
 
-        // Its window's scrolling and zoom answer: the bar is attached again, and so subscribes again, when its tab
-        // moves window
-        tab.ParentWindowContext?.WindowSettings.IsScrollingEnabled
-            .SubscribeOnUIThread(() => ShowZoomOutButton(tab),
-                DebugHelper.LogError(nameof(CompareBar), nameof(ShowZoomOutButton)))
-            .AddTo(ref _subscriptions);
+        // Its window's zoom answer, which already takes in scrolling: the bar is attached again, and so subscribes
+        // again, when its tab moves window
         tab.ParentWindowContext?.Availability.CanZoom.AsObservable()
             .SubscribeOnUIThread(() => ShowZoomOutButton(tab),
                 DebugHelper.LogError(nameof(CompareBar), nameof(ShowZoomOutButton)))

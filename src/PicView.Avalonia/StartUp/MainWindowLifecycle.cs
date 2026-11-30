@@ -341,6 +341,8 @@ public sealed class MainWindowLifecycle
         // On macOS most Tool Windows have no owner, so they would outlive their Main Window
         window.MainWindowInitializer.CloseToolWindows();
         vm.WindowTabs.TearDown();
+        // It follows the app-wide settings too, so it would go on deriving over the closed tabs
+        vm.Availability.Dispose();
         vm.WindowSettings.Dispose();
 
         _core.MainWindows.MainWindows.Remove(vm);

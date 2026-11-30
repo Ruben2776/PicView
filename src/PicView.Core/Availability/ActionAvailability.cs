@@ -102,7 +102,10 @@ public sealed class ActionAvailability : IDisposable
     /// <inheritdoc cref="ActionRule.ShowsCloseImage"/>
     public IReadOnlyBindableReactiveProperty<bool> ShowsCloseImage => _showsCloseImage;
 
-    /// <summary>How many times the answers were derived: a test seam for what the module still follows.</summary>
+    /// <summary>
+    /// How many times an input asked for the answers to be derived, even after Dispose: a test seam for what the module
+    /// still follows.
+    /// </summary>
     internal int DeriveCount => Volatile.Read(ref _deriveCount);
 
     /// <summary>
@@ -180,6 +183,8 @@ public sealed class ActionAvailability : IDisposable
     // Reads every input as it is now and writes every answer; reads no disk and allocates nothing (ADR-0017)
     private void Derive()
     {
+        // Counted before the disposed check, so a subscription Dispose failed to let go still shows
+        Interlocked.Increment(ref _deriveCount);
         Volatile.Write(ref _isStale, 1);
         // Checking stale again after letting go closes the gap where a call marked it while this one was finishing
         while (Volatile.Read(ref _isStale) == 1 && Interlocked.CompareExchange(ref _deriving, 1, 0) == 0)
@@ -188,7 +193,6 @@ public sealed class ActionAvailability : IDisposable
             {
                 while (!_isDisposed && Interlocked.Exchange(ref _isStale, 0) == 1)
                 {
-                    Interlocked.Increment(ref _deriveCount);
                     WriteAnswers(CurrentInputs());
                 }
             }
@@ -196,9 +200,11 @@ public sealed class ActionAvailability : IDisposable
             {
                 // A subscriber's PropertyChanged handler threw (R3 raises it outside its per-observer catch). Logged
                 // and not rethrown, and marked stale so the outer loop passes again and writes the answers after the
-                // throwing one. Bounded: the throwing answer already holds its new value, so the next pass writes it
-                // equal and does not notify, and every pass advances past at least one answer; at most ten extra
-                // passes, even if every handler always throws
+                // throwing one. R3 raises PropertyChanged before its observers' OnNext, so that answer's R3 observers,
+                // and any PropertyChanged handler added after the thrower, miss this change: the next pass writes the
+                // answer equal and does not notify again. Bounded for the same reason: the throwing answer already
+                // holds its new value, and every pass advances past at least one answer; at most ten extra passes,
+                // even if every handler always throws
                 DebugHelper.LogDebug(nameof(ActionAvailability), nameof(Derive), e);
                 Volatile.Write(ref _isStale, 1);
             }
@@ -242,7 +248,9 @@ public sealed class ActionAvailability : IDisposable
             IsScrollingEnabled = settings.IsScrollingEnabled.CurrentValue,
             IsSideBySide = settings.IsSideBySide.CurrentValue,
             IsRenaming = window.IsEditableTitlebarOpen.CurrentValue,
-            IsFollowingSystemSorting = window.GlobalSettings?.IsFollowingSystemSorting.CurrentValue ?? false
+            // Following is in effect only where the platform has a file manager to follow, as DateRule reads it
+            IsFollowingSystemSorting = (window.GlobalSettings?.IsFollowingSystemSorting.CurrentValue ?? false) &&
+                                       (window.GlobalSettings?.CanFollowSystemSorting ?? false)
         };
 
         var tab = window.WindowTabs.ActiveTab.CurrentValue;
