@@ -1,12 +1,16 @@
 using Avalonia.Media.Imaging;
 using PicView.Avalonia.Svg;
+using PicView.Core.ImageDecoding;
+using PicView.Core.Models;
+using PicView.Core.Svg;
+using PicView.Core.ViewModels;
 
 namespace PicView.Tests.Svg;
 
 [Collection("Sequential")]
 public class SvgFallbackTests : IDisposable
 {
-    private const string FilterAndTextSvg =
+    internal const string FilterAndTextSvg =
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\">" +
         "<defs><filter id=\"b\"><feGaussianBlur stdDeviation=\"1\"/></filter></defs>" +
         "<rect x=\"10\" y=\"10\" width=\"30\" height=\"30\" fill=\"red\" filter=\"url(#b)\"/>" +
@@ -80,6 +84,62 @@ public class SvgFallbackTests : IDisposable
 
     [AvaloniaFact]
     public void Render_NotAnSvg_ReturnsNull() => Assert.Null(SvgFallback.Render(WriteTemp("not svg"), 10, 10));
+
+    [AvaloniaFact]
+    public void RenderShown_SvgDrawingWithFile_RendersAtTheSvgsSize()
+    {
+        var file = WriteTemp(FilterAndTextSvg);
+        var tab = CreateTab(new ImageModel { Image = Drawing(), FileInfo = file, ImageType = ImageType.Svg });
+
+        using var bitmap = SvgFallback.RenderShown(tab);
+
+        Assert.NotNull(bitmap);
+        Assert.Equal(100, bitmap.Size.Width, 1);
+        Assert.Equal(50, bitmap.Size.Height, 1);
+        Assert.Equal(2048, bitmap.PixelSize.Width);
+    }
+
+    [AvaloniaFact]
+    public void RenderShown_PastedSvg_RendersFromItsSourcePath()
+    {
+        var file = WriteTemp(FilterAndTextSvg);
+        var tab = CreateTab(new ImageModel { Image = Drawing(), SvgSourcePath = file.FullName, ImageType = ImageType.Svg });
+
+        using var bitmap = SvgFallback.RenderShown(tab);
+
+        Assert.NotNull(bitmap);
+    }
+
+    [AvaloniaFact]
+    public void RenderShown_SourceFileGone_ReturnsNull()
+    {
+        var file = WriteTemp(FilterAndTextSvg);
+        var tab = CreateTab(new ImageModel { Image = Drawing(), SvgSourcePath = file.FullName, ImageType = ImageType.Svg });
+        file.Delete();
+
+        Assert.Null(SvgFallback.RenderShown(tab));
+    }
+
+    [AvaloniaFact]
+    public void RenderShown_Bitmap_ReturnsNull()
+    {
+        var file = WriteTemp(FilterAndTextSvg);
+        using var shown = new WriteableBitmap(new global::Avalonia.PixelSize(4, 3), new global::Avalonia.Vector(96, 96),
+            global::Avalonia.Platform.PixelFormat.Bgra8888, global::Avalonia.Platform.AlphaFormat.Premul);
+        var tab = CreateTab(new ImageModel { Image = shown, FileInfo = file, ImageType = ImageType.Bitmap });
+
+        Assert.Null(SvgFallback.RenderShown(tab));
+    }
+
+    internal static SvgDrawing Drawing() => new(100, 50, new SvgGroup(null, 1, null, []));
+
+    internal static TabViewModel CreateTab(ImageModel model)
+    {
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
+        var tab = new TabViewModel(vm);
+        tab.DisplaySingleImage(model, SingleImageType.Clipboard, "Svg");
+        return tab;
+    }
 
     private FileInfo WriteTemp(string content)
     {

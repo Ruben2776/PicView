@@ -3,6 +3,8 @@ using Avalonia.Media.Imaging;
 using ImageMagick;
 using PicView.Avalonia.ImageHandling;
 using PicView.Core.DebugTools;
+using PicView.Core.Svg;
+using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Svg;
 
@@ -44,6 +46,21 @@ internal static class SvgFallback
             DebugHelper.LogDebug(nameof(SvgFallback), nameof(Render), e);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Renders the SVG <paramref name="tab"/> shows with <see cref="Render"/>, at the size of its drawing, from the
+    /// file <see cref="TabViewModel.SvgPath"/> names. Null when the Model is not an SVG drawing, no file is left to
+    /// read, or ImageMagick fails. The caller owns and disposes the bitmap.
+    /// </summary>
+    internal static Bitmap? RenderShown(TabViewModel tab)
+    {
+        if (tab.Model.Image is not SvgDrawing drawing || tab.SvgPath is not { } path || !File.Exists(path))
+        {
+            return null;
+        }
+
+        return Render(new FileInfo(path), (uint)Math.Ceiling(drawing.Width), (uint)Math.Ceiling(drawing.Height));
     }
 
     /// <summary>

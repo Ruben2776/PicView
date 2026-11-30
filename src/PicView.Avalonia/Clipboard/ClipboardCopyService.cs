@@ -3,6 +3,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using PicView.Avalonia.ImageTransformations;
+using PicView.Avalonia.Svg;
 using PicView.Core.DebugTools;
 using PicView.Core.ImageTransformations;
 using PicView.Core.IPlatform;
@@ -83,9 +84,21 @@ public class ClipboardCopyService(
     {
         if (tab.Image.CurrentValue is not Bitmap bitmap)
         {
-            return Task.FromResult(false);
+            return tab.Model.Image is SvgDrawing ? CopyShownSvgAsync(tab) : Task.FromResult(false);
         }
 
+        return CopyBitmapAsync(tab, bitmap);
+    }
+
+    private async Task<bool> CopyShownSvgAsync(TabViewModel tab)
+    {
+        // ImageMagick is slow, so it renders off the UI thread, and CopyImageAsync moves back to it
+        var bitmap = await Task.Run(() => SvgFallback.RenderShown(tab)).ConfigureAwait(false);
+        return bitmap is not null && await CopyBitmapAsync(tab, bitmap).ConfigureAwait(false);
+    }
+
+    private Task<bool> CopyBitmapAsync(TabViewModel tab, Bitmap bitmap)
+    {
         var orientation = tab.Orientation.Current.CurrentValue;
         // A turned copy is never disposed here, since pasting in PicView can show that same bitmap in a tab
         return CopyImageAsync(orientation == Orientation.Upright ? bitmap : OrientedBitmap.Render(bitmap, orientation));
@@ -162,12 +175,8 @@ public class ClipboardCopyService(
         return false;
     }
 
-    /// <summary>
-    /// The SVG file behind what <paramref name="tab"/> shows: its file, or for a Single Image drawn from SVG code,
-    /// such as a pasted one, the temp file that holds the code. Null when there is neither.
-    /// </summary>
-    internal static string? SvgPathOf(TabViewModel? tab) =>
-        tab?.FileInfo.CurrentValue?.FullName ?? tab?.Model.SvgSourcePath;
+    /// <inheritdoc cref="TabViewModel.SvgPath"/>
+    internal static string? SvgPathOf(TabViewModel? tab) => tab?.SvgPath;
 
     public async Task<bool> CopyAxamlAsync(string? path)
     {

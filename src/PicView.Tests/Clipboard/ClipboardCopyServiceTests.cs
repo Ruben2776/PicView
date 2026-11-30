@@ -126,6 +126,29 @@ public class ClipboardCopyServiceTests
     }
 
     [AvaloniaFact]
+    public async Task CopyImageAsync_SvgDrawingTab_CopiesABitmap()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".svg");
+        await File.WriteAllTextAsync(path, SvgFallbackTests.FilterAndTextSvg, TestContext.Current.CancellationToken);
+        try
+        {
+            var window = new Window();
+            var service = new ClipboardCopyService(window.Clipboard);
+            var tab = SvgFallbackTests.CreateTab(new PicView.Core.Models.ImageModel
+            {
+                Image = SvgFallbackTests.Drawing(), FileInfo = new FileInfo(path),
+                ImageType = PicView.Core.ImageDecoding.ImageType.Svg
+            });
+
+            Assert.True(await service.CopyImageAsync(tab));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task CopyTextAsync_FromBackgroundThread_CopiesItOnTheUIThread()
     {
         var window = new Window();
