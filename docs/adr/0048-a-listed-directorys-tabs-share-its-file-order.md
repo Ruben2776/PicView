@@ -34,3 +34,4 @@ The sort menu's check marks are the order of the active tab's Listed Directory: 
 - `WindowSettingRecordReadsTests` now fails on any read of the record's `Sorting` group, apart from `IncludeSubDirectories`, outside `FileOrder`, `AppSettings` and `SettingsManager`.
 - The check marks can be set from the thread a Load or a sort runs on, as other values a tab publishes are.
 - Not run by hand in the app: the check marks in the macOS native menu.
+- Since the tab's side of the File Order has its own part, `TabFileOrder`, reached as `tab.Order` beside `tab.Load` and `tab.Archives`: `ListedDirectory`, `Record` (was `TabViewModel.ListDirectory`), `Ordering` and `OrderingFor` (were `CurrentOrdering()` and `OrderingFor`) and `ResortAsync(reshuffle)`, which `DirectoryOrders` calls, are its. `Sorted` is the re-sort that runs (was `Resorting`).
