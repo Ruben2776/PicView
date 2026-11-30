@@ -65,7 +65,7 @@ public class ActionAvailabilityTests
         Assert.False(availability.CanOptimize.Value);
         Assert.False(availability.CanTransform.Value);
         Assert.False(availability.ShowsCloseImage.Value);
-        Assert.True(availability.CanZoom.Value);
+        Assert.False(availability.CanZoom.Value);
         Assert.Equal(!vm.GlobalSettings.IsFollowingSystemSorting.Value, availability.CanSort.Value);
     }
 
@@ -347,8 +347,10 @@ public class ActionAvailabilityTests
     public void Dispose_StopsFollowing()
     {
         using var vm = NewWindow();
+        ShowFile(vm.WindowTabs.ActiveTab.Value);
         vm.WindowSettings.IsScrollingEnabled.Value = false;
         var zoomed = vm.Availability.CanZoom.Value;
+        Assert.True(zoomed);
 
         vm.Availability.Dispose();
         var error = Record.Exception(() => vm.WindowSettings.IsScrollingEnabled.Value = true);

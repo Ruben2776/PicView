@@ -251,12 +251,7 @@
             <Separator />
 
             <!--  Copy  -->
-            <customControls:StyledMenuItem
-                Command="{CompiledBinding RunActionCommand}"
-                CommandParameter="{x:Static keybindings:Actions.CopyFile}"
-                Header="{CompiledBinding Translation.Copy.Value,
-                                         Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}">
+            <customControls:StyledMenuItem Header="{CompiledBinding Translation.Copy.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="CopyPath Xl" />
                 </MenuItem.Icon>

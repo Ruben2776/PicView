@@ -76,14 +76,19 @@ public partial class CompareBar : UserControl, IDisposable
             .SubscribeOnUIThread(() =>
             {
                 ZoomPercentText.Text = $"{tab.Zoom.FactorPercent.CurrentValue}%";
-                ShowZoomButtons(tab);
+                ShowZoomOutButton(tab);
             }, DebugHelper.LogError(nameof(CompareBar), nameof(TabZoom.FactorPercent)))
             .AddTo(ref _subscriptions);
 
-        // Its window's scrolling: the bar is attached again, and so subscribes again, when its tab moves window
+        // Its window's scrolling and zoom answer: the bar is attached again, and so subscribes again, when its tab
+        // moves window
         tab.ParentWindowContext?.WindowSettings.IsScrollingEnabled
-            .SubscribeOnUIThread(() => ShowZoomButtons(tab),
-                DebugHelper.LogError(nameof(CompareBar), nameof(ShowZoomButtons)))
+            .SubscribeOnUIThread(() => ShowZoomOutButton(tab),
+                DebugHelper.LogError(nameof(CompareBar), nameof(ShowZoomOutButton)))
+            .AddTo(ref _subscriptions);
+        tab.ParentWindowContext?.Availability.CanZoom.AsObservable()
+            .SubscribeOnUIThread(() => ShowZoomOutButton(tab),
+                DebugHelper.LogError(nameof(CompareBar), nameof(ShowZoomOutButton)))
             .AddTo(ref _subscriptions);
 
         if (tab.Comparison is not { } comparison)
@@ -310,12 +315,12 @@ public partial class CompareBar : UserControl, IDisposable
 
     private void OnResetAlignClick(object? sender, RoutedEventArgs e) => Comparison?.ResetAlignment();
 
-    // Scrolling shows the images at their fitted width, so no zoom button works while it is on
-    private void ShowZoomButtons(TabViewModel tab)
+    // The only writer of Zoom Out's IsEnabled: the window's zoom answer, and the floor when zooming out below 100% is
+    // avoided. Zoom In and Reset Zoom bind their rules in the axaml
+    private void ShowZoomOutButton(TabViewModel tab)
     {
-        var isScrolling = tab.ParentWindowContext?.WindowSettings.IsScrollingEnabled.Value ?? false;
-        ZoomInButton.IsEnabled = ResetZoomButton.IsEnabled = !isScrolling;
-        ZoomOutButton.IsEnabled = !isScrolling && !(Settings.Zoom.AvoidZoomingOut && tab.Zoom.Factor <= 1.001);
+        var canZoom = tab.ParentWindowContext?.Availability.CanZoom.Value ?? false;
+        ZoomOutButton.IsEnabled = canZoom && !(Settings.Zoom.AvoidZoomingOut && tab.Zoom.Factor <= 1.001);
     }
 
     private void ShowResetAlign() =>

@@ -1,6 +1,8 @@
 using Avalonia;
 using PicView.Avalonia.Input;
+using PicView.Core.ImageDecoding;
 using PicView.Core.IPlatform;
+using PicView.Core.Models;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -111,7 +113,13 @@ public class ViewerActionsTests
         SetDefaults();
         var vm = new MainWindowViewModel(null!, null!, null!, null!);
         var viewer = new RecordingViewer();
-        vm.WindowTabs.ActiveTab.CurrentValue.SetViews(new FakeViews(viewer));
+        var tab = vm.WindowTabs.ActiveTab.CurrentValue;
+        // Zoom needs a shown image (ADR-0054)
+        tab.Display(new ImageModel
+        {
+            FileInfo = new FileInfo("a.jpg"), Image = new object(), ImageType = ImageType.Bitmap
+        });
+        tab.SetViews(new FakeViews(viewer));
         return (vm, viewer);
     }
 

@@ -618,7 +618,11 @@
                 </MenuItem.Icon>
 
                 <!--  Copy image  -->
-                <customControls:StyledMenuItem Header="{CompiledBinding Translation.CopyImage.Value, Mode=OneWay}" IsEnabled="{CompiledBinding Availability.CanCopyImage.Value, FallbackValue=False, Mode=OneWay}">
+                <customControls:StyledMenuItem
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.CopyImage}"
+                    Header="{CompiledBinding Translation.CopyImage.Value, Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanCopyImage.Value, FallbackValue=False, Mode=OneWay}">
                     <MenuItem.Icon>
                         <Path Classes="CopyPath" />
                     </MenuItem.Icon>

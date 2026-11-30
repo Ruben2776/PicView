@@ -100,11 +100,12 @@ public class ActionRulesTests
     }
 
     [Fact]
-    public void CanZoom_OffWhileScrollingOrUnderTheGallery()
+    public void CanZoom_NeedsAnImageAndOffWhileScrollingOrUnderTheGallery()
     {
-        Assert.True(Answer(ActionRule.CanZoom, Nothing));
-        Assert.False(Answer(ActionRule.CanZoom, Nothing with { IsScrollingEnabled = true }));
-        Assert.False(Answer(ActionRule.CanZoom, Nothing with { IsGalleryExpanded = true }));
+        Assert.False(Answer(ActionRule.CanZoom, Nothing));
+        Assert.True(Answer(ActionRule.CanZoom, Shown()));
+        Assert.False(Answer(ActionRule.CanZoom, Shown() with { IsScrollingEnabled = true }));
+        Assert.False(Answer(ActionRule.CanZoom, Shown() with { IsGalleryExpanded = true }));
     }
 
     [Fact]

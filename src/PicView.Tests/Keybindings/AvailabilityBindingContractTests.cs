@@ -15,9 +15,11 @@ public partial class AvailabilityBindingContractTests
     {
         var total = 0;
         var offenders = new List<string>();
+        var missed = new List<string>();
 
         foreach (var (relative, text) in AxamlFiles())
         {
+            var scanned = 0;
             foreach (Match element in StartTagRegex().Matches(text))
             {
                 var parameter = ActionParameterRegex().Match(element.Value);
@@ -26,6 +28,7 @@ public partial class AvailabilityBindingContractTests
                     continue;
                 }
 
+                scanned++;
                 var action = parameter.Groups["action"].Value;
                 var rule = ActionRules.RuleOf(action);
                 if (rule == ActionRule.Always)
@@ -34,6 +37,18 @@ public partial class AvailabilityBindingContractTests
                 }
 
                 total++;
+                if (IsEnabledByCodeBehind(relative, element.Value))
+                {
+                    // Its code-behind is the single writer, so a binding here would be a second one
+                    if (Regex.IsMatch(element.Value, @"\sIsEnabled="))
+                    {
+                        offenders.Add($"{relative}:{LineOf(text, element.Index)} Actions.{action} → no IsEnabled, " +
+                                      "since its code-behind writes it");
+                    }
+
+                    continue;
+                }
+
                 var property = rule == ActionRule.ShowsCloseImage ? "IsVisible" : "IsEnabled";
                 var expected = rule switch
                 {
@@ -47,9 +62,27 @@ public partial class AvailabilityBindingContractTests
                     offenders.Add($"{relative}:{line} Actions.{action} → {property} ending in {expected}");
                 }
             }
+
+            // A CommandParameter the start-tag scan did not see, in single quotes or an unusual tag, would otherwise
+            // be skipped instead of checked
+            var written = 0;
+            foreach (Match occurrence in RawActionParameterRegex().Matches(text))
+            {
+                if (!IsInsideComment(text, occurrence.Index))
+                {
+                    written++;
+                }
+            }
+
+            if (written != scanned)
+            {
+                missed.Add($"{relative}: {written} Action CommandParameters in the text, {scanned} seen by the scan");
+            }
         }
 
         Assert.True(total > 0, "No item running a ruled Action was found; the scan is broken.");
+        Assert.True(missed.Count == 0, "Files whose Action CommandParameters the start-tag scan missed:\n" +
+                                       string.Join("\n", missed));
         Assert.True(offenders.Count == 0, "Items that run a ruled Action without binding its rule:\n" +
                                           string.Join("\n", offenders));
     }
@@ -166,6 +199,15 @@ public partial class AvailabilityBindingContractTests
         }
     }
 
+    /// <summary>
+    /// The one item whose <c>IsEnabled</c> its code-behind writes instead of a binding: the compare bar's Zoom Out,
+    /// which <c>CompareBar.ShowZoomOutButton</c> enables from <c>CanZoom</c> and the floor when zooming out below 100%
+    /// is avoided. Matched by file and element name, so nothing else can slip through.
+    /// </summary>
+    private static bool IsEnabledByCodeBehind(string relative, string element) =>
+        relative == Path.Combine("PicView.Avalonia", "Views", "UC", "CompareBar.axaml") &&
+        element.Contains("x:Name=\"ZoomOutButton\"", StringComparison.Ordinal);
+
     private static int LineOf(string text, int index) => text.AsSpan(0, index).Count('\n') + 1;
 
     private static bool IsInsideComment(string text, int index)
@@ -186,6 +228,10 @@ public partial class AvailabilityBindingContractTests
 
     [GeneratedRegex(@"\sCommandParameter=""\{x:Static\s+\w+:Actions\.(?<action>\w+)\}""")]
     private static partial Regex ActionParameterRegex();
+
+    // Any CommandParameter naming an Action, however it is quoted or spaced
+    [GeneratedRegex(@"CommandParameter\s*=\s*[""']\s*\{\s*x:Static\s+[^}]*Actions\.\w+\s*\}")]
+    private static partial Regex RawActionParameterRegex();
 
     [GeneratedRegex(@"^\{(?:Compiled)?Binding\s+(?<args>.*)\}$", RegexOptions.Singleline)]
     private static partial Regex BindingRegex();

@@ -72,7 +72,7 @@ public static class ActionRules
             ActionRule.HasImage => inputs.HasImage && !(inputs.IsSvgDrawing && inputs.FilePath is null),
             ActionRule.CanCopyImage => CanCopyImage(inputs),
             ActionRule.CanSort => !inputs.IsFollowingSystemSorting,
-            ActionRule.CanZoom => !inputs.IsScrollingEnabled && !inputs.IsGalleryExpanded,
+            ActionRule.CanZoom => inputs.HasImage && !inputs.IsScrollingEnabled && !inputs.IsGalleryExpanded,
             ActionRule.CanTransform => inputs.HasImage && !inputs.IsGalleryExpanded,
             ActionRule.CanCrop => inputs.ImageType == ImageType.Bitmap && !inputs.IsShowingPair &&
                                   inputs.ViewKind != TabViewKind.Crop && !inputs.IsRenaming &&

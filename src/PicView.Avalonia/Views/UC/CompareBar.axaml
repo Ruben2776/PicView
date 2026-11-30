@@ -483,7 +483,6 @@
                             Icon="{StaticResource ZoomOutImage}"
                             IconHeight="14"
                             IconWidth="14"
-                            IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanZoom.Value, Mode=OneWay}"
                             ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ZoomOut.Value}"
                             x:Name="ZoomOutButton" />
                         <TextBlock

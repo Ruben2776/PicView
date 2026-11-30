@@ -21,7 +21,7 @@ public enum ActionRule
     /// <summary>The file order is not following the system sorting.</summary>
     CanSort,
 
-    /// <summary>Zooming is neither replaced by scrolling nor covered by the gallery.</summary>
+    /// <summary>An image is shown, and zooming is neither replaced by scrolling nor covered by the gallery.</summary>
     CanZoom,
 
     /// <summary>The image can be reset, turned or flipped.</summary>
