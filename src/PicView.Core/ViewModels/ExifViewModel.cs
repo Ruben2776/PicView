@@ -389,7 +389,8 @@ public class ExifViewModel : IDisposable
     public void UpdateExifValues(ImageModel model, MagickImage? magick = null)
     {
         _model = model;
-        var shouldDispose = magick != null;
+        // Only the image this method pings is its own to dispose; the caller owns one it passes in
+        var shouldDispose = magick is null;
 
         var fileInfo = model.FileInfo;
 
@@ -793,7 +794,7 @@ public class ExifViewModel : IDisposable
         {
             if (shouldDispose)
             {
-                magick.Dispose();
+                magick?.Dispose();
             }
         }
     }

@@ -45,6 +45,34 @@ public class ExifViewModelTests
     }
 
     [Fact]
+    public void UpdateExifValues_WithTheCallersImage_LeavesItUndisposed()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview-exif-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            TranslationManager.LoadLanguage("en");
+            using (var image = new MagickImage(MagickColors.White, 1, 1))
+            {
+                image.Format = MagickFormat.Jpeg;
+                image.Write(path);
+            }
+
+            var model = new ImageModel { FileInfo = new FileInfo(path), PixelWidth = 1, PixelHeight = 1 };
+            using var viewModel = new ExifViewModel();
+            using var callersImage = new MagickImage(path);
+
+            viewModel.UpdateExifValues(model, callersImage);
+
+            // The caller owns the image it passed in, so it can still use it
+            Assert.Equal(1u, callersImage.Width);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task SetExifRatingCommand_ValidRating_WritesRatingAndUpdatesProperty()
     {
         var path = Path.Combine(Path.GetTempPath(), $"picview-exif-{Guid.NewGuid():N}.jpg");
