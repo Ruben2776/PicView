@@ -1,6 +1,6 @@
-using Avalonia.Media.Imaging;
 using PicView.Avalonia.FileSystem;
 using PicView.Core.Config;
+using PicView.Core.Keybindings;
 using PicView.Core.ViewModels;
 using PrintWindowProperties = PicView.Core.Config.PrintWindowConfig.PrintWindowProperties;
 
@@ -70,6 +70,5 @@ public sealed class PrintJobStarter(
             .ConfigureAwait(false);
     }
 
-    private static bool HasPrintJob(MainWindowViewModel vm) =>
-        !vm.WindowSettings.IsSideBySide.CurrentValue && vm.WindowTabs.ActiveTab.CurrentValue.Image.CurrentValue is Bitmap;
+    private static bool HasPrintJob(MainWindowViewModel vm) => vm.Availability.Allows(Actions.Print);
 }

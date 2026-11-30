@@ -228,6 +228,26 @@ public class TabFileOrderTests : TabFixture
     }
 
     [Fact]
+    public async Task SortAsync_WhileFollowingTheFileManager_ChangesNoOrder()
+    {
+        ComposeServices();
+        CreateFiles();
+        _core.GlobalSettings!.IsFollowingSystemSorting.Value = true;
+        var window = CreateWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        Assert.True((await tab.Load.LoadAsync(_folder)).IsLoaded);
+        await tab.Order.Settled;
+        var defaultOrder = DirectoryOrders.Default;
+        var folderOrder = _core.Services!.Orders.OrderOf(_folder);
+
+        await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
+        await window.WindowTabs.SortAsync(ascending: false);
+
+        Assert.Equal(defaultOrder, DirectoryOrders.Default);
+        Assert.Equal(folderOrder, _core.Services!.Orders.OrderOf(_folder));
+    }
+
+    [Fact]
     public async Task CheckMarks_OfATabThatListsNothing_DeriveFromTheDefaultFileOrder_WhichASortThereSets()
     {
         Settings.Sorting.SortPreference = (int)SortFilesBy.FileSize;

@@ -7,6 +7,7 @@ using PicView.Avalonia.Printing;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Models;
 using PicView.Core.Printing;
+using PicView.Core.Svg;
 using PicView.Core.ViewModels;
 using PicView.Tests.FileTests;
 using PrintWindowProperties = PicView.Core.Config.PrintWindowConfig.PrintWindowProperties;
@@ -128,6 +129,27 @@ public class PrintJobStarterTests : IDisposable
         Assert.Equal("Clipboard image.pdf", pathPicker.SuggestedName);
         // Letter is 8.5 by 11 inches: 612 by 792 points
         Assert.Contains("612 792", File.ReadAllText(destination), StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public void SaveAsPdfAsync_SvgDrawing_WritesPdf()
+    {
+        var svgPath = Path.Combine(_tempDir, "shown.svg");
+        File.WriteAllText(svgPath, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\">" +
+                                   "<rect width=\"100\" height=\"50\" fill=\"red\"/></svg>");
+        var tab = new TabViewModel(_vm);
+        tab.DisplaySingleImage(new ImageModel
+        {
+            Image = new SvgDrawing(100, 50, new SvgGroup(null, 1, null, [])), PixelWidth = 100, PixelHeight = 50,
+            FileInfo = new FileInfo(svgPath), ImageType = ImageType.Svg
+        }, SingleImageType.Clipboard, "Svg");
+        _vm.WindowTabs.ActiveTab.Value = tab;
+        var destination = Path.Combine(_tempDir, "svg.pdf");
+
+        RunWithDispatcher(CreateStarter(new PrintWindowProperties { PrinterName = "Office printer", PaperSize = "Letter" },
+            new StubSavePathPicker(destination)).SaveAsPdfAsync(_vm));
+
+        Assert.True(File.Exists(destination));
     }
 
     [AvaloniaFact]

@@ -3,6 +3,7 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.ImageTransformations;
+using PicView.Core.Keybindings;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.ImageTransformations;
@@ -15,7 +16,7 @@ public static class RotationManager
 {
     public static void ResetZoomAndRotations(MainWindowViewModel vm, MainWindow mainWindow)
     {
-        if (IsGalleryExpanded(vm))
+        if (!vm.Availability.Allows(Actions.ResetZoomAndRotations))
         {
             return;
         }
@@ -35,7 +36,7 @@ public static class RotationManager
     
     public static void ResetZoom(MainWindowViewModel vm)
     {
-        if (IsGalleryExpanded(vm))
+        if (!vm.Availability.Allows(Actions.ResetZoom))
         {
             return;
         }
@@ -66,7 +67,7 @@ public static class RotationManager
     {
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
         var view = tab.CurrentView.Value;
-        if (tab.Gallery.IsGalleryExpanded.CurrentValue || view is not (NavigableView { Viewer.HasImage: true } or CropControl))
+        if (!vm.Availability.Allows(Actions.Flip) || view is not (NavigableView { Viewer.HasImage: true } or CropControl))
         {
             return;
         }
@@ -85,7 +86,7 @@ public static class RotationManager
     private static void Turn(MainWindowViewModel vm, MainWindow mainWindow, Action<TabOrientation> turn)
     {
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
-        if (tab.Gallery.IsGalleryExpanded.CurrentValue || tab.CurrentView.Value is not (NavigableView { Viewer.HasImage: true } or CropControl))
+        if (!vm.Availability.Allows(Actions.RotateRight) || tab.CurrentView.Value is not (NavigableView { Viewer.HasImage: true } or CropControl))
         {
             return;
         }
@@ -101,10 +102,4 @@ public static class RotationManager
                 DispatcherPriority.Background);
         }
     }
-
-    /// <summary>
-    /// Whether the active tab's gallery is expanded over the image.
-    /// </summary>
-    internal static bool IsGalleryExpanded(MainWindowViewModel vm) =>
-        vm.WindowTabs.ActiveTab.CurrentValue.Gallery.IsGalleryExpanded.CurrentValue;
 }

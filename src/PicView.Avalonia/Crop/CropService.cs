@@ -8,6 +8,7 @@ using PicView.Avalonia.ImageTransformations;
 using PicView.Core.DebugTools;
 using PicView.Core.ImageTransformations;
 using PicView.Core.IPlatform;
+using PicView.Core.Keybindings;
 using PicView.Core.Localization;
 using PicView.Core.Saving;
 using PicView.Core.ViewModels;
@@ -22,7 +23,7 @@ public class CropService(TabViewModel tabViewModel, MainWindow mainWindow) : ICr
 
     public async Task StartCropControlAsync()
     {
-        if (!CropManager.SetIfCropEnabled(mainWindow) || mainWindow.DataContext is not MainWindowViewModel vm)
+        if (mainWindow.DataContext is not MainWindowViewModel vm || !vm.Availability.Allows(Actions.Crop))
         {
             return;
         }

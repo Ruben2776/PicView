@@ -597,6 +597,11 @@ public class TabOverviewViewModel
     /// <returns>A task that ends once every tab that lists the directory has sorted its files again.</returns>
     public ValueTask SortAsync(SortFilesBy sortOrder)
     {
+        if (!_parentVm.Availability.CanSort.Value)
+        {
+            return ValueTask.CompletedTask;
+        }
+
         var current = CurrentOrder();
         var order = current with { By = sortOrder };
         return SortAsync(order, DirectoryOrders.Default with { By = sortOrder },
@@ -609,8 +614,10 @@ public class TabOverviewViewModel
     /// </summary>
     /// <returns>A task that ends once every tab that lists the directory has sorted its files again.</returns>
     public ValueTask SortAsync(bool ascending) =>
-        SortAsync(CurrentOrder() with { Ascending = ascending }, DirectoryOrders.Default with { Ascending = ascending },
-            reshuffle: false);
+        _parentVm.Availability.CanSort.Value
+            ? SortAsync(CurrentOrder() with { Ascending = ascending },
+                DirectoryOrders.Default with { Ascending = ascending }, reshuffle: false)
+            : ValueTask.CompletedTask;
 
     // Read from the directory, not the check marks, which follow it and may not have heard yet
     private FileOrder CurrentOrder() => _orders.OrderOf(ActiveTab.Value.Order.ListedDirectory.CurrentValue);

@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using PicView.Avalonia.ImageTransformations;
+using PicView.Core.Keybindings;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Input;
@@ -26,7 +27,7 @@ public static class ViewerActions
         CannotZoom(vm) ? ValueTask.CompletedTask : OnUiThread(vm, ZoomOutOf);
 
     private static bool CannotZoom(MainWindowViewModel vm) =>
-        vm.WindowSettings.IsScrollingEnabled.CurrentValue || RotationManager.IsGalleryExpanded(vm);
+        !vm.Availability.Allows(Actions.ZoomIn);
 
     internal static void ScrollLine(IZoomScrollTarget? target, bool down) => target?.ScrollLine(down);
 
