@@ -195,9 +195,12 @@ public sealed class ActionAvailability : IDisposable
             catch (Exception e)
             {
                 // A subscriber's PropertyChanged handler threw (R3 raises it outside its per-observer catch). Logged
-                // and not rethrown, so the stale re-check below still runs; the answers that pass left unwritten are
-                // written by the next derive
+                // and not rethrown, and marked stale so the outer loop passes again and writes the answers after the
+                // throwing one. Bounded: the throwing answer already holds its new value, so the next pass writes it
+                // equal and does not notify, and every pass advances past at least one answer; at most ten extra
+                // passes, even if every handler always throws
                 DebugHelper.LogDebug(nameof(ActionAvailability), nameof(Derive), e);
+                Volatile.Write(ref _isStale, 1);
             }
             finally
             {

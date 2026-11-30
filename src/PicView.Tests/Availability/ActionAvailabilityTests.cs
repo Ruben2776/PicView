@@ -230,6 +230,8 @@ public class ActionAvailabilityTests
     public void ThrowingSubscriber_DoesNotFreezeTheAnswers()
     {
         using var vm = NewWindow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+        ShowFile(tab);
         var availability = vm.Availability;
         var hasThrown = false;
         // Avalonia binds through INotifyPropertyChanged, whose handlers R3 raises outside its per-observer catch
@@ -243,13 +245,23 @@ public class ActionAvailabilityTests
             hasThrown = true;
             throw new InvalidOperationException("The subscriber failed.");
         };
-        var bindable = (INotifyPropertyChanged)availability.HasFile;
+        // One input whose single derive changes the throwing answer and answers written after it, so no later derive
+        // from another input writes them instead
+        var bindable = (INotifyPropertyChanged)availability.CanZoom;
         bindable.PropertyChanged += thrower;
         try
         {
-            // Whether the exception reaches here depends on which input's subscription derived; either is fine
-            Record.Exception(() => ShowFile(vm.WindowTabs.ActiveTab.Value));
+            Record.Exception(() => tab.Gallery.IsGalleryExpanded.Value = true);
             Assert.True(hasThrown);
+            // Written after the throwing one, they hold their new values before any other input changes
+            Assert.False(availability.CanZoom.Value);
+            Assert.False(availability.CanTransform.Value);
+            Assert.False(availability.CanCrop.Value);
+
+            tab.Gallery.IsGalleryExpanded.Value = false;
+            Assert.True(availability.CanZoom.Value);
+            Assert.True(availability.CanTransform.Value);
+            Assert.True(availability.CanCrop.Value);
 
             vm.WindowSettings.IsScrollingEnabled.Value = true;
             Assert.False(availability.CanZoom.Value);
@@ -261,6 +273,7 @@ public class ActionAvailabilityTests
         finally
         {
             bindable.PropertyChanged -= thrower;
+            tab.Gallery.IsGalleryExpanded.Value = false;
             vm.WindowSettings.IsScrollingEnabled.Value = false;
         }
     }
