@@ -8,7 +8,6 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using PicView.Avalonia.CustomControls;
-using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.ColorManagement;
@@ -72,6 +71,7 @@ public static class ThemeManager
         else if (Settings.Theme.UseSystemTheme)
         {
             ApplySystemTheme(application);
+            Settings.Theme.UseSystemTheme = false;
         }
         else
         {
