@@ -12,8 +12,8 @@
         <TextBlock
             Classes="txt bold"
             Foreground="#fff"
-            MaxHeight="50"
-            Text="{Binding FileInfo.Name}">
+            MaxHeight="25"
+            Text="{Binding FileName}">
             <TextBlock.Effect>
                 <DropShadowDirectionEffect Color="#000" ShadowDepth="1" />
             </TextBlock.Effect>
@@ -23,7 +23,7 @@
                 Classes="txt"
                 FontSize="11"
                 Foreground="#fff"
-                MaxHeight="50"
+                MaxHeight="20"
                 Text="{Binding FileSize}">
                 <TextBlock.Effect>
                     <DropShadowDirectionEffect Color="#000" ShadowDepth="1" />
@@ -33,7 +33,7 @@
                 Classes="txt"
                 FontSize="11"
                 Foreground="#fff"
-                MaxHeight="50"
+                MaxHeight="20"
                 Text="{Binding ImageSize.Value}">
                 <TextBlock.Effect>
                     <DropShadowDirectionEffect Color="#000" ShadowDepth="1" />
