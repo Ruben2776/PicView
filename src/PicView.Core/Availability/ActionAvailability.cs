@@ -11,16 +11,30 @@ namespace PicView.Core.Availability;
 /// <remarks>
 /// It follows the active Tab the way the Tab follows its own navigation inputs (ADR-0017): every input it subscribes
 /// to calls one <see cref="Derive"/>, which reads the current values and writes each answer. R3 does not notify an
-/// equal value, so a navigation step that changes no answer notifies nothing. The derivation runs on whatever thread
-/// changed an input, under a lock, so two inputs changing at once on different threads leave the last values' answers.
+/// equal value, so a navigation step that changes no answer notifies nothing.
+/// <para>
+/// One thread at a time writes the answers, and it holds no lock while it does, so a subscriber is notified with
+/// nothing held. A <see cref="Derive"/> call marks the answers stale; if another call is writing them, it returns, and
+/// that call derives again from the inputs as they are then. So an input changed by a subscriber, or on another thread
+/// at the same moment, still ends with the last values' answers.
+/// </para>
 /// </remarks>
 public sealed class ActionAvailability : IDisposable
 {
     private readonly MainWindowViewModel _window;
+    // Guards the Tab's subscriptions only; never held while the answers are written
     private readonly Lock _gate = new();
     private readonly IDisposable _windowInputs;
     private IDisposable? _tabInputs;
-    private bool _isDisposed;
+    private volatile bool _isDisposed;
+
+    // 1 while one call writes the answers; whoever disposes them takes it and keeps it
+    private int _deriving;
+
+    // 1 when an input changed since the answers were last derived
+    private int _isStale;
+
+    private int _deriveCount;
 
     private readonly BindableReactiveProperty<bool> _hasFile = new();
     private readonly BindableReactiveProperty<bool> _hasImage = new();
@@ -82,6 +96,9 @@ public sealed class ActionAvailability : IDisposable
     /// <inheritdoc cref="ActionRule.ShowsCloseImage"/>
     public IReadOnlyBindableReactiveProperty<bool> ShowsCloseImage => _showsCloseImage;
 
+    /// <summary>How many times the answers were derived: a test seam for what the module still follows.</summary>
+    internal int DeriveCount => Volatile.Read(ref _deriveCount);
+
     /// <summary>
     /// Whether <paramref name="action"/>, one of <see cref="Keybindings.Actions"/>, can run now: the current answer of
     /// its rule, the active Tab's own flag for the navigation Actions, and true for an Action with no rule.
@@ -116,54 +133,78 @@ public sealed class ActionAvailability : IDisposable
     // Replaces the previous Tab's inputs with this Tab's; a closed Tab has none to follow
     private void FollowTab(TabViewModel? tab)
     {
-        lock (_gate)
+        if (_isDisposed)
         {
-            if (_isDisposed)
-            {
-                return;
-            }
+            return;
+        }
 
-            _tabInputs?.Dispose();
-            _tabInputs = null;
-            if (tab is null || tab.IsDisposed)
-            {
-                Derive();
-                return;
-            }
-
-            // Each subscription derives once with the Tab's current value as it subscribes
-            _tabInputs = Disposable.Combine(
+        // Subscribed outside the gate, since each subscription derives once with the Tab's current value as it
+        // subscribes. Image is only the signal: Derive reads the shown model's image, which a Stand-in leaves alone
+        var inputs = tab is null || tab.IsDisposed
+            ? null
+            : Disposable.Combine(
                 tab.FileInfo.Subscribe(this, static (_, self) => self.Derive()),
                 tab.Image.Subscribe(this, static (_, self) => self.Derive()),
                 tab.ImageType.Subscribe(this, static (_, self) => self.Derive()),
                 tab.ViewKind.AsObservable().Subscribe(this, static (_, self) => self.Derive()),
                 tab.IsShowingPair.Subscribe(this, static (_, self) => self.Derive()),
                 tab.Gallery.IsGalleryExpanded.Subscribe(this, static (_, self) => self.Derive()));
+
+        IDisposable? previous;
+        lock (_gate)
+        {
+            if (_isDisposed)
+            {
+                previous = inputs;
+            }
+            else
+            {
+                previous = _tabInputs;
+                _tabInputs = inputs;
+            }
+        }
+
+        previous?.Dispose();
+        if (inputs is null)
+        {
+            Derive();
         }
     }
 
     // Reads every input as it is now and writes every answer; reads no disk and allocates nothing (ADR-0017)
     private void Derive()
     {
-        lock (_gate)
+        Volatile.Write(ref _isStale, 1);
+        // Checking stale again after letting go closes the gap where a call marked it while this one was finishing
+        while (Volatile.Read(ref _isStale) == 1 && Interlocked.CompareExchange(ref _deriving, 1, 0) == 0)
         {
-            if (_isDisposed)
+            while (!_isDisposed && Interlocked.Exchange(ref _isStale, 0) == 1)
             {
-                return;
+                Interlocked.Increment(ref _deriveCount);
+                WriteAnswers(CurrentInputs());
             }
 
-            var inputs = CurrentInputs();
-            _hasFile.Value = ActionRules.Answer(ActionRule.HasFile, inputs);
-            _hasImage.Value = ActionRules.Answer(ActionRule.HasImage, inputs);
-            _canCopyImage.Value = ActionRules.Answer(ActionRule.CanCopyImage, inputs);
-            _canSort.Value = ActionRules.Answer(ActionRule.CanSort, inputs);
-            _canZoom.Value = ActionRules.Answer(ActionRule.CanZoom, inputs);
-            _canTransform.Value = ActionRules.Answer(ActionRule.CanTransform, inputs);
-            _canCrop.Value = ActionRules.Answer(ActionRule.CanCrop, inputs);
-            _canPrint.Value = ActionRules.Answer(ActionRule.CanPrint, inputs);
-            _canOptimize.Value = ActionRules.Answer(ActionRule.CanOptimize, inputs);
-            _showsCloseImage.Value = ActionRules.Answer(ActionRule.ShowsCloseImage, inputs);
+            Volatile.Write(ref _deriving, 0);
+            if (_isDisposed)
+            {
+                DisposeAnswersIfIdle();
+                return;
+            }
         }
+    }
+
+    private void WriteAnswers(AvailabilityInputs inputs)
+    {
+        _hasFile.Value = ActionRules.Answer(ActionRule.HasFile, inputs);
+        _hasImage.Value = ActionRules.Answer(ActionRule.HasImage, inputs);
+        _canCopyImage.Value = ActionRules.Answer(ActionRule.CanCopyImage, inputs);
+        _canSort.Value = ActionRules.Answer(ActionRule.CanSort, inputs);
+        _canZoom.Value = ActionRules.Answer(ActionRule.CanZoom, inputs);
+        _canTransform.Value = ActionRules.Answer(ActionRule.CanTransform, inputs);
+        _canCrop.Value = ActionRules.Answer(ActionRule.CanCrop, inputs);
+        _canPrint.Value = ActionRules.Answer(ActionRule.CanPrint, inputs);
+        _canOptimize.Value = ActionRules.Answer(ActionRule.CanOptimize, inputs);
+        _showsCloseImage.Value = ActionRules.Answer(ActionRule.ShowsCloseImage, inputs);
     }
 
     // A closed Tab, or none, shows nothing; the window's and the global inputs still count
@@ -185,7 +226,8 @@ public sealed class ActionAvailability : IDisposable
             return inputs;
         }
 
-        var image = tab.Image.CurrentValue;
+        // The shown model's image, not the Image property, which holds a Stand-in while the next image loads
+        var image = tab.Model.Image;
         return inputs with
         {
             FilePath = tab.FileInfo.CurrentValue?.FullName,
@@ -212,6 +254,17 @@ public sealed class ActionAvailability : IDisposable
             _windowInputs.Dispose();
             _tabInputs?.Dispose();
             _tabInputs = null;
+        }
+
+        DisposeAnswersIfIdle();
+    }
+
+    // Disposes the answers unless a call is writing them, which then disposes them as it finishes
+    private void DisposeAnswersIfIdle()
+    {
+        if (Interlocked.CompareExchange(ref _deriving, 1, 0) != 0)
+        {
+            return;
         }
 
         Disposable.Dispose(_hasFile, _hasImage, _canCopyImage, _canSort, _canZoom, _canTransform, _canCrop,

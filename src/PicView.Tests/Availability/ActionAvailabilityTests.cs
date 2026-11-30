@@ -1,3 +1,4 @@
+using PicView.Core.Availability;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Keybindings;
 using PicView.Core.Localization;
@@ -35,7 +36,7 @@ public class ActionAvailabilityTests
     [Fact]
     public void ShownFile_TurnsItsRulesOn()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
         ShowFile(vm.WindowTabs.ActiveTab.Value);
 
         var availability = vm.Availability;
@@ -52,7 +53,7 @@ public class ActionAvailabilityTests
     [Fact]
     public void FreshWindow_NothingShown_RulesAreOff()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
 
         var availability = vm.Availability;
         Assert.False(availability.HasFile.Value);
@@ -70,7 +71,7 @@ public class ActionAvailabilityTests
     [Fact]
     public void TabSwitch_FollowsTheActiveTab()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
         var a = vm.WindowTabs.ActiveTab.Value;
         ShowFile(a);
         var b = vm.WindowTabs.CreateTab();
@@ -85,22 +86,25 @@ public class ActionAvailabilityTests
     [Fact]
     public void PreviousTab_ShowsAFileAfterSwitch_ChangesNothing()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
         var a = vm.WindowTabs.ActiveTab.Value;
         vm.WindowTabs.CreateTab();
         var changes = 0;
         using var counter = vm.Availability.HasFile.AsObservable().Skip(1).Subscribe(_ => changes++);
+        var derives = vm.Availability.DeriveCount;
 
         ShowFile(a);
 
         Assert.False(vm.Availability.HasFile.Value);
         Assert.Equal(0, changes);
+        // The previous Tab's inputs were let go, so its file reaches no derivation at all
+        Assert.Equal(derives, vm.Availability.DeriveCount);
     }
 
     [Fact]
     public void ActiveTabClosed_FollowsTheNextTab()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
         var a = vm.WindowTabs.ActiveTab.Value;
         ShowFile(a);
         var b = vm.WindowTabs.CreateTab();
@@ -115,7 +119,7 @@ public class ActionAvailabilityTests
     [Fact]
     public void WindowAndAppInputs_AreFollowed()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
         var tab = vm.WindowTabs.ActiveTab.Value;
         ShowFile(tab);
         var availability = vm.Availability;
@@ -165,22 +169,12 @@ public class ActionAvailabilityTests
     [Fact]
     public void NavigationSteps_SameAnswers_NotifyNothing()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
         var tab = vm.WindowTabs.ActiveTab.Value;
         ShowFile(tab, "0.jpg");
         var availability = vm.Availability;
         var changes = 0;
-        using var counters = Disposable.Combine(
-            availability.HasFile.AsObservable().Skip(1).Subscribe(_ => changes++),
-            availability.HasImage.AsObservable().Skip(1).Subscribe(_ => changes++),
-            availability.CanCopyImage.AsObservable().Skip(1).Subscribe(_ => changes++),
-            availability.CanSort.AsObservable().Skip(1).Subscribe(_ => changes++),
-            availability.CanZoom.AsObservable().Skip(1).Subscribe(_ => changes++),
-            availability.CanTransform.AsObservable().Skip(1).Subscribe(_ => changes++),
-            availability.CanCrop.AsObservable().Skip(1).Subscribe(_ => changes++),
-            availability.CanPrint.AsObservable().Skip(1).Subscribe(_ => changes++),
-            availability.CanOptimize.AsObservable().Skip(1).Subscribe(_ => changes++),
-            availability.ShowsCloseImage.AsObservable().Skip(1).Subscribe(_ => changes++));
+        using var counters = CountChanges(availability, () => changes++);
 
         for (var i = 1; i <= 50; i++)
         {
@@ -191,9 +185,46 @@ public class ActionAvailabilityTests
     }
 
     [Fact]
+    public void StandIn_WhileLoading_ChangesNoAnswer()
+    {
+        using var vm = NewWindow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+        ShowFile(tab);
+        var availability = vm.Availability;
+        var changes = 0;
+        using var counters = CountChanges(availability, () => changes++);
+
+        tab.ShowLoading(null);
+        tab.ShowStandIn(new object());
+
+        Assert.Equal(0, changes);
+        Assert.True(availability.HasImage.Value);
+        Assert.True(availability.CanTransform.Value);
+        Assert.True(availability.CanCopyImage.Value);
+    }
+
+    [Fact]
+    public void SubscriberChangingAnInput_LastValuesWin()
+    {
+        using var vm = NewWindow();
+        using var renamer = vm.Availability.HasFile.AsObservable().Subscribe(vm, static (hasFile, window) =>
+        {
+            if (hasFile)
+            {
+                window.IsEditableTitlebarOpen.Value = true;
+            }
+        });
+
+        ShowFile(vm.WindowTabs.ActiveTab.Value);
+
+        Assert.True(vm.Availability.HasFile.Value);
+        Assert.False(vm.Availability.CanCrop.Value);
+    }
+
+    [Fact]
     public void PastedSvg_PrintsAndCopiesButDoesNotSave()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
         var tab = vm.WindowTabs.ActiveTab.Value;
 
         tab.DisplaySingleImage(new ImageModel
@@ -211,7 +242,7 @@ public class ActionAvailabilityTests
     [Fact]
     public void Allows_ReadsTheRuleOrTheTabsNavigation()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
         var tab = vm.WindowTabs.ActiveTab.Value;
         ShowFile(tab);
         var availability = vm.Availability;
@@ -225,24 +256,28 @@ public class ActionAvailabilityTests
     [Fact]
     public async Task InputsFromTwoThreads_LastValuesWin()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
         ShowFile(vm.WindowTabs.ActiveTab.Value);
 
         var renaming = Task.Run(() =>
         {
-            for (var i = 0; i < 1000; i++)
+            for (var i = 0; i < 1001; i++)
             {
                 vm.IsEditableTitlebarOpen.Value = !vm.IsEditableTitlebarOpen.Value;
             }
         }, TestContext.Current.CancellationToken);
         var scrolling = Task.Run(() =>
         {
-            for (var i = 0; i < 1000; i++)
+            for (var i = 0; i < 1001; i++)
             {
                 vm.WindowSettings.IsScrollingEnabled.Value = !vm.WindowSettings.IsScrollingEnabled.Value;
             }
         }, TestContext.Current.CancellationToken);
         await Task.WhenAll(renaming, scrolling);
+
+        // An odd count leaves both flipped, and the answers follow the values the two threads raced to
+        Assert.Equal(!vm.IsEditableTitlebarOpen.Value, vm.Availability.CanCrop.Value);
+        Assert.Equal(!vm.WindowSettings.IsScrollingEnabled.Value, vm.Availability.CanZoom.Value);
 
         vm.IsEditableTitlebarOpen.Value = false;
         vm.WindowSettings.IsScrollingEnabled.Value = true;
@@ -254,7 +289,7 @@ public class ActionAvailabilityTests
     [Fact]
     public void Dispose_StopsFollowing()
     {
-        var vm = NewWindow();
+        using var vm = NewWindow();
         vm.WindowSettings.IsScrollingEnabled.Value = false;
         var zoomed = vm.Availability.CanZoom.Value;
 
@@ -268,10 +303,24 @@ public class ActionAvailabilityTests
     [Fact]
     public void NullGlobalSettings_CountsAsNotFollowing()
     {
-        var vm = new MainWindowViewModel(null!, null!, null!, null!);
+        using var vm = new MainWindowViewModel(null!, null!, null!, null!);
 
         Assert.True(vm.Availability.CanSort.Value);
     }
+
+    // Counts every change of the ten answers after their current values
+    private static IDisposable CountChanges(ActionAvailability availability, Action changed) =>
+        Disposable.Combine(
+            availability.HasFile.AsObservable().Skip(1).Subscribe(_ => changed()),
+            availability.HasImage.AsObservable().Skip(1).Subscribe(_ => changed()),
+            availability.CanCopyImage.AsObservable().Skip(1).Subscribe(_ => changed()),
+            availability.CanSort.AsObservable().Skip(1).Subscribe(_ => changed()),
+            availability.CanZoom.AsObservable().Skip(1).Subscribe(_ => changed()),
+            availability.CanTransform.AsObservable().Skip(1).Subscribe(_ => changed()),
+            availability.CanCrop.AsObservable().Skip(1).Subscribe(_ => changed()),
+            availability.CanPrint.AsObservable().Skip(1).Subscribe(_ => changed()),
+            availability.CanOptimize.AsObservable().Skip(1).Subscribe(_ => changed()),
+            availability.ShowsCloseImage.AsObservable().Skip(1).Subscribe(_ => changed()));
 
     private sealed class MockFrameProvider : FrameProvider
     {
