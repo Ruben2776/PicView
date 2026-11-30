@@ -57,6 +57,19 @@ public class StartUpDirectoryTests : IDisposable
     }
 
     [Fact]
+    public void GetStartUpDirectory_FileInAFolderNamedLikeTheRemembered_ReturnsFilesDirectory()
+    {
+        // The remembered "sub" is a prefix of "sub 2023"'s name, but does not hold the file
+        Settings.Sorting.IncludeSubDirectories = true;
+        FileHistoryManager.StartUpDirectory = Path.Combine(_root, "sub");
+        var other = Directory.CreateDirectory(Path.Combine(_root, "sub 2023")).FullName;
+        var file = Path.Combine(other, "b.jpg");
+        File.WriteAllText(file, "x");
+
+        Assert.Equal(other, SourceOpener.GetStartUpDirectory(file));
+    }
+
+    [Fact]
     public void GetStartUpDirectory_SourceIsNotAFile_ReturnsNull()
     {
         Settings.Sorting.IncludeSubDirectories = true;

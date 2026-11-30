@@ -95,7 +95,9 @@ public static class SourceOpener
         }
 
         var remembered = FileHistoryManager.StartUpDirectory;
-        return !string.IsNullOrWhiteSpace(remembered) && source.Contains(remembered, StringComparison.Ordinal)
+        // By path, so a folder whose name only starts with the remembered one's is not inside it
+        return !string.IsNullOrWhiteSpace(remembered) &&
+               PicView.Core.FileSorting.DirectoryListing.IsInside(new FileInfo(source), remembered)
             ? remembered
             : Path.GetDirectoryName(source);
     }
