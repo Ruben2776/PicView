@@ -135,6 +135,39 @@ public class DirectoryListingTests : IDisposable
     }
 
     [Fact]
+    public async Task AroundAsync_Following_FileListedFromTheRoot_AsksOnceForTheRoot()
+    {
+        // App Start's Side-by-Side listing asks no more than QuickLoad's own did (ADR-0005)
+        Settings.Sorting.FollowSystemSorting = true;
+        Settings.Sorting.IncludeSubDirectories = true;
+        var root = Path.Combine(_root, "Photos");
+        Create("Photos/a.jpg", 1);
+        var deep = Create("Photos/2023/b.jpg", 2);
+        var fileManager = new FileManager();
+
+        await ListingWith(new DirectoryOrders(fileManager)).AroundAsync(deep, root, ListingReuse.None,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal([root], fileManager.Asked);
+    }
+
+    [Fact]
+    public async Task AroundAsync_Following_RootWithoutTheFile_AsksForTheRootThenTheFilesFolder()
+    {
+        // The one ask more than App Start made before: the root's listing lacks the file, so its own folder is listed
+        Settings.Sorting.FollowSystemSorting = true;
+        var root = Path.Combine(_root, "Photos");
+        Create("Photos/a.jpg", 1);
+        var deep = Create("Photos/2023/b.jpg", 2);
+        var fileManager = new FileManager();
+
+        await ListingWith(new DirectoryOrders(fileManager)).AroundAsync(deep, root, ListingReuse.None,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal([root, deep.DirectoryName!], fileManager.Asked);
+    }
+
+    [Fact]
     public async Task FolderAsync_NotFollowing_AsksNoFileManager()
     {
         var fileManager = new FileManager { Shown = { [_root] = new FileOrder(SortFilesBy.FileSize, false) } };
