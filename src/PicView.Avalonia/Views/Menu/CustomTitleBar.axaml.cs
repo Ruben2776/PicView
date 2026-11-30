@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
-using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.DebugTools;
 using PicView.Core.Sizing;

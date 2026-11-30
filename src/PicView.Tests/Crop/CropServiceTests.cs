@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using PicView.Avalonia.Crop;
-using PicView.Core.ImageDecoding;
 using PicView.Core.ImageTransformations;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;

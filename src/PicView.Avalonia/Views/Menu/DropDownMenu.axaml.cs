@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using ObservableCollections;
-using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.UI;
 using PicView.Core.DebugTools;

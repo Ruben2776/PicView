@@ -1,5 +1,4 @@
 ﻿using PicView.Avalonia.CustomControls;
-using PicView.Core.ImageDecoding;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Crop;

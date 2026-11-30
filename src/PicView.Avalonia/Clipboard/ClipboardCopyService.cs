@@ -110,7 +110,8 @@ public class ClipboardCopyService(
 
             // The Orientation, the drawing of the turned copy and the clipboard belong to the UI thread
             var shown = render;
-            var (copied, held) = await Dispatcher.UIThread.InvokeAsync(() => CopyRenderAsync(tab, shown));
+            var (copied, held) = await Dispatcher.UIThread.InvokeAsync(() => CopyRenderAsync(tab, shown))
+                .ConfigureAwait(false);
             isHeld = held;
             return copied;
         }
@@ -137,6 +138,8 @@ public class ClipboardCopyService(
     private async Task<(bool Copied, bool Held)> CopyRenderAsync(TabViewModel tab, Bitmap render)
     {
         var orientation = tab.Orientation.Current.CurrentValue;
+#pragma warning disable MA0004
+        // Runs on the UI thread, and its continuations stay there: the turned copy belongs to it
         if (orientation == Orientation.Upright)
         {
             var copied = await CopyImageAsync(render);
@@ -149,6 +152,7 @@ public class ClipboardCopyService(
             // The clipboard may hold the turned copy, so only the render is disposed
             return (true, false);
         }
+#pragma warning restore MA0004
 
         turned.Dispose();
         return (false, false);

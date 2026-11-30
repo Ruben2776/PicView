@@ -32,7 +32,7 @@ public class InputModeAgreementTests
         string[] expected = mode == InputMode.Gallery ? ["Crop", .. transforms] : ["Crop"];
 
         var disallowed = KeybindCategoryDefinition.ActionNames.Where(a => mode.Disallows(a)).ToArray();
-        Assert.Equal(expected.Order(), disallowed.Order());
+        Assert.Equal(expected.Order(StringComparer.Ordinal), disallowed.Order(StringComparer.Ordinal));
 
         foreach (var action in disallowed)
         {
