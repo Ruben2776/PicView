@@ -31,7 +31,7 @@ public static class RotationManager
                 break;
         }
 
-        Turn(vm, mainWindow, static orientation => orientation.TurnTo(0));
+        Turn(vm, mainWindow, Actions.ResetZoomAndRotations, static orientation => orientation.TurnTo(0));
     }
     
     public static void ResetZoom(MainWindowViewModel vm)
@@ -55,13 +55,21 @@ public static class RotationManager
 
     /// <param name="quarterTurns">Clockwise quarter turns from upright.</param>
     public static void Rotate(MainWindowViewModel vm, int quarterTurns, MainWindow mainWindow) =>
-        Turn(vm, mainWindow, orientation => orientation.TurnTo(quarterTurns));
+        Turn(vm, mainWindow, ActionOfQuarterTurns(quarterTurns), orientation => orientation.TurnTo(quarterTurns));
+
+    private static string ActionOfQuarterTurns(int quarterTurns) => (((quarterTurns % 4) + 4) % 4) switch
+    {
+        1 => Actions.Rotate90,
+        2 => Actions.Rotate180,
+        3 => Actions.Rotate270,
+        _ => Actions.Rotate0
+    };
 
     public static void RotateRight(MainWindowViewModel vm, MainWindow mainWindow) =>
-        Turn(vm, mainWindow, static orientation => orientation.TurnRight());
+        Turn(vm, mainWindow, Actions.RotateRight, static orientation => orientation.TurnRight());
 
     public static void RotateLeft(MainWindowViewModel vm, MainWindow mainWindow) =>
-        Turn(vm, mainWindow, static orientation => orientation.TurnLeft());
+        Turn(vm, mainWindow, Actions.RotateLeft, static orientation => orientation.TurnLeft());
 
     public static void Flip(MainWindowViewModel vm)
     {
@@ -83,10 +91,10 @@ public static class RotationManager
     /// <summary>
     /// Turns the shown image and fits the window to its new shape, once.
     /// </summary>
-    private static void Turn(MainWindowViewModel vm, MainWindow mainWindow, Action<TabOrientation> turn)
+    private static void Turn(MainWindowViewModel vm, MainWindow mainWindow, string action, Action<TabOrientation> turn)
     {
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
-        if (!vm.Availability.Allows(Actions.RotateRight) || tab.CurrentView.Value is not (NavigableView { Viewer.HasImage: true } or CropControl))
+        if (!vm.Availability.Allows(action) || tab.CurrentView.Value is not (NavigableView { Viewer.HasImage: true } or CropControl))
         {
             return;
         }

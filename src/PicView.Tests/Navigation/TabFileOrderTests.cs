@@ -631,6 +631,13 @@ public class TabFileOrderTests : TabFixture
         Assert.Equal([_folder], fileManager.Asked);
     }
 
+    // The file manager's order was taken at load; the user then turns following off and sorts by hand
+    private void StopFollowing(MainWindowViewModel window)
+    {
+        _core.GlobalSettings!.IsFollowingSystemSorting.Value = false;
+        Assert.True(window.Availability.CanSort.Value);
+    }
+
     [Fact]
     public async Task Load_IntoADirectoryAnotherTabSortedByHand_TheFileManagersOrderWins_ForBothTabs()
     {
@@ -641,6 +648,7 @@ public class TabFileOrderTests : TabFixture
         var window = CreateWindow();
         var first = window.WindowTabs.ActiveTab.Value;
         await OpenAsync(first, "a.jpg");
+        StopFollowing(window);
         await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
         // Sorted in the file manager since, where the second file is opened from
         var shown = new FileOrder(SortFilesBy.Name, false);
@@ -672,6 +680,7 @@ public class TabFileOrderTests : TabFixture
         await OpenAsync(tab, "c.jpg");
         await tab.Order.Sorted;
 
+        StopFollowing(window);
         await window.WindowTabs.SortAsync(SortFilesBy.Name);
 
         Assert.Equal(ByName, NamesOf(tab));
@@ -691,6 +700,7 @@ public class TabFileOrderTests : TabFixture
         await OpenAsync(tab, "c.jpg");
         await tab.Order.Sorted;
 
+        StopFollowing(window);
         await window.WindowTabs.SortAsync(ascending: false);
 
         // The folder is by size, as the file manager shows it, now descending; size was never chosen here

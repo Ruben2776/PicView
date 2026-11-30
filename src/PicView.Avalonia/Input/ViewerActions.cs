@@ -21,13 +21,13 @@ public static class ViewerActions
 
     // The expanded gallery covers the image, and scrolling shows it at its fitted width, so neither is zoomed
     public static ValueTask ZoomIn(MainWindowViewModel vm) =>
-        CannotZoom(vm) ? ValueTask.CompletedTask : OnUiThread(vm, ZoomInOf);
+        CannotZoom(vm, Actions.ZoomIn) ? ValueTask.CompletedTask : OnUiThread(vm, ZoomInOf);
 
     public static ValueTask ZoomOut(MainWindowViewModel vm) =>
-        CannotZoom(vm) ? ValueTask.CompletedTask : OnUiThread(vm, ZoomOutOf);
+        CannotZoom(vm, Actions.ZoomOut) ? ValueTask.CompletedTask : OnUiThread(vm, ZoomOutOf);
 
-    private static bool CannotZoom(MainWindowViewModel vm) =>
-        !vm.Availability.Allows(Actions.ZoomIn);
+    private static bool CannotZoom(MainWindowViewModel vm, string action) =>
+        !vm.Availability.Allows(action);
 
     internal static void ScrollLine(IZoomScrollTarget? target, bool down) => target?.ScrollLine(down);
 
