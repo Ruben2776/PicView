@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using PicView.Core.Availability;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Keybindings;
@@ -223,6 +224,45 @@ public class ActionAvailabilityTests
 
         Assert.False(vm.Availability.CanZoom.Value);
         Assert.False(vm.Availability.CanCrop.Value);
+    }
+
+    [Fact]
+    public void ThrowingSubscriber_DoesNotFreezeTheAnswers()
+    {
+        using var vm = NewWindow();
+        var availability = vm.Availability;
+        var hasThrown = false;
+        // Avalonia binds through INotifyPropertyChanged, whose handlers R3 raises outside its per-observer catch
+        PropertyChangedEventHandler thrower = (_, _) =>
+        {
+            if (hasThrown)
+            {
+                return;
+            }
+
+            hasThrown = true;
+            throw new InvalidOperationException("The subscriber failed.");
+        };
+        var bindable = (INotifyPropertyChanged)availability.HasFile;
+        bindable.PropertyChanged += thrower;
+        try
+        {
+            // Whether the exception reaches here depends on which input's subscription derived; either is fine
+            Record.Exception(() => ShowFile(vm.WindowTabs.ActiveTab.Value));
+            Assert.True(hasThrown);
+
+            vm.WindowSettings.IsScrollingEnabled.Value = true;
+            Assert.False(availability.CanZoom.Value);
+
+            vm.WindowSettings.IsScrollingEnabled.Value = false;
+            Assert.True(availability.CanZoom.Value);
+            Assert.True(availability.HasFile.Value);
+        }
+        finally
+        {
+            bindable.PropertyChanged -= thrower;
+            vm.WindowSettings.IsScrollingEnabled.Value = false;
+        }
     }
 
     [Fact]

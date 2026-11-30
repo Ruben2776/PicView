@@ -1,3 +1,4 @@
+using PicView.Core.DebugTools;
 using PicView.Core.Svg;
 using PicView.Core.ViewModels;
 using R3;
@@ -183,15 +184,29 @@ public sealed class ActionAvailability : IDisposable
         // Checking stale again after letting go closes the gap where a call marked it while this one was finishing
         while (Volatile.Read(ref _isStale) == 1 && Interlocked.CompareExchange(ref _deriving, 1, 0) == 0)
         {
-            while (!_isDisposed && Interlocked.Exchange(ref _isStale, 0) == 1)
+            try
             {
-                Interlocked.Increment(ref _deriveCount);
-                WriteAnswers(CurrentInputs());
+                while (!_isDisposed && Interlocked.Exchange(ref _isStale, 0) == 1)
+                {
+                    Interlocked.Increment(ref _deriveCount);
+                    WriteAnswers(CurrentInputs());
+                }
+            }
+            catch (Exception e)
+            {
+                // A subscriber's PropertyChanged handler threw (R3 raises it outside its per-observer catch). Logged
+                // and not rethrown, so the stale re-check below still runs; the answers that pass left unwritten are
+                // written by the next derive
+                DebugHelper.LogDebug(nameof(ActionAvailability), nameof(Derive), e);
+            }
+            finally
+            {
+                // A full fence, not a volatile write: a volatile write may pass the reads of stale and disposed
+                // below, and a call that marks stale or a Dispose that sees this one still writing would leave its
+                // change to it. In a finally, so a throw cannot keep it and freeze every later derive
+                Interlocked.Exchange(ref _deriving, 0);
             }
 
-            // A full fence, not a volatile write: a volatile write may pass the reads of stale and disposed below,
-            // and a call that marks stale or a Dispose that sees this one still writing would leave its change to it
-            Interlocked.Exchange(ref _deriving, 0);
             if (_isDisposed)
             {
                 DisposeAnswersIfIdle();
