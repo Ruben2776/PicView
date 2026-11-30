@@ -60,6 +60,12 @@ internal static class SvgFallback
             return null;
         }
 
+        // NaN, Infinity and 0 have no size to render at
+        if (!double.IsFinite(drawing.Width) || !double.IsFinite(drawing.Height) || drawing.Width <= 0 || drawing.Height <= 0)
+        {
+            return null;
+        }
+
         return Render(new FileInfo(path), (uint)Math.Ceiling(drawing.Width), (uint)Math.Ceiling(drawing.Height));
     }
 

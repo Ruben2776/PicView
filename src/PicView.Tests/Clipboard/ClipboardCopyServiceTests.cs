@@ -8,6 +8,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using PicView.Avalonia.Clipboard;
+using PicView.Core.ImageDecoding;
+using PicView.Core.Models;
 using PicView.Core.IPlatform;
 using PicView.Core.ViewModels;
 using PicView.Tests.Svg;
@@ -134,13 +136,44 @@ public class ClipboardCopyServiceTests
         {
             var window = new Window();
             var service = new ClipboardCopyService(window.Clipboard);
-            var tab = SvgFallbackTests.CreateTab(new PicView.Core.Models.ImageModel
+            var tab = SvgFallbackTests.CreateTab(new ImageModel
             {
-                Image = SvgFallbackTests.Drawing(), FileInfo = new FileInfo(path),
-                ImageType = PicView.Core.ImageDecoding.ImageType.Svg
+                Image = SvgFallbackTests.Drawing(), FileInfo = new FileInfo(path), ImageType = ImageType.Svg
             });
 
             Assert.True(await service.CopyImageAsync(tab));
+
+            using var copied = await window.Clipboard!.TryGetBitmapAsync();
+            Assert.NotNull(copied);
+            Assert.Equal(2d, copied.PixelSize.Width / (double)copied.PixelSize.Height, 0.01);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CopyImageAsync_TurnedSvgDrawingTab_CopiesItTurned()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".svg");
+        await File.WriteAllTextAsync(path, SvgFallbackTests.FilterAndTextSvg, TestContext.Current.CancellationToken);
+        try
+        {
+            var window = new Window();
+            var service = new ClipboardCopyService(window.Clipboard);
+            var tab = SvgFallbackTests.CreateTab(new ImageModel
+            {
+                Image = SvgFallbackTests.Drawing(), FileInfo = new FileInfo(path), ImageType = ImageType.Svg
+            });
+            // Displaying a model resets the Orientation, so it is turned after
+            tab.Orientation.TurnTo(1);
+
+            Assert.True(await service.CopyImageAsync(tab));
+
+            using var copied = await window.Clipboard!.TryGetBitmapAsync();
+            Assert.NotNull(copied);
+            Assert.Equal(0.5d, copied.PixelSize.Width / (double)copied.PixelSize.Height, 0.01);
         }
         finally
         {

@@ -26,7 +26,21 @@ public class PrintSourceSvgTests : IDisposable
             Image = SvgFallbackTests.Drawing(), FileInfo = new FileInfo(_path), ImageType = ImageType.Svg
         });
 
-        var source = PrintSource.From(tab);
+        using var source = PrintSource.From(tab);
+
+        Assert.NotNull(source);
+        Assert.Equal(2, source.Width / (double)source.Height, 0.01);
+    }
+
+    [AvaloniaFact]
+    public void From_PastedSvgDrawing_TakesTheSvgsAspectRatio()
+    {
+        var tab = SvgFallbackTests.CreateTab(new ImageModel
+        {
+            Image = SvgFallbackTests.Drawing(), SvgSourcePath = _path, ImageType = ImageType.Svg
+        });
+
+        using var source = PrintSource.From(tab);
 
         Assert.NotNull(source);
         Assert.Equal(2, source.Width / (double)source.Height, 0.01);

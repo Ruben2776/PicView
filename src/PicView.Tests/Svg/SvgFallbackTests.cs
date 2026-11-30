@@ -120,6 +120,22 @@ public class SvgFallbackTests : IDisposable
         Assert.Null(SvgFallback.RenderShown(tab));
     }
 
+    [AvaloniaTheory]
+    [InlineData(double.NaN, 50)]
+    [InlineData(100, double.NaN)]
+    [InlineData(0, 50)]
+    [InlineData(100, 0)]
+    [InlineData(double.PositiveInfinity, 50)]
+    [InlineData(100, double.PositiveInfinity)]
+    public void RenderShown_DrawingWithoutASize_ReturnsNull(double width, double height)
+    {
+        var file = WriteTemp(FilterAndTextSvg);
+        var drawing = new SvgDrawing(width, height, new SvgGroup(null, 1, null, []));
+        var tab = CreateTab(new ImageModel { Image = drawing, FileInfo = file, ImageType = ImageType.Svg });
+
+        Assert.Null(SvgFallback.RenderShown(tab));
+    }
+
     [AvaloniaFact]
     public void RenderShown_Bitmap_ReturnsNull()
     {

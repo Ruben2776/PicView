@@ -92,9 +92,66 @@ public class ClipboardCopyService(
 
     private async Task<bool> CopyShownSvgAsync(TabViewModel tab)
     {
-        // ImageMagick is slow, so it renders off the UI thread, and CopyImageAsync moves back to it
-        var bitmap = await Task.Run(() => SvgFallback.RenderShown(tab)).ConfigureAwait(false);
-        return bitmap is not null && await CopyBitmapAsync(tab, bitmap).ConfigureAwait(false);
+        if (clipboard is null)
+        {
+            return false;
+        }
+
+        Bitmap? render = null;
+        var isHeld = false;
+        try
+        {
+            // ImageMagick is slow, so it renders off the UI thread
+            render = await Task.Run(() => SvgFallback.RenderShown(tab)).ConfigureAwait(false);
+            if (render is null)
+            {
+                return false;
+            }
+
+            // The Orientation, the drawing of the turned copy and the clipboard belong to the UI thread
+            var shown = render;
+            var (copied, held) = await Dispatcher.UIThread.InvokeAsync(() => CopyRenderAsync(tab, shown));
+            isHeld = held;
+            return copied;
+        }
+        catch (Exception ex)
+        {
+            DebugHelper.LogDebug(nameof(ClipboardCopyService), nameof(CopyShownSvgAsync), ex);
+            return false;
+        }
+        finally
+        {
+            // An upright render that was copied is the clipboard's, since pasting in PicView can show that same bitmap
+            // in a tab. Every other render is only the source of the turned copy, or was not copied at all
+            if (!isHeld)
+            {
+                render?.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Copies <paramref name="render"/> as the Tab shows it, on the UI thread. <c>Held</c> is true when the render
+    /// itself went to the clipboard, so the caller must not dispose it.
+    /// </summary>
+    private async Task<(bool Copied, bool Held)> CopyRenderAsync(TabViewModel tab, Bitmap render)
+    {
+        var orientation = tab.Orientation.Current.CurrentValue;
+        if (orientation == Orientation.Upright)
+        {
+            var copied = await CopyImageAsync(render);
+            return (copied, copied);
+        }
+
+        var turned = OrientedBitmap.Render(render, orientation);
+        if (await CopyImageAsync(turned))
+        {
+            // The clipboard may hold the turned copy, so only the render is disposed
+            return (true, false);
+        }
+
+        turned.Dispose();
+        return (false, false);
     }
 
     private Task<bool> CopyBitmapAsync(TabViewModel tab, Bitmap bitmap)
