@@ -8,6 +8,8 @@ using R3;
 
 namespace PicView.Tests.Input;
 
+// Its fixture shows files in a tab, which records them in the app-wide File History
+[Collection("Sequential")]
 public class ViewerActionsTests
 {
     [Fact]

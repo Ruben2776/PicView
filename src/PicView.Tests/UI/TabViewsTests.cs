@@ -490,7 +490,7 @@ public class TabViewsTests
         });
 
     [AvaloniaFact]
-    public void Comparing_CropIsRefused()
+    public void Comparing_CropIsUnavailable()
         => WithWindow((_, vm, tab) =>
         {
             // A crop never opens over a comparison: comparing shows a pair, and a pair cannot be cropped
@@ -500,6 +500,30 @@ public class TabViewsTests
             tab.SetComparing(true);
 
             Assert.False(vm.Availability.CanCrop.Value);
+        });
+
+    [AvaloniaFact]
+    public void RotateRight_GalleryExpanded_LeavesTheOrientationAlone()
+        => WithWindow((window, vm, tab) =>
+        {
+            tab.Display(BitmapModel("a.jpg"));
+            window.Content = ViewOf(tab);
+            Settle(window);
+            Assert.True(Assert.IsType<NavigableView>(ViewOf(tab)).Viewer is { HasImage: true });
+
+            tab.Gallery.IsGalleryExpanded.Value = true;
+            Settle(window);
+            Assert.False(vm.Availability.CanTransform.Value);
+
+            RotationManager.RotateRight(vm, window);
+
+            Assert.Equal(0, tab.Orientation.Current.CurrentValue.QuarterTurns);
+
+            // The same turn once the gallery is collapsed again, so the refusal above is the rule's alone
+            tab.Gallery.IsGalleryExpanded.Value = false;
+            Settle(window);
+            RotationManager.RotateRight(vm, window);
+            Assert.Equal(1, tab.Orientation.Current.CurrentValue.QuarterTurns);
         });
 
     [AvaloniaFact]

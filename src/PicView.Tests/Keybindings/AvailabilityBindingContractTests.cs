@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using PicView.Core.Availability;
+using PicView.Core.Keybindings;
 
 namespace PicView.Tests.Keybindings;
 
@@ -37,7 +38,7 @@ public partial class AvailabilityBindingContractTests
                 }
 
                 total++;
-                if (IsEnabledByCodeBehind(relative, element.Value))
+                if (IsEnabledByCodeBehind(relative, element.Value, action))
                 {
                     // Its code-behind is the single writer, so a binding here would be a second one
                     if (Regex.IsMatch(element.Value, @"\sIsEnabled="))
@@ -114,6 +115,37 @@ public partial class AvailabilityBindingContractTests
         }
 
         Assert.True(offenders.Count == 0, "IsEnabled bindings that run a navigation flag through a converter:\n" +
+                                          string.Join("\n", offenders));
+    }
+
+    /// <summary>
+    /// ADR-0054 deleted the Tab's four writable availability flags, so no binding may name one again.
+    /// </summary>
+    [Fact]
+    public void NoBinding_UsesADeletedShouldFlag()
+    {
+        var scanned = 0;
+        var offenders = new List<string>();
+
+        foreach (var (relative, text) in AxamlFiles())
+        {
+            foreach (Match binding in EnabledOrVisibleBindingRegex().Matches(text))
+            {
+                if (IsInsideComment(text, binding.Index))
+                {
+                    continue;
+                }
+
+                scanned++;
+                if (DeletedFlagRegex().Match(binding.Value) is { Success: true } flag)
+                {
+                    offenders.Add($"{relative}:{LineOf(text, binding.Index)} {flag.Value}");
+                }
+            }
+        }
+
+        Assert.True(scanned > 0, "No IsEnabled or IsVisible binding was found; the scan is broken.");
+        Assert.True(offenders.Count == 0, "Bindings that use a deleted availability flag:\n" +
                                           string.Join("\n", offenders));
     }
 
@@ -202,11 +234,13 @@ public partial class AvailabilityBindingContractTests
     /// <summary>
     /// The one item whose <c>IsEnabled</c> its code-behind writes instead of a binding: the compare bar's Zoom Out,
     /// which <c>CompareBar.ShowZoomOutButton</c> enables from <c>CanZoom</c> and the floor when zooming out below 100%
-    /// is avoided. Matched by file and element name, so nothing else can slip through.
+    /// is avoided. Matched by file, element name and Action, so nothing else can slip through.
     /// </summary>
-    private static bool IsEnabledByCodeBehind(string relative, string element) =>
-        relative == Path.Combine("PicView.Avalonia", "Views", "UC", "CompareBar.axaml") &&
-        element.Contains("x:Name=\"ZoomOutButton\"", StringComparison.Ordinal);
+    private static bool IsEnabledByCodeBehind(string relative, string element, string action) =>
+        string.Equals(relative, Path.Combine("PicView.Avalonia", "Views", "UC", "CompareBar.axaml"),
+            StringComparison.Ordinal) &&
+        element.Contains("x:Name=\"ZoomOutButton\"", StringComparison.Ordinal) &&
+        string.Equals(action, Actions.ZoomOut, StringComparison.Ordinal);
 
     private static int LineOf(string text, int index) => text.AsSpan(0, index).Count('\n') + 1;
 
@@ -238,4 +272,10 @@ public partial class AvailabilityBindingContractTests
 
     [GeneratedRegex(@"\sIsEnabled=""\{[^""]*\}""")]
     private static partial Regex IsEnabledBindingRegex();
+
+    [GeneratedRegex(@"\sIs(?:Enabled|Visible)=""\{[^""]*\}""")]
+    private static partial Regex EnabledOrVisibleBindingRegex();
+
+    [GeneratedRegex(@"\b(?:ShouldCropBeEnabled|ShouldOptimizeImageBeEnabled|ShouldPrintBeEnabled|ShouldCloseImageBeVisible)\b")]
+    private static partial Regex DeletedFlagRegex();
 }
