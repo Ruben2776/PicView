@@ -13,14 +13,26 @@ internal class ConfigFileBackup : IDisposable
 
     private readonly (string Path, bool Existed)[] _files;
 
+    /// <remarks>
+    /// Waits for <see cref="ConfigFolders.Gate" /> too: a save an earlier test left running, such as a closed window's,
+    /// holds the file open without sharing it, so copying it then fails.
+    /// </remarks>
     public ConfigFileBackup(ConfigFile file)
     {
-        _files =
-        [
-            .. new[] { file.RoamingConfigPath, file.LocalConfigPath }
-                .Distinct(StringComparer.Ordinal)
-                .Select(path => (path, BackUp(path)))
-        ];
+        ConfigFolders.Gate.Wait();
+        try
+        {
+            _files =
+            [
+                .. new[] { file.RoamingConfigPath, file.LocalConfigPath }
+                    .Distinct(StringComparer.Ordinal)
+                    .Select(path => (path, BackUp(path)))
+            ];
+        }
+        finally
+        {
+            ConfigFolders.Gate.Release();
+        }
     }
 
     /// <remarks>
