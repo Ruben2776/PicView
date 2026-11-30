@@ -15,7 +15,7 @@ namespace PicView.Core.ViewModels;
 /// </summary>
 public sealed class BatchResizeViewModel : IDisposable
 {
-    private readonly Func<FileInfo, List<FileInfo>> _getFiles;
+    private readonly Func<FileInfo, ValueTask<IReadOnlyList<FileInfo>>> _getFiles;
     private readonly RememberedSettings _remembered;
     private readonly Lock _lock = new();
     private CancellationTokenSource? _cts;
@@ -30,7 +30,7 @@ public sealed class BatchResizeViewModel : IDisposable
     /// <param name="remembered">The settings the last Batch Resize window left, which <see cref="RememberSettings"/>
     /// writes back to.</param>
     public BatchResizeViewModel(Func<Task<string>> selectDirectory, Func<Task<string?>> selectFile,
-        Func<FileInfo, List<FileInfo>> getFiles, Action<string> locateOnDisk, RememberedSettings remembered)
+        Func<FileInfo, ValueTask<IReadOnlyList<FileInfo>>> getFiles, Action<string> locateOnDisk, RememberedSettings remembered)
     {
         _getFiles = getFiles;
         _remembered = remembered;
@@ -91,7 +91,7 @@ public sealed class BatchResizeViewModel : IDisposable
             var directory = await selectDirectory().ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(directory))
             {
-                foreach (var file in _getFiles(new FileInfo(directory)))
+                foreach (var file in await _getFiles(new FileInfo(directory)).ConfigureAwait(false))
                 {
                     SelectedFiles.Value.Add(file);
                 }
@@ -210,11 +210,11 @@ public sealed class BatchResizeViewModel : IDisposable
     public BindableReactiveProperty<ObservableCollection<BatchLogEntry>> ProcessedFiles { get; } = new([]);
 
     /// <summary>
-    /// Fills the file list and output folder from the folder of a file, and the size from its image.
+    /// Fills the output folder from the folder of a file and the size from its image at once, then the file list from
+    /// the files around it, once they are listed.
     /// </summary>
-    public void Prefill(FileInfo? file, uint pixelWidth, uint pixelHeight)
+    public async Task PrefillAsync(FileInfo? file, uint pixelWidth, uint pixelHeight)
     {
-        SelectedFiles.Value = file is null ? [] : new ObservableCollection<FileInfo>(_getFiles(file));
         if (!string.IsNullOrWhiteSpace(file?.DirectoryName))
         {
             OutputFolder.Value = Path.Combine(file.DirectoryName, TranslationManager.Translation.BatchResize ?? "");
@@ -225,6 +225,11 @@ public sealed class BatchResizeViewModel : IDisposable
         Height.Value = pixelHeight;
         _isLinkingSize = false;
         _aspectRatio = pixelWidth > 0 && pixelHeight > 0 ? (double)pixelWidth / pixelHeight : 0;
+
+        // Back on the caller's thread, which the list's bindings are on
+        SelectedFiles.Value = file is null
+            ? []
+            : new ObservableCollection<FileInfo>(await _getFiles(file).ConfigureAwait(true));
     }
 
     /// <summary>

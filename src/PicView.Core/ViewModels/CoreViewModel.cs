@@ -57,6 +57,15 @@ public class CoreViewModel
     public IFileWatcherService? SharedFileWatcher => Services?.Watcher;
 
     /// <summary>
+    /// Lists a directory as every tab lists it (ADR-0053): from the services, or before they are composed, with the
+    /// Default File Order, the platform's name comparison and no dates read.
+    /// </summary>
+    public FileSorting.DirectoryListing DirectoryListing => Services?.DirectoryListing ??
+        new FileSorting.DirectoryListing(new FileSorting.DirectoryOrders(), new FileSorting.FileDates(),
+            new FileSorting.FileDates(),
+            PlatformService is { } platform ? platform.CompareStrings : string.CompareOrdinal);
+
+    /// <summary>
     /// Keeps the services every Main Window and tab shares, composed once at App Start. Later calls do nothing.
     /// </summary>
     public void InitializeNavigation(TabServices services, INavigationService navigation)

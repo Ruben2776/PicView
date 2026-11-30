@@ -325,10 +325,7 @@ public static class QuickLoad
     private static async ValueTask<Listing> ListAsync<T>(CoreViewModel core,
         Func<DirectoryListing, T, ValueTask<Listing>> list, T arg)
     {
-        // Composed at App Start before the first window opens; a core without them lists as a tab without services
-        var listing = core.Services?.DirectoryListing ??
-                      new DirectoryListing(new DirectoryOrders(), new FileDates(), new FileDates(),
-                          core.PlatformService.CompareStrings);
+        var listing = core.DirectoryListing;
         return await Task.Run(() => list(listing, arg).AsTask()).ConfigureAwait(false);
     }
 

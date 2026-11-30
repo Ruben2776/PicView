@@ -55,12 +55,12 @@ public class BatchResizeViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Prefill_WithAFile_ListsItsFolderAndSizesToTheImage()
+    public async Task PrefillAsync_WithAFile_ListsItsFolderAndSizesToTheImage()
     {
         var file = new FileInfo(Path.Combine(_folder, "photo.png"));
         using var vm = CreateViewModel(getFiles: _ => [file, new FileInfo(Path.Combine(_folder, "other.png"))]);
 
-        vm.Prefill(file, 200, 100);
+        await vm.PrefillAsync(file, 200, 100);
 
         Assert.Equal(2, vm.SelectedFiles.Value.Count);
         Assert.Equal(Path.Combine(_folder, TranslationManager.Translation.BatchResize!), vm.OutputFolder.Value);
@@ -68,10 +68,10 @@ public class BatchResizeViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Width_WhileKeepingAspectRatio_SetsTheHeightFromTheImagesRatio()
+    public async Task Width_WhileKeepingAspectRatio_SetsTheHeightFromTheImagesRatio()
     {
         using var vm = CreateViewModel();
-        vm.Prefill(null, 200, 100);
+        await vm.PrefillAsync(null, 200, 100);
 
         vm.Width.Value = 100;
 
@@ -79,10 +79,10 @@ public class BatchResizeViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Height_WithoutKeepingAspectRatio_LeavesTheWidth()
+    public async Task Height_WithoutKeepingAspectRatio_LeavesTheWidth()
     {
         using var vm = CreateViewModel();
-        vm.Prefill(null, 200, 100);
+        await vm.PrefillAsync(null, 200, 100);
         vm.IsKeepingAspectRatio.Value = false;
 
         vm.Height.Value = 10;
@@ -258,9 +258,9 @@ public class BatchResizeViewModelTests : IDisposable
     }
 
     private BatchResizeViewModel CreateViewModel(Properties? remembered = null,
-        Func<FileInfo, List<FileInfo>>? getFiles = null) =>
-        new(() => Task.FromResult(_folder), () => Task.FromResult<string?>(null), getFiles ?? (_ => []),
-            _located.Add, remembered ?? new Properties());
+        Func<FileInfo, IReadOnlyList<FileInfo>>? getFiles = null) =>
+        new(() => Task.FromResult(_folder), () => Task.FromResult<string?>(null),
+            file => ValueTask.FromResult(getFiles?.Invoke(file) ?? []), _located.Add, remembered ?? new Properties());
 
     private FileInfo CreateImage(string name)
     {

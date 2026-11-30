@@ -253,19 +253,16 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         config.Load();
         // CurrentCore found this Main Window's view model above
         var opener = (MainWindowViewModel)mainWindow.DataContext!;
-        // Listed in the File Order of the directory it is pointed at
-        var orders = core.Services?.Orders;
+        // Listed as a tab lists the directory it is pointed at (ADR-0053)
         var batch = new BatchResizeViewModel(FilePicker.SelectDirectory, FilePicker.SelectFile,
-            file => core.PlatformService.GetFiles(file,
-                orders?.OrderOf(Directory.Exists(file.FullName) ? file.FullName : file.DirectoryName) ??
-                PicView.Core.FileSorting.DirectoryOrders.Default),
+            file => ListForBatchResizeAsync(core, file),
             core.PlatformService.LocateOnDisk,
             config.WindowProperties ?? new BatchResizeWindowConfig.BatchResizeWindowProperties());
-        // The files around what this Main Window shows
-        if (opener.WindowTabs.ActiveTab.CurrentValue is { } tab)
-        {
-            batch.Prefill(tab.FileInfo?.CurrentValue, tab.Model.PixelWidth, tab.Model.PixelHeight);
-        }
+        // The files around what this Main Window shows, which come while the window opens: listing them may wait on
+        // the file manager
+        var prefilling = opener.WindowTabs.ActiveTab.CurrentValue is { } tab
+            ? batch.PrefillAsync(tab.FileInfo?.CurrentValue, tab.Model.PixelWidth, tab.Model.PixelHeight)
+            : Task.CompletedTask;
 
         core.BatchResize = batch;
         await windows.OpenAsync(SecondaryWindowKind.BatchResize, new SecondaryWindowSpec(
@@ -297,6 +294,19 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
                 return Task.CompletedTask;
             }
         }).ConfigureAwait(false);
+        await prefilling.ConfigureAwait(false);
+    }
+
+    // The files around a file, or those of a folder, listed as a tab lists them and off the window's thread, since the
+    // file manager may be asked
+    private static async ValueTask<IReadOnlyList<FileInfo>> ListForBatchResizeAsync(CoreViewModel core, FileInfo file)
+    {
+        var listing = core.DirectoryListing;
+        var listed = await Task.Run(() => (Directory.Exists(file.FullName)
+                ? listing.FolderAsync(file.FullName, PicView.Core.FileSorting.ListingReuse.Any, CancellationToken.None)
+                : listing.AroundAsync(file, null, PicView.Core.FileSorting.ListingReuse.Any, CancellationToken.None)).AsTask())
+            .ConfigureAwait(false);
+        return listed.Files;
     }
 
     public async ValueTask ShowConvertWindow()
