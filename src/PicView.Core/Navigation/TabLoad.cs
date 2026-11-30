@@ -193,8 +193,9 @@ public sealed class TabLoad
 
     private async ValueTask<LoadResult> LoadFolderAsync(string folder, Run run)
     {
-        var (files, ordering, withSubdirectories, followed) =
-            await Task.Run(() => ListFolderAsync(folder, run.Token).AsTask(), run.Token).ConfigureAwait(false);
+        var (files, ordering, _, withSubdirectories, followed) =
+            await Task.Run(() => _services.DirectoryListing.FolderAsync(folder, ListingReuse.For(_tab), run.Token).AsTask(),
+                run.Token).ConfigureAwait(false);
         if (!IsCurrent(run))
         {
             return LoadResult.Superseded;
@@ -394,7 +395,8 @@ public sealed class TabLoad
         if (retrieved is null)
         {
             (retrieved, ordering, listedDirectory, withSubdirectories, followed) =
-                await ListAroundAsync(file, rootDirectory, reuse: true, run.Token).ConfigureAwait(false);
+                await _services.DirectoryListing.AroundAsync(file, rootDirectory, ListingReuse.For(_tab), run.Token)
+                    .ConfigureAwait(false);
         }
 
         // Not the order of the directory the tab lists until now, which its iterator would take
@@ -499,7 +501,8 @@ public sealed class TabLoad
     {
         // From the disk, never from another tab's list: a relist is how the folder is read again
         var (files, ordering, listedDirectory, withSubdirectories, followed) = await Task.Run(
-            () => ListAroundAsync(file, rootDirectory, reuse: false, run.Token).AsTask(), run.Token)
+            () => _services.DirectoryListing.AroundAsync(file, rootDirectory, ListingReuse.None, run.Token).AsTask(),
+            run.Token)
             .ConfigureAwait(false);
         if (!IsCurrent(run))
         {
@@ -540,116 +543,8 @@ public sealed class TabLoad
         }
     }
 
-    /// <summary>
-    /// The files around <paramref name="file"/>: those of <paramref name="rootDirectory"/> when the file is inside it
-    /// and the listing has it, else those of the file's own folder, each in the File Order of the directory listed,
-    /// with that ordering and directory.
-    /// </summary>
-    /// <param name="reuse">Whether the list of another tab that lists the same directory is taken instead of listing
-    /// it again (ADR-0049).</param>
-    /// <returns>The files, the ordering they are in, the directory they were listed from, whether its subfolders'
-    /// files are among them, and the order taken from the file manager for the directory, if any (ADR-0050).</returns>
-    private async ValueTask<(IReadOnlyList<FileInfo> Files, FileOrdering Ordering, string? Directory,
-        bool WithSubdirectories, FileOrder? Followed)> ListAroundAsync(FileInfo file, string? rootDirectory, bool reuse,
-        CancellationToken ct)
-    {
-        // Read once, so the listing and what the tab records of it agree when the setting changes meanwhile
-        var withSubdirectories = Settings.Sorting.IncludeSubDirectories;
-        if (rootDirectory is not null && IsInside(file, rootDirectory))
-        {
-            var rootFollowed = await _services.Orders.FollowAsync(rootDirectory, ct).ConfigureAwait(false);
-            if (reuse && ListedByAnotherTab(rootDirectory, withSubdirectories, file) is { } rootListing)
-            {
-                return (rootListing.Files, rootListing.Ordering, rootDirectory, withSubdirectories, rootFollowed);
-            }
-
-            var rootOrdering = OrderingFor(rootDirectory, rootFollowed);
-            var fromRoot = FileListRetriever.RetrieveFiles(new FileInfo(rootDirectory), rootOrdering);
-            // Without subdirectories, a file deeper in the root is not listed from it
-            if (SideBySidePair.IndexOf(fromRoot, file) is not null)
-            {
-                return (fromRoot, rootOrdering, rootDirectory, withSubdirectories, rootFollowed);
-            }
-        }
-
-        var folder = file.DirectoryName;
-        var followed = await _services.Orders.FollowAsync(folder, ct).ConfigureAwait(false);
-        if (reuse && ListedByAnotherTab(folder, withSubdirectories, file) is { } listing)
-        {
-            return (listing.Files, listing.Ordering, folder, withSubdirectories, followed);
-        }
-
-        var ordering = OrderingFor(folder, followed);
-        return (FileListRetriever.RetrieveFiles(file, ordering), ordering, folder, withSubdirectories, followed);
-    }
-
-    // The files of an opened folder, from another tab that lists it or from the disk
-    private async ValueTask<(IReadOnlyList<FileInfo> Files, FileOrdering Ordering, bool WithSubdirectories,
-        FileOrder? Followed)> ListFolderAsync(string folder, CancellationToken ct)
-    {
-        var withSubdirectories = Settings.Sorting.IncludeSubDirectories;
-        var followed = await _services.Orders.FollowAsync(folder, ct).ConfigureAwait(false);
-        if (ListedByAnotherTab(folder, withSubdirectories, null) is { } listing)
-        {
-            return (listing.Files, listing.Ordering, withSubdirectories, followed);
-        }
-
-        var ordering = OrderingFor(folder, followed);
-        return (FileListRetriever.RetrieveFiles(new FileInfo(folder), ordering), ordering, withSubdirectories,
-            followed);
-    }
-
-    // The order taken from the file manager, which a directory no tab lists yet has nowhere else; the directory's
-    // own otherwise
-    private FileOrdering OrderingFor(string? directory, FileOrder? followed) =>
-        followed is { } order ? _tab.OrderingWith(order) : _tab.OrderingFor(directory);
-
-    /// <summary>
-    /// The list another tab has of <paramref name="directory"/>, with the ordering it is in, when that list is one a
-    /// listing now would give: listed with the same Include Subdirectories, and kept as the folder has it by that
-    /// tab's own watch of the directory. Null when no tab has such a list, or it lacks <paramref name="file"/>, as
-    /// one written a moment ago; the directory is then listed from the disk.
-    /// </summary>
-    private (IReadOnlyList<FileInfo> Files, FileOrdering Ordering)? ListedByAnotherTab(string? directory,
-        bool withSubdirectories, FileInfo? file)
-    {
-        if (DirectoryOrders.KeyOf(directory) is not { } key)
-        {
-            return null;
-        }
-
-        foreach (var other in _services.Orders.TabsListing(key))
-        {
-            if (ReferenceEquals(other, _tab) || other.IsDisposed ||
-                other.IsListedWithSubdirectories != withSubdirectories ||
-                !_services.Watcher.IsWatching(other, key) || other.ImageIterator is not { } iterator)
-            {
-                continue;
-            }
-
-            var (files, ordering) = iterator.Snapshot();
-            // A tab that left the directory while its list was read has another directory's files
-            if (files.Count is 0 ||
-                !string.Equals(other.ListedDirectory.CurrentValue, key, StringComparison.OrdinalIgnoreCase) ||
-                (file is not null && SideBySidePair.IndexOf(files, file) is null))
-            {
-                continue;
-            }
-
-            return (files, ordering);
-        }
-
-        return null;
-    }
-
     private static bool IsModelOf(ImageModel? model, FileInfo file) =>
         string.Equals(model?.FileInfo?.FullName, file.FullName, StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsInside(FileInfo file, string directory)
-    {
-        var prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
-        return file.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-    }
 
     /// <summary>
     /// Whether <paramref name="file"/> is an image in the folder of the file the tab shows, which the folder

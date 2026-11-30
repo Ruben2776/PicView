@@ -34,4 +34,14 @@ public sealed record TabServices(
     /// not following the file manager (ADR-0052).
     /// </summary>
     public FileDates TakenDates { get; init; } = new();
+
+    /// <summary>
+    /// Lists a directory in its File Order, the same way for every tab, App Start and Batch Resize. Made from these
+    /// services each time, since it holds no state of its own, so a copy of them made with <c>with</c> lists with its
+    /// own parts.
+    /// </summary>
+    public DirectoryListing DirectoryListing =>
+        // A test's services may lack a platform, as the Load allows
+        new(Orders, Dates, TakenDates, Platform is { } platform ? platform.CompareStrings : string.CompareOrdinal,
+            Watcher);
 }

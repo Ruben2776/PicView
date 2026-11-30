@@ -243,6 +243,10 @@ _Avoid_: Sort order, sort preference, sorting
 The directory a tab's Load listed its files from: the folder of the opened file, the opened folder, the start-up directory when the files were listed from it, or the archive file for an Open Archive. A tab that lists nothing, such as a Fresh Tab, has none. With subdirectories included, a folder and one of its subfolders are different Listed Directories, though their lists share files.
 _Avoid_: Current folder, tab directory, watched folder (the file watcher follows the Shown File's folder, which can be another)
 
+**Listing**:
+The files of a Listed Directory in its File Order, with whether its subfolders' files are among them and the order taken from the file manager for it, if one was. A directory is listed the same way wherever it is listed: by a tab's Load, at App Start before the first image shows, or for Batch Resize. The listing reuses another tab's Listing of the directory while that one is current, else reads the disk. Listing around a file lists the remembered start-up directory only when the file is inside it and among its files, else the file's own folder.
+_Avoid_: File list (for the whole result), retrieved files, listed files
+
 **Default File Order**:
 The File Order a Listed Directory starts with when no tab lists it yet, and the one a tab that lists nothing shows and sets. It is an App Setting, kept in the settings file, and every sort from the menu writes it, so a folder opened later, or after a restart, starts in the order last chosen.
 _Avoid_: Global sort, window order
