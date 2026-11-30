@@ -867,6 +867,44 @@ public class TabLoadTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NavigateToFolderAsync_OnAnArchivePage_StepsFromTheArchivesFolder(bool next)
+    {
+        // Next steps from A to B, and Prev from B to A
+        var archiveFolder = Directory.CreateDirectory(Path.Combine(_testDirectory, next ? "A" : "B")).FullName;
+        var otherFolder = Directory.CreateDirectory(Path.Combine(_testDirectory, next ? "B" : "A")).FullName;
+        await File.WriteAllBytesAsync(Path.Combine(otherFolder, "x.jpg"), [0xFF, 0xD8, 0xFF],
+            TestContext.Current.CancellationToken);
+        var zip = Path.Combine(archiveFolder, "book.zip");
+        File.Move(await CreateZipAsync("book.zip", 2), zip);
+        var tab = CreateTab(_testDirectory);
+
+        try
+        {
+            await tab.Load.LoadAsync(zip);
+            Assert.True(tab.Archives.HasOpenArchive);
+
+            // The page is in the extraction folder, but the folder the user browses is the archive's
+            var navigation = new NavigationService();
+            if (next)
+            {
+                await navigation.NavigateToNextFolderAsync(tab, new CancellationTokenSource());
+            }
+            else
+            {
+                await navigation.NavigateToPreviousFolderAsync(tab, new CancellationTokenSource());
+            }
+
+            Assert.Equal(otherFolder, tab.Model.FileInfo?.DirectoryName);
+        }
+        finally
+        {
+            tab.Archives.Cleanup();
+        }
+    }
+
     [Fact]
     public async Task LoadAsync_ArchiveWithACorruptPage_LeavesItOutAndListsTheRest()
     {

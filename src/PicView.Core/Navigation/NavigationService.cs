@@ -21,7 +21,7 @@ public class NavigationService : INavigationService
 
     public async ValueTask NavigateToNextFolderAsync(TabViewModel tab, CancellationTokenSource ct)
     {
-        var currentDir = tab.Model?.FileInfo?.DirectoryName;
+        var currentDir = CurrentFolder(tab);
         if (currentDir == null)
         {
             return;
@@ -38,7 +38,7 @@ public class NavigationService : INavigationService
 
     public async ValueTask NavigateToPreviousFolderAsync(TabViewModel tab, CancellationTokenSource ct)
     {
-        var currentDir = tab.Model?.FileInfo?.DirectoryName;
+        var currentDir = CurrentFolder(tab);
         if (currentDir == null)
         {
             return;
@@ -51,6 +51,12 @@ public class NavigationService : INavigationService
             await tab.Load.LoadAsync(prevDir).ConfigureAwait(false);
         }
     }
+
+    // An archive page is in the extraction folder, but the folder the user browses is the open archive's
+    private static string? CurrentFolder(TabViewModel tab) =>
+        tab.Archives.OpenArchive is { } openArchive
+            ? Path.GetDirectoryName(openArchive)
+            : tab.Model?.FileInfo?.DirectoryName;
 
     public async ValueTask NavigateToNextArchiveAsync(TabViewModel tab, CancellationTokenSource ct)
         => await NavigateArchiveCoreAsync(tab, true, ct).ConfigureAwait(false);
