@@ -20,4 +20,5 @@ dotnet run -c Release --project src/PicView.Benchmarks
 //BenchmarkRunner.Run<ImageCacheBenchmarks>();
 //BenchmarkRunner.Run<AspectRatioBenchmark>();
 //BenchmarkRunner.Run<ImageTitleBenchmark>();
+//BenchmarkRunner.Run<StartUpListingBenchmark>();
 BenchmarkRunner.Run<SdMetadataBenchmark>();

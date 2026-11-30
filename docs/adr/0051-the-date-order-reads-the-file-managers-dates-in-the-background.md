@@ -29,3 +29,4 @@ On Windows the source is `ShellFileDates` (`PicView.Core.WindowsNT/FileSorting`)
 - `ShellFileDates` calls the shell through its vtable from pool threads, as `ExplorerFolderOrder` does (ADR-0050). It was run on Windows 11 on x64 from the test host. The Native AOT build and arm64 were not run.
 - Tested with a fake `IFileDateSource`. Nothing automated reads a real file's shell date.
 - All of this holds while following the file manager. While not, the Date field is the EXIF date taken, read by PicView on every platform, with the creation time as its fallback (ADR-0052).
+- Superseded in part by ADR-0053: App Start lists through `DirectoryListing`, so its ordering has the dates read so far, as the tab's has.
