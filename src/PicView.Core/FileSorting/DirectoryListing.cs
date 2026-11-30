@@ -92,7 +92,9 @@ public sealed class DirectoryListing(
     /// </summary>
     public static bool IsInside(FileInfo file, string directory)
     {
-        var prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
+        // A root such as E:\ or / keeps its separator when trimmed, so it is not given a second one
+        var full = Path.GetFullPath(directory);
+        var prefix = Path.EndsInDirectorySeparator(full) ? full : full + Path.DirectorySeparatorChar;
         return file.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 

@@ -109,6 +109,14 @@ public class DirectoryListingTests : IDisposable
     }
 
     [Fact]
+    public void IsInside_TheFilesystemRoot_HoldsEveryFile()
+    {
+        var file = Create("a.jpg", 1);
+
+        Assert.True(DirectoryListing.IsInside(file, Path.GetPathRoot(file.FullName)!));
+    }
+
+    [Fact]
     public async Task FolderAsync_Following_ListsInTheFileManagersOrder()
     {
         Settings.Sorting.FollowSystemSorting = true;
