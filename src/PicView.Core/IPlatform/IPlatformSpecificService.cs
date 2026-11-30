@@ -8,11 +8,6 @@ public interface IPlatformSpecificService
     void StopTaskbarProgress();
     void SetCursorPos(int x, int y);
 
-    /// <summary>
-    /// The files around <paramref name="fileInfo"/>, in <paramref name="order"/> with this platform's name comparison.
-    /// </summary>
-    List<FileInfo> GetFiles(FileInfo fileInfo, FileOrder order);
-
     int CompareStrings(string str1, string str2);
 
     /// <summary>

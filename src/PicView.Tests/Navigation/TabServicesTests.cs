@@ -1,4 +1,3 @@
-using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -143,7 +142,6 @@ public class TabServicesTests
         public void SetTaskbarProgress(ulong progress, ulong maximum) { }
         public void StopTaskbarProgress() { }
         public void SetCursorPos(int x, int y) { }
-        public List<FileInfo> GetFiles(FileInfo fileInfo, FileOrder order) => new();
         public int CompareStrings(string str1, string str2) => string.CompareOrdinal(str1, str2);
         public void OpenWith(string path) { }
         public void LocateOnDisk(string path) { }

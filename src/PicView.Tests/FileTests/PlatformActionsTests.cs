@@ -1,5 +1,4 @@
 using PicView.Avalonia.FileSystem;
-using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.ViewModels;
 
@@ -214,7 +213,6 @@ public class PlatformActionsTests
         public void SetTaskbarProgress(ulong progress, ulong maximum) { }
         public void StopTaskbarProgress() { }
         public void SetCursorPos(int x, int y) { }
-        public List<FileInfo> GetFiles(FileInfo fileInfo, FileOrder order) => [];
         public int CompareStrings(string str1, string str2) => string.CompareOrdinal(str1, str2);
         public void ShowFileProperties(string path) { }
         public Task<bool> ExtractWithLocalSoftwareAsync(string path, string tempDirectory) => Task.FromResult(false);

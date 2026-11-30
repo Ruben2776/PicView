@@ -102,11 +102,6 @@ public class App : Application, IPlatformSpecificService
         NativeMethods.SetCursorPos(x, y);
     }
 
-    public List<FileInfo> GetFiles(FileInfo fileInfo, FileOrder order)
-    {
-        return FileListRetriever.RetrieveFiles(fileInfo, new FileOrdering(order, CompareStrings));
-    }
-
     /// <summary>
     /// How Windows Explorer's open windows show a folder (ADR-0050).
     /// </summary>

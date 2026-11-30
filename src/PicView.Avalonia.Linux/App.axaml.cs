@@ -66,11 +66,6 @@ public class App : Application, IPlatformSpecificService
         throw new NotImplementedException();
     }
 
-    public List<FileInfo> GetFiles(FileInfo fileInfo, FileOrder order)
-    {
-        return FileListRetriever.RetrieveFiles(fileInfo, new FileOrdering(order, CompareStrings));
-    }
-
     public int CompareStrings(string str1, string str2)
     {
         return NaturalStringComparer.Compare(str1, str2);

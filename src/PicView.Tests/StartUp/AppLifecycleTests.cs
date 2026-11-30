@@ -4146,7 +4146,6 @@ public class AppLifecycleTests : IAsyncDisposable
         public void SetTaskbarProgress(ulong progress, ulong maximum) => IsTaskbarProgressShown = true;
         public void StopTaskbarProgress() => IsTaskbarProgressShown = false;
         public void SetCursorPos(int x, int y) { }
-        public List<FileInfo> GetFiles(FileInfo fileInfo, FileOrder order) => [];
         // While closed, every name comparison waits for it, so a test can hold a listing while it sorts; Comparing says
         // when one waits
         public ManualResetEventSlim CompareGate { get; } = new(initialState: true);

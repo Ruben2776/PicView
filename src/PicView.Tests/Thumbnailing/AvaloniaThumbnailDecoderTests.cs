@@ -4,7 +4,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using ImageMagick;
 using PicView.Avalonia.ImageHandling;
-using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 
 namespace PicView.Tests.Thumbnailing;
@@ -168,7 +167,6 @@ public class AvaloniaThumbnailDecoderTests : IDisposable
         public void SetTaskbarProgress(ulong progress, ulong maximum) { }
         public void StopTaskbarProgress() { }
         public void SetCursorPos(int x, int y) { }
-        public List<FileInfo> GetFiles(FileInfo fileInfo, FileOrder order) => [];
         public int CompareStrings(string str1, string str2) => string.CompareOrdinal(str1, str2);
         public void OpenWith(string path) { }
         public void LocateOnDisk(string path) { }
