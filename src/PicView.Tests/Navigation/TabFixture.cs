@@ -11,6 +11,7 @@ using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
 using PicView.Core.Titles;
 using PicView.Core.ViewModels;
+using PicView.Tests.Config;
 using R3;
 
 namespace PicView.Tests.Navigation;
@@ -53,7 +54,7 @@ public abstract class TabFixture : IDisposable
             }
 
             return new ImageModel { FileInfo = file };
-        });
+        }, StartedSettings.New());
     }
 
     public void Dispose()
@@ -139,12 +140,11 @@ public abstract class TabFixture : IDisposable
     }
 
     // Turns following the file manager on or off through the published setting, as its menu item does. Its
-    // write-through stores the setting the File Orders read, so they and the Sort Action's availability agree
+    // write-through stores the setting the File Orders read, so they and the Sort Action's availability agree. The
+    // settings save nowhere, so no write of settings.json outlives the test
     protected void SetFollowing(bool following)
     {
-        var settings = _core.GlobalSettings!;
-        settings.InitializeActionSettings();
-        settings.IsFollowingSystemSorting.Value = following;
+        _core.GlobalSettings.IsFollowingSystemSorting.Value = following;
         Assert.Equal(following, Settings.Sorting.FollowSystemSorting);
     }
 
@@ -236,12 +236,13 @@ public abstract class TabFixture : IDisposable
     // Bounds each wait on a gate, so a failing test fails instead of hanging the run
     protected static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
 
-    // The tabs' services, which their Load lists the folder with in their window's order
+    // The tabs' services, which their Load lists the folder with in their window's order. The tabs follow the window's
+    // settings, as in the app, so one published setting moves both
     protected void ComposeServices(IPlatformSpecificService? platform = null, IFileWatcherService? watcher = null,
         IFolderOrderSource? fileManager = null, TimeSpan? askLimit = null, IFileDateSource? fileDates = null,
         IFileDateSource? takenDates = null) =>
         _core.InitializeNavigation(TestTabServices.For(_core.SharedCache, platform: platform, watcher: watcher,
-                takenDates: takenDates) with
+                globalSettings: _core.GlobalSettings, takenDates: takenDates) with
             {
                 Orders = new DirectoryOrders(fileManager, askLimit),
                 Dates = new FileDates(fileDates)
