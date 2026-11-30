@@ -352,6 +352,13 @@ public class TabViewModel : IDisposable
     
     #region Image properties
     public ImageModel Model { get; set; } = new();
+
+    /// <summary>
+    /// The SVG file behind what the tab shows: its file, or for a Single Image drawn from SVG code, such as a pasted
+    /// one, the temp file that holds the code. Null when there is neither.
+    /// </summary>
+    public string? SvgPath => FileInfo.CurrentValue?.FullName ?? Model.SvgSourcePath;
+
     public BindableReactiveProperty<object?> Image { get; } = new(null);
     public BindableReactiveProperty<ImageType?> ImageType { get; } = new(null);
     public BindableReactiveProperty<FileInfo?> FileInfo { get; } = new(null);

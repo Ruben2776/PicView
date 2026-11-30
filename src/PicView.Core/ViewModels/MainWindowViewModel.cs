@@ -1,3 +1,4 @@
+using PicView.Core.Availability;
 using PicView.Core.Config;
 using PicView.Core.IPlatform;
 using PicView.Core.Sizing;
@@ -119,6 +120,11 @@ public class MainWindowViewModel : IDisposable
 
     public BindableReactiveProperty<bool> IsEditableTitlebarOpen { get; } = new(false);
 
+    /// <summary>
+    /// Whether each Action can run for this window's active tab, derived once per rule (ADR-0054).
+    /// </summary>
+    public ActionAvailability Availability { get; }
+
     #endregion
     
     #endregion
@@ -185,6 +191,9 @@ public class MainWindowViewModel : IDisposable
             .ToReadOnlyBindableReactiveProperty(StringComparer.Ordinal);
 
         RunActionCommand = new ReactiveCommand<string>(RunAction);
+
+        // Last, as it follows the tabs and settings made above
+        Availability = new ActionAvailability(this);
     }
 
     /// <summary>
@@ -197,6 +206,7 @@ public class MainWindowViewModel : IDisposable
     {
         // Null until the dialog first opens
         ResizeImageViewModel?.Dispose();
+        Availability.Dispose();
         Disposable.Dispose(
             ScrollViewerWidth,
             ScrollViewerHeight,

@@ -1,0 +1,281 @@
+using PicView.Core.ImageDecoding;
+using PicView.Core.Keybindings;
+using PicView.Core.Localization;
+using PicView.Core.Models;
+using PicView.Core.Svg;
+using PicView.Core.ViewModels;
+using PicView.Tests.Config;
+using R3;
+
+namespace PicView.Tests.Availability;
+
+/// <summary>
+/// A Main Window derives its Action availability from its active Tab, its own settings and the global ones
+/// (ADR-0054).
+/// </summary>
+[Collection("Sequential")]
+public class ActionAvailabilityTests
+{
+    private readonly CoreViewModel _core;
+
+    public ActionAvailabilityTests()
+    {
+        SetDefaults();
+        TranslationManager.Init();
+        ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
+        _core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
+    }
+
+    private MainWindowViewModel NewWindow() =>
+        new(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings);
+
+    private static void ShowFile(TabViewModel tab, string name = "a.jpg") =>
+        tab.Display(new ImageModel { FileInfo = new FileInfo(name), Image = new object(), ImageType = ImageType.Bitmap });
+
+    [Fact]
+    public void ShownFile_TurnsItsRulesOn()
+    {
+        var vm = NewWindow();
+        ShowFile(vm.WindowTabs.ActiveTab.Value);
+
+        var availability = vm.Availability;
+        Assert.True(availability.HasFile.Value);
+        Assert.True(availability.HasImage.Value);
+        Assert.True(availability.CanCopyImage.Value);
+        Assert.True(availability.CanPrint.Value);
+        Assert.True(availability.CanCrop.Value);
+        Assert.True(availability.CanOptimize.Value);
+        Assert.True(availability.CanTransform.Value);
+        Assert.True(availability.ShowsCloseImage.Value);
+    }
+
+    [Fact]
+    public void FreshWindow_NothingShown_RulesAreOff()
+    {
+        var vm = NewWindow();
+
+        var availability = vm.Availability;
+        Assert.False(availability.HasFile.Value);
+        Assert.False(availability.HasImage.Value);
+        Assert.False(availability.CanCopyImage.Value);
+        Assert.False(availability.CanPrint.Value);
+        Assert.False(availability.CanCrop.Value);
+        Assert.False(availability.CanOptimize.Value);
+        Assert.False(availability.CanTransform.Value);
+        Assert.False(availability.ShowsCloseImage.Value);
+        Assert.True(availability.CanZoom.Value);
+        Assert.Equal(!vm.GlobalSettings.IsFollowingSystemSorting.Value, availability.CanSort.Value);
+    }
+
+    [Fact]
+    public void TabSwitch_FollowsTheActiveTab()
+    {
+        var vm = NewWindow();
+        var a = vm.WindowTabs.ActiveTab.Value;
+        ShowFile(a);
+        var b = vm.WindowTabs.CreateTab();
+
+        vm.WindowTabs.SelectTab(b);
+        Assert.False(vm.Availability.HasFile.Value);
+
+        vm.WindowTabs.SelectTab(a);
+        Assert.True(vm.Availability.HasFile.Value);
+    }
+
+    [Fact]
+    public void PreviousTab_ShowsAFileAfterSwitch_ChangesNothing()
+    {
+        var vm = NewWindow();
+        var a = vm.WindowTabs.ActiveTab.Value;
+        vm.WindowTabs.CreateTab();
+        var changes = 0;
+        using var counter = vm.Availability.HasFile.AsObservable().Skip(1).Subscribe(_ => changes++);
+
+        ShowFile(a);
+
+        Assert.False(vm.Availability.HasFile.Value);
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public void ActiveTabClosed_FollowsTheNextTab()
+    {
+        var vm = NewWindow();
+        var a = vm.WindowTabs.ActiveTab.Value;
+        ShowFile(a);
+        var b = vm.WindowTabs.CreateTab();
+        Assert.False(vm.Availability.HasFile.Value);
+
+        var error = Record.Exception(() => vm.WindowTabs.CloseTab(b));
+
+        Assert.Null(error);
+        Assert.True(vm.Availability.HasFile.Value);
+    }
+
+    [Fact]
+    public void WindowAndAppInputs_AreFollowed()
+    {
+        var vm = NewWindow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+        ShowFile(tab);
+        var availability = vm.Availability;
+        var following = vm.GlobalSettings.IsFollowingSystemSorting;
+        var wasFollowing = following.Value;
+
+        try
+        {
+            vm.WindowSettings.IsScrollingEnabled.Value = false;
+            Assert.True(availability.CanZoom.Value);
+            vm.WindowSettings.IsScrollingEnabled.Value = true;
+            Assert.False(availability.CanZoom.Value);
+            vm.WindowSettings.IsScrollingEnabled.Value = false;
+
+            vm.WindowSettings.IsSideBySide.Value = false;
+            Assert.True(availability.CanPrint.Value);
+            vm.WindowSettings.IsSideBySide.Value = true;
+            Assert.False(availability.CanPrint.Value);
+            vm.WindowSettings.IsSideBySide.Value = false;
+
+            Assert.True(availability.CanCrop.Value);
+            vm.IsEditableTitlebarOpen.Value = true;
+            Assert.False(availability.CanCrop.Value);
+            vm.IsEditableTitlebarOpen.Value = false;
+
+            following.Value = false;
+            Assert.True(availability.CanSort.Value);
+            following.Value = true;
+            Assert.False(availability.CanSort.Value);
+
+            Assert.True(availability.CanZoom.Value);
+            Assert.True(availability.CanTransform.Value);
+            Assert.True(availability.CanCrop.Value);
+            tab.Gallery.IsGalleryExpanded.Value = true;
+            Assert.False(availability.CanZoom.Value);
+            Assert.False(availability.CanTransform.Value);
+            Assert.False(availability.CanCrop.Value);
+            tab.Gallery.IsGalleryExpanded.Value = false;
+            Assert.True(availability.CanCrop.Value);
+        }
+        finally
+        {
+            following.Value = wasFollowing;
+        }
+    }
+
+    [Fact]
+    public void NavigationSteps_SameAnswers_NotifyNothing()
+    {
+        var vm = NewWindow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+        ShowFile(tab, "0.jpg");
+        var availability = vm.Availability;
+        var changes = 0;
+        using var counters = Disposable.Combine(
+            availability.HasFile.AsObservable().Skip(1).Subscribe(_ => changes++),
+            availability.HasImage.AsObservable().Skip(1).Subscribe(_ => changes++),
+            availability.CanCopyImage.AsObservable().Skip(1).Subscribe(_ => changes++),
+            availability.CanSort.AsObservable().Skip(1).Subscribe(_ => changes++),
+            availability.CanZoom.AsObservable().Skip(1).Subscribe(_ => changes++),
+            availability.CanTransform.AsObservable().Skip(1).Subscribe(_ => changes++),
+            availability.CanCrop.AsObservable().Skip(1).Subscribe(_ => changes++),
+            availability.CanPrint.AsObservable().Skip(1).Subscribe(_ => changes++),
+            availability.CanOptimize.AsObservable().Skip(1).Subscribe(_ => changes++),
+            availability.ShowsCloseImage.AsObservable().Skip(1).Subscribe(_ => changes++));
+
+        for (var i = 1; i <= 50; i++)
+        {
+            ShowFile(tab, $"{i}.jpg");
+        }
+
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public void PastedSvg_PrintsAndCopiesButDoesNotSave()
+    {
+        var vm = NewWindow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+
+        tab.DisplaySingleImage(new ImageModel
+        {
+            Image = new SvgDrawing(10, 10, new SvgGroup(null, 1, null, [])),
+            ImageType = ImageType.Svg,
+            SvgSourcePath = "pasted.svg"
+        }, SingleImageType.Clipboard);
+
+        Assert.True(vm.Availability.CanPrint.Value);
+        Assert.True(vm.Availability.CanCopyImage.Value);
+        Assert.False(vm.Availability.HasImage.Value);
+    }
+
+    [Fact]
+    public void Allows_ReadsTheRuleOrTheTabsNavigation()
+    {
+        var vm = NewWindow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+        ShowFile(tab);
+        var availability = vm.Availability;
+
+        Assert.Equal(availability.CanCrop.Value, availability.Allows(Actions.Crop));
+        Assert.Equal(tab.CanNavigateForwards.Value, availability.Allows(Actions.Next));
+        Assert.Equal(tab.CanNavigateBackwards.Value, availability.Allows(Actions.First));
+        Assert.True(availability.Allows(Actions.Paste));
+    }
+
+    [Fact]
+    public async Task InputsFromTwoThreads_LastValuesWin()
+    {
+        var vm = NewWindow();
+        ShowFile(vm.WindowTabs.ActiveTab.Value);
+
+        var renaming = Task.Run(() =>
+        {
+            for (var i = 0; i < 1000; i++)
+            {
+                vm.IsEditableTitlebarOpen.Value = !vm.IsEditableTitlebarOpen.Value;
+            }
+        }, TestContext.Current.CancellationToken);
+        var scrolling = Task.Run(() =>
+        {
+            for (var i = 0; i < 1000; i++)
+            {
+                vm.WindowSettings.IsScrollingEnabled.Value = !vm.WindowSettings.IsScrollingEnabled.Value;
+            }
+        }, TestContext.Current.CancellationToken);
+        await Task.WhenAll(renaming, scrolling);
+
+        vm.IsEditableTitlebarOpen.Value = false;
+        vm.WindowSettings.IsScrollingEnabled.Value = true;
+
+        Assert.True(vm.Availability.CanCrop.Value);
+        Assert.False(vm.Availability.CanZoom.Value);
+    }
+
+    [Fact]
+    public void Dispose_StopsFollowing()
+    {
+        var vm = NewWindow();
+        vm.WindowSettings.IsScrollingEnabled.Value = false;
+        var zoomed = vm.Availability.CanZoom.Value;
+
+        vm.Availability.Dispose();
+        var error = Record.Exception(() => vm.WindowSettings.IsScrollingEnabled.Value = true);
+
+        Assert.Null(error);
+        Assert.Equal(zoomed, vm.Availability.CanZoom.Value);
+    }
+
+    [Fact]
+    public void NullGlobalSettings_CountsAsNotFollowing()
+    {
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
+
+        Assert.True(vm.Availability.CanSort.Value);
+    }
+
+    private sealed class MockFrameProvider : FrameProvider
+    {
+        public override long GetFrameCount() => 0;
+        public override void Register(IFrameRunnerWorkItem callback) => callback.MoveNext(0);
+    }
+}
