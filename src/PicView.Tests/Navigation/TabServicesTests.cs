@@ -57,6 +57,23 @@ public class TabServicesTests
     }
 
     [Fact]
+    public async Task FirstAndLastFile_OnANewTabWithoutAnIterator_DoNothing()
+    {
+        // A New Tab has services from App Start but no iterator until its first load
+        var core = CreateCore();
+        var services = ServicesFor(core);
+        core.InitializeNavigation(services, NavigationFor(core, services));
+        var tabs = new MainWindowViewModel(core, null!, null!, null!).WindowTabs;
+        var tab = tabs.CreateTab();
+        Assert.Null(tab.ImageIterator);
+
+        await tabs.FirstFile();
+        await tabs.LastFile();
+
+        Assert.Null(tab.ImageIterator);
+    }
+
+    [Fact]
     public void InitializeNavigation_Twice_KeepsTheFirstServices()
     {
         var core = CreateCore();

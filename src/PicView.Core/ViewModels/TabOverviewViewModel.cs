@@ -515,8 +515,14 @@ public class TabOverviewViewModel
     private async ValueTask NextFileCore(NavigateTo navigateTo)
     {
         var tab = ActiveTab.Value;
+        // A tab that never browsed files, such as a New Tab, has nothing to step through
+        if (tab.ImageIterator is not { } iterator)
+        {
+            return;
+        }
+
         var ct = tab.GetTabCancellation();
-        await tab.ImageIterator.NavigateAsync(navigateTo, SkipAmount.One, ct).ConfigureAwait(false);
+        await iterator.NavigateAsync(navigateTo, SkipAmount.One, ct).ConfigureAwait(false);
     }
     
     private async ValueTask IncrementsCore(SkipAmount skipAmount, bool forwards)
