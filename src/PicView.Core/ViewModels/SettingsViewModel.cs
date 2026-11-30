@@ -83,6 +83,9 @@ public class SettingsViewModel : IDisposable
                 IsUsingTouchpad.Value = true;
                 translation.IsUsingTouchpad.Value = TranslationManager.Translation.UsingTouchpad;
             }
+
+            // The save below runs before the per-frame poll would write the record, so it is written here first
+            Settings.Zoom.IsUsingTouchPad = IsUsingTouchpad.Value;
         }).AddTo(ref _disposables);
         ToggleUsingTouchpadCommand.SubscribeAwait(async (_, _) =>
         {

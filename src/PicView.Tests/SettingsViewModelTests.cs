@@ -88,6 +88,19 @@ public class SettingsViewModelTests
     private static GlobalSettingsViewModel NewSettings() => StartedSettings.New();
 
     [Fact]
+    public void ToggleUsingTouchpadCommand_BeforeTheNextFrame_WritesTheRecordItSaves()
+    {
+        using var backup = new ConfigFileBackup(new SettingsConfiguration());
+        Settings.Zoom.IsUsingTouchPad = false;
+        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+
+        // The command saves at once, and no frame passes here, so the record holds what the save writes
+        vm.ToggleUsingTouchpadCommand.Execute(Unit.Default);
+
+        Assert.True(Settings.Zoom.IsUsingTouchPad);
+    }
+
+    [Fact]
     public void StartUpIndex_StoredContinueSession_IsKeptOnSubscribe()
     {
         Settings.Navigation.IsFileHistoryEnabled = true;
