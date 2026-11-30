@@ -27,4 +27,4 @@ A reload (`LoadOptions.Relist`) never reuses: it is how the folder is read again
 - When Include Subdirectories changes, every tab lists again from the disk, as a reload does, so a directory with several tabs is listed once per tab there.
 - `IFileWatcherService.IsWatching` has a default that says no, so a watcher that cannot tell never lends a list.
 - `ListAround` and the folder Load read Include Subdirectories once and record it with the Listed Directory. Files a caller listed (`LoadOptions.Files`) are taken as listed with the setting as it is when the Load gives them to the tab.
-- Since the tab's side of the File Order has its own part, `TabFileOrder`, reached as `tab.Order` beside `tab.Load` and `tab.Archives`: `IsListedWithSubdirectories` and `ListedDirectory` are read from `tab.Order`.
+- Since the tab's side of the File Order has its own part, `TabFileOrder`, reached as `tab.Order` beside `tab.Load` and `tab.Archives`: `IsListedWithSubdirectories` and `ListedDirectory` are read from `tab.Order`, and the check after a Load's list is `tab.Order.Follow` (was `FollowListedOrder`). The reuse tests are in `TabFileOrderTests` (were in `TabOwnershipTests`).
