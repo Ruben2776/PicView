@@ -166,11 +166,16 @@ public sealed class DirectoryListing(
     private FileOrdering OrderingFor(string? directory, FileOrder? followed) =>
         followed is { } order ? OrderingWith(order) : OrderingFor(directory);
 
+    /// <summary>
+    /// The dates the Date field sorts by under the rule in effect (ADR-0052): the file manager's while following it,
+    /// else the EXIF dates taken; never the one for the other rule.
+    /// </summary>
+    public FileDates DatesInEffect => DateRule.For(orders).FollowsFileManager ? dates : takenDates;
+
     private FileOrdering OrderingWith(FileOrder order)
     {
-        // The Date field sorts by the dates read under the rule in effect, where there are any (ADR-0052)
-        var rule = DateRule.For(orders);
-        var read = rule.FollowsFileManager ? dates : takenDates;
-        return new FileOrdering(order, compareNames, read.CanRead ? read.Known : null, rule.Fallback);
+        // The Date field sorts by the dates read under the rule in effect, where there are any
+        var read = DatesInEffect;
+        return new FileOrdering(order, compareNames, read.CanRead ? read.Known : null, DateRule.For(orders).Fallback);
     }
 }

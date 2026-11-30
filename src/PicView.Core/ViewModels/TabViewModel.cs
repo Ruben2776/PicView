@@ -160,29 +160,13 @@ public class TabViewModel : IDisposable
 
     /// <summary>
     /// The ordering a Load of this tab lists <paramref name="directory"/> with: that directory's File Order with the
-    /// tab's name comparison.
+    /// platform's name comparison and the dates read under the Date rule in effect, as every listing has it.
     /// </summary>
     internal FileOrdering OrderingFor(string? directory) =>
-        // The record may not be loaded yet for a tab without services
-        OrderingWith(Services?.Orders.OrderOf(directory) ?? FileOrder.FromAppSettings(Settings));
-
-    /// <summary>
-    /// The <paramref name="order"/> with the tab's name comparison.
-    /// </summary>
-    internal FileOrdering OrderingWith(FileOrder order)
-    {
-        // A tab's services may lack a platform in tests, as its Load allows
-        Func<string, string, int> compareNames = Services?.Platform is { } platform
-            ? platform.CompareStrings
-            : string.CompareOrdinal;
-        // The Date field sorts by the dates read under the rule in effect, where there are any (ADR-0052)
-        var rule = DateRule.For(Services?.Orders);
-        return new FileOrdering(order, compareNames, DatesFor(rule) is { CanRead: true } dates ? dates.Known : null,
-            rule.Fallback);
-    }
-
-    // The dates of the file manager while following it, else the EXIF dates taken: never the one for the other
-    private FileDates? DatesFor(DateRule rule) => rule.FollowsFileManager ? Services?.Dates : Services?.TakenDates;
+        Services?.DirectoryListing.OrderingFor(directory) ??
+        // The record may not be loaded yet for a tab without services, which compares names ordinally and has no dates
+        new FileOrdering(FileOrder.FromAppSettings(Settings), string.CompareOrdinal, null,
+            DateRule.For(null).Fallback);
 
     /// Unique identifier for this tab.
     public uint Id { get; } = TabIDGenerator.GetNextId();
@@ -1087,7 +1071,7 @@ public class TabViewModel : IDisposable
     /// </summary>
     private void ReadDates()
     {
-        if (IsDisposed || DatesFor(DateRule.For(Services?.Orders)) is not { CanRead: true } dates ||
+        if (IsDisposed || Services?.DirectoryListing.DatesInEffect is not { CanRead: true } dates ||
             ImageIterator is not { Files.Count: > 0 } iterator || iterator.Ordering.Order.By is not SortFilesBy.Date ||
             iterator.Files[0].DirectoryName is not { } folder || Archives.IsExtractionFolder(folder))
         {
