@@ -143,8 +143,7 @@ public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
         vm.Exif.SizeMp.Value = printSizes.SizeMp;
 
         var gcd = AspectRatioFormatter.GCD(width, height);
-        vm.Exif.AspectRatio.Value = AspectRatioFormatter.GetFormattedAspectRatio(gcd, vm.WindowTabs.ActiveTab.Value.Model.PixelWidth,
-                vm.WindowTabs.ActiveTab.Value.Model.PixelHeight);
+        vm.Exif.AspectRatio.Value = AspectRatioFormatter.GetFormattedAspectRatio(gcd, width, height);
     }
 
     public void Dispose()
