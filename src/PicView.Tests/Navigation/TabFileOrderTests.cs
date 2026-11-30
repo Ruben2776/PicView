@@ -232,7 +232,7 @@ public class TabFileOrderTests : TabFixture
     {
         ComposeServices();
         CreateFiles();
-        _core.GlobalSettings!.IsFollowingSystemSorting.Value = true;
+        SetFollowing(true);
         var window = CreateWindow();
         var tab = window.WindowTabs.ActiveTab.Value;
         Assert.True((await tab.Load.LoadAsync(_folder)).IsLoaded);
@@ -524,7 +524,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Load_OfAFolderTheFileManagerShowsBySize_ListsItBySize_AndLeavesTheDefaultAlone()
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         var fileManager = new FakeFileManager();
         fileManager.Shown[_folder] = BySizeOrder;
         ComposeServices(fileManager: fileManager);
@@ -546,7 +546,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Load_OfAnOpenedFolderTheFileManagerShowsDescending_ListsItDescending()
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         var fileManager = new FakeFileManager();
         fileManager.Shown[_folder] = new FileOrder(SortFilesBy.Name, false);
         ComposeServices(fileManager: fileManager);
@@ -563,7 +563,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Reload_OfAFolderSortedInTheFileManagerSince_ListsItInTheNewOrder_AndShowsTheSameFile()
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         var fileManager = new FakeFileManager();
         ComposeServices(fileManager: fileManager);
         CreateFiles();
@@ -584,7 +584,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Reload_WithFollowingOff_DoesNotAskTheFileManager()
     {
-        Settings.Sorting.FollowSystemSorting = false;
+        SetFollowing(false);
         var fileManager = new FakeFileManager();
         fileManager.Shown[_folder] = BySizeOrder;
         ComposeServices(fileManager: fileManager);
@@ -602,7 +602,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Load_WithFollowingOff_DoesNotAskTheFileManager()
     {
-        Settings.Sorting.FollowSystemSorting = false;
+        SetFollowing(false);
         var fileManager = new FakeFileManager();
         fileManager.Shown[_folder] = BySizeOrder;
         ComposeServices(fileManager: fileManager);
@@ -618,7 +618,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Load_OfAFolderTheFileManagerDoesNotShow_UsesTheDefaultFileOrder()
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         var fileManager = new FakeFileManager();
         ComposeServices(fileManager: fileManager);
         CreateFiles();
@@ -634,14 +634,14 @@ public class TabFileOrderTests : TabFixture
     // The file manager's order was taken at load; the user then turns following off and sorts by hand
     private void StopFollowing(MainWindowViewModel window)
     {
-        _core.GlobalSettings!.IsFollowingSystemSorting.Value = false;
+        SetFollowing(false);
         Assert.True(window.Availability.CanSort.Value);
     }
 
     [Fact]
     public async Task Load_IntoADirectoryAnotherTabSortedByHand_TheFileManagersOrderWins_ForBothTabs()
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         var fileManager = new FakeFileManager();
         ComposeServices(fileManager: fileManager);
         CreateFiles();
@@ -650,7 +650,9 @@ public class TabFileOrderTests : TabFixture
         await OpenAsync(first, "a.jpg");
         StopFollowing(window);
         await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
-        // Sorted in the file manager since, where the second file is opened from
+        Assert.Equal(BySizeOrder, DirectoryOrders.Default);
+        // Following again, and sorted in the file manager since, where the second file is opened from
+        SetFollowing(true);
         var shown = new FileOrder(SortFilesBy.Name, false);
         fileManager.Shown[_folder] = shown;
         var second = window.WindowTabs.CreateTab();
@@ -670,7 +672,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Sort_FromTheMenu_AfterTheFileManagersOrderWasTaken_SetsTheDirectorysOrder()
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         var fileManager = new FakeFileManager();
         fileManager.Shown[_folder] = BySizeOrder;
         ComposeServices(fileManager: fileManager);
@@ -690,7 +692,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Sort_OfTheDirectionOnly_InAFolderInTheFileManagersOrder_LeavesTheDefaultsFieldAlone()
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         var fileManager = new FakeFileManager();
         fileManager.Shown[_folder] = BySizeOrder;
         ComposeServices(fileManager: fileManager);
@@ -728,7 +730,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Relist_AsksTheFileManagerAgain_AndTakesItsNewOrder()
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         var fileManager = new FakeFileManager();
         ComposeServices(fileManager: fileManager);
         CreateFiles();
@@ -748,7 +750,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Load_WhileTheFileManagerDoesNotAnswer_ListsWithoutIt_AndDoesNotAskAgainUntilItAnswers()
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         var fileManager = new FakeFileManager();
         fileManager.Shown[_folder] = BySizeOrder;
         ComposeServices(fileManager: fileManager, askLimit: TimeSpan.FromMilliseconds(50));
@@ -784,7 +786,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Load_WhenTheFileManagerThrows_ListsWithoutIt()
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         var fileManager = new FakeFileManager { Throws = true };
         ComposeServices(fileManager: fileManager);
         CreateFiles();
@@ -798,7 +800,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task FollowAllAsync_GivesEveryListedFolderTheFileManagersOrder_WhateverTheSettingSays()
     {
-        Settings.Sorting.FollowSystemSorting = false;
+        SetFollowing(false);
         var fileManager = new FakeFileManager();
         ComposeServices(fileManager: fileManager);
         CreateFiles();
@@ -877,25 +879,6 @@ public class TabFileOrderTests : TabFixture
     }
 
     [Fact]
-    public async Task Sort_ToDate_ReadsTheDates_AndSortsByThem()
-    {
-        var fileDates = new FakeFileDates();
-        fileDates.Dates["d.jpg"] = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        ComposeFollowing(fileDates);
-        CreateDatedFiles();
-        var window = CreateWindow();
-        var tab = window.WindowTabs.ActiveTab.Value;
-        await OpenAsync(tab, "c.jpg");
-        Assert.Empty(fileDates.Asked);
-
-        await window.WindowTabs.SortAsync(SortFilesBy.Date);
-        await tab.Order.Settled;
-
-        Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
-        Assert.Equal("c.jpg", ListedAtShownIndex(tab));
-    }
-
-    [Fact]
     public async Task Load_InDateOrder_WithNoDatesToRead_KeepsTheFileSystemsOrder_AndSortsOnce()
     {
         ComposeServices();
@@ -924,7 +907,7 @@ public class TabFileOrderTests : TabFixture
     public async Task Load_OfAFolderInDateOrder_NotFollowing_ReadsTheDatesTaken_AndSortsAgainByThem(bool settingOn,
         bool hasFileManager)
     {
-        Settings.Sorting.FollowSystemSorting = settingOn;
+        SetFollowing(settingOn);
         var fileDates = new FakeFileDates();
         fileDates.Dates["a.jpg"] = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var takenDates = new FakeFileDates();
@@ -950,6 +933,33 @@ public class TabFileOrderTests : TabFixture
     }
 
     [Fact]
+    public async Task Sort_ToDate_NotFollowing_ReadsTheDatesTaken_AndSortsByThem()
+    {
+        var fileDates = new FakeFileDates();
+        // The file manager shows a as the newest, and d was taken before all of them
+        fileDates.Dates["a.jpg"] = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var takenDates = new FakeFileDates();
+        takenDates.Dates["d.jpg"] = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        ComposeServices(fileManager: new FakeFileManager(), fileDates: fileDates, takenDates: takenDates);
+        CreateDatedFiles();
+        var window = CreateWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "c.jpg");
+        Assert.Empty(takenDates.Asked);
+        // Only while not following can the order be sorted by hand
+        SetFollowing(false);
+        Assert.True(window.Availability.CanSort.Value);
+
+        await window.WindowTabs.SortAsync(SortFilesBy.Date);
+        await tab.Order.Settled;
+
+        Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
+        Assert.Equal("c.jpg", ListedAtShownIndex(tab));
+        Assert.Equal(ByName, takenDates.Asked.Order());
+        Assert.Empty(fileDates.Asked);
+    }
+
+    [Fact]
     public async Task Load_InDateOrder_NotFollowing_ListsAFileWithNoDateTakenByItsCreationTime()
     {
         ComposeServices(takenDates: new FakeFileDates());
@@ -971,7 +981,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task FollowSystemSorting_Toggled_SortsATabInDateOrderAgain_ByTheOtherRulesDates()
     {
-        Settings.Sorting.FollowSystemSorting = false;
+        SetFollowing(false);
         var fileDates = new FakeFileDates();
         // The file manager shows a as the newest, and d was taken before all of them
         fileDates.Dates["a.jpg"] = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -1010,7 +1020,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task FollowSystemSorting_Toggled_LeavesATabInAnotherOrderAlone()
     {
-        Settings.Sorting.FollowSystemSorting = false;
+        SetFollowing(false);
         var fileDates = new FakeFileDates();
         var takenDates = new FakeFileDates();
         ComposeServices(fileManager: new FakeFileManager(), fileDates: fileDates, takenDates: takenDates);

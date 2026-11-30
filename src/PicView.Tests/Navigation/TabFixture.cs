@@ -138,10 +138,20 @@ public abstract class TabFixture : IDisposable
         }
     }
 
+    // Turns following the file manager on or off through the published setting, as its menu item does. Its
+    // write-through stores the setting the File Orders read, so they and the Sort Action's availability agree
+    protected void SetFollowing(bool following)
+    {
+        var settings = _core.GlobalSettings!;
+        settings.InitializeActionSettings();
+        settings.IsFollowingSystemSorting.Value = following;
+        Assert.Equal(following, Settings.Sorting.FollowSystemSorting);
+    }
+
     // Following a file manager that shows no folder, so the Date field takes the dates it shows (ADR-0052)
     protected void ComposeFollowing(IFileDateSource fileDates, IFileDateSource? takenDates = null)
     {
-        Settings.Sorting.FollowSystemSorting = true;
+        SetFollowing(true);
         ComposeServices(fileManager: new FakeFileManager(), fileDates: fileDates, takenDates: takenDates);
     }
 
