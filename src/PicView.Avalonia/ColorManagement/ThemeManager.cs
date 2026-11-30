@@ -5,8 +5,10 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using PicView.Avalonia.CustomControls;
+using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.ColorManagement;
@@ -19,12 +21,19 @@ public static class ThemeManager
         Glass = 2
     }
     
+    /// <summary>
+    /// Switches to <paramref name="theme"/>. Picking another theme than the current one stops following the system
+    /// appearance; the Settings view model sets the theme it shows as it is made, which is not a choice.
+    /// </summary>
     public static void SetTheme(Theme theme)
     {
         var application = Application.Current;
-        if (application is null)
-            return;
-        
+
+        if (theme != CurrentTheme)
+        {
+            Settings.Theme.UseSystemTheme = false;
+        }
+
         // StyleInclude breaks trimming and AOT
 
         switch (theme)
@@ -48,30 +57,56 @@ public static class ThemeManager
         ColorManager.UpdateAccentColors(Settings.Theme.ColorTheme);
     }
 
-    public static void DetermineTheme(Application? application, bool settingsExists)
+    private static Theme CurrentTheme =>
+        Settings.Theme.GlassTheme ? Theme.Glass : Settings.Theme.Dark ? Theme.Dark : Theme.Light;
+
+    /// <summary>
+    /// Sets the theme the application starts in, following the system appearance while <c>UseSystemTheme</c> is on.
+    /// </summary>
+    public static void DetermineTheme(Application application)
     {
-        if (!settingsExists)
+        if (Settings.Theme.GlassTheme)
         {
-            // Use dark theme by default, until I can make a proper good light theme
-            application.RequestedThemeVariant = ThemeVariant.Dark;
-            
-            // application.RequestedThemeVariant = application.ActualThemeVariant;
-            // Settings.Theme.Dark = application.RequestedThemeVariant == ThemeVariant.Dark;
+            application.RequestedThemeVariant = ThemeVariant.Light;
+        }
+        else if (Settings.Theme.UseSystemTheme)
+        {
+            ApplySystemTheme(application);
         }
         else
         {
-            if (Settings.Theme.GlassTheme)
+            application.RequestedThemeVariant = Settings.Theme.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        }
+    }
+    
+    internal static void ApplySystemTheme(Application application)
+    {
+        if (application.PlatformSettings.GetColorValues() is {} systemValues)
+        {
+            if (systemValues.ThemeVariant is PlatformThemeVariant.Dark)
             {
-                application.RequestedThemeVariant = ThemeVariant.Light;
-            }
-            else if (Settings.Theme.UseSystemTheme)
-            {
-                application.RequestedThemeVariant = ThemeVariant.Dark; // TODO : Figure out how to get the system theme
+                ApplyDark();
             }
             else
             {
-                application.RequestedThemeVariant = Settings.Theme.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+                ApplyLight();
             }
+            return;
+        }
+
+        ApplyDark();
+        return;
+        
+        void ApplyDark()
+        {
+            application.RequestedThemeVariant = ThemeVariant.Dark;
+            Settings.Theme.Dark = true;
+        }
+        
+        void ApplyLight()
+        {
+            application.RequestedThemeVariant = ThemeVariant.Light;
+            Settings.Theme.Dark = false;
         }
     }
     

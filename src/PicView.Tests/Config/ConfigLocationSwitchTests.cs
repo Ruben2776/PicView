@@ -415,6 +415,22 @@ public class ConfigLocationSwitchTests : IDisposable
     }
 
     [Fact]
+    public async Task ResetDefaultsAsync_RoamingMode_FollowsTheSystemThemeAndAccentAfterReload()
+    {
+        if (OperatingSystem.IsMacOS()) { return; }
+        Assert.Equal(ConfigLocationChange.Changed, await SetConfigLocationAsync(ConfigLocation.Roaming));
+        Settings!.Theme!.UseSystemTheme = false;
+        Settings.Theme.UseSystemAccent = false;
+        Assert.True(await SaveSettingsAsync());
+
+        await ResetDefaultsAsync();
+        LoadSettings();
+
+        Assert.True(Settings!.Theme!.UseSystemTheme);
+        Assert.True(Settings.Theme.UseSystemAccent);
+    }
+
+    [Fact]
     public async Task ResetDefaultsAsync_AutoMode_DeletesSettingsFile()
     {
         if (OperatingSystem.IsMacOS()) { return; }

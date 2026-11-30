@@ -450,7 +450,7 @@ public sealed class AppLifecycle
 #pragma warning restore MA0042
         });
         // Before the first window is made, so the brushes it paints its background with resolve in this theme
-        ThemeManager.DetermineTheme(Application.Current, settingsExists);
+        ThemeManager.DetermineTheme(Application.Current);
         if (!settingsExists)
         {
             Settings.Theme.UseSystemAccent = true;

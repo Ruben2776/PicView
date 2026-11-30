@@ -79,12 +79,22 @@ public class CompareBarTests
     [AvaloniaFact]
     public void CompareBar_ActiveModeButton_HasNoHoverClass() => WithWindow((window, _, tab) =>
     {
-        var bar = Compare(window, tab, ComparisonMode.Overlay);
-        var overlay = Assert.IsAssignableFrom<Button>(bar.FindControl<Button>("OverlayModeButton"));
-        var split = Assert.IsAssignableFrom<Button>(bar.FindControl<Button>("SplitModeButton"));
+        // The dark theme's hover class
+        var wasDark = Settings.Theme.Dark;
+        Settings.Theme.Dark = true;
+        try
+        {
+            var bar = Compare(window, tab, ComparisonMode.Overlay);
+            var overlay = Assert.IsAssignableFrom<Button>(bar.FindControl<Button>("OverlayModeButton"));
+            var split = Assert.IsAssignableFrom<Button>(bar.FindControl<Button>("SplitModeButton"));
 
-        Assert.DoesNotContain("MenuItemHover", overlay.Classes, StringComparer.Ordinal);
-        Assert.Contains("MenuItemHover", split.Classes, StringComparer.Ordinal);
+            Assert.DoesNotContain("MenuItemHover", overlay.Classes, StringComparer.Ordinal);
+            Assert.Contains("MenuItemHover", split.Classes, StringComparer.Ordinal);
+        }
+        finally
+        {
+            Settings.Theme.Dark = wasDark;
+        }
     });
 
     [AvaloniaTheory]

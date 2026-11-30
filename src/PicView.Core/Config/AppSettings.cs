@@ -256,8 +256,11 @@ public class Theme
     /// </summary>
     public bool UseSystemAccent { get; set; } = false;
 
-    // Not used yet...
-    public bool UseSystemTheme { get; set; } = false;
+    /// <summary>
+    /// Whether dark or light is matched to the system appearance on every start. Turned off once another theme is
+    /// picked. The glass theme ignores it.
+    /// </summary>
+    public bool UseSystemTheme { get; set; } = true;
 
     /// <summary>
     /// Indicates whether the glass theme is enabled. When it is, light/dark theme is ignored.
