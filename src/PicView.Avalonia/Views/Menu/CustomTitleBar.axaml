@@ -552,7 +552,7 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Prev}"
                         Header="{Binding Translation.PrevImage.Value, Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value}"
+                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value}"
                         StaysOpenOnClick="True"
                         Theme="{StaticResource MainBg}">
                         <MenuItem.Icon>
