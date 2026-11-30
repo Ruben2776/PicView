@@ -29,4 +29,17 @@ public class ImageInfoWindowViewModelTests
 
         Assert.StartsWith("4:3 ", exif.AspectRatio.Value);
     }
+
+    [Fact]
+    public void Dispose_DisposesEveryWidth()
+    {
+        var vm = new MainWindowViewModel(new CoreViewModel(null, file => new ImageModel { FileInfo = file }),
+            new TranslationViewModel(), StartedSettings.New(), new GallerySharedSettingsViewModel());
+        var infoWindow = new ImageInfoWindowViewModel(vm);
+
+        infoWindow.Dispose();
+
+        Assert.True(infoWindow.TextBoxMaxWidth.IsDisposed);
+        Assert.True(infoWindow.ExtraTextBoxMaxWidth.IsDisposed);
+    }
 }

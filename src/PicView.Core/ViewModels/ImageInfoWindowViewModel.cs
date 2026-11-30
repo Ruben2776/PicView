@@ -150,7 +150,7 @@ public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
     {
         Disposable.Dispose(
             TextBoxMaxWidth,
-            TextBoxMaxWidth,
+            ExtraTextBoxMaxWidth,
             TextBoxWidth,
             TextBoxXlWidth,
             TextBoxXxlWidth,
