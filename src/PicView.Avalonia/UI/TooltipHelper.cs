@@ -128,7 +128,8 @@ public static class TooltipHelper
 
     public static void HideTooltipMessage(MainWindow mainWindow)
     {
-        mainWindow.UIHelper.GetToolTipMessage.IsVisible = false;
+        // A window without the tooltip control, such as one in tests, has no message to hide, but its fade still stops
+        mainWindow.UIHelper.GetToolTipMessage?.IsVisible = false;
         _cancellationTokenSource?.Cancel();
     }
 }
