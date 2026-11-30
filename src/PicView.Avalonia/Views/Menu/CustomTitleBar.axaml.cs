@@ -4,7 +4,6 @@ using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
-using PicView.Core.Conversion;
 using PicView.Core.DebugTools;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
@@ -58,9 +57,6 @@ public partial class CustomTitleBar : MainTitleBar
                     {
                         OpenRegularSizedMenu(vm);
                     }
-                    var tab = vm.WindowTabs.ActiveTab.CurrentValue;
-                    tab.ShouldCropBeEnabled.Value = CropManager.SetIfCropEnabled(mainWindow);
-                    tab.ShouldPrintBeEnabled.Value = ConversionHelper.DetermineIfPrintMenuItemShouldBeEnabled(tab);
                 }
                 else
                 {

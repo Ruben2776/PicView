@@ -6,7 +6,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.ImageTransformations;
@@ -492,14 +491,15 @@ public class TabViewsTests
 
     [AvaloniaFact]
     public void Comparing_CropIsRefused()
-        => WithWindow((_, _, tab) =>
+        => WithWindow((_, vm, tab) =>
         {
             // A crop never opens over a comparison: comparing shows a pair, and a pair cannot be cropped
             tab.Display(BitmapModel("a.jpg"), BitmapModel("b.jpg"));
+            Assert.True(vm.Availability.CanCrop.Value);
+
             tab.SetComparing(true);
 
-            Assert.True(CropManager.CanCrop(tab.ImageType.Value, isShowingPair: false));
-            Assert.False(CropManager.CanCrop(tab.ImageType.Value, tab.PairSettings().ShowsPair));
+            Assert.False(vm.Availability.CanCrop.Value);
         });
 
     [AvaloniaFact]
@@ -620,13 +620,18 @@ public class TabViewsTests
         });
 
     [AvaloniaFact]
-    public void Comparing_ShouldCloseImageBeVisible_IsTrue()
-        => WithWindow((_, _, tab) =>
+    public void ShowsCloseImage_MatchesANavigableView()
+        => WithWindow((_, vm, tab) =>
         {
-            tab.Display(BitmapModel("a.jpg"), BitmapModel("b.jpg"));
-            tab.SetComparing(true);
+            Assert.False(vm.Availability.ShowsCloseImage.Value);
+            Assert.IsNotType<NavigableView>(tab.CurrentView.Value);
 
-            // The main view's context menu shows Close image while the tab's view is a navigable view
+            tab.Display(BitmapModel("a.jpg"), BitmapModel("b.jpg"));
+            Assert.True(vm.Availability.ShowsCloseImage.Value);
+            Assert.IsType<NavigableView>(tab.CurrentView.Value);
+
+            tab.SetComparing(true);
+            Assert.True(vm.Availability.ShowsCloseImage.Value);
             Assert.IsType<NavigableView>(tab.CurrentView.Value);
         });
 

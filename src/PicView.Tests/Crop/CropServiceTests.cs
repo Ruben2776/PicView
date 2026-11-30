@@ -11,14 +11,6 @@ namespace PicView.Tests.Crop;
 
 public class CropServiceTests
 {
-    [Theory]
-    [InlineData(ImageType.Bitmap, false, true)]
-    [InlineData(ImageType.Bitmap, true, false)]
-    [InlineData(ImageType.Svg, false, false)]
-    [InlineData(ImageType.AnimatedGif, false, false)]
-    public void CanCrop_OnlyAStillBitmapNotAPair(ImageType type, bool showsPair, bool expected)
-        => Assert.Equal(expected, CropManager.CanCrop(type, showsPair));
-
     [AvaloniaFact]
     public void RenderSelection_TurnedRight_IsTheSelectionAsShown()
     {

@@ -12,7 +12,6 @@ using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
-using PicView.Core.Conversion;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
@@ -83,20 +82,6 @@ public partial class MainView : UserControl
                 Dispatcher.UIThread.Post(() => AltButtonsPanel.Margin =
                     shown ? new Thickness(0, SizeDefaults.TabHeight, 0, 0) : new Thickness(0))));
         };
-    }
-
-    private void HandleContextMenuOpened()
-    {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-        var tab = vm.WindowTabs.ActiveTab.CurrentValue;
-        
-        tab.ShouldCropBeEnabled.Value = CropManager.SetIfCropEnabled(TopLevel.GetTopLevel(this) as MainWindow);
-        tab.ShouldOptimizeImageBeEnabled.Value = ConversionHelper.DetermineIfOptimizeImageShouldBeEnabled(tab.FileInfo.CurrentValue);
-        tab.ShouldPrintBeEnabled.Value = ConversionHelper.DetermineIfPrintMenuItemShouldBeEnabled(tab);
-        tab.ShouldCloseImageBeVisible.Value = tab.CurrentView.Value is NavigableView;
     }
 
     private void MainTabControlOnSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -170,7 +155,6 @@ public partial class MainView : UserControl
                 }
             }
             mainContextMenu.Open(this);
-            HandleContextMenuOpened();
         }
     }
     

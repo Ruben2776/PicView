@@ -684,10 +684,6 @@ public class TabViewModel : IDisposable
     /// The tab's Quarter Turn and flip.
     /// </summary>
     public TabOrientation Orientation { get; }
-    public BindableReactiveProperty<bool> ShouldCropBeEnabled { get; } = new(false);
-    public BindableReactiveProperty<bool> ShouldOptimizeImageBeEnabled { get; } = new(false);
-    public BindableReactiveProperty<bool> ShouldPrintBeEnabled { get; } = new(true);
-    public BindableReactiveProperty<bool> ShouldCloseImageBeVisible { get; } = new(false);
     /// <summary>
     /// The tab's Zoom Level and its two inputs, the Fit Scale and the Zoom Factor (ADR-0016).
     /// </summary>

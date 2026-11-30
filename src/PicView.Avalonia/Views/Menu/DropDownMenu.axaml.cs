@@ -5,7 +5,6 @@ using ObservableCollections;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.UI;
-using PicView.Core.Conversion;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
 using R3;
@@ -93,15 +92,10 @@ public partial class DropDownMenu : AnimatedMenu
             {
                 if (isVisible)
                 {
-                    var tab = vm.WindowTabs.ActiveTab.CurrentValue;
-                    
                     vm.TopTitlebarViewModel.DropDownMenu.CloseMenus(Unit.Default);
                     MaxHeight = _mainWindow.UIHelper.GetMainView.Bounds.Height - 1;
-                    tab.ShouldCropBeEnabled.Value = CropManager.SetIfCropEnabled(_mainWindow);
                     vm.FileHistory.UpdateHistory();
                     vm.Favorites.ShowFavorites();
-                    
-                    tab.ShouldPrintBeEnabled.Value = ConversionHelper.DetermineIfPrintMenuItemShouldBeEnabled(tab);
                 }
                 else
                 {

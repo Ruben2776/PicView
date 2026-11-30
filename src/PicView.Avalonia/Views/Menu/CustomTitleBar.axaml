@@ -101,7 +101,7 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Print}"
                         Header="{Binding Translation.Print.Value, Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.ShouldPrintBeEnabled.Value}"
+                        IsEnabled="{Binding Availability.CanPrint.Value}"
                         Theme="{StaticResource MainBg}"
                         x:Name="PrintMenuItem">
                         <MenuItem.Icon>
@@ -473,7 +473,7 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Crop}"
                         Header="{Binding Translation.Crop.Value, Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.ShouldCropBeEnabled.Value}"
+                        IsEnabled="{Binding Availability.CanCrop.Value}"
                         Theme="{StaticResource MainBg}"
                         x:Name="CropMenuItem">
                         <MenuItem.Icon>

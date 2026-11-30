@@ -1,6 +1,5 @@
 ﻿using System.Globalization;
 using PicView.Core.Config;
-using PicView.Core.Conversion;
 using PicView.Core.Exif;
 using PicView.Core.Models;
 using PicView.Core.Saving;
@@ -100,8 +99,6 @@ public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
             vm.Exif.UpdateExifValues(imageModel);
         }, cancellationToken).ConfigureAwait(false);
 
-        var tab = vm.WindowTabs.ActiveTab.Value;
-        tab.ShouldOptimizeImageBeEnabled.Value = ConversionHelper.DetermineIfOptimizeImageShouldBeEnabled(tab.Model.FileInfo);
         vm.Exif.IsExifAvailable.Value = vm.Exif.ImageFormat.CurrentValue.IsExifImage();
     }
 

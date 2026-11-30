@@ -71,7 +71,7 @@
                             IconHeight="17"
                             IconMargin="15,0,10,0"
                             IconWidth="17"
-                            IsEnabled="{Binding WindowTabs.ActiveTab.Value.ShouldPrintBeEnabled.Value}"
+                            IsEnabled="{Binding Availability.CanPrint.Value}"
                             Text="{Binding Translation.Print.Value}"
                             ToolTip.Tip="{CompiledBinding Translation.Print.Value,
                                                           Mode=OneWay}" />

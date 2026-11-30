@@ -63,7 +63,7 @@
                 CommandParameter="{x:Static keybindings:Actions.Print}"
                 Header="{CompiledBinding Translation.Print.Value,
                                          Mode=OneWay}"
-                IsEnabled="{Binding WindowTabs.ActiveTab.Value.ShouldPrintBeEnabled.Value}"
+                IsEnabled="{Binding Availability.CanPrint.Value}"
                 x:Name="PrintMenuItem">
                 <MenuItem.Icon>
                     <Path Classes="PrintPath" />
@@ -809,7 +809,7 @@
                     CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
                     Header="{CompiledBinding Translation.OptimizeImage.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.ShouldOptimizeImageBeEnabled.Value,
+                    IsEnabled="{CompiledBinding Availability.CanOptimize.Value,
                                                 Mode=OneWay}"
                     x:Name="OptimizeMenuItem">
                     <MenuItem.Icon>
@@ -827,7 +827,7 @@
                     Command="{Binding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.Crop}"
                     Header="{Binding Translation.Crop.Value, Mode=OneWay}"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.ShouldCropBeEnabled.Value,
+                    IsEnabled="{CompiledBinding Availability.CanCrop.Value,
                                                 Mode=OneWay}"
                     x:Name="CropMenuItem">
                     <MenuItem.Icon>
@@ -1117,7 +1117,7 @@
                 Command="{Binding RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.CloseImage}"
                 Header="{Binding Translation.CloseImage.Value, Mode=OneWay}"
-                IsVisible="{Binding WindowTabs.ActiveTab.Value.ShouldCloseImageBeVisible.Value, FallbackValue=False, Mode=OneWay}">
+                IsVisible="{Binding Availability.ShowsCloseImage.Value, FallbackValue=False, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image
                         Height="12"
