@@ -24,13 +24,18 @@ public class InputModeAgreementTests
             _ => Shown(ImageType.AnimatedGif)
         };
 
-        foreach (var action in KeybindCategoryDefinition.ActionNames)
+        var transforms = new[]
         {
-            if (!mode.Disallows(action))
-            {
-                continue;
-            }
+            "ZoomIn", "ZoomOut", "ResetZoom", "ResetZoomAndRotations", "RotateLeft", "RotateRight", "Rotate0",
+            "Rotate90", "Rotate180", "Rotate270", "Flip"
+        };
+        string[] expected = mode == InputMode.Gallery ? ["Crop", .. transforms] : ["Crop"];
 
+        var disallowed = KeybindCategoryDefinition.ActionNames.Where(a => mode.Disallows(a)).ToArray();
+        Assert.Equal(expected.Order(), disallowed.Order());
+
+        foreach (var action in disallowed)
+        {
             var rule = ActionRules.RuleOf(action);
             Assert.True(rule != ActionRule.Always, $"{action} is disallowed in {mode} but has no rule");
             Assert.False(ActionRules.Answer(rule, inputs), $"{action} is disallowed in {mode} but its rule holds");

@@ -10,6 +10,7 @@ public class ActionRulesTests
     private static AvailabilityInputs Shown(string? file = "a.jpg", ImageType? type = ImageType.Bitmap) =>
         new() { FilePath = file, HasImage = true, ImageType = type, ViewKind = TabViewKind.ImageViewer };
 
+    // The empty input; `default with { ... }` does not compile, so tests start from this field instead.
     private static readonly AvailabilityInputs Nothing = default;
 
     private static bool Answer(ActionRule rule, in AvailabilityInputs inputs) => ActionRules.Answer(rule, inputs);
@@ -17,7 +18,7 @@ public class ActionRulesTests
     [Fact]
     public void HasFile_FollowsTheFilePath()
     {
-        Assert.False(Answer(ActionRule.HasFile, default));
+        Assert.False(Answer(ActionRule.HasFile, Nothing));
         Assert.True(Answer(ActionRule.HasFile, Shown()));
     }
 
@@ -25,7 +26,7 @@ public class ActionRulesTests
     public void HasImage_PastedSvg_IsOff()
     {
         Assert.True(Answer(ActionRule.HasImage, Shown()));
-        Assert.False(Answer(ActionRule.HasImage, default));
+        Assert.False(Answer(ActionRule.HasImage, Nothing));
         Assert.True(Answer(ActionRule.HasImage, Shown() with { IsSvgDrawing = true }));
         Assert.False(Answer(ActionRule.HasImage,
             Shown(file: null) with { IsSvgDrawing = true, HasSvgPath = true }));
@@ -101,7 +102,7 @@ public class ActionRulesTests
     [Fact]
     public void CanZoom_OffWhileScrollingOrUnderTheGallery()
     {
-        Assert.True(Answer(ActionRule.CanZoom, default));
+        Assert.True(Answer(ActionRule.CanZoom, Nothing));
         Assert.False(Answer(ActionRule.CanZoom, Nothing with { IsScrollingEnabled = true }));
         Assert.False(Answer(ActionRule.CanZoom, Nothing with { IsGalleryExpanded = true }));
     }
@@ -110,14 +111,14 @@ public class ActionRulesTests
     public void CanTransform_NeedsAnImageOutsideTheGallery()
     {
         Assert.True(Answer(ActionRule.CanTransform, Shown()));
-        Assert.False(Answer(ActionRule.CanTransform, default));
+        Assert.False(Answer(ActionRule.CanTransform, Nothing));
         Assert.False(Answer(ActionRule.CanTransform, Shown() with { IsGalleryExpanded = true }));
     }
 
     [Fact]
     public void CanSort_OffWhileFollowingTheSystemSorting()
     {
-        Assert.True(Answer(ActionRule.CanSort, default));
+        Assert.True(Answer(ActionRule.CanSort, Nothing));
         Assert.False(Answer(ActionRule.CanSort, Nothing with { IsFollowingSystemSorting = true }));
     }
 
@@ -211,7 +212,7 @@ public class ActionRulesTests
     [Fact]
     public void Answer_Always_IsTrue()
     {
-        Assert.True(Answer(ActionRule.Always, default));
+        Assert.True(Answer(ActionRule.Always, Nothing));
     }
 
     [Theory]
@@ -219,6 +220,6 @@ public class ActionRulesTests
     [InlineData(ActionRule.CanNavigateBackwards)]
     public void Answer_NavigationRule_Throws(ActionRule rule)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => ActionRules.Answer(rule, default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ActionRules.Answer(rule, Nothing));
     }
 }
