@@ -2,6 +2,7 @@
 using Avalonia;
 using Avalonia.Media;
 using PicView.Core.ColorHandling;
+using PicView.Core.DebugTools;
 
 namespace PicView.Avalonia.ColorManagement;
 
@@ -166,7 +167,111 @@ public static class ColorManager
     }
 
     public static Color GetColor(int color) => ThemeColorMap.TryGetValue(color, out var colors) ? colors.Primary : default;
-    
+
+    /// <summary>
+    /// Below this OKLab chroma an accent is grey, which no color theme is, so it matches Blue.
+    /// </summary>
+    private const double MinAccentChroma = 0.04;
+
+    /// <summary>
+    /// How much a difference in lightness counts against one in hue and chroma. Less, as system accents are often
+    /// darker than the color themes' own.
+    /// </summary>
+    private const double LightnessWeight = 0.5;
+
+    /// <summary>
+    /// Gets the color theme that is closest to the system accent color, when the platform reports one.
+    /// </summary>
+    /// <param name="colorTheme">The closest color theme index.</param>
+    /// <returns><see langword="false"/> when the platform has no accent color to read.</returns>
+    public static bool TryGetSystemColorTheme(out int colorTheme)
+    {
+        colorTheme = Settings.Theme.ColorTheme;
+        try
+        {
+            if (Application.Current?.PlatformSettings?.GetColorValues() is not { } values)
+            {
+                return false;
+            }
+
+            colorTheme = GetClosestColorTheme(values.AccentColor1);
+            return true;
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(ColorManager), nameof(TryGetSystemColorTheme), e);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Gets the color theme whose primary accent looks closest to <paramref name="accent"/>, compared in OKLab.
+    /// </summary>
+    public static int GetClosestColorTheme(Color accent)
+    {
+        var target = OkLab.From(accent);
+        if (target.Chroma < MinAccentChroma)
+        {
+            return (int)ColorOptions.Blue;
+        }
+
+        var closest = (int)ColorOptions.Blue;
+        var shortest = double.MaxValue;
+        foreach (var (colorTheme, colors) in ThemeColorMap)
+        {
+            var distance = target.DistanceTo(OkLab.From(colors.Primary));
+            if (distance < shortest)
+            {
+                shortest = distance;
+                closest = colorTheme;
+            }
+        }
+
+        return closest;
+    }
+
+    /// <summary>
+    /// A color in OKLab, where the distance between two colors follows how different they look.
+    /// </summary>
+    [StructLayout(LayoutKind.Auto)]
+    private readonly record struct OkLab(double L, double A, double B)
+    {
+        public double Chroma => Math.Sqrt(A * A + B * B);
+
+        /// <summary>
+        /// The squared distance, which is enough to compare.
+        /// </summary>
+        public double DistanceTo(OkLab other)
+        {
+            var l = (L - other.L) * LightnessWeight;
+            var a = A - other.A;
+            var b = B - other.B;
+            return l * l + a * a + b * b;
+        }
+
+        public static OkLab From(Color color)
+        {
+            var r = ToLinear(color.R);
+            var g = ToLinear(color.G);
+            var b = ToLinear(color.B);
+
+            var l = Math.Cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+            var m = Math.Cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+            var s = Math.Cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+
+            return new OkLab(
+                0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+                1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+                0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s);
+        }
+
+        private static double ToLinear(byte channel)
+        {
+            var c = channel / 255.0;
+            return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+    }
+
     /// <summary>
     /// Calculates the relative luminance of a color and returns a contrasting foreground color (White or Soft Black).
     /// </summary>

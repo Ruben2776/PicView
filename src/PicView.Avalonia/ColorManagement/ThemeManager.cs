@@ -77,6 +77,8 @@ public static class ThemeManager
     
     public static void SetColorTheme(int colorIndex)
     {
+        // A color picked by hand is kept, not matched to the system accent again on the next start
+        Settings.Theme.UseSystemAccent = false;
         ColorManager.UpdateAccentColors(colorIndex);
     }
 

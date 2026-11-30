@@ -249,6 +249,13 @@ public class Theme
     /// Represents the color theme configuration setting, which determines the accent and primary colors used in the application.
     /// </summary>
     public int ColorTheme { get; set; } = 4;
+
+    /// <summary>
+    /// Whether the color theme is matched to the system accent color on every start. Turned on for a first run and a
+    /// reset, and off once a color theme is picked. Off by default, so settings saved before it keep their color.
+    /// </summary>
+    public bool UseSystemAccent { get; set; } = false;
+
     // Not used yet...
     public bool UseSystemTheme { get; set; } = false;
 

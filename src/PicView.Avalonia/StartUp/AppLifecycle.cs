@@ -451,7 +451,15 @@ public sealed class AppLifecycle
         });
         // Before the first window is made, so the brushes it paints its background with resolve in this theme
         ThemeManager.DetermineTheme(Application.Current, settingsExists);
-        ColorManager.UpdateAccentColors(Settings.Theme.ColorTheme);
+        if (!settingsExists)
+        {
+            Settings.Theme.UseSystemAccent = true;
+        }
+
+        var colorTheme = Settings.Theme.UseSystemAccent && ColorManager.TryGetSystemColorTheme(out var systemTheme)
+            ? systemTheme
+            : Settings.Theme.ColorTheme;
+        ColorManager.UpdateAccentColors(colorTheme);
     }
 
     // No setting is followed before the first Main Window is open, so it shows without the cost

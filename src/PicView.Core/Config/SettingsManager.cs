@@ -397,6 +397,8 @@ public static class SettingsManager
     {
         var mode = Settings?.StartUp?.ConfigLocation ?? ConfigLocation.Auto;
         SetDefaults();
+        // A deleted file makes the next start a first run, which matches it too
+        Settings!.Theme!.UseSystemAccent = true;
 
         if (mode == ConfigLocation.Auto &&
             !HasContent(Path.Combine(ConfigFolders.OtherFolder, ConfigFolders.SettingsFileName)) &&
