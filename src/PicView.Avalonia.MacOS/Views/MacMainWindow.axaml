@@ -174,7 +174,7 @@
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.CopyBase64}"
-                        Header="{Binding Translation.CopyImage.Value}"
+                        Header="{Binding Translation.Copy.Value, StringFormat='{}{0} base64'}"
                         IsEnabled="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
@@ -551,7 +551,7 @@
                         CommandParameter="{x:Static keybindings:Actions.First}"
                         Header="{CompiledBinding Translation.FirstImage.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Last image  -->
                     <NativeMenuItem
@@ -559,7 +559,7 @@
                         CommandParameter="{x:Static keybindings:Actions.Last}"
                         Header="{CompiledBinding Translation.LastImage.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateForwards, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -568,28 +568,28 @@
                         Command="{CompiledBinding WindowTabs.Next10}"
                         Header="{CompiledBinding Translation.AdvanceBy10Images.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Skip 100  -->
                     <NativeMenuItem
                         Command="{CompiledBinding WindowTabs.Next100}"
                         Header="{CompiledBinding Translation.AdvanceBy100Images.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Go back 10  -->
                     <NativeMenuItem
                         Command="{CompiledBinding WindowTabs.Prev10}"
                         Header="{CompiledBinding Translation.GoBackBy10Images.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <!--  Go back 100  -->
                     <NativeMenuItem
                         Command="{CompiledBinding WindowTabs.Prev100}"
                         Header="{CompiledBinding Translation.GoBackBy100Images.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{Binding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value, FallbackValue=False, Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
