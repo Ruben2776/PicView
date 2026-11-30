@@ -21,25 +21,14 @@ namespace PicView.Core.Navigation;
 /// <param name="Model">
 /// For a file, its already decoded model, which is shown as it is instead of being decoded again.
 /// </param>
-/// <param name="Files">
-/// For a file, the files around it that the caller already listed, such as the startup path's, which the Load browses
-/// instead of listing them again. <paramref name="RootDirectory"/> is then not listed.
+/// <param name="Listing">
+/// For a file, the files around it that the caller already listed, such as at App Start, which the Load browses instead
+/// of listing them again, and whose directory becomes the tab's Listed Directory. <paramref name="RootDirectory"/> is
+/// then not listed.
 /// </param>
 /// <param name="SecondaryModel">
 /// Side by side, with <paramref name="Model"/>, the already decoded model of the file beside it, which shows with it
 /// instead of being fetched.
-/// </param>
-/// <param name="ListedWith">
-/// The ordering <paramref name="Files"/> were listed with, which the tab's file list keeps, so the tab sorts them again
-/// when their directory's order changed since. Null for files in the order of the directory they are of.
-/// </param>
-/// <param name="ListedDirectory">
-/// The directory <paramref name="Files"/> were listed from, which becomes the tab's Listed Directory. Null for the
-/// file's own folder.
-/// </param>
-/// <param name="FollowedOrder">
-/// The order the caller took from the platform's file manager for <paramref name="ListedDirectory"/> before it listed
-/// <paramref name="Files"/>, which the directory starts with when no tab lists it yet. Null when it took none.
 /// </param>
 [StructLayout(LayoutKind.Auto)]
 public readonly record struct LoadOptions(
@@ -47,11 +36,8 @@ public readonly record struct LoadOptions(
     string? ArchiveEntry = null,
     bool Relist = false,
     ImageModel? Model = null,
-    IReadOnlyList<FileInfo>? Files = null,
-    ImageModel? SecondaryModel = null,
-    FileSorting.FileOrdering? ListedWith = null,
-    string? ListedDirectory = null,
-    FileSorting.FileOrder? FollowedOrder = null);
+    FileSorting.Listing? Listing = null,
+    ImageModel? SecondaryModel = null);
 
 /// <summary>
 /// How a <see cref="TabLoad"/> ended.

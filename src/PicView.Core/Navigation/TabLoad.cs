@@ -138,12 +138,11 @@ public sealed class TabLoad
     private async ValueTask<LoadResult> LoadFileAsync(FileInfo file, LoadOptions options, Run run)
     {
         // A file in the tab's list is stepped to, unless the caller gave its model or its own listing
-        if (options.Model is not null || options.RootDirectory is not null || options.Files is not null ||
+        if (options.Model is not null || options.RootDirectory is not null || options.Listing is not null ||
             _tab.ImageIterator is not { Files.Count: > 0 } iterator)
         {
-            return await Task.Run(() => ShowThenListAsync(file, options.Files, options.Model, options.SecondaryModel,
-                    options.RootDirectory, run, options.ListedWith, options.ListedDirectory,
-                    followed: options.FollowedOrder).AsTask(),
+            return await Task.Run(() => ShowThenListAsync(file, options.Listing, options.Model, options.SecondaryModel,
+                    options.RootDirectory, run).AsTask(),
                 run.Token).ConfigureAwait(false);
         }
 
@@ -170,9 +169,8 @@ public sealed class TabLoad
 
         if (index is not { } found)
         {
-            return await Task.Run(() => ShowThenListAsync(file, options.Files, options.Model, options.SecondaryModel,
-                    options.RootDirectory, run, options.ListedWith, options.ListedDirectory,
-                    followed: options.FollowedOrder).AsTask(),
+            return await Task.Run(() => ShowThenListAsync(file, options.Listing, options.Model, options.SecondaryModel,
+                    options.RootDirectory, run).AsTask(),
                 run.Token).ConfigureAwait(false);
         }
 
@@ -193,7 +191,7 @@ public sealed class TabLoad
 
     private async ValueTask<LoadResult> LoadFolderAsync(string folder, Run run)
     {
-        var (files, ordering, _, withSubdirectories, followed) =
+        var listing =
             await Task.Run(() => _services.DirectoryListing.FolderAsync(folder, ListingReuse.For(_tab), run.Token).AsTask(),
                 run.Token).ConfigureAwait(false);
         if (!IsCurrent(run))
@@ -201,13 +199,12 @@ public sealed class TabLoad
             return LoadResult.Superseded;
         }
 
-        if (files.Count is 0)
+        if (listing.Files.Count is 0)
         {
             return LoadResult.Failed();
         }
 
-        return await ShowThenListAsync(files[0], files, null, null, null, run, ordering, folder, withSubdirectories,
-            followed).ConfigureAwait(false);
+        return await ShowThenListAsync(listing.Files[0], listing, null, null, null, run).ConfigureAwait(false);
     }
 
     private async ValueTask<LoadResult> LoadArchiveAsync(string archive, string? startEntry, Run run)
@@ -232,8 +229,9 @@ public sealed class TabLoad
                 return LoadResult.Failed();
             }
 
-            var result = await ShowThenListAsync(opening.StartFile, opening.Files, null, null, null, run, ordering,
-                    archive)
+            // An archive's pages are listed with its entries' order, and the archive is their Listed Directory
+            var pages = new Listing(opening.Files, ordering, archive, Settings.Sorting.IncludeSubDirectories, null);
+            var result = await ShowThenListAsync(opening.StartFile, pages, null, null, null, run)
                 .ConfigureAwait(false);
             if (run.IsShown)
             {
@@ -338,20 +336,16 @@ public sealed class TabLoad
 
     /// <summary>
     /// Shows <paramref name="file"/>, from <paramref name="given"/> or the cache, then lists the files around it:
-    /// <paramref name="files"/>, or those of <paramref name="rootDirectory"/> when the file is inside it, or those of
+    /// <paramref name="listing"/>, or those of <paramref name="rootDirectory"/> when the file is inside it, or those of
     /// its own folder. Side by side, the pair shows once the files are listed, with <paramref name="givenSecondary"/>
     /// beside it when that is the partner's model, else the partner from the cache. Then it watches the folder and
     /// primes the cache. Once a newer load begins, it stops before changing the tab's image, files or gallery, so a slow
     /// load that finishes last cannot overwrite a newer one.
     /// </summary>
-    /// <param name="listedWith">The ordering <paramref name="files"/> were listed with, which the tab's file list keeps;
-    /// null for the ordering of the directory they are of. Files listed here are listed with the ordering of the
-    /// directory listed, and keep that.</param>
-    /// <param name="listedDirectory">The directory <paramref name="files"/> were listed from, or the archive they are
-    /// the pages of; null for the folder of <paramref name="file"/>.</param>
-    private async ValueTask<LoadResult> ShowThenListAsync(FileInfo file, IReadOnlyList<FileInfo>? files,
-        ImageModel? given, ImageModel? givenSecondary, string? rootDirectory, Run run, FileOrdering? listedWith = null,
-        string? listedDirectory = null, bool? withSubdirectories = null, FileOrder? followed = null)
+    /// <param name="listing">The files the caller listed already, as App Start does or an archive's pages; null
+    /// for a listing here.</param>
+    private async ValueTask<LoadResult> ShowThenListAsync(FileInfo file, Listing? listing,
+        ImageModel? given, ImageModel? givenSecondary, string? rootDirectory, Run run)
     {
         // A newer load that began meanwhile watches its own folder, which this one must not stop
         if (!IsCurrent(run))
@@ -388,19 +382,9 @@ public sealed class TabLoad
         }
 
         await Task.Yield();
-        var ordering = listedWith;
-        var retrieved = files;
-        // Files the caller listed are of the directory it names, or of the file's own folder
-        listedDirectory ??= file.DirectoryName;
-        if (retrieved is null)
-        {
-            (retrieved, ordering, listedDirectory, withSubdirectories, followed) =
-                await _services.DirectoryListing.AroundAsync(file, rootDirectory, ListingReuse.For(_tab), run.Token)
-                    .ConfigureAwait(false);
-        }
-
-        // Not the order of the directory the tab lists until now, which its iterator would take
-        ordering ??= _tab.OrderingFor(listedDirectory);
+        var (retrieved, ordering, listedDirectory, withSubdirectories, followed) = listing ??
+            await _services.DirectoryListing.AroundAsync(file, rootDirectory, ListingReuse.For(_tab), run.Token)
+                .ConfigureAwait(false);
         if (!IsCurrent(run))
         {
             return LoadResult.Superseded;
@@ -413,8 +397,7 @@ public sealed class TabLoad
         iterator.Initialize(retrieved, primary, ordering);
         // With the list, so the tab's order is its directory's from here; a change of it meanwhile is followed below.
         // Files the caller listed are taken as listed with the setting as it is now
-        _tab.ListDirectory(listedDirectory, followed,
-            withSubdirectories ?? Settings.Sorting.IncludeSubDirectories);
+        _tab.ListDirectory(listedDirectory ?? file.DirectoryName, followed, withSubdirectories);
         // Other files than the tab stepped through, so the way it travelled says nothing about these
         cache.ResetTravel(_tab.Id);
         try

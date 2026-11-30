@@ -46,14 +46,14 @@ public static class QuickLoad
                     break;
                 case FileTypeResolver.LoadAbleFileType.Directory:
                     // Listed once: the tab's Load browses these files instead of listing the folder again
-                    var folderFollowed = await FollowAsync(core, check.Value.Data).ConfigureAwait(false);
-                    var ordering = new FileOrdering(folderFollowed ?? OrderOf(core, check.Value.Data),
-                        core.PlatformService.CompareStrings, null, DateRule.For(core.Services?.Orders).Fallback);
-                    var files = FileListRetriever.RetrieveFiles(new FileInfo(check.Value.Data), ordering);
-                    result = files.Count is 0
+                    var folder = check.Value.Data;
+                    var listing = await ListAsync(core,
+                        static (listing, folder) => listing.FolderAsync(folder, ListingReuse.Any, default), folder)
+                        .ConfigureAwait(false);
+                    result = listing.Files.Count is 0
                         ? LoadResult.Failed()
-                        : await LoadFileAsync(mainWindow, core, files[0], continueFromLeftOff,
-                            new ListedFiles(files, ordering, check.Value.Data, folderFollowed)).ConfigureAwait(false);
+                        : await LoadFileAsync(mainWindow, core, listing.Files[0], continueFromLeftOff, listing)
+                            .ConfigureAwait(false);
                     break;
                 case FileTypeResolver.LoadAbleFileType.Zip:
                 case FileTypeResolver.LoadAbleFileType.Web:
@@ -110,12 +110,12 @@ public static class QuickLoad
     /// <summary>
     /// Files and directories: show the image before the tab's Load lists the files around it.
     /// </summary>
-    /// <param name="listed">The files of the folder opened at startup, which <paramref name="fileInfo"/> is the first of,
-    /// for the tab to browse without listing them again, with the ordering they were listed in.</param>
+    /// <param name="listed">The Listing of the folder opened at startup, which <paramref name="fileInfo"/> is the first
+    /// of, for the tab to browse without listing it again.</param>
     private static async ValueTask<LoadResult> LoadFileAsync(MainWindow mainWindow, CoreViewModel core,
         FileInfo fileInfo,
         bool continueFromLeftOff,
-        ListedFiles? listed = null)
+        Listing? listed = null)
     {
         var vm = mainWindow.ViewModel!;
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
@@ -127,14 +127,11 @@ public static class QuickLoad
         LoadResult result;
         if (tab.PairSettings().ShowsPair)
         {
-            // Listed once, to find the image beside the opened one; the tab's Load browses the same files
-            var listFrom = rootDirectory is null ? fileInfo : new FileInfo(rootDirectory);
-            var directory = rootDirectory ?? fileInfo.DirectoryName;
-            if (listed is null)
-            {
-                var followed = await FollowAsync(core, directory).ConfigureAwait(false);
-                listed = ListedFiles.Of(core, listFrom, followed ?? OrderOf(core, directory), directory, followed);
-            }
+            // Listed once, to find the image beside the opened one; the tab's Load browses the same files. From the
+            // remembered start-up directory only when the file is among its files, as the Load itself lists
+            listed ??= await ListAsync(core,
+                    (listing, file) => listing.AroundAsync(file, rootDirectory, ListingReuse.Any, default), fileInfo)
+                .ConfigureAwait(false);
 
             result = await LoadSideBySideAsync(mainWindow, core, vm, tab, fileInfo, listed.Value, rootDirectory)
                 .ConfigureAwait(false);
@@ -160,7 +157,7 @@ public static class QuickLoad
     /// <param name="listed">The files around <paramref name="fileInfo"/> when they are listed already; the tab's Load
     /// lists them otherwise, from <paramref name="rootDirectory"/> when given.</param>
     private static async ValueTask<LoadResult> LoadSingleAsync(MainWindow mainWindow, CoreViewModel core,
-        MainWindowViewModel vm, TabViewModel tab, FileInfo fileInfo, ListedFiles? listed,
+        MainWindowViewModel vm, TabViewModel tab, FileInfo fileInfo, Listing? listed,
         string? rootDirectory)
     {
         var size = ImageSizeReader.Read(fileInfo);
@@ -208,9 +205,7 @@ public static class QuickLoad
         await HookUpAsync(tab).ConfigureAwait(false);
         var model = await decoding.ConfigureAwait(false);
         return await ShowThroughTheLoadAsync(core, tab, fileInfo,
-            new LoadOptions(Model: model, Files: listed?.Files, RootDirectory: rootDirectory,
-                ListedWith: listed?.Ordering, ListedDirectory: listed?.Directory,
-                FollowedOrder: listed?.Followed)).ConfigureAwait(false);
+            new LoadOptions(Model: model, Listing: listed, RootDirectory: rootDirectory)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -218,7 +213,7 @@ public static class QuickLoad
     /// is sized for both images before it is shown; without it, the window shows at once and the images follow.
     /// </summary>
     private static async ValueTask<LoadResult> LoadSideBySideAsync(MainWindow mainWindow, CoreViewModel core,
-        MainWindowViewModel vm, TabViewModel tab, FileInfo fileInfo, ListedFiles listed, string? rootDirectory)
+        MainWindowViewModel vm, TabViewModel tab, FileInfo fileInfo, Listing listed, string? rootDirectory)
     {
         var files = listed.Files;
         var index = SideBySidePair.IndexOf(files, fileInfo) ?? 0;
@@ -281,8 +276,7 @@ public static class QuickLoad
         var first = await decodingFirst.ConfigureAwait(false);
         var second = await decodingSecond.ConfigureAwait(false);
         var result = await ShowThroughTheLoadAsync(core, tab, fileInfo,
-            new LoadOptions(Model: first, SecondaryModel: second, Files: files, RootDirectory: rootDirectory,
-                ListedWith: listed.Ordering, ListedDirectory: listed.Directory, FollowedOrder: listed.Followed))
+            new LoadOptions(Model: first, SecondaryModel: second, Listing: listed, RootDirectory: rootDirectory))
             .ConfigureAwait(false);
 
         Dispatcher.UIThread.Post(() =>
@@ -324,32 +318,19 @@ public static class QuickLoad
     }
 
     /// <summary>
-    /// Files listed before the tab's Load, with the ordering they were listed in, which the tab's list keeps so it sorts
-    /// them again when their directory's order changed since, the directory they were listed from, and the order taken
-    /// from the file manager for it, if any.
+    /// Lists through the one listing every tab uses (ADR-0053), on the thread pool, so the window's thread is never
+    /// held by the file manager or the disk. It adds no work to App Start beyond the one ask and one read QuickLoad
+    /// always made (ADR-0005).
     /// </summary>
-    private readonly record struct ListedFiles(List<FileInfo> Files, FileOrdering Ordering, string? Directory,
-        FileOrder? Followed)
+    private static async ValueTask<Listing> ListAsync<T>(CoreViewModel core,
+        Func<DirectoryListing, T, ValueTask<Listing>> list, T arg)
     {
-        public static ListedFiles Of(CoreViewModel core, FileInfo listFrom, FileOrder order, string? directory,
-            FileOrder? followed)
-        {
-            var ordering = new FileOrdering(order, core.PlatformService.CompareStrings, null,
-                DateRule.For(core.Services?.Orders).Fallback);
-            return new ListedFiles(core.PlatformService.GetFiles(listFrom, order), ordering, directory, followed);
-        }
+        // Composed at App Start before the first window opens; a core without them lists as a tab without services
+        var listing = core.Services?.DirectoryListing ??
+                      new DirectoryListing(new DirectoryOrders(), new FileDates(), new FileDates(),
+                          core.PlatformService.CompareStrings);
+        return await Task.Run(() => list(listing, arg).AsTask()).ConfigureAwait(false);
     }
-
-    // The order the file manager shows the directory in, as the tab's Load asks before it lists (ADR-0050)
-    private static async ValueTask<FileOrder?> FollowAsync(CoreViewModel core, string? directory) =>
-        core.Services?.Orders is { } orders
-            ? await Task.Run(() => orders.FollowAsync(directory).AsTask()).ConfigureAwait(false)
-            : null;
-
-    // The File Order of a directory before any tab lists it at App Start: the Default File Order, unless a tab of an
-    // earlier window lists it
-    private static FileOrder OrderOf(CoreViewModel core, string? directory) =>
-        core.Services?.Orders.OrderOf(directory) ?? DirectoryOrders.Default;
 
     private static void ShowNow(MainWindow mainWindow) =>
         Dispatcher.UIThread.Post(() =>

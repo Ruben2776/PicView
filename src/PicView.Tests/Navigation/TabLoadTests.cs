@@ -1905,7 +1905,7 @@ public class TabLoadTests : IDisposable
         // Not the folder's files, nor in its order
         List<FileInfo> given = [new(c), new(a)];
 
-        var result = await tab.Load.LoadAsync(a, new LoadOptions(Files: given)).AsTask()
+        var result = await tab.Load.LoadAsync(a, new LoadOptions(Listing: new Listing(given, tab.CurrentOrdering(), null, false, null))).AsTask()
             .WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
         var listed = platform.Comparing.Task.IsCompleted;
         platform.CompareGate.Set();

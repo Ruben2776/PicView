@@ -1258,7 +1258,7 @@ public class TabOwnershipTests : IDisposable
         var files = FileListRetriever.RetrieveFiles(new FileInfo(PathOf("a.jpg")), byName);
         await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
 
-        var result = await tab.Load.LoadAsync(PathOf("c.jpg"), new LoadOptions(Files: files, ListedWith: byName));
+        var result = await tab.Load.LoadAsync(PathOf("c.jpg"), new LoadOptions(Listing: new Listing(files, byName, null, false, null)));
         Assert.True(result.IsLoaded);
         await tab.Resorting;
 

@@ -747,6 +747,36 @@ public class AppLifecycleTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task AppStart_OpenLastFileSideBySide_InAFolderNamedLikeTheStartUpDirectory_ListsTheFilesOwnFolder()
+    {
+        // The remembered start-up directory Photos is a prefix of Photos 2023's name, but does not hold the last file
+        Settings.StartUp.Behavior = StartUpBehavior.OpenLastFile;
+        Settings.Sorting.IncludeSubDirectories = true;
+        Settings.ImageScaling.ShowImageSideBySide = true;
+        _provider.GivesBars = true;
+        Directory.CreateDirectory(Path.Combine(_folder, "Photos"));
+        Directory.CreateDirectory(Path.Combine(_folder, "Photos 2023"));
+        WritePng(Path.Combine("Photos", "x.png"));
+        WritePng(Path.Combine("Photos", "y.png"));
+        var a = WritePng(Path.Combine("Photos 2023", "a.png"));
+        WritePng(Path.Combine("Photos 2023", "b.png"));
+        FileHistoryManager.Initialize(Path.Combine(_folder, "history.json"));
+        FileHistoryManager.LastFile = a;
+        FileHistoryManager.StartUpDirectory = Path.Combine(_folder, "Photos");
+        var app = CreateApp();
+
+        await app.StartAsync(settingsExists: true, []);
+        var window = app.MainWindows.Open[0];
+        await WaitUntilOpenedAsync(window);
+        var tab = ViewModelOf(window).WindowTabs.ActiveTab.Value;
+        await WaitUntilAsync(() => tab.ImageIterator is { Files.Count: > 0 });
+
+        Assert.Equal(Path.Combine(_folder, "Photos 2023"), tab.ListedDirectory.CurrentValue);
+        Assert.Equal(["a.png", "b.png"], tab.ImageIterator!.Files.Select(f => f.Name));
+        Assert.Equal(a, tab.Model.FileInfo?.FullName);
+    }
+
+    [AvaloniaFact]
     public async Task AppStart_OpenLastFile_HistoryOff_ShowsStartUpMenu()
     {
         Settings.StartUp.Behavior = StartUpBehavior.OpenLastFile;
