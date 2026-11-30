@@ -24,7 +24,7 @@ public class ImageIterator(SharedImageCache cache, Thumbnails thumbnails, TabVie
     private FileInfo[] _files = [];
 
     // Written under _filesLock together with _files, so the list and the ordering it is in never disagree
-    private FileOrdering _ordering = tab.CurrentOrdering();
+    private FileOrdering _ordering = tab.Order.Ordering;
 
     /// <inheritdoc />
     public IReadOnlyList<FileInfo> Files => Volatile.Read(ref _files);
@@ -49,7 +49,7 @@ public class ImageIterator(SharedImageCache cache, Thumbnails thumbnails, TabVie
     public void Initialize(IReadOnlyList<FileInfo> files, int initialIndex = 0, FileOrdering? ordering = null)
     {
         // Read before the lock, as the tab's ordering reads its window's settings
-        ordering ??= _tab.CurrentOrdering();
+        ordering ??= _tab.Order.Ordering;
         lock (_filesLock)
         {
             CurrentIndex = initialIndex;

@@ -455,7 +455,7 @@ public class AppLifecycleTests : IAsyncDisposable
         var vm = ViewModelOf(app.MainWindows.Open[0]);
         // A folder the tab lists, as after a Load there
         var folder = DirectoryOrders.KeyOf(Path.GetTempPath())!;
-        vm.WindowTabs.ActiveTab.Value.ListDirectory(folder);
+        vm.WindowTabs.ActiveTab.Value.Order.Record(folder);
         Assert.False(Settings.Sorting.FollowSystemSorting);
 
         await vm.ActionRunner!.Run(Actions.ToggleFollowSystemSorting);
@@ -488,7 +488,7 @@ public class AppLifecycleTests : IAsyncDisposable
         await app.StartAsync(settingsExists: true, []);
         await WaitUntilOpenedAsync(app.MainWindows.Open[0]);
         var vm = ViewModelOf(app.MainWindows.Open[0]);
-        vm.WindowTabs.ActiveTab.Value.ListDirectory(DirectoryOrders.KeyOf(Path.GetTempPath())!);
+        vm.WindowTabs.ActiveTab.Value.Order.Record(DirectoryOrders.KeyOf(Path.GetTempPath())!);
         _core.MainWindows.ActiveWindow.Value = vm;
         vm.ToolTip ??= new PicView.Core.ViewModels.ToolTipViewModel();
         // The window takes each message as it comes, so they are kept here
@@ -771,7 +771,7 @@ public class AppLifecycleTests : IAsyncDisposable
         var tab = ViewModelOf(window).WindowTabs.ActiveTab.Value;
         await WaitUntilAsync(() => tab.ImageIterator is { Files.Count: > 0 });
 
-        Assert.Equal(Path.Combine(_folder, "Photos 2023"), tab.ListedDirectory.CurrentValue);
+        Assert.Equal(Path.Combine(_folder, "Photos 2023"), tab.Order.ListedDirectory.CurrentValue);
         Assert.Equal(["a.png", "b.png"], tab.ImageIterator!.Files.Select(f => f.Name));
         Assert.Equal(a, tab.Model.FileInfo?.FullName);
     }

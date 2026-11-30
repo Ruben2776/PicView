@@ -550,16 +550,16 @@ public class TabOwnershipTests : IDisposable
         CreateFiles();
         var window = CreateWindow();
         var tab = window.WindowTabs.ActiveTab.Value;
-        Assert.Null(tab.ListedDirectory.CurrentValue);
+        Assert.Null(tab.Order.ListedDirectory.CurrentValue);
 
         await OpenAsync(tab, "a.jpg");
 
-        Assert.Equal(_folder, tab.ListedDirectory.CurrentValue);
+        Assert.Equal(_folder, tab.Order.ListedDirectory.CurrentValue);
         Assert.Equal([_folder], _core.Services!.Orders.Listed());
 
         tab.DisposeImageIterator();
 
-        Assert.Null(tab.ListedDirectory.CurrentValue);
+        Assert.Null(tab.Order.ListedDirectory.CurrentValue);
         Assert.Empty(_core.Services.Orders.Listed());
     }
 
@@ -761,7 +761,7 @@ public class TabOwnershipTests : IDisposable
         changes.Clear();
 
         source.WindowTabs.MoveTab(tab, target.WindowTabs);
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(ByName, NamesOf(tab));
         Assert.Empty(changes);
@@ -786,7 +786,7 @@ public class TabOwnershipTests : IDisposable
         changes.Clear();
 
         source.WindowTabs.MoveTab(tab, target.WindowTabs);
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Empty(changes);
         Assert.Same(listed, tab.ImageIterator.Files);
@@ -806,7 +806,7 @@ public class TabOwnershipTests : IDisposable
         source.WindowTabs.MoveOut(tab);
 
         var window = CreateWindow(firstTab: tab);
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(BySize, NamesOf(tab));
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
@@ -839,7 +839,7 @@ public class TabOwnershipTests : IDisposable
             await target.WindowTabs.SortAsync(SortFilesBy.FileSize);
             await OpenAsync(takenOut, "a.jpg");
             CreateWindow(firstTab: takenOut);
-            await takenOut.Resorting;
+            await takenOut.Order.Sorted;
         });
 
         Assert.Null(thrown);
@@ -1166,7 +1166,7 @@ public class TabOwnershipTests : IDisposable
         await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
         platform.Open();
         Assert.True((await opening).IsLoaded);
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(BySize, NamesOf(tab));
         Assert.Equal(new FileOrder(SortFilesBy.FileSize, true), tab.ImageIterator!.Ordering.Order);
@@ -1187,7 +1187,7 @@ public class TabOwnershipTests : IDisposable
         await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
         platform.Open();
         Assert.True((await opening).IsLoaded);
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(BySize, NamesOf(tab));
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
@@ -1213,7 +1213,7 @@ public class TabOwnershipTests : IDisposable
         platform.Open();
         Assert.True((await relisting).IsLoaded);
         await sorting;
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(BySize, NamesOf(tab));
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
@@ -1239,7 +1239,7 @@ public class TabOwnershipTests : IDisposable
         platform.Open();
         Assert.True((await opening).IsLoaded);
         await sorting;
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(BySize, NamesOf(tab));
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
@@ -1260,7 +1260,7 @@ public class TabOwnershipTests : IDisposable
 
         var result = await tab.Load.LoadAsync(PathOf("c.jpg"), new LoadOptions(Listing: new Listing(files, byName, null, false, null)));
         Assert.True(result.IsLoaded);
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(BySize, NamesOf(tab));
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
@@ -1283,7 +1283,7 @@ public class TabOwnershipTests : IDisposable
         await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
         partner.SetResult(new ImageModel { FileInfo = new FileInfo(PathOf("c.jpg")) });
         Assert.True((await opening).IsLoaded);
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(BySize, NamesOf(tab));
         foreach (var name in BySize)
@@ -1318,7 +1318,7 @@ public class TabOwnershipTests : IDisposable
         var step = iterator.NavigateAsync(NavigateTo.Next, SkipAmount.One, new CancellationTokenSource()).AsTask();
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
         await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
-        await tab.Resorting;
+        await tab.Order.Sorted;
         partner.SetResult(new ImageModel { FileInfo = new FileInfo(PathOf("d.jpg")) });
         await step.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
 
@@ -1443,7 +1443,7 @@ public class TabOwnershipTests : IDisposable
                 new FileDetailsSource(new FileInfo(renamed), false)),
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(renamed, tab.ListedDirectory.CurrentValue);
+        Assert.Equal(renamed, tab.Order.ListedDirectory.CurrentValue);
         Assert.Equal(bySize, orders.OrderOf(renamed));
         Assert.Equal([renamed], orders.Listed());
     }
@@ -1476,7 +1476,7 @@ public class TabOwnershipTests : IDisposable
         Assert.Equal(BySize, NamesOf(second));
         Assert.Equal(new FileOrder(SortFilesBy.FileSize, true), second.ImageIterator!.Ordering.Order);
         Assert.Equal("c.jpg", ListedAtShownIndex(second));
-        Assert.Equal(_folder, second.ListedDirectory.CurrentValue);
+        Assert.Equal(_folder, second.Order.ListedDirectory.CurrentValue);
         // Equal lists, not one list: each tab has its own
         Assert.NotSame(first.ImageIterator!.Files, second.ImageIterator.Files);
     }
@@ -1567,8 +1567,8 @@ public class TabOwnershipTests : IDisposable
 
         Assert.Equal(["a.jpg", "b.jpg", "c.jpg", "d.jpg", "z.jpg"], NamesOf(second));
         Assert.Equal(ByName, NamesOf(first));
-        Assert.True(second.IsListedWithSubdirectories);
-        Assert.False(first.IsListedWithSubdirectories);
+        Assert.True(second.Order.IsListedWithSubdirectories);
+        Assert.False(first.Order.IsListedWithSubdirectories);
     }
 
     [Fact]
@@ -1627,7 +1627,7 @@ public class TabOwnershipTests : IDisposable
         var tab = window.WindowTabs.ActiveTab.Value;
 
         await OpenAsync(tab, "c.jpg");
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(BySize, NamesOf(tab));
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
@@ -1648,7 +1648,7 @@ public class TabOwnershipTests : IDisposable
         var tab = CreateWindow().WindowTabs.ActiveTab.Value;
 
         Assert.True((await tab.Load.LoadAsync(_folder)).IsLoaded);
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(ByName.Reverse(), NamesOf(tab));
         Assert.Equal("d.jpg", tab.FileInfo.CurrentValue?.Name);
@@ -1742,8 +1742,8 @@ public class TabOwnershipTests : IDisposable
         var second = window.WindowTabs.CreateTab();
 
         await OpenAsync(second, "c.jpg");
-        await second.Resorting;
-        await first.Resorting;
+        await second.Order.Sorted;
+        await first.Order.Sorted;
 
         Assert.Equal(ByName.Reverse(), NamesOf(second));
         Assert.Equal(ByName.Reverse(), NamesOf(first));
@@ -1764,7 +1764,7 @@ public class TabOwnershipTests : IDisposable
         var window = CreateWindow();
         var tab = window.WindowTabs.ActiveTab.Value;
         await OpenAsync(tab, "c.jpg");
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         await window.WindowTabs.SortAsync(SortFilesBy.Name);
 
@@ -1783,7 +1783,7 @@ public class TabOwnershipTests : IDisposable
         var window = CreateWindow();
         var tab = window.WindowTabs.ActiveTab.Value;
         await OpenAsync(tab, "c.jpg");
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         await window.WindowTabs.SortAsync(ascending: false);
 
@@ -1803,9 +1803,9 @@ public class TabOwnershipTests : IDisposable
         window.WindowTabs.CloseTab(tab);
 
         // As a Load that passed its last check before the tab closed
-        tab.ListDirectory(_folder);
+        tab.Order.Record(_folder);
 
-        Assert.Null(tab.ListedDirectory.CurrentValue);
+        Assert.Null(tab.Order.ListedDirectory.CurrentValue);
         Assert.Empty(_core.Services!.Orders.Listed());
     }
 
@@ -1822,7 +1822,7 @@ public class TabOwnershipTests : IDisposable
         fileManager.Shown[_folder] = BySizeOrder;
 
         var relisted = await tab.Load.LoadAsync(PathOf("c.jpg"), new LoadOptions(Relist: true));
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.True(relisted.IsLoaded);
         Assert.Equal(BySize, NamesOf(tab));
@@ -1860,7 +1860,7 @@ public class TabOwnershipTests : IDisposable
         // Answered late, the first ask changes nothing; the next Load asks again
         await WaitUntilAsync(() => _core.Services!.Orders.IsAnswering);
         await OpenAsync(tab, "c.jpg");
-        await tab.Resorting;
+        await tab.Order.Sorted;
 
         Assert.Equal(BySize, NamesOf(tab));
     }
@@ -1896,8 +1896,8 @@ public class TabOwnershipTests : IDisposable
 
         // As turning the setting on does, which the write-through may not have stored yet
         await _core.Services!.Orders.FollowAllAsync(TestContext.Current.CancellationToken);
-        await first.Resorting;
-        await second.Resorting;
+        await first.Order.Sorted;
+        await second.Order.Sorted;
 
         Assert.Equal(BySize, NamesOf(first));
         Assert.Equal(ByName, NamesOf(second));
@@ -1957,8 +1957,8 @@ public class TabOwnershipTests : IDisposable
         tab.Initialize(changes.Enqueue);
 
         await OpenAsync(tab, "c.jpg");
-        await tab.ReadingDates;
-        await tab.Resorting;
+        await tab.Order.Settled;
+        await tab.Order.Sorted;
 
         Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
         Assert.Equal("c.jpg", tab.FileInfo.CurrentValue?.Name);
@@ -1980,16 +1980,16 @@ public class TabOwnershipTests : IDisposable
         var window = CreateWindow();
         var first = window.WindowTabs.ActiveTab.Value;
         await OpenAsync(first, "c.jpg");
-        await first.ReadingDates;
-        await first.Resorting;
+        await first.Order.Settled;
+        await first.Order.Sorted;
         var asked = fileDates.Asked.Count;
         var second = window.WindowTabs.CreateTab();
         var changes = new ConcurrentQueue<FileListChange>();
         second.Initialize(changes.Enqueue);
 
         await OpenAsync(second, "a.jpg");
-        await second.ReadingDates;
-        await second.Resorting;
+        await second.Order.Settled;
+        await second.Order.Sorted;
 
         Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(second));
         // Only d has a date to read; the others are asked for again and still have none, which sorts nothing
@@ -2010,8 +2010,8 @@ public class TabOwnershipTests : IDisposable
         Assert.Empty(fileDates.Asked);
 
         await window.WindowTabs.SortAsync(SortFilesBy.Date);
-        await tab.ReadingDates;
-        await tab.Resorting;
+        await tab.Order.Settled;
+        await tab.Order.Sorted;
 
         Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
@@ -2028,8 +2028,8 @@ public class TabOwnershipTests : IDisposable
         tab.Initialize(changes.Enqueue);
 
         await OpenAsync(tab, "c.jpg");
-        await tab.ReadingDates;
-        await tab.Resorting;
+        await tab.Order.Settled;
+        await tab.Order.Sorted;
 
         Assert.Equal(ByName.Reverse(), NamesOf(tab));
         Assert.Equal(FileListChangeKind.Listed, Assert.Single(changes).Kind);
@@ -2061,8 +2061,8 @@ public class TabOwnershipTests : IDisposable
         tab.Initialize(changes.Enqueue);
 
         await OpenAsync(tab, "c.jpg");
-        await tab.ReadingDates;
-        await tab.Resorting;
+        await tab.Order.Settled;
+        await tab.Order.Sorted;
 
         Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
         Assert.Equal("c.jpg", tab.FileInfo.CurrentValue?.Name);
@@ -2086,8 +2086,8 @@ public class TabOwnershipTests : IDisposable
         tab.Initialize(changes.Enqueue);
 
         await OpenAsync(tab, "c.jpg");
-        await tab.ReadingDates;
-        await tab.Resorting;
+        await tab.Order.Settled;
+        await tab.Order.Sorted;
 
         Assert.Equal(ByName, NamesOf(tab));
         Assert.Equal(FileListChangeKind.Listed, Assert.Single(changes).Kind);
@@ -2107,8 +2107,8 @@ public class TabOwnershipTests : IDisposable
         TestOrderings.SetDefault(SortFilesBy.Date);
         var tab = CreateWindow().WindowTabs.ActiveTab.Value;
         await OpenAsync(tab, "c.jpg");
-        await tab.ReadingDates;
-        await tab.Resorting;
+        await tab.Order.Settled;
+        await tab.Order.Sorted;
         Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
         Assert.Empty(fileDates.Asked);
         var following = _core.Services!.GlobalSettings.IsFollowingSystemSorting;
@@ -2127,8 +2127,8 @@ public class TabOwnershipTests : IDisposable
         // The dates taken were read before, so only the three without one are asked for again
         await WaitUntilAsync(() => NamesOf(tab) is ["d.jpg", "a.jpg", "b.jpg", "c.jpg"] &&
                                    takenDates.Asked.Count == taken + 3);
-        await tab.ReadingDates;
-        await tab.Resorting;
+        await tab.Order.Settled;
+        await tab.Order.Sorted;
         Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
         Assert.Equal(4, fileDates.Asked.Count);
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
@@ -2150,8 +2150,8 @@ public class TabOwnershipTests : IDisposable
 
         following.Value = true;
         following.Value = false;
-        await tab.ReadingDates;
-        await tab.Resorting;
+        await tab.Order.Settled;
+        await tab.Order.Sorted;
 
         Assert.Equal(ByName, NamesOf(tab));
         Assert.Equal(FileListChangeKind.Listed, Assert.Single(changes).Kind);

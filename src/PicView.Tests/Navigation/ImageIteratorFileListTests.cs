@@ -313,7 +313,7 @@ public class ImageIteratorFileListTests : IDisposable
             // Not the tab's own iterator, which is sorted again when its directory's order changes
             var iterator = new ImageIterator(_cache, TestTabServices.NoThumbnails(_cache), tab);
             // Listed in the order the tab has now, which the list keeps without being told it
-            iterator.Initialize(tab.CurrentOrdering().Sort(files.Take(3)), 0);
+            iterator.Initialize(tab.Order.Ordering.Sort(files.Take(3)), 0);
 
             TestOrderings.SetDefault(SortFilesBy.Name, false);
             var index = iterator.Insert(Named(files, "d.jpg"));

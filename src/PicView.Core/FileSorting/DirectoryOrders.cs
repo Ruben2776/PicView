@@ -174,7 +174,7 @@ public sealed class DirectoryOrders(IFolderOrderSource? fileManager = null, Time
         var sorting = new Task[tabs.Length];
         for (var i = 0; i < tabs.Length; i++)
         {
-            sorting[i] = tabs[i].ResortAsync(reshuffle);
+            sorting[i] = tabs[i].Order.ResortAsync(reshuffle);
         }
 
         await Task.WhenAll(sorting).ConfigureAwait(false);
@@ -302,7 +302,7 @@ public sealed class DirectoryOrders(IFolderOrderSource? fileManager = null, Time
             // Not waited for: the Load that asked lists in this order itself, and the others sort beside it
             foreach (var tab in tabs)
             {
-                _ = tab.ResortAsync();
+                _ = tab.Order.ResortAsync();
             }
         }
 

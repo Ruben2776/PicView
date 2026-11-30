@@ -28,7 +28,7 @@ public class NavigationService : INavigationService
         }
 
         _navigator ??= new FileAndDirectoryNavigator();
-        var ordering = tab.CurrentOrdering();
+        var ordering = tab.Order.Ordering;
         var nextDir = await Task.Run(() => _navigator.FindNextValidDirectory(currentDir, ordering), ct.Token).ConfigureAwait(false);
         if (nextDir != null)
         {
@@ -44,7 +44,7 @@ public class NavigationService : INavigationService
             return;
         }
         _navigator ??= new FileAndDirectoryNavigator();
-        var ordering = tab.CurrentOrdering();
+        var ordering = tab.Order.Ordering;
         var prevDir = await Task.Run(() => _navigator.FindPreviousValidDirectory(currentDir, ordering), ct.Token).ConfigureAwait(false);
         if (prevDir != null)
         {
@@ -75,7 +75,7 @@ public class NavigationService : INavigationService
             return;
         }
         _navigator ??= new FileAndDirectoryNavigator();
-        var ordering = tab.CurrentOrdering();
+        var ordering = tab.Order.Ordering;
         var nextArchive = await Task.Run(() =>
             _navigator.FindNextArchive(currentDir, next, currentFile!.FullName, ordering), ct.Token).ConfigureAwait(false);
         if (nextArchive != null)

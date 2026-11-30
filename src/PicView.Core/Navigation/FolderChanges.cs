@@ -58,7 +58,7 @@ internal sealed class FolderChanges(TabViewModel tab)
     // The Listed Directory under its new name keeps its File Order, which the first tab to follow takes there
     private void FollowListedDirectory(string oldFolder, string newFolder)
     {
-        if (tab.ListedDirectory.CurrentValue is not { } listed)
+        if (tab.Order.ListedDirectory.CurrentValue is not { } listed)
         {
             return;
         }
@@ -69,7 +69,7 @@ internal sealed class FolderChanges(TabViewModel tab)
             : FolderChange.PathInRenamedFolder(listed, oldFolder, newFolder);
         if (renamed is not null)
         {
-            tab.ListDirectory(renamed, tab.CurrentOrdering().Order);
+            tab.Order.Record(renamed, tab.Order.Ordering.Order);
         }
     }
 

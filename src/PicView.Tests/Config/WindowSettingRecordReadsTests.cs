@@ -193,7 +193,7 @@ public partial class WindowSettingRecordReadsTests
     [InlineData("if (Settings.Sorting.FollowSystemSorting)", false)]
     [InlineData("// Settings.Sorting.SortPreference", false)]
     [InlineData("/// Settings.Sorting.Ascending", false)]
-    [InlineData("var x = tab.CurrentOrdering();", false)]
+    [InlineData("var x = tab.Order.Ordering;", false)]
     public void OffendsSorting_Line_MatchesTheRule(string line, bool expected)
     {
         Assert.Equal(expected, OffendsSorting(line));

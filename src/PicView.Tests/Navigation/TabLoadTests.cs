@@ -616,9 +616,9 @@ public class TabLoadTests : IDisposable
 
             // A re-sort to the order the list is in does nothing, so the list is compared with a fresh sort of the disk,
             // and is sorted by name and back, which sorts it from the disk
-            Assert.Equal(listed, SortedFromDisk(tab, tab.CurrentOrdering()));
+            Assert.Equal(listed, SortedFromDisk(tab, tab.Order.Ordering));
             iterator.Resort(new FileOrdering(new FileOrder(SortFilesBy.Name, true), string.CompareOrdinal));
-            iterator.Resort(tab.CurrentOrdering());
+            iterator.Resort(tab.Order.Ordering);
 
             Assert.Equal(listed, iterator.Files.Select(f => f.Name));
         }
@@ -643,11 +643,11 @@ public class TabLoadTests : IDisposable
             Assert.Equal(FivePagesInOrder, writer.Written);
             Assert.Equal(writer.Written, listed);
 
-            Assert.Equal(listed, SortedFromDisk(tab, tab.CurrentOrdering()));
+            Assert.Equal(listed, SortedFromDisk(tab, tab.Order.Ordering));
             iterator.Resort(new FileOrdering(new FileOrder(SortFilesBy.CreationTime, true), string.CompareOrdinal));
             Assert.Equal(listed, iterator.Files.Select(f => f.Name));
             iterator.Resort(new FileOrdering(new FileOrder(SortFilesBy.Name, true), string.CompareOrdinal));
-            iterator.Resort(tab.CurrentOrdering());
+            iterator.Resort(tab.Order.Ordering);
             Assert.Equal(listed, iterator.Files.Select(f => f.Name));
         }
         finally
@@ -668,7 +668,7 @@ public class TabLoadTests : IDisposable
             Assert.True(result.IsLoaded);
             Assert.Equal("e.jpg", tab.Model.FileInfo!.Name);
             Assert.Equal(entryOrder, tab.ImageIterator!.Files.Select(f => f.Name));
-            Assert.Equal(entryOrder, SortedFromDisk(tab, tab.CurrentOrdering()));
+            Assert.Equal(entryOrder, SortedFromDisk(tab, tab.Order.Ordering));
         }
         finally
         {
@@ -688,7 +688,7 @@ public class TabLoadTests : IDisposable
             Assert.True(result.IsLoaded);
             Assert.Equal("c.jpg", tab.Model.FileInfo!.Name);
             Assert.Equal(entryOrder, tab.ImageIterator!.Files.Select(f => f.Name));
-            Assert.Equal(entryOrder, SortedFromDisk(tab, tab.CurrentOrdering()));
+            Assert.Equal(entryOrder, SortedFromDisk(tab, tab.Order.Ordering));
         }
         finally
         {
@@ -709,7 +709,7 @@ public class TabLoadTests : IDisposable
             Assert.Equal("a.jpg", tab.Model.FileInfo!.Name);
             Assert.Equal(entryOrder, tab.ImageIterator!.Files.Select(f => f.Name));
             Assert.Equal(0, tab.ImageIterator.CurrentIndex);
-            Assert.Equal(entryOrder, SortedFromDisk(tab, tab.CurrentOrdering()));
+            Assert.Equal(entryOrder, SortedFromDisk(tab, tab.Order.Ordering));
         }
         finally
         {
@@ -1031,7 +1031,7 @@ public class TabLoadTests : IDisposable
             var opened = iterator.Files.Select(f => f.FullName).ToArray();
 
             iterator.Resort(new FileOrdering(new FileOrder(SortFilesBy.Name, false), string.CompareOrdinal));
-            iterator.Resort(tab.CurrentOrdering());
+            iterator.Resort(tab.Order.Ordering);
 
             Assert.Equal(TwoVolumes, opened.Select(f => tab.Archives.EntryOf(f)!.Replace('\\', '/')));
             Assert.Equal(opened, iterator.Files.Select(f => f.FullName));
@@ -1072,7 +1072,7 @@ public class TabLoadTests : IDisposable
                                   && tab.ImageIterator!.Files.Count == TwoVolumes.Length,
                 () => string.Join(", ", tab.ImageIterator!.Files.Select(f => f.Name)));
             var listed = tab.ImageIterator!.Files.Select(f => f.FullName).ToArray();
-            var fromDisk = tab.CurrentOrdering().Sort(listed.Select(f => new FileInfo(f))).Select(f => f.FullName);
+            var fromDisk = tab.Order.Ordering.Sort(listed.Select(f => new FileInfo(f))).Select(f => f.FullName);
 
             Assert.Equal(startEntry ?? entryOrder[0], tab.Archives.EntryOf(tab.Model.FileInfo!.FullName));
             Assert.Equal(entryOrder, listed.Select(tab.Archives.EntryOf));
@@ -1905,7 +1905,7 @@ public class TabLoadTests : IDisposable
         // Not the folder's files, nor in its order
         List<FileInfo> given = [new(c), new(a)];
 
-        var result = await tab.Load.LoadAsync(a, new LoadOptions(Listing: new Listing(given, tab.CurrentOrdering(), null, false, null))).AsTask()
+        var result = await tab.Load.LoadAsync(a, new LoadOptions(Listing: new Listing(given, tab.Order.Ordering, null, false, null))).AsTask()
             .WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
         var listed = platform.Comparing.Task.IsCompleted;
         platform.CompareGate.Set();

@@ -113,7 +113,7 @@ public sealed class DirectoryListing(
         foreach (var other in orders.TabsListing(key))
         {
             if (ReferenceEquals(other, reuse.Asker) || other.IsDisposed ||
-                other.IsListedWithSubdirectories != withSubdirectories ||
+                other.Order.IsListedWithSubdirectories != withSubdirectories ||
                 !watcher.IsWatching(other, key) || other.ImageIterator is not { } iterator)
             {
                 continue;
@@ -122,7 +122,7 @@ public sealed class DirectoryListing(
             var (files, ordering) = iterator.Snapshot();
             // A tab that left the directory while its list was read has another directory's files
             if (files.Count is 0 ||
-                !string.Equals(other.ListedDirectory.CurrentValue, key, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(other.Order.ListedDirectory.CurrentValue, key, StringComparison.OrdinalIgnoreCase) ||
                 (file is not null && !Contains(files, file)))
             {
                 continue;

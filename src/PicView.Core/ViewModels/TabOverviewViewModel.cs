@@ -69,10 +69,10 @@ public class TabOverviewViewModel
         // The order of the directory the active tab lists, again when the tab, its directory or that directory's order
         // changes. A tab that lists nothing has the Default File Order
         _fileOrder = ActiveTab
-            .Select(static Observable<string?> (tab) => tab.ListedDirectory)
+            .Select(static Observable<string?> (tab) => tab.Order.ListedDirectory)
             .Switch()
             .CombineLatest(_orders.Changed.Prepend(Unit.Default), (directory, _) => _orders.OrderOf(directory))
-            .ToReadOnlyReactiveProperty(_orders.OrderOf(ActiveTab.Value.ListedDirectory.CurrentValue));
+            .ToReadOnlyReactiveProperty(_orders.OrderOf(ActiveTab.Value.Order.ListedDirectory.CurrentValue));
         IsSortedByName = IsSortedBy(SortFilesBy.Name);
         IsSortedByFileSize = IsSortedBy(SortFilesBy.FileSize);
         IsSortedByCreationTime = IsSortedBy(SortFilesBy.CreationTime);
@@ -554,11 +554,11 @@ public class TabOverviewViewModel
         }
 
         // Archives are not asked for, as when following is turned on
-        if (checksFileOrder && tab.ListedDirectory.CurrentValue is { } directory && Directory.Exists(directory) &&
+        if (checksFileOrder && tab.Order.ListedDirectory.CurrentValue is { } directory && Directory.Exists(directory) &&
             await _orders.FollowAsync(directory).ConfigureAwait(false) is not null)
         {
             // A changed order starts the re-sort without waiting for it; the reload shows the file where it now is
-            await tab.Resorting.ConfigureAwait(false);
+            await tab.Order.Sorted.ConfigureAwait(false);
         }
 
         await iterator.ReloadAsync().ConfigureAwait(false);
@@ -613,18 +613,18 @@ public class TabOverviewViewModel
             reshuffle: false);
 
     // Read from the directory, not the check marks, which follow it and may not have heard yet
-    private FileOrder CurrentOrder() => _orders.OrderOf(ActiveTab.Value.ListedDirectory.CurrentValue);
+    private FileOrder CurrentOrder() => _orders.OrderOf(ActiveTab.Value.Order.ListedDirectory.CurrentValue);
 
     // The default takes only what was chosen, the field or the direction: the other half of the directory's order can
     // be the file manager's, which never becomes the default (ADR-0050)
     private async ValueTask SortAsync(FileOrder order, FileOrder asDefault, bool reshuffle)
     {
         var tab = ActiveTab.Value;
-        await _orders.SortAsync(tab.ListedDirectory.CurrentValue, order, reshuffle, asDefault).ConfigureAwait(false);
+        await _orders.SortAsync(tab.Order.ListedDirectory.CurrentValue, order, reshuffle, asDefault).ConfigureAwait(false);
         if (tab.Services is null)
         {
             // A tab without services is listed nowhere and follows the Default File Order, which is set now
-            await tab.ResortAsync(reshuffle).ConfigureAwait(false);
+            await tab.Order.ResortAsync(reshuffle).ConfigureAwait(false);
         }
     }
 

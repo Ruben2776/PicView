@@ -213,7 +213,7 @@ public sealed class TabLoad
         // The pages are put in this order from the archive's entries, and the tab's list keeps it, so a change of the
         // archive's order meanwhile is seen and followed once the list is made. An archive is listed under its own
         // path, so the tabs that open it share its order
-        var ordering = _tab.OrderingFor(archive);
+        var ordering = _tab.Order.OrderingFor(archive);
         try
         {
             opening = await _tab.Archives.OpenAsync(archive, startEntry, _services.Platform.ExtractWithLocalSoftwareAsync,
@@ -397,7 +397,7 @@ public sealed class TabLoad
         iterator.Initialize(retrieved, primary, ordering);
         // With the list, so the tab's order is its directory's from here; a change of it meanwhile is followed below.
         // Files the caller listed are taken as listed with the setting as it is now
-        _tab.ListDirectory(listedDirectory ?? file.DirectoryName, followed, withSubdirectories);
+        _tab.Order.Record(listedDirectory ?? file.DirectoryName, followed, withSubdirectories);
         // Other files than the tab stepped through, so the way it travelled says nothing about these
         cache.ResetTravel(_tab.Id);
         try
@@ -471,7 +471,7 @@ public sealed class TabLoad
         finally
         {
             // Listed in the order the load began with, which the directory may have changed since
-            _tab.FollowListedOrder(showedPair: run.IsShown);
+            _tab.Order.Follow(showedPair: run.IsShown);
         }
     }
 
@@ -505,7 +505,7 @@ public sealed class TabLoad
         var iterator = EnsureIterator();
         watcher.Unwatch(_tab);
         iterator.Initialize(files, index, ordering);
-        _tab.ListDirectory(listedDirectory, followed, withSubdirectories);
+        _tab.Order.Record(listedDirectory, followed, withSubdirectories);
         watcher.Watch(_tab, shown.DirectoryName);
         cache.ReleaseImages(_tab.Id);
         PutShown(files, _tab.Model);
@@ -513,7 +513,7 @@ public sealed class TabLoad
         _tab.HoldShown();
         cache.Preload(_tab.Id, files[index], false, _tab.GetTabCancellation().Token);
         // Listed in the order the relist began with, which the directory may have changed since
-        _tab.FollowListedOrder();
+        _tab.Order.Follow();
         return LoadResult.Loaded;
     }
 
