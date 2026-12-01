@@ -18,7 +18,8 @@
         <MagickAvaloniaVersion>2.0.2</MagickAvaloniaVersion>
     </PropertyGroup>
     <PropertyGroup>
-        <MeziantouAnalyzerVersion>3.0.342</MeziantouAnalyzerVersion>
+        <MeziantouAnalyzerVersion>3.0.344</MeziantouAnalyzerVersion>
+        <AvaloniaVersion>12.2.1</AvaloniaVersion>
     </PropertyGroup>
 
     <PropertyGroup>

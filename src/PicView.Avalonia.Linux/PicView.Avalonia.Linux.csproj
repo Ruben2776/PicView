@@ -71,7 +71,7 @@
   </ItemGroup>
     
   <ItemGroup>
-      <PackageReference Include="Avalonia.Wayland" Version="12.2.0" />
+      <PackageReference Include="Avalonia.Wayland" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
   <ItemGroup>
