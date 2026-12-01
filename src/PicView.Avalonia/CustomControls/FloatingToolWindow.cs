@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.VisualTree;
 using PicView.Avalonia.Interfaces;
+using PicView.Core.ToolWindows;
 
 namespace PicView.Avalonia.CustomControls;
 
@@ -16,7 +18,7 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
     private const double ResizeBorder = 6;
 
     // Wayland does not let a client place its window, so the drag is left to the system there
-    private static readonly bool PlacesItself =
+    internal static readonly bool PlacesItself =
         !(OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is not null);
 
     private readonly Border _frame;
@@ -132,8 +134,24 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
         DragEnded?.Invoke(this, new FloatingDragEventArgs(_frame.PointToScreen(e.GetPosition(_frame)), SuppressesDock(e.KeyModifiers)));
     }
 
+    /// <summary>
+    /// Keeps the point at the given proportion of the window under the pointer while a torn off tool is dragged.
+    /// </summary>
+    public void GrabAt(double fractionX, double fractionY)
+    {
+        var scaling = RenderScaling;
+        _grabOffset = new PixelVector(
+            (int)(ToolWindowDocking.GrabOffset(fractionX, Bounds.Width) * scaling),
+            (int)(ToolWindowDocking.GrabOffset(fractionY, Bounds.Height) * scaling));
+    }
+
+    /// <summary>
+    /// Moves the window so the point it was grabbed at is under the screen position <paramref name="pointer"/>.
+    /// </summary>
+    public void Follow(PixelPoint pointer) => Position = pointer - _grabOffset;
+
     // Holding Ctrl, or Cmd on macOS, keeps the window floating where it is dropped
-    private static bool SuppressesDock(KeyModifiers modifiers) =>
+    internal static bool SuppressesDock(KeyModifiers modifiers) =>
         modifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
 
     private void OnPressedAtBorder(object? sender, PointerPressedEventArgs e)
