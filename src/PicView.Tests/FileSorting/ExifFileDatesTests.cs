@@ -1,5 +1,6 @@
 using ImageMagick;
 using PicView.Core.FileSorting;
+using PicView.Tests.Metadata;
 
 namespace PicView.Tests.FileSorting;
 
@@ -75,6 +76,40 @@ public sealed class ExifFileDatesTests : IDisposable
     public void DateOf_Container_IsItsCreationTimeAsUtc_WithoutPinging()
     {
         var path = WriteFile("photo.b64", "aGVsbG8=");
+
+        Assert.Equal(Created, new ExifFileDates().DateOf(path));
+    }
+
+    [Fact]
+    public void DateOf_WebPWithExifChunkDate_IsThatDate()
+    {
+        var path = SdTestFiles.WriteWebPWithExif(profile =>
+            profile.SetValue(ExifTag.DateTimeOriginal, "2021:02:03 04:05:06"));
+        try
+        {
+            File.SetCreationTimeUtc(path, Created);
+
+            var date = new ExifFileDates().DateOf(path);
+
+            Assert.Equal(DateTime.SpecifyKind(new DateTime(2021, 2, 3, 4, 5, 6), DateTimeKind.Local).ToUniversalTime(),
+                date);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void DateOf_PngWithoutExif_IsItsCreationTime()
+    {
+        var path = Path.Combine(_folder, "plain.png");
+        using (var image = new MagickImage(MagickColors.CornflowerBlue, 8, 8) { Format = MagickFormat.Png })
+        {
+            image.Write(path);
+        }
+
+        File.SetCreationTimeUtc(path, Created);
 
         Assert.Equal(Created, new ExifFileDates().DateOf(path));
     }
