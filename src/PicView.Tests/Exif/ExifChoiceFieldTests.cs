@@ -291,9 +291,7 @@ public class ExifChoiceFieldTests : IDisposable
         }
 
         var viewModel = new ExifViewModel();
-        using var magick = new MagickImage(_path);
-        viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(_path), PixelWidth = 1, PixelHeight = 1 },
-            magick);
+        viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(_path), PixelWidth = 1, PixelHeight = 1 });
         return viewModel;
     }
 

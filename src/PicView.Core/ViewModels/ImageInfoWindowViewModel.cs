@@ -1,6 +1,5 @@
 ﻿using System.Globalization;
 using PicView.Core.Config;
-using PicView.Core.Exif;
 using PicView.Core.Models;
 using PicView.Core.Saving;
 using PicView.Core.Sizing;
@@ -98,8 +97,6 @@ public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
         {
             vm.Exif.UpdateExifValues(imageModel);
         }, cancellationToken).ConfigureAwait(false);
-
-        vm.Exif.IsExifAvailable.Value = vm.Exif.ImageFormat.CurrentValue.IsExifImage();
     }
 
     public async Task ResizeImageAsync(bool isWidth, string widthText, string heightText)

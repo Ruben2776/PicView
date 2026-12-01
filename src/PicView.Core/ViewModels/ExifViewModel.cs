@@ -385,11 +385,9 @@ public class ExifViewModel : IDisposable
         }
     }
 
-    public void UpdateExifValues(ImageModel model, MagickImage? magick = null)
+    public void UpdateExifValues(ImageModel model)
     {
         _model = model;
-        // Only the image this method pings is its own to dispose; the caller owns one it passes in
-        var shouldDispose = magick is null;
 
         var fileInfo = model.FileInfo;
 
@@ -398,50 +396,37 @@ public class ExifViewModel : IDisposable
         IsMotionPhoto.Value = model.MotionPhoto is not null;
         try
         {
-            // An image without a file, such as a clipboard or base64 image, has its pixel size and nothing else to
-            // read, so the values of the image shown before are cleared
-            if (magick is null && fileInfo is { Exists: true })
+            // An image without a file, such as a clipboard or base64 image, or a file that fails to read, has its
+            // pixel size and nothing else, so the values of the image shown before are cleared
+            var snapshot = MetadataReader.Read(fileInfo);
+            var profile = snapshot.Profile;
+
+            Comment.Value = snapshot.Comment ?? string.Empty;
+            IsExifAvailable.Value = snapshot.IsExifWritable;
+
+            CancelStealthScan();
+            if (snapshot.AiMetadata is { } aiMetadata)
             {
-                magick = new MagickImage();
-                magick.Ping(fileInfo);
-            }
-
-            var profile = magick?.GetExifProfile();
-
-            // Ping does not give a WebP's profile, which is read from its EXIF chunk instead of decoding the pixels
-            if (profile is null && magick?.Format is MagickFormat.WebP && fileInfo is { Exists: true })
-            {
-                profile = WebPExifReader.ReadProfile(fileInfo);
-            }
-
-            if (profile is null && magick is not null)
-            {
-                profile = MagickAttributeExifMapper.Map(magick);
-            }
-
-            // Read UserComment before any other EXIF tag. Magick.NET normalizes the
-            // profile byte order on first access, which legacy Unicode decoding needs.
-            Comment.Value = ExifReader.GetUserComment(profile);
-
-            if (fileInfo is { Exists: true })
-            {
-                UpdateSdMetadataValues(model, fileInfo, Comment.CurrentValue, magick?.GetAttribute("comment"));
+                ApplySdMetadata(aiMetadata, model);
             }
             else
             {
-                CancelStealthScan();
                 ClearSdMetadataValues();
+                if (snapshot.IsStealthCandidate && fileInfo is not null)
+                {
+                    StartStealthScan(model, fileInfo);
+                }
             }
 
-            if (magick is null)
+            if (!snapshot.HasFile)
             {
                 DpiY.Value = DpiX.Value = 0;
                 BitDepth.Value = string.Empty;
             }
             else if (profile != null)
             {
-                DpiY.Value = profile.GetValue(ExifTag.YResolution)?.Value.ToDouble() ?? magick.Density.X;
-                DpiX.Value = profile.GetValue(ExifTag.XResolution)?.Value.ToDouble() ?? magick.Density.Y;
+                DpiY.Value = profile.GetValue(ExifTag.YResolution)?.Value.ToDouble() ?? snapshot.DensityX;
+                DpiX.Value = profile.GetValue(ExifTag.XResolution)?.Value.ToDouble() ?? snapshot.DensityY;
                 var depth = profile.GetValue(ExifTag.BitsPerSample)?.Value;
                 if (depth is not null)
                 {
@@ -450,36 +435,29 @@ public class ExifViewModel : IDisposable
                 }
                 else
                 {
-                    BitDepth.Value = (magick.Depth * 3).ToString();
+                    BitDepth.Value = (snapshot.Depth * 3).ToString();
                 }
             }
             else
             {
-#if DEBUG
-                foreach (var artifactName in magick.ArtifactNames)
-                {
-                    DebugHelper.LogDebug(nameof(ExifViewModel), nameof(UpdateExifValues), artifactName);
-                }
-#endif
-                
-                DpiY.Value = magick.Density.X;
-                DpiX.Value = magick.Density.Y;
-                BitDepth.Value = (magick.Depth * 3).ToString();
+                DpiY.Value = snapshot.DensityX;
+                DpiX.Value = snapshot.DensityY;
+                BitDepth.Value = (snapshot.Depth * 3).ToString();
             }
 
             // The image's orientation, not the tag, since some formats keep it outside the Exif profile. The codes of
             // ExifOrientation are the Exif codes
-            var orientation = magick is null ? ExifOrientation.None : ExifOrientationHelper.GetImageOrientation(magick);
+            var orientation = snapshot.Orientation;
             Orientation.Read(orientation is ExifOrientation.None ? null : (ushort)orientation);
 
-            ImageFormat.Value = magick?.Format;
+            ImageFormat.Value = snapshot.Format;
             UpdateImageFormatDisplay();
 
             var meter = TranslationManager.Translation.Meter;
 
-            if (magick is not null && string.IsNullOrEmpty(BitDepth.CurrentValue))
+            if (snapshot.HasFile && string.IsNullOrEmpty(BitDepth.CurrentValue))
             {
-                BitDepth.Value = (magick.Depth * 3).ToString();
+                BitDepth.Value = (snapshot.Depth * 3).ToString();
             }
 
             if (DpiX.CurrentValue == 0 || DpiY.CurrentValue == 0) // Check for zero before division
@@ -582,13 +560,6 @@ public class ExifViewModel : IDisposable
             // The AI Metadata of the image shown before must not stay editable against this one's file
             CancelStealthScan();
             ClearSdMetadataValues();
-        }
-        finally
-        {
-            if (shouldDispose)
-            {
-                magick?.Dispose();
-            }
         }
     }
 
@@ -810,30 +781,6 @@ public class ExifViewModel : IDisposable
     };
 
     /// <summary>
-    /// Fills the AI Metadata fields from what the image carries, and clears
-    /// them when it has none.
-    /// <para>
-    /// When no parameters are stored in metadata, a scan for stealth pnginfo is started in the
-    /// background. That one decodes the pixels, so it must not hold up the rest of the window;
-    /// it is cancelled as soon as another image is shown.
-    /// </para>
-    /// </summary>
-    private void UpdateSdMetadataValues(ImageModel model, FileInfo fileInfo, string? userComment, string? imageComment)
-    {
-        CancelStealthScan();
-
-        var sdMetadata = SdMetadataReader.Read(fileInfo, userComment, imageComment);
-        if (sdMetadata is not null)
-        {
-            ApplySdMetadata(sdMetadata, model);
-            return;
-        }
-
-        ClearSdMetadataValues();
-        StartStealthScan(model, fileInfo);
-    }
-
-    /// <summary>
     /// Shows <paramref name="sdMetadata"/>, read from the file of <paramref name="model"/>. When the same image is read
     /// again, such as after PicView's own write, a box is set only when its field changed in the file, so text being
     /// typed in another box is kept.
@@ -908,17 +855,12 @@ public class ExifViewModel : IDisposable
     }
 
     /// <summary>
-    /// Scans the pixel data for hidden parameters, off the calling thread. Only images that
-    /// could plausibly carry them are scanned, and only while the info window is showing this
-    /// image -- <see cref="UpdateSdMetadataValues"/> is reached only from the info window.
+    /// Scans the pixel data for hidden parameters, off the calling thread, while the info window is showing this
+    /// image -- <see cref="UpdateExifValues"/> starts it for a file <see cref="MetadataSnapshot.IsStealthCandidate"/>
+    /// says is worth scanning.
     /// </summary>
     private void StartStealthScan(ImageModel model, FileInfo fileInfo)
     {
-        if (!IsStealthCandidate(fileInfo))
-        {
-            return;
-        }
-
         var cts = new CancellationTokenSource();
         _stealthCts = cts;
         var token = cts.Token;
@@ -976,14 +918,6 @@ public class ExifViewModel : IDisposable
             }
         }, token);
     }
-
-    /// <summary>
-    /// Stealth pnginfo only survives in lossless formats -- a JPEG re-encode destroys the low
-    /// bits it lives in -- so scanning anything else is wasted work.
-    /// </summary>
-    private static bool IsStealthCandidate(FileInfo fileInfo) =>
-        fileInfo.Extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
-        fileInfo.Extension.Equals(".webp", StringComparison.OrdinalIgnoreCase);
 
     private void CancelStealthScan()
     {

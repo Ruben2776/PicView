@@ -32,39 +32,10 @@ public class ExifViewModelTests
                 PixelHeight = 1
             };
             using var viewModel = new ExifViewModel();
-            var imageWithExif = new MagickImage(path);
 
-            viewModel.UpdateExifValues(model, imageWithExif);
+            viewModel.UpdateExifValues(model);
 
             Assert.Equal("中文", viewModel.Comment.Value);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
-    }
-
-    [Fact]
-    public void UpdateExifValues_WithTheCallersImage_LeavesItUndisposed()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"picview-exif-{Guid.NewGuid():N}.jpg");
-        try
-        {
-            TranslationManager.LoadLanguage("en");
-            using (var image = new MagickImage(MagickColors.White, 1, 1))
-            {
-                image.Format = MagickFormat.Jpeg;
-                image.Write(path);
-            }
-
-            var model = new ImageModel { FileInfo = new FileInfo(path), PixelWidth = 1, PixelHeight = 1 };
-            using var viewModel = new ExifViewModel();
-            using var callersImage = new MagickImage(path);
-
-            viewModel.UpdateExifValues(model, callersImage);
-
-            // The caller owns the image it passed in, so it can still use it
-            Assert.Equal(1u, callersImage.Width);
         }
         finally
         {
@@ -280,13 +251,96 @@ public class ExifViewModelTests
     }
 
     [Fact]
+    public void UpdateExifValues_Png_IsExifAvailable() => AssertExifAvailable(MagickFormat.Png, ".png");
+
+    [Fact]
+    public void UpdateExifValues_WebP_IsExifAvailable() => AssertExifAvailable(MagickFormat.WebP, ".webp");
+
+    private static void AssertExifAvailable(MagickFormat format, string extension)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview-exif-writable-{Guid.NewGuid():N}{extension}");
+        try
+        {
+            TranslationManager.LoadLanguage("en");
+            using (var image = new MagickImage(MagickColors.White, 4, 4))
+            {
+                image.Format = format;
+                image.Write(path);
+            }
+
+            // Only the view model's own read, as Image Information shows the file
+            using var viewModel = Show(path);
+
+            Assert.True(viewModel.IsExifAvailable.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void UpdateExifValues_JpegWithoutExif_DateTakenIsBlank()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview-exif-nodate-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            TranslationManager.LoadLanguage("en");
+            using (var image = new MagickImage(MagickColors.White, 4, 4))
+            {
+                image.Format = MagickFormat.Jpeg;
+                image.Write(path);
+            }
+
+            using var viewModel = Show(path);
+
+            Assert.Null(viewModel.DateTaken.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void UpdateExifValues_FailedReadAfterAFileWithExif_ClearsTheExifValues()
+    {
+        var photo = WriteJpeg(profile =>
+        {
+            profile.SetValue(ExifTag.Artist, "Ann");
+            profile.SetValue(ExifTag.Make, "TestMake");
+        });
+        var notAnImage = Path.Combine(Path.GetTempPath(), $"picview-exif-text-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            File.WriteAllText(notAnImage, "This is not an image");
+            using var viewModel = Show(photo);
+            Assert.Equal("Ann", viewModel.Authors.Value);
+            Assert.True(viewModel.IsExifAvailable.Value);
+
+            viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(notAnImage), PixelWidth = 8, PixelHeight = 6 });
+
+            Assert.Equal(string.Empty, viewModel.Authors.Value);
+            Assert.Equal(string.Empty, viewModel.CameraMaker.Value);
+            Assert.False(viewModel.IsExifAvailable.Value);
+            Assert.Equal((uint)8, viewModel.PixelWidth.Value);
+            Assert.Equal((uint)6, viewModel.PixelHeight.Value);
+        }
+        finally
+        {
+            File.Delete(photo);
+            File.Delete(notAnImage);
+        }
+    }
+
+    [Fact]
     public void UpdateExifValues_NullFileInfo_DoesNotThrow()
     {
         TranslationManager.LoadLanguage("en");
         using var viewModel = new ExifViewModel();
         var model = new ImageModel { FileInfo = null, PixelWidth = 800, PixelHeight = 600 };
         
-        viewModel.UpdateExifValues(model, null);
+        viewModel.UpdateExifValues(model);
         
         Assert.Equal((uint)800, viewModel.PixelWidth.Value);
         Assert.Equal((uint)600, viewModel.PixelHeight.Value);

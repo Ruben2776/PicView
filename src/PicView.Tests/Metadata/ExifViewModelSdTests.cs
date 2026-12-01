@@ -237,6 +237,33 @@ public class ExifViewModelSdTests
         }
     }
 
+    // A failed read cancels the scan of the image shown before, whose hidden AI Metadata must not land on the boxes
+    [Fact]
+    public void UpdateExifValues_FailedReadDuringAStealthScan_CancelsItAndClearsAiMetadata()
+    {
+        var png = SdTestFiles.WriteStealthPng("stealth_pnginfo", compressed: false, useAlpha: true);
+        var notAnImage = Path.Combine(Path.GetTempPath(), $"picview_sd_vm_text_{Guid.NewGuid():N}.jpg");
+        try
+        {
+            File.WriteAllText(notAnImage, "This is not an image");
+            using var viewModel = Show(png);
+            Assert.Equal(TranslationManager.Translation.ScanningHiddenMetadata, viewModel.SdStorage.Value);
+
+            viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(notAnImage), PixelWidth = 8, PixelHeight = 8 });
+            Thread.Sleep(500);
+
+            Assert.False(viewModel.IsSdMetadataAvailable.Value);
+            Assert.Equal(string.Empty, viewModel.SdPrompt.Value);
+            Assert.Equal(string.Empty, viewModel.SdRaw.Value);
+            Assert.Equal(string.Empty, viewModel.SdStorage.Value);
+        }
+        finally
+        {
+            File.Delete(png);
+            File.Delete(notAnImage);
+        }
+    }
+
     // GIMP, and many other editors, write a Comment chunk that is not AI Metadata
     [Fact]
     public void UpdateExifValues_OrdinaryPngComment_IsNotGenerationData()
