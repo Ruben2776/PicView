@@ -134,6 +134,7 @@ public class LanguageModel
     public string? DisableFadeInButtonsOnHover { get; set; }
     public string? DiskSize { get; set; }
     public string? DoubleClick { get; set; }
+    public string? Docked { get; set; }
     public string? DockedGalleryItemSize { get; set; }
     public string? DockedGalleryThumbnailStretch { get; set; }
     public string? Down { get; set; }
@@ -190,6 +191,7 @@ public class LanguageModel
     public string? FlashMode { get; set; }
     public string? Flip { get; set; }
     public string? Flipped { get; set; }
+    public string? Floating { get; set; }
     public string? Fluorescent { get; set; }
     public string? FNumber { get; set; }
     public string? FocalLength { get; set; }
@@ -563,4 +565,4 @@ public class LanguageModel
     public string? ZoomToFit { get; set; }
     
     #endregion
-}
+}

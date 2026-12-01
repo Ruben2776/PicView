@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.UI;
 using PicView.Core.ViewModels;
@@ -12,21 +13,45 @@ namespace PicView.Avalonia.Views.Main;
 public partial class SingleImageResizeView : UserControl
 {
     private DisposableBag _disposables;
+    private bool _isInitialized;
 
     public SingleImageResizeView()
     {
         InitializeComponent();
         Loaded += OnLoaded;
-        Unloaded += OnUnloaded;
     }
 
+    /// <summary>
+    /// Asks the tool to close, as Cancel and a finished save do. Set by the tool that shows the view.
+    /// </summary>
+    public Action? CloseRequested { get; set; }
+
+    /// <summary>
+    /// Releases what the view set up. Called once the tool has closed, not when the view only moves between states,
+    /// which loads it again.
+    /// </summary>
+    public void Teardown()
+    {
+        _disposables.Dispose();
+        if (DataContext is MainWindowViewModel mainVm)
+        {
+            mainVm.ResizeImageViewModel?.Dispose();
+            mainVm.ResizeImageViewModel = null;
+        }
+
+        PixelWidthTextBox.KeyDown -= TextBoxOnKeyDown;
+        PixelHeightTextBox.KeyDown -= TextBoxOnKeyDown;
+    }
+
+    // Loaded again each time the view moves to another state, so set up once
     private void OnLoaded(object? sender, EventArgs e)
     {
-        if (DataContext is not MainWindowViewModel mainVm)
+        if (_isInitialized || DataContext is not MainWindowViewModel mainVm)
         {
             return;
         }
 
+        _isInitialized = true;
         mainVm.ResizeImageViewModel.Initialize(mainVm);
         var vm = mainVm.ResizeImageViewModel;
 
@@ -41,33 +66,11 @@ public partial class SingleImageResizeView : UserControl
 
     private void SafeClose()
     {
-        Dispatcher.Invoke(() =>
-        {
-            if (TopLevel.GetTopLevel(this) is not Window window)
-            {
-                return;
-            }
-            window.Close();
-        });
+        Dispatcher.Invoke(() => CloseRequested?.Invoke());
     }
     
     private static async ValueTask<string?> SafePickAsync(string file, string extension) 
         => await FilePicker.PickFileForSavingAsync(file, extension).ConfigureAwait(false);
-
-    private void OnUnloaded(object? sender, EventArgs e)
-    {
-        _disposables.Dispose();
-        if (DataContext is not MainWindowViewModel mainVm)
-        {
-            return;
-        }
-
-        mainVm.ResizeImageViewModel?.Dispose();
-        mainVm.ResizeImageViewModel = null;
-        
-        PixelWidthTextBox.KeyDown -= TextBoxOnKeyDown;
-        PixelHeightTextBox.KeyDown -= TextBoxOnKeyDown;
-    }
 
     private void RegisterEventHandlers(MainWindowViewModel mainVm)
     {
@@ -117,9 +120,11 @@ public partial class SingleImageResizeView : UserControl
         }
     }
 
+    // Only a Windowed view moves its own window. Docked, the Main Window is its top level, and a Floating window moves
+    // itself when the press reaches it.
     private void MoveWindow(object? sender, PointerPressedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this) is Window window)
+        if (TopLevel.GetTopLevel(this) is Window window and not (MainWindow or FloatingToolWindow))
         {
             window.BeginMoveDrag(e);
         }

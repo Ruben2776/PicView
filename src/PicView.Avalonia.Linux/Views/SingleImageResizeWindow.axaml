@@ -85,7 +85,7 @@
                 Height="1"
                 x:Name="BorderRectangle" />
 
-            <main:SingleImageResizeView Background="{DynamicResource NoisyTexture}" x:Name="ResizeView" />
+            <Border Background="{DynamicResource NoisyTexture}" x:Name="ToolHost" />
         </StackPanel>
     </Border>
 </Window>

@@ -1,18 +1,26 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Interfaces;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Linux.Views;
 
-public partial class SingleImageResizeWindow : GenericWindow
+public partial class SingleImageResizeWindow : GenericWindow, IToolWindowShell
 {
     public SingleImageResizeWindow(MainWindowViewModel viewModel)
     {
         DataContext = viewModel;
         InitializeComponent();
         Loaded += OnLoaded;
+    }
+
+    public Control? ToolView
+    {
+        get => ToolHost.Child;
+        set => ToolHost.Child = value;
     }
 
     private void OnLoaded(object? sender, RoutedEventArgs e)

@@ -51,6 +51,11 @@ public abstract class MainWindow : Window, IMainWindow
     public BottomBar? SharedBottomBar { get; set; }
     public MainTitleBar? SharedTitleBar { get; set; }
     public MainView? SharedMainView { get; set; }
+
+    /// <summary>
+    /// Holds the main view and this window's Docked Tool Windows around it.
+    /// </summary>
+    public ToolWindowDock? SharedToolDock { get; set; }
     public AvaloniaRenderingFrameProvider FrameProvider { get; set; }
     public UIControlHelper UIHelper { get; }
     public ClipboardCopyService? ClipboardCopyService { get; private set; }
