@@ -203,6 +203,45 @@ public class ToolWindowsTests
     }
 
     [AvaloniaFact]
+    public async Task ChangeStateAsync_EachState_SetsOnlyItsPseudoClassOnTheView()
+    {
+        string[] all =
+        [
+            Presenter.WindowedPseudoClass, Presenter.FloatingPseudoClass, Presenter.DockedTopPseudoClass,
+            Presenter.DockedBottomPseudoClass, Presenter.DockedRightPseudoClass, Presenter.DockedLeftPseudoClass
+        ];
+        await _tools.OpenAsync(Spec(new Properties()));
+        var view = _tools.ViewOf(Tool)!;
+
+        void AssertOnly(string expected)
+        {
+            foreach (var pseudoClass in all)
+            {
+                Assert.Equal(pseudoClass == expected, view.Classes.Contains(pseudoClass));
+            }
+        }
+
+        AssertOnly(Presenter.WindowedPseudoClass);
+        await _tools.ChangeStateAsync(Tool, ToolWindowMode.Floating);
+        AssertOnly(Presenter.FloatingPseudoClass);
+        await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Top);
+        AssertOnly(Presenter.DockedTopPseudoClass);
+        await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Bottom);
+        AssertOnly(Presenter.DockedBottomPseudoClass);
+        await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Right);
+        AssertOnly(Presenter.DockedRightPseudoClass);
+        await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Left);
+        AssertOnly(Presenter.DockedLeftPseudoClass);
+        await _tools.ChangeStateAsync(Tool, ToolWindowMode.Windowed);
+        AssertOnly(Presenter.WindowedPseudoClass);
+
+        await _tools.CloseAsync(Tool);
+        Dispatcher.UIThread.RunJobs();
+        AssertOnly(string.Empty);
+        _mainWindow.Close();
+    }
+
+    [AvaloniaFact]
     public async Task ChangeStateAsync_FloatingToWindowed_OpensWhereTheFloatingWindowWas()
     {
         var properties = new Properties { State = ToolWindowMode.Floating };
