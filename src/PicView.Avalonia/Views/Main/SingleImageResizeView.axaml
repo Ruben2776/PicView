@@ -3,17 +3,80 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:main="clr-namespace:PicView.Avalonia.Views.Main"
     xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     x:DataType="viewModels:MainWindowViewModel">
+    <UserControl.Styles>
+        <!--  Windowed and Floating: the controls sit side by side  -->
+        <Style Selector="StackPanel.stackRow">
+            <Setter Property="Orientation" Value="Horizontal" />
+        </Style>
+        <Style Selector="StackPanel#SizeRow">
+            <Setter Property="Margin" Value="0,5,0,30" />
+        </Style>
+        <Style Selector="customControls|IconButton#LinkChainButton">
+            <Setter Property="Margin" Value="5,20,5,0" />
+        </Style>
+        <Style Selector="StackPanel#ConversionPanel">
+            <Setter Property="Margin" Value="48,0,0,0" />
+        </Style>
+        <Style Selector="StackPanel.infoRow">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Spacing" Value="10" />
+        </Style>
+        <Style Selector="DockPanel#ParentContainer">
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="StackPanel#BottomBorder">
+            <Setter Property="Height" Value="80" />
+            <Setter Property="Orientation" Value="Horizontal" />
+        </Style>
+        <Style Selector="StackPanel#BottomBorder &gt; Button">
+            <Setter Property="Margin" Value="30,0,60,0" />
+        </Style>
+
+        <!--  Docked at the left or right: the controls are stacked on top of each other  -->
+        <Style Selector="main|SingleImageResizeView:docked-left StackPanel.stackRow, main|SingleImageResizeView:docked-right StackPanel.stackRow">
+            <Setter Property="Orientation" Value="Vertical" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:docked-left StackPanel#SizeRow, main|SingleImageResizeView:docked-right StackPanel#SizeRow">
+            <Setter Property="Margin" Value="0,5,0,20" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:docked-left customControls|IconButton#LinkChainButton, main|SingleImageResizeView:docked-right customControls|IconButton#LinkChainButton">
+            <Setter Property="Margin" Value="0,5" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:docked-left StackPanel#ConversionPanel, main|SingleImageResizeView:docked-right StackPanel#ConversionPanel">
+            <Setter Property="Margin" Value="0,15,0,0" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:docked-left StackPanel.infoRow, main|SingleImageResizeView:docked-right StackPanel.infoRow">
+            <Setter Property="Orientation" Value="Vertical" />
+            <Setter Property="Spacing" Value="2" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:docked-left DockPanel#ParentContainer, main|SingleImageResizeView:docked-right DockPanel#ParentContainer">
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:docked-left StackPanel#BottomBorder, main|SingleImageResizeView:docked-right StackPanel#BottomBorder">
+            <Setter Property="Height" Value="NaN" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Orientation" Value="Vertical" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:docked-left StackPanel#BottomBorder &gt; Button, main|SingleImageResizeView:docked-right StackPanel#BottomBorder &gt; Button">
+            <Setter Property="Margin" Value="30,20,30,10" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:docked-left SplitButton#SaveButton, main|SingleImageResizeView:docked-right SplitButton#SaveButton">
+            <Setter Property="Margin" Value="30,0,30,20" />
+        </Style>
+    </UserControl.Styles>
     <Panel x:Name="BgPanel" Background="{DynamicResource WindowMainBackgroundColor}">
         <uc:SpinWaiter x:Name="SpinWaiter" IsVisible="False" />
 
-        <StackPanel x:Name="ParentContainer">
-            <Border x:Name="MainBorder">
+        <DockPanel x:Name="ParentContainer">
+            <Border x:Name="MainBorder" DockPanel.Dock="Top">
                 <StackPanel Margin="30">
 
-                    <StackPanel Margin="0,5,0,30" Orientation="Horizontal">
+                    <StackPanel x:Name="SizeRow" Classes="stackRow">
                         <StackPanel>
                             <TextBlock
                                 Margin="4,0,0,5"
@@ -38,7 +101,6 @@
                             x:Name="LinkChainButton"
                             Width="38"
                             Height="35"
-                            Margin="5,20,5,0"
                             Background="Transparent"
                             Classes="MenuItemHover"
                             CornerRadius="6"
@@ -68,7 +130,7 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Classes="stackRow">
                         <StackPanel>
                             <TextBlock
                                 Margin="5,0,0,2"
@@ -91,7 +153,7 @@
                                 Foreground="{DynamicResource MainTextColor}"
                                 Text="{Binding Path=Value, ElementName=QualitySlider}" />
                         </StackPanel>
-                        <StackPanel Margin="48,0,0,0">
+                        <StackPanel x:Name="ConversionPanel">
                             <TextBlock
                                 Margin="5,0,0,5"
                                 Classes="txt"
@@ -123,7 +185,7 @@
                     </StackPanel>
 
                     <StackPanel Margin="5,10,0,0" Spacing="5">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
+                        <StackPanel Classes="infoRow">
                             <TextBlock Classes="txt" Text="{Binding Translation.OriginalSize.Value, Mode=OneWay}" />
                             <TextBlock x:Name="CurrentSizeTxt" Classes="txt">
                                 <Run Text="{Binding ResizeImageViewModel.OriginalPixelWidth.Value}" />
@@ -132,7 +194,7 @@
                             </TextBlock>
                             <TextBlock Classes="txt" Text="{Binding ResizeImageViewModel.OriginalFileSize.Value}" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="10">
+                        <StackPanel Classes="infoRow">
                             <TextBlock Classes="txt" Text="{Binding Translation.OutputSize.Value, Mode=OneWay}" />
                             <TextBlock x:Name="DesiredSizeTxt" Classes="txt">
                                 <Run Text="{Binding ResizeImageViewModel.DesiredPixelWidth.Value}" />
@@ -148,16 +210,13 @@
 
             <StackPanel
                 x:Name="BottomBorder"
-                Height="80"
-                VerticalAlignment="Center"
+                DockPanel.Dock="Bottom"
                 Background="{DynamicResource ToolWindowFooterBackground}"
-                Orientation="Horizontal"
                 PointerPressed="MoveWindow">
                 <Button
                     x:Name="ResetButton"
                     Width="195"
                     Height="35"
-                    Margin="30,0,60,0"
                     Padding="8"
                     Background="{DynamicResource ToolWindowButtonBackground}"
                     BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
@@ -175,7 +234,6 @@
                     x:Name="CancelButton"
                     Width="195"
                     Height="35"
-                    Margin="30,0,60,0"
                     Padding="8"
                     VerticalAlignment="Center"
                     Background="{DynamicResource ToolWindowButtonBackground}"
@@ -218,6 +276,6 @@
                 </SplitButton>
 
             </StackPanel>
-        </StackPanel>
+        </DockPanel>
     </Panel>
 </UserControl>
