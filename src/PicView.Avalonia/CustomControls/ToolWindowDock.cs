@@ -175,8 +175,9 @@ public sealed class ToolWindowDock : Panel
         // After the content, so a tool is drawn over anything the content lets out of its bounds
         Children.Add(slot);
 
-        // Its size is known before the next layout, so the window is fitted once
-        slot.Measure(Size.Infinity);
+        // Its size is known before the next layout, so the window is fitted once. Before the dock's first layout
+        // its room is not known, and the tool is measured free
+        slot.Measure(Bounds.Width > 0 && Bounds.Height > 0 ? ContentSizedAvailable(slot.IsAtSide, Bounds.Size) : Size.Infinity);
         var asked = slot.DesiredAlongAxis;
         slot.Extent = canResize
             ? ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value + slot.HandleExtent : asked, MinimumDockedSize,
@@ -211,8 +212,9 @@ public sealed class ToolWindowDock : Panel
     /// </summary>
     public double DockedExtentFor(Control view, ToolWindowEdge edge, double? size, bool canResize)
     {
-        view.Measure(Size.Infinity);
-        var along = edge is ToolWindowEdge.Left or ToolWindowEdge.Right ? view.DesiredSize.Width : view.DesiredSize.Height;
+        var atSide = edge is ToolWindowEdge.Left or ToolWindowEdge.Right;
+        view.Measure(Bounds.Width > 0 && Bounds.Height > 0 ? ContentSizedAvailable(atSide, Bounds.Size) : Size.Infinity);
+        var along = atSide ? view.DesiredSize.Width : view.DesiredSize.Height;
         var handle = HandleExtentAt(edge);
         if (!canResize)
         {
@@ -405,23 +407,27 @@ public sealed class ToolWindowDock : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        // A tool that cannot resize takes what its content asks for, which may change as it is used
+        // A tool that cannot resize takes what its content asks for, which may change as it is used. The top and
+        // bottom go first, since the sides take the height they leave
         var contentSized = false;
-        foreach (var slot in _slots.Values)
+        foreach (var atSide in (ReadOnlySpan<bool>)[false, true])
         {
-            if (slot.CanResize)
+            foreach (var slot in _slots.Values)
             {
-                continue;
-            }
+                if (slot.CanResize || slot.IsAtSide != atSide)
+                {
+                    continue;
+                }
 
-            slot.Measure(Size.Infinity);
-            if (slot.DesiredAlongAxis.Equals(slot.Extent))
-            {
-                continue;
-            }
+                slot.Measure(ContentSizedAvailable(slot.IsAtSide, availableSize));
+                if (slot.DesiredAlongAxis.Equals(slot.Extent))
+                {
+                    continue;
+                }
 
-            slot.Extent = slot.DesiredAlongAxis;
-            contentSized = true;
+                slot.Extent = slot.DesiredAlongAxis;
+                contentSized = true;
+            }
         }
 
         if (contentSized)
@@ -469,6 +475,21 @@ public sealed class ToolWindowDock : Panel
         }
 
         return new Size(content.Width + left + right, content.Height + top + bottom);
+    }
+
+    // A tool that cannot resize is free along its axis, and has the room across its edge the dock has: the whole
+    // width at the top and bottom, and the height those leave at the sides. Free as well when the dock is free
+    private Size ContentSizedAvailable(bool atSide, Size available)
+    {
+        if (!atSide)
+        {
+            return new Size(available.Width, double.PositiveInfinity);
+        }
+
+        var height = double.IsFinite(available.Height)
+            ? Math.Max(0, available.Height - ExtentAt(ToolWindowEdge.Top) - ExtentAt(ToolWindowEdge.Bottom))
+            : double.PositiveInfinity;
+        return new Size(double.PositiveInfinity, height);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
