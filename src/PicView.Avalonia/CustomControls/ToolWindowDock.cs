@@ -50,14 +50,15 @@ public sealed class ToolWindowDock : Panel
         var fill = new Border
         {
             Opacity = 0.3,
-            [!Border.BackgroundProperty] = new DynamicResourceExtension("AccentColor")
+            [!Border.BackgroundProperty] = new DynamicResourceExtension("SecondaryAccentColor")
         };
         _preview = new Border
         {
             Child = fill,
-            BorderThickness = new Thickness(2),
+            BorderThickness = new Thickness(1),
             IsHitTestVisible = false,
             IsVisible = false,
+            Opacity = 0.7,
             [!Border.BorderBrushProperty] = new DynamicResourceExtension("AccentColor")
         };
         // Not content: it is arranged over the room a tool would take, and drawn above the tools
@@ -593,7 +594,7 @@ public sealed class ToolWindowDock : Panel
         public void Release() => Children.Remove(View);
 
         // The side that faces the content
-        private static global::Avalonia.Controls.Dock InnerSide(ToolWindowEdge edge) => edge switch
+        private static Dock InnerSide(ToolWindowEdge edge) => edge switch
         {
             ToolWindowEdge.Left => global::Avalonia.Controls.Dock.Right,
             ToolWindowEdge.Right => global::Avalonia.Controls.Dock.Left,
@@ -612,8 +613,11 @@ public sealed class ToolWindowDock : Panel
             };
             for (var i = 0; i < GripDots; i++)
             {
-                var dot = new Ellipse { Width = 3, Height = 3 };
-                dot[!Shape.FillProperty] = new DynamicResourceExtension("WindowBorderColor");
+                var dot = new Ellipse
+                {
+                    Width = 3, Height = 3,
+                    [!Shape.FillProperty] = new DynamicResourceExtension("WindowBorderColor")
+                };
                 grip.Children.Add(dot);
             }
 
