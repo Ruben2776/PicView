@@ -15,9 +15,6 @@
         <Style Selector="StackPanel#SizeRow">
             <Setter Property="Margin" Value="0,5,0,30" />
         </Style>
-        <Style Selector="customControls|IconButton#LinkChainButton">
-            <Setter Property="Margin" Value="5,20,5,0" />
-        </Style>
         <Style Selector="StackPanel#ConversionPanel">
             <Setter Property="Margin" Value="48,0,0,0" />
         </Style>
@@ -42,10 +39,6 @@
         </Style>
         <Style Selector="main|SingleImageResizeView:docked-left StackPanel#SizeRow, main|SingleImageResizeView:docked-right StackPanel#SizeRow">
             <Setter Property="Margin" Value="0,5,0,20" />
-        </Style>
-        <Style Selector="main|SingleImageResizeView:docked-left customControls|IconButton#LinkChainButton, main|SingleImageResizeView:docked-right customControls|IconButton#LinkChainButton">
-            <Setter Property="Margin" Value="0,5" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
         <Style Selector="main|SingleImageResizeView:docked-left StackPanel#ConversionPanel, main|SingleImageResizeView:docked-right StackPanel#ConversionPanel">
             <Setter Property="Margin" Value="0,15,0,0" />
@@ -77,7 +70,7 @@
                 BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
                 DockPanel.Dock="Top"
                 x:Name="MainBorder">
-                <StackPanel Margin="30">
+                <StackPanel HorizontalAlignment="Center" Margin="10">
 
                     <StackPanel Classes="stackRow" x:Name="SizeRow">
                         <StackPanel>
@@ -109,6 +102,7 @@
                             Icon="{StaticResource LinkChainImage}"
                             IconHeight="21"
                             IconWidth="21"
+                            VerticalAlignment="Bottom"
                             Width="38"
                             x:Name="LinkChainButton" />
 
@@ -211,74 +205,78 @@
                 </StackPanel>
             </Border>
 
-            <StackPanel
+            <Panel
                 Background="{DynamicResource ToolWindowFooterBackground}"
                 DockPanel.Dock="Bottom"
                 PointerPressed="MoveWindow"
                 x:Name="BottomBorder">
-                <Button
-                    Background="{DynamicResource ToolWindowButtonBackground}"
-                    BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
-                    BorderThickness="1"
-                    Classes="AltHover"
-                    CornerRadius="4"
-                    Height="35"
-                    IsVisible="{Binding ResizeImageViewModel.ShowReset.Value}"
-                    Padding="8"
-                    Width="195"
-                    x:Name="ResetButton">
-                    <TextBlock
-                        Classes="txt"
-                        Text="{Binding Translation.Reset.Value, Mode=OneWay}"
-                        TextAlignment="Center" />
-                </Button>
+                <Border Padding="15">
+                    <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
+                        <Button
+                            Background="{DynamicResource ToolWindowButtonBackground}"
+                            BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
+                            BorderThickness="1"
+                            Classes="AltHover"
+                            CornerRadius="4"
+                            Height="35"
+                            IsVisible="{Binding ResizeImageViewModel.ShowReset.Value}"
+                            Padding="8"
+                            Width="195"
+                            x:Name="ResetButton">
+                            <TextBlock
+                                Classes="txt"
+                                Text="{Binding Translation.Reset.Value, Mode=OneWay}"
+                                TextAlignment="Center" />
+                        </Button>
 
-                <Button
-                    Background="{DynamicResource ToolWindowButtonBackground}"
-                    BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
-                    BorderThickness="1"
-                    Classes="MenuItemHover"
-                    CornerRadius="4"
-                    Height="35"
-                    IsVisible="{Binding !ResizeImageViewModel.ShowReset.Value}"
-                    Padding="8"
-                    VerticalAlignment="Center"
-                    Width="195"
-                    x:Name="CancelButton">
-                    <TextBlock
-                        Classes="txt"
-                        Text="{Binding Translation.Cancel.Value, Mode=OneWay}"
-                        TextAlignment="Center" />
-                </Button>
+                        <Button
+                            Background="{DynamicResource ToolWindowButtonBackground}"
+                            BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
+                            BorderThickness="1"
+                            Classes="MenuItemHover"
+                            CornerRadius="4"
+                            Height="35"
+                            IsVisible="{Binding !ResizeImageViewModel.ShowReset.Value}"
+                            Padding="8"
+                            VerticalAlignment="Center"
+                            Width="195"
+                            x:Name="CancelButton">
+                            <TextBlock
+                                Classes="txt"
+                                Text="{Binding Translation.Cancel.Value, Mode=OneWay}"
+                                TextAlignment="Center" />
+                        </Button>
 
-                <SplitButton
-                    Background="{DynamicResource AccentColor}"
-                    BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
-                    Classes="accentHover"
-                    CornerRadius="4"
-                    Padding="8"
-                    Width="195"
-                    x:Name="SaveButton">
-                    <TextBlock
-                        Classes="txt"
-                        Foreground="{StaticResource SecondaryTextColor}"
-                        Text="{Binding Translation.Save.Value, Mode=OneWay}"
-                        TextAlignment="Center" />
-                    <SplitButton.Flyout>
-                        <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
-                            <MenuItem
-                                Background="Transparent"
-                                Header="{CompiledBinding Translation.SaveAs.Value,
-                                                         Mode=OneWay}"
-                                HorizontalAlignment="Center"
-                                Padding="0,6,24,6"
-                                Width="195"
-                                x:Name="SaveAsButton" />
-                        </MenuFlyout>
-                    </SplitButton.Flyout>
-                </SplitButton>
+                        <SplitButton
+                            Background="{DynamicResource AccentColor}"
+                            BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
+                            Classes="accentHover"
+                            CornerRadius="4"
+                            Padding="8"
+                            Width="195"
+                            x:Name="SaveButton">
+                            <TextBlock
+                                Classes="txt"
+                                Foreground="{StaticResource SecondaryTextColor}"
+                                Text="{Binding Translation.Save.Value, Mode=OneWay}"
+                                TextAlignment="Center" />
+                            <SplitButton.Flyout>
+                                <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
+                                    <MenuItem
+                                        Background="Transparent"
+                                        Header="{CompiledBinding Translation.SaveAs.Value,
+                                                                 Mode=OneWay}"
+                                        HorizontalAlignment="Center"
+                                        Padding="0,6,24,6"
+                                        Width="195"
+                                        x:Name="SaveAsButton" />
+                                </MenuFlyout>
+                            </SplitButton.Flyout>
+                        </SplitButton>
 
-            </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Panel>
         </DockPanel>
     </Panel>
 </UserControl>
