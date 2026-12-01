@@ -115,5 +115,5 @@ internal static class SvgImageLoader
         ToSvgColor(Dispatcher.UIThread.Invoke(static () => UIHelper.GetColor(MainTextColorKey)));
 
     private static SvgColor ToSvgColor(Color color) =>
-        color.A == 0 ? SvgColor.Black : new SvgColor(color.A, color.R, color.G, color.B);
+        color.A is 0 ? SvgColor.Black : new SvgColor(color.A, color.R, color.G, color.B);
 }
