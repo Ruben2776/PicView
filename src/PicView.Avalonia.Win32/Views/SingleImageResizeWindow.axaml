@@ -7,7 +7,6 @@
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
-    xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
@@ -79,6 +78,6 @@
             Height="1"
             x:Name="BorderRectangle" />
 
-        <main:SingleImageResizeView Background="{DynamicResource WindowMainBackgroundColor}" x:Name="ResizeView" />
+        <Border Background="{DynamicResource WindowMainBackgroundColor}" x:Name="ToolHost" />
     </StackPanel>
 </Window>

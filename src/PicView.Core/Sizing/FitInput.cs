@@ -19,6 +19,17 @@ public enum FitMode
 [StructLayout(LayoutKind.Auto)]
 public readonly record struct ReservedSpace(double Top, double Bottom, double GalleryWidth, double GalleryHeight)
 {
+    /// <summary>
+    /// The width of the Tool Windows docked at the left and right edges, or 0. They sit outside the window's content,
+    /// beside the tabs, so a window that keeps its size has already given them their room.
+    /// </summary>
+    public double ToolWidth { get; init; }
+
+    /// <summary>
+    /// The height of the Tool Windows docked at the top and bottom edges, or 0.
+    /// </summary>
+    public double ToolHeight { get; init; }
+
     /// <param name="tabCount">With more than one tab, the tab strip is shown above the image with the titlebar.</param>
     /// <param name="visibility">Which bars the window shows, and the titlebar's height.</param>
     /// <param name="galleryWidth">The width of a gallery docked at the side, or 0.</param>

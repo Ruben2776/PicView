@@ -191,7 +191,8 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     /// another tab becomes active, the active tab is turned or flipped, the tab strip or a bar shows or hides, the
     /// Window Mode changes, zoom to fit, scrolling or side by side turns on or off, Zoom Resizes Window turns on or off
     /// or, with it on in an AutoFit window, the active tab's Zoom Factor changes, the active tab's gallery changes
-    /// its mode, dock, size or stretch, or whether its Expanded Gallery returns to docked, the active tab changes its
+    /// its mode, dock, size or stretch, or whether its Expanded Gallery returns to docked, a Tool Window docks,
+    /// leaves its edge or changes its docked size, the active tab changes its
     /// Tab View, as a crop opens or closes, or, in a Fixed Window, its content is laid out at another size, or the
     /// window's scaling or position puts it on another screen than the one it was last fitted against. A new image is
     /// fitted at the highest priority and published with the cause <see cref="FitCause.NewImage"/>; a tab that shows
@@ -273,6 +274,8 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             vm.WindowTabs.ActiveTab.Select(static tab => tab.ViewKind.AsObservable().Skip(1)).Switch()
                 .Subscribe(_ => FitSoon()),
             FollowContentBounds(vm),
+            // A Tool Window docks, leaves its edge or is resized by its splitter, which changes the Reserved Space
+            window.SharedToolDock?.Reserved.Skip(1).Subscribe(_ => FitSoon()) ?? Disposable.Empty,
             // Only this window's size, as it changes on the UI thread
             window.GetPropertyChangedObservable(Window.ClientSizeProperty).ToObservable()
                 .Subscribe(change =>
@@ -672,7 +675,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }
 
         var (width, height) = ImageFitter.WindowAvailableArea(windowSize.Width, windowSize.Height,
-            GetReservedSpace(vm));
+            GetReservedSpace(vm, DockedTools()));
         menu.Width = width;
         menu.Height = height;
     }
@@ -731,7 +734,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             ScreenMargin = vm.GlobalSettings.WindowMargin.CurrentValue,
             WindowContentWidth = contentSize.Width,
             WindowContentHeight = contentSize.Height,
-            ReservedSpace = GetReservedSpace(vm)
+            ReservedSpace = GetReservedSpace(vm, DockedTools())
         });
         if (fit.WindowWidth is 0 || fit.WindowHeight is 0)
         {
@@ -823,7 +826,11 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         };
     }
 
-    internal static ReservedSpace GetReservedSpace(MainWindowViewModel vm)
+    // The room this window's Docked Tool Windows take, which is none in a window without a dock
+    private Size DockedTools() => window.SharedToolDock?.Reserved.CurrentValue ?? default;
+
+    /// <param name="dockedTools">The width and height the window's Docked Tool Windows take.</param>
+    internal static ReservedSpace GetReservedSpace(MainWindowViewModel vm, Size dockedTools = default)
     {
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
         var gallery = tab.Gallery;
@@ -840,6 +847,6 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
 
         // What the window shows, not the settings: hiding the interface hides the bottom bar but keeps its setting
         return ReservedSpace.For(vm.WindowTabs.Tabs.CurrentValue.Count, vm.Interface.Value, galleryWidth,
-            galleryHeight);
+            galleryHeight) with { ToolWidth = dockedTools.Width, ToolHeight = dockedTools.Height };
     }
 }

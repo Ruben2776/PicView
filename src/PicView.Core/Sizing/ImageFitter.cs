@@ -68,8 +68,10 @@ public static class ImageFitter
             : (viewWidth, viewHeight);
 
         var reserved = input.ReservedSpace;
-        var windowWidth = Math.Max(viewportWidth + reserved.GalleryWidth, SizeDefaults.WindowMinSize);
-        var windowHeight = Math.Max(viewportHeight + reserved.Top + reserved.Bottom + reserved.GalleryHeight,
+        var windowWidth = Math.Max(viewportWidth + reserved.GalleryWidth + reserved.ToolWidth,
+            SizeDefaults.WindowMinSize);
+        var windowHeight = Math.Max(
+            viewportHeight + reserved.Top + reserved.Bottom + reserved.GalleryHeight + reserved.ToolHeight,
             SizeDefaults.WindowMinSize);
 
         var fit = new Fit(windowWidth, windowHeight, imageWidth * scale, imageHeight * scale,
@@ -114,8 +116,8 @@ public static class ImageFitter
     /// </summary>
     public static (double Width, double Height) WindowAvailableArea(double windowWidth, double windowHeight,
         ReservedSpace reserved) =>
-        (Math.Max(0, windowWidth - reserved.GalleryWidth),
-            Math.Max(0, windowHeight - reserved.Top - reserved.Bottom - reserved.GalleryHeight));
+        (Math.Max(0, windowWidth - reserved.GalleryWidth - reserved.ToolWidth),
+            Math.Max(0, windowHeight - reserved.Top - reserved.Bottom - reserved.GalleryHeight - reserved.ToolHeight));
 
     /// <summary>
     /// The size an AutoFit window opens at when it shows the start-up menu: 1000 by 470, scaled down to fit in 60% of
@@ -139,9 +141,10 @@ public static class ImageFitter
         switch (input.Mode)
         {
             case FitMode.Fullscreen:
-                return (Math.Max(0, input.Screen.Width - reserved.GalleryWidth),
-                    Math.Max(0, input.Screen.Height - reserved.GalleryHeight));
+                return (Math.Max(0, input.Screen.Width - reserved.GalleryWidth - reserved.ToolWidth),
+                    Math.Max(0, input.Screen.Height - reserved.GalleryHeight - reserved.ToolHeight));
             case FitMode.FixedWindow:
+                // The content is laid out inside the Docked Tool Windows, so its size is already without them
                 return (Math.Max(0, input.WindowContentWidth - reserved.GalleryWidth),
                     Math.Max(0, input.WindowContentHeight - reserved.GalleryHeight));
             default:
@@ -149,8 +152,9 @@ public static class ImageFitter
                 var maxWindowHeight = input.Screen.WorkingAreaHeight - input.ScreenMargin;
 
                 // Never negative, even if the reserved space is larger than the screen
-                return (Math.Max(0, maxWindowWidth - reserved.GalleryWidth),
-                    Math.Max(0, maxWindowHeight - (reserved.GalleryHeight + reserved.Bottom + reserved.Top)));
+                return (Math.Max(0, maxWindowWidth - reserved.GalleryWidth - reserved.ToolWidth),
+                    Math.Max(0, maxWindowHeight - (reserved.GalleryHeight + reserved.ToolHeight + reserved.Bottom +
+                                                   reserved.Top)));
         }
     }
 }

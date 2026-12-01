@@ -19,7 +19,9 @@
         <DockPanel LastChildFill="True">
             <menu:CustomTitleBar x:Name="Titlebar" DockPanel.Dock="Top" />
             <uc:BottomBar x:Name="BottomBar" DockPanel.Dock="Bottom" />
-            <main:MainView x:Name="MainView" />
+            <customControls:ToolWindowDock x:Name="ToolDock">
+                <main:MainView x:Name="MainView" />
+            </customControls:ToolWindowDock>
         </DockPanel>
     </Border>
 </customControls:MainWindow>

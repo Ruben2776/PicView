@@ -30,6 +30,7 @@ public partial class LinuxMainWindow : MainWindow
         SharedBottomBar = BottomBar;
         SharedTitleBar = Titlebar;
         SharedMainView = MainView;
+        SharedToolDock = ToolDock;
         UIHelper.Initialize(this);
     }
 
