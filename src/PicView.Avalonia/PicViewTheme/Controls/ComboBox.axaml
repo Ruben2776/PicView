@@ -59,7 +59,6 @@
                             Theme="{StaticResource NoneTemplate}">
                             <Panel>
                                 <ContentControl
-                                    Width="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
                                     Margin="{TemplateBinding Padding}"
                                     HorizontalAlignment="Left"
                                     Content="{TemplateBinding SelectionBoxItem}"
