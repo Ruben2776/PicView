@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -25,12 +27,21 @@ public sealed class ToolWindowDock : Panel
     private const double MinimumContentSize = 100;
     private const double SplitterThickness = 4;
 
+    // The strip across the top of a Docked Tool Window that a drag starts on, and the distance it moves to tear off
+    private const double HandleThickness = 12;
+    private const double TearOffDistance = 20;
+    private const int GripDots = 5;
+
     private readonly Dictionary<ToolWindowEdge, Slot> _slots = [];
     private readonly HashSet<ToolWindowEdge> _takenEdges = [];
     private readonly ReactiveProperty<Size> _reserved = new(default);
     private readonly Border _preview;
     private ToolWindowEdge? _previewEdge;
     private double _previewExtent;
+    private Slot? _tearing;
+    private bool _tornOff;
+    private PixelPoint _pressedAt;
+    private PixelPoint _pointer;
 
     public ToolWindowDock()
     {
@@ -49,7 +60,31 @@ public sealed class ToolWindowDock : Panel
         };
         // Not content: it is arranged over the room a tool would take, and drawn above the tools
         Children.Add(_preview);
+        PointerMoved += OnTearOffMoved;
+        PointerReleased += OnTearOffReleased;
+        PointerCaptureLost += OnTearOffCaptureLost;
     }
+
+    /// <summary>
+    /// Whether each Docked Tool Window has a Drag Handle, which tears it off its edge. Set before a tool is docked.
+    /// Off where the platform places a Floating window itself, which is not possible on Wayland.
+    /// </summary>
+    public bool ShowsHandles { get; set; } = FloatingToolWindow.PlacesItself;
+
+    /// <summary>
+    /// Raised when a drag on a Drag Handle moves far enough to tear its Docked Tool Window off its edge.
+    /// </summary>
+    public event EventHandler<TearOffEventArgs>? TearOffStarted;
+
+    /// <summary>
+    /// Raised while a torn off tool is dragged, with the pointer's screen position.
+    /// </summary>
+    public event EventHandler<FloatingDragEventArgs>? TearOffMoved;
+
+    /// <summary>
+    /// Raised when the drag of a torn off tool ends, with the pointer's screen position.
+    /// </summary>
+    public event EventHandler<FloatingDragEventArgs>? TearOffEnded;
 
     /// <summary>
     /// The room the Docked Tool Windows take from the content: the width of those at the left and right, and the
@@ -127,7 +162,7 @@ public sealed class ToolWindowDock : Panel
             }
 
             // It keeps the size it has
-            size = canResize && _slots[current].CanResize ? _slots[current].Extent : size;
+            size = canResize && _slots[current].CanResize ? _slots[current].Extent - _slots[current].HandleExtent : size;
             Remove(current);
         }
 
@@ -141,7 +176,8 @@ public sealed class ToolWindowDock : Panel
         slot.Measure(Size.Infinity);
         var asked = slot.DesiredAlongAxis;
         slot.Extent = canResize
-            ? ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value : asked, MinimumDockedSize, MaximumExtent(edge))
+            ? ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value + slot.HandleExtent : asked, MinimumDockedSize,
+                MaximumExtent(edge))
             : asked;
         InvalidateMeasure();
         PublishReserved();
@@ -163,7 +199,7 @@ public sealed class ToolWindowDock : Panel
         Remove(edge);
         InvalidateMeasure();
         PublishReserved();
-        return slot.CanResize ? slot.Extent : null;
+        return slot.CanResize ? slot.Extent - slot.HandleExtent : null;
     }
 
     /// <summary>
@@ -174,13 +210,15 @@ public sealed class ToolWindowDock : Panel
     {
         view.Measure(Size.Infinity);
         var along = edge is ToolWindowEdge.Left or ToolWindowEdge.Right ? view.DesiredSize.Width : view.DesiredSize.Height;
+        var handle = HandleExtentAt(edge);
         if (!canResize)
         {
-            return along;
+            return along + handle;
         }
 
-        var asked = along + SplitterThickness;
-        return ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value : asked, MinimumDockedSize, MaximumExtent(edge));
+        var asked = along + SplitterThickness + handle;
+        return ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value + handle : asked, MinimumDockedSize,
+            MaximumExtent(edge));
     }
 
     /// <summary>
@@ -221,6 +259,90 @@ public sealed class ToolWindowDock : Panel
     /// Where the Dock Preview is drawn, once laid out.
     /// </summary>
     public Rect PreviewBounds => _previewEdge is null ? default : _preview.Bounds;
+
+    // The room a Drag Handle adds along the axis away from its edge: the handle is a strip across the top, which is the
+    // height of a tool at the top and bottom only
+    private double HandleExtentAt(ToolWindowEdge edge) =>
+        ShowsHandles && edge is (ToolWindowEdge.Top or ToolWindowEdge.Bottom) ? HandleThickness : 0;
+
+    // A press on a Drag Handle starts a drag, which tears the tool off once it has moved far enough
+    private void BeginTearOff(Slot slot, PointerPressedEventArgs e)
+    {
+        _tearing = slot;
+        _tornOff = false;
+        _pressedAt = this.PointToScreen(e.GetPosition(this));
+        _pointer = _pressedAt;
+    }
+
+    private void OnTearOffMoved(object? sender, PointerEventArgs e)
+    {
+        if (_tearing is not { } slot)
+        {
+            return;
+        }
+
+        _pointer = this.PointToScreen(e.GetPosition(this));
+        if (_tornOff)
+        {
+            TearOffMoved?.Invoke(this, new FloatingDragEventArgs(_pointer, FloatingToolWindow.SuppressesDock(e.KeyModifiers)));
+            return;
+        }
+
+        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var dx = (_pointer.X - _pressedAt.X) / scaling;
+        var dy = (_pointer.Y - _pressedAt.Y) / scaling;
+        if (!ToolWindowDocking.TearsOff(dx, dy, TearOffDistance))
+        {
+            return;
+        }
+
+        _tornOff = true;
+        // Taken over here, since the handle goes with its slot when the tool leaves the edge
+        e.Pointer.Capture(this);
+        var grabbed = e.GetPosition(slot);
+        var size = slot.Bounds.Size;
+        TearOffStarted?.Invoke(this, new TearOffEventArgs(slot.View, _pointer,
+            size.Width > 0 ? grabbed.X / size.Width : 0, size.Height > 0 ? grabbed.Y / size.Height : 0));
+    }
+
+    private void OnTearOffReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_tearing is null)
+        {
+            return;
+        }
+
+        var torn = _tornOff;
+        _pointer = this.PointToScreen(e.GetPosition(this));
+        e.Pointer.Capture(null);
+        EndTearOff();
+        if (torn)
+        {
+            TearOffEnded?.Invoke(this, new FloatingDragEventArgs(_pointer, FloatingToolWindow.SuppressesDock(e.KeyModifiers)));
+        }
+    }
+
+    // The capture moves from the handle to the dock once torn off, so only losing it from the dock ends that drag
+    private void OnTearOffCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_tearing is null || _tornOff && e.Source is not ToolWindowDock)
+        {
+            return;
+        }
+
+        var torn = _tornOff;
+        EndTearOff();
+        if (torn)
+        {
+            TearOffEnded?.Invoke(this, new FloatingDragEventArgs(_pointer, false));
+        }
+    }
+
+    private void EndTearOff()
+    {
+        _tearing = null;
+        _tornOff = false;
+    }
 
     private void Remove(ToolWindowEdge edge)
     {
@@ -379,6 +501,7 @@ public sealed class ToolWindowDock : Panel
     private sealed class Slot : DockPanel
     {
         private readonly ToolWindowDock _dock;
+        private readonly Border? _handle;
         private readonly Border? _splitter;
         private PixelPoint _dragStart;
         private double _extentAtDragStart;
@@ -392,6 +515,21 @@ public sealed class ToolWindowDock : Panel
             CanResize = canResize;
             ClipToBounds = true;
             this[!BackgroundProperty] = new DynamicResourceExtension("WindowMainBackgroundColor");
+            HandleExtent = dock.HandleExtentAt(edge);
+
+            if (dock.ShowsHandles)
+            {
+                _handle = new Border
+                {
+                    Height = HandleThickness,
+                    Background = Brushes.Transparent,
+                    Cursor = new Cursor(StandardCursorType.SizeAll),
+                    Child = CreateGrip()
+                };
+                SetDock(_handle, global::Avalonia.Controls.Dock.Top);
+                _handle.PointerPressed += OnHandlePressed;
+                Children.Add(_handle);
+            }
 
             if (canResize)
             {
@@ -436,12 +574,46 @@ public sealed class ToolWindowDock : Panel
         /// The room the slot takes along the axis away from its edge, splitter included
         public double Extent { get; set; }
 
+        /// The part of the extent the Drag Handle takes, which is not part of the room a tool remembers
+        public double HandleExtent { get; }
+
         public bool IsAtSide => Edge is ToolWindowEdge.Left or ToolWindowEdge.Right;
 
         public double DesiredAlongAxis => IsAtSide ? DesiredSize.Width : DesiredSize.Height;
 
         /// Lets go of the view, so it can be shown elsewhere
         public void Release() => Children.Remove(View);
+
+        private static Control CreateGrip()
+        {
+            var grip = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 3,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            for (var i = 0; i < GripDots; i++)
+            {
+                var dot = new Ellipse { Width = 3, Height = 3 };
+                dot[!Shape.FillProperty] = new DynamicResourceExtension("WindowBorderColor");
+                grip.Children.Add(dot);
+            }
+
+            return grip;
+        }
+
+        private void OnHandlePressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+
+            _dock.BeginTearOff(this, e);
+            e.Pointer.Capture(_handle);
+            e.Handled = true;
+        }
 
         private void OnSplitterPressed(object? sender, PointerPressedEventArgs e)
         {

@@ -102,4 +102,23 @@ public static class ToolWindowDocking
     {
         return Math.Clamp(extent, minimum, Math.Max(minimum, maximum));
     }
+
+    /// <summary>
+    /// Whether a drag from its press has moved far enough, in pixels, to tear a Docked Tool Window off its edge.
+    /// A move of exactly <paramref name="threshold"/> counts.
+    /// </summary>
+    public static bool TearsOff(double dx, double dy, double threshold)
+    {
+        return Math.Sqrt(dx * dx + dy * dy) >= threshold;
+    }
+
+    /// <summary>
+    /// The offset along an axis of length <paramref name="length"/> at the proportion <paramref name="fraction"/>,
+    /// kept between the start and the end of that axis. Used to keep the grabbed point under the pointer when a window
+    /// of another size takes its place.
+    /// </summary>
+    public static double GrabOffset(double fraction, double length)
+    {
+        return Math.Clamp(fraction, 0, 1) * Math.Max(0, length);
+    }
 }

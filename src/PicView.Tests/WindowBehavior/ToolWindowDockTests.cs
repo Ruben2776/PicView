@@ -58,11 +58,12 @@ public class ToolWindowDockTests
         dock.Dock(new Border(), ToolWindowEdge.Bottom, 170, canResize: true);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(new Size(400, 300), dock.Reserved.CurrentValue);
-        Assert.Equal(new Rect(150, 130, 600, 500), content.Bounds);
+        // The top and bottom tools each take a 12 px Drag Handle on top of their remembered size
+        Assert.Equal(new Size(400, 324), dock.Reserved.CurrentValue);
+        Assert.Equal(new Rect(150, 142, 600, 476), content.Bounds);
         // The slot each view sits in: the top one spans the width, the left one starts below it
-        Assert.Equal(new Rect(0, 0, 1000, 130), ((Control)top.Parent!).Bounds);
-        Assert.Equal(new Rect(0, 130, 150, 500), ((Control)left.Parent!).Bounds);
+        Assert.Equal(new Rect(0, 0, 1000, 142), ((Control)top.Parent!).Bounds);
+        Assert.Equal(new Rect(0, 142, 150, 476), ((Control)left.Parent!).Bounds);
         window.Close();
     }
 
@@ -186,7 +187,7 @@ public class ToolWindowDockTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(ToolWindowEdge.Right, dock.PreviewEdge);
-        Assert.Equal(new Rect(550, 150, 250, 320), dock.PreviewBounds);
+        Assert.Equal(new Rect(550, 162, 250, 296), dock.PreviewBounds);
         window.Close();
     }
 

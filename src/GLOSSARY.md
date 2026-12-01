@@ -51,3 +51,11 @@ _Avoid_: Drop area, snap zone, hot edge
 **Dock Preview**:
 The translucent accent fill with a solid accent outline that shows the room a Tool Window would take while it is dragged over a free **Dock Zone**.
 _Avoid_: Drop highlight, ghost, snap preview
+
+**Drag Handle**:
+The 12 px strip across the top of a **Docked** Tool Window, with grip dots, that a drag starts on to tear the tool off. Shown where a **Floating** window is placed by PicView, and hidden on Wayland.
+_Avoid_: Grip, title bar, drag bar
+
+**Tear Off**:
+The move of a **Docked** Tool Window to **Floating** when its **Drag Handle** has been dragged 20 px, after which the same drag continues as a Floating drag.
+_Avoid_: Undock by drag, pull out, detach

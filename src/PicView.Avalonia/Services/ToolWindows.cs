@@ -64,6 +64,10 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     // The windows closing because their tool moves to another state, which must not close the tool
     private readonly HashSet<Window> _switchingAway = [];
 
+    // The dock whose tear off events are subscribed, and the tool a drag on its Drag Handle is tearing off
+    private ToolWindowDock? _subscribedDock;
+    private OpenTool? _tearingTool;
+
     private ToolWindowDock? Dock => mainWindow.SharedToolDock;
 
     /// <summary>
@@ -302,6 +306,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     // had. False when no window could be created
     private async Task<bool> PresentAsync(OpenTool tool, ToolWindowMode mode, ToolWindowEdge edge)
     {
+        SubscribeToDock();
         var spec = tool.Spec;
         if (mode is ToolWindowMode.Docked && Dock is { } dock &&
             dock.Dock(tool.View, edge, spec.Properties.DockedSize, spec.CanResize))
@@ -358,6 +363,72 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
             Configure = floating ? null : spec.ConfigureWindowed,
             OnClosing = window => OnHostClosingAsync(tool, window)
         };
+    }
+
+    // The dock's tear off events, subscribed once for the Main Window's dock
+    private void SubscribeToDock()
+    {
+        if (Dock is not { } dock || ReferenceEquals(dock, _subscribedDock))
+        {
+            return;
+        }
+
+        _subscribedDock = dock;
+        dock.TearOffStarted += (_, e) => OnTearOffStarted(e);
+        dock.TearOffMoved += (_, e) => OnTearOffMoved(e);
+        dock.TearOffEnded += (_, e) => OnTearOffEnded(e);
+    }
+
+    // A drag on a Drag Handle tears the tool off: it becomes Floating under the pointer, and the drag goes on as a
+    // floating drag
+    private void OnTearOffStarted(TearOffEventArgs e)
+    {
+        if (_open.Values.FirstOrDefault(tool => ReferenceEquals(tool.View, e.View)) is not { } tool)
+        {
+            return;
+        }
+
+        _tearingTool = tool;
+        // Once the tool has left its edge, since the change moves its view
+        Dispatcher.UIThread.Post(() => _ = FloatTornOffAsync(tool, e));
+    }
+
+    private async Task FloatTornOffAsync(OpenTool tool, TearOffEventArgs e)
+    {
+        if (!await ChangeStateAsync(tool.Spec.Kind, ToolWindowMode.Floating).ConfigureAwait(true) ||
+            tool.Window is not FloatingToolWindow floating)
+        {
+            return;
+        }
+
+        floating.GrabAt(e.FractionX, e.FractionY);
+        floating.Follow(e.Pointer);
+    }
+
+    private void OnTearOffMoved(FloatingDragEventArgs e)
+    {
+        if (_tearingTool is not { } tool)
+        {
+            return;
+        }
+
+        if (tool.Window is FloatingToolWindow floating)
+        {
+            floating.Follow(e.Pointer);
+        }
+
+        OnFloatingDragMoved(tool, e);
+    }
+
+    private void OnTearOffEnded(FloatingDragEventArgs e)
+    {
+        if (_tearingTool is not { } tool)
+        {
+            return;
+        }
+
+        _tearingTool = null;
+        OnFloatingDragEnded(tool, e);
     }
 
     // Shows where the tool would dock while its floating window is dragged over an edge of the Main Window
