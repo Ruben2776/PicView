@@ -28,6 +28,28 @@ public sealed class ToolWindowDock : Panel
     private readonly Dictionary<ToolWindowEdge, Slot> _slots = [];
     private readonly HashSet<ToolWindowEdge> _takenEdges = [];
     private readonly ReactiveProperty<Size> _reserved = new(default);
+    private readonly Border _preview;
+    private ToolWindowEdge? _previewEdge;
+    private double _previewExtent;
+
+    public ToolWindowDock()
+    {
+        var fill = new Border
+        {
+            Opacity = 0.3,
+            [!Border.BackgroundProperty] = new DynamicResourceExtension("AccentColor")
+        };
+        _preview = new Border
+        {
+            Child = fill,
+            BorderThickness = new Thickness(2),
+            IsHitTestVisible = false,
+            IsVisible = false,
+            [!Border.BorderBrushProperty] = new DynamicResourceExtension("AccentColor")
+        };
+        // Not content: it is arranged over the room a tool would take, and drawn above the tools
+        Children.Add(_preview);
+    }
 
     /// <summary>
     /// The room the Docked Tool Windows take from the content: the width of those at the left and right, and the
@@ -119,7 +141,7 @@ public sealed class ToolWindowDock : Panel
         slot.Measure(Size.Infinity);
         var asked = slot.DesiredAlongAxis;
         slot.Extent = canResize
-            ? ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value : asked, MinimumDockedSize, MaximumExtent(slot))
+            ? ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value : asked, MinimumDockedSize, MaximumExtent(edge))
             : asked;
         InvalidateMeasure();
         PublishReserved();
@@ -144,6 +166,62 @@ public sealed class ToolWindowDock : Panel
         return slot.CanResize ? slot.Extent : null;
     }
 
+    /// <summary>
+    /// The room <paramref name="view"/> would take docked at <paramref name="edge"/>, sized as <see cref="Dock"/> sizes it.
+    /// It measures the view as it is now, so the caller applies the docked look before asking.
+    /// </summary>
+    public double DockedExtentFor(Control view, ToolWindowEdge edge, double? size, bool canResize)
+    {
+        view.Measure(Size.Infinity);
+        var along = edge is ToolWindowEdge.Left or ToolWindowEdge.Right ? view.DesiredSize.Width : view.DesiredSize.Height;
+        if (!canResize)
+        {
+            return along;
+        }
+
+        var asked = along + SplitterThickness;
+        return ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value : asked, MinimumDockedSize, MaximumExtent(edge));
+    }
+
+    /// <summary>
+    /// Shows the Dock Preview over the room a tool would take at <paramref name="edge"/>, with <paramref name="extent"/>
+    /// along the axis away from it. It is drawn over the content and the Docked Tool Windows. Call on the UI thread.
+    /// </summary>
+    public void ShowPreview(ToolWindowEdge edge, double extent)
+    {
+        _previewEdge = edge;
+        _previewExtent = extent;
+        _preview.IsVisible = true;
+        if (Children.Count > 0 && !ReferenceEquals(Children[^1], _preview))
+        {
+            Children.Remove(_preview);
+            Children.Add(_preview);
+        }
+
+        InvalidateMeasure();
+        InvalidateArrange();
+    }
+
+    /// <summary>
+    /// Hides the Dock Preview. Call on the UI thread.
+    /// </summary>
+    public void HidePreview()
+    {
+        _previewEdge = null;
+        _preview.IsVisible = false;
+        InvalidateArrange();
+    }
+
+    /// <summary>
+    /// The edge the Dock Preview is shown at, or null when it is hidden.
+    /// </summary>
+    public ToolWindowEdge? PreviewEdge => _previewEdge;
+
+    /// <summary>
+    /// Where the Dock Preview is drawn, once laid out.
+    /// </summary>
+    public Rect PreviewBounds => _previewEdge is null ? default : _preview.Bounds;
+
     private void Remove(ToolWindowEdge edge)
     {
         var slot = _slots[edge];
@@ -155,7 +233,7 @@ public sealed class ToolWindowDock : Panel
 
     private void SetExtent(Slot slot, double extent)
     {
-        extent = ToolWindowDocking.ReservedExtent(extent, MinimumDockedSize, MaximumExtent(slot));
+        extent = ToolWindowDocking.ReservedExtent(extent, MinimumDockedSize, MaximumExtent(slot.Edge));
         if (extent.Equals(slot.Extent))
         {
             return;
@@ -167,9 +245,9 @@ public sealed class ToolWindowDock : Panel
     }
 
     // What is left along the slot's axis once the content keeps its least room. Unlimited before the first layout
-    private double MaximumExtent(Slot slot)
+    private double MaximumExtent(ToolWindowEdge edge)
     {
-        var (length, opposite) = slot.Edge switch
+        var (length, opposite) = edge switch
         {
             ToolWindowEdge.Left => (Bounds.Width, ExtentAt(ToolWindowEdge.Right)),
             ToolWindowEdge.Right => (Bounds.Width, ExtentAt(ToolWindowEdge.Left)),
@@ -177,6 +255,21 @@ public sealed class ToolWindowDock : Panel
             _ => (Bounds.Height, ExtentAt(ToolWindowEdge.Top))
         };
         return length > 0 ? length - opposite - MinimumContentSize : double.PositiveInfinity;
+    }
+
+    // The room along the edge's side: the strip at the edge, between the tools at the top and bottom where it is a side
+    private Rect EdgeRect(ToolWindowEdge edge, double extent, Size size)
+    {
+        var top = ExtentAt(ToolWindowEdge.Top);
+        var bottom = ExtentAt(ToolWindowEdge.Bottom);
+        var rowHeight = Math.Max(0, size.Height - top - bottom);
+        return edge switch
+        {
+            ToolWindowEdge.Left => new Rect(0, top, extent, rowHeight),
+            ToolWindowEdge.Right => new Rect(Math.Max(0, size.Width - extent), top, extent, rowHeight),
+            ToolWindowEdge.Top => new Rect(0, 0, size.Width, extent),
+            _ => new Rect(0, Math.Max(0, size.Height - extent), size.Width, extent)
+        };
     }
 
     private void PublishReserved()
@@ -219,6 +312,12 @@ public sealed class ToolWindowDock : Panel
         var content = default(Size);
         foreach (var child in Children)
         {
+            if (ReferenceEquals(child, _preview))
+            {
+                child.Measure(Size.Infinity);
+                continue;
+            }
+
             if (child is Slot)
             {
                 continue;
@@ -256,19 +355,19 @@ public sealed class ToolWindowDock : Panel
 
         foreach (var child in Children)
         {
+            if (ReferenceEquals(child, _preview))
+            {
+                child.Arrange(_previewEdge is { } previewEdge ? EdgeRect(previewEdge, _previewExtent, finalSize) : default);
+                continue;
+            }
+
             if (child is not Slot slot)
             {
                 child.Arrange(new Rect(left, top, contentWidth, rowHeight));
                 continue;
             }
 
-            slot.Arrange(slot.Edge switch
-            {
-                ToolWindowEdge.Left => new Rect(0, top, left, rowHeight),
-                ToolWindowEdge.Right => new Rect(Math.Max(0, finalSize.Width - right), top, right, rowHeight),
-                ToolWindowEdge.Top => new Rect(0, 0, finalSize.Width, top),
-                _ => new Rect(0, Math.Max(0, finalSize.Height - bottom), finalSize.Width, bottom)
-            });
+            slot.Arrange(EdgeRect(slot.Edge, slot.Extent, finalSize));
         }
 
         return finalSize;

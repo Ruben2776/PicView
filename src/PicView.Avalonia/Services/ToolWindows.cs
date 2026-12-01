@@ -54,6 +54,9 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     // The edge a tool docks to when it is asked to dock and remembers none
     private const ToolWindowEdge DefaultEdge = ToolWindowEdge.Right;
 
+    // The band along an edge of the Main Window that a dragged Floating Tool Window docks in
+    private const double DockZoneDepth = 40;
+
     private static readonly IReadOnlySet<ToolWindowEdge> NoEdges = new HashSet<ToolWindowEdge>();
 
     private readonly Dictionary<SecondaryWindowKind, OpenTool> _open = [];
@@ -334,6 +337,11 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
             {
                 case null:
                     return null;
+                case FloatingToolWindow floatingWindow:
+                    floatingWindow.ToolView = tool.View;
+                    floatingWindow.DragMoved += (_, e) => OnFloatingDragMoved(tool, e);
+                    floatingWindow.DragEnded += (_, e) => OnFloatingDragEnded(tool, e);
+                    return window;
                 case IToolWindowShell shell:
                     shell.ToolView = tool.View;
                     return window;
@@ -350,6 +358,51 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
             Configure = floating ? null : spec.ConfigureWindowed,
             OnClosing = window => OnHostClosingAsync(tool, window)
         };
+    }
+
+    // Shows where the tool would dock while its floating window is dragged over an edge of the Main Window
+    private void OnFloatingDragMoved(OpenTool tool, FloatingDragEventArgs e)
+    {
+        if (Dock is not { } dock || tool.Mode is not ToolWindowMode.Floating)
+        {
+            return;
+        }
+
+        if (!e.SuppressDock && DockTargetFor(dock, e.Pointer) is { } edge)
+        {
+            dock.ShowPreview(edge, dock.DockedExtentFor(tool.View, edge, tool.Spec.Properties.DockedSize, tool.Spec.CanResize));
+        }
+        else
+        {
+            dock.HidePreview();
+        }
+    }
+
+    // Docks the tool where it is dropped on an edge, unless docking is suppressed; otherwise it stays floating
+    private void OnFloatingDragEnded(OpenTool tool, FloatingDragEventArgs e)
+    {
+        if (Dock is not { } dock)
+        {
+            return;
+        }
+
+        dock.HidePreview();
+        if (e.SuppressDock || DockTargetFor(dock, e.Pointer) is not { } edge)
+        {
+            return;
+        }
+
+        // Once the window has finished its drag, since the change closes it
+        Dispatcher.UIThread.Post(() => _ = ChangeStateAsync(tool.Spec.Kind, ToolWindowMode.Docked, edge));
+    }
+
+    // The Dock Zone of the Main Window's dock that the screen point is in, if any
+    private ToolWindowEdge? DockTargetFor(ToolWindowDock dock, PixelPoint pointer)
+    {
+        var origin = dock.TranslatePoint(default, mainWindow) ?? default;
+        var local = mainWindow.PointToClient(pointer) - origin;
+        return ToolWindowDocking.DockTargetAt(local.X, local.Y, dock.Bounds.Width, dock.Bounds.Height, DockZoneDepth,
+            dock.TakenEdges, null);
     }
 
     // The tool's window closes: by the user, by Escape or with its Main Window, which closes the tool; or because the
