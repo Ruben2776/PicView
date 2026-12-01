@@ -97,7 +97,8 @@ public class ZoomPanControlViewportTests
         window.Close();
     }
 
-    [Theory]
+    // Avalonia: the control's static cursor needs the headless platform, or its type fails for the whole run
+    [AvaloniaTheory]
     [InlineData(1.5, 0, false)]
     [InlineData(1.5, 2, true)]
     [InlineData(2, 2, true)]
