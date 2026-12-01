@@ -1,6 +1,7 @@
 using ImageMagick;
 using PicView.Core.Exif;
 using PicView.Core.ImageDecoding;
+using PicView.Core.Metadata;
 
 namespace PicView.Tests.Exif;
 
@@ -53,7 +54,7 @@ public class ExifWriterFormatTests : IDisposable
 
         Assert.True(await ExifWriter.AddComment(file, "round trip"));
 
-        Assert.Equal("round trip", ExifReader.GetUserComment(ReadProfile(file)));
+        Assert.Equal("round trip", MetadataReader.Read(file).Comment);
     }
 
     [Theory]

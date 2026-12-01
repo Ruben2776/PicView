@@ -1,4 +1,4 @@
-﻿using ImageMagick;
+using ImageMagick;
 using PicView.Core.Exif;
 using PicView.Core.Metadata;
 
@@ -32,7 +32,8 @@ public class RemoveImageMetaDataTests
             var snapshot = MetadataReader.Read(new FileInfo(path));
             Assert.Null(snapshot.AiMetadata);
 
-            // The reader maps ImageMagick's own date: attributes to an empty profile, so no Exif values is the check
+            // PNG and JPEG still report a non-null Exif profile after removal (it comes from PingProfile, not
+            // the attribute mapper), so no Exif values is the check
             Assert.True(snapshot.Profile is null || !snapshot.Profile.Values.Any());
         }
         finally
@@ -60,6 +61,7 @@ public class RemoveImageMetaDataTests
             Assert.True(snapshot.IsStealthCandidate);
             var after = SdMetadataReader.ReadStealth(new FileInfo(path));
             Assert.NotNull(after);
+            Assert.Equal(SdSource.Pixels, after.Source);
             Assert.Equal(before.Prompt, after.Prompt);
             Assert.Equal(before.Settings, after.Settings);
         }

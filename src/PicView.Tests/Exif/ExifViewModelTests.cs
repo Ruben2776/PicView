@@ -316,6 +316,7 @@ public class ExifViewModelTests
             File.WriteAllText(notAnImage, "This is not an image");
             using var viewModel = Show(photo);
             Assert.Equal("Ann", viewModel.Authors.Value);
+            Assert.Equal("TestMake", viewModel.CameraMaker.Value);
             Assert.True(viewModel.IsExifAvailable.Value);
 
             viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(notAnImage), PixelWidth = 8, PixelHeight = 6 });

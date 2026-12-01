@@ -21,7 +21,7 @@ internal static class MagickAttributeExifMapper
     }
 
     /// <summary>
-    ///     Maps name and value pairs. Null when no pair has a value, otherwise a profile, possibly without values.
+    ///     Maps name and value pairs. Null when every pair is skipped (blank value or ImageMagick's own date: attribute), otherwise a profile.
     /// </summary>
     internal static ExifProfile? Map(IEnumerable<(string Name, string Value)> attributes)
     {
@@ -33,13 +33,13 @@ internal static class MagickAttributeExifMapper
                 continue;
             }
 
-            profile ??= new ExifProfile();
-
             // ImageMagick's own file times, such as date:create and date:modify, are not a capture date
             if (name.StartsWith("date:", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
+
+            profile ??= new ExifProfile();
 
             // Normalize name to lowercase for easier matching
             var key = name.ToLowerInvariant();
