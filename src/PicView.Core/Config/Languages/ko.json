@@ -506,6 +506,7 @@
   "Tonal": "톤",
   "ToolWindows": "도구 창",
   "Top": "상단",
+  "TurnedSvgNotSaved": "회전하거나 뒤집은 SVG는 덮어쓸 수 없습니다. 다른 이름으로 저장을 사용해 다른 형식으로 저장하세요",
   "TwoPointAlign": "2점 정렬",
   "UnableToRender": "이미지를 랜더링할 수 없습니다",
   "Unassociate": "연결되지 않음",

@@ -1,5 +1,6 @@
 using ImageMagick;
 using PicView.Core.FileHandling;
+using PicView.Core.ImageDecoding;
 using PicView.Core.ImageTransformations;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
@@ -261,6 +262,57 @@ public class ShownFileWriterTests : IDisposable
         Assert.Empty(_platform.Deleted);
         Assert.Equal(old, await File.ReadAllBytesAsync(source, TestContext.Current.CancellationToken));
         Assert.Equal(written, File.GetLastWriteTimeUtc(source));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task OverItself_TurnedOrFlippedSvg_KeepsTheVectorFile(bool turn, bool flip)
+    {
+        var source = WriteSvg("drawing.svg");
+        var tab = SvgTab(source, turn, flip);
+        var old = await File.ReadAllBytesAsync(source, TestContext.Current.CancellationToken);
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, OverItself());
+
+        Assert.Equal(WriteOutcome.SvgNotRasterized, result.Outcome);
+        Assert.Null(result.WrittenPath);
+        Assert.Equal(old, await File.ReadAllBytesAsync(source, TestContext.Current.CancellationToken));
+        Assert.StartsWith("<svg", await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken),
+            StringComparison.Ordinal);
+        Assert.Empty(_platform.Deleted);
+        Assert.NotEqual(Orientation.Upright, tab.Orientation.Current.CurrentValue);
+    }
+
+    [Fact]
+    public async Task Replace_TurnedSvgWithAnotherSvg_KeepsTheVectorFile()
+    {
+        var source = WriteSvg("drawing.svg");
+        var tab = SvgTab(source, turn: true, flip: false);
+        var destination = Path.Combine(_testDirectory, "other.svg");
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, ReplaceWith(destination));
+
+        Assert.Equal(WriteOutcome.SvgNotRasterized, result.Outcome);
+        Assert.False(File.Exists(destination));
+        Assert.True(File.Exists(source));
+        Assert.Empty(_platform.Deleted);
+    }
+
+    [Fact]
+    public async Task Copy_TurnedSvgToPng_WritesItTurned()
+    {
+        var source = WriteSvg("drawing.svg");
+        var tab = SvgTab(source, turn: true, flip: false);
+        var destination = Path.Combine(_testDirectory, "drawing.png");
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, CopyTo(destination));
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        AssertSize(destination, 1, 2);
+        Assert.StartsWith("<svg", await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -722,6 +774,33 @@ public class ShownFileWriterTests : IDisposable
         using var image = new MagickImage(color, width, height);
         image.Write(path);
         return path;
+    }
+
+    // A 2x1 SVG: a red rectangle
+    private string WriteSvg(string name)
+    {
+        var path = Path.Combine(_testDirectory, name);
+        File.WriteAllText(path,
+            """<svg xmlns="http://www.w3.org/2000/svg" width="2" height="1"><rect width="2" height="1" fill="red"/></svg>""");
+        return path;
+    }
+
+    // A tab showing the SVG at path, turned right and flipped as asked
+    private TabViewModel SvgTab(string path, bool turn, bool flip)
+    {
+        var tab = CreateTab(path);
+        tab.ImageType.Value = ImageType.Svg;
+        if (turn)
+        {
+            tab.Orientation.TurnRight();
+        }
+
+        if (flip)
+        {
+            tab.Orientation.Flip();
+        }
+
+        return tab;
     }
 
     private static void AssertSize(string path, uint width, uint height)

@@ -103,6 +103,11 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
             return new WriteResult(WriteOutcome.NameTaken, null, false, false);
         }
 
+        if (WouldRasterizeSvg(job, isSvg, orientation, destination))
+        {
+            return new WriteResult(WriteOutcome.SvgNotRasterized, null, false, false);
+        }
+
         WriteResult result;
         if (overItself && IsUnchanged(job, file!, isSvg, orientation))
         {
@@ -152,6 +157,24 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
         }
 
         return result;
+    }
+
+    // Whether the write would encode a turned, flipped or edited SVG as pixels into a file with an SVG extension, such
+    // as over the user's own vector file. ImageMagick reads an SVG as a raster, so the file would keep its name but lose
+    // its vectors. A copy to another format, such as PNG, still writes.
+    // TODO: write the turn and flip into the SVG itself, so Save keeps it vector: wrap the root element's children in
+    // <g transform="..."> with rotate(90|180|270) about the centre and scale(-1, 1) for a flip, swap width and height
+    // (and the viewBox) for a quarter turn, and leave other edits refused.
+    private static bool WouldRasterizeSvg(ShownFileWrite job, bool isSvg, Orientation orientation, string destination)
+    {
+        if (!isSvg || (orientation == Orientation.Upright && job.Edits == default))
+        {
+            return false;
+        }
+
+        var extension = Path.GetExtension(destination);
+        return extension.Equals(".svg", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".svgz", StringComparison.OrdinalIgnoreCase);
     }
 
     // Whether a write over the file itself would write the file as it is: no turn or flip, no edits and no Effects

@@ -506,6 +506,7 @@
   "Tonal": "Tonwert",
   "ToolWindows": "Werkzeugfenster",
   "Top": "Oben",
+  "TurnedSvgNotSaved": "Ein gedrehtes oder gespiegeltes SVG kann nicht über sich selbst gespeichert werden. Verwenden Sie Speichern unter, um es in einem anderen Format zu speichern",
   "TwoPointAlign": "2-Punkt-Ausrichtung",
   "UnableToRender": "Bild kann nicht gerendert werden",
   "Unassociate": "Aufhebung der Zuordnung",

@@ -518,6 +518,7 @@ public class LanguageModel
     public string? Tonal { get; set; }
     public string? ToolWindows { get; set; }
     public string? Top { get; set; }
+    public string? TurnedSvgNotSaved { get; set; }
     public string? TwoPointAlign { get; set; }
     public string? UnableToRender { get; set; }
     public string? Unassociate { get; set; }

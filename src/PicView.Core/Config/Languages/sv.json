@@ -506,6 +506,7 @@
   "Tonal": "Tonal",
   "ToolWindows": "Verktygsfönster",
   "Top": "Topp",
+  "TurnedSvgNotSaved": "En roterad eller speglad SVG kan inte sparas över sig själv. Använd Spara som för att spara den i ett annat format",
   "TwoPointAlign": "Tvåpunktsjustering",
   "UnableToRender": "Kan inte skapa bilden",
   "Unassociate": "Avassociera",

@@ -1,4 +1,6 @@
+using PicView.Avalonia.UI;
 using PicView.Core.FileHandling;
+using PicView.Core.Localization;
 using PicView.Core.Saving;
 using PicView.Core.ViewModels;
 using Orientation = PicView.Core.ImageTransformations.Orientation;
@@ -17,7 +19,8 @@ public class FileSavingService(ISavePathPicker pathPicker, ShownFileWriter write
     private static readonly char[] InvalidFileNameChars = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 
     /// <summary>
-    /// Saves the tab's image over its file, or asks where to save it when it is not a file.
+    /// Saves the tab's image over its file, or asks where to save it when it is not a file. A turned or flipped SVG is
+    /// not saved over itself, which would replace its vectors with pixels; the user is told so instead.
     /// </summary>
     public async ValueTask<bool> SaveAsync(TabViewModel tab)
     {
@@ -26,6 +29,12 @@ public class FileSavingService(ISavePathPicker pathPicker, ShownFileWriter write
         if (result.Outcome is WriteOutcome.NothingToWrite && tab.FileInfo.CurrentValue is null)
         {
             return await SaveAsAsync(tab).ConfigureAwait(false);
+        }
+
+        if (result.Outcome is WriteOutcome.SvgNotRasterized && tab.ParentWindowContext is { ToolTip: not null } vm &&
+            TranslationManager.Translation.TurnedSvgNotSaved is { } message)
+        {
+            TooltipHelper.ShowTooltipMessage(vm, message, center: true);
         }
 
         return result.Outcome is WriteOutcome.Written;

@@ -55,6 +55,11 @@ public enum WriteOutcome
     Written,
     NameTaken,
     NothingToWrite,
+
+    /// <summary>A turned, flipped or edited SVG would have been encoded as pixels into a file with an SVG
+    /// extension; nothing was written.</summary>
+    SvgNotRasterized,
+
     Failed
 }
 

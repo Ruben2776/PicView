@@ -506,6 +506,7 @@
   "Tonal": "階調",
   "ToolWindows": "ツールウィンドウ",
   "Top": "上",
+  "TurnedSvgNotSaved": "回転または反転した SVG は上書き保存できません。「名前を付けて保存」で別の形式で保存してください",
   "TwoPointAlign": "2点で位置合わせ",
   "UnableToRender": "画像をレンダリングできません",
   "Unassociate": "関連付け解除",

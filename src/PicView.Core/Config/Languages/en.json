@@ -506,6 +506,7 @@
   "Tonal": "Tonal",
   "ToolWindows": "Tool windows",
   "Top": "Top",
+  "TurnedSvgNotSaved": "A turned or flipped SVG can't be saved over itself. Use Save As to save it in another format",
   "TwoPointAlign": "2-Point Align",
   "UnableToRender": "Unable to render image",
   "Unassociate": "Unassociate",

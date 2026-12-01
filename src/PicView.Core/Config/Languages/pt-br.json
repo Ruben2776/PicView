@@ -506,6 +506,7 @@
   "Tonal": "Tonal",
   "ToolWindows": "Janelas de ferramentas",
   "Top": "Superior",
+  "TurnedSvgNotSaved": "Um SVG girado ou espelhado não pode ser salvo sobre si mesmo. Use Salvar como para salvá-lo em outro formato",
   "TwoPointAlign": "Alinhamento de 2 pontos",
   "UnableToRender": "Não foi possível renderizar a imagem",
   "Unassociate": "Desassociar",

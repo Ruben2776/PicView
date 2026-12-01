@@ -13,6 +13,7 @@ A writer (Save, Save As, Crop, the Resize dialog, rename to another extension, t
 - **Writes encode to the system temp folder and then copy to the destination**, never to a temp file in the watched folder, which the folder watcher would see, and a failed encode leaves no partial file there. The copy over an existing file is not atomic, and the Recycle Bin copy is the net.
 - View-model tooltip messages (`TooltipHelper.ShowTooltipMessage(vm, ...)`) show in the Main Window: each follows its `ToolTipMessageSource`. They were silently dropped before, rename's included.
 - With "reset zoom on change" on, any showing of the file resets the turn, as before, so an Optimize or another write that did not write the turn still loses it then.
+- **An SVG stays vector.** ImageMagick reads an SVG as pixels, so the module never encodes a turned, flipped or edited SVG into a file with an SVG extension: over itself, a replace or a copy to `.svg`/`.svgz` writes and recycles nothing and returns `SvgNotRasterized`, and the tab keeps its turn. Save then shows the `TurnedSvgNotSaved` tooltip; Save As to another format, such as PNG, still writes it turned. An upright, unedited SVG saved over itself writes nothing, as any unchanged file. A TODO at `WouldRasterizeSvg` suggests writing the turn and flip into the SVG as a transform on its root, so Save could keep it vector.
 - The crop of a Single Image goes through the module too, as a copy: its pixels come through the Single Image seam, the picker suggests a new PNG, and a picked file that exists gets the Recycle Bin Backup.
 
 ## Considered Options
@@ -27,5 +28,5 @@ A writer (Save, Save As, Crop, the Resize dialog, rename to another extension, t
 - Crop still ignores effects, and Optimize is still lossless.
 - Batch resize writes files that are not shown and stays outside the module.
 - Undo/Redo is a TODO at the backup step.
-- Known gap: an over-itself write of an animated GIF or WebP, a multi-page TIFF or an SVG writes one raster frame, as Save did before; the Recycle Bin copy is the net.
+- Known gap: an over-itself write of an animated GIF or WebP or a multi-page TIFF writes one raster frame, as Save did before; the Recycle Bin copy is the net. A turned or flipped SVG is refused rather than written as pixels.
 - The Recycle Bin gets a copy for every write over an existing file when the temp folder's drive has a bin, restored into the temp folder. A write can go ahead with no backup, and a replace can leave the original beside the new file; both are logged.

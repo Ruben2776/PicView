@@ -506,6 +506,7 @@
   "Tonal": "Tonalité",
   "ToolWindows": "Fenêtres d'outils",
   "Top": "Haut",
+  "TurnedSvgNotSaved": "Un SVG pivoté ou retourné ne peut pas être enregistré par-dessus lui-même. Utilisez Enregistrer sous pour l'enregistrer dans un autre format",
   "TwoPointAlign": "Alignement 2 points",
   "UnableToRender": "Impossible de rendre l'image",
   "Unassociate": "Dissocier",

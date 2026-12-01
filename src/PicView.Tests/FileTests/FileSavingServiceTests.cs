@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using ImageMagick;
 using PicView.Avalonia.FileSystem;
 using PicView.Core.ImageDecoding;
+using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Saving;
 using PicView.Core.ViewModels;
@@ -250,6 +251,37 @@ public class FileSavingServiceTests : IDisposable
 
         Assert.True(isSaved);
         Assert.Equal(0, effects.Sharpen.Value);
+    }
+
+    [Fact]
+    public async Task SaveAsync_TurnedSvg_KeepsTheFileAndTellsTheUser()
+    {
+        var source = Path.Combine(_tempDir, "drawing.svg");
+        const string svg =
+            """<svg xmlns="http://www.w3.org/2000/svg" width="2" height="1"><rect width="2" height="1" fill="red"/></svg>""";
+        await File.WriteAllTextAsync(source, svg, TestContext.Current.CancellationToken);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
+        var tab = new TabViewModel(vm);
+        tab.FileInfo.Value = new FileInfo(source);
+        vm.ToolTip = new ToolTipViewModel();
+        tab.ImageType.Value = ImageType.Svg;
+        tab.Orientation.TurnTo(1);
+        var picker = new StubSavePathPicker(null);
+        var service = new FileSavingService(picker, SavingTestWriter.Create(null));
+        var previous = TranslationManager.Swap(new LanguageModel { TurnedSvgNotSaved = "Not saved" });
+        try
+        {
+            var isSaved = await service.SaveAsync(tab);
+
+            Assert.False(isSaved);
+            Assert.Equal(svg, await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken));
+            Assert.Equal("Not saved", vm.ToolTip.ToolTipMessageSource.Value);
+            Assert.Null(picker.SuggestedName);
+        }
+        finally
+        {
+            TranslationManager.Swap(previous);
+        }
     }
 
     [AvaloniaFact]

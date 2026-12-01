@@ -506,6 +506,7 @@
   "Tonal": "Tonal",
   "ToolWindows": "Værktøjsvinduer",
   "Top": "Top",
+  "TurnedSvgNotSaved": "Et drejet eller spejlvendt SVG kan ikke gemmes over sig selv. Brug Gem som for at gemme det i et andet format",
   "TwoPointAlign": "2-punkts justering",
   "UnableToRender": "Kan ikke gengive billedet",
   "Unassociate": "Fjern tilknytning",

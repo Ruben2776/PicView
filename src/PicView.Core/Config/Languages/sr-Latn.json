@@ -506,6 +506,7 @@
   "Tonal": "Tonski",
   "ToolWindows": "Alatni prozori",
   "Top": "Vrh",
+  "TurnedSvgNotSaved": "Rotirani ili okrenuti SVG ne može se sačuvati preko samog sebe. Koristite „Sačuvaj kao” da biste ga sačuvali u drugom formatu",
   "TwoPointAlign": "Poravnanje u 2 tačke",
   "UnableToRender": "Nije moguće renderovati sliku",
   "Unassociate": "Ukloni asocijaciju",

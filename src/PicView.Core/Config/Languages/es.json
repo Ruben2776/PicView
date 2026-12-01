@@ -506,6 +506,7 @@
   "Tonal": "Tonal",
   "ToolWindows": "Ventanas de herramientas",
   "Top": "Superior",
+  "TurnedSvgNotSaved": "Un SVG girado o volteado no se puede guardar sobre sí mismo. Usa Guardar como para guardarlo en otro formato",
   "TwoPointAlign": "Alineación de 2 puntos",
   "UnableToRender": "No se puede renderizar la imagen",
   "Unassociate": "Desasociar",
