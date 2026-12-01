@@ -11,6 +11,12 @@ namespace PicView.Core.Metadata;
 /// <param name="Comment">The decoded Exif UserComment.</param>
 /// <param name="ImageComment">The image's comment attribute, such as the JPEG COM segment.</param>
 /// <param name="Format">The format the ping reports, from the bytes rather than the extension.</param>
+/// <param name="DensityX">The horizontal density the ping reports (<c>Density.X</c>), not the profile's XResolution.</param>
+/// <param name="DensityY">The vertical density the ping reports (<c>Density.Y</c>), not the profile's YResolution.</param>
+/// <param name="Depth">The bit depth per channel the ping reports, not the displayed bit depth, which is three times
+/// it when the profile has no BitsPerSample.</param>
+/// <param name="Orientation">The image's orientation, which some formats keep outside the Exif profile; its codes are
+/// the Exif codes, <see cref="ExifOrientation.None"/> when it has none.</param>
 /// <param name="AiMetadata">The AI Metadata stored in the file, not the one hidden in its pixels.</param>
 /// <param name="IsExifWritable">Whether <see cref="ExifWriter"/> can write the Exif of <paramref name="Format"/>.</param>
 /// <param name="IsStealthCandidate">Whether the pixels are worth scanning for hidden AI Metadata.</param>

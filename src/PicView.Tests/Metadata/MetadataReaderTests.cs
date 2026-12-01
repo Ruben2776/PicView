@@ -281,21 +281,17 @@ public class MetadataReaderTests
     public void Read_ReleasesTheFile()
     {
         var path = WriteWebPTakenAt();
-        var deleted = false;
         try
         {
             Assert.True(MetadataReader.Read(new FileInfo(path)).HasFile);
 
-            File.Delete(path);
-            deleted = true;
-            Assert.False(File.Exists(path));
+            // An exclusive open fails while any handle is left, even one shared for delete, which File.Delete would
+            // not notice under POSIX delete semantics
+            using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         }
         finally
         {
-            if (!deleted)
-            {
-                File.Delete(path);
-            }
+            File.Delete(path);
         }
     }
 
@@ -303,21 +299,17 @@ public class MetadataReaderTests
     public void ReadDateTaken_ReleasesTheFile()
     {
         var path = WriteWebPTakenAt();
-        var deleted = false;
         try
         {
             Assert.Equal(Taken, MetadataReader.ReadDateTaken(path));
 
-            File.Delete(path);
-            deleted = true;
-            Assert.False(File.Exists(path));
+            // An exclusive open fails while any handle is left, even one shared for delete, which File.Delete would
+            // not notice under POSIX delete semantics
+            using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         }
         finally
         {
-            if (!deleted)
-            {
-                File.Delete(path);
-            }
+            File.Delete(path);
         }
     }
 
