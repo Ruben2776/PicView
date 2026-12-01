@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
@@ -20,6 +21,36 @@ namespace PicView.Avalonia.Services;
 /// <param name="opener">Opens the windows of the Main Window's Tool Windows.</param>
 public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener opener)
 {
+    /// <summary>
+    /// The pseudo class of a tool's view while it is Windowed.
+    /// </summary>
+    public const string WindowedPseudoClass = ":windowed";
+
+    /// <summary>
+    /// The pseudo class of a tool's view while it is Floating.
+    /// </summary>
+    public const string FloatingPseudoClass = ":floating";
+
+    /// <summary>
+    /// The pseudo class of a tool's view while it is Docked at the top.
+    /// </summary>
+    public const string DockedTopPseudoClass = ":docked-top";
+
+    /// <summary>
+    /// The pseudo class of a tool's view while it is Docked at the bottom.
+    /// </summary>
+    public const string DockedBottomPseudoClass = ":docked-bottom";
+
+    /// <summary>
+    /// The pseudo class of a tool's view while it is Docked at the right.
+    /// </summary>
+    public const string DockedRightPseudoClass = ":docked-right";
+
+    /// <summary>
+    /// The pseudo class of a tool's view while it is Docked at the left.
+    /// </summary>
+    public const string DockedLeftPseudoClass = ":docked-left";
+
     // The edge a tool docks to when it is asked to dock and remembers none
     private const ToolWindowEdge DefaultEdge = ToolWindowEdge.Right;
 
@@ -275,6 +306,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
             tool.Mode = ToolWindowMode.Docked;
             tool.Edge = edge;
             tool.Window = null;
+            SetStatePseudoClasses(tool.View, tool.Mode, tool.Edge);
             return true;
         }
 
@@ -287,6 +319,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
 
         tool.Mode = floating ? ToolWindowMode.Floating : ToolWindowMode.Windowed;
         tool.Window = window;
+        SetStatePseudoClasses(tool.View, tool.Mode, tool.Edge);
         return true;
     }
 
@@ -339,10 +372,24 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         }
 
         tool.Window = null;
+        SetStatePseudoClasses(tool.View, null, default);
         if (tool.Spec.OnClosing is not null)
         {
             await tool.Spec.OnClosing(tool.View).ConfigureAwait(true);
         }
+    }
+
+    // Marks the view with the state it is shown in, so styles can follow it; no state clears them all
+    private static void SetStatePseudoClasses(Control view, ToolWindowMode? mode, ToolWindowEdge edge)
+    {
+        var docked = mode is ToolWindowMode.Docked;
+        IPseudoClasses classes = view.Classes;
+        classes.Set(WindowedPseudoClass, mode is ToolWindowMode.Windowed);
+        classes.Set(FloatingPseudoClass, mode is ToolWindowMode.Floating);
+        classes.Set(DockedTopPseudoClass, docked && edge is ToolWindowEdge.Top);
+        classes.Set(DockedBottomPseudoClass, docked && edge is ToolWindowEdge.Bottom);
+        classes.Set(DockedRightPseudoClass, docked && edge is ToolWindowEdge.Right);
+        classes.Set(DockedLeftPseudoClass, docked && edge is ToolWindowEdge.Left);
     }
 
     private async Task BringAsync(OpenTool tool)
