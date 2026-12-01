@@ -175,6 +175,88 @@ public class ToolWindowDockTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void ShowPreview_RightEdge_CoversTheRoomBetweenTheTopAndBottomTools()
+    {
+        var (dock, _, window) = CreateShownDock(800, 600);
+        dock.Dock(new Border(), ToolWindowEdge.Top, 150, canResize: true);
+        dock.Dock(new Border(), ToolWindowEdge.Bottom, 130, canResize: true);
+
+        dock.ShowPreview(ToolWindowEdge.Right, 250);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(ToolWindowEdge.Right, dock.PreviewEdge);
+        Assert.Equal(new Rect(550, 150, 250, 320), dock.PreviewBounds);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ShowPreview_BottomEdge_SpansTheWidth()
+    {
+        var (dock, _, window) = CreateShownDock(800, 600);
+        dock.Dock(new Border(), ToolWindowEdge.Left, 150, canResize: true);
+
+        dock.ShowPreview(ToolWindowEdge.Bottom, 80);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new Rect(0, 520, 800, 80), dock.PreviewBounds);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ShowPreview_LeavesReservedAndContentUnchanged()
+    {
+        var (dock, content, window) = CreateShownDock(800, 600);
+        dock.Dock(new Border(), ToolWindowEdge.Right, 300, canResize: true);
+        Dispatcher.UIThread.RunJobs();
+        var contentBounds = content.Bounds;
+
+        dock.ShowPreview(ToolWindowEdge.Left, 200);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new Size(300, 0), dock.Reserved.CurrentValue);
+        Assert.Equal(contentBounds, content.Bounds);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void HidePreview_ClearsThePreview()
+    {
+        var (dock, _, window) = CreateShownDock(800, 600);
+        dock.ShowPreview(ToolWindowEdge.Left, 200);
+        Dispatcher.UIThread.RunJobs();
+
+        dock.HidePreview();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(dock.PreviewEdge);
+        Assert.Equal(default, dock.PreviewBounds);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DockedExtentFor_ResizableTool_IsTheRememberedSize()
+    {
+        var (dock, _, window) = CreateShownDock(800, 600);
+
+        var extent = dock.DockedExtentFor(new Border(), ToolWindowEdge.Right, 300, canResize: true);
+
+        Assert.Equal(300, extent, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DockedExtentFor_ToolThatCannotResize_IsItsContentSize()
+    {
+        var (dock, _, window) = CreateShownDock(800, 600);
+        var view = new Border { Width = 180, Height = 90 };
+
+        var extent = dock.DockedExtentFor(view, ToolWindowEdge.Left, 400, canResize: false);
+
+        Assert.Equal(180, extent, precision: 6);
+        window.Close();
+    }
+
     private static (ToolWindowDock Dock, Border Content, Window Window) CreateShownDock(double width, double height)
     {
         var content = new Border();

@@ -43,3 +43,11 @@ _Avoid_: Win title bar, Linux titlebar, platform title bar
 **Gallery Appearance**:
 How a tab's gallery looks in its shown Gallery Mode, derived from that mode, the dock position and the gallery settings.
 _Avoid_: Gallery layout, gallery settings, thumb settings
+
+**Dock Zone**:
+The band, 40 px deep, along an edge of a **Main Window** that a dragged **Floating** Tool Window docks in. Taken edges have no zone.
+_Avoid_: Drop area, snap zone, hot edge
+
+**Dock Preview**:
+The translucent accent fill with a solid accent outline that shows the room a Tool Window would take while it is dragged over a free **Dock Zone**.
+_Avoid_: Drop highlight, ghost, snap preview

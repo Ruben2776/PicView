@@ -15,8 +15,24 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
 {
     private const double ResizeBorder = 6;
 
+    // Wayland does not let a client place its window, so the drag is left to the system there
+    private static readonly bool PlacesItself =
+        !(OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is not null);
+
     private readonly Border _frame;
     private bool _hasOpened;
+    private bool _isMoving;
+    private PixelVector _grabOffset;
+
+    /// <summary>
+    /// Raised while the window is dragged by its background, with the pointer's screen position.
+    /// </summary>
+    public event EventHandler<FloatingDragEventArgs>? DragMoved;
+
+    /// <summary>
+    /// Raised when a drag by the background ends, with the pointer's screen position.
+    /// </summary>
+    public event EventHandler<FloatingDragEventArgs>? DragEnded;
 
     public FloatingToolWindow() : this(true)
     {
@@ -39,6 +55,8 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
         AddHandler(PointerPressedEvent, OnPressedAtBorder, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnMovedOverBorder, RoutingStrategies.Tunnel);
         PointerPressed += OnBackgroundPressed;
+        PointerMoved += OnBackgroundMoved;
+        PointerReleased += OnBackgroundReleased;
     }
 
     public Control? ToolView
@@ -77,8 +95,46 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
             return;
         }
 
-        BeginMoveDrag(e);
+        if (!PlacesItself)
+        {
+            BeginMoveDrag(e);
+            return;
+        }
+
+        // The window keeps the point it was grabbed at under the pointer
+        _isMoving = true;
+        _grabOffset = _frame.PointToScreen(e.GetPosition(_frame)) - Position;
+        e.Pointer.Capture(this);
+        e.Handled = true;
     }
+
+    private void OnBackgroundMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_isMoving)
+        {
+            return;
+        }
+
+        var pointer = _frame.PointToScreen(e.GetPosition(_frame));
+        Position = pointer - _grabOffset;
+        DragMoved?.Invoke(this, new FloatingDragEventArgs(pointer, SuppressesDock(e.KeyModifiers)));
+    }
+
+    private void OnBackgroundReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_isMoving)
+        {
+            return;
+        }
+
+        _isMoving = false;
+        e.Pointer.Capture(null);
+        DragEnded?.Invoke(this, new FloatingDragEventArgs(_frame.PointToScreen(e.GetPosition(_frame)), SuppressesDock(e.KeyModifiers)));
+    }
+
+    // Holding Ctrl, or Cmd on macOS, keeps the window floating where it is dropped
+    private static bool SuppressesDock(KeyModifiers modifiers) =>
+        modifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
 
     private void OnPressedAtBorder(object? sender, PointerPressedEventArgs e)
     {

@@ -54,6 +54,47 @@ public static class ToolWindowDocking
     }
 
     /// <summary>
+    /// The edge of a Main Window whose Dock Zone holds the point (<paramref name="x"/>, <paramref name="y"/>), or null
+    /// when the point is outside the window or in no zone. A zone is a band of <paramref name="zoneDepth"/> along an
+    /// edge. Taken edges are refused. When zones overlap, as in a corner, the nearest free edge wins.
+    /// </summary>
+    public static ToolWindowEdge? DockTargetAt(
+        double x,
+        double y,
+        double width,
+        double height,
+        double zoneDepth,
+        IReadOnlySet<ToolWindowEdge> takenEdges,
+        ToolWindowEdge? currentEdge)
+    {
+        if (x < 0 || y < 0 || x > width || y > height)
+        {
+            return null;
+        }
+
+        ToolWindowEdge? target = null;
+        var targetDistance = double.MaxValue;
+        foreach (var (edge, distance) in new[]
+                 {
+                     (ToolWindowEdge.Left, x),
+                     (ToolWindowEdge.Top, y),
+                     (ToolWindowEdge.Right, width - x),
+                     (ToolWindowEdge.Bottom, height - y)
+                 })
+        {
+            if (distance >= zoneDepth || distance >= targetDistance || !CanDockTo(edge, takenEdges, currentEdge))
+            {
+                continue;
+            }
+
+            target = edge;
+            targetDistance = distance;
+        }
+
+        return target;
+    }
+
+    /// <summary>
     /// The room a docked tool takes from the image along the axis away from its edge: its remembered size, kept
     /// between <paramref name="minimum"/> and <paramref name="maximum"/>.
     /// </summary>

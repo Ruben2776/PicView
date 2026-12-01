@@ -70,6 +70,92 @@ public class ToolWindowDockingTests
     }
 
     [Fact]
+    public void DockTargetAt_InsideLeftBand_ReturnsLeft()
+    {
+        var target = ToolWindowDocking.DockTargetAt(20, 300, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
+
+        Assert.Equal(ToolWindowEdge.Left, target);
+    }
+
+    [Fact]
+    public void DockTargetAt_InsideTopBand_ReturnsTop()
+    {
+        var target = ToolWindowDocking.DockTargetAt(500, 10, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
+
+        Assert.Equal(ToolWindowEdge.Top, target);
+    }
+
+    [Fact]
+    public void DockTargetAt_InsideRightBand_ReturnsRight()
+    {
+        var target = ToolWindowDocking.DockTargetAt(970, 300, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
+
+        Assert.Equal(ToolWindowEdge.Right, target);
+    }
+
+    [Fact]
+    public void DockTargetAt_InsideBottomBand_ReturnsBottom()
+    {
+        var target = ToolWindowDocking.DockTargetAt(500, 790, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
+
+        Assert.Equal(ToolWindowEdge.Bottom, target);
+    }
+
+    [Fact]
+    public void DockTargetAt_CenterOfWindow_ReturnsNull()
+    {
+        var target = ToolWindowDocking.DockTargetAt(500, 400, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
+
+        Assert.Null(target);
+    }
+
+    [Fact]
+    public void DockTargetAt_OutsideWindow_ReturnsNull()
+    {
+        var target = ToolWindowDocking.DockTargetAt(-5, 400, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
+
+        Assert.Null(target);
+    }
+
+    [Fact]
+    public void DockTargetAt_TakenEdge_IsRefused()
+    {
+        var taken = new HashSet<ToolWindowEdge> { ToolWindowEdge.Left };
+
+        var target = ToolWindowDocking.DockTargetAt(20, 300, 1000, 800, 40, taken, null);
+
+        Assert.Null(target);
+    }
+
+    [Fact]
+    public void DockTargetAt_CornerWithTakenEdge_PicksFreeEdge()
+    {
+        var taken = new HashSet<ToolWindowEdge> { ToolWindowEdge.Left };
+
+        var target = ToolWindowDocking.DockTargetAt(10, 10, 1000, 800, 40, taken, null);
+
+        Assert.Equal(ToolWindowEdge.Top, target);
+    }
+
+    [Fact]
+    public void DockTargetAt_CornerWithoutTaken_PicksNearestEdge()
+    {
+        var target = ToolWindowDocking.DockTargetAt(30, 10, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
+
+        Assert.Equal(ToolWindowEdge.Top, target);
+    }
+
+    [Fact]
+    public void DockTargetAt_EdgeItAlreadyHolds_IsAllowed()
+    {
+        var taken = new HashSet<ToolWindowEdge> { ToolWindowEdge.Left };
+
+        var target = ToolWindowDocking.DockTargetAt(20, 300, 1000, 800, 40, taken, ToolWindowEdge.Left);
+
+        Assert.Equal(ToolWindowEdge.Left, target);
+    }
+
+    [Fact]
     public void ReservedExtent_WithinBounds_IsUnchanged()
     {
         Assert.Equal(300d, ToolWindowDocking.ReservedExtent(300, 200, 800));
