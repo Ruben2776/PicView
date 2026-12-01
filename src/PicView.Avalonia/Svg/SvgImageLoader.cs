@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using PicView.Avalonia.UI;
 using PicView.Core.DebugTools;
@@ -86,7 +87,7 @@ internal static class SvgImageLoader
         return e.GetType().Name;
     }
 
-    private static object? Fallback(FileInfo fileInfo, uint width, uint height, string reason)
+    private static Bitmap? Fallback(FileInfo fileInfo, uint width, uint height, string reason)
     {
         DebugHelper.LogDebug(nameof(SvgImageLoader), nameof(LoadAsync), $"{fileInfo.Name}: {reason}");
         return SvgFallback.Render(fileInfo, width, height);
