@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using ImageMagick;
 using PicView.Core.DebugTools;
 using PicView.Core.Exif;

@@ -106,6 +106,28 @@ public class MagickAttributeExifMapperTests
         Assert.Null(Map("jpeg:colorspace", "2").GetValue(ExifTag.ColorSpace));
 
     [Fact]
+    public void Map_MagickImage_MapsAttributesAndSkipsFileTimes()
+    {
+        using var magick = new MagickImage(MagickColors.Red, 1, 1);
+        magick.SetAttribute("exif:Make", "Canon");
+        magick.SetAttribute("date:create", "2020-05-06T07:08:09");
+
+        var profile = MagickAttributeExifMapper.Map(magick)!;
+
+        Assert.Equal("Canon", profile.GetValue(ExifTag.Make)!.Value);
+        Assert.Null(profile.GetValue(ExifTag.DateTimeOriginal));
+    }
+
+    [Fact]
+    public void Map_GpsLatitude_SetsRationalsAndRefIsNotTheLatitude()
+    {
+        var profile = MagickAttributeExifMapper.Map([("gps.latitude", "52/1 30/1 0/1"), ("gps.latitude.ref", "N")])!;
+
+        Assert.Equal([new Rational(52, 1), new Rational(30, 1), new Rational(0, 1)],
+            profile.GetValue(ExifTag.GPSLatitude)!.Value);
+    }
+
+    [Fact]
     public void Map_KeyMatchingARuleInEachChain_AppliesBoth()
     {
         // Matches "f.number" in the first chain and "comment" in the second
