@@ -24,12 +24,12 @@ public sealed class BatchResizeViewModel : IDisposable
     private bool _isLinkingSize;
 
     /// <param name="selectDirectory">Asks the user for a folder.</param>
-    /// <param name="selectFile">Asks the user for a file.</param>
+    /// <param name="selectFiles">Asks the user for one or more files; empty when cancelled.</param>
     /// <param name="getFiles">Lists the images in the folder of a file.</param>
     /// <param name="locateOnDisk">Shows a folder in the file manager.</param>
     /// <param name="remembered">The settings the last Batch Resize window left, which <see cref="RememberSettings"/>
     /// writes back to.</param>
-    public BatchResizeViewModel(Func<Task<string>> selectDirectory, Func<Task<string?>> selectFile,
+    public BatchResizeViewModel(Func<Task<string>> selectDirectory, Func<Task<IReadOnlyList<string>>> selectFiles,
         Func<FileInfo, ValueTask<IReadOnlyList<FileInfo>>> getFiles, Action<string> locateOnDisk, RememberedSettings remembered)
     {
         _getFiles = getFiles;
@@ -100,10 +100,13 @@ public sealed class BatchResizeViewModel : IDisposable
         });
         SelectAndAddFileCommand = new ReactiveCommand(async (_, _) =>
         {
-            var file = await selectFile().ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(file))
+            // Back on the clicking thread, which the list's bindings are on
+            foreach (var file in await selectFiles().ConfigureAwait(true))
             {
-                SelectedFiles.Value.Add(new FileInfo(file));
+                if (!string.IsNullOrWhiteSpace(file))
+                {
+                    SelectedFiles.Value.Add(new FileInfo(file));
+                }
             }
         });
         PickOutputFolderCommand = new ReactiveCommand(async (_, _) =>

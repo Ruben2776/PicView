@@ -254,7 +254,7 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         // CurrentCore found this Main Window's view model above
         var opener = (MainWindowViewModel)mainWindow.DataContext!;
         // Listed as a tab lists the directory it is pointed at (ADR-0053)
-        var batch = new BatchResizeViewModel(FilePicker.SelectDirectory, FilePicker.SelectFile,
+        var batch = new BatchResizeViewModel(FilePicker.SelectDirectory, FilePicker.SelectFiles,
             file => ListForBatchResizeAsync(core, file),
             core.PlatformService.LocateOnDisk,
             config.WindowProperties ?? new BatchResizeWindowConfig.BatchResizeWindowProperties());

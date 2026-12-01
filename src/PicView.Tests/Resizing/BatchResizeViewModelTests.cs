@@ -277,6 +277,35 @@ public class BatchResizeViewModelTests : IDisposable
         Assert.Equal([file], vm.SelectedFiles.Value);
     }
 
+    [AvaloniaFact]
+    public async Task SelectAndAddFile_SeveralPickedOffTheUIThread_AddsAllOnTheUIThread()
+    {
+        var first = Path.Combine(_folder, "a.png");
+        var second = Path.Combine(_folder, "b.jpg");
+        // Picked as the app picks, finishing on a pool thread
+        using var vm = CreateViewModel(selectFiles: async () =>
+        {
+            await Task.Delay(10).ConfigureAwait(false);
+            return [first, second];
+        });
+        var onUIThread = new List<bool>();
+        var added = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.SelectedFiles.Value.CollectionChanged += (_, _) =>
+        {
+            onUIThread.Add(Dispatcher.UIThread.CheckAccess());
+            if (onUIThread.Count == 2)
+            {
+                added.TrySetResult();
+            }
+        };
+
+        vm.SelectAndAddFileCommand.Execute(Unit.Default);
+
+        await added.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.All(onUIThread, Assert.True);
+        Assert.Equal([first, second], vm.SelectedFiles.Value.Select(static f => f.FullName));
+    }
+
     [Fact]
     public async Task PrefillAsync_AFileAddedWhileTheFolderLists_IsKept()
     {
@@ -296,8 +325,9 @@ public class BatchResizeViewModelTests : IDisposable
 
     private BatchResizeViewModel CreateViewModel(Properties? remembered = null,
         Func<FileInfo, IReadOnlyList<FileInfo>>? getFiles = null,
-        Func<FileInfo, ValueTask<IReadOnlyList<FileInfo>>>? listFiles = null) =>
-        new(() => Task.FromResult(_folder), () => Task.FromResult<string?>(null),
+        Func<FileInfo, ValueTask<IReadOnlyList<FileInfo>>>? listFiles = null,
+        Func<Task<IReadOnlyList<string>>>? selectFiles = null) =>
+        new(() => Task.FromResult(_folder), selectFiles ?? (() => Task.FromResult<IReadOnlyList<string>>([])),
             listFiles ?? (file => ValueTask.FromResult(getFiles?.Invoke(file) ?? [])), _located.Add,
             remembered ?? new Properties());
 

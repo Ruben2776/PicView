@@ -37,21 +37,38 @@ public class FilePickerService(IStorageProvider? storageProvider = null) : ISave
 
     public async Task<string?> SelectFile()
     {
-        var file = await SelectIStorageFile().ConfigureAwait(false);
-        return file?.Path.LocalPath;
+        var files = await SelectIStorageFiles(allowMultiple: false).ConfigureAwait(false);
+        return files.Count >= 1 ? files[0].Path.LocalPath : null;
     }
 
-    private async Task<IStorageFile?> SelectIStorageFile()
+    /// <summary>Asks the user for one or more files; empty when the picker is cancelled.</summary>
+    public async Task<IReadOnlyList<string>> SelectFiles()
+    {
+        var files = await SelectIStorageFiles(allowMultiple: true).ConfigureAwait(false);
+        if (files.Count == 0)
+        {
+            return [];
+        }
+
+        var paths = new string[files.Count];
+        for (var i = 0; i < files.Count; i++)
+        {
+            paths[i] = files[i].Path.LocalPath;
+        }
+        return paths;
+    }
+
+    private async Task<IReadOnlyList<IStorageFile>> SelectIStorageFiles(bool allowMultiple)
     {
         try
         {
             var provider = GetStorageProvider();
-            if (provider is null) return null;
-            
+            if (provider is null) return [];
+
             var options = new FilePickerOpenOptions
             {
                 Title = $"{TranslationManager.Translation.OpenFileDialog} - PicView",
-                AllowMultiple = false,
+                AllowMultiple = allowMultiple,
                 FileTypeFilter = [
                     GetFilePickerFileTypes.AllFileType,
                     FilePickerFileTypes.ImageAll,
@@ -69,14 +86,14 @@ public class FilePickerService(IStorageProvider? storageProvider = null) : ISave
             };
 
             var files = await ExecuteOnUIThread(() => provider.OpenFilePickerAsync(options)).ConfigureAwait(false);
-            return files?.Count >= 1 ? files[0] : null;
+            return files ?? [];
         }
         catch (Exception e)
         {
-            DebugHelper.LogDebug(nameof(FilePickerService), nameof(SelectIStorageFile), e);
+            DebugHelper.LogDebug(nameof(FilePickerService), nameof(SelectIStorageFiles), e);
         }
 
-        return null;
+        return [];
     }
 
     /// <inheritdoc />
