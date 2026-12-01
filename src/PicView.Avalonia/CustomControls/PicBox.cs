@@ -399,7 +399,7 @@ public class PicBox : Control
         {
             using (context.PushRenderOptions(options))
             {
-                context.DrawImage(source, sourceRect, destRect);
+                context.DrawImage(source, ToSourcePixels(source, sourceRect), destRect);
             }
         }
         catch (ObjectDisposedException e)
@@ -422,7 +422,7 @@ public class PicBox : Control
                         {
                             using (context.PushRenderOptions(options))
                             {
-                                context.DrawImage(bitmap as IImage, sourceRect, destRect);
+                                context.DrawImage(bitmap as IImage, ToSourcePixels(bitmap as IImage, sourceRect), destRect);
                             }
 
                         }
@@ -450,7 +450,7 @@ public class PicBox : Control
                     {
                         using (context.PushRenderOptions(options))
                         {
-                            context.DrawImage(source, sourceRect, destRect);
+                            context.DrawImage(source, ToSourcePixels(source, sourceRect), destRect);
                         }
 
                     }
@@ -465,6 +465,24 @@ public class PicBox : Control
         }
     }
     
+    /// <summary>
+    /// Drawing a bitmap reads the source rectangle in its pixels, not in the DIPs of its <see cref="Bitmap.Size"/>. The
+    /// two differ for a bitmap whose DPI is not 96, such as the supersampled SVG fallback, which would otherwise show
+    /// only its top-left corner. Other images keep the rectangle as it is.
+    /// </summary>
+    private static Rect ToSourcePixels(IImage? source, Rect sourceRect)
+    {
+        if (source is not Bitmap bitmap || bitmap.Size.Width <= 0 || bitmap.Size.Height <= 0)
+        {
+            return sourceRect;
+        }
+
+        var scaleX = bitmap.PixelSize.Width / bitmap.Size.Width;
+        var scaleY = bitmap.PixelSize.Height / bitmap.Size.Height;
+        return new Rect(sourceRect.X * scaleX, sourceRect.Y * scaleY, sourceRect.Width * scaleX,
+            sourceRect.Height * scaleY);
+    }
+
     private void HandleInvalidSource()
     {
         // TODO
