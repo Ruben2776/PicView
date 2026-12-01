@@ -192,4 +192,88 @@ internal static class SdTestFiles
         image.Write(path);
         return path;
     }
+
+    /// <summary>Writes a small WebP whose Exif profile <paramref name="fill"/> fills.</summary>
+    internal static string WriteWebPWithExif(Action<ExifProfile> fill)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview_sd_{Guid.NewGuid():N}.webp");
+        using var image = new MagickImage(MagickColors.Gray, 8, 8);
+        image.Format = MagickFormat.WebP;
+        var profile = new ExifProfile();
+        fill(profile);
+        image.SetProfile(profile);
+        image.Write(path);
+        return path;
+    }
+
+    /// <summary>The A1111 parameters <see cref="WriteStealthPng"/> hides when given no text.</summary>
+    internal const string StealthPayload =
+        "a hidden prompt, masterpiece\n" +
+        "Negative prompt: visible metadata\n" +
+        "Steps: 28, Sampler: DPM++ 2M Karras, CFG scale: 7, Seed: 987654321";
+
+    /// <summary>
+    /// Writes a PNG carrying a stealth payload, using the same layout the A1111 extension does:
+    /// signature, then a 32-bit big-endian bit count, then the payload, written into the low bit
+    /// of the chosen channels and walked in column-major order.
+    /// </summary>
+    internal static string WriteStealthPng(string signature, bool compressed, bool useAlpha, byte[]? text = null)
+    {
+        var payload = text ?? Encoding.UTF8.GetBytes(StealthPayload);
+        if (compressed)
+        {
+            using var buffer = new MemoryStream();
+            using (var gzip = new GZipStream(buffer, CompressionLevel.Optimal, leaveOpen: true))
+            {
+                gzip.Write(payload);
+            }
+
+            payload = buffer.ToArray();
+        }
+
+        var bits = new StringBuilder();
+        AppendBits(bits, Encoding.ASCII.GetBytes(signature));
+        bits.Append(Convert.ToString(payload.Length * 8, 2).PadLeft(32, '0'));
+        AppendBits(bits, payload);
+        var stream = bits.ToString();
+
+        const int width = 256;
+        const int height = 256;
+        var channels = useAlpha ? 4 : 3;
+        var pixels = new byte[width * height * channels];
+
+        // A flat opaque image, so flipping low bits stays invisible.
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            pixels[i] = (byte)(i % channels == 3 ? 255 : 128);
+        }
+
+        // Column-major, matching the reader: alpha mode uses the last channel, RGB mode uses
+        // red, green and blue in turn.
+        var bitChannels = useAlpha ? [3] : new[] { 0, 1, 2 };
+        for (var index = 0; index < stream.Length; index++)
+        {
+            var pixelIndex = index / bitChannels.Length;
+            var channel = bitChannels[index % bitChannels.Length];
+            var x = pixelIndex / height;
+            var y = pixelIndex % height;
+            var offset = ((y * width) + x) * channels + channel;
+            pixels[offset] = (byte)((pixels[offset] & 0xFE) | (stream[index] - '0'));
+        }
+
+        var settings = new PixelReadSettings(width, height, StorageType.Char,
+            useAlpha ? PixelMapping.RGBA : PixelMapping.RGB);
+        var path = Path.Combine(Path.GetTempPath(), $"picview_stealth_{Guid.NewGuid():N}.png");
+        using var image = new MagickImage(pixels, settings);
+        image.Write(path, MagickFormat.Png32);
+        return path;
+    }
+
+    private static void AppendBits(StringBuilder builder, byte[] data)
+    {
+        foreach (var b in data)
+        {
+            builder.Append(Convert.ToString(b, 2).PadLeft(8, '0'));
+        }
+    }
 }
