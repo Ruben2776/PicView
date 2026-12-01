@@ -4,6 +4,7 @@ using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Printing;
+using PicView.Avalonia.Views.Main;
 using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
@@ -26,6 +27,11 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     private readonly SecondaryWindowOpener _toolWindows = new(() => mainWindow, provider, () => mainWindow);
 
     /// <summary>
+    /// Shows this Main Window's Tool Windows that have a Tool Window State: Windowed, Floating or Docked.
+    /// </summary>
+    public ToolWindows ToolWindows => field ??= new ToolWindows(mainWindow, _toolWindows);
+
+    /// <summary>
     /// Opens the App Windows, shared by every Main Window, and Effects. A window opened outside the lifecycle, as in
     /// some tests, opens them as its own.
     /// </summary>
@@ -46,7 +52,11 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     /// <summary>
     /// Closes this window's Tool Windows, as it closes.
     /// </summary>
-    public void CloseToolWindows() => _toolWindows.CloseAll();
+    public void CloseToolWindows()
+    {
+        _toolWindows.CloseAll();
+        ToolWindows.CloseDocked();
+    }
 
     public async Task HandlePlatformUpdate(UpdateInfo updateInfo, string tempPath)
     {
@@ -221,11 +231,25 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         vm.ResizeImageViewModel ??= new ResizeImageViewModel();
         var config = new ResizeWindowConfig();
         config.Load();
-        await _toolWindows.OpenAsync(SecondaryWindowKind.SingleImageResize, new SecondaryWindowSpec(
-            factory => factory.CreateSingleImageResizeWindow(vm), WindowOwner.MainWindowExceptMacOS)
+        await ToolWindows.OpenAsync(new ToolWindowSpec(
+            SecondaryWindowKind.SingleImageResize,
+            () => new SingleImageResizeView
+            {
+                CloseRequested = () => _ = ToolWindows.CloseAsync(SecondaryWindowKind.SingleImageResize)
+            },
+            provider => provider.CreateSingleImageResizeWindow(vm),
+            config.WindowProperties!,
+            config.SaveAsync)
         {
             Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.Resize),
-            Placement = new SecondaryWindowPlacement.Remembered(config.WindowProperties!, config.SaveAsync)
+            WindowedOwner = WindowOwner.MainWindowExceptMacOS,
+            CanResize = false,
+            DataContext = vm,
+            OnClosing = view =>
+            {
+                ((SingleImageResizeView)view).Teardown();
+                return Task.CompletedTask;
+            }
         }).ConfigureAwait(false);
     }
 

@@ -1,0 +1,394 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using PicView.Core.ToolWindows;
+using R3;
+
+namespace PicView.Avalonia.CustomControls;
+
+/// <summary>
+/// Holds a Main Window's content and its Docked Tool Windows, one at each edge at most. The Tool Windows at the top
+/// and bottom span the whole width, and those at the left and right sit between them, beside the content. A Docked
+/// Tool Window that can resize has a splitter at its inner side; one that cannot takes the size of its content.
+/// </summary>
+public sealed class ToolWindowDock : Panel
+{
+    /// <summary>
+    /// The least room a Docked Tool Window that can resize takes along the axis away from its edge.
+    /// </summary>
+    public const double MinimumDockedSize = 120;
+
+    // The room a dragged splitter leaves the content
+    private const double MinimumContentSize = 100;
+    private const double SplitterThickness = 4;
+
+    private readonly Dictionary<ToolWindowEdge, Slot> _slots = [];
+    private readonly HashSet<ToolWindowEdge> _takenEdges = [];
+    private readonly ReactiveProperty<Size> _reserved = new(default);
+
+    /// <summary>
+    /// The room the Docked Tool Windows take from the content: the width of those at the left and right, and the
+    /// height of those at the top and bottom. Published on the UI thread.
+    /// </summary>
+    public ReadOnlyReactiveProperty<Size> Reserved => _reserved;
+
+    /// <summary>
+    /// The edges that hold a Tool Window.
+    /// </summary>
+    public IReadOnlySet<ToolWindowEdge> TakenEdges => _takenEdges;
+
+    /// <summary>
+    /// The edge <paramref name="view"/> is docked at, or null when it is not docked here.
+    /// </summary>
+    public ToolWindowEdge? EdgeOf(Control view)
+    {
+        foreach (var (edge, slot) in _slots)
+        {
+            if (ReferenceEquals(slot.View, view))
+            {
+                return edge;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The Docked Tool Window's view that <paramref name="visual"/> is in, or null when it is in none.
+    /// </summary>
+    public Control? DockedViewContaining(Visual? visual)
+    {
+        if (visual is null || _slots.Count is 0)
+        {
+            return null;
+        }
+
+        foreach (var ancestor in visual.GetSelfAndVisualAncestors())
+        {
+            if (ancestor is Slot slot && ReferenceEquals(slot.Parent, this))
+            {
+                return slot.View;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The room the Tool Window at <paramref name="edge"/> takes along the axis away from it, or 0 when the edge is
+    /// free.
+    /// </summary>
+    public double ExtentAt(ToolWindowEdge edge) => _slots.TryGetValue(edge, out var slot) ? slot.Extent : 0;
+
+    /// <summary>
+    /// Docks <paramref name="view"/> at <paramref name="edge"/>. Call on the UI thread.
+    /// </summary>
+    /// <param name="size">The remembered room it takes along the axis away from the edge, or null to take what its
+    /// content asks for. Not used when it cannot resize.</param>
+    /// <param name="canResize">Whether a splitter sets its size. Otherwise it takes the size of its content.</param>
+    /// <returns>False when the edge holds another Tool Window, and nothing was docked.</returns>
+    public bool Dock(Control view, ToolWindowEdge edge, double? size, bool canResize)
+    {
+        if (!ToolWindowDocking.CanDockTo(edge, _takenEdges, EdgeOf(view)))
+        {
+            return false;
+        }
+
+        if (EdgeOf(view) is { } current)
+        {
+            if (current == edge)
+            {
+                return true;
+            }
+
+            // It keeps the size it has
+            size = canResize && _slots[current].CanResize ? _slots[current].Extent : size;
+            Remove(current);
+        }
+
+        var slot = new Slot(this, view, edge, canResize);
+        _slots[edge] = slot;
+        _takenEdges.Add(edge);
+        // After the content, so a tool is drawn over anything the content lets out of its bounds
+        Children.Add(slot);
+
+        // Its size is known before the next layout, so the window is fitted once
+        slot.Measure(Size.Infinity);
+        var asked = slot.DesiredAlongAxis;
+        slot.Extent = canResize
+            ? ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value : asked, MinimumDockedSize, MaximumExtent(slot))
+            : asked;
+        InvalidateMeasure();
+        PublishReserved();
+        return true;
+    }
+
+    /// <summary>
+    /// Takes <paramref name="view"/> out of the edge it is docked at, so it can be shown elsewhere.
+    /// </summary>
+    /// <returns>The room it took, to remember, when it could resize; else null.</returns>
+    public double? Undock(Control view)
+    {
+        if (EdgeOf(view) is not { } edge)
+        {
+            return null;
+        }
+
+        var slot = _slots[edge];
+        Remove(edge);
+        InvalidateMeasure();
+        PublishReserved();
+        return slot.CanResize ? slot.Extent : null;
+    }
+
+    private void Remove(ToolWindowEdge edge)
+    {
+        var slot = _slots[edge];
+        _slots.Remove(edge);
+        _takenEdges.Remove(edge);
+        slot.Release();
+        Children.Remove(slot);
+    }
+
+    private void SetExtent(Slot slot, double extent)
+    {
+        extent = ToolWindowDocking.ReservedExtent(extent, MinimumDockedSize, MaximumExtent(slot));
+        if (extent.Equals(slot.Extent))
+        {
+            return;
+        }
+
+        slot.Extent = extent;
+        InvalidateMeasure();
+        PublishReserved();
+    }
+
+    // What is left along the slot's axis once the content keeps its least room. Unlimited before the first layout
+    private double MaximumExtent(Slot slot)
+    {
+        var (length, opposite) = slot.Edge switch
+        {
+            ToolWindowEdge.Left => (Bounds.Width, ExtentAt(ToolWindowEdge.Right)),
+            ToolWindowEdge.Right => (Bounds.Width, ExtentAt(ToolWindowEdge.Left)),
+            ToolWindowEdge.Top => (Bounds.Height, ExtentAt(ToolWindowEdge.Bottom)),
+            _ => (Bounds.Height, ExtentAt(ToolWindowEdge.Top))
+        };
+        return length > 0 ? length - opposite - MinimumContentSize : double.PositiveInfinity;
+    }
+
+    private void PublishReserved()
+    {
+        _reserved.Value = new Size(ExtentAt(ToolWindowEdge.Left) + ExtentAt(ToolWindowEdge.Right),
+            ExtentAt(ToolWindowEdge.Top) + ExtentAt(ToolWindowEdge.Bottom));
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // A tool that cannot resize takes what its content asks for, which may change as it is used
+        var contentSized = false;
+        foreach (var slot in _slots.Values)
+        {
+            if (slot.CanResize)
+            {
+                continue;
+            }
+
+            slot.Measure(Size.Infinity);
+            if (!slot.DesiredAlongAxis.Equals(slot.Extent))
+            {
+                slot.Extent = slot.DesiredAlongAxis;
+                contentSized = true;
+            }
+        }
+
+        if (contentSized)
+        {
+            PublishReserved();
+        }
+
+        var left = ExtentAt(ToolWindowEdge.Left);
+        var top = ExtentAt(ToolWindowEdge.Top);
+        var right = ExtentAt(ToolWindowEdge.Right);
+        var bottom = ExtentAt(ToolWindowEdge.Bottom);
+
+        var contentAvailable = new Size(Math.Max(0, availableSize.Width - left - right),
+            Math.Max(0, availableSize.Height - top - bottom));
+        var content = default(Size);
+        foreach (var child in Children)
+        {
+            if (child is Slot)
+            {
+                continue;
+            }
+
+            child.Measure(contentAvailable);
+            content = new Size(Math.Max(content.Width, child.DesiredSize.Width),
+                Math.Max(content.Height, child.DesiredSize.Height));
+        }
+
+        // A window that follows its content gives no size, so the tools take the content's: a tool never makes the
+        // window larger across its edge than the image does
+        var width = double.IsFinite(availableSize.Width) ? availableSize.Width : content.Width + left + right;
+        var rowHeight = double.IsFinite(availableSize.Height)
+            ? Math.Max(0, availableSize.Height - top - bottom)
+            : content.Height;
+        foreach (var slot in _slots.Values)
+        {
+            // A tool that cannot resize is left free along its axis, so it asks again when its content changes
+            var along = slot.CanResize ? slot.Extent : double.PositiveInfinity;
+            slot.Measure(slot.IsAtSide ? new Size(along, rowHeight) : new Size(width, along));
+        }
+
+        return new Size(content.Width + left + right, content.Height + top + bottom);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var left = ExtentAt(ToolWindowEdge.Left);
+        var top = ExtentAt(ToolWindowEdge.Top);
+        var right = ExtentAt(ToolWindowEdge.Right);
+        var bottom = ExtentAt(ToolWindowEdge.Bottom);
+        var rowHeight = Math.Max(0, finalSize.Height - top - bottom);
+        var contentWidth = Math.Max(0, finalSize.Width - left - right);
+
+        foreach (var child in Children)
+        {
+            if (child is not Slot slot)
+            {
+                child.Arrange(new Rect(left, top, contentWidth, rowHeight));
+                continue;
+            }
+
+            slot.Arrange(slot.Edge switch
+            {
+                ToolWindowEdge.Left => new Rect(0, top, left, rowHeight),
+                ToolWindowEdge.Right => new Rect(Math.Max(0, finalSize.Width - right), top, right, rowHeight),
+                ToolWindowEdge.Top => new Rect(0, 0, finalSize.Width, top),
+                _ => new Rect(0, Math.Max(0, finalSize.Height - bottom), finalSize.Width, bottom)
+            });
+        }
+
+        return finalSize;
+    }
+
+    /// <summary>
+    /// One edge's Tool Window: its view, and the splitter at its inner side when it can resize.
+    /// </summary>
+    private sealed class Slot : DockPanel
+    {
+        private readonly ToolWindowDock _dock;
+        private readonly Border? _splitter;
+        private PixelPoint _dragStart;
+        private double _extentAtDragStart;
+        private bool _isDragging;
+
+        public Slot(ToolWindowDock dock, Control view, ToolWindowEdge edge, bool canResize)
+        {
+            _dock = dock;
+            View = view;
+            Edge = edge;
+            CanResize = canResize;
+            ClipToBounds = true;
+            this[!BackgroundProperty] = new DynamicResourceExtension("WindowMainBackgroundColor");
+
+            if (canResize)
+            {
+                _splitter = new Border
+                {
+                    Background = Brushes.Transparent,
+                    Cursor = new Cursor(IsAtSide ? StandardCursorType.SizeWestEast : StandardCursorType.SizeNorthSouth)
+                };
+                _splitter[!Border.BorderBrushProperty] = new DynamicResourceExtension("WindowBorderColor");
+                if (IsAtSide)
+                {
+                    _splitter.Width = SplitterThickness;
+                    _splitter.BorderThickness = edge is ToolWindowEdge.Left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+                }
+                else
+                {
+                    _splitter.Height = SplitterThickness;
+                    _splitter.BorderThickness = edge is ToolWindowEdge.Top ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0);
+                }
+
+                SetDock(_splitter, edge switch
+                {
+                    ToolWindowEdge.Left => global::Avalonia.Controls.Dock.Right,
+                    ToolWindowEdge.Right => global::Avalonia.Controls.Dock.Left,
+                    ToolWindowEdge.Top => global::Avalonia.Controls.Dock.Bottom,
+                    _ => global::Avalonia.Controls.Dock.Top
+                });
+                _splitter.PointerPressed += OnSplitterPressed;
+                _splitter.PointerMoved += OnSplitterMoved;
+                _splitter.PointerReleased += OnSplitterReleased;
+                _splitter.PointerCaptureLost += (_, _) => _isDragging = false;
+                Children.Add(_splitter);
+            }
+
+            Children.Add(view);
+        }
+
+        public Control View { get; }
+        public ToolWindowEdge Edge { get; }
+        public bool CanResize { get; }
+
+        /// The room the slot takes along the axis away from its edge, splitter included
+        public double Extent { get; set; }
+
+        public bool IsAtSide => Edge is ToolWindowEdge.Left or ToolWindowEdge.Right;
+
+        public double DesiredAlongAxis => IsAtSide ? DesiredSize.Width : DesiredSize.Height;
+
+        /// Lets go of the view, so it can be shown elsewhere
+        public void Release() => Children.Remove(View);
+
+        private void OnSplitterPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+
+            _isDragging = true;
+            // In screen pixels, since the slot moves under the pointer as the window follows its new size
+            _dragStart = this.PointToScreen(e.GetPosition(this));
+            _extentAtDragStart = Extent;
+            e.Pointer.Capture(_splitter);
+            e.Handled = true;
+        }
+
+        private void OnSplitterMoved(object? sender, PointerEventArgs e)
+        {
+            if (!_isDragging)
+            {
+                return;
+            }
+
+            var now = this.PointToScreen(e.GetPosition(this));
+            var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+            var delta = Edge switch
+            {
+                ToolWindowEdge.Left => now.X - _dragStart.X,
+                ToolWindowEdge.Right => _dragStart.X - now.X,
+                ToolWindowEdge.Top => now.Y - _dragStart.Y,
+                _ => _dragStart.Y - now.Y
+            } / scaling;
+            _dock.SetExtent(this, _extentAtDragStart + delta);
+            e.Handled = true;
+        }
+
+        private void OnSplitterReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (!_isDragging)
+            {
+                return;
+            }
+
+            _isDragging = false;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }
+    }
+}

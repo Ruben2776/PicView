@@ -3,7 +3,7 @@ namespace PicView.Core.Config;
 public sealed class ImageInfoWindowConfig()
     : RememberedWindowConfig<ImageInfoWindowConfig.ImageInfoWindowProperties>("ImageInfoWindow.json")
 {
-    public class ImageInfoWindowProperties : RememberedWindowProperties
+    public class ImageInfoWindowProperties : RememberedToolWindowProperties
     {
         public ImageInfoWindowProperties()
         {

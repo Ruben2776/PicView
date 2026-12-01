@@ -63,6 +63,22 @@ _Avoid_: Current window, focused window
 A window that works on images. Most work on what their Main Window shows: Print, Image Information, Resize Image and Convert. A Main Window has at most one of each, and they close with it. Effects works on the active tab of the Active Main Window instead, following it as the user switches windows: PicView has at most one, and it stays open until it is closed or the last Main Window closes. Batch Resize works on files the user picks: PicView has at most one, it belongs to no Main Window, and it stays open when the Main Window it was opened from closes.
 _Avoid_: Secondary window, child window, dialog
 
+**Tool Window State**:
+How a Tool Window that works on what its Main Window shows is presented: **Windowed**, **Floating**, or **Docked** at one edge. The user changes it from the Tool Window's right-click menu, which also closes it. Each tool remembers its state for the whole app and opens in it; with nothing remembered it opens Windowed. Changing the state of an open Tool Window changes only that one: the same tool open in another Main Window stays as it is. Batch Resize and the App Windows have no state and are always decorated windows.
+_Avoid_: Dock mode, view mode, window mode (that is a Main Window's Window Mode)
+
+**Windowed**:
+The Tool Window State where the tool is a window of its own with its title bar.
+_Avoid_: Normal (that is a Window Mode), standalone, undocked
+
+**Floating**:
+The Tool Window State where the tool is a window with no title bar and no window decorations, owned by its Main Window on every platform, so it stays above it. It is moved by dragging its empty background. It shares its remembered size and position with Windowed.
+_Avoid_: Popup, overlay, undocked
+
+**Docked**:
+The Tool Window State where the tool sits inside its Main Window at one edge: left, top, right or bottom, with no title bar. An edge holds at most one Tool Window, and a taken edge cannot be chosen. It spans every tab and sits outside a Docked Gallery at the same edge. A splitter sets its size, remembered per tool; a tool that cannot resize takes the size of its content. It is Reserved Space, and it stays shown in fullscreen and when the interface is hidden. A tool remembered as Docked whose edge is taken opens Windowed that once and stays remembered as Docked.
+_Avoid_: Pinned, attached, side panel
+
 **Interface Visibility**:
 Which of a Main Window's bars show, their heights, and whether the hover bar may show. Derived from the window's own three interface settings and its Window Mode: fullscreen hides every bar; otherwise the titlebar follows the interface setting, the bottom bar shows only when the interface shows and its setting is on, and the hover bar may show when its setting is on and no bottom bar shows. The window derives it; nothing sets it.
 _Avoid_: UI shown, hidden UI, toggle UI (as a state)
@@ -298,7 +314,7 @@ The setting that lets an image scale past its native pixel size to fill the Avai
 _Avoid_: Stretch, upscale
 
 **Reserved Space**:
-The parts of the window that are not the image: titlebar, tab strip, bottom bar and a Docked Gallery. It is taken away before the image is fitted. The tab strip is part of it only while the window has two or more tabs, so the window is fitted again whenever the strip shows or hides, with AutoFit on or off.
+The parts of the window that are not the image: titlebar, tab strip, bottom bar, a Docked Gallery and every Docked Tool Window. It is taken away before the image is fitted. The tab strip is part of it only while the window has two or more tabs, so the window is fitted again whenever the strip shows or hides, with AutoFit on or off.
 _Avoid_: UI size, chrome, container
 
 **Available Area**:

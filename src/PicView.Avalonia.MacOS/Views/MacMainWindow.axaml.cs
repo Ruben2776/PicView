@@ -29,6 +29,7 @@ public partial class MacMainWindow : MainWindow
         SharedBottomBar = BottomBar;
         SharedTitleBar = Titlebar;
         SharedMainView = MainView;
+        SharedToolDock = ToolDock;
         UIHelper.Initialize(this);
     }
 

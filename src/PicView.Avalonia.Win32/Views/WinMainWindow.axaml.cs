@@ -30,6 +30,7 @@ public partial class WinMainWindow : MainWindow
         SharedBottomBar = BottomBar;
         SharedTitleBar = Titlebar;
         SharedMainView = MainView;
+        SharedToolDock = ToolDock;
         UIHelper.Initialize(this);
         ArrangedWindowHook.Attach(this);
     }

@@ -1,4 +1,5 @@
 using PicView.Core.Config;
+using PicView.Core.ToolWindows;
 
 namespace PicView.Tests.Config;
 
@@ -198,6 +199,63 @@ public sealed class RememberedWindowConfigTests : IDisposable
         Assert.DoesNotContain("CompressionIndex", json);
         Assert.DoesNotContain("ResizeIndex", json);
         Assert.DoesNotContain("GenerateThumbnailsIndex", json);
+    }
+
+    [Fact]
+    public async Task ImageInfoWindowConfig_SaveThenLoad_KeepsToolWindowState()
+    {
+        var config = Prepare(new ImageInfoWindowConfig());
+        config.Load();
+        config.WindowProperties!.State = ToolWindowMode.Docked;
+        config.WindowProperties.DockEdge = ToolWindowEdge.Left;
+        config.WindowProperties.DockedSize = 333;
+        await config.SaveAsync();
+
+        var properties = Reload(config, new ImageInfoWindowConfig()).WindowProperties!;
+        Assert.Equal(ToolWindowMode.Docked, properties.State);
+        Assert.Equal(ToolWindowEdge.Left, properties.DockEdge);
+        Assert.Equal(333, properties.DockedSize);
+    }
+
+    /// <summary>
+    /// A file written before a Tool Window had a state has none of its fields, and reads as Windowed.
+    /// </summary>
+    [Fact]
+    public async Task EffectsWindowConfig_FileWithoutAState_ReadsAsWindowed()
+    {
+        var config = Prepare(new EffectsWindowConfig());
+        await File.WriteAllTextAsync(config.PathOverride!, """
+            {
+              "Top": 30,
+              "Left": 40,
+              "Maximized": false
+            }
+            """);
+
+        config.Load();
+
+        var properties = config.WindowProperties!;
+        Assert.Equal(30, properties.Top);
+        Assert.Equal(ToolWindowMode.Windowed, properties.State);
+        Assert.Null(properties.DockEdge);
+        Assert.Null(properties.DockedSize);
+    }
+
+    /// <summary>
+    /// The five tools that work on what their Main Window shows remember a state; Batch Resize and the App Windows
+    /// have none.
+    /// </summary>
+    [Fact]
+    public void ToolWindowProperties_OnlyTheDockableTools_RememberAState()
+    {
+        Assert.IsAssignableFrom<IToolWindowProperties>(new ConvertWindowConfig.ConvertWindowProperties());
+        Assert.IsAssignableFrom<IToolWindowProperties>(new EffectsWindowConfig.EffectsWindowProperties());
+        Assert.IsAssignableFrom<IToolWindowProperties>(new ImageInfoWindowConfig.ImageInfoWindowProperties());
+        Assert.IsAssignableFrom<IToolWindowProperties>(new PrintWindowConfig.PrintWindowProperties());
+        Assert.IsAssignableFrom<IToolWindowProperties>(new ResizeWindowConfig.ResizeWindowProperties());
+        Assert.False(new BatchResizeWindowConfig.BatchResizeWindowProperties() is IToolWindowProperties);
+        Assert.False(new SettingsWindowConfig.SettingsWindowProperties() is IToolWindowProperties);
+        Assert.False(new KeybindingWindowConfig.KeybindingWindowProperties() is IToolWindowProperties);
     }
 
     private TConfig Prepare<TConfig>(TConfig config) where TConfig : Core.Config.ConfigFileManagement.ConfigFile

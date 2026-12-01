@@ -1,0 +1,406 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
+using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Input;
+using PicView.Avalonia.Interfaces;
+using PicView.Core.Config;
+using PicView.Core.ToolWindows;
+
+namespace PicView.Avalonia.Services;
+
+/// <summary>
+/// Shows one Main Window's Tool Windows that have a Tool Window State, and moves each between Windowed, Floating
+/// and Docked. A tool's view is created once per open and is what moves. Windowed and Floating are windows of the
+/// Main Window's <see cref="SecondaryWindowOpener"/>, so they are placed, remembered and closed as every Tool Window
+/// is; Docked sits in the Main Window's <see cref="ToolWindowDock"/>. Everything here runs on the UI thread.
+/// </summary>
+/// <param name="mainWindow">The Main Window the tools belong to.</param>
+/// <param name="opener">Opens the windows of the Main Window's Tool Windows.</param>
+public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener opener)
+{
+    // The edge a tool docks to when it is asked to dock and remembers none
+    private const ToolWindowEdge DefaultEdge = ToolWindowEdge.Right;
+
+    private static readonly IReadOnlySet<ToolWindowEdge> NoEdges = new HashSet<ToolWindowEdge>();
+
+    private readonly Dictionary<SecondaryWindowKind, OpenTool> _open = [];
+
+    // The windows closing because their tool moves to another state, which must not close the tool
+    private readonly HashSet<Window> _switchingAway = [];
+
+    private ToolWindowDock? Dock => mainWindow.SharedToolDock;
+
+    /// <summary>
+    /// Whether the tool of this kind is open, in any state.
+    /// </summary>
+    public bool IsOpen(SecondaryWindowKind kind) => _open.ContainsKey(kind);
+
+    /// <summary>
+    /// The state the open tool of this kind is in, or null when it is not open.
+    /// </summary>
+    public ToolWindowMode? ModeOf(SecondaryWindowKind kind) => _open.TryGetValue(kind, out var tool) ? tool.Mode : null;
+
+    /// <summary>
+    /// The edge the open tool of this kind is docked at, or null when it is not Docked.
+    /// </summary>
+    public ToolWindowEdge? EdgeOf(SecondaryWindowKind kind) =>
+        _open.TryGetValue(kind, out var tool) && tool.Mode is ToolWindowMode.Docked ? tool.Edge : null;
+
+    /// <summary>
+    /// The view of the open tool of this kind, or null when it is not open.
+    /// </summary>
+    public Control? ViewOf(SecondaryWindowKind kind) => _open.TryGetValue(kind, out var tool) ? tool.View : null;
+
+    /// <summary>
+    /// Whether the open tool of this kind may dock to <paramref name="edge"/>: the Main Window has a dock, and the
+    /// edge is free or the tool's own.
+    /// </summary>
+    public bool CanDockTo(SecondaryWindowKind kind, ToolWindowEdge edge) =>
+        Dock is { } dock && _open.TryGetValue(kind, out var tool) &&
+        ToolWindowDocking.CanDockTo(edge, dock.TakenEdges, tool.Mode is ToolWindowMode.Docked ? tool.Edge : null);
+
+    /// <summary>
+    /// Opens the tool in the state it remembers, or brings the open one to the front. A tool remembered as Docked
+    /// whose edge is taken opens Windowed, and stays remembered as Docked.
+    /// </summary>
+    public Task OpenAsync(ToolWindowSpec spec) =>
+        Dispatcher.UIThread.CheckAccess() ? OpenOnUIThreadAsync(spec) : Dispatcher.UIThread.InvokeAsync(() => OpenOnUIThreadAsync(spec));
+
+    /// <summary>
+    /// Moves the open tool of this kind to another state, keeping its view, and remembers the state. Its
+    /// <see cref="ToolWindowSpec.OnClosing"/> does not run.
+    /// </summary>
+    /// <param name="edge">The edge to dock to; the remembered one when null.</param>
+    /// <returns>False when the tool is not open, or the edge holds another Tool Window.</returns>
+    public Task<bool> ChangeStateAsync(SecondaryWindowKind kind, ToolWindowMode mode, ToolWindowEdge? edge = null) =>
+        Dispatcher.UIThread.CheckAccess()
+            ? ChangeStateOnUIThreadAsync(kind, mode, edge)
+            : Dispatcher.UIThread.InvokeAsync(() => ChangeStateOnUIThreadAsync(kind, mode, edge));
+
+    /// <summary>
+    /// Closes the tool of this kind, in whichever state it is.
+    /// </summary>
+    public Task CloseAsync(SecondaryWindowKind kind) =>
+        Dispatcher.UIThread.CheckAccess() ? CloseOnUIThreadAsync(kind) : Dispatcher.UIThread.InvokeAsync(() => CloseOnUIThreadAsync(kind));
+
+    /// <summary>
+    /// Closes the Docked tools, as their Main Window closes. Its opener closes the Windowed and Floating ones.
+    /// </summary>
+    public void CloseDocked()
+    {
+        foreach (var (kind, tool) in _open.ToArray())
+        {
+            if (tool.Mode is ToolWindowMode.Docked)
+            {
+                _ = CloseOnUIThreadAsync(kind);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Asks whether a key pressed in the Main Window belongs to a Docked tool instead of the window's Keybinds: Escape
+    /// closes the Docked tool that has focus, and a text box in it keeps the keys it edits with.
+    /// </summary>
+    /// <returns>Whether the key was the tool's, so the Main Window leaves it alone.</returns>
+    public bool KeyDown(Keybind keybind, IInputElement? focused)
+    {
+        if (Dock?.DockedViewContaining(focused as Visual) is not { } view)
+        {
+            return false;
+        }
+
+        foreach (var (kind, tool) in _open)
+        {
+            if (!ReferenceEquals(tool.View, view))
+            {
+                continue;
+            }
+
+            // A recording Keybind box records Escape instead
+            if (keybind.Key is Key.Escape && keybind.Modifiers is KeyModifiers.None && tool.Spec.CloseOnEscape &&
+                !FocusedInput.OwnsKeybind(focused, InputDispatch.CancelKeybind))
+            {
+                // Escape is still held as the Main Window takes focus, and would go on to close it too
+                mainWindow.KeybindRouter.IgnoreUntilReleased(Key.Escape);
+                _ = CloseOnUIThreadAsync(kind);
+                return true;
+            }
+
+            break;
+        }
+
+        return FocusedInput.OwnsKeybind(focused, keybind);
+    }
+
+    /// <summary>
+    /// The right-click menu of the open tool of this kind, or null when it is not open.
+    /// </summary>
+    internal ToolWindowMenu? MenuOf(SecondaryWindowKind kind) => _open.TryGetValue(kind, out var tool) ? tool.Menu : null;
+
+    private async Task OpenOnUIThreadAsync(ToolWindowSpec spec)
+    {
+        if (_open.TryGetValue(spec.Kind, out var open))
+        {
+            await BringAsync(open).ConfigureAwait(true);
+            return;
+        }
+
+        var view = spec.CreateView();
+        if (spec.DataContext is not null)
+        {
+            view.DataContext = spec.DataContext;
+        }
+
+        var tool = new OpenTool(spec, view);
+        tool.Menu = ToolWindowMenu.Attach(view, this, spec.Kind);
+        _open[spec.Kind] = tool;
+
+        var properties = spec.Properties;
+        var mode = ToolWindowDocking.OpensAs(properties.State, properties.DockEdge, Dock?.TakenEdges ?? NoEdges);
+        if (!await PresentAsync(tool, mode, properties.DockEdge ?? DefaultEdge).ConfigureAwait(true))
+        {
+            // No window could be created for it, and nothing was shown
+            _open.Remove(spec.Kind);
+            return;
+        }
+
+        if (spec.OnOpened is not null)
+        {
+            await spec.OnOpened(view).ConfigureAwait(true);
+        }
+    }
+
+    private async Task<bool> ChangeStateOnUIThreadAsync(SecondaryWindowKind kind, ToolWindowMode mode, ToolWindowEdge? edge)
+    {
+        if (!_open.TryGetValue(kind, out var tool))
+        {
+            return false;
+        }
+
+        var properties = tool.Spec.Properties;
+        var target = edge ?? properties.DockEdge ?? DefaultEdge;
+        if (mode is ToolWindowMode.Docked && !CanDockTo(kind, target))
+        {
+            return false;
+        }
+
+        if (tool.Mode == mode && (mode is not ToolWindowMode.Docked || tool.Edge == target))
+        {
+            return true;
+        }
+
+        // The view leaves where it is
+        if (tool.Mode is ToolWindowMode.Docked)
+        {
+            // Moved from edge to edge by the dock itself, which keeps its size
+            if (mode is not ToolWindowMode.Docked && Dock?.Undock(tool.View) is { } size)
+            {
+                properties.DockedSize = size;
+            }
+        }
+        else if (tool.Window is { } window)
+        {
+            _switchingAway.Add(window);
+            tool.Window = null;
+            if (window is IToolWindowShell shell)
+            {
+                shell.ToolView = null;
+            }
+
+            // Remembers its bounds, which Windowed and Floating share, so the next window opens where this one was
+            window.Close();
+        }
+
+        if (!await PresentAsync(tool, mode, target).ConfigureAwait(true))
+        {
+            // Nothing shows the tool any more, so it has closed
+            await ForgetAsync(tool).ConfigureAwait(true);
+            return false;
+        }
+
+        properties.State = tool.Mode;
+        if (tool.Mode is ToolWindowMode.Docked)
+        {
+            properties.DockEdge = tool.Edge;
+        }
+
+        await tool.Spec.Save().ConfigureAwait(true);
+        return true;
+    }
+
+    private async Task CloseOnUIThreadAsync(SecondaryWindowKind kind)
+    {
+        if (!_open.TryGetValue(kind, out var tool))
+        {
+            return;
+        }
+
+        if (tool.Mode is not ToolWindowMode.Docked)
+        {
+            // Its window's closing forgets the tool
+            opener.Close(kind);
+            return;
+        }
+
+        var hadFocus = ReferenceEquals(Dock?.DockedViewContaining(mainWindow.FocusManager?.GetFocusedElement() as Visual), tool.View);
+        if (Dock?.Undock(tool.View) is { } size)
+        {
+            tool.Spec.Properties.DockedSize = size;
+        }
+
+        try
+        {
+            await ForgetAsync(tool).ConfigureAwait(true);
+        }
+        finally
+        {
+            await tool.Spec.Save().ConfigureAwait(true);
+            if (hadFocus)
+            {
+                mainWindow.Focus();
+            }
+        }
+    }
+
+    // Shows the tool's view, which is in no host, in a state. Docked falls back to Windowed when the edge cannot be
+    // had. False when no window could be created
+    private async Task<bool> PresentAsync(OpenTool tool, ToolWindowMode mode, ToolWindowEdge edge)
+    {
+        var spec = tool.Spec;
+        if (mode is ToolWindowMode.Docked && Dock is { } dock &&
+            dock.Dock(tool.View, edge, spec.Properties.DockedSize, spec.CanResize))
+        {
+            tool.Mode = ToolWindowMode.Docked;
+            tool.Edge = edge;
+            tool.Window = null;
+            return true;
+        }
+
+        var floating = mode is ToolWindowMode.Floating;
+        var window = await opener.OpenAsync(spec.Kind, HostSpec(tool, floating)).ConfigureAwait(true);
+        if (window is null)
+        {
+            return false;
+        }
+
+        tool.Mode = floating ? ToolWindowMode.Floating : ToolWindowMode.Windowed;
+        tool.Window = window;
+        return true;
+    }
+
+    // How the opener opens the window that shows the tool when Windowed or Floating
+    private SecondaryWindowSpec HostSpec(OpenTool tool, bool floating)
+    {
+        var spec = tool.Spec;
+        return new SecondaryWindowSpec(provider =>
+        {
+            var window = floating ? new FloatingToolWindow(spec.CanResize) : spec.CreateWindowed(provider);
+            switch (window)
+            {
+                case null:
+                    return null;
+                case IToolWindowShell shell:
+                    shell.ToolView = tool.View;
+                    return window;
+                default:
+                    throw new InvalidOperationException(
+                        $"{window.GetType().Name} must be an {nameof(IToolWindowShell)} to show a Tool Window's view.");
+            }
+        }, floating ? WindowOwner.MainWindow : spec.WindowedOwner)
+        {
+            Title = spec.Title,
+            Placement = new SecondaryWindowPlacement.Remembered(
+                floating ? new NeverMaximized(spec.Properties) : spec.Properties, spec.Save),
+            CloseOnEscape = spec.CloseOnEscape,
+            Configure = floating ? null : spec.ConfigureWindowed,
+            OnClosing = window => OnHostClosingAsync(tool, window)
+        };
+    }
+
+    // The tool's window closes: by the user, by Escape or with its Main Window, which closes the tool; or because the
+    // tool moves to another state, which does not
+    private Task OnHostClosingAsync(OpenTool tool, Window window)
+    {
+        if (_switchingAway.Remove(window))
+        {
+            return Task.CompletedTask;
+        }
+
+        return ForgetAsync(tool);
+    }
+
+    private async Task ForgetAsync(OpenTool tool)
+    {
+        if (_open.TryGetValue(tool.Spec.Kind, out var current) && ReferenceEquals(current, tool))
+        {
+            _open.Remove(tool.Spec.Kind);
+        }
+
+        tool.Window = null;
+        if (tool.Spec.OnClosing is not null)
+        {
+            await tool.Spec.OnClosing(tool.View).ConfigureAwait(true);
+        }
+    }
+
+    private async Task BringAsync(OpenTool tool)
+    {
+        if (tool.Mode is ToolWindowMode.Docked)
+        {
+            tool.View.Focus();
+            return;
+        }
+
+        // Open already, so the opener brings its window to the front and creates nothing
+        await opener.OpenAsync(tool.Spec.Kind, HostSpec(tool, tool.Mode is ToolWindowMode.Floating)).ConfigureAwait(true);
+    }
+
+    private sealed class OpenTool(ToolWindowSpec spec, Control view)
+    {
+        public ToolWindowSpec Spec { get; } = spec;
+        public Control View { get; } = view;
+        public ToolWindowMenu? Menu { get; set; }
+        public ToolWindowMode Mode { get; set; }
+        public ToolWindowEdge Edge { get; set; }
+
+        /// The window that shows the view while Windowed or Floating
+        public Window? Window { get; set; }
+    }
+
+    /// A Floating window has no way to maximize, so it never opens maximized, also when the tool was maximized
+    /// while Windowed.
+    private sealed class NeverMaximized(IWindowProperties properties) : IWindowProperties
+    {
+        public int? Top
+        {
+            get => properties.Top;
+            set => properties.Top = value;
+        }
+
+        public int? Left
+        {
+            get => properties.Left;
+            set => properties.Left = value;
+        }
+
+        public double? Width
+        {
+            get => properties.Width;
+            set => properties.Width = value;
+        }
+
+        public double? Height
+        {
+            get => properties.Height;
+            set => properties.Height = value;
+        }
+
+        public bool Maximized
+        {
+            get => false;
+            set => properties.Maximized = value;
+        }
+    }
+}

@@ -536,8 +536,15 @@ public sealed class MainWindowLifecycle
     {
         if (sender is MainWindow window)
         {
-            await window.KeybindRouter.KeyDownAsync(new Keybind(e.Key, e.KeyModifiers),
-                window.FocusManager?.GetFocusedElement()).ConfigureAwait(false);
+            var keybind = new Keybind(e.Key, e.KeyModifiers);
+            var focused = window.FocusManager?.GetFocusedElement();
+            // A Docked Tool Window with focus closes on Escape and types in its own text boxes
+            if (window.MainWindowInitializer.ToolWindows.KeyDown(keybind, focused))
+            {
+                return;
+            }
+
+            await window.KeybindRouter.KeyDownAsync(keybind, focused).ConfigureAwait(false);
         }
     }
 
