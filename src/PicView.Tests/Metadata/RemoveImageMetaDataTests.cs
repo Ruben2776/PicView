@@ -1,0 +1,85 @@
+﻿using ImageMagick;
+using PicView.Core.Exif;
+using PicView.Core.Metadata;
+
+namespace PicView.Tests.Metadata;
+
+public class RemoveImageMetaDataTests
+{
+    private const string Parameters = "a cat\nNegative prompt: dog\nSteps: 20, Sampler: Euler";
+
+    [Theory]
+    [InlineData("png")]
+    [InlineData("jpeg-usercomment")]
+    [InlineData("webp-usercomment")]
+    [InlineData("jpeg-com")]
+    public async Task RemoveImageMetaData_StripsStoredAiMetadata(string kind)
+    {
+        var path = kind switch
+        {
+            "png" => WriteA1111Png(),
+            "jpeg-usercomment" => SdTestFiles.WriteJpegWithUserComment(SdTestFiles.AsciiUserComment(Parameters)),
+            "webp-usercomment" => SdTestFiles.WriteWebPWithUserComment(SdTestFiles.AsciiUserComment(Parameters)),
+            _ => SdTestFiles.WriteJpegWithComment(Parameters)
+        };
+        try
+        {
+            var file = new FileInfo(path);
+            Assert.NotNull(MetadataReader.Read(file).AiMetadata);
+
+            Assert.True(await ExifWriter.RemoveImageMetaData(file));
+
+            var snapshot = MetadataReader.Read(new FileInfo(path));
+            Assert.Null(snapshot.AiMetadata);
+
+            // The reader maps ImageMagick's own date: attributes to an empty profile, so no Exif values is the check
+            Assert.True(snapshot.Profile is null || !snapshot.Profile.Values.Any());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task RemoveImageMetaData_StealthPng_KeepsThePixelPrompt()
+    {
+        var path = SdTestFiles.WriteStealthPng("stealth_pngcomp", compressed: true, useAlpha: true);
+        try
+        {
+            File.WriteAllBytes(path, SdTestFiles.InsertTextChunk(File.ReadAllBytes(path), "parameters", Parameters));
+            var file = new FileInfo(path);
+            Assert.NotNull(MetadataReader.Read(file).AiMetadata);
+            var before = SdMetadataReader.ReadStealth(file);
+            Assert.NotNull(before);
+
+            Assert.True(await ExifWriter.RemoveImageMetaData(file));
+
+            var snapshot = MetadataReader.Read(new FileInfo(path));
+            Assert.Null(snapshot.AiMetadata);
+            Assert.True(snapshot.IsStealthCandidate);
+            var after = SdMetadataReader.ReadStealth(new FileInfo(path));
+            Assert.NotNull(after);
+            Assert.Equal(before.Prompt, after.Prompt);
+            Assert.Equal(before.Settings, after.Settings);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // SdTestFiles.WritePng is not decodable, so a real PNG gets the parameters chunk
+    private static string WriteA1111Png()
+    {
+        byte[] png;
+        using (var image = new MagickImage(MagickColors.Gray, 8, 8))
+        {
+            png = image.ToByteArray(MagickFormat.Png);
+        }
+
+        var path = Path.Combine(Path.GetTempPath(), $"picview_rm_{Guid.NewGuid():N}.png");
+        File.WriteAllBytes(path, SdTestFiles.InsertTextChunk(png, "parameters", Parameters));
+        return path;
+    }
+}
