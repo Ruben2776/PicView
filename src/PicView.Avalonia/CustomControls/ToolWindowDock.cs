@@ -27,6 +27,9 @@ public sealed class ToolWindowDock : Panel
     private const double MinimumContentSize = 100;
     private const double SplitterThickness = 4;
 
+    // The line along a Docked Tool Window's inner side, between it and the content
+    private const double EdgeLineThickness = 1;
+
     // The strip across the top of a Docked Tool Window that a drag starts on, and the distance it moves to tear off
     private const double HandleThickness = 12;
     private const double TearOffDistance = 20;
@@ -36,7 +39,6 @@ public sealed class ToolWindowDock : Panel
     private readonly HashSet<ToolWindowEdge> _takenEdges = [];
     private readonly ReactiveProperty<Size> _reserved = new(default);
     private readonly Border _preview;
-    private ToolWindowEdge? _previewEdge;
     private double _previewExtent;
     private Slot? _tearing;
     private bool _tornOff;
@@ -213,10 +215,10 @@ public sealed class ToolWindowDock : Panel
         var handle = HandleExtentAt(edge);
         if (!canResize)
         {
-            return along + handle;
+            return along + EdgeLineThickness + handle;
         }
 
-        var asked = along + SplitterThickness + handle;
+        var asked = along + EdgeLineThickness + SplitterThickness + handle;
         return ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value + handle : asked, MinimumDockedSize,
             MaximumExtent(edge));
     }
@@ -227,7 +229,7 @@ public sealed class ToolWindowDock : Panel
     /// </summary>
     public void ShowPreview(ToolWindowEdge edge, double extent)
     {
-        _previewEdge = edge;
+        PreviewEdge = edge;
         _previewExtent = extent;
         _preview.IsVisible = true;
         if (Children.Count > 0 && !ReferenceEquals(Children[^1], _preview))
@@ -245,7 +247,7 @@ public sealed class ToolWindowDock : Panel
     /// </summary>
     public void HidePreview()
     {
-        _previewEdge = null;
+        PreviewEdge = null;
         _preview.IsVisible = false;
         InvalidateArrange();
     }
@@ -253,12 +255,12 @@ public sealed class ToolWindowDock : Panel
     /// <summary>
     /// The edge the Dock Preview is shown at, or null when it is hidden.
     /// </summary>
-    public ToolWindowEdge? PreviewEdge => _previewEdge;
+    public ToolWindowEdge? PreviewEdge { get; private set; }
 
     /// <summary>
     /// Where the Dock Preview is drawn, once laid out.
     /// </summary>
-    public Rect PreviewBounds => _previewEdge is null ? default : _preview.Bounds;
+    public Rect PreviewBounds => PreviewEdge is null ? default : _preview.Bounds;
 
     // The room a Drag Handle adds along the axis away from its edge: the handle is a strip across the top, which is the
     // height of a tool at the top and bottom only
@@ -412,11 +414,13 @@ public sealed class ToolWindowDock : Panel
             }
 
             slot.Measure(Size.Infinity);
-            if (!slot.DesiredAlongAxis.Equals(slot.Extent))
+            if (slot.DesiredAlongAxis.Equals(slot.Extent))
             {
-                slot.Extent = slot.DesiredAlongAxis;
-                contentSized = true;
+                continue;
             }
+
+            slot.Extent = slot.DesiredAlongAxis;
+            contentSized = true;
         }
 
         if (contentSized)
@@ -479,7 +483,7 @@ public sealed class ToolWindowDock : Panel
         {
             if (ReferenceEquals(child, _preview))
             {
-                child.Arrange(_previewEdge is { } previewEdge ? EdgeRect(previewEdge, _previewExtent, finalSize) : default);
+                child.Arrange(PreviewEdge is { } previewEdge ? EdgeRect(previewEdge, _previewExtent, finalSize) : default);
                 continue;
             }
 
@@ -517,6 +521,19 @@ public sealed class ToolWindowDock : Panel
             this[!BackgroundProperty] = new DynamicResourceExtension("WindowMainBackgroundColor");
             HandleExtent = dock.HandleExtentAt(edge);
 
+            // First, so it is outermost on the inner side, at the content's edge
+            var edgeLine = new Border();
+            edgeLine[!Border.BorderBrushProperty] = new DynamicResourceExtension("ToolWindowButtonBorderColor");
+            edgeLine.BorderThickness = edge switch
+            {
+                ToolWindowEdge.Left => new Thickness(0, 0, EdgeLineThickness, 0),
+                ToolWindowEdge.Right => new Thickness(EdgeLineThickness, 0, 0, 0),
+                ToolWindowEdge.Top => new Thickness(0, 0, 0, EdgeLineThickness),
+                _ => new Thickness(0, EdgeLineThickness, 0, 0)
+            };
+            SetDock(edgeLine, InnerSide(edge));
+            Children.Add(edgeLine);
+
             if (dock.ShowsHandles)
             {
                 _handle = new Border
@@ -538,25 +555,16 @@ public sealed class ToolWindowDock : Panel
                     Background = Brushes.Transparent,
                     Cursor = new Cursor(IsAtSide ? StandardCursorType.SizeWestEast : StandardCursorType.SizeNorthSouth)
                 };
-                _splitter[!Border.BorderBrushProperty] = new DynamicResourceExtension("WindowBorderColor");
                 if (IsAtSide)
                 {
                     _splitter.Width = SplitterThickness;
-                    _splitter.BorderThickness = edge is ToolWindowEdge.Left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
                 }
                 else
                 {
                     _splitter.Height = SplitterThickness;
-                    _splitter.BorderThickness = edge is ToolWindowEdge.Top ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0);
                 }
 
-                SetDock(_splitter, edge switch
-                {
-                    ToolWindowEdge.Left => global::Avalonia.Controls.Dock.Right,
-                    ToolWindowEdge.Right => global::Avalonia.Controls.Dock.Left,
-                    ToolWindowEdge.Top => global::Avalonia.Controls.Dock.Bottom,
-                    _ => global::Avalonia.Controls.Dock.Top
-                });
+                SetDock(_splitter, InnerSide(edge));
                 _splitter.PointerPressed += OnSplitterPressed;
                 _splitter.PointerMoved += OnSplitterMoved;
                 _splitter.PointerReleased += OnSplitterReleased;
@@ -584,7 +592,16 @@ public sealed class ToolWindowDock : Panel
         /// Lets go of the view, so it can be shown elsewhere
         public void Release() => Children.Remove(View);
 
-        private static Control CreateGrip()
+        // The side that faces the content
+        private static global::Avalonia.Controls.Dock InnerSide(ToolWindowEdge edge) => edge switch
+        {
+            ToolWindowEdge.Left => global::Avalonia.Controls.Dock.Right,
+            ToolWindowEdge.Right => global::Avalonia.Controls.Dock.Left,
+            ToolWindowEdge.Top => global::Avalonia.Controls.Dock.Bottom,
+            _ => global::Avalonia.Controls.Dock.Top
+        };
+
+        private static StackPanel CreateGrip()
         {
             var grip = new StackPanel
             {

@@ -1,12 +1,12 @@
 <UserControl
     x:Class="PicView.Avalonia.Views.Main.SingleImageResizeView"
+    x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main"
     xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
-    x:DataType="viewModels:MainWindowViewModel">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Styles>
         <!--  Windowed and Floating: the controls sit side by side  -->
         <Style Selector="StackPanel.stackRow">
@@ -69,117 +69,120 @@
             <Setter Property="Margin" Value="30,0,30,20" />
         </Style>
     </UserControl.Styles>
-    <Panel x:Name="BgPanel" Background="{DynamicResource WindowMainBackgroundColor}">
-        <uc:SpinWaiter x:Name="SpinWaiter" IsVisible="False" />
+    <Panel Background="{DynamicResource WindowMainBackgroundColor}" x:Name="BgPanel">
+        <uc:SpinWaiter IsVisible="False" x:Name="SpinWaiter" />
 
         <DockPanel x:Name="ParentContainer">
-            <Border x:Name="MainBorder" DockPanel.Dock="Top">
+            <Border
+                BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
+                DockPanel.Dock="Top"
+                x:Name="MainBorder">
                 <StackPanel Margin="30">
 
-                    <StackPanel x:Name="SizeRow" Classes="stackRow">
+                    <StackPanel Classes="stackRow" x:Name="SizeRow">
                         <StackPanel>
                             <TextBlock
-                                Margin="4,0,0,5"
                                 Classes="txt bold"
                                 Foreground="{DynamicResource MainTextColor}"
+                                Margin="4,0,0,5"
                                 Text="{Binding Translation.Width.Value, Mode=OneWay}" />
                             <customControls:NumTextBox
-                                x:Name="PixelWidthTextBox"
-                                Width="195"
-                                Height="35"
-                                Margin="0"
                                 BorderThickness="1"
                                 Classes="hover TStyle"
                                 CornerRadius="4"
                                 Foreground="{DynamicResource MainTextColor}"
+                                Height="35"
+                                Margin="0"
                                 Text="{Binding ResizeImageViewModel.DesiredPixelWidth.Value, Mode=TwoWay}"
                                 ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
-                                                              Mode=OneWay}" />
+                                                              Mode=OneWay}"
+                                Width="195"
+                                x:Name="PixelWidthTextBox" />
                         </StackPanel>
 
                         <customControls:IconButton
-                            x:Name="LinkChainButton"
-                            Width="38"
-                            Height="35"
                             Background="Transparent"
                             Classes="MenuItemHover"
                             CornerRadius="6"
                             Foreground="{DynamicResource MainTextColor}"
+                            Height="35"
                             Icon="{StaticResource LinkChainImage}"
                             IconHeight="21"
-                            IconWidth="21" />
+                            IconWidth="21"
+                            Width="38"
+                            x:Name="LinkChainButton" />
 
 
                         <StackPanel>
                             <TextBlock
-                                Margin="4,0,0,5"
                                 Classes="txt bold"
                                 Foreground="{DynamicResource MainTextColor}"
+                                Margin="4,0,0,5"
                                 Text="{Binding Translation.Height.Value, Mode=OneWay}" />
                             <customControls:NumTextBox
-                                x:Name="PixelHeightTextBox"
-                                Width="195"
-                                Height="35"
-                                Margin="0"
                                 Classes="hover TStyle"
                                 CornerRadius="4"
                                 Foreground="{DynamicResource MainTextColor}"
+                                Height="35"
+                                Margin="0"
                                 Text="{Binding ResizeImageViewModel.DesiredPixelHeight.Value, Mode=TwoWay}"
                                 ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
-                                                              Mode=OneWay}" />
+                                                              Mode=OneWay}"
+                                Width="195"
+                                x:Name="PixelHeightTextBox" />
                         </StackPanel>
                     </StackPanel>
 
                     <StackPanel Classes="stackRow">
                         <StackPanel>
                             <TextBlock
-                                Margin="5,0,0,2"
                                 Classes="txt bold"
                                 Foreground="{DynamicResource MainTextColor}"
+                                Margin="5,0,0,2"
                                 Text="{Binding Translation.Quality.Value, Mode=OneWay}" />
                             <customControls:CustomSlider
-                                x:Name="QualitySlider"
-                                Width="190"
-                                Margin="5,0,0,2"
                                 IsEnabled="{Binding ResizeImageViewModel.IsQualityEnabled.Value}"
                                 IsSnapToTickEnabled="True"
+                                Margin="5,0,0,2"
                                 Maximum="100"
                                 Minimum="1"
                                 TickFrequency="1"
-                                Value="{Binding ResizeImageViewModel.Quality.Value, Mode=TwoWay}" />
+                                Value="{Binding ResizeImageViewModel.Quality.Value, Mode=TwoWay}"
+                                Width="190"
+                                x:Name="QualitySlider" />
                             <TextBlock
-                                Margin="8,0,0,3"
                                 Classes="txt"
                                 Foreground="{DynamicResource MainTextColor}"
+                                Margin="8,0,0,3"
                                 Text="{Binding Path=Value, ElementName=QualitySlider}" />
                         </StackPanel>
                         <StackPanel x:Name="ConversionPanel">
                             <TextBlock
-                                Margin="5,0,0,5"
                                 Classes="txt"
                                 FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                                 FontSize="14"
                                 Foreground="{DynamicResource MainTextColor}"
+                                Margin="5,0,0,5"
                                 Text="{Binding Translation.ConvertTo.Value, Mode=OneWay}" />
                             <ComboBox
-                                x:Name="ConversionComboBox"
-                                Width="195"
-                                Height="30"
-                                Margin="0"
-                                Padding="5,7,0,7"
-                                HorizontalAlignment="Right"
                                 BorderThickness="1"
                                 CornerRadius="4"
                                 FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                                 Foreground="{DynamicResource MainTextColor}"
-                                SelectedIndex="{Binding ResizeImageViewModel.SelectedConversionIndex.Value, Mode=TwoWay}">
-                                <ComboBoxItem x:Name="NoConversion" Content="{CompiledBinding Translation.NoConversion.Value, Mode=OneWay}" />
-                                <ComboBoxItem x:Name="PngItem" Content=".png" />
-                                <ComboBoxItem x:Name="JpgItem" Content=".jpg" />
-                                <ComboBoxItem x:Name="WebpItem" Content=".webp" />
-                                <ComboBoxItem x:Name="AvifItem" Content=".avif" />
-                                <ComboBoxItem x:Name="HeicItem" Content=".heic" />
-                                <ComboBoxItem x:Name="JxlItem" Content=".jxl" />
+                                Height="30"
+                                HorizontalAlignment="Right"
+                                Margin="0"
+                                Padding="5,7,0,7"
+                                SelectedIndex="{Binding ResizeImageViewModel.SelectedConversionIndex.Value, Mode=TwoWay}"
+                                Width="195"
+                                x:Name="ConversionComboBox">
+                                <ComboBoxItem Content="{CompiledBinding Translation.NoConversion.Value, Mode=OneWay}" x:Name="NoConversion" />
+                                <ComboBoxItem Content=".png" x:Name="PngItem" />
+                                <ComboBoxItem Content=".jpg" x:Name="JpgItem" />
+                                <ComboBoxItem Content=".webp" x:Name="WebpItem" />
+                                <ComboBoxItem Content=".avif" x:Name="AvifItem" />
+                                <ComboBoxItem Content=".heic" x:Name="HeicItem" />
+                                <ComboBoxItem Content=".jxl" x:Name="JxlItem" />
                             </ComboBox>
                         </StackPanel>
                     </StackPanel>
@@ -187,7 +190,7 @@
                     <StackPanel Margin="5,10,0,0" Spacing="5">
                         <StackPanel Classes="infoRow">
                             <TextBlock Classes="txt" Text="{Binding Translation.OriginalSize.Value, Mode=OneWay}" />
-                            <TextBlock x:Name="CurrentSizeTxt" Classes="txt">
+                            <TextBlock Classes="txt" x:Name="CurrentSizeTxt">
                                 <Run Text="{Binding ResizeImageViewModel.OriginalPixelWidth.Value}" />
                                 <Run Text=" x " />
                                 <Run Text="{Binding ResizeImageViewModel.OriginalPixelHeight.Value}" />
@@ -196,7 +199,7 @@
                         </StackPanel>
                         <StackPanel Classes="infoRow">
                             <TextBlock Classes="txt" Text="{Binding Translation.OutputSize.Value, Mode=OneWay}" />
-                            <TextBlock x:Name="DesiredSizeTxt" Classes="txt">
+                            <TextBlock Classes="txt" x:Name="DesiredSizeTxt">
                                 <Run Text="{Binding ResizeImageViewModel.DesiredPixelWidth.Value}" />
                                 <Run Text=" x " />
                                 <Run Text="{Binding ResizeImageViewModel.DesiredPixelHeight.Value}" />
@@ -209,21 +212,21 @@
             </Border>
 
             <StackPanel
-                x:Name="BottomBorder"
-                DockPanel.Dock="Bottom"
                 Background="{DynamicResource ToolWindowFooterBackground}"
-                PointerPressed="MoveWindow">
+                DockPanel.Dock="Bottom"
+                PointerPressed="MoveWindow"
+                x:Name="BottomBorder">
                 <Button
-                    x:Name="ResetButton"
-                    Width="195"
-                    Height="35"
-                    Padding="8"
                     Background="{DynamicResource ToolWindowButtonBackground}"
                     BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
                     BorderThickness="1"
                     Classes="AltHover"
                     CornerRadius="4"
-                    IsVisible="{Binding ResizeImageViewModel.ShowReset.Value}">
+                    Height="35"
+                    IsVisible="{Binding ResizeImageViewModel.ShowReset.Value}"
+                    Padding="8"
+                    Width="195"
+                    x:Name="ResetButton">
                     <TextBlock
                         Classes="txt"
                         Text="{Binding Translation.Reset.Value, Mode=OneWay}"
@@ -231,17 +234,17 @@
                 </Button>
 
                 <Button
-                    x:Name="CancelButton"
-                    Width="195"
-                    Height="35"
-                    Padding="8"
-                    VerticalAlignment="Center"
                     Background="{DynamicResource ToolWindowButtonBackground}"
                     BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
                     BorderThickness="1"
                     Classes="MenuItemHover"
                     CornerRadius="4"
-                    IsVisible="{Binding !ResizeImageViewModel.ShowReset.Value}">
+                    Height="35"
+                    IsVisible="{Binding !ResizeImageViewModel.ShowReset.Value}"
+                    Padding="8"
+                    VerticalAlignment="Center"
+                    Width="195"
+                    x:Name="CancelButton">
                     <TextBlock
                         Classes="txt"
                         Text="{Binding Translation.Cancel.Value, Mode=OneWay}"
@@ -249,13 +252,13 @@
                 </Button>
 
                 <SplitButton
-                    x:Name="SaveButton"
-                    Width="195"
-                    Padding="8"
                     Background="{DynamicResource AccentColor}"
                     BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
                     Classes="accentHover"
-                    CornerRadius="4">
+                    CornerRadius="4"
+                    Padding="8"
+                    Width="195"
+                    x:Name="SaveButton">
                     <TextBlock
                         Classes="txt"
                         Foreground="{StaticResource SecondaryTextColor}"
@@ -264,13 +267,13 @@
                     <SplitButton.Flyout>
                         <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
                             <MenuItem
-                                x:Name="SaveAsButton"
-                                Width="195"
-                                Padding="0,6,24,6"
-                                HorizontalAlignment="Center"
                                 Background="Transparent"
                                 Header="{CompiledBinding Translation.SaveAs.Value,
-                                                         Mode=OneWay}" />
+                                                         Mode=OneWay}"
+                                HorizontalAlignment="Center"
+                                Padding="0,6,24,6"
+                                Width="195"
+                                x:Name="SaveAsButton" />
                         </MenuFlyout>
                     </SplitButton.Flyout>
                 </SplitButton>
