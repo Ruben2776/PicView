@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
@@ -175,7 +174,8 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     /// <summary>
     /// The right-click menu of the open tool of this kind, or null when it is not open.
     /// </summary>
-    internal ToolWindowMenu? MenuOf(SecondaryWindowKind kind) => _open.TryGetValue(kind, out var tool) ? tool.Menu : null;
+    internal ToolWindowMenu? MenuOf(SecondaryWindowKind kind) =>
+        _open.TryGetValue(kind, out var tool) ? tool.Menu : null;
 
     private async Task OpenOnUIThreadAsync(ToolWindowSpec spec)
     {
@@ -191,8 +191,10 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
             view.DataContext = spec.DataContext;
         }
 
-        var tool = new OpenTool(spec, view);
-        tool.Menu = ToolWindowMenu.Attach(view, this, spec.Kind);
+        var tool = new OpenTool(spec, view)
+        {
+            Menu = ToolWindowMenu.Attach(view, this, spec.Kind)
+        };
         _open[spec.Kind] = tool;
 
         var properties = spec.Properties;
@@ -383,7 +385,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     // floating drag
     private void OnTearOffStarted(TearOffEventArgs e)
     {
-        if (_open.Values.FirstOrDefault(tool => ReferenceEquals(tool.View, e.View)) is not { } tool)
+        if (_open.Values.FirstOrDefault(openTool => ReferenceEquals(openTool.View, e.View)) is not { } tool)
         {
             return;
         }
@@ -480,12 +482,8 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     // tool moves to another state, which does not
     private Task OnHostClosingAsync(OpenTool tool, Window window)
     {
-        if (_switchingAway.Remove(window))
-        {
-            return Task.CompletedTask;
-        }
-
-        return ForgetAsync(tool);
+        return _switchingAway.Remove(window) ?
+            Task.CompletedTask : ForgetAsync(tool);
     }
 
     private async Task ForgetAsync(OpenTool tool)
