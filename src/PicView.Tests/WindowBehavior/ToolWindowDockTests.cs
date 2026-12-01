@@ -94,6 +94,25 @@ public class ToolWindowDockTests
     }
 
     [AvaloniaFact]
+    public void Dock_ToolThatCannotResizeAtTheBottom_TakesTheHeightItsContentNeedsAtTheDocksWidth()
+    {
+        // Ten items of 100 wrap to three a row at 300 wide: four rows, where an unlimited width would give one
+        var (dock, _, window) = CreateShownDock(300, 600);
+        var view = new WrapPanel();
+        for (var i = 0; i < 10; i++)
+        {
+            view.Children.Add(new Border { Width = 100, Height = 20 });
+        }
+
+        dock.Dock(view, ToolWindowEdge.Bottom, null, canResize: false);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(80, view.Bounds.Height, precision: 6);
+        Assert.True(dock.Reserved.CurrentValue.Height >= 80);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Dock_ToolThatCannotResizeChangesItsContent_ReservesTheNewSize()
     {
         var (dock, _, window) = CreateShownDock(800, 600);
