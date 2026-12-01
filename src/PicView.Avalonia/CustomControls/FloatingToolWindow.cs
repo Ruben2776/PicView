@@ -36,10 +36,6 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
     /// </summary>
     public event EventHandler<FloatingDragEventArgs>? DragEnded;
 
-    public FloatingToolWindow() : this(true)
-    {
-    }
-
     /// <param name="canResize">Whether the tool can resize. Otherwise the window takes the size of its content.</param>
     public FloatingToolWindow(bool canResize)
     {
@@ -49,9 +45,12 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
         // Until a remembered size is given, also when it can resize
         SizeToContent = SizeToContent.WidthAndHeight;
 
-        _frame = new Border { BorderThickness = new Thickness(1) };
-        _frame[!Border.BorderBrushProperty] = new DynamicResourceExtension("WindowBorderColor");
-        _frame[!Border.BackgroundProperty] = new DynamicResourceExtension("WindowMainBackgroundColor");
+        _frame = new Border
+        {
+            BorderThickness = new Thickness(1),
+            [!Border.BorderBrushProperty] = new DynamicResourceExtension("WindowBorderColor"),
+            [!Border.BackgroundProperty] = new DynamicResourceExtension("WindowMainBackgroundColor")
+        };
         Content = _frame;
 
         AddHandler(PointerPressedEvent, OnPressedAtBorder, RoutingStrategies.Tunnel);
