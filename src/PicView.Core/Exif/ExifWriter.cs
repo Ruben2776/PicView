@@ -11,6 +11,19 @@ namespace PicView.Core.Exif;
 public static class ExifWriter
 {
     /// <summary>
+    /// Whether PicView can write the Exif of a file of this format. TIFF (ImageMagick drops its Exif on re-encode),
+    /// HEIC, HEIF, DNG, camera RAW, AVIF, JPEG XL, GIF and BMP are read-only.
+    /// </summary>
+    /// <param name="format">The format the file pinged as, or <see langword="null"/> when it is unknown.</param>
+    public static bool CanWrite(MagickFormat? format) => format switch
+    {
+        MagickFormat.Jpeg => true,
+        MagickFormat.Png => true,
+        MagickFormat.WebP => true,
+        _ => false
+    };
+
+    /// <summary>
     /// Sets the EXIF rating of an image file to the specified value.
     /// </summary>
     /// <param name="fileInfo">The image file to update.</param>
