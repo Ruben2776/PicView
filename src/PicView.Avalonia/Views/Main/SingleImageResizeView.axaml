@@ -322,7 +322,6 @@
                                     Foreground="{DynamicResource MainTextColor}"
                                     Text="{Binding Translation.ConvertTo.Value, Mode=OneWay}" />
                                 <ComboBox
-                                    BorderThickness="1"
                                     CornerRadius="4"
                                     FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                                     Foreground="{DynamicResource MainTextColor}"
