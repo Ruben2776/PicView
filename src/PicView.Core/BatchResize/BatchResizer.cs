@@ -168,7 +168,11 @@ public static class BatchResizer
         }
     }
 
-    private static void Compress(string path, CompressionMode compression)
+    /// <summary>
+    /// Compresses the file at <paramref name="path"/> in place, as a run does after each write. A format the optimizer
+    /// does not support is left as it is.
+    /// </summary>
+    internal static void Compress(string path, CompressionMode compression)
     {
         if (compression is CompressionMode.None)
         {
