@@ -18,6 +18,7 @@ public class TranslationMirrorTests
         ["FileCut"] = "Cut",
         ["Fnumber"] = "FNumber",
         ["Paste"] = "FilePaste",
+        ["PixelsTitle"] = "Pixels",
         ["ReadAbleAspectRatio"] = "AspectRatio",
         ["ScrollDisabled"] = "ScrollingDisabled",
         ["ScrollEnabled"] = "ScrollingEnabled",

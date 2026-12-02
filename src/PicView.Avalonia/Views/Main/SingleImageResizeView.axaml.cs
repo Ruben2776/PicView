@@ -74,6 +74,8 @@ public partial class SingleImageResizeView : UserControl
 
         PixelWidthTextBox.KeyDown -= TextBoxOnKeyDown;
         PixelHeightTextBox.KeyDown -= TextBoxOnKeyDown;
+        PercentWidthTextBox.KeyDown -= TextBoxOnKeyDown;
+        PercentHeightTextBox.KeyDown -= TextBoxOnKeyDown;
     }
 
     // Loaded again each time the view moves to another state, so set up once
@@ -112,6 +114,27 @@ public partial class SingleImageResizeView : UserControl
         // VM -> UI sync
         vm.IsLoading.Subscribe(SetLoadingState).AddTo(ref _disposables);
         vm.IsKeepingAspectRatio.Subscribe(ToggleLinkChain).AddTo(ref _disposables);
+        vm.IsPercentage.Subscribe(isPercentage => Dispatcher.Invoke(() =>
+        {
+            PercentageRadioButton.IsChecked = isPercentage;
+            PixelsRadioButton.IsChecked = !isPercentage;
+        })).AddTo(ref _disposables);
+
+        // UI -> VM: the group unchecks the other, so only a check is acted on
+        PixelsRadioButton.IsCheckedChanged += (_, _) =>
+        {
+            if (PixelsRadioButton.IsChecked is true)
+            {
+                vm.IsPercentage.Value = false;
+            }
+        };
+        PercentageRadioButton.IsCheckedChanged += (_, _) =>
+        {
+            if (PercentageRadioButton.IsChecked is true)
+            {
+                vm.IsPercentage.Value = true;
+            }
+        };
 
         // Button clicks
         SaveButton.Click += async (_, _) => await vm.SaveImage().ConfigureAwait(false);
@@ -122,6 +145,8 @@ public partial class SingleImageResizeView : UserControl
         
         PixelWidthTextBox.KeyDown += TextBoxOnKeyDown;
         PixelHeightTextBox.KeyDown += TextBoxOnKeyDown;
+        PercentWidthTextBox.KeyDown += TextBoxOnKeyDown;
+        PercentHeightTextBox.KeyDown += TextBoxOnKeyDown;
     }
 
     private void TextBoxOnKeyDown(object? sender, KeyEventArgs e)

@@ -280,6 +280,8 @@ public class TranslationViewModel
         Pinned.Value = t.Pinned;
         PixelInfo.Value = t.PixelInfo;
         Pixels.Value = t.Pixels;
+        // As a choice on its own, as "Pixels" beside "Percentage"
+        PixelsTitle.Value = string.IsNullOrEmpty(t.Pixels) ? t.Pixels : char.ToUpper(t.Pixels[0], CultureInfo.CurrentCulture) + t.Pixels[1..];
         PlayPause.Value = t.PlayPause;
         PresetDescription.Value = t.PresetDescription;
         Presets.Value = t.Presets;
@@ -719,6 +721,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Pinned { get; } = new();
     public BindableReactiveProperty<string?> PixelInfo { get; } = new();
     public BindableReactiveProperty<string?> Pixels { get; } = new();
+    public BindableReactiveProperty<string?> PixelsTitle { get; } = new();
     public BindableReactiveProperty<string?> PlayPause { get; } = new();
     public BindableReactiveProperty<string?> Posterize { get; } = new();
     public BindableReactiveProperty<string?> Auto { get; } = new();

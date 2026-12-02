@@ -10,7 +10,8 @@
     <!--
         Two layouts, picked by the width the view has (see SingleImageResizeView.MeasureOverride):
         - Two columns: Width | link | Height, then Quality | Convert to, with the buttons side by side.
-        - Compact (:compact): a single column, with the buttons stacked.
+          The info rows show their values beside their label.
+        - Compact (:compact): a single column, with the buttons stacked and the info values under their label.
         The controls stretch to the room they have, up to a width that keeps them readable on a wide edge.
     -->
     <UserControl.Styles>
@@ -38,9 +39,11 @@
             <Setter Property="Grid.Row" Value="1" />
             <Setter Property="Grid.Column" Value="2" />
         </Style>
-        <Style Selector="Grid#InfoGrid">
-            <Setter Property="Grid.Row" Value="2" />
-            <Setter Property="Grid.ColumnSpan" Value="3" />
+        <!--  Each info row: its label, then the pixels, file size and file type, lined up in columns across the rows  -->
+        <Style Selector="Grid.infoValues">
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="ColumnSpacing" Value="14" />
         </Style>
         <Style Selector="SplitButton#SaveButton">
             <Setter Property="Grid.Column" Value="1" />
@@ -65,8 +68,17 @@
         <Style Selector="main|SingleImageResizeView:compact StackPanel#ConversionPanel">
             <Setter Property="Grid.Row" Value="4" />
         </Style>
-        <Style Selector="main|SingleImageResizeView:compact Grid#InfoGrid">
-            <Setter Property="Grid.Row" Value="5" />
+        <Style Selector="main|SingleImageResizeView:compact Grid.infoValues">
+            <Setter Property="Grid.Row" Value="1" />
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.ColumnSpan" Value="2" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="ColumnSpacing" Value="10" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <!--  The values fit the narrow width without the unit  -->
+        <Style Selector="main|SingleImageResizeView:compact TextBlock.unit">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="main|SingleImageResizeView:compact Grid#FooterGrid &gt; :is(Control)">
             <Setter Property="Grid.Column" Value="0" />
@@ -170,150 +182,236 @@
                 VerticalScrollBarVisibility="Auto"
                 x:Name="FormScrollViewer">
                 <Border BorderBrush="{DynamicResource ToolWindowButtonBorderColor}" x:Name="MainBorder">
-                    <Grid
-                        ColumnDefinitions="*,Auto,*"
-                        Margin="16,14,16,4"
-                        MaxWidth="{x:Static main:SingleImageResizeView.MaximumContentWidth}"
-                        RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
-                        x:Name="FormGrid">
+                    <StackPanel Margin="16,14,16,4" MaxWidth="{x:Static main:SingleImageResizeView.MaximumContentWidth}">
 
-                        <StackPanel Classes="field" x:Name="WidthPanel">
-                            <TextBlock
-                                Classes="txt bold label"
-                                Foreground="{DynamicResource MainTextColor}"
-                                Text="{Binding Translation.Width.Value, Mode=OneWay}" />
-                            <customControls:NumTextBox
-                                BorderThickness="1"
-                                Classes="hover TStyle"
-                                CornerRadius="4"
-                                Foreground="{DynamicResource MainTextColor}"
-                                Height="35"
-                                Margin="0"
-                                MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
-                                Text="{Binding ResizeImageViewModel.DesiredPixelWidth.Value, Mode=TwoWay}"
-                                ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
-                                                              Mode=OneWay}"
-                                x:Name="PixelWidthTextBox" />
-                        </StackPanel>
-
-                        <customControls:IconButton
-                            Background="Transparent"
-                            Classes="MenuItemHover"
-                            CornerRadius="6"
-                            Foreground="{DynamicResource MainTextColor}"
-                            Height="35"
-                            Icon="{StaticResource LinkChainImage}"
-                            IconHeight="21"
-                            IconWidth="21"
-                            Width="38"
-                            x:Name="LinkChainButton" />
-
-                        <StackPanel Classes="field" x:Name="HeightPanel">
-                            <TextBlock
-                                Classes="txt bold label"
-                                Foreground="{DynamicResource MainTextColor}"
-                                Text="{Binding Translation.Height.Value, Mode=OneWay}" />
-                            <customControls:NumTextBox
-                                BorderThickness="1"
-                                Classes="hover TStyle"
-                                CornerRadius="4"
-                                Foreground="{DynamicResource MainTextColor}"
-                                Height="35"
-                                Margin="0"
-                                MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
-                                Text="{Binding ResizeImageViewModel.DesiredPixelHeight.Value, Mode=TwoWay}"
-                                ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
-                                                              Mode=OneWay}"
-                                x:Name="PixelHeightTextBox" />
-                        </StackPanel>
-
-                        <StackPanel Classes="field" x:Name="QualityPanel">
-                            <TextBlock
-                                Classes="txt bold label"
-                                Foreground="{DynamicResource MainTextColor}"
-                                Text="{Binding Translation.Quality.Value, Mode=OneWay}" />
-                            <customControls:CustomSlider
-                                IsEnabled="{Binding ResizeImageViewModel.IsQualityEnabled.Value}"
-                                IsSnapToTickEnabled="True"
-                                Margin="2,0,2,2"
-                                Maximum="100"
-                                MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
-                                Minimum="1"
-                                TickFrequency="1"
-                                Value="{Binding ResizeImageViewModel.Quality.Value, Mode=TwoWay}"
-                                x:Name="QualitySlider" />
-                            <TextBlock
+                        <!--  Whether the size is asked for in pixels or as a percentage of the image's  -->
+                        <StackPanel
+                            Margin="0,0,0,12"
+                            Orientation="Horizontal"
+                            Spacing="24"
+                            x:Name="UnitPanel">
+                            <RadioButton
                                 Classes="txt"
+                                Content="{Binding Translation.PixelsTitle.Value, Mode=OneWay}"
                                 Foreground="{DynamicResource MainTextColor}"
-                                Margin="4,0,0,0"
-                                Text="{Binding Path=Value, ElementName=QualitySlider}" />
+                                GroupName="ResizeUnit"
+                                IsChecked="True"
+                                x:Name="PixelsRadioButton" />
+                            <RadioButton
+                                Classes="txt"
+                                Content="{Binding Translation.Percentage.Value, Mode=OneWay}"
+                                Foreground="{DynamicResource MainTextColor}"
+                                GroupName="ResizeUnit"
+                                x:Name="PercentageRadioButton" />
                         </StackPanel>
 
-                        <StackPanel Classes="field" x:Name="ConversionPanel">
-                            <TextBlock
-                                Classes="txt bold label"
-                                Foreground="{DynamicResource MainTextColor}"
-                                Text="{Binding Translation.ConvertTo.Value, Mode=OneWay}" />
-                            <ComboBox
-                                BorderThickness="1"
-                                CornerRadius="4"
-                                FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
-                                Foreground="{DynamicResource MainTextColor}"
-                                Height="35"
-                                HorizontalAlignment="Stretch"
-                                Margin="0"
-                                MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
-                                Padding="8,7,0,7"
-                                SelectedIndex="{Binding ResizeImageViewModel.SelectedConversionIndex.Value, Mode=TwoWay}"
-                                x:Name="ConversionComboBox">
-                                <ComboBoxItem Content="{CompiledBinding Translation.NoConversion.Value, Mode=OneWay}" x:Name="NoConversion" />
-                                <ComboBoxItem Content=".png" x:Name="PngItem" />
-                                <ComboBoxItem Content=".jpg" x:Name="JpgItem" />
-                                <ComboBoxItem Content=".webp" x:Name="WebpItem" />
-                                <ComboBoxItem Content=".avif" x:Name="AvifItem" />
-                                <ComboBoxItem Content=".heic" x:Name="HeicItem" />
-                                <ComboBoxItem Content=".jxl" x:Name="JxlItem" />
-                            </ComboBox>
-                        </StackPanel>
-
-                        <!--  The values wrap below their label's line when the room runs out  -->
                         <Grid
-                            ColumnDefinitions="Auto,*"
-                            ColumnSpacing="10"
-                            Margin="2,0,2,10"
-                            RowDefinitions="Auto,Auto"
-                            RowSpacing="5"
-                            x:Name="InfoGrid">
-                            <TextBlock Classes="txt" Text="{Binding Translation.OriginalSize.Value, Mode=OneWay}" />
-                            <TextBlock
-                                Classes="txt"
-                                Grid.Column="1"
-                                TextWrapping="Wrap"
-                                x:Name="CurrentSizeTxt">
-                                <Run Text="{Binding ResizeImageViewModel.OriginalPixelWidth.Value}" />
-                                <Run Text=" x " />
-                                <Run Text="{Binding ResizeImageViewModel.OriginalPixelHeight.Value}" />
-                                <Run Text="   " />
-                                <Run Text="{Binding ResizeImageViewModel.OriginalFileSize.Value}" />
-                            </TextBlock>
-                            <TextBlock
-                                Classes="txt"
-                                Grid.Row="1"
-                                Text="{Binding Translation.OutputSize.Value, Mode=OneWay}" />
-                            <TextBlock
-                                Classes="txt"
-                                Grid.Column="1"
-                                Grid.Row="1"
-                                TextWrapping="Wrap"
-                                x:Name="DesiredSizeTxt">
-                                <Run Text="{Binding ResizeImageViewModel.DesiredPixelWidth.Value}" />
-                                <Run Text=" x " />
-                                <Run Text="{Binding ResizeImageViewModel.DesiredPixelHeight.Value}" />
-                                <Run Text="   " />
-                                <Run Text="{Binding ResizeImageViewModel.OutputFileSize.Value}" />
-                            </TextBlock>
+                            ColumnDefinitions="*,Auto,*"
+                            RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                            x:Name="FormGrid">
+
+                            <StackPanel Classes="field" x:Name="WidthPanel">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock
+                                        Classes="txt bold label"
+                                        Foreground="{DynamicResource MainTextColor}"
+                                        Text="{Binding Translation.Width.Value, Mode=OneWay}" />
+                                    <TextBlock
+                                        Classes="txt bold label"
+                                        Foreground="{DynamicResource MainTextColor}"
+                                        IsVisible="{Binding ResizeImageViewModel.IsPercentage.Value}"
+                                        Margin="4,0,0,5"
+                                        Text="(%)" />
+                                </StackPanel>
+                                <customControls:NumTextBox
+                                    BorderThickness="1"
+                                    Classes="hover TStyle"
+                                    CornerRadius="4"
+                                    Foreground="{DynamicResource MainTextColor}"
+                                    Height="35"
+                                    IsVisible="{Binding !ResizeImageViewModel.IsPercentage.Value}"
+                                    Margin="0"
+                                    MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
+                                    Text="{Binding ResizeImageViewModel.DesiredPixelWidth.Value, Mode=TwoWay}"
+                                    ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
+                                                                  Mode=OneWay}"
+                                    x:Name="PixelWidthTextBox" />
+                                <customControls:NumTextBox
+                                    BorderThickness="1"
+                                    Classes="hover TStyle"
+                                    CornerRadius="4"
+                                    Foreground="{DynamicResource MainTextColor}"
+                                    Height="35"
+                                    IsVisible="{Binding ResizeImageViewModel.IsPercentage.Value}"
+                                    Margin="0"
+                                    MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
+                                    Text="{Binding ResizeImageViewModel.PercentWidth.Value, Mode=TwoWay}"
+                                    x:Name="PercentWidthTextBox" />
+                            </StackPanel>
+
+                            <customControls:IconButton
+                                Background="Transparent"
+                                Classes="MenuItemHover"
+                                CornerRadius="6"
+                                Foreground="{DynamicResource MainTextColor}"
+                                Height="35"
+                                Icon="{StaticResource LinkChainImage}"
+                                IconHeight="21"
+                                IconWidth="21"
+                                Width="38"
+                                x:Name="LinkChainButton" />
+
+                            <StackPanel Classes="field" x:Name="HeightPanel">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock
+                                        Classes="txt bold label"
+                                        Foreground="{DynamicResource MainTextColor}"
+                                        Text="{Binding Translation.Height.Value, Mode=OneWay}" />
+                                    <TextBlock
+                                        Classes="txt bold label"
+                                        Foreground="{DynamicResource MainTextColor}"
+                                        IsVisible="{Binding ResizeImageViewModel.IsPercentage.Value}"
+                                        Margin="4,0,0,5"
+                                        Text="(%)" />
+                                </StackPanel>
+                                <customControls:NumTextBox
+                                    BorderThickness="1"
+                                    Classes="hover TStyle"
+                                    CornerRadius="4"
+                                    Foreground="{DynamicResource MainTextColor}"
+                                    Height="35"
+                                    IsVisible="{Binding !ResizeImageViewModel.IsPercentage.Value}"
+                                    Margin="0"
+                                    MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
+                                    Text="{Binding ResizeImageViewModel.DesiredPixelHeight.Value, Mode=TwoWay}"
+                                    ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
+                                                                  Mode=OneWay}"
+                                    x:Name="PixelHeightTextBox" />
+                                <customControls:NumTextBox
+                                    BorderThickness="1"
+                                    Classes="hover TStyle"
+                                    CornerRadius="4"
+                                    Foreground="{DynamicResource MainTextColor}"
+                                    Height="35"
+                                    IsVisible="{Binding ResizeImageViewModel.IsPercentage.Value}"
+                                    Margin="0"
+                                    MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
+                                    Text="{Binding ResizeImageViewModel.PercentHeight.Value, Mode=TwoWay}"
+                                    x:Name="PercentHeightTextBox" />
+                            </StackPanel>
+
+                            <StackPanel Classes="field" x:Name="QualityPanel">
+                                <TextBlock
+                                    Classes="txt bold label"
+                                    Foreground="{DynamicResource MainTextColor}"
+                                    Text="{Binding Translation.Quality.Value, Mode=OneWay}" />
+                                <customControls:CustomSlider
+                                    IsEnabled="{Binding ResizeImageViewModel.IsQualityEnabled.Value}"
+                                    IsSnapToTickEnabled="True"
+                                    Margin="2,0,2,2"
+                                    Maximum="100"
+                                    MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
+                                    Minimum="1"
+                                    TickFrequency="1"
+                                    Value="{Binding ResizeImageViewModel.Quality.Value, Mode=TwoWay}"
+                                    x:Name="QualitySlider" />
+                                <TextBlock
+                                    Classes="txt"
+                                    Foreground="{DynamicResource MainTextColor}"
+                                    Margin="4,0,0,0"
+                                    Text="{Binding Path=Value, ElementName=QualitySlider}" />
+                            </StackPanel>
+
+                            <StackPanel Classes="field" x:Name="ConversionPanel">
+                                <TextBlock
+                                    Classes="txt bold label"
+                                    Foreground="{DynamicResource MainTextColor}"
+                                    Text="{Binding Translation.ConvertTo.Value, Mode=OneWay}" />
+                                <ComboBox
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
+                                    Foreground="{DynamicResource MainTextColor}"
+                                    Height="35"
+                                    HorizontalAlignment="Stretch"
+                                    Margin="0"
+                                    MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
+                                    Padding="8,7,0,7"
+                                    SelectedIndex="{Binding ResizeImageViewModel.SelectedConversionIndex.Value, Mode=TwoWay}"
+                                    x:Name="ConversionComboBox">
+                                    <ComboBoxItem Content="{CompiledBinding Translation.NoConversion.Value, Mode=OneWay}" x:Name="NoConversion" />
+                                    <ComboBoxItem Content=".png" x:Name="PngItem" />
+                                    <ComboBoxItem Content=".jpg" x:Name="JpgItem" />
+                                    <ComboBoxItem Content=".webp" x:Name="WebpItem" />
+                                    <ComboBoxItem Content=".avif" x:Name="AvifItem" />
+                                    <ComboBoxItem Content=".heic" x:Name="HeicItem" />
+                                    <ComboBoxItem Content=".jxl" x:Name="JxlItem" />
+                                </ComboBox>
+                            </StackPanel>
                         </Grid>
-                    </Grid>
+
+                        <!--  Current and new: pixels, file size and file type  -->
+                        <StackPanel
+                            Grid.IsSharedSizeScope="True"
+                            Margin="2,0,2,10"
+                            Spacing="5"
+                            x:Name="InfoPanel">
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" x:Name="CurrentInfoRow">
+                                <TextBlock Classes="txt" Text="{Binding Translation.OriginalSize.Value, Mode=OneWay}" />
+                                <Grid Classes="infoValues">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition SharedSizeGroup="InfoPixels" Width="Auto" />
+                                        <ColumnDefinition SharedSizeGroup="InfoFileSize" Width="Auto" />
+                                        <ColumnDefinition SharedSizeGroup="InfoFileType" Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="4">
+                                        <TextBlock Classes="txt">
+                                            <Run Text="{Binding ResizeImageViewModel.OriginalPixelWidth.Value}" />
+                                            <Run Text=" x " />
+                                            <Run Text="{Binding ResizeImageViewModel.OriginalPixelHeight.Value}" />
+                                        </TextBlock>
+                                        <TextBlock Classes="txt unit" Text="{Binding Translation.Pixels.Value, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <TextBlock
+                                        Classes="txt"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Right"
+                                        Text="{Binding ResizeImageViewModel.OriginalFileSize.Value}" />
+                                    <TextBlock
+                                        Classes="txt"
+                                        Grid.Column="2"
+                                        Text="{Binding ResizeImageViewModel.OriginalExtension.Value}" />
+                                </Grid>
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" x:Name="OutputInfoRow">
+                                <TextBlock Classes="txt" Text="{Binding Translation.OutputSize.Value, Mode=OneWay}" />
+                                <Grid Classes="infoValues">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition SharedSizeGroup="InfoPixels" Width="Auto" />
+                                        <ColumnDefinition SharedSizeGroup="InfoFileSize" Width="Auto" />
+                                        <ColumnDefinition SharedSizeGroup="InfoFileType" Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="4">
+                                        <TextBlock Classes="txt">
+                                            <Run Text="{Binding ResizeImageViewModel.DesiredPixelWidth.Value}" />
+                                            <Run Text=" x " />
+                                            <Run Text="{Binding ResizeImageViewModel.DesiredPixelHeight.Value}" />
+                                        </TextBlock>
+                                        <TextBlock Classes="txt unit" Text="{Binding Translation.Pixels.Value, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <TextBlock
+                                        Classes="txt"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Right"
+                                        Text="{Binding ResizeImageViewModel.OutputFileSize.Value}" />
+                                    <TextBlock
+                                        Classes="txt"
+                                        Grid.Column="2"
+                                        Text="{Binding ResizeImageViewModel.OutputExtension.Value}" />
+                                </Grid>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
             </ScrollViewer>
         </DockPanel>
