@@ -1,4 +1,4 @@
-<UserControl
+<customControls:AdaptiveView
     x:Class="PicView.Avalonia.Views.Main.SingleImageResizeView"
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
@@ -8,13 +8,13 @@
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
-        Two layouts, picked by the width the view has (see SingleImageResizeView.MeasureOverride):
+        Two layouts: compact when the two columns do not fit the width the view has (see AdaptiveView).
         - Two columns: Width | link | Height, then Quality | Convert to, with the buttons side by side.
         The info rows show their values beside their label.
         - Compact (:compact): a single column, with the buttons stacked and the info values under their label.
         The controls stretch to the room they have, up to a width that keeps them readable on a wide edge.
     -->
-    <UserControl.Styles>
+    <customControls:AdaptiveView.Styles>
         <Style Selector="StackPanel.field">
             <Setter Property="Margin" Value="0,0,0,14" />
         </Style>
@@ -88,7 +88,7 @@
             <Setter Property="Grid.Row" Value="1" />
             <Setter Property="Margin" Value="0,8,0,0" />
         </Style>
-        <Style Selector="CheckBox#RemoveMetadataCheckBox">
+        <Style Selector="customControls|TextToggleButton#RemoveMetadataButton">
             <Setter Property="Grid.Column" Value="0" />
         </Style>
         <Style Selector="StackPanel#CompressionPanel">
@@ -98,14 +98,14 @@
             <Setter Property="Grid.Column" Value="0" />
             <Setter Property="Grid.ColumnSpan" Value="2" />
         </Style>
-        <Style Selector="main|SingleImageResizeView:compact CheckBox#RemoveMetadataCheckBox">
+        <Style Selector="main|SingleImageResizeView:compact customControls|TextToggleButton#RemoveMetadataButton">
             <Setter Property="Margin" Value="0,0,0,8" />
         </Style>
         <Style Selector="main|SingleImageResizeView:compact StackPanel#CompressionPanel">
             <Setter Property="Grid.Row" Value="1" />
         </Style>
 
-    </UserControl.Styles>
+    </customControls:AdaptiveView.Styles>
     <Panel
         Background="{DynamicResource WindowMainBackgroundColor}"
         Focusable="True"
@@ -119,7 +119,7 @@
                 DockPanel.Dock="Bottom"
                 PointerPressed="MoveWindow"
                 x:Name="BottomBorder">
-                <Grid
+                <customControls:ProportionalGrid
                     ColumnDefinitions="*,*"
                     ColumnSpacing="10"
                     Margin="16,12"
@@ -186,7 +186,7 @@
                             </MenuFlyout>
                         </SplitButton.Flyout>
                     </SplitButton>
-                </Grid>
+                </customControls:ProportionalGrid>
             </Panel>
 
             <!--  Scrolls when the height runs out, as at an edge of a small Main Window, with the buttons kept in view  -->
@@ -220,7 +220,7 @@
                                 </RadioButton>
                             </StackPanel>
 
-                            <Grid
+                            <customControls:ProportionalGrid
                                 ColumnDefinitions="*,Auto,*"
                                 RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                                 x:Name="FormGrid">
@@ -362,7 +362,7 @@
                                         <ComboBoxItem Content=".jxl" x:Name="JxlItem" />
                                     </ComboBox>
                                 </StackPanel>
-                            </Grid>
+                            </customControls:ProportionalGrid>
 
                             <!--  Current and new: pixels, file size and file type  -->
                             <StackPanel
@@ -454,7 +454,7 @@
                             x:Name="ExpandButton" />
 
                         <!--  More options, applied to the file a save writes  -->
-                        <Grid
+                        <customControls:ProportionalGrid
                             ColumnDefinitions="*,*"
                             ColumnSpacing="50"
                             IsVisible="False"
@@ -474,7 +474,8 @@
                                 IsChecked="{Binding ResizeImageViewModel.IsRemovingMetadata.Value, Mode=TwoWay}"
                                 Margin="0,0,0,14"
                                 Text="{Binding Translation.RemoveImageData.Value, Mode=OneWay}"
-                                VerticalAlignment="Bottom" />
+                                VerticalAlignment="Bottom"
+                                x:Name="RemoveMetadataButton" />
 
                             <StackPanel Classes="field" x:Name="CompressionPanel">
                                 <TextBlock
@@ -496,10 +497,10 @@
                                     SelectedValueBinding="{Binding Value}"
                                     x:Name="CompressionComboBox" />
                             </StackPanel>
-                        </Grid>
+                        </customControls:ProportionalGrid>
                     </StackPanel>
                 </Border>
             </ScrollViewer>
         </DockPanel>
     </Panel>
-</UserControl>
+</customControls:AdaptiveView>

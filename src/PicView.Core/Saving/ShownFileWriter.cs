@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using ImageMagick;
+using PicView.Core.BatchResize;
 using PicView.Core.DebugTools;
+using PicView.Core.Exif;
 using PicView.Core.FileHandling;
 using PicView.Core.ImageDecoding;
 using PicView.Core.ImageTransformations;
@@ -141,7 +143,7 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
                 await BackUpToRecycleBinAsync(tab.Services?.Platform, destination).ConfigureAwait(false);
             }
 
-            await EncodeThroughTempAsync(image, destination, job.Edits.LosslessOptimize).ConfigureAwait(false);
+            await EncodeThroughTempAsync(image, destination, job.Edits).ConfigureAwait(false);
 
             result = new WriteResult(WriteOutcome.Written, destination, turned && orientation != Orientation.Upright,
                 effectsApplied);
@@ -256,8 +258,10 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
     {
         try
         {
+            // Stripped metadata is shown again too, so what the tab says about the file is the file's
             if (result.TurnApplied || result.EffectsApplied || edits.Cut is not null || edits.Width > 0 ||
-                edits.Height > 0 || edits.LosslessOptimize || edits.Quality is not null)
+                edits.Height > 0 || edits.LosslessOptimize || edits.Quality is not null || edits.StripMetadata ||
+                edits.Compression is not CompressionMode.None)
             {
                 await tab.ShowRewrittenAsync(result.TurnApplied).ConfigureAwait(false);
             }
@@ -403,18 +407,23 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
             image.Quality = quality;
         }
 
+        if (edits.StripMetadata)
+        {
+            ExifWriter.StripMetadata(image);
+        }
+
         return turned;
     }
 
     // Encodes the image to a temp file, then copies it to path. A failed encode leaves path as it was, or absent, rather
     // than a partial file in a watched folder; and the folder watcher sees only the file change: a temp file in path's
     // folder would join the tab's file list
-    private static async Task EncodeThroughTempAsync(MagickImage image, string path, bool losslessOptimize)
+    private static async Task EncodeThroughTempAsync(MagickImage image, string path, WriteEdits edits)
     {
         var temp = TempFileManager.GetNewTempFilePath(Path.GetFileName(path));
         try
         {
-            await EncodeAsync(image, temp, losslessOptimize).ConfigureAwait(false);
+            await EncodeAsync(image, temp, edits).ConfigureAwait(false);
             // Not atomic: the Recycle Bin copy is the net for a failure part-way
             File.Copy(temp, path, overwrite: true);
         }
@@ -460,21 +469,13 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
         }
     }
 
-    // Encodes the image to path, in the format of its extension
-    private static async Task EncodeAsync(MagickImage image, string path, bool losslessOptimize)
+    // Encodes the image to path, in the format of its extension, then compresses it as the edits ask
+    private static async Task EncodeAsync(MagickImage image, string path, WriteEdits edits)
     {
         image.Format = SaveImageFileHelper.FormatFor(Path.GetExtension(path), image.Format);
         await image.WriteAsync(path).ConfigureAwait(false);
 
-        if (!losslessOptimize)
-        {
-            return;
-        }
-
-        var optimizer = new ImageOptimizer { OptimalCompression = true };
-        if (optimizer.IsSupported(path))
-        {
-            optimizer.LosslessCompress(path);
-        }
+        var compression = edits.LosslessOptimize ? CompressionMode.Lossless : edits.Compression;
+        BatchResizer.Compress(path, compression);
     }
 }

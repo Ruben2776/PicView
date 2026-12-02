@@ -1,3 +1,4 @@
+using PicView.Core.BatchResize;
 using PicView.Core.ImageTransformations;
 
 namespace PicView.Core.Saving;
@@ -23,12 +24,17 @@ public enum WriteSource
 /// <param name="Height">The height to resize to; 0 keeps the aspect from <paramref name="Width"/>. Both 0 is no resize.</param>
 /// <param name="Quality">The encoder quality, or null for the format's default.</param>
 /// <param name="LosslessOptimize">Optimize the written file losslessly; applies no turn. Over itself it ignores the other edits.</param>
+/// <param name="StripMetadata">Write no Exif, XMP, IPTC or comments, as Image Info's Remove Image Metadata; the colour
+/// profile is kept.</param>
+/// <param name="Compression">Compress the encoded file before it takes its place, as Batch Resize does.</param>
 public readonly record struct WriteEdits(
     PixelArea? Cut = null,
     uint Width = 0,
     uint Height = 0,
     uint? Quality = null,
-    bool LosslessOptimize = false);
+    bool LosslessOptimize = false,
+    bool StripMetadata = false,
+    CompressionMode Compression = CompressionMode.None);
 
 /// <summary>
 /// Where a write lands.
