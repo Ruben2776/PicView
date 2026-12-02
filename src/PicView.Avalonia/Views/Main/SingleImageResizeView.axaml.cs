@@ -13,17 +13,12 @@ namespace PicView.Avalonia.Views.Main;
 
 /// <summary>
 /// Resizes the current image. Its layout follows the width it has: two columns when they fit, else a single column
-/// (<see cref="CompactPseudoClass"/>).
+/// (<see cref="AdaptiveView.CompactPseudoClass"/>).
 /// </summary>
-public partial class SingleImageResizeView : UserControl
+public partial class SingleImageResizeView : AdaptiveView
 {
     /// <summary>
-    /// The pseudo class of the view while its controls sit in a single column.
-    /// </summary>
-    public const string CompactPseudoClass = ":compact";
-
-    /// <summary>
-    /// The least width of a text box, slider or list. Two columns of them fit in <see cref="TwoColumnWidth"/>.
+    /// The least width of a text box, slider or list.
     /// </summary>
     public const double MinimumFieldWidth = 130;
 
@@ -32,25 +27,14 @@ public partial class SingleImageResizeView : UserControl
     /// </summary>
     public const double MaximumContentWidth = 560;
 
-    // The link button between the columns, with its margin, and the form's margin on either side
-    private const double LinkWidth = 50;
-    private const double SideMargins = 32;
-
-    /// <summary>
-    /// The least width that fits two columns. Below it the view is compact.
-    /// </summary>
-    public const double TwoColumnWidth = MinimumFieldWidth * 2 + LinkWidth + SideMargins;
-
-    // The width the view asks for when the room allows it
-    private const double PreferredWidth = 460;
-    private const double PreferredCompactWidth = 260;
-
     private DisposableBag _disposables;
     private bool _isInitialized;
 
     public SingleImageResizeView()
     {
+        PreferredWidth = 460;
         InitializeComponent();
+        ExpandButton.Click += (_, _) => ToggleOptions();
         Loaded += OnLoaded;
     }
 
@@ -142,8 +126,7 @@ public partial class SingleImageResizeView : UserControl
         ResetButton.Click += (_, _) => vm.ResetSettings();
         CancelButton.Click += (_, _) => vm.CloseAction?.Invoke();
         LinkChainButton.Click += (_, _) => vm.ToggleAspectRatio();
-        ExpandButton.Click += (_, _) => ToggleOptions();
-        
+
         PixelWidthTextBox.KeyDown += TextBoxOnKeyDown;
         PixelHeightTextBox.KeyDown += TextBoxOnKeyDown;
         PercentWidthTextBox.KeyDown += TextBoxOnKeyDown;
@@ -175,6 +158,8 @@ public partial class SingleImageResizeView : UserControl
     {
         var isExpanded = !OptionsGrid.IsVisible;
         OptionsGrid.IsVisible = isExpanded;
+        // The options change what the view needs, which the scroller around them does not pass on to it or its dock
+        InvalidateNeeds();
 
         var resourceName = isExpanded ? "FilledArrowUpGeometry" : "FilledArrowDownGeometry";
         if (this.TryFindResource(resourceName, out var geometry) && geometry is StreamGeometry arrow)
@@ -197,25 +182,6 @@ public partial class SingleImageResizeView : UserControl
         {
             LinkChainButton.Icon = linkImage;
         }
-    }
-
-    /// <summary>
-    /// Picks the layout from the width the view is given: compact below <see cref="TwoColumnWidth"/>. With no limit,
-    /// as at a side of the Main Window, it takes two columns. The dock measures it free again whenever its content
-    /// changes, such as when the options expand, so the free layout must not hang on the docked state: that state is
-    /// set after the first measure, and the view would turn compact on the next one. It asks for a width that suits
-    /// its layout where the room allows, as a window that follows its content gives it the whole screen.
-    /// </summary>
-    protected override Size MeasureOverride(Size availableSize)
-    {
-        var free = !double.IsFinite(availableSize.Width);
-        var compact = !free && availableSize.Width < TwoColumnWidth;
-        // Set before the children are measured, so they are measured in the layout they show
-        PseudoClasses.Set(CompactPseudoClass, compact);
-
-        var preferred = Math.Min(compact ? PreferredCompactWidth : PreferredWidth, availableSize.Width);
-        var desired = base.MeasureOverride(free ? availableSize.WithWidth(preferred) : availableSize);
-        return desired.WithWidth(Math.Max(desired.Width, preferred));
     }
 
     // Only a Windowed view moves its own window. Docked, the Main Window is its top level, and a Floating window moves

@@ -104,6 +104,36 @@ public static class ToolWindowDocking
     }
 
     /// <summary>
+    /// The most of the Main Window's width a tool that cannot resize takes at a side, so it narrows with the window
+    /// and its view can switch to a layout that fits.
+    /// </summary>
+    public const double ContentSizedSideShare = 0.35;
+
+    /// <summary>
+    /// The room a docked tool that cannot resize takes along the axis away from its edge, out of
+    /// <paramref name="length"/> along that axis, with <paramref name="opposite"/> taken at the other edge.
+    /// </summary>
+    /// <param name="asked">The room the tool asks for with no limit.</param>
+    /// <param name="least">The least room the tool fits in, as its most compact layout needs.</param>
+    /// <param name="length">The Main Window's length along the axis; not finite in a window that follows its content,
+    /// which leaves the tool what it asks for.</param>
+    /// <param name="opposite">The room the tool at the opposite edge takes.</param>
+    /// <param name="minimumContent">The room the image keeps, whatever the tool needs.</param>
+    /// <param name="atSide">At the left or right, the tool takes no more than <see cref="ContentSizedSideShare"/> of the
+    /// width, so it narrows with the window, but never less than <paramref name="least"/>.</param>
+    public static double ContentSizedExtent(double asked, double least, double length, double opposite,
+        double minimumContent, bool atSide)
+    {
+        if (!double.IsFinite(length))
+        {
+            return asked;
+        }
+
+        var extent = atSide ? Math.Min(asked, Math.Max(length * ContentSizedSideShare, least)) : asked;
+        return Math.Min(extent, Math.Max(0, length - opposite - minimumContent));
+    }
+
+    /// <summary>
     /// Whether a drag from its press has moved far enough, in pixels, to tear a Docked Tool Window off its edge.
     /// A move of exactly <paramref name="threshold"/> counts.
     /// </summary>

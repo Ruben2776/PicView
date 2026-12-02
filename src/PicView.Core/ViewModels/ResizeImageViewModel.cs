@@ -2,7 +2,6 @@
 using ImageMagick;
 using PicView.Core.BatchResize;
 using PicView.Core.DebugTools;
-using PicView.Core.Exif;
 using PicView.Core.Extensions;
 using PicView.Core.FileHandling;
 using PicView.Core.ImageDecoding;
@@ -424,6 +423,11 @@ public class ResizeImageViewModel : IDisposable
             return;
         }
 
+        if (ShowIfFailed(result))
+        {
+            return;
+        }
+
         CloseAction?.Invoke();
     }
 
@@ -458,8 +462,12 @@ public class ResizeImageViewModel : IDisposable
 
         var destination = Path.ChangeExtension(picked, ext);
         // A copy onto the Shown File is written over itself by the save module
-        await WriteAsync(tab, w, h, ext, destination, new WriteDestination.Copy(destination)).ConfigureAwait(false);
-        CloseAction?.Invoke();
+        var result = await WriteAsync(tab, w, h, ext, destination, new WriteDestination.Copy(destination))
+            .ConfigureAwait(false);
+        if (!ShowIfFailed(result))
+        {
+            CloseAction?.Invoke();
+        }
     }
 
     // The size asked for; a side that is not a number is 0, which keeps the aspect from the other. False when neither
@@ -478,16 +486,12 @@ public class ResizeImageViewModel : IDisposable
         IsLoading.Value = true;
         try
         {
-            var edits = new WriteEdits(Width: w, Height: h, Quality: GetQualityValue(ext, path));
-            var result = await _mainVm.Core.Writer
+            // The options are written in the same encode, so the file is written once and shown as it ends up
+            var edits = new WriteEdits(Width: w, Height: h, Quality: GetQualityValue(ext, path),
+                StripMetadata: IsRemovingMetadata.Value, Compression: Compression.Value);
+            return await _mainVm.Core.Writer
                 .WriteAsync(tab, new ShownFileWrite(WriteSource.SaveSource, edits, destination))
                 .ConfigureAwait(false);
-            if (result is { Outcome: WriteOutcome.Written, WrittenPath: { } written })
-            {
-                await ApplyOptionsAsync(written).ConfigureAwait(false);
-            }
-
-            return result;
         }
         finally
         {
@@ -495,27 +499,16 @@ public class ResizeImageViewModel : IDisposable
         }
     }
 
-    // The options in the expanded section, applied to the file the save wrote: the metadata first, so the
-    // compression works on what is left
-    private async Task ApplyOptionsAsync(string path)
+    // Tells the user a save that failed, as the file was left as it was, and keeps the dialog open to try again
+    private bool ShowIfFailed(WriteResult result)
     {
-        try
+        if (result.Outcome is not WriteOutcome.Failed)
         {
-            if (IsRemovingMetadata.Value)
-            {
-                await ExifWriter.RemoveImageMetaData(new FileInfo(path)).ConfigureAwait(false);
-            }
+            return false;
+        }
 
-            var compression = Compression.Value;
-            if (compression is not CompressionMode.None)
-            {
-                await Task.Run(() => BatchResizer.Compress(path, compression)).ConfigureAwait(false);
-            }
-        }
-        catch (Exception e)
-        {
-            DebugHelper.LogDebug(nameof(ResizeImageViewModel), nameof(ApplyOptionsAsync), e);
-        }
+        ShowMessageAction?.Invoke(TranslationManager.Translation.UnexpectedError ?? string.Empty);
+        return true;
     }
 
     private const string PngExtension = ".png";
