@@ -1,4 +1,5 @@
 using ImageMagick;
+using PicView.Core.BatchResize;
 using PicView.Core.FileHandling;
 using PicView.Core.ImageDecoding;
 using PicView.Core.ImageTransformations;
@@ -717,6 +718,90 @@ public class ShownFileWriterTests : IDisposable
         Assert.Equal(WriteOutcome.Written, result.Outcome);
         var bytes = await File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken);
         Assert.Equal(header, bytes[..header.Length]);
+    }
+
+    [Theory]
+    [InlineData("other.jpg", true)]
+    [InlineData("other.png", false)]
+    [InlineData("other.webp", true)]
+    public async Task Copy_StripMetadata_WritesNoMetadataAndKeepsTheColorProfile(string name, bool embedsProfile)
+    {
+        var source = WriteJpegWithMetadata("source.jpg");
+        var tab = CreateTab(source);
+        var destination = Path.Combine(_testDirectory, name);
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab,
+            new ShownFileWrite(WriteSource.SaveSource, new WriteEdits(StripMetadata: true),
+                new WriteDestination.Copy(destination)));
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        using var written = new MagickImage(destination);
+        Assert.Null(written.GetExifProfile());
+        // The PNG encoder writes an sRGB profile as an sRGB chunk, with or without the metadata
+        if (embedsProfile)
+        {
+            Assert.NotNull(written.GetColorProfile());
+        }
+    }
+
+    [Fact]
+    public async Task Copy_WithoutStripMetadata_KeepsTheMetadata()
+    {
+        var source = WriteJpegWithMetadata("source.jpg");
+        var tab = CreateTab(source);
+        var destination = Path.Combine(_testDirectory, "other.jpg");
+
+        await new ShownFileWriter(() => null).WriteAsync(tab, CopyTo(destination));
+
+        using var written = new MagickImage(destination);
+        Assert.Equal("Someone", written.GetExifProfile()?.GetValue(ExifTag.Artist)?.Value);
+    }
+
+    [Fact]
+    public async Task OverItself_StripMetadata_WritesOnceAndShowsTheFileAgain()
+    {
+        var source = WriteJpegWithMetadata("source.jpg");
+        var tab = CreateTab(source);
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab,
+            new ShownFileWrite(WriteSource.SaveSource, new WriteEdits(StripMetadata: true),
+                new WriteDestination.OverItself()));
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        using var written = new MagickImage(source);
+        Assert.Null(written.GetExifProfile());
+    }
+
+    [Fact]
+    public async Task Copy_Compression_CompressesTheWrittenFile()
+    {
+        var source = WriteImage("source.png", MagickColors.Red, 64, 64);
+        var tab = CreateTab(source);
+        var plain = Path.Combine(_testDirectory, "plain.png");
+        var compressed = Path.Combine(_testDirectory, "compressed.png");
+        var writer = new ShownFileWriter(() => null);
+
+        await writer.WriteAsync(tab, CopyTo(plain));
+        var result = await writer.WriteAsync(tab,
+            new ShownFileWrite(WriteSource.SaveSource, new WriteEdits(Compression: CompressionMode.Lossless),
+                new WriteDestination.Copy(compressed)));
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        Assert.True(new FileInfo(compressed).Length < new FileInfo(plain).Length);
+        Assert.Equal(Rgb(MagickColors.Red), PixelAt(compressed));
+    }
+
+    // A JPEG with an Exif artist and an sRGB colour profile
+    private string WriteJpegWithMetadata(string name)
+    {
+        var path = Path.Combine(_testDirectory, name);
+        using var image = new MagickImage(MagickColors.Red, 8, 8);
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.Artist, "Someone");
+        image.SetProfile(exif);
+        image.SetProfile(ColorProfiles.SRGB);
+        image.Write(path, MagickFormat.Jpeg);
+        return path;
     }
 
     private static ShownFileWrite ReplaceWith(string newPath) =>

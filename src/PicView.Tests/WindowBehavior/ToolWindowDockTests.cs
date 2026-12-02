@@ -87,8 +87,9 @@ public class ToolWindowDockTests
         dock.Dock(view, ToolWindowEdge.Left, 400, canResize: false);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(new Size(180, 0), dock.Reserved.CurrentValue);
-        Assert.Equal(620, content.Bounds.Width, precision: 6);
+        // Its content and the line along its inner side
+        Assert.Equal(new Size(180 + ToolWindowDock.EdgeLineThickness, 0), dock.Reserved.CurrentValue);
+        Assert.Equal(620 - ToolWindowDock.EdgeLineThickness, content.Bounds.Width, precision: 6);
         Assert.Null(dock.Undock(view));
         window.Close();
     }
@@ -137,7 +138,7 @@ public class ToolWindowDockTests
         view.Width = 220;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(new Size(220, 0), dock.Reserved.CurrentValue);
+        Assert.Equal(new Size(220 + ToolWindowDock.EdgeLineThickness, 0), dock.Reserved.CurrentValue);
         window.Close();
     }
 
@@ -287,7 +288,7 @@ public class ToolWindowDockTests
 
         var extent = dock.DockedExtentFor(view, ToolWindowEdge.Left, 400, canResize: false);
 
-        Assert.Equal(180, extent, precision: 6);
+        Assert.Equal(180 + ToolWindowDock.EdgeLineThickness, extent, precision: 6);
         window.Close();
     }
 

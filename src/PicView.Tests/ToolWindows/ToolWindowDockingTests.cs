@@ -178,4 +178,44 @@ public class ToolWindowDockingTests
     {
         Assert.Equal(200d, ToolWindowDocking.ReservedExtent(300, 200, 100));
     }
+
+    [Fact]
+    public void ContentSizedExtent_AtASide_IsAShareOfTheWidth()
+    {
+        Assert.Equal(1000 * ToolWindowDocking.ContentSizedSideShare,
+            ToolWindowDocking.ContentSizedExtent(460, 160, 1000, 0, 100, atSide: true), 6);
+    }
+
+    [Fact]
+    public void ContentSizedExtent_AtASide_TakesNoMoreThanItAsks()
+    {
+        Assert.Equal(460d, ToolWindowDocking.ContentSizedExtent(460, 160, 3000, 0, 100, atSide: true));
+    }
+
+    [Fact]
+    public void ContentSizedExtent_AtASide_NeverLessThanItsLeast()
+    {
+        // The share of 500 would be 175, but the tool fits in no less than 220
+        Assert.Equal(220d, ToolWindowDocking.ContentSizedExtent(460, 220, 500, 0, 100, atSide: true));
+    }
+
+    [Fact]
+    public void ContentSizedExtent_AtASide_LeavesTheContentItsLeastRoomBeforeItsOwnLeast()
+    {
+        // A tool of 50 at the other side and the content's 100 leave only 150 of 300
+        Assert.Equal(150d, ToolWindowDocking.ContentSizedExtent(460, 220, 300, 50, 100, atSide: true));
+    }
+
+    [Fact]
+    public void ContentSizedExtent_AtTheTopOrBottom_TakesWhatItAsksUpToWhatTheContentLeaves()
+    {
+        Assert.Equal(300d, ToolWindowDocking.ContentSizedExtent(300, 300, 800, 50, 100, atSide: false));
+        Assert.Equal(650d, ToolWindowDocking.ContentSizedExtent(900, 900, 800, 50, 100, atSide: false));
+    }
+
+    [Fact]
+    public void ContentSizedExtent_Free_TakesWhatItAsks()
+    {
+        Assert.Equal(460d, ToolWindowDocking.ContentSizedExtent(460, 160, double.PositiveInfinity, 0, 100, atSide: true));
+    }
 }

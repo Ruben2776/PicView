@@ -27,8 +27,10 @@ public sealed class ToolWindowDock : Panel
     private const double MinimumContentSize = 100;
     private const double SplitterThickness = 4;
 
-    // The line along a Docked Tool Window's inner side, between it and the content
-    private const double EdgeLineThickness = 1;
+    /// <summary>
+    /// The line along a Docked Tool Window's inner side, between it and the content. Part of the room it takes.
+    /// </summary>
+    public const double EdgeLineThickness = 1;
 
     // The strip across the top of a Docked Tool Window that a drag starts on, and the distance it moves to tear off
     private const double HandleThickness = 12;
@@ -218,7 +220,15 @@ public sealed class ToolWindowDock : Panel
         var handle = HandleExtentAt(edge);
         if (!canResize)
         {
-            return along + EdgeLineThickness + handle;
+            // Held to the room it would be given, as the measure holds it
+            var extras = EdgeLineThickness + handle;
+            if (Bounds.Width <= 0 || Bounds.Height <= 0)
+            {
+                return along + extras;
+            }
+
+            var least = atSide ? LeastWidth(view, along) + extras : along + extras;
+            return ContentSizedExtent(edge, along + extras, least, Bounds.Size);
         }
 
         var asked = along + EdgeLineThickness + SplitterThickness + handle;
@@ -420,8 +430,10 @@ public sealed class ToolWindowDock : Panel
                 }
 
                 slot.Measure(ContentSizedAvailable(slot.IsAtSide, availableSize));
+                var asked = slot.DesiredAlongAxis;
+                var least = slot.IsAtSide ? LeastWidth(slot.View, slot.View.DesiredSize.Width) + asked - slot.View.DesiredSize.Width : asked;
                 // It leaves the content its least room, and is measured at the room it is given below
-                var extent = Math.Min(slot.DesiredAlongAxis, ContentSizedMaximum(slot.Edge, availableSize));
+                var extent = ContentSizedExtent(slot.Edge, asked, least, availableSize);
                 if (extent.Equals(slot.Extent))
                 {
                     continue;
@@ -495,9 +507,10 @@ public sealed class ToolWindowDock : Panel
         return new Size(double.PositiveInfinity, height);
     }
 
-    // The most room a tool that cannot resize takes, so the content keeps its least room. No limit when the dock is
-    // free along the edge's axis, as in a window that follows its content
-    private double ContentSizedMaximum(ToolWindowEdge edge, Size available)
+    // The room a tool that cannot resize takes out of what it asks for: the content keeps its least room, and at a
+    // side the tool narrows with the window down to the least it fits in. What it asks for when the dock is free
+    // along the edge's axis, as in a window that follows its content
+    private double ContentSizedExtent(ToolWindowEdge edge, double asked, double least, Size available)
     {
         var (length, opposite) = edge switch
         {
@@ -506,8 +519,14 @@ public sealed class ToolWindowDock : Panel
             ToolWindowEdge.Top => (available.Height, ExtentAt(ToolWindowEdge.Bottom)),
             _ => (available.Height, ExtentAt(ToolWindowEdge.Top))
         };
-        return double.IsFinite(length) ? Math.Max(0, length - opposite - MinimumContentSize) : double.PositiveInfinity;
+        return ToolWindowDocking.ContentSizedExtent(asked, least, length, opposite, MinimumContentSize,
+            atSide: edge is ToolWindowEdge.Left or ToolWindowEdge.Right);
     }
+
+    // The least width a tool at a side fits in, once measured free: what an Adaptive View's compact layout needs.
+    // Any other view keeps the width it asks for
+    private static double LeastWidth(Control view, double asked) =>
+        view is AdaptiveView adaptive ? Math.Min(adaptive.CompactWidth, asked) : asked;
 
     protected override Size ArrangeOverride(Size finalSize)
     {

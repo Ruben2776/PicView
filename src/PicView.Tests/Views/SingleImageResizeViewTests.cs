@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.Sizing;
@@ -11,8 +13,9 @@ using Presenter = PicView.Avalonia.Services.ToolWindows;
 namespace PicView.Tests.Views;
 
 /// <summary>
-/// The Single Image Resize view sits in two columns when they fit the width it has, else in a single column. With no
-/// width to go by, it is a single column only when docked at the left or right.
+/// The Single Image Resize view sits in two columns when they fit the width it has, else in a single column. What fits
+/// is measured from its content, so a label that is shown or translated moves the point where it changes. With no
+/// width to go by, it is two columns.
 /// </summary>
 [Collection("Sequential")]
 public class SingleImageResizeViewTests
@@ -24,15 +27,14 @@ public class SingleImageResizeViewTests
 
     [AvaloniaTheory]
     [InlineData(220, true)]
-    [InlineData(SingleImageResizeView.TwoColumnWidth - 1, true)]
-    [InlineData(SingleImageResizeView.TwoColumnWidth, false)]
+    [InlineData(300, true)]
     [InlineData(600, false)]
     [InlineData(1600, false)]
     public void Width_PicksTheLayout_AndEveryControlFits(double width, bool compact)
     {
         var (view, window) = Show(width, 900, Presenter.DockedBottomPseudoClass);
 
-        Assert.Equal(compact, view.Classes.Contains(SingleImageResizeView.CompactPseudoClass));
+        Assert.Equal(compact, view.IsCompact);
         var widthAt = At(view, "PixelWidthTextBox");
         var heightAt = At(view, "PixelHeightTextBox");
         var qualityAt = At(view, "QualitySlider");
@@ -73,21 +75,112 @@ public class SingleImageResizeViewTests
     }
 
     [AvaloniaTheory]
-    [InlineData(Presenter.WindowedPseudoClass, false)]
-    [InlineData(Presenter.FloatingPseudoClass, false)]
-    [InlineData(Presenter.DockedTopPseudoClass, false)]
-    [InlineData(Presenter.DockedBottomPseudoClass, false)]
-    [InlineData(Presenter.DockedLeftPseudoClass, true)]
-    [InlineData(Presenter.DockedRightPseudoClass, true)]
-    public void NoWidthToGoBy_IsCompactOnlyWhenDockedAtASide(string pseudoClass, bool compact)
+    [InlineData(Presenter.WindowedPseudoClass)]
+    [InlineData(Presenter.FloatingPseudoClass)]
+    [InlineData(Presenter.DockedTopPseudoClass)]
+    [InlineData(Presenter.DockedBottomPseudoClass)]
+    [InlineData(Presenter.DockedLeftPseudoClass)]
+    [InlineData(Presenter.DockedRightPseudoClass)]
+    public void NoWidthToGoBy_IsTwoColumnsInEveryState(string pseudoClass)
     {
         var view = new SingleImageResizeView();
         ((IPseudoClasses)view.Classes).Set(pseudoClass, true);
 
         view.Measure(Size.Infinity);
 
-        Assert.Equal(compact, view.Classes.Contains(SingleImageResizeView.CompactPseudoClass));
-        Assert.True(view.DesiredSize.Width >= (compact ? 0 : SingleImageResizeView.TwoColumnWidth));
+        Assert.False(view.IsCompact);
+        Assert.True(view.DesiredSize.Width >= view.PreferredWidth);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Remove image metadata")]
+    // The longest translation shipped (French)
+    [InlineData("Supprimer les métadonnées de l'image")]
+    // Longer than a column can grow under the content's MaxWidth, as a future translation may be
+    [InlineData("Supprimer toutes les métadonnées de l'image enregistrée")]
+    public void ExpandedOptions_NeverCutTheirLabelInTwoColumns(string label)
+    {
+        // The label of Remove image metadata is wider than a field, so the options need more width than the form
+        for (var width = 260; width <= 900; width += 20)
+        {
+            var (view, window) = Show(width, 900, Presenter.DockedLeftPseudoClass);
+            var toggle = ExpandOptions(view, label);
+            window.UpdateLayout();
+
+            if (!view.IsCompact)
+            {
+                Assert.True(LabelFits(toggle), $"The label is cut in two columns at {width}");
+            }
+
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DockedAtASideOfTheSmallestMainWindow_KeepsEveryControlInside(bool expanded)
+    {
+        var (dock, content, view, window) = DockAtLeft(SizeDefaults.WindowMinSize, SizeDefaults.WindowMinSize);
+        if (expanded)
+        {
+            ExpandOptions(view, "Remove image metadata");
+        }
+
+        window.UpdateLayout();
+
+        Assert.True(content.Bounds.Width >= 99);
+        Assert.True(view.IsCompact);
+        var names = (string[])["PixelWidthTextBox", "PixelHeightTextBox", "QualitySlider", "ConversionComboBox",
+            "ExpandButton", "CancelButton", "SaveButton"];
+        foreach (var name in expanded ? [..names, "RemoveMetadataButton", "CompressionComboBox"] : names)
+        {
+            var control = view.FindControl<Control>(name)!;
+            var left = At(view, name).X;
+            Assert.True(left >= 0 && left + control.Bounds.Width <= view.Bounds.Width + 0.5, $"{name} leaves the view");
+        }
+
+        window.Close();
+        GC.KeepAlive(dock);
+    }
+
+    [AvaloniaFact]
+    public void DockedAtASide_NarrowsWithTheMainWindow_AndChangesItsLayout()
+    {
+        var (dock, _, view, window) = DockAtLeft(1600, 900);
+        Assert.False(view.IsCompact);
+        var wide = dock.ExtentAt(ToolWindowEdge.Left);
+
+        window.Width = 700;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.True(dock.ExtentAt(ToolWindowEdge.Left) < wide);
+        Assert.True(view.IsCompact);
+
+        window.Width = 1600;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.Equal(wide, dock.ExtentAt(ToolWindowEdge.Left), 3);
+        Assert.False(view.IsCompact);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DockedAtASide_ExpandingTheOptions_SizesTheDockAgain()
+    {
+        // Narrow enough that the options' long label needs the single column, and more room than the form alone
+        var (dock, _, view, window) = DockAtLeft(700, 900);
+        var collapsed = dock.ExtentAt(ToolWindowEdge.Left);
+
+        var toggle = ExpandOptions(view, "Supprimer les métadonnées de l'image");
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.True(dock.ExtentAt(ToolWindowEdge.Left) >= collapsed);
+        Assert.True(LabelFits(toggle), "The label is cut once the options expand");
+        window.Close();
     }
 
     [AvaloniaTheory]
@@ -173,6 +266,40 @@ public class SingleImageResizeViewTests
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         return (view, window);
+    }
+
+    // Expands the options of a view with no view model, with the metadata label it would show
+    private static TextToggleButton ExpandOptions(SingleImageResizeView view, string label)
+    {
+        var toggle = view.FindControl<TextToggleButton>("RemoveMetadataButton")!;
+        toggle.Text = label;
+        view.FindControl<Button>("ExpandButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        return toggle;
+    }
+
+    private static bool LabelFits(TextToggleButton toggle)
+    {
+        var label = toggle.GetVisualDescendants().OfType<TextBlock>().First();
+        var labelEnd = label.TranslatePoint(new Point(label.Bounds.Width, 0), toggle)!.Value.X;
+        return labelEnd <= toggle.Bounds.Width + 0.5;
+    }
+
+    // The view docked at the left of a Main Window's dock, as the tool window docks it
+    private static (ToolWindowDock Dock, Border Content, SingleImageResizeView View, Window Window) DockAtLeft(
+        double width, double height)
+    {
+        var content = new Border();
+        var dock = new ToolWindowDock { ShowsHandles = false };
+        dock.Children.Add(content);
+        var window = new Window { Content = dock, Width = width, Height = height };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var view = new SingleImageResizeView();
+        ((IPseudoClasses)view.Classes).Set(Presenter.DockedLeftPseudoClass, true);
+        dock.Dock(view, ToolWindowEdge.Left, null, canResize: false);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        return (dock, content, view, window);
     }
 
     private static Point At(Control view, string name) =>
