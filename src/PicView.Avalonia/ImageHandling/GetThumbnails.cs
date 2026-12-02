@@ -43,10 +43,7 @@ public static class GetThumbnails
             }
 
             using var magick = new MagickImage();
-#pragma warning disable MA0042
-            // ReSharper disable once MethodHasAsyncOverload
             magick.Ping(fileInfo, CreatePingSettings());
-#pragma warning restore MA0042
 
             var profile = magick.GetExifProfile();
             if (profile is null)
@@ -103,10 +100,7 @@ public static class GetThumbnails
             }
 
             using var magick = new MagickImage();
-#pragma warning disable MA0042
-            // ReSharper disable once MethodHasAsyncOverload
             magick.Ping(fileInfo, CreatePingSettings());
-#pragma warning restore MA0042
 
             return CreateThumb(magick, fileInfo, height);
         }
@@ -206,9 +200,8 @@ public static class GetThumbnails
     {
         try
         {
-            int pixelWidth, pixelHeight;
             var pixels = cachedOnly
-                ? platform.GetCachedShellThumbnail(path, width, height, out pixelWidth, out pixelHeight)
+                ? platform.GetCachedShellThumbnail(path, width, height, out var pixelWidth, out var pixelHeight)
                 : platform.GetShellThumbnail(path, width, height, out pixelWidth, out pixelHeight);
 
             if (pixels is null || pixelWidth <= 0 || pixelHeight <= 0)
@@ -309,7 +302,7 @@ public static class GetThumbnails
     /// Makes the thumbnail from the embedded preview a RAW file was pinged with, decoding the JPEG at a reduced size.
     /// Returns null when there is no preview or it is smaller than <paramref name="height"/>.
     /// </summary>
-    private static Bitmap? GetRawPreviewThumb(MagickImage magick, uint height)
+    private static WriteableBitmap? GetRawPreviewThumb(MagickImage magick, uint height)
     {
         var data = magick.GetProfile("dng:thumbnail")?.ToByteArray();
         if (data is null || data.Length == 0)
@@ -345,7 +338,7 @@ public static class GetThumbnails
     /// Reads a common-format file stored turned with ImageMagick at a reduced size, turns it upright and makes the
     /// thumbnail, as Skia cannot turn a picture.
     /// </summary>
-    private static Bitmap GetTurnedThumb(MagickImage magick, FileInfo fileInfo, uint height)
+    private static WriteableBitmap GetTurnedThumb(MagickImage magick, FileInfo fileInfo, uint height)
     {
         var settings = new MagickReadSettings { Format = magick.Format };
         // Both sides at least height, so a JPEG is still tall enough after a quarter turn; other formats ignore it
