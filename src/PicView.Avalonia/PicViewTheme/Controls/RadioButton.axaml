@@ -2,47 +2,38 @@
     x:ClassModifier="internal"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        A round dot: a faint ring when unchecked, a thick accent ring around a light centre when checked. The ring
+        thickens over a short transition, so checking reads as the ring closing in on the centre.
+    -->
     <ControlTheme TargetType="RadioButton" x:Key="{x:Type RadioButton}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="8,0,0,0" />
 
         <Setter Property="Template">
             <ControlTemplate>
-                <Grid Background="{TemplateBinding Background}" ColumnDefinitions="Auto,*">
-                    <Border
-                        Background="Transparent"
-                        BorderBrush="{DynamicResource MainTextColorFaded}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Height="18"
-                        Name="border"
-                        VerticalAlignment="Center"
-                        Width="18" />
+                <Grid
+                    Background="{TemplateBinding Background}"
+                    ColumnDefinitions="Auto,*"
+                    Name="Root">
                     <Ellipse
-                        Fill="#fff"
-                        Grid.Column="0"
-                        Height="10"
-                        HorizontalAlignment="Center"
-                        IsVisible="False"
-                        Name="checkMark"
-                        Stretch="Uniform"
+                        Height="18"
+                        Name="Dot"
                         VerticalAlignment="Center"
-                        Width="10" />
-                    <Border
-                        Background="Transparent"
-                        CornerRadius="6"
-                        Grid.Column="0"
-                        Height="10"
-                        HorizontalAlignment="Center"
-                        Name="indeterminateMark"
-                        UseLayoutRounding="False"
-                        VerticalAlignment="Center"
-                        Width="10" />
+                        Width="18">
+                        <Ellipse.Transitions>
+                            <Transitions>
+                                <DoubleTransition Duration="0:0:0.12" Property="StrokeThickness" />
+                            </Transitions>
+                        </Ellipse.Transitions>
+                    </Ellipse>
                     <ContentPresenter
                         Content="{TemplateBinding Content}"
                         ContentTemplate="{TemplateBinding ContentTemplate}"
                         Grid.Column="1"
-                        Margin="6,0,0,0"
+                        IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Margin="{TemplateBinding Padding}"
                         Name="PART_ContentPresenter"
                         RecognizesAccessKey="True"
                         VerticalAlignment="Center" />
@@ -50,23 +41,30 @@
             </ControlTemplate>
         </Setter>
 
-        <Style Selector="^:pointerover /template/ Border#border">
-            <Setter Property="BorderBrush" Value="{DynamicResource MainTextColor}" />
+        <!--  Set by styles, not in the template, so the states below can change them  -->
+        <Style Selector="^ /template/ Ellipse#Dot">
+            <Setter Property="Fill" Value="#2E000000" />
+            <Setter Property="Stroke" Value="{DynamicResource MainTextColorFaded}" />
+            <Setter Property="StrokeThickness" Value="1" />
         </Style>
-        <Style Selector="^:checked /template/ Border#border">
-            <Setter Property="Background" Value="{DynamicResource AccentColor}" />
+        <Style Selector="^:pointerover /template/ Ellipse#Dot">
+            <Setter Property="Stroke" Value="{DynamicResource MainTextColor}" />
         </Style>
-
-        <Style Selector="^ /template/ Border#indeterminateMark">
-            <Setter Property="IsVisible" Value="False" />
+        <Style Selector="^:checked /template/ Ellipse#Dot">
+            <Setter Property="Fill" Value="{StaticResource SecondaryTextColor}" />
+            <Setter Property="Stroke" Value="{DynamicResource AccentColor}" />
+            <Setter Property="StrokeThickness" Value="5.5" />
         </Style>
-        <Style Selector="^:checked /template/ Ellipse#checkMark">
-            <Setter Property="IsVisible" Value="True" />
+        <Style Selector="^:pressed /template/ Ellipse#Dot">
+            <Setter Property="Opacity" Value="0.8" />
         </Style>
-        <Style Selector="^:indeterminate /template/ Border#indeterminateMark">
-            <Setter Property="IsVisible" Value="True" />
+        <Style Selector="^:focus-visible /template/ Ellipse#Dot">
+            <Setter Property="Stroke" Value="{DynamicResource MainTextColor}" />
         </Style>
-        <Style Selector="^:disabled /template/ Border#border">
+        <Style Selector="^:checked:focus-visible /template/ Ellipse#Dot">
+            <Setter Property="Stroke" Value="{DynamicResource AccentColor}" />
+        </Style>
+        <Style Selector="^:disabled /template/ Grid#Root">
             <Setter Property="Opacity" Value="{StaticResource ThemeDisabledOpacity}" />
         </Style>
     </ControlTheme>
