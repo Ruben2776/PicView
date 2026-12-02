@@ -420,12 +420,14 @@ public sealed class ToolWindowDock : Panel
                 }
 
                 slot.Measure(ContentSizedAvailable(slot.IsAtSide, availableSize));
-                if (slot.DesiredAlongAxis.Equals(slot.Extent))
+                // It leaves the content its least room, and is measured at the room it is given below
+                var extent = Math.Min(slot.DesiredAlongAxis, ContentSizedMaximum(slot.Edge, availableSize));
+                if (extent.Equals(slot.Extent))
                 {
                     continue;
                 }
 
-                slot.Extent = slot.DesiredAlongAxis;
+                slot.Extent = extent;
                 contentSized = true;
             }
         }
@@ -469,8 +471,9 @@ public sealed class ToolWindowDock : Panel
             : content.Height;
         foreach (var slot in _slots.Values)
         {
-            // A tool that cannot resize is left free along its axis, so it asks again when its content changes
-            var along = slot.CanResize ? slot.Extent : double.PositiveInfinity;
+            // A tool that cannot resize is left free along its axis, so it asks again when its content grows. Held
+            // to less than it asks for, it is measured at that, so it lays out to fit it
+            var along = slot.CanResize || slot.Extent < slot.DesiredAlongAxis ? slot.Extent : double.PositiveInfinity;
             slot.Measure(slot.IsAtSide ? new Size(along, rowHeight) : new Size(width, along));
         }
 
@@ -490,6 +493,20 @@ public sealed class ToolWindowDock : Panel
             ? Math.Max(0, available.Height - ExtentAt(ToolWindowEdge.Top) - ExtentAt(ToolWindowEdge.Bottom))
             : double.PositiveInfinity;
         return new Size(double.PositiveInfinity, height);
+    }
+
+    // The most room a tool that cannot resize takes, so the content keeps its least room. No limit when the dock is
+    // free along the edge's axis, as in a window that follows its content
+    private double ContentSizedMaximum(ToolWindowEdge edge, Size available)
+    {
+        var (length, opposite) = edge switch
+        {
+            ToolWindowEdge.Left => (available.Width, ExtentAt(ToolWindowEdge.Right)),
+            ToolWindowEdge.Right => (available.Width, ExtentAt(ToolWindowEdge.Left)),
+            ToolWindowEdge.Top => (available.Height, ExtentAt(ToolWindowEdge.Bottom)),
+            _ => (available.Height, ExtentAt(ToolWindowEdge.Top))
+        };
+        return double.IsFinite(length) ? Math.Max(0, length - opposite - MinimumContentSize) : double.PositiveInfinity;
     }
 
     protected override Size ArrangeOverride(Size finalSize)

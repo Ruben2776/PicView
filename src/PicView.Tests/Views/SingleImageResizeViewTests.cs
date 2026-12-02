@@ -2,7 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
+using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Main;
+using PicView.Core.Sizing;
+using PicView.Core.ToolWindows;
 using Presenter = PicView.Avalonia.Services.ToolWindows;
 
 namespace PicView.Tests.Views;
@@ -88,32 +91,63 @@ public class SingleImageResizeViewTests
     }
 
     [AvaloniaTheory]
-    [InlineData(Presenter.WindowedPseudoClass, false)]
-    [InlineData(Presenter.FloatingPseudoClass, false)]
-    [InlineData(Presenter.DockedTopPseudoClass, false)]
-    [InlineData(Presenter.DockedBottomPseudoClass, false)]
-    [InlineData(Presenter.DockedLeftPseudoClass, true)]
-    [InlineData(Presenter.DockedRightPseudoClass, true)]
-    public void State_FixesTheFooterAtTheBottomOnlyWhenDockedAtASide(string pseudoClass, bool atBottom)
+    [InlineData(Presenter.WindowedPseudoClass)]
+    [InlineData(Presenter.FloatingPseudoClass)]
+    [InlineData(Presenter.DockedTopPseudoClass)]
+    [InlineData(Presenter.DockedBottomPseudoClass)]
+    [InlineData(Presenter.DockedLeftPseudoClass)]
+    [InlineData(Presenter.DockedRightPseudoClass)]
+    public void State_KeepsTheButtonsAtTheBottom(string pseudoClass)
     {
         var (view, window) = Show(900, 1400, pseudoClass);
 
         var footer = view.FindControl<Panel>("BottomBorder")!;
         var form = view.FindControl<ScrollViewer>("FormScrollViewer")!;
         var footerTop = footer.TranslatePoint(default, view)!.Value.Y;
-        var footerBottom = footerTop + footer.Bounds.Height;
         var formBottom = form.TranslatePoint(default, view)!.Value.Y + view.FindControl<Border>("MainBorder")!.DesiredSize.Height;
-        if (atBottom)
+        Assert.Equal(view.Bounds.Height, footerTop + footer.Bounds.Height, 3);
+        Assert.True(footerTop >= formBottom);
+
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ToolWindowEdge.Top)]
+    [InlineData(ToolWindowEdge.Bottom)]
+    [InlineData(ToolWindowEdge.Left)]
+    [InlineData(ToolWindowEdge.Right)]
+    public void DockedInTheSmallestMainWindow_FitsAndKeepsTheButtonsInView(ToolWindowEdge edge)
+    {
+        var content = new Border();
+        var dock = new ToolWindowDock { ShowsHandles = false };
+        dock.Children.Add(content);
+        var window = new Window { Content = dock, Width = SizeDefaults.WindowMinSize, Height = SizeDefaults.WindowMinSize };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var view = new SingleImageResizeView();
+        ((IPseudoClasses)view.Classes).Set(edge switch
         {
-            Assert.Equal(view.Bounds.Height, footerBottom, 3);
-            Assert.True(footerTop > formBottom);
-        }
-        else
+            ToolWindowEdge.Top => Presenter.DockedTopPseudoClass,
+            ToolWindowEdge.Bottom => Presenter.DockedBottomPseudoClass,
+            ToolWindowEdge.Left => Presenter.DockedLeftPseudoClass,
+            _ => Presenter.DockedRightPseudoClass
+        }, true);
+
+        dock.Dock(view, edge, null, canResize: false);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        // The image keeps room, and the view's controls stay inside it
+        Assert.True(content.Bounds.Width >= 99 && content.Bounds.Height >= 99);
+        foreach (var name in (string[])["PixelWidthTextBox", "ConversionComboBox", "CancelButton", "SaveButton"])
         {
-            Assert.Equal(formBottom, footerTop, 3);
-            Assert.True(footerBottom < view.Bounds.Height);
+            var control = view.FindControl<Control>(name)!;
+            var left = At(view, name).X;
+            Assert.True(left >= 0 && left + control.Bounds.Width <= view.Bounds.Width + 0.5, $"{name} leaves the view");
         }
 
+        var footer = view.FindControl<Panel>("BottomBorder")!;
+        Assert.Equal(view.Bounds.Height, footer.TranslatePoint(default, view)!.Value.Y + footer.Bounds.Height, 3);
         window.Close();
     }
 
