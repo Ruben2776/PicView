@@ -10,7 +10,7 @@
     <!--
         Two layouts, picked by the width the view has (see SingleImageResizeView.MeasureOverride):
         - Two columns: Width | link | Height, then Quality | Convert to, with the buttons side by side.
-          The info rows show their values beside their label.
+        The info rows show their values beside their label.
         - Compact (:compact): a single column, with the buttons stacked and the info values under their label.
         The controls stretch to the room they have, up to a width that keeps them readable on a wide edge.
     -->
@@ -121,8 +121,7 @@
                         <TextBlock
                             Classes="txt"
                             Text="{Binding Translation.Reset.Value, Mode=OneWay}"
-                            TextAlignment="Center"
-                            TextTrimming="CharacterEllipsis" />
+                            TextAlignment="Center" />
                     </Button>
 
                     <Button
@@ -140,8 +139,7 @@
                         <TextBlock
                             Classes="txt"
                             Text="{Binding Translation.Cancel.Value, Mode=OneWay}"
-                            TextAlignment="Center"
-                            TextTrimming="CharacterEllipsis" />
+                            TextAlignment="Center" />
                     </Button>
 
                     <SplitButton
@@ -158,8 +156,7 @@
                             Classes="txt"
                             Foreground="{StaticResource SecondaryTextColor}"
                             Text="{Binding Translation.Save.Value, Mode=OneWay}"
-                            TextAlignment="Center"
-                            TextTrimming="CharacterEllipsis" />
+                            TextAlignment="Center" />
                         <SplitButton.Flyout>
                             <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
                                 <MenuItem
@@ -186,23 +183,24 @@
 
                         <!--  Whether the size is asked for in pixels or as a percentage of the image's  -->
                         <StackPanel
+                            HorizontalAlignment="Center"
                             Margin="0,0,0,12"
                             Orientation="Horizontal"
                             Spacing="24"
                             x:Name="UnitPanel">
                             <RadioButton
-                                Classes="txt"
-                                Content="{Binding Translation.PixelsTitle.Value, Mode=OneWay}"
                                 Foreground="{DynamicResource MainTextColor}"
                                 GroupName="ResizeUnit"
                                 IsChecked="True"
-                                x:Name="PixelsRadioButton" />
+                                x:Name="PixelsRadioButton">
+                                <TextBlock Classes="txt" Text="{Binding Translation.PixelsTitle.Value, Mode=OneWay}" />
+                            </RadioButton>
                             <RadioButton
-                                Classes="txt"
-                                Content="{Binding Translation.Percentage.Value, Mode=OneWay}"
                                 Foreground="{DynamicResource MainTextColor}"
                                 GroupName="ResizeUnit"
-                                x:Name="PercentageRadioButton" />
+                                x:Name="PercentageRadioButton">
+                                <TextBlock Classes="txt" Text="{Binding Translation.Percentage.Value, Mode=OneWay}" />
+                            </RadioButton>
                         </StackPanel>
 
                         <Grid
@@ -356,7 +354,10 @@
                             Margin="2,0,2,10"
                             Spacing="5"
                             x:Name="InfoPanel">
-                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" x:Name="CurrentInfoRow">
+                            <Grid
+                                ColumnDefinitions="Auto,*"
+                                RowDefinitions="Auto,Auto"
+                                x:Name="CurrentInfoRow">
                                 <TextBlock Classes="txt" Text="{Binding Translation.OriginalSize.Value, Mode=OneWay}" />
                                 <Grid Classes="infoValues">
                                     <Grid.ColumnDefinitions>
@@ -364,7 +365,10 @@
                                         <ColumnDefinition SharedSizeGroup="InfoFileSize" Width="Auto" />
                                         <ColumnDefinition SharedSizeGroup="InfoFileType" Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="4">
+                                    <StackPanel
+                                        HorizontalAlignment="Right"
+                                        Orientation="Horizontal"
+                                        Spacing="4">
                                         <TextBlock Classes="txt">
                                             <Run Text="{Binding ResizeImageViewModel.OriginalPixelWidth.Value}" />
                                             <Run Text=" x " />
@@ -383,7 +387,10 @@
                                         Text="{Binding ResizeImageViewModel.OriginalExtension.Value}" />
                                 </Grid>
                             </Grid>
-                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" x:Name="OutputInfoRow">
+                            <Grid
+                                ColumnDefinitions="Auto,*"
+                                RowDefinitions="Auto,Auto"
+                                x:Name="OutputInfoRow">
                                 <TextBlock Classes="txt" Text="{Binding Translation.OutputSize.Value, Mode=OneWay}" />
                                 <Grid Classes="infoValues">
                                     <Grid.ColumnDefinitions>
@@ -391,7 +398,10 @@
                                         <ColumnDefinition SharedSizeGroup="InfoFileSize" Width="Auto" />
                                         <ColumnDefinition SharedSizeGroup="InfoFileType" Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="4">
+                                    <StackPanel
+                                        HorizontalAlignment="Right"
+                                        Orientation="Horizontal"
+                                        Spacing="4">
                                         <TextBlock Classes="txt">
                                             <Run Text="{Binding ResizeImageViewModel.DesiredPixelWidth.Value}" />
                                             <Run Text=" x " />
