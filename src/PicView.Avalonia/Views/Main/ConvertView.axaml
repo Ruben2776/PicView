@@ -82,10 +82,7 @@
                     x:Name="SaveButton"
                     Width="195"
                     Margin="00,0,60,0"
-                    Padding="8"
-                    Background="{DynamicResource AccentColor}"
-                    Classes="accentHover"
-                    CornerRadius="4">
+                    Classes="accent">
                     <TextBlock
                         Classes="txt"
                         Foreground="{StaticResource SecondaryTextColor}"
@@ -93,13 +90,14 @@
                                                Mode=OneWay}"
                         TextAlignment="Center" />
                     <SplitButton.Flyout>
-                        <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
+                        <MenuFlyout
+                            FlyoutPresenterClasses="splitButtonFlyout"
+                            Placement="BottomEdgeAlignedLeft"
+                            VerticalOffset="4">
                             <MenuItem
                                 x:Name="SaveAsButton"
-                                Width="195"
-                                Padding="0,6,24,6"
-                                HorizontalAlignment="Center"
-                                Background="Transparent"
+                                MinWidth="185"
+                                Classes="rounded"
                                 Header="{CompiledBinding Translation.SaveAs.Value,
                                                          Mode=OneWay}" />
                         </MenuFlyout>

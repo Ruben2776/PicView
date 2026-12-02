@@ -216,11 +216,9 @@
                 <SplitButton
                     x:Name="SaveButton"
                     Width="195"
-                    Background="{DynamicResource AccentColor}"
-                    Classes="ToolButtonStyle accentHover"
+                    Classes="accent"
                     Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.Save}"
-                    CornerRadius="4"
                     IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
                     <TextBlock
                         Classes="txt"
@@ -229,10 +227,13 @@
                                                Mode=OneWay}"
                         TextAlignment="Center" />
                     <SplitButton.Flyout>
-                        <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
+                        <MenuFlyout
+                            FlyoutPresenterClasses="splitButtonFlyout"
+                            Placement="BottomEdgeAlignedLeft"
+                            VerticalOffset="4">
                             <MenuItem
-                                Width="195"
-                                HorizontalAlignment="Center"
+                                MinWidth="185"
+                                Classes="rounded"
                                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
                                 CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                                 Header="{CompiledBinding Translation.SaveAs.Value,

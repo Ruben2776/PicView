@@ -1,25 +1,29 @@
 <ResourceDictionary
+    x:ClassModifier="internal"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    x:ClassModifier="internal">
-    <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ControlTheme TargetType="MenuFlyoutPresenter" x:Key="{x:Type MenuFlyoutPresenter}">
         <Setter Property="Template">
             <ControlTemplate>
                 <Border
-                    Name="LayoutRoot"
                     Background="{DynamicResource ContextMenuBackgroundColor}"
                     BorderBrush="{DynamicResource ContextMenuBorderColor}"
                     BorderThickness="1"
-                    CornerRadius="8">
+                    CornerRadius="4"
+                    Name="LayoutRoot">
                     <ItemsPresenter
-                        Name="PART_ItemsPresenter"
-                        Margin="{TemplateBinding Padding}"
                         Grid.IsSharedSizeScope="True"
                         ItemsPanel="{TemplateBinding ItemsPanel}"
-                        KeyboardNavigation.TabNavigation="Continue" />
+                        KeyboardNavigation.TabNavigation="Continue"
+                        Margin="{TemplateBinding Padding}"
+                        Name="PART_ItemsPresenter" />
                 </Border>
             </ControlTemplate>
         </Setter>
+        <!--  A split button's flyout: inset items, each rounded on its own (MenuItem.rounded)  -->
+        <Style Selector="^.splitButtonFlyout">
+            <Setter Property="Padding" Value="4" />
+        </Style>
         <Style Selector="^.noCornerRadius /template/ Border#LayoutRoot">
             <Setter Property="CornerRadius" Value="0" />
         </Style>
