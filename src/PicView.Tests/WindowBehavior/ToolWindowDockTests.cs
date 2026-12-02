@@ -113,6 +113,20 @@ public class ToolWindowDockTests
     }
 
     [AvaloniaFact]
+    public void Dock_ToolThatCannotResizeAsksForMoreThanTheRoom_LeavesTheContentItsLeastRoom()
+    {
+        var (dock, content, window) = CreateShownDock(800, 300);
+        var view = new Border { Width = 180, Height = 500 };
+
+        dock.Dock(view, ToolWindowEdge.Bottom, null, canResize: false);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(100, content.Bounds.Height, precision: 6);
+        Assert.Equal(200, dock.Reserved.CurrentValue.Height, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Dock_ToolThatCannotResizeChangesItsContent_ReservesTheNewSize()
     {
         var (dock, _, window) = CreateShownDock(800, 600);

@@ -77,13 +77,6 @@
             <Setter Property="Margin" Value="0,8,0,0" />
         </Style>
 
-        <!--  Docked at the left or right: the view fills the height, and the buttons stay at the bottom  -->
-        <Style Selector="DockPanel#ParentContainer">
-            <Setter Property="VerticalAlignment" Value="Top" />
-        </Style>
-        <Style Selector="main|SingleImageResizeView:docked-left DockPanel#ParentContainer, main|SingleImageResizeView:docked-right DockPanel#ParentContainer">
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-        </Style>
     </UserControl.Styles>
     <Panel Background="{DynamicResource WindowMainBackgroundColor}" x:Name="BgPanel">
         <uc:SpinWaiter IsVisible="False" x:Name="SpinWaiter" />
@@ -171,7 +164,7 @@
                 </Grid>
             </Panel>
 
-            <!--  Scrolls when the height runs out, as at a side of a short Main Window  -->
+            <!--  Scrolls when the height runs out, as at an edge of a small Main Window, with the buttons kept in view  -->
             <ScrollViewer
                 HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Auto"
