@@ -4,15 +4,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ControlTheme TargetType="RadioButton" x:Key="{x:Type RadioButton}">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{DynamicResource MainBorderColor}" />
         <Setter Property="BorderThickness" Value="1" />
 
         <Setter Property="Template">
             <ControlTemplate>
                 <Grid Background="{TemplateBinding Background}" ColumnDefinitions="Auto,*">
                     <Border
-                        Background="{DynamicResource TertiaryBackgroundColor}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
+                        Background="Transparent"
+                        BorderBrush="{DynamicResource MainTextColorFaded}"
                         BorderThickness="1"
                         CornerRadius="6"
                         Height="18"
@@ -52,7 +51,7 @@
         </Setter>
 
         <Style Selector="^:pointerover /template/ Border#border">
-            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryBorderColor}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource MainTextColor}" />
         </Style>
         <Style Selector="^:checked /template/ Border#border">
             <Setter Property="Background" Value="{DynamicResource AccentColor}" />
