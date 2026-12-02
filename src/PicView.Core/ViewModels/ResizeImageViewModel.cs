@@ -1,6 +1,8 @@
 ﻿using System.Globalization;
 using ImageMagick;
+using PicView.Core.BatchResize;
 using PicView.Core.DebugTools;
+using PicView.Core.Exif;
 using PicView.Core.Extensions;
 using PicView.Core.FileHandling;
 using PicView.Core.ImageDecoding;
@@ -45,6 +47,19 @@ public class ResizeImageViewModel : IDisposable
 
     /// <summary>The file type a save writes: the image's own, or the one it is converted to.</summary>
     public BindableReactiveProperty<string> OutputExtension { get; } = new(string.Empty);
+
+    /// <summary>Whether a save removes the image metadata from the file it wrote, as Image Info's command does.</summary>
+    public BindableReactiveProperty<bool> IsRemovingMetadata { get; } = new();
+
+    /// <summary>How a save compresses the file it wrote, as Batch Resize does.</summary>
+    public BindableReactiveProperty<CompressionMode> Compression { get; } = new(CompressionMode.None);
+
+    public IReadOnlyList<Choice<CompressionMode>> CompressionChoices { get; } =
+    [
+        new(CompressionMode.None, TranslationManager.Translation.None ?? string.Empty),
+        new(CompressionMode.Lossless, TranslationManager.Translation.Lossless ?? string.Empty),
+        new(CompressionMode.Lossy, TranslationManager.Translation.Lossy ?? string.Empty)
+    ];
 
     public Action? CloseAction { get; set; }
     public Func<string, string, ValueTask<string?>>? PickFileAction { get; set; }
@@ -96,6 +111,15 @@ public class ResizeImageViewModel : IDisposable
 
         Quality.Subscribe(_ => ShowReset.Value = true,
                 DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(Quality)))
+            .AddTo(ref _disposables);
+
+        // Skip the current value, so only a change the user makes shows Reset
+        IsRemovingMetadata.Skip(1).Subscribe(_ => ShowReset.Value = true,
+                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(IsRemovingMetadata)))
+            .AddTo(ref _disposables);
+
+        Compression.Skip(1).Subscribe(_ => ShowReset.Value = true,
+                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(Compression)))
             .AddTo(ref _disposables);
 
         Observable.Merge(
@@ -455,13 +479,42 @@ public class ResizeImageViewModel : IDisposable
         try
         {
             var edits = new WriteEdits(Width: w, Height: h, Quality: GetQualityValue(ext, path));
-            return await _mainVm.Core.Writer
+            var result = await _mainVm.Core.Writer
                 .WriteAsync(tab, new ShownFileWrite(WriteSource.SaveSource, edits, destination))
                 .ConfigureAwait(false);
+            if (result is { Outcome: WriteOutcome.Written, WrittenPath: { } written })
+            {
+                await ApplyOptionsAsync(written).ConfigureAwait(false);
+            }
+
+            return result;
         }
         finally
         {
             IsLoading.Value = false;
+        }
+    }
+
+    // The options in the expanded section, applied to the file the save wrote: the metadata first, so the
+    // compression works on what is left
+    private async Task ApplyOptionsAsync(string path)
+    {
+        try
+        {
+            if (IsRemovingMetadata.Value)
+            {
+                await ExifWriter.RemoveImageMetaData(new FileInfo(path)).ConfigureAwait(false);
+            }
+
+            var compression = Compression.Value;
+            if (compression is not CompressionMode.None)
+            {
+                await Task.Run(() => BatchResizer.Compress(path, compression)).ConfigureAwait(false);
+            }
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(ResizeImageViewModel), nameof(ApplyOptionsAsync), e);
         }
     }
 
@@ -535,6 +588,8 @@ public class ResizeImageViewModel : IDisposable
 
         SelectedConversionIndex.Value = 0;
         IsKeepingAspectRatio.Value = true;
+        IsRemovingMetadata.Value = false;
+        Compression.Value = CompressionMode.None;
         SyncPercentagesFromPixels();
         ShowReset.Value = false;
 
@@ -672,6 +727,8 @@ public class ResizeImageViewModel : IDisposable
         PercentHeight.Dispose();
         OriginalExtension.Dispose();
         OutputExtension.Dispose();
+        IsRemovingMetadata.Dispose();
+        Compression.Dispose();
 
         CleanupTempFile(_lastTempFilePath);
         _lastTempFilePath = null;
