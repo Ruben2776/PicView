@@ -142,6 +142,7 @@ public partial class SingleImageResizeView : UserControl
         ResetButton.Click += (_, _) => vm.ResetSettings();
         CancelButton.Click += (_, _) => vm.CloseAction?.Invoke();
         LinkChainButton.Click += (_, _) => vm.ToggleAspectRatio();
+        ExpandButton.Click += (_, _) => ToggleOptions();
         
         PixelWidthTextBox.KeyDown += TextBoxOnKeyDown;
         PixelHeightTextBox.KeyDown += TextBoxOnKeyDown;
@@ -169,6 +170,26 @@ public partial class SingleImageResizeView : UserControl
         });
     }
 
+    // Shows or hides the options under the Expand button, with its arrow pointing the way it would go next
+    private void ToggleOptions()
+    {
+        var isExpanded = !OptionsGrid.IsVisible;
+        OptionsGrid.IsVisible = isExpanded;
+
+        var resourceName = isExpanded ? "FilledArrowUpGeometry" : "FilledArrowDownGeometry";
+        if (this.TryFindResource(resourceName, out var geometry) && geometry is StreamGeometry arrow)
+        {
+            ExpandButton.Data = arrow;
+        }
+
+        if (isExpanded)
+        {
+            // Brings the options into view when the form scrolls, once they have been laid out
+            global::Avalonia.Threading.Dispatcher.UIThread.Post(() => OptionsGrid.BringIntoView(),
+                global::Avalonia.Threading.DispatcherPriority.Background);
+        }
+    }
+
     private void ToggleLinkChain(bool isKeepingAspectRatio)
     {
         var resourceName = isKeepingAspectRatio ? "LinkChainImage" : "UnlinkChainImage";
@@ -179,14 +200,16 @@ public partial class SingleImageResizeView : UserControl
     }
 
     /// <summary>
-    /// Picks the layout from the width the view is given. With no limit, as at a side of the Main Window, it is
-    /// compact only at a side. It asks for a width that suits its layout where the room allows, as a window that
-    /// follows its content gives it the whole screen.
+    /// Picks the layout from the width the view is given: compact below <see cref="TwoColumnWidth"/>. With no limit,
+    /// as at a side of the Main Window, it takes two columns. The dock measures it free again whenever its content
+    /// changes, such as when the options expand, so the free layout must not hang on the docked state: that state is
+    /// set after the first measure, and the view would turn compact on the next one. It asks for a width that suits
+    /// its layout where the room allows, as a window that follows its content gives it the whole screen.
     /// </summary>
     protected override Size MeasureOverride(Size availableSize)
     {
         var free = !double.IsFinite(availableSize.Width);
-        var compact = free ? IsDockedAtASide : availableSize.Width < TwoColumnWidth;
+        var compact = !free && availableSize.Width < TwoColumnWidth;
         // Set before the children are measured, so they are measured in the layout they show
         PseudoClasses.Set(CompactPseudoClass, compact);
 
@@ -194,9 +217,6 @@ public partial class SingleImageResizeView : UserControl
         var desired = base.MeasureOverride(free ? availableSize.WithWidth(preferred) : availableSize);
         return desired.WithWidth(Math.Max(desired.Width, preferred));
     }
-
-    private bool IsDockedAtASide => Classes.Contains(ToolWindows.DockedLeftPseudoClass) ||
-                                    Classes.Contains(ToolWindows.DockedRightPseudoClass);
 
     // Only a Windowed view moves its own window. Docked, the Main Window is its top level, and a Floating window moves
     // itself when the press reaches it.
