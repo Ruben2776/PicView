@@ -29,9 +29,9 @@ namespace PicView.Avalonia.ImageHandling;
 public static class GetImageModel
 {
     /// <summary>The decoder a pinged image is routed to.</summary>
-    private enum Decoder : byte
+    internal enum Decoder : byte
     {
-        /// <summary>Skia, straight into the bitmap. The fastest path, for common formats that need no conversion.</summary>
+        /// <summary>Skia, straight into the bitmap, converting an embedded color profile to sRGB. The fastest path.</summary>
         Skia,
 
         /// <summary>ImageMagick, with EXIF orientation and sRGB conversion.</summary>
@@ -51,7 +51,7 @@ public static class GetImageModel
     }
 
     /// <summary>The check that tells whether a decoded image is animated.</summary>
-    private enum AnimationProbe : byte
+    internal enum AnimationProbe : byte
     {
         None,
         WebP,
@@ -62,7 +62,7 @@ public static class GetImageModel
     /// <param name="Decoder">The decoder to run.</param>
     /// <param name="Animation">The animation check to run after decoding.</param>
     /// <param name="TryShellFirst">Try the platform's imaging component first (8-bit grayscale PNG).</param>
-    private readonly record struct DecodePlan(
+    internal readonly record struct DecodePlan(
         Decoder Decoder,
         AnimationProbe Animation = AnimationProbe.None,
         bool TryShellFirst = false);
@@ -315,30 +315,32 @@ public static class GetImageModel
     }
 
     /// <summary>
-    /// Maps a pinged image to its decoder. Common formats go through Skia unless they need rotating or color
-    /// managing, which only the ImageMagick path does.
+    /// Maps a pinged image to its decoder. Common formats go through Skia unless they need rotating, which only the
+    /// ImageMagick path does. Skia converts the embedded color profile of JPEG, PNG and WebP while decoding; for the
+    /// other common formats a non-sRGB profile also needs ImageMagick.
     /// </summary>
-    private static DecodePlan PlanDecode(MagickImage magickImage)
+    internal static DecodePlan PlanDecode(MagickImage magickImage)
     {
         var shouldAutoOrient = ShouldAutoOrient(magickImage);
-        var standard = shouldAutoOrient || HasNonSrgbColorProfile(magickImage) ? Decoder.Magick : Decoder.Skia;
+        var standard = shouldAutoOrient ? Decoder.Magick : Decoder.Skia;
 
         return magickImage.Format switch
         {
             MagickFormat.WebP or MagickFormat.WebM => new DecodePlan(standard, AnimationProbe.WebP),
 
             // Only orientation sends GIFs through ImageMagick
-            MagickFormat.Gif or MagickFormat.Gif87 =>
-                new DecodePlan(shouldAutoOrient ? Decoder.Magick : Decoder.Skia, AnimationProbe.Gif),
+            MagickFormat.Gif or MagickFormat.Gif87 => new DecodePlan(standard, AnimationProbe.Gif),
 
             MagickFormat.Png or MagickFormat.Png00 or MagickFormat.Png8 or MagickFormat.Png24 or MagickFormat.Png32
                 or MagickFormat.Png48 or MagickFormat.Png64 =>
                 new DecodePlan(standard, TryShellFirst: IsEightBitGray(magickImage)),
 
             MagickFormat.APng // TODO add animation one day
-                or MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg
-                or MagickFormat.Bmp or MagickFormat.Ico or MagickFormat.Icon or MagickFormat.Wbmp =>
+                or MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg =>
                 new DecodePlan(standard),
+
+            MagickFormat.Bmp or MagickFormat.Ico or MagickFormat.Icon or MagickFormat.Wbmp =>
+                new DecodePlan(shouldAutoOrient || HasNonSrgbColorProfile(magickImage) ? Decoder.Magick : Decoder.Skia),
 
             MagickFormat.Avif => new DecodePlan(Decoder.Magick, AnimationProbe.Avif),
 
@@ -527,9 +529,9 @@ public static class GetImageModel
         var coverFile = new FileInfo(coverPath);
         using var coverMagickImage = GetImage.CreateAndPingMagickImage(coverFile);
 
-        var requiresMagick = ShouldAutoOrient(coverMagickImage) | HasNonSrgbColorProfile(coverMagickImage);
+        // Skia converts a JPEG's embedded color profile itself, so only orientation needs ImageMagick
         var isJpeg = coverMagickImage.Format is MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg;
-        var decoder = isJpeg && !requiresMagick ? Decoder.Skia : Decoder.Magick;
+        var decoder = isJpeg && !ShouldAutoOrient(coverMagickImage) ? Decoder.Skia : Decoder.Magick;
 
         Decode(decoder, coverFile, imageModel, coverMagickImage);
 

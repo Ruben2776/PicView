@@ -37,6 +37,106 @@ public class GetImageTests : IDisposable
         Assert.Equal(ReadPremulBgra(expected), ReadPremulBgra(actual));
     }
 
+    [AvaloniaTheory]
+    [InlineData("png")]
+    [InlineData("jpg")]
+    [InlineData("webp")]
+    public void GetSkBitmap_EmbeddedAdobeRgbProfile_ConvertsToSrgb(string extension)
+    {
+        var path = CreateAdobeRgbImage(extension);
+
+        using var actual = GetImage.GetSkBitmap(new FileInfo(path));
+
+        Assert.NotNull(actual);
+        AssertCloseTo(ReadMagickAsSrgb(path), ReadPremulBgra(actual), tolerance: 3);
+    }
+
+    [AvaloniaFact]
+    public void GetSkBitmap_NoColorProfile_KeepsThePixelsAsTheyAre()
+    {
+        var path = CreateGradientImage("png", withAlpha: false);
+
+        using var actual = GetImage.GetSkBitmap(new FileInfo(path));
+
+        Assert.NotNull(actual);
+        Assert.Equal(ReadMagickAsSrgb(path), ReadPremulBgra(actual));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("png")]
+    [InlineData("jpg")]
+    public void GetImageModelSync_EmbeddedAdobeRgbProfile_ShowsItInSrgb(string extension)
+    {
+        var path = CreateAdobeRgbImage(extension);
+
+        var model = GetImageModel.GetImageModelSync(new FileInfo(path));
+
+        var actual = Assert.IsAssignableFrom<Bitmap>(model.Image);
+        AssertCloseTo(ReadMagickAsSrgb(path), ReadPremulBgra(actual), tolerance: 3);
+        actual.Dispose();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("png")]
+    [InlineData("jpg")]
+    [InlineData("webp")]
+    public void PlanDecode_EmbeddedAdobeRgbProfile_StaysOnSkia(string extension)
+    {
+        // Skia converts the profile as it decodes, so the slower ImageMagick path is not needed
+        var path = CreateAdobeRgbImage(extension);
+        using var pinged = GetImage.CreateAndPingMagickImage(new FileInfo(path));
+
+        Assert.Equal(GetImageModel.Decoder.Skia, GetImageModel.PlanDecode(pinged).Decoder);
+    }
+
+    /// <summary>The gradient, its values meant as Adobe RGB, which differs from sRGB most in saturated colors.</summary>
+    private string CreateAdobeRgbImage(string extension)
+    {
+        var gradient = CreateGradientImage("png", withAlpha: false);
+        using var image = new MagickImage(gradient);
+        image.SetProfile(ColorProfiles.AdobeRGB1998);
+        var path = Path.Combine(_directory, $"adobe-rgb.{extension}");
+        if (extension == "jpg")
+        {
+            image.Quality = 100;
+        }
+
+        image.Write(path);
+        return path;
+    }
+
+    /// <summary>What ImageMagick shows for the file once converted to sRGB, as premultiplied BGRA.</summary>
+    private static byte[] ReadMagickAsSrgb(string path)
+    {
+        using var image = new MagickImage(path);
+        if (image.GetColorProfile() is not null)
+        {
+            image.TransformColorSpace(ColorProfiles.SRGB);
+        }
+
+        using var bitmap = image.ToWriteableBitmap();
+        return ReadPremulBgra(bitmap);
+    }
+
+    private static void AssertCloseTo(byte[] expected, byte[] actual, int tolerance)
+    {
+        Assert.Equal(expected.Length, actual.Length);
+        var worst = 0;
+        var worstIndex = 0;
+        for (var i = 0; i < expected.Length; i++)
+        {
+            var difference = Math.Abs(expected[i] - actual[i]);
+            if (difference > worst)
+            {
+                worst = difference;
+                worstIndex = i;
+            }
+        }
+
+        Assert.True(worst <= tolerance,
+            $"Byte {worstIndex} differs by {worst}: expected {expected[worstIndex]}, found {actual[worstIndex]}");
+    }
+
     [AvaloniaFact]
     public void GetSkBitmap_UnrecognizedFile_FallsBackToStreamDecodeAndThrows()
     {

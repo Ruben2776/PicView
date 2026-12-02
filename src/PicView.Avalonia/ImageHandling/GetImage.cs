@@ -33,7 +33,11 @@ public static class GetImage
             return GetSkBitmapFromStream(fileInfo);
         }
 
-        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        // A target color space makes Skia convert an embedded non-sRGB profile while decoding. Without one it copies
+        // the values as they are, which is right for sRGB and untagged images and keeps them byte for byte
+        var source = codec.Info.ColorSpace;
+        var target = source is null || source.IsSrgb ? null : SKColorSpace.CreateSrgb();
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul, target);
         if (info.Width <= 0 || info.Height <= 0)
         {
             return null;
