@@ -31,6 +31,21 @@ public class ResizeImageViewModel : IDisposable
     public BindableReactiveProperty<bool> IsLoading { get; } = new();
     public BindableReactiveProperty<bool> ShowReset { get; } = new();
 
+    /// <summary>
+    /// Whether the size is asked for as a percentage of the image's, in <see cref="PercentWidth"/> and
+    /// <see cref="PercentHeight"/>. The pixels follow, so a save and the output size always use the pixels.
+    /// </summary>
+    public BindableReactiveProperty<bool> IsPercentage { get; } = new();
+
+    public BindableReactiveProperty<string> PercentWidth { get; } = new("100");
+    public BindableReactiveProperty<string> PercentHeight { get; } = new("100");
+
+    /// <summary>The image's file type, as "JPG"; empty for an image that is not a file.</summary>
+    public BindableReactiveProperty<string> OriginalExtension { get; } = new(string.Empty);
+
+    /// <summary>The file type a save writes: the image's own, or the one it is converted to.</summary>
+    public BindableReactiveProperty<string> OutputExtension { get; } = new(string.Empty);
+
     public Action? CloseAction { get; set; }
     public Func<string, string, ValueTask<string?>>? PickFileAction { get; set; }
 
@@ -59,8 +74,22 @@ public class ResizeImageViewModel : IDisposable
         }, DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
         .AddTo(ref _disposables);
 
+        PercentWidth.Subscribe(_ => ApplyPercentage(isWidth: true),
+                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(ApplyPercentage)))
+            .AddTo(ref _disposables);
+
+        PercentHeight.Subscribe(_ => ApplyPercentage(isWidth: false),
+                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(ApplyPercentage)))
+            .AddTo(ref _disposables);
+
+        // The percentages start from the pixels asked for so far
+        IsPercentage.Where(static isPercentage => isPercentage).Subscribe(_ => SyncPercentagesFromPixels(),
+                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(SyncPercentagesFromPixels)))
+            .AddTo(ref _disposables);
+
         SelectedConversionIndex.Subscribe(_ =>
         {
+            UpdateOutputExtension();
             ReAdjustQualitySliderFromConversion();
         }, DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(ReAdjustQualitySliderFromConversion)))
         .AddTo(ref _disposables);
@@ -96,6 +125,10 @@ public class ResizeImageViewModel : IDisposable
             
         DesiredPixelWidth.Value = model.PixelWidth.ToString();
         DesiredPixelHeight.Value = model.PixelHeight.ToString();
+        SyncPercentagesFromPixels();
+
+        OriginalExtension.Value = ToFileType(model.FileInfo?.Extension);
+        UpdateOutputExtension();
 
         var tab = _mainVm.WindowTabs.ActiveTab.CurrentValue;
         if (tab.FileInfo.CurrentValue != null)
@@ -125,6 +158,110 @@ public class ResizeImageViewModel : IDisposable
 
         _ = UpdateOutputFileSizeAsync();
     }
+
+    // Sets the pixels from a percentage typed in; linked, the other side takes the same percentage
+    private void ApplyPercentage(bool isWidth)
+    {
+        if (_isInternalChange || _mainVm?.WindowTabs.ActiveTab.CurrentValue?.Model is not { } model ||
+            !TryParsePercentage(isWidth ? PercentWidth.Value : PercentHeight.Value, out var percentage))
+        {
+            return;
+        }
+
+        _isInternalChange = true;
+        try
+        {
+            if (isWidth || IsKeepingAspectRatio.Value)
+            {
+                DesiredPixelWidth.Value = PixelsAt(model.PixelWidth, percentage).ToString(CultureInfo.InvariantCulture);
+            }
+
+            if (!isWidth || IsKeepingAspectRatio.Value)
+            {
+                DesiredPixelHeight.Value = PixelsAt(model.PixelHeight, percentage).ToString(CultureInfo.InvariantCulture);
+            }
+
+            if (IsKeepingAspectRatio.Value)
+            {
+                var other = isWidth ? PercentHeight : PercentWidth;
+                other.Value = isWidth ? PercentWidth.Value : PercentHeight.Value;
+            }
+        }
+        finally
+        {
+            _isInternalChange = false;
+        }
+
+        ShowReset.Value = true;
+    }
+
+    // Sets the percentages from the pixels asked for, as a share of the image's
+    private void SyncPercentagesFromPixels()
+    {
+        if (_mainVm?.WindowTabs.ActiveTab.CurrentValue?.Model is not { } model)
+        {
+            return;
+        }
+
+        var wasInternal = _isInternalChange;
+        _isInternalChange = true;
+        try
+        {
+            if (TryGetPercentageOf(DesiredPixelWidth.Value, model.PixelWidth, out var width))
+            {
+                PercentWidth.Value = width;
+            }
+
+            if (TryGetPercentageOf(DesiredPixelHeight.Value, model.PixelHeight, out var height))
+            {
+                PercentHeight.Value = height;
+            }
+        }
+        finally
+        {
+            _isInternalChange = wasInternal;
+        }
+    }
+
+    /// <summary>
+    /// Reads a percentage as typed, with or without a "%". False for one that is not above 0.
+    /// </summary>
+    public static bool TryParsePercentage(string? text, out double percentage)
+    {
+        var trimmed = text.AsSpan().Trim().TrimEnd('%').TrimEnd();
+        return (double.TryParse(trimmed, NumberStyles.Float, CultureInfo.CurrentCulture, out percentage) ||
+                double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out percentage)) &&
+               percentage > 0 && double.IsFinite(percentage);
+    }
+
+    /// <summary>
+    /// The pixels <paramref name="percentage"/> of <paramref name="pixels"/> takes, at least 1.
+    /// </summary>
+    public static uint PixelsAt(uint pixels, double percentage) =>
+        (uint)Math.Clamp(Math.Round(pixels * percentage / 100, MidpointRounding.AwayFromZero), 1, uint.MaxValue);
+
+    private static bool TryGetPercentageOf(string? text, uint pixels, out string percentage)
+    {
+        percentage = string.Empty;
+        if (pixels is 0 || !uint.TryParse(text, CultureInfo.InvariantCulture, out var asked))
+        {
+            return false;
+        }
+
+        percentage = Math.Round(asked * 100d / pixels, 2).ToString("0.##", CultureInfo.CurrentCulture);
+        return true;
+    }
+
+    private void UpdateOutputExtension()
+    {
+        OutputExtension.Value = SelectedConversionIndex.Value is 0
+            ? OriginalExtension.Value
+            : ToFileType(GetExtensionFromSelectedItem());
+    }
+
+    // ".jpg" as "JPG"
+    private static string ToFileType(string? extension) =>
+        string.IsNullOrEmpty(extension) ? string.Empty : extension.TrimStart('.').ToUpperInvariant();
 
     private void ReAdjustQualitySliderFromConversion()
     {
@@ -398,6 +535,7 @@ public class ResizeImageViewModel : IDisposable
 
         SelectedConversionIndex.Value = 0;
         IsKeepingAspectRatio.Value = true;
+        SyncPercentagesFromPixels();
         ShowReset.Value = false;
 
         _ = UpdateOutputFileSizeAsync();
@@ -498,14 +636,20 @@ public class ResizeImageViewModel : IDisposable
 
         if (IsKeepingAspectRatio.Value)
         {
-            _isInternalChange = true;
-            AdjustAspectRatio(true);
-            _isInternalChange = false;
+            // Linked again, the height follows the width; in percentages, the width's percentage
+            if (IsPercentage.Value)
+            {
+                ApplyPercentage(isWidth: true);
+            }
+            else
+            {
+                _isInternalChange = true;
+                AdjustAspectRatioCore(isWidth: true);
+                _isInternalChange = false;
+            }
         }
-        else
-        {
-            ShowReset.Value = true;
-        }
+
+        ShowReset.Value = true;
     }
 
     public void Dispose()
@@ -523,6 +667,11 @@ public class ResizeImageViewModel : IDisposable
         OriginalFileSize.Dispose();
         OriginalPixelWidth.Dispose();
         OriginalPixelHeight.Dispose();
+        IsPercentage.Dispose();
+        PercentWidth.Dispose();
+        PercentHeight.Dispose();
+        OriginalExtension.Dispose();
+        OutputExtension.Dispose();
 
         CleanupTempFile(_lastTempFilePath);
         _lastTempFilePath = null;
