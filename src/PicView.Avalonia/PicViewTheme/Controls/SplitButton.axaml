@@ -1,218 +1,180 @@
 <ResourceDictionary
+    x:ClassModifier="internal"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:converters="using:Avalonia.Controls.Converters"
-    x:ClassModifier="internal">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <x:Double x:Key="SplitButtonPrimaryButtonSize">24</x:Double>
-    <x:Double x:Key="SplitButtonSecondaryButtonSize">24</x:Double>
-    <x:Double x:Key="SplitButtonSeparatorWidth">1</x:Double>
-    <x:Double x:Key="SplitButtonMinHeight">24</x:Double>
-    <Thickness x:Key="SplitButtonBorderThemeThickness">1</Thickness>
+    <!--
+        One rounded body split in two: the action, and a narrow part with a chevron that opens the flyout. Each part
+        lightens on its own under the pointer and darkens while pressed, over whatever Background the button has, so
+        a neutral and an accent split button share the look. A short divider, inset from the top and bottom, parts them.
+    -->
+    <x:Double x:Key="SplitButtonSecondaryButtonWidth">32</x:Double>
+    <x:Double x:Key="SplitButtonMinHeight">32</x:Double>
+    <StreamGeometry x:Key="SplitButtonChevronGeometry">M 0,0 L 4,4 L 8,0</StreamGeometry>
 
-    <converters:MarginMultiplierConverter
-        x:Key="PrimaryButtonBorderMultiplier"
-        Bottom="True"
-        Indent="1"
-        Left="True"
-        Top="True" />
-    <converters:MarginMultiplierConverter
-        x:Key="SecondaryButtonBorderMultiplier"
-        Bottom="True"
-        Indent="1"
-        Right="True"
-        Top="True" />
-    <converters:MarginMultiplierConverter
-        x:Key="SeparatorBorderMultiplier"
-        Bottom="True"
-        Indent="1"
-        Top="True" />
-    <converters:CornerRadiusFilterConverter x:Key="TopCornerRadiusFilterConverter" Filter="TopLeft, TopRight" />
-    <converters:CornerRadiusFilterConverter x:Key="RightCornerRadiusFilterConverter" Filter="TopRight, BottomRight" />
-    <converters:CornerRadiusFilterConverter x:Key="BottomCornerRadiusFilterConverter" Filter="BottomLeft, BottomRight" />
-    <converters:CornerRadiusFilterConverter x:Key="LeftCornerRadiusFilterConverter" Filter="TopLeft, BottomLeft" />
-
-    <ControlTheme x:Key="SimpleSplitButtonComponent" TargetType="Button">
+    <!--
+        One part: its content over an overlay that shows the hover and press. The overlay takes the part's
+        BorderBrush, which the split button sets, and stays pressed while the part's Tag is "open".
+    -->
+    <ControlTheme TargetType="Button" x:Key="SplitButtonPart">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource MainTextColor}" />
         <Setter Property="Template">
             <ControlTemplate>
-                <ContentPresenter
-                    x:Name="PART_ContentPresenter"
-                    Padding="{TemplateBinding Padding}"
-                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                    Background="{TemplateBinding Background}"
-                    BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}"
-                    Content="{TemplateBinding Content}"
-                    ContentTemplate="{TemplateBinding ContentTemplate}"
-                    CornerRadius="{TemplateBinding CornerRadius}"
-                    Foreground="{TemplateBinding Foreground}"
-                    RecognizesAccessKey="True" />
+                <Panel Background="{TemplateBinding Background}">
+                    <Border
+                        Background="{TemplateBinding BorderBrush}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Name="PART_Overlay"
+                        Opacity="0">
+                        <Border.Transitions>
+                            <Transitions>
+                                <DoubleTransition Duration="0:0:0.12" Property="Opacity" />
+                            </Transitions>
+                        </Border.Transitions>
+                    </Border>
+                    <ContentPresenter
+                        Content="{TemplateBinding Content}"
+                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                        Foreground="{TemplateBinding Foreground}"
+                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                        Name="PART_ContentPresenter"
+                        Padding="{TemplateBinding Padding}"
+                        RecognizesAccessKey="True"
+                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Panel>
             </ControlTemplate>
         </Setter>
-
+        <Style Selector="^:pointerover /template/ Border#PART_Overlay">
+            <Setter Property="Opacity" Value="0.1" />
+        </Style>
+        <Style Selector="^:pressed /template/ Border#PART_Overlay">
+            <Setter Property="Opacity" Value="0.18" />
+        </Style>
+        <Style Selector="^[Tag=open] /template/ Border#PART_Overlay">
+            <Setter Property="Opacity" Value="0.18" />
+        </Style>
     </ControlTheme>
 
-    <ControlTheme x:Key="{x:Type SplitButton}" TargetType="SplitButton">
+    <ControlTheme TargetType="SplitButton" x:Key="{x:Type SplitButton}">
+        <Setter Property="Background" Value="{DynamicResource ToolWindowButtonBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ToolWindowButtonBorderColor}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="MinHeight" Value="{DynamicResource SplitButtonMinHeight}" />
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="KeyboardNavigation.IsTabStop" Value="True" />
         <Setter Property="Focusable" Value="True" />
-        <Setter Property="Padding" Value="4" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Grid ColumnDefinitions="*,Auto,Auto">
+                <Border
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    ClipToBounds="True"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Name="PART_Body">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                        <Button
+                            Command="{TemplateBinding Command}"
+                            CommandParameter="{TemplateBinding CommandParameter}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Focusable="False"
+                            FontFamily="{TemplateBinding FontFamily}"
+                            FontSize="{TemplateBinding FontSize}"
+                            FontWeight="{TemplateBinding FontWeight}"
+                            Foreground="{TemplateBinding Foreground}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            KeyboardNavigation.IsTabStop="False"
+                            Padding="{TemplateBinding Padding}"
+                            Theme="{StaticResource SplitButtonPart}"
+                            VerticalAlignment="Stretch"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            x:Name="PART_PrimaryButton" />
 
-                    <Button
-                        x:Name="PART_PrimaryButton"
-                        Grid.Column="0"
-                        MinWidth="{DynamicResource SplitButtonPrimaryButtonSize}"
-                        Padding="{TemplateBinding Padding}"
-                        HorizontalAlignment="Stretch"
-                        VerticalAlignment="Stretch"
-                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness,
-                                                          Converter={StaticResource PrimaryButtonBorderMultiplier}}"
-                        Command="{TemplateBinding Command}"
-                        CommandParameter="{TemplateBinding CommandParameter}"
-                        Content="{TemplateBinding Content}"
-                        ContentTemplate="{TemplateBinding ContentTemplate}"
-                        CornerRadius="{TemplateBinding CornerRadius,
-                                                       Converter={StaticResource LeftCornerRadiusFilterConverter}}"
-                        Focusable="False"
-                        FontFamily="{TemplateBinding FontFamily}"
-                        FontSize="{TemplateBinding FontSize}"
-                        FontWeight="{TemplateBinding FontWeight}"
-                        Foreground="{TemplateBinding Foreground}"
-                        KeyboardNavigation.IsTabStop="False"
-                        Theme="{StaticResource SimpleSplitButtonComponent}" />
+                        <Border
+                            Background="{TemplateBinding Foreground}"
+                            Grid.Column="1"
+                            Margin="0,7"
+                            Name="PART_Divider"
+                            Opacity="0.3"
+                            Width="1" />
 
-                    <Border
-                        x:Name="SeparatorBorder"
-                        Grid.Column="1"
-                        Background="Transparent"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="1,0,0,0" />
-
-                    <Button
-                        x:Name="PART_SecondaryButton"
-                        Grid.Column="2"
-                        MinWidth="{DynamicResource SplitButtonSecondaryButtonSize}"
-                        Padding="0"
-                        HorizontalAlignment="Stretch"
-                        VerticalAlignment="Stretch"
-                        HorizontalContentAlignment="Center"
-                        VerticalContentAlignment="Center"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness,
-                                                          Converter={StaticResource SecondaryButtonBorderMultiplier}}"
-                        CornerRadius="{TemplateBinding CornerRadius,
-                                                       Converter={StaticResource RightCornerRadiusFilterConverter}}"
-                        Focusable="False"
-                        Foreground="{TemplateBinding Foreground}"
-                        KeyboardNavigation.IsTabStop="False"
-                        Theme="{StaticResource SimpleSplitButtonComponent}">
-                        <PathIcon
-                            x:Name="PART_ChevronIcon"
-                            Width="12"
-                            Height="12"
-                            Data="{StaticResource FilledChevronDownGeometry}"
-                            Foreground="{TemplateBinding Foreground}" />
-                    </Button>
-                </Grid>
+                        <Button
+                            Focusable="False"
+                            Foreground="{TemplateBinding Foreground}"
+                            Grid.Column="2"
+                            HorizontalContentAlignment="Center"
+                            KeyboardNavigation.IsTabStop="False"
+                            Padding="0"
+                            Theme="{StaticResource SplitButtonPart}"
+                            VerticalAlignment="Stretch"
+                            VerticalContentAlignment="Center"
+                            Width="{DynamicResource SplitButtonSecondaryButtonWidth}"
+                            x:Name="PART_SecondaryButton">
+                            <Path
+                                Data="{StaticResource SplitButtonChevronGeometry}"
+                                Name="PART_Chevron"
+                                RenderTransformOrigin="50%,50%"
+                                Stroke="{TemplateBinding Foreground}"
+                                StrokeJoin="Round"
+                                StrokeLineCap="Round"
+                                StrokeThickness="1.6">
+                                <Path.RenderTransform>
+                                    <RotateTransform />
+                                </Path.RenderTransform>
+                                <Path.Transitions>
+                                    <Transitions>
+                                        <TransformOperationsTransition Duration="0:0:0.15" Property="RenderTransform" />
+                                    </Transitions>
+                                </Path.Transitions>
+                            </Path>
+                        </Button>
+                    </Grid>
+                </Border>
             </ControlTemplate>
         </Setter>
 
-        <Style Selector="^.accentHover:pointerover /template/ Button#PART_PrimaryButton">
-            <Style.Animations>
-                <Animation IterationCount="1" Duration="{StaticResource ButtonHoverAnimationDuration}">
-                    <KeyFrame>
-                        <Setter Property="Foreground">
-                            <SolidColorBrush Color="{StaticResource SecondaryTextColor}" />
-                        </Setter>
-                        <Setter Property="Background">
-                            <SolidColorBrush Color="{DynamicResource AccentColor}" />
-                        </Setter>
-                        <Setter Property="BorderBrush">
-                            <SolidColorBrush Color="{DynamicResource ToolWindowButtonBorderColor}" />
-                        </Setter>
-                    </KeyFrame>
-                    <KeyFrame Cue="1">
-                        <Setter Property="Foreground">
-                            <SolidColorBrush Color="#fff" />
-                        </Setter>
-                        <Setter Property="Background">
-                            <SolidColorBrush Color="{DynamicResource SecondaryAccentColor}" />
-                        </Setter>
-                        <Setter Property="BorderBrush">
-                            <SolidColorBrush Color="{DynamicResource SecondaryAccentColor}" />
-                        </Setter>
-                    </KeyFrame>
-                </Animation>
-            </Style.Animations>
-            <Setter Property="Foreground" Value="#fff" />
-            <Setter Property="Background" Value="{DynamicResource SecondaryAccentColor}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryAccentColor}" />
+        <!--  The main action: the accent color, with light text, chevron and divider  -->
+        <Style Selector="^.accent">
+            <Setter Property="Background" Value="{DynamicResource AccentColor}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextColor}" />
         </Style>
-        <Style Selector="^.accentHover:pointerover /template/ Button#PART_SecondaryButton">
-            <Style.Animations>
-                <Animation IterationCount="1" Duration="{StaticResource ButtonHoverAnimationDuration}">
-                    <KeyFrame>
-                        <Setter Property="Foreground">
-                            <SolidColorBrush Color="{StaticResource SecondaryTextColor}" />
-                        </Setter>
-                        <Setter Property="Background">
-                            <SolidColorBrush Color="{DynamicResource AccentColor}" />
-                        </Setter>
-                        <Setter Property="BorderBrush">
-                            <SolidColorBrush Color="{DynamicResource ToolWindowButtonBorderColor}" />
-                        </Setter>
-                    </KeyFrame>
-                    <KeyFrame Cue="1">
-                        <Setter Property="Foreground">
-                            <SolidColorBrush Color="#fff" />
-                        </Setter>
-                        <Setter Property="Background">
-                            <SolidColorBrush Color="{DynamicResource SecondaryAccentColor}" />
-                        </Setter>
-                        <Setter Property="BorderBrush">
-                            <SolidColorBrush Color="{DynamicResource SecondaryAccentColor}" />
-                        </Setter>
-                    </KeyFrame>
-                </Animation>
-            </Style.Animations>
-            <Setter Property="Foreground" Value="#fff" />
-            <Setter Property="Background" Value="{DynamicResource SecondaryAccentColor}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryAccentColor}" />
+        <Style Selector="^.accent /template/ Button">
+            <Setter Property="BorderBrush" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="^.accent:focus-visible /template/ Border#PART_Body">
+            <Setter Property="BorderBrush" Value="{StaticResource SecondaryTextColor}" />
         </Style>
 
-        <Style Selector="^:flyout-open /template/ Button">
-            <Setter Property="Tag" Value="flyout-open" />
+        <!--  The chevron part stays pressed while its flyout is open, and the chevron turns to point back up  -->
+        <Style Selector="^:flyout-open /template/ Button#PART_SecondaryButton">
+            <Setter Property="Tag" Value="open" />
+        </Style>
+        <Style Selector="^:flyout-open /template/ Path#PART_Chevron">
+            <Setter Property="RenderTransform" Value="rotate(180deg)" />
+        </Style>
+        <Style Selector="^.up /template/ Path#PART_Chevron">
+            <Setter Property="RenderTransform" Value="rotate(180deg)" />
+        </Style>
+        <Style Selector="^.up:flyout-open /template/ Path#PART_Chevron">
+            <Setter Property="RenderTransform" Value="rotate(0deg)" />
         </Style>
 
-        <Style Selector="^:checked /template/ Button">
-            <Setter Property="Tag" Value="checked" />
-        </Style>
-
-        <Style Selector="^:checked:flyout-open /template/ Button">
-            <Setter Property="Tag" Value="checked-flyout-open" />
+        <Style Selector="^:focus-visible /template/ Border#PART_Body">
+            <Setter Property="BorderBrush" Value="{DynamicResource MainTextColor}" />
         </Style>
 
         <Style Selector="^:disabled">
             <Setter Property="Opacity" Value="{DynamicResource ThemeDisabledOpacity}" />
-        </Style>
-
-        <Style Selector="^.up /template/ PathIcon#PART_ChevronIcon">
-            <Setter Property="Data" Value="{StaticResource ChevronUpGeometry}" />
-        </Style>
-        <Style Selector="^.up:pointerover /template/ PathIcon#PART_ChevronIcon">
-            <Setter Property="Foreground" Value="{StaticResource SecondaryTextColor}" />
         </Style>
     </ControlTheme>
 </ResourceDictionary>

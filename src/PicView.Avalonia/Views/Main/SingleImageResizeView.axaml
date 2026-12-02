@@ -143,14 +143,9 @@
                     </Button>
 
                     <SplitButton
-                        Background="{DynamicResource AccentColor}"
-                        BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
-                        Classes="accentHover"
-                        CornerRadius="4"
+                        Classes="accent"
                         Height="35"
                         HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Center"
-                        Padding="8"
                         x:Name="SaveButton">
                         <TextBlock
                             Classes="txt"
@@ -158,14 +153,15 @@
                             Text="{Binding Translation.Save.Value, Mode=OneWay}"
                             TextAlignment="Center" />
                         <SplitButton.Flyout>
-                            <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
+                            <MenuFlyout
+                                FlyoutPresenterClasses="splitButtonFlyout"
+                                Placement="Bottom"
+                                VerticalOffset="4">
                                 <MenuItem
-                                    Background="Transparent"
+                                    Classes="rounded"
                                     Header="{CompiledBinding Translation.SaveAs.Value,
                                                              Mode=OneWay}"
-                                    HorizontalAlignment="Center"
-                                    MinWidth="160"
-                                    Padding="0,6,24,6"
+                                    MinWidth="{Binding Path=Bounds.Width, ElementName=SaveButton}"
                                     x:Name="SaveAsButton" />
                             </MenuFlyout>
                         </SplitButton.Flyout>
