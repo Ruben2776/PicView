@@ -111,8 +111,12 @@ public abstract class MainWindow : Window, IMainWindow
         _systemDecorations = DataContext is MainWindowViewModel vm ? SystemDecorationsFollower.Follow(this, vm) : null;
     }
 
-    // Grows a window narrower than the new least width, since the platform only holds the least width at its next resize
-    private void KeepDockedToolsLeastWidth(double dockLeastWidth)
+    /// <summary>
+    /// Keeps the window at least as wide as its dock needs for the Docked Tool Windows, and grows a window narrower than
+    /// that, since the platform only holds the least width at its next resize. Followed once a Tool Window is first
+    /// shown, so a window that never shows one does no work for it.
+    /// </summary>
+    internal void KeepDockedToolsLeastWidth(double dockLeastWidth)
     {
         var least = Math.Max(SizeDefaults.WindowMinSize, dockLeastWidth);
         MinWidth = least;
@@ -132,13 +136,6 @@ public abstract class MainWindow : Window, IMainWindow
             .Skip(1)
             .SubscribeOn(FrameProvider)
             .Subscribe(HandleWindowResize, DebugHelper.LogError(nameof(MainWindow), nameof(HandleWindowResize)))
-            .AddTo(Disposables);
-
-        // A docked tool that keeps a least width keeps the window at least as wide as the dock needs
-        SharedToolDock?.LeastDockWidth
-            .Skip(1)
-            .Subscribe(KeepDockedToolsLeastWidth,
-                DebugHelper.LogError(nameof(MainWindow), nameof(KeepDockedToolsLeastWidth)))
             .AddTo(Disposables);
 
         Activated += OnActivated;

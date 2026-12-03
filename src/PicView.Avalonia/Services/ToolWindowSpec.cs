@@ -54,6 +54,10 @@ public sealed record ToolWindowSpec(
     /// a drag that docks or tears it off.
     public Action<ToolWindowState>? OnStateChanged { get; init; }
 
+    /// Runs on the UI thread with whether the tool may dock at the left and at the right, each time a tool of the Main
+    /// Window is shown in a state or closes, so its menu can disable a side another Tool Window holds.
+    public Action<bool, bool>? OnDockableEdgesChanged { get; init; }
+
     /// Runs once when the tool closes, in whichever state it is, and not when it only changes state. Callers record
     /// their own state and dispose objects here.
     public Func<Control, Task>? OnClosing { get; init; }

@@ -76,7 +76,7 @@ The Tool Window State where the tool is a window with no title bar and no window
 _Avoid_: Popup, overlay, undocked
 
 **Docked**:
-The Tool Window State where the tool sits inside its Main Window at one side, left or right, the whole height of the window, with no title bar. A side holds at most one Tool Window, and a taken side cannot be chosen. It spans every tab and sits outside a Docked Gallery at the same side. A splitter sets its width, remembered per tool; a tool that cannot resize takes the width of its content. It is Reserved Space, and it stays shown in fullscreen and when the interface is hidden. A tool remembered as Docked whose side is taken opens Windowed that once and stays remembered as Docked.
+The Tool Window State where the tool sits inside its Main Window at one side, left or right, the whole height of the window, with no title bar. A side holds at most one Tool Window, and a taken side cannot be chosen. It spans every tab and sits outside a Docked Gallery at the same side. A splitter sets its width, remembered per tool; a tool that cannot resize takes the width of its content; a tool with a docked width, such as Image Information, takes the Unused Space, down to its least width, which the Main Window then cannot be narrowed below. It is Reserved Space, and it stays shown in fullscreen and when the interface is hidden. A tool remembered as Docked whose side is taken opens Windowed that once and stays remembered as Docked.
 _Avoid_: Pinned, attached, side panel
 
 **Interface Visibility**:
@@ -316,6 +316,10 @@ _Avoid_: Stretch, upscale
 **Reserved Space**:
 The parts of the window that are not the image: titlebar, tab strip, bottom bar, a Docked Gallery and every Docked Tool Window. It is taken away before the image is fitted. The tab strip is part of it only while the window has two or more tabs, so the window is fitted again whenever the strip shows or hides, with AutoFit on or off.
 _Avoid_: UI size, chrome, container
+
+**Unused Space**:
+The width a Main Window has beyond what the image uses when its width is not limited: the image at the scale its height gives it, with the scrollbar and a Docked Gallery at the side. With AutoFit, the width of the Work Area, less the Screen Margin, beyond the window AutoFit would size with no Docked Tool Window. A Docked Tool Window with a docked width takes it.
+_Avoid_: Free space, empty space, leftover width
 
 **Available Area**:
 The largest area the image may fill: the screen in fullscreen, the work area minus the Screen Margin with AutoFit, else the window's current size, each minus the Reserved Space.
