@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
+using PicView.Core.Sizing;
 using PicView.Core.ToolWindows;
 
 namespace PicView.Tests.WindowBehavior;
@@ -360,6 +361,29 @@ public class ToolWindowDockTests
         dock.ImageUsedWidth = 800;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(400, dock.ReservedWidth.CurrentValue, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Dock_FixedWidthBesideAnAutoFitWindow_TakesTheScreensUnusedSpaceUpToItsMost()
+    {
+        var (dock, _, window) = CreateShownDock(1200, 600);
+        dock.UnusedScreenWidth = 700;
+        dock.ImageUsedWidth = 1000;
+        var view = new Border();
+
+        dock.Dock(view, ToolWindowEdge.Right, null, canResize: false, new DockedWidth(500, 300, SizeDefaults.AutoFitMaximumWidth));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(700, dock.ReservedWidth.CurrentValue, precision: 6);
+
+        dock.UnusedScreenWidth = 1500;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(900 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue, precision: 6);
+
+        dock.UnusedScreenWidth = 50;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(300 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue, precision: 6);
         window.Close();
     }
 

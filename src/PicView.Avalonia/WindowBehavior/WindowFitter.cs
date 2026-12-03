@@ -637,7 +637,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }
         else if (tab.CurrentView.Value is StartUpMenu menu)
         {
-            TellDockTheImageWidth(double.NaN);
+            TellDockTheUnusedSpace(double.NaN, double.NaN);
             FitStartUpMenu(menu);
         }
     }
@@ -738,8 +738,15 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             ReservedSpace = GetReservedSpace(vm, DockedTools())
         };
         var fit = ImageFitter.Fit(input);
-        // A docked tool takes the Unused Space beside the image, in a window that keeps its size
-        TellDockTheImageWidth(state.FitMode is FitMode.AutoFit ? double.NaN : ImageFitter.UsedWidth(input));
+        // A docked tool takes the Unused Space: the screen's beside an AutoFit window, else the window's beside the image
+        if (state.FitMode is FitMode.AutoFit)
+        {
+            TellDockTheUnusedSpace(double.NaN, ImageFitter.UnusedScreenWidth(input));
+        }
+        else
+        {
+            TellDockTheUnusedSpace(ImageFitter.UsedWidth(input), double.NaN);
+        }
         if (fit.WindowWidth is 0 || fit.WindowHeight is 0)
         {
             return false;
@@ -830,11 +837,12 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         };
     }
 
-    private void TellDockTheImageWidth(double width)
+    private void TellDockTheUnusedSpace(double imageUsedWidth, double unusedScreenWidth)
     {
         if (window.SharedToolDock is { } dock)
         {
-            dock.ImageUsedWidth = width;
+            dock.ImageUsedWidth = imageUsedWidth;
+            dock.UnusedScreenWidth = unusedScreenWidth;
         }
     }
 

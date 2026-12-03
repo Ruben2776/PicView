@@ -45,6 +45,7 @@ public sealed class ToolWindowDock : Panel
     private readonly Border _preview;
     private double _previewExtent;
     private double _imageUsedWidth = double.NaN;
+    private double _unusedScreenWidth = double.NaN;
     private Slot? _tearing;
     private bool _tornOff;
     private PixelPoint _pressedAt;
@@ -122,6 +123,26 @@ public sealed class ToolWindowDock : Panel
             }
 
             _imageUsedWidth = value;
+            InvalidateMeasure();
+        }
+    }
+
+    /// <summary>
+    /// Beside an AutoFit window, the screen's Unused Space: the work area's width beyond the window AutoFit would size
+    /// without the docked tools, or NaN when the window does not follow its image. A tool with a
+    /// <see cref="DockedWidth"/> takes it, between its minimum and <see cref="DockedWidth.AutoFitMaximum"/>, and the
+    /// window grows by it. Wins over <see cref="ImageUsedWidth"/>. Set on the UI thread.
+    /// </summary>
+    public double UnusedScreenWidth
+    {
+        set
+        {
+            if (value.Equals(_unusedScreenWidth))
+            {
+                return;
+            }
+
+            _unusedScreenWidth = value;
             InvalidateMeasure();
         }
     }
@@ -541,11 +562,15 @@ public sealed class ToolWindowDock : Panel
     private double ContentSizedExtent(ToolWindowEdge edge, double asked, double least, double width) =>
         ToolWindowDocking.ContentSizedExtent(asked, least, width, ExtentAt(Opposite(edge)), MinimumContentSize);
 
-    // The width a tool with a fixed width takes, its edge line included: the Unused Space when the image's width is
-    // known, else its preferred width, given up first as the dock's width goes from previousWidth to width
+    // The width a tool with a fixed width takes, its edge line included: the screen's Unused Space beside an AutoFit
+    // window, the window's Unused Space when the image's width is known, else its preferred width, given up first as
+    // the dock's width goes from previousWidth to width
     private double ShrinkFirstExtent(ToolWindowEdge edge, DockedWidth fixedWidth, double current, double previousWidth,
         double width) =>
-        double.IsFinite(width) && double.IsFinite(_imageUsedWidth)
+        double.IsFinite(_unusedScreenWidth)
+            ? ToolWindowDocking.UnusedScreenExtent(_unusedScreenWidth, fixedWidth.Minimum + EdgeLineThickness,
+                fixedWidth.AutoFitMaximum + EdgeLineThickness)
+            : double.IsFinite(width) && double.IsFinite(_imageUsedWidth)
             ? ToolWindowDocking.UnusedSpaceExtent(width, _imageUsedWidth, fixedWidth.Minimum + EdgeLineThickness,
                 ExtentAt(Opposite(edge)), MinimumContentSize)
             : ToolWindowDocking.ShrinkFirstExtent(current, previousWidth, width,

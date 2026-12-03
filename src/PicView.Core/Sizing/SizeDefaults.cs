@@ -14,6 +14,8 @@ public static class SizeDefaults
     
     public const int TabHeight = 30;
     
+    public const int AutoFitMaximumWidth = 980;
+    
     
     // Breakpoints
     public const int FullBtnBp = 520;

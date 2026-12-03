@@ -35,10 +35,12 @@ public enum ToolWindowState
 /// <summary>
 /// The width of a Docked tool that has no splitter and gives up its width before the image does: it takes
 /// <see cref="Preferred"/> while the Main Window has room, and narrows with the window down to <see cref="Minimum"/>.
-/// Both are the view's own width, without the dock's lines.
+/// Beside an AutoFit window it takes the screen's Unused Space instead, up to <see cref="AutoFitMaximum"/>. All are
+/// the view's own width, without the dock's lines.
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
-public readonly record struct DockedWidth(double Preferred, double Minimum);
+public readonly record struct DockedWidth(double Preferred, double Minimum,
+    double AutoFitMaximum = double.PositiveInfinity);
 
 /// <summary>
 /// Decides which Tool Window State a tool opens in, which edges are free and what the space a docked tool takes is.
@@ -199,6 +201,15 @@ public static class ToolWindowDocking
         var extent = Math.Max(minimum, width - opposite - used);
         return Math.Min(extent, Math.Max(0, width - opposite - minimumContent));
     }
+
+    /// <summary>
+    /// The width a docked tool with a <see cref="DockedWidth"/> takes beside an AutoFit window: the screen's Unused
+    /// Space, what the work area has beyond the window AutoFit would size without the tool, between
+    /// <paramref name="minimum"/> and <paramref name="maximum"/>. The window grows by it, so a tool with room on the
+    /// screen stays wide whatever image is shown.
+    /// </summary>
+    public static double UnusedScreenExtent(double unusedScreen, double minimum, double maximum) =>
+        Math.Clamp(unusedScreen, minimum, Math.Max(minimum, maximum));
 
     /// <summary>
     /// Whether a drag from its press has moved far enough, in pixels, to tear a Docked Tool Window off its edge.
