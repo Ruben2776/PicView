@@ -20,11 +20,44 @@ public enum ToolWindowMode
 }
 
 /// <summary>
+/// The Tool Window State together with the side a Docked tool is at, as one value a menu can offer.
+/// </summary>
+public enum ToolWindowState
+{
+    Windowed,
+    Floating,
+    DockedLeft,
+    DockedRight
+}
+
+/// <summary>
 /// Decides which Tool Window State a tool opens in, which edges are free and what the space a docked tool takes is.
 /// Pure, so it is tested without a window.
 /// </summary>
 public static class ToolWindowDocking
 {
+    /// <summary>
+    /// The <see cref="ToolWindowState"/> of a tool in <paramref name="mode"/>; <paramref name="edge"/> counts only
+    /// when it is Docked.
+    /// </summary>
+    public static ToolWindowState StateOf(ToolWindowMode mode, ToolWindowEdge edge) => mode switch
+    {
+        ToolWindowMode.Floating => ToolWindowState.Floating,
+        ToolWindowMode.Docked => edge is ToolWindowEdge.Left ? ToolWindowState.DockedLeft : ToolWindowState.DockedRight,
+        _ => ToolWindowState.Windowed
+    };
+
+    /// <summary>
+    /// The mode of <paramref name="state"/>, and its side when it is Docked.
+    /// </summary>
+    public static (ToolWindowMode Mode, ToolWindowEdge? Edge) ModeOf(ToolWindowState state) => state switch
+    {
+        ToolWindowState.Floating => (ToolWindowMode.Floating, null),
+        ToolWindowState.DockedLeft => (ToolWindowMode.Docked, ToolWindowEdge.Left),
+        ToolWindowState.DockedRight => (ToolWindowMode.Docked, ToolWindowEdge.Right),
+        _ => (ToolWindowMode.Windowed, null)
+    };
+
     /// <summary>
     /// The state a tool opens in. A tool remembered as Docked whose side is taken opens Windowed, and its remembered
     /// state is left as it is.

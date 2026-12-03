@@ -2,6 +2,7 @@
     x:Class="PicView.Avalonia.Views.Main.SingleImageResizeView"
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main"
     xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
@@ -70,9 +71,9 @@
             <Setter Property="Grid.Row" Value="4" />
         </Style>
         <Style Selector="main|SingleImageResizeView:compact Grid.infoValues">
-            <Setter Property="Grid.Row" Value="1" />
-            <Setter Property="Grid.Column" Value="0" />
-            <Setter Property="Grid.ColumnSpan" Value="2" />
+            <Setter Property="Row" Value="1" />
+            <Setter Property="Column" Value="0" />
+            <Setter Property="ColumnSpan" Value="2" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="ColumnSpacing" Value="10" />
             <Setter Property="Margin" Value="0,2,0,0" />
@@ -108,6 +109,48 @@
         </Style>
 
     </customControls:AdaptiveView.Styles>
+
+    <customControls:AdaptiveView.ContextMenu>
+        <ContextMenu>
+            <!--  Window  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.Window.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding ResizeImageViewModel.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Windowed}"
+                MinWidth="180"
+                ToggleType="Radio" />
+
+            <!--  Floating  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.Floating.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding ResizeImageViewModel.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Floating}"
+                ToggleType="Radio" />
+
+            <!--  Docked  Left  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.DockedLeft.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding ResizeImageViewModel.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                ToggleType="Radio" />
+
+            <!--  Docked  Right  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.DockedRight.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding ResizeImageViewModel.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                ToggleType="Radio" />
+
+            <Separator />
+
+            <!--  Close  -->
+            <customControls:StyledMenuItem Header="{CompiledBinding Translation.Close.Value, Mode=OneWay}" x:Name="CloseMenuItem">
+                <customControls:StyledMenuItem.Icon>
+                    <Path Classes="ClosePath" />
+                </customControls:StyledMenuItem.Icon>
+            </customControls:StyledMenuItem>
+        </ContextMenu>
+    </customControls:AdaptiveView.ContextMenu>
     <Panel
         Background="{DynamicResource WindowMainBackgroundColor}"
         Focusable="True"

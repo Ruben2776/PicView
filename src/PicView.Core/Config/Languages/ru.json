@@ -124,6 +124,8 @@
   "Docked": "Закреплено",
   "DockedGalleryItemSize": "Количество элементов нижней галереи",
   "DockedGalleryThumbnailStretch": "Растягивание миниатюр в нижней галерее",
+  "DockedLeft": "Закреплено (Влево)",
+  "DockedRight": "Закреплено (Вправо)",
   "DoubleClick": "Двойной клик",
   "Down": "Вниз",
   "Downloading": "Загрузка",

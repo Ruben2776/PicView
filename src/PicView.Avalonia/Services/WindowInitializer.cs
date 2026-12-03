@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Input;
@@ -12,6 +13,7 @@ using PicView.Core.ImageEffects;
 using PicView.Core.IPlatform;
 using PicView.Core.Localization;
 using PicView.Core.Printing;
+using PicView.Core.ToolWindows;
 using PicView.Core.Update;
 using PicView.Core.ViewModels;
 using R3;
@@ -232,11 +234,14 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             return;
         }
 
-        vm.ResizeImageViewModel ??= new ResizeImageViewModel();
+        var resizeVm = vm.ResizeImageViewModel ??= new ResizeImageViewModel();
         if (toConvert)
         {
-            vm.ResizeImageViewModel.IsNoResize.Value = true;
+            resizeVm.IsNoResize.Value = true;
         }
+
+        // The state the menu asks for, while the tool is open
+        IDisposable? stateRequests = null;
 
         var config = new ResizeWindowConfig();
         config.Load();
@@ -254,8 +259,17 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             WindowedOwner = WindowOwner.MainWindowExceptMacOS,
             CanResize = false,
             DataContext = vm,
+            OnStateChanged = state => resizeVm.State.Value = state,
+            OnOpened = opened =>
+            {
+                // Once the menu has closed, since the change moves the menu's own view to another window
+                stateRequests = resizeVm.State.Skip(1).Subscribe(state =>
+                    Dispatcher.UIThread.Post(() => _ = MoveResizeToolAsync(resizeVm, state)));
+                return Task.CompletedTask;
+            },
             OnClosing = view =>
             {
+                stateRequests?.Dispose();
                 ((SingleImageResizeView)view).Teardown();
                 return Task.CompletedTask;
             }
@@ -265,6 +279,21 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         {
             view.PulseConversion();
         }
+    }
+
+    // Moves the Resize tool to the state its menu asks for. One the tool cannot take, as a side another Tool Window
+    // holds, leaves it where it is, and the menu shows that again
+    private async Task MoveResizeToolAsync(ResizeImageViewModel resizeVm, ToolWindowState state)
+    {
+        const SecondaryWindowKind kind = SecondaryWindowKind.SingleImageResize;
+        var (mode, edge) = ToolWindowDocking.ModeOf(state);
+        if (await ToolWindows.ChangeStateAsync(kind, mode, edge).ConfigureAwait(true) ||
+            ToolWindows.ModeOf(kind) is not { } actual)
+        {
+            return;
+        }
+
+        resizeVm.State.Value = ToolWindowDocking.StateOf(actual, ToolWindows.EdgeOf(kind) ?? default);
     }
 
     public async ValueTask ShowBatchResizeWindow()
