@@ -461,29 +461,35 @@ public sealed class MainWindowLifecycle
 
     /// <summary>
     /// Has the color management read the display again when the most recently active window moves to another screen,
-    /// or when the screens change.
+    /// or when the screens change. A window that is closing reads nothing.
     /// </summary>
     private void FollowDisplay(MainWindow window)
     {
         window.PositionChanged += (_, _) =>
         {
             // Many times a second while the window is dragged, so only a move to another screen reads the display
-            if (window == MostRecentlyActive && ScreenBounds(window) != _displayScreenBounds)
+            if (window == MostRecentlyActive && MayBecomeActive(window)
+                && ScreenBounds(window) != _displayScreenBounds)
             {
                 UpdateDisplay(window);
             }
         };
 
-        if (window.Screens is { } screens)
+        if (window.Screens is not { } screens)
         {
-            screens.Changed += (_, _) =>
-            {
-                if (window == MostRecentlyActive)
-                {
-                    UpdateDisplay(window);
-                }
-            };
+            return;
         }
+
+        EventHandler onScreensChanged = (_, _) =>
+        {
+            if (window == MostRecentlyActive && MayBecomeActive(window))
+            {
+                UpdateDisplay(window);
+            }
+        };
+        screens.Changed += onScreensChanged;
+        // The platform's screens outlive the window, and would keep it alive through the handler
+        window.Closed += (_, _) => screens.Changed -= onScreensChanged;
     }
 
     /// <summary>

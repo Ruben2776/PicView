@@ -227,33 +227,30 @@ public static unsafe partial class DisplayColorProfile
         try
         {
             if (!TryGetDeviceName(windowHandle, out var deviceName)
-                || !TryFindTarget(deviceName, out var adapterId, out var targetId))
+                || !TryGetActivePaths(out var paths, out var pathCount))
             {
                 return true;
             }
 
-            var info2 = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2
+            // A duplicated display has one target per monitor showing the same source; if any of them is managed, the
+            // window is shown managed there
+            var foundTarget = false;
+            for (var i = 0; i < pathCount; i++)
             {
-                header = Header(DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2,
-                    (uint)sizeof(DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2), adapterId, targetId)
-            };
-            if (DisplayConfigGetDeviceInfo(&info2.header) == ERROR_SUCCESS)
-            {
-                return info2.activeColorMode != DISPLAYCONFIG_ADVANCED_COLOR_MODE_SDR;
+                ref var path = ref paths[i];
+                if (!IsSource(path.sourceInfo, deviceName))
+                {
+                    continue;
+                }
+
+                foundTarget = true;
+                if (IsTargetManaged(path.targetInfo.adapterId, path.targetInfo.id))
+                {
+                    return true;
+                }
             }
 
-            // Before Windows 11 24H2
-            var info = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO
-            {
-                header = Header(DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,
-                    (uint)sizeof(DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO), adapterId, targetId)
-            };
-            if (DisplayConfigGetDeviceInfo(&info.header) == ERROR_SUCCESS)
-            {
-                return (info.value & (AdvancedColorEnabled | WideColorEnforced)) != 0;
-            }
-
-            return true;
+            return !foundTarget;
         }
         catch (Exception e)
         {
@@ -315,69 +312,87 @@ public static unsafe partial class DisplayColorProfile
     }
 
     /// <summary>
-    /// The display target of the active path whose source is the GDI device <paramref name="deviceName" />, which the
-    /// advanced color queries ask about.
+    /// Whether Windows color-manages the display target: its active color mode is not SDR, or before Windows 11 24H2,
+    /// advanced or wide color is on. True when neither query answers.
     /// </summary>
-    private static bool TryFindTarget(string deviceName, out LUID adapterId, out uint targetId)
+    private static bool IsTargetManaged(LUID adapterId, uint targetId)
     {
-        adapterId = default;
-        targetId = 0;
+        var info2 = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2
+        {
+            header = Header(DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2,
+                (uint)sizeof(DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2), adapterId, targetId)
+        };
+        if (DisplayConfigGetDeviceInfo(&info2.header) == ERROR_SUCCESS)
+        {
+            return info2.activeColorMode != DISPLAYCONFIG_ADVANCED_COLOR_MODE_SDR;
+        }
 
-        DISPLAYCONFIG_PATH_INFO[] paths;
-        uint pathCount;
+        // Before Windows 11 24H2
+        var info = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO
+        {
+            header = Header(DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,
+                (uint)sizeof(DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO), adapterId, targetId)
+        };
+        if (DisplayConfigGetDeviceInfo(&info.header) == ERROR_SUCCESS)
+        {
+            return (info.value & (AdvancedColorEnabled | WideColorEnforced)) != 0;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the path's source is the GDI device <paramref name="deviceName" />, such as \\.\DISPLAY1.
+    /// </summary>
+    private static bool IsSource(DISPLAYCONFIG_PATH_SOURCE_INFO sourceInfo, string deviceName)
+    {
+        var source = new DISPLAYCONFIG_SOURCE_DEVICE_NAME
+        {
+            header = Header(DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
+                (uint)sizeof(DISPLAYCONFIG_SOURCE_DEVICE_NAME), sourceInfo.adapterId, sourceInfo.id)
+        };
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS)
+        {
+            return false;
+        }
+
+        var name = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(source.viewGdiDeviceName);
+        return name.Equals(deviceName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The active display paths, each a source (what Windows draws, such as \\.\DISPLAY1) shown on a target (a
+    /// monitor), which the advanced color queries ask about.
+    /// </summary>
+    private static bool TryGetActivePaths(out DISPLAYCONFIG_PATH_INFO[] paths, out uint pathCount)
+    {
+        paths = [];
+        pathCount = 0;
         int result;
         var attempts = 0;
         do
         {
-            uint modeCount;
-            if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS)
+            uint count, modeCount;
+            if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &count, &modeCount) != ERROR_SUCCESS)
             {
                 return false;
             }
 
-            paths = new DISPLAYCONFIG_PATH_INFO[pathCount];
+            paths = new DISPLAYCONFIG_PATH_INFO[count];
             // ulong, as DISPLAYCONFIG_MODE_INFO is 8-byte aligned
             var modes = new ulong[modeCount * (DisplayConfigModeInfoSize / sizeof(ulong))];
             fixed (DISPLAYCONFIG_PATH_INFO* pathsPointer = paths)
             fixed (ulong* modesPointer = modes)
             {
-                result = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, pathsPointer, &modeCount,
-                    modesPointer, 0);
+                result = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &count, pathsPointer, &modeCount, modesPointer,
+                    0);
             }
 
+            pathCount = count;
             // The display configuration changed between the two calls
         } while (result == ERROR_INSUFFICIENT_BUFFER && ++attempts < 3);
 
-        if (result != ERROR_SUCCESS)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < pathCount; i++)
-        {
-            ref var path = ref paths[i];
-            var source = new DISPLAYCONFIG_SOURCE_DEVICE_NAME
-            {
-                header = Header(DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
-                    (uint)sizeof(DISPLAYCONFIG_SOURCE_DEVICE_NAME), path.sourceInfo.adapterId, path.sourceInfo.id)
-            };
-            if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS)
-            {
-                continue;
-            }
-
-            var name = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(source.viewGdiDeviceName);
-            if (!name.Equals(deviceName, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            adapterId = path.targetInfo.adapterId;
-            targetId = path.targetInfo.id;
-            return true;
-        }
-
-        return false;
+        return result == ERROR_SUCCESS;
     }
 
     private static DISPLAYCONFIG_DEVICE_INFO_HEADER Header(int type, uint size, LUID adapterId, uint id) =>

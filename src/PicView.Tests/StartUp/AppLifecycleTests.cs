@@ -405,6 +405,29 @@ public class AppLifecycleTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task CloseAsync_StopsFollowingTheScreens()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var second = await app.MainWindows.OpenNewAsync(app.MainWindows.Open[0]);
+        var screens = second.Screens!;
+        Assert.NotEmpty(ScreensChangedHandlers(screens));
+
+        await app.MainWindows.CloseAsync(second);
+
+        // The platform's screens outlive the window, so a handler left on them would keep the closed window alive
+        Assert.Empty(ScreensChangedHandlers(screens));
+    }
+
+    // Avalonia keeps the handlers of Screens.Changed in a private field, which nothing public lists
+    private static Delegate[] ScreensChangedHandlers(Screens screens)
+    {
+        var field = typeof(Screens).GetField("_changedHandlers", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(field);
+        return field.GetValue(screens) is Delegate handlers ? handlers.GetInvocationList() : [];
+    }
+
+    [AvaloniaFact]
     public async Task CloseAsync_StoresTheDockEdgeAndStartsDocked()
     {
         var app = CreateApp();
