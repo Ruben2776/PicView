@@ -255,4 +255,23 @@ public class ToolWindowDockingTests
         // 450 wide, with 100 at the other side and 100 kept for the content
         Assert.Equal(250d, ToolWindowDocking.ShrinkFirstExtent(300, 500, 450, 500, 300, 100, 100));
     }
+    [Theory]
+    // 1200 wide with an 800 wide image: the tool takes the 400 left over
+    [InlineData(1200, 800, 400)]
+    // More room than its preferred width, all of it
+    [InlineData(2400, 800, 1600)]
+    // Less left over than its minimum: it keeps its minimum, and the image gives up the rest
+    [InlineData(1000, 800, 300)]
+    public void UnusedSpaceExtent_TakesWhatTheImageLeaves_ButNotLessThanItsMinimum(double width, double used,
+        double expected)
+    {
+        Assert.Equal(expected, ToolWindowDocking.UnusedSpaceExtent(width, used, 300, 0, 100));
+    }
+
+    [Fact]
+    public void UnusedSpaceExtent_LeavesTheOtherSideAndTheContentsLeastRoom()
+    {
+        Assert.Equal(400d, ToolWindowDocking.UnusedSpaceExtent(1200, 500, 300, 300, 100));
+        Assert.Equal(250d, ToolWindowDocking.UnusedSpaceExtent(450, 800, 300, 100, 100));
+    }
 }
