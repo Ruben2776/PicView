@@ -100,7 +100,7 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
 
     // Docked, Image Info has no splitter. It is wide enough for its two columns, which its rows wrap into from a 960
     // wide view, and narrows with the Main Window before the image does, down to the least width of its window
-    internal static readonly DockedWidth ImageInfoDockedWidth = new(Preferred: 960, Minimum: 400, AutoFitMaximum: SizeDefaults.AutoFitMaximumWidth);
+    internal static readonly DockedWidth ImageInfoDockedWidth = new(Preferred: 960, Minimum: 400, AutoFitMaximum: SizeDefaults.DockedAutoFitMaximumWidth);
 
     public void ShowImageInfoWindow(MainWindowViewModel vm)
     {
