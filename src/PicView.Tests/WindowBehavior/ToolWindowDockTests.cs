@@ -321,6 +321,49 @@ public class ToolWindowDockTests
     }
 
     [AvaloniaFact]
+    public void Dock_FixedWidthBesideAnImage_TakesTheUnusedSpace()
+    {
+        var (dock, content, window) = CreateShownDock(1200, 600);
+        dock.ImageUsedWidth = 600;
+        var view = new Border();
+
+        dock.Dock(view, ToolWindowEdge.Right, null, canResize: false, new DockedWidth(500, 300));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(600, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(600, content.Bounds.Width, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Dock_FixedWidthBesideAnImage_GrowsAndNarrowsWithTheUnusedSpace()
+    {
+        var (dock, content, window) = CreateShownDock(1200, 600);
+        dock.ImageUsedWidth = 600;
+        var view = new Border();
+        dock.Dock(view, ToolWindowEdge.Left, null, canResize: false, new DockedWidth(500, 300));
+        Dispatcher.UIThread.RunJobs();
+
+        window.Width = 1500;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(900, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(600, content.Bounds.Width, precision: 6);
+
+        // Down to its minimum, after which the image gives up its width
+        window.Width = 800;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(300 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(500 - ToolWindowDock.EdgeLineThickness, content.Bounds.Width, precision: 6);
+
+        // A larger image leaves less
+        window.Width = 1200;
+        dock.ImageUsedWidth = 800;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(400, dock.ReservedWidth.CurrentValue, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void DockedExtentFor_FixedWidth_IsItsPreferredWidth()
     {
         var (dock, _, window) = CreateShownDock(1200, 600);
@@ -329,6 +372,25 @@ public class ToolWindowDockTests
             new DockedWidth(500, 300));
 
         Assert.Equal(500 + ToolWindowDock.EdgeLineThickness, extent);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void LeastDockWidth_FixedWidthTool_IsItsMinimumWhatTheOtherSideTakesAndTheContentsLeastRoom()
+    {
+        var (dock, _, window) = CreateShownDock(1200, 600);
+        dock.Dock(new Border(), ToolWindowEdge.Left, 200, canResize: true);
+        Assert.Equal(0, dock.LeastDockWidth.CurrentValue);
+
+        var view = new Border();
+        dock.Dock(view, ToolWindowEdge.Right, null, canResize: false, new DockedWidth(500, 300));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(300 + ToolWindowDock.EdgeLineThickness + 200 + 100, dock.LeastDockWidth.CurrentValue, precision: 6);
+
+        dock.Undock(view);
+
+        Assert.Equal(0, dock.LeastDockWidth.CurrentValue);
         window.Close();
     }
 

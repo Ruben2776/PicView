@@ -2,10 +2,13 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using ImageMagick;
+using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Services;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
+using PicView.Core.ToolWindows;
 using PicView.Core.ViewModels;
 using PicView.Tests.Metadata;
 
@@ -318,6 +321,62 @@ public class ImageInfoViewTests : IDisposable
     }
 
     // The label in front of the Comment box
+    [AvaloniaFact]
+    public void DockedWithRoom_LaysItsRowsOutInTwoColumns()
+    {
+        var vm = CreateViewModel();
+        var (view, window) = Dock(vm, 2400);
+        try
+        {
+            Assert.True(WaitFor(() => RowCount(view) < VisibleItemCount(view)),
+                "Docked at its preferred width, Image Info should lay its rows out in two columns");
+        }
+        finally
+        {
+            Close(window, vm);
+        }
+    }
+
+    [AvaloniaFact]
+    public void DockedAtItsMinimum_LaysItsRowsOutInOneColumn_ThatFitsTheView()
+    {
+        var vm = CreateViewModel();
+        var minimum = WindowInitializer.ImageInfoDockedWidth.Minimum;
+        // The tool's minimum, its edge line and the image's least room
+        var (view, window) = Dock(vm, minimum + ToolWindowDock.EdgeLineThickness + 100);
+        try
+        {
+            Assert.True(WaitFor(() => view.Bounds.Width > 0 && RowCount(view) == VisibleItemCount(view)));
+            Assert.Equal(minimum, view.Bounds.Width, precision: 6);
+            Assert.True(view.FileNameTextBox.Bounds.Right <= view.Bounds.Width);
+        }
+        finally
+        {
+            Close(window, vm);
+        }
+    }
+
+    // The view docked at the left of a Main Window this wide, as the Image Info tool docks it
+    private static (ImageInfoView View, Window Window) Dock(MainWindowViewModel vm, double width)
+    {
+        var view = new ImageInfoView { DataContext = vm };
+        var dock = new ToolWindowDock { ShowsHandles = false };
+        dock.Children.Add(new Border());
+        var window = new Window { Content = dock, Width = width, Height = 900 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        dock.Dock(view, ToolWindowEdge.Left, null, canResize: false, WindowInitializer.ImageInfoDockedWidth);
+        return (view, window);
+    }
+
+    // The rows of the first section, which wrap two to a line when the view is wide enough
+    private static int RowCount(ImageInfoView view) =>
+        FirstSection(view).Children.Where(row => row.IsVisible).Select(row => row.Bounds.Y).Distinct().Count();
+
+    private static int VisibleItemCount(ImageInfoView view) => FirstSection(view).Children.Count(row => row.IsVisible);
+
+    private static WrapPanel FirstSection(ImageInfoView view) => (WrapPanel)view.MainContainer.Children[0];
+
     private static TextBlock CommentLabel(ImageInfoView view) =>
         ((StackPanel)view.CommentBox.Parent!).Children.OfType<TextBlock>().First();
 
