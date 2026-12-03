@@ -213,6 +213,30 @@ public class KeybindRouterTests
         Assert.Contains(Actions.Close, _calls);
     }
 
+    [AvaloniaFact]
+    public async Task Escape_ToolDockedAndSecondaryWindowOpen_ClosesTheDockedToolFirst()
+    {
+        var docked = 1;
+        var closed = false;
+        _secondaryWindow = new Window();
+        _secondaryWindow.Closed += (_, _) => closed = true;
+        _secondaryWindow.Show();
+        var router = new KeybindRouter(() => _vm, () => _state, () => _keymap, _ => NoContextualActions.Instance,
+            () => _secondaryWindow, () => docked-- > 0);
+
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+
+        Assert.Equal(0, docked);
+        Assert.False(closed);
+        Assert.True(router.IsIgnoredUntilReleased(Key.Escape));
+
+        await router.KeyUpAsync(Key.Escape);
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+
+        Assert.True(closed);
+        Assert.DoesNotContain(Actions.Close, _calls);
+    }
+
     [Fact]
     public async Task IgnoreUntilReleased_IgnoresTheKeyUntilItIsReleased()
     {
