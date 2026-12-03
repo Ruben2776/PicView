@@ -64,7 +64,7 @@
             <customControls:IconButton
                 Background="{DynamicResource WindowButtonBackgroundColor}"
                 BorderBrush="{DynamicResource TitleBarButtonBorder}"
-                BorderThickness="0,0,1,0"
+                BorderThickness="1,0,0,0"
                 Classes="hover"
                 ClickMode="Press"
                 DockPanel.Dock="Right"
@@ -78,27 +78,31 @@
                     <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
                         <!--  Window  -->
                         <customControls:StyledMenuItem
-                            Header="{CompiledBinding Translation.Window.Value, Mode=OneWay}"
+                            Header="{CompiledBinding Translation.Window.Value,
+                                                     Mode=OneWay}"
                             IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Windowed}"
                             MinWidth="180"
                             ToggleType="Radio" />
 
                         <!--  Floating  -->
                         <customControls:StyledMenuItem
-                            Header="{CompiledBinding Translation.Floating.Value, Mode=OneWay}"
+                            Header="{CompiledBinding Translation.Floating.Value,
+                                                     Mode=OneWay}"
                             IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Floating}"
                             ToggleType="Radio" />
 
                         <!--  Docked  Left  -->
                         <customControls:StyledMenuItem
-                            Header="{CompiledBinding Translation.DockedLeft.Value, Mode=OneWay}"
+                            Header="{CompiledBinding Translation.DockedLeft.Value,
+                                                     Mode=OneWay}"
                             IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
                             IsEnabled="{Binding InfoWindow.CanDockLeft.Value}"
                             ToggleType="Radio" />
 
                         <!--  Docked  Right  -->
                         <customControls:StyledMenuItem
-                            Header="{CompiledBinding Translation.DockedRight.Value, Mode=OneWay}"
+                            Header="{CompiledBinding Translation.DockedRight.Value,
+                                                     Mode=OneWay}"
                             IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
                             IsEnabled="{Binding InfoWindow.CanDockRight.Value}"
                             ToggleType="Radio" />
@@ -151,7 +155,8 @@
                 IconHeight="17"
                 IconMargin="10,0,5,0"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 Text="{CompiledBinding Translation.DeleteFile.Value,
                                        Mode=OneWay}"
@@ -222,7 +227,8 @@
                 IconHeight="17"
                 IconMargin="10,0,5,0"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 Text="{CompiledBinding Translation.OpenWith.Value,
                                        Mode=OneWay}"
@@ -245,7 +251,8 @@
                 IconHeight="17"
                 IconMargin="10,0,5,0"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 Text="{CompiledBinding Translation.DuplicateFile.Value,
                                        Mode=OneWay}"
@@ -268,7 +275,8 @@
                 IconHeight="17"
                 IconMargin="10,0,5,0"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 Text="{CompiledBinding Translation.ShowInFolder.Value,
                                        Mode=OneWay}"
@@ -284,7 +292,8 @@
                 Foreground="{DynamicResource MainTextColor}"
                 Text="{CompiledBinding Translation.ImageInfo.Value,
                                        Mode=OneWay}"
-                TextAlignment="Center" />
+                TextAlignment="Center"
+                TextWrapping="NoWrap" />
         </DockPanel>
         <Rectangle
             DockPanel.Dock="Top"
