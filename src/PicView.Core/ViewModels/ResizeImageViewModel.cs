@@ -87,7 +87,8 @@ public class ResizeImageViewModel : IDisposable
     {
         _mainVm = mainVm;
 
-        Observable.EveryValueChanged(_mainVm.WindowTabs.ActiveTab.Value, tab => tab.Model, _outputFileSizeCts.Token).Subscribe(UpdateFromImageChange, 
+        Observable.EveryValueChanged(_mainVm.WindowTabs.ActiveTab.Value, tab => tab.Model, CancellationToken.None)
+            .Subscribe(UpdateFromImageChange, 
                 DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
             .AddTo(ref _disposables);
 
@@ -662,7 +663,6 @@ public class ResizeImageViewModel : IDisposable
         {
             return;
         }
-
 
         var tab = _mainVm.WindowTabs.ActiveTab.CurrentValue;
 
