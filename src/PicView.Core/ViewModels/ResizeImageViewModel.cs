@@ -38,6 +38,12 @@ public class ResizeImageViewModel : IDisposable
     /// </summary>
     public BindableReactiveProperty<bool> IsPercentage { get; } = new();
 
+    /// <summary>
+    /// Whether a save keeps the image's size and only converts it: no resize, and the encoder's own quality. Width,
+    /// Height and Quality are set aside while it is on, and the output shows the image's own pixels.
+    /// </summary>
+    public BindableReactiveProperty<bool> IsNoResize { get; } = new();
+
     public BindableReactiveProperty<string> PercentWidth { get; } = new("100");
     public BindableReactiveProperty<string> PercentHeight { get; } = new("100");
 
@@ -101,6 +107,11 @@ public class ResizeImageViewModel : IDisposable
                 DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(SyncPercentagesFromPixels)))
             .AddTo(ref _disposables);
 
+        // Not resizing, the output is the image's own size
+        IsNoResize.Where(static isNoResize => isNoResize).Subscribe(_ => KeepOriginalSize(),
+                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(KeepOriginalSize)))
+            .AddTo(ref _disposables);
+
         SelectedConversionIndex.Subscribe(_ =>
         {
             UpdateOutputExtension();
@@ -125,7 +136,8 @@ public class ResizeImageViewModel : IDisposable
             DesiredPixelWidth.Select(_ => Unit.Default),
             DesiredPixelHeight.Select(_ => Unit.Default),
             Quality.Select(_ => Unit.Default),
-            SelectedConversionIndex.Select(_ => Unit.Default)
+            SelectedConversionIndex.Select(_ => Unit.Default),
+            IsNoResize.Select(_ => Unit.Default)
         )
         .Debounce(TimeSpan.FromMilliseconds(50))
         .SubscribeAwait(async (_, _) =>
@@ -216,6 +228,24 @@ public class ResizeImageViewModel : IDisposable
         }
 
         ShowReset.Value = true;
+    }
+
+    // Asks for the image's own pixels, as a save that does not resize writes them
+    private void KeepOriginalSize()
+    {
+        var wasInternal = _isInternalChange;
+        _isInternalChange = true;
+        try
+        {
+            DesiredPixelWidth.Value = OriginalPixelWidth.Value.ToString(CultureInfo.InvariantCulture);
+            DesiredPixelHeight.Value = OriginalPixelHeight.Value.ToString(CultureInfo.InvariantCulture);
+        }
+        finally
+        {
+            _isInternalChange = wasInternal;
+        }
+
+        SyncPercentagesFromPixels();
     }
 
     // Sets the percentages from the pixels asked for, as a share of the image's
@@ -471,9 +501,16 @@ public class ResizeImageViewModel : IDisposable
     }
 
     // The size asked for; a side that is not a number is 0, which keeps the aspect from the other. False when neither
-    // side has a size, as a resize to nothing would only encode the image again
+    // side has a size, as a resize to nothing would only encode the image again. Not resizing, both are 0, which the
+    // save module writes at the image's own size
     private bool TryGetSize(out uint w, out uint h)
     {
+        if (IsNoResize.Value)
+        {
+            w = h = 0;
+            return true;
+        }
+
         w = uint.TryParse(DesiredPixelWidth.CurrentValue, CultureInfo.InvariantCulture, out var width) ? width : 0;
         h = uint.TryParse(DesiredPixelHeight.CurrentValue, CultureInfo.InvariantCulture, out var height) ? height : 0;
         return w > 0 || h > 0;
@@ -545,7 +582,7 @@ public class ResizeImageViewModel : IDisposable
 
     private uint? GetQualityValue(string ext, string destination)
     {
-        if (IsQualityEnabled.Value && (
+        if (!IsNoResize.Value && IsQualityEnabled.Value && (
                 ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
                 Path.GetExtension(destination).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
                 Path.GetExtension(destination).Equals(".jpeg", StringComparison.OrdinalIgnoreCase)))
@@ -632,7 +669,11 @@ public class ResizeImageViewModel : IDisposable
                 magickImage.Flop();
             }
 
-            magickImage.Resize(w, h);
+            if (!IsNoResize.Value)
+            {
+                magickImage.Resize(w, h);
+            }
+
             await magickImage.WriteAsync(tempFilePath).ConfigureAwait(false);
 
             var tempFileInfo = new FileInfo(tempFilePath);
@@ -716,6 +757,7 @@ public class ResizeImageViewModel : IDisposable
         OriginalPixelWidth.Dispose();
         OriginalPixelHeight.Dispose();
         IsPercentage.Dispose();
+        IsNoResize.Dispose();
         PercentWidth.Dispose();
         PercentHeight.Dispose();
         OriginalExtension.Dispose();

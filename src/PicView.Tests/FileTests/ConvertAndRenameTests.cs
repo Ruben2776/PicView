@@ -1,6 +1,5 @@
 using ImageMagick;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.Main;
 using PicView.Core.FileHandling;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
@@ -57,7 +56,7 @@ public class ConvertAndRenameTests : IDisposable
         var tab = await LoadTabAsync(source);
         var destination = Path.Combine(_testDirectory, "a.jpg");
 
-        var result = await ConvertWriter.ConvertAsync(new ShownFileWriter(() => null), tab, destination, false);
+        var result = await ConvertAsync(new ShownFileWriter(() => null), tab, new WriteDestination.Replace(destination));
 
         Assert.Equal(WriteOutcome.Written, result.Outcome);
         Assert.False(File.Exists(source));
@@ -72,7 +71,7 @@ public class ConvertAndRenameTests : IDisposable
         var taken = WriteImage("a.jpg", MagickColors.Green, 3, 3);
         var tab = await LoadTabAsync(source);
 
-        var result = await ConvertWriter.ConvertAsync(new ShownFileWriter(() => null), tab, taken, false);
+        var result = await ConvertAsync(new ShownFileWriter(() => null), tab, new WriteDestination.Replace(taken));
 
         Assert.Equal(WriteOutcome.NameTaken, result.Outcome);
         Assert.True(File.Exists(source));
@@ -86,7 +85,7 @@ public class ConvertAndRenameTests : IDisposable
         var tab = await LoadTabAsync(source);
         var destination = Path.Combine(_testDirectory, "copy.jpg");
 
-        var result = await ConvertWriter.ConvertAsync(new ShownFileWriter(() => null), tab, destination, true);
+        var result = await ConvertAsync(new ShownFileWriter(() => null), tab, new WriteDestination.Copy(destination));
 
         Assert.Equal(WriteOutcome.Written, result.Outcome);
         Assert.True(File.Exists(source));
@@ -102,7 +101,7 @@ public class ConvertAndRenameTests : IDisposable
         var tab = await LoadTabAsync(source);
         tab.Orientation.TurnRight();
 
-        var result = await ConvertWriter.ConvertAsync(new ShownFileWriter(() => null), tab, source, false);
+        var result = await ConvertAsync(new ShownFileWriter(() => null), tab, new WriteDestination.OverItself());
 
         Assert.Equal(WriteOutcome.Written, result.Outcome);
         AssertSize(source, 1, 2);
@@ -117,7 +116,7 @@ public class ConvertAndRenameTests : IDisposable
         var tab = await LoadTabAsync(source);
         var old = await File.ReadAllBytesAsync(source, TestContext.Current.CancellationToken);
 
-        var result = await ConvertWriter.ConvertAsync(new ShownFileWriter(() => null), tab, source, false);
+        var result = await ConvertAsync(new ShownFileWriter(() => null), tab, new WriteDestination.OverItself());
 
         Assert.Equal(WriteOutcome.Written, result.Outcome);
         Assert.Empty(_platform.Deleted);
@@ -131,7 +130,7 @@ public class ConvertAndRenameTests : IDisposable
         var writer = new ShownFileWriter(() => null) { SingleImagePixels = new FixedPixels(3, 2) };
         var destination = Path.Combine(_testDirectory, "single.png");
 
-        var result = await ConvertWriter.ConvertAsync(writer, tab, destination, false);
+        var result = await ConvertAsync(writer, tab, new WriteDestination.Copy(destination));
 
         Assert.Equal(WriteOutcome.Written, result.Outcome);
         AssertSize(destination, 3, 2);
@@ -145,7 +144,7 @@ public class ConvertAndRenameTests : IDisposable
         tab.Orientation.TurnRight();
         var destination = Path.Combine(_testDirectory, "a.jpg");
 
-        var result = await ConvertWriter.ConvertAsync(new ShownFileWriter(() => null), tab, destination, false);
+        var result = await ConvertAsync(new ShownFileWriter(() => null), tab, new WriteDestination.Replace(destination));
 
         Assert.Equal(WriteOutcome.Written, result.Outcome);
         Assert.True(result.TurnApplied);
@@ -213,6 +212,11 @@ public class ConvertAndRenameTests : IDisposable
         using var image = new MagickImage(path);
         Assert.Equal((width, height), (image.Width, image.Height));
     }
+
+    // Writes the tab as the Resize tool does when it does not resize: the Save Source, with no edits
+    private static ValueTask<WriteResult> ConvertAsync(ShownFileWriter writer, TabViewModel tab,
+        WriteDestination destination) =>
+        writer.WriteAsync(tab, new ShownFileWrite(WriteSource.SaveSource, default, destination));
 
     private sealed class FixedPixels(uint width, uint height) : ISingleImagePixels
     {

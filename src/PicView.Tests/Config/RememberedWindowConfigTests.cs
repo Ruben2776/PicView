@@ -6,7 +6,7 @@ namespace PicView.Tests.Config;
 public sealed class RememberedWindowConfigTests : IDisposable
 {
     private static readonly string[] Configs =
-        ["BatchResize", "Convert", "Effects", "ImageInfo", "Keybinding", "Print", "Resize", "Settings"];
+        ["BatchResize", "Effects", "ImageInfo", "Keybinding", "Print", "Resize", "Settings"];
 
     private static readonly string[] Scenarios =
         ["RoundTrip", "BomFile", "MissingFile", "CorruptFile", "EmptyFile", "NonFiniteSize"];
@@ -49,7 +49,6 @@ public sealed class RememberedWindowConfigTests : IDisposable
         {
             "BatchResize" => Check(new BatchResizeWindowConfig(), () => new BatchResizeWindowConfig(), scenario, null,
                 null),
-            "Convert" => Check(new ConvertWindowConfig(), () => new ConvertWindowConfig(), scenario, null, null),
             "Effects" => Check(new EffectsWindowConfig(), () => new EffectsWindowConfig(), scenario, null, null),
             "ImageInfo" => Check(new ImageInfoWindowConfig(), () => new ImageInfoWindowConfig(), scenario, 850, 495),
             "Keybinding" => Check(new KeybindingWindowConfig(), () => new KeybindingWindowConfig(), scenario, null,
@@ -242,13 +241,12 @@ public sealed class RememberedWindowConfigTests : IDisposable
     }
 
     /// <summary>
-    /// The five tools that work on what their Main Window shows remember a state; Batch Resize and the App Windows
+    /// The four tools that work on what their Main Window shows remember a state; Batch Resize and the App Windows
     /// have none.
     /// </summary>
     [Fact]
     public void ToolWindowProperties_OnlyTheDockableTools_RememberAState()
     {
-        Assert.IsAssignableFrom<IToolWindowProperties>(new ConvertWindowConfig.ConvertWindowProperties());
         Assert.IsAssignableFrom<IToolWindowProperties>(new EffectsWindowConfig.EffectsWindowProperties());
         Assert.IsAssignableFrom<IToolWindowProperties>(new ImageInfoWindowConfig.ImageInfoWindowProperties());
         Assert.IsAssignableFrom<IToolWindowProperties>(new PrintWindowConfig.PrintWindowProperties());
