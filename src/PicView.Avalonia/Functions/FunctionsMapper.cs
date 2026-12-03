@@ -206,6 +206,7 @@ public class FunctionsMapper : IActionRunner
             Actions.Crop => Crop,
             Actions.Flip => Flip,
             Actions.OptimizeImage => OptimizeImage,
+            Actions.SoftProof => SoftProof,
             Actions.ZoomToFit => ZoomToFit,
             Actions.CloseImage => CloseImage,
 
@@ -820,6 +821,8 @@ public class FunctionsMapper : IActionRunner
     /// <inheritdoc cref="ImageOptimizer.OptimizeImageAsync(MainWindowViewModel)" />
     private async ValueTask OptimizeImage() =>
         await ImageOptimizer.OptimizeImageAsync(_vm).ConfigureAwait(false);
+
+    private ValueTask SoftProof() => ToggleHelper.Toggle(_vm.Core.ColorManagement.IsSoftProofing);
 
     private ValueTask ColorPicker()
     {

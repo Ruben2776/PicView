@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using PicView.Core.Extensions;
+using PicView.Core.Icc;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
@@ -255,6 +256,9 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
         var zoom = _tab.Zoom.Level.CurrentValue;
         var width = model.PixelWidth;
         var height = model.PixelHeight;
+        // A proof in the transform means the shown images are soft-proofed; the reload that follows a change shows
+        // them again, which marks these titles
+        var proofDescription = ColorTransforms.Current.Proof is { } proof ? proof.Description ?? string.Empty : null;
 
         if (singleImageType is not SingleImageType.None)
         {
@@ -264,7 +268,7 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
                 : _tab.SingleImageTitle
                   ?? (singleImageType is SingleImageType.Clipboard ? translation?.ClipboardImage : model.FileInfo?.FullName)
                   ?? string.Empty;
-            var single = ImageTitleFormatter.GenerateTitleForSingleImage(width, height, name, zoom);
+            var single = ImageTitleFormatter.GenerateTitleForSingleImage(width, height, name, zoom, proofDescription);
             _title = single.BaseTitle;
             _windowTitle = single.TitleWithAppName;
             _titleTooltip = single.FilePathTitle;
@@ -282,7 +286,8 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
         else
         {
             var count = iterator.Files.Count;
-            var first = new ImageTitleInfo(file, width, height, iterator.CurrentIndex, count);
+            var first = new ImageTitleInfo(file, width, height, iterator.CurrentIndex, count,
+                proofDescription);
             var showsPair = _tab.PairSettings().ShowsPair && secondary?.FileInfo is not null;
             WindowTitles titles;
             if (model.TiffNavigation is { } tiff)

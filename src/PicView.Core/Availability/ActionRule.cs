@@ -36,6 +36,9 @@ public enum ActionRule
     /// <summary>The file has an extension the optimizer handles.</summary>
     CanOptimize,
 
+    /// <summary>A readable proof profile is set, so soft-proofing can be turned on.</summary>
+    CanSoftProof,
+
     /// <summary>The Tab's view can be closed back to the start-up menu.</summary>
     ShowsCloseImage,
 

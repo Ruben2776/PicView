@@ -57,6 +57,58 @@ public sealed class ImageTitleFormatterTests : IDisposable
         Assert.Equal(file.FullName + tail, titles.FilePathTitle);
     }
 
+    [Fact]
+    public void GenerateTitleStrings_WithProof_EndsWithSoftProofSuffix()
+    {
+        var file = CreateFile("photo.jpg", 900);
+        var plain = ImageTitleFormatter.GenerateTitleStrings(new ImageTitleInfo(file, 800, 600, 0, 1), 150);
+
+        var titles = ImageTitleFormatter.GenerateTitleStrings(
+            new ImageTitleInfo(file, 800, 600, 0, 1, "Coated FOGRA39"), 150);
+
+        var suffix = " — Soft proof (Coated FOGRA39)";
+        Assert.Equal(plain.BaseTitle + suffix, titles.BaseTitle);
+        Assert.Equal(plain.TitleWithAppName.Replace(" - PicView", suffix + " - PicView"), titles.TitleWithAppName);
+        Assert.Equal(plain.FilePathTitle + suffix, titles.FilePathTitle);
+        Assert.EndsWith(", 150%" + suffix, titles.BaseTitle, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GenerateTitleStrings_WithProofDescriptionFromAFile_DropsControlCharacters()
+    {
+        var file = CreateFile("photo.jpg", 900);
+
+        var titles = ImageTitleFormatter.GenerateTitleStrings(
+            new ImageTitleInfo(file, 800, 600, 0, 1, "Fogra\r\n39\u0007\t"), 100);
+
+        Assert.EndsWith(" — Soft proof (Fogra39)", titles.BaseTitle, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GenerateTitleForSideBySide_WithProof_EndsWithSoftProofSuffixOnce()
+    {
+        var first = CreateFile("a.jpg", 900);
+        var second = CreateFile("b.jpg", 900);
+        FileInfo[] files = [first, second];
+        var plain = ImageTitleFormatter.GenerateTitleForSideBySide(
+            new ImageTitleInfo(first, 800, 600, 0, 2), new ImageTitleInfo(second, 800, 600, 1, 2), 100, files);
+
+        var titles = ImageTitleFormatter.GenerateTitleForSideBySide(
+            new ImageTitleInfo(first, 800, 600, 0, 2, "Coated FOGRA39"), new ImageTitleInfo(second, 800, 600, 1, 2), 100,
+            files);
+
+        Assert.Equal(plain.BaseTitle + " — Soft proof (Coated FOGRA39)", titles.BaseTitle);
+        Assert.EndsWith(" — Soft proof (Coated FOGRA39) - PicView", titles.TitleWithAppName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GenerateTitleForSingleImage_WithProof_EndsWithSoftProofSuffix()
+    {
+        var titles = ImageTitleFormatter.GenerateTitleForSingleImage(10, 10, "Pasted", 100, "Coated FOGRA39");
+
+        Assert.EndsWith(" — Soft proof (Coated FOGRA39)", titles.BaseTitle, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(0, "")]
     [InlineData(100, "")]

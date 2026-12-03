@@ -52,6 +52,7 @@ public static class ImageTitleFormatter
         }
 
         sb.Advance(WriteZoomPercentage(sb.GetSpan(MaxZoomLength), zoom));
+        sb.Append(SoftProofSuffix(info.ProofDescription));
 
         var details = sb.AsSpan();
         var name = info.FileInfo.Name;
@@ -126,6 +127,8 @@ public static class ImageTitleFormatter
         sb.Append(']');
         
         sb.Advance(WriteZoomPercentage(sb.GetSpan(MaxZoomLength), zoom));
+        // Both images show through the same proof, so the combined title names it once
+        sb.Append(SoftProofSuffix(first.ProofDescription));
 
         var title = sb.AsSpan();
         var baseTitle = title.ToString();
@@ -162,7 +165,7 @@ public static class ImageTitleFormatter
     /// <param name="name">Display name of the image.</param>
     /// <param name="zoomValue">The current zoom level of the image as a string value.</param>
     /// <returns>A <see cref="WindowTitles"/> struct containing the generated titles for the single image.</returns>
-    public static WindowTitles GenerateTitleForSingleImage(uint width, uint height, string name, int zoomValue)
+    public static WindowTitles GenerateTitleForSingleImage(uint width, uint height, string name, int zoomValue, string? proofDescription = null)
     {
         using var sb = ZString.CreateStringBuilder(true);
 
@@ -177,6 +180,11 @@ public static class ImageTitleFormatter
 
         // Add zoom information if applicable
         sb.Advance(WriteZoomPercentage(sb.GetSpan(MaxZoomLength), zoomValue));
+        if (SoftProofSuffix(proofDescription) is { } suffix)
+        {
+            // The title ends in a space when there is no zoom, which is the gap the suffix needs
+            sb.Append(sb.AsSpan()[^1] is ' ' ? suffix.AsSpan(1) : suffix);
+        }
 
         var baseTitle = sb.ToString(); // Save the base title (without AppName)
 
@@ -191,6 +199,22 @@ public static class ImageTitleFormatter
         };
     }
     
+    /// <summary>
+    /// " — Soft proof (<paramref name="proofDescription"/>)", or null when that is null, which is no proof. The
+    /// description is read from a profile file, so its control characters are dropped.
+    /// </summary>
+    private static string? SoftProofSuffix(string? proofDescription)
+    {
+        if (proofDescription is null)
+        {
+            return null;
+        }
+
+        var name = TranslationManager.Translation?.SoftProof ?? "Soft proof";
+        var description = string.Concat(proofDescription.Where(static c => !char.IsControl(c)));
+        return description.Length is 0 ? $" — {name}" : $" — {name} ({description})";
+    }
+
     // ", " and "%" around a double, which is at most 24 characters
     private const int MaxZoomLength = 32;
 

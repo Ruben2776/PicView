@@ -51,6 +51,7 @@ public sealed class ActionAvailability : IDisposable
     private readonly BindableReactiveProperty<bool> _canCrop = new();
     private readonly BindableReactiveProperty<bool> _canPrint = new();
     private readonly BindableReactiveProperty<bool> _canOptimize = new();
+    private readonly BindableReactiveProperty<bool> _canSoftProof = new();
     private readonly BindableReactiveProperty<bool> _showsCloseImage = new();
 
     /// <summary>
@@ -69,6 +70,9 @@ public sealed class ActionAvailability : IDisposable
             window.IsEditableTitlebarOpen.Subscribe(this, static (_, self) => self.Derive()),
             // Null for a window built with null collaborators (tests), which counts as not following
             window.GlobalSettings?.IsFollowingSystemSorting.Subscribe(this, static (_, self) => self.Derive())
+            ?? Disposable.Empty,
+            // Not IsSoftProofing: the service turns that off from inside its own change, so it is no input here
+            window.Core?.ColorManagement.HasProofProfile.Subscribe(this, static (_, self) => self.Derive())
             ?? Disposable.Empty);
     }
 
@@ -98,6 +102,9 @@ public sealed class ActionAvailability : IDisposable
 
     /// <inheritdoc cref="ActionRule.CanOptimize"/>
     public IReadOnlyBindableReactiveProperty<bool> CanOptimize => _canOptimize;
+
+    /// <inheritdoc cref="ActionRule.CanSoftProof"/>
+    public IReadOnlyBindableReactiveProperty<bool> CanSoftProof => _canSoftProof;
 
     /// <inheritdoc cref="ActionRule.ShowsCloseImage"/>
     public IReadOnlyBindableReactiveProperty<bool> ShowsCloseImage => _showsCloseImage;
@@ -135,6 +142,7 @@ public sealed class ActionAvailability : IDisposable
             ActionRule.CanCrop => _canCrop,
             ActionRule.CanPrint => _canPrint,
             ActionRule.CanOptimize => _canOptimize,
+            ActionRule.CanSoftProof => _canSoftProof,
             ActionRule.ShowsCloseImage => _showsCloseImage,
             _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "The rule has no answer here.")
         };
@@ -235,6 +243,7 @@ public sealed class ActionAvailability : IDisposable
         _canCrop.Value = ActionRules.Answer(ActionRule.CanCrop, inputs);
         _canPrint.Value = ActionRules.Answer(ActionRule.CanPrint, inputs);
         _canOptimize.Value = ActionRules.Answer(ActionRule.CanOptimize, inputs);
+        _canSoftProof.Value = ActionRules.Answer(ActionRule.CanSoftProof, inputs);
         _showsCloseImage.Value = ActionRules.Answer(ActionRule.ShowsCloseImage, inputs);
     }
 
@@ -250,7 +259,8 @@ public sealed class ActionAvailability : IDisposable
             IsRenaming = window.IsEditableTitlebarOpen.CurrentValue,
             // Following is in effect only where the platform has a file manager to follow, as DateRule reads it
             IsFollowingSystemSorting = (window.GlobalSettings?.IsFollowingSystemSorting.CurrentValue ?? false) &&
-                                       (window.GlobalSettings?.CanFollowSystemSorting ?? false)
+                                       (window.GlobalSettings?.CanFollowSystemSorting ?? false),
+            HasSoftProofProfile = window.Core?.ColorManagement.HasProofProfile.CurrentValue ?? false
         };
 
         var tab = window.WindowTabs.ActiveTab.CurrentValue;
@@ -303,6 +313,6 @@ public sealed class ActionAvailability : IDisposable
         }
 
         Disposable.Dispose(_hasFile, _hasImage, _canCopyImage, _canSort, _canZoom, _canTransform, _canCrop,
-            _canPrint, _canOptimize, _showsCloseImage);
+            _canPrint, _canOptimize, _canSoftProof, _showsCloseImage);
     }
 }

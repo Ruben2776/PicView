@@ -49,6 +49,8 @@ public static class ActionRules
 
             Actions.OptimizeImage => ActionRule.CanOptimize,
 
+            Actions.SoftProof => ActionRule.CanSoftProof,
+
             Actions.CloseImage => ActionRule.ShowsCloseImage,
 
             Actions.Next or Actions.Last or Actions.Next10 or Actions.Next100 => ActionRule.CanNavigateForwards,
@@ -79,6 +81,7 @@ public static class ActionRules
                                   !inputs.IsGalleryExpanded,
             ActionRule.CanPrint => CanCopyImage(inputs) && !inputs.IsSideBySide,
             ActionRule.CanOptimize => CanOptimize(inputs.FilePath),
+            ActionRule.CanSoftProof => inputs.HasSoftProofProfile,
             ActionRule.ShowsCloseImage => inputs.ViewKind is TabViewKind.ImageViewer or TabViewKind.Comparison,
             _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "The Tab answers this rule.")
         };

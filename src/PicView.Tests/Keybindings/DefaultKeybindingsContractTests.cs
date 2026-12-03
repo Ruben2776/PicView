@@ -30,6 +30,16 @@ public class DefaultKeybindingsContractTests
     }
 
     [Fact]
+    public void DefaultKeymaps_BindShiftPToSoftProof()
+    {
+        using var defaults = JsonDocument.Parse(DefaultKeybindings,
+            new JsonDocumentOptions { AllowTrailingCommas = true });
+
+        Assert.Equal(Actions.SoftProof, defaults.RootElement.GetProperty("Shift+P").GetString());
+        Assert.True(KeybindCategoryDefinition.ActionNames.Contains(Actions.SoftProof));
+    }
+
+    [Fact]
     public void DefaultKeybindings_BindEveryContextualActionInTheContextualSection()
     {
         var keymap = Keymap.FromJson(null, DefaultKeybindings);

@@ -15,6 +15,7 @@ public static class MacOsKeybindings
                                                 "Cmd+Left": "First",
                                                 "Shift+Right": "NextFolder",
                                                 "Shift+D": "NextFolder",
+                                                "Shift+P": "SoftProof",
                                                 "Shift+Left": "PrevFolder",
                                                 "Shift+A": "PrevFolder",
                                                 "A": "Prev",

@@ -63,6 +63,7 @@ public static class Actions
     public const string OptimizeImage = nameof(OptimizeImage);
     public const string ResizeImage = nameof(ResizeImage);
     public const string ColorPicker = nameof(ColorPicker);
+    public const string SoftProof = nameof(SoftProof);
 
     // Interface
     public const string ToggleInterface = nameof(ToggleInterface);

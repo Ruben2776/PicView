@@ -123,6 +123,19 @@ public class ActionRulesTests
         Assert.False(Answer(ActionRule.CanSort, Nothing with { IsFollowingSystemSorting = true }));
     }
 
+    [Fact]
+    public void SoftProof_WithoutProofProfile_IsUnavailable()
+    {
+        Assert.Equal(ActionRule.CanSoftProof, ActionRules.RuleOf(Actions.SoftProof));
+        Assert.False(Answer(ActionRule.CanSoftProof, Shown() with { HasSoftProofProfile = false }));
+    }
+
+    [Fact]
+    public void SoftProof_WithProofProfile_IsAvailable()
+    {
+        Assert.True(Answer(ActionRule.CanSoftProof, Nothing with { HasSoftProofProfile = true }));
+    }
+
     [Theory]
     [InlineData(TabViewKind.StartUpMenu, false)]
     [InlineData(TabViewKind.ImageViewer, true)]

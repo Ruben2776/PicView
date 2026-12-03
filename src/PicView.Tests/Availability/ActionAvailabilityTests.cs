@@ -52,6 +52,30 @@ public class ActionAvailabilityTests
     }
 
     [Fact]
+    public void SoftProof_FollowsTheProofProfile()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "PicViewSoftProofTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            using var vm = NewWindow();
+            Assert.False(vm.Availability.Allows(Actions.SoftProof));
+
+            var path = Path.Combine(directory, "fogra.icc");
+            File.WriteAllBytes(path, ImageMagick.ColorProfiles.CoatedFOGRA39.ToByteArray());
+            vm.GlobalSettings.ProofProfilePath.Value = path;
+            Assert.True(vm.Availability.Allows(Actions.SoftProof));
+
+            vm.GlobalSettings.ProofProfilePath.Value = "";
+            Assert.False(vm.Availability.Allows(Actions.SoftProof));
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
     public void FreshWindow_NothingShown_RulesAreOff()
     {
         using var vm = NewWindow();

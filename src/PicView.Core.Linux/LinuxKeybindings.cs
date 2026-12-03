@@ -33,6 +33,7 @@ public static class LinuxKeybindings
                                                "Ctrl+D": "Last",
                                                "Alt+D": "DuplicateFile",
                                                "Shift+D": "NextFolder",
+                                               "Shift+P": "SoftProof",
                                                "F": "Flip",
                                                "G": "ToggleGallery",
                                                "J": "ResizeWindow",

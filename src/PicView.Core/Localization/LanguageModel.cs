@@ -479,6 +479,7 @@ public class LanguageModel
     public string? SmartPresets { get; set; }
     public string? Soft { get; set; }
     public string? SoftMatte { get; set; }
+    public string? SoftProof { get; set; }
     public string? Software { get; set; }
     public string? Solarize { get; set; }
     public string? SortFilesBy { get; set; }

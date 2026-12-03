@@ -1,4 +1,5 @@
 using PicView.Core.Extensions;
+using PicView.Core.Icc;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
@@ -71,6 +72,31 @@ public class TabTitlesTests
         Assert.Equal(expected.BaseTitle, _tab.Titles.Title);
         Assert.Equal(expected.TitleWithAppName, _tab.Titles.WindowTitle);
         Assert.Equal("a.jpg", _tab.Titles.TabTitle);
+    }
+
+    [Fact]
+    public void Display_WhileProofing_TitleNamesTheProofProfile_AndDropsItWhenItEnds()
+    {
+        var files = Browse("a.jpg", "b.jpg");
+        var proof = new IccProfile([], IccDataColorSpace.Cmyk, "Coated FOGRA39");
+        try
+        {
+            ColorTransforms.Current = new ColorTransform(null, proof);
+            _tab.Display(Model("a.jpg"));
+
+            Assert.EndsWith(" — Soft proof (Coated FOGRA39)", _tab.Titles.Title, StringComparison.Ordinal);
+            Assert.Contains("Soft proof (Coated FOGRA39) - ", _tab.Titles.WindowTitle, StringComparison.Ordinal);
+
+            // The reload after the transform changed shows the same file again, which marks the titles
+            ColorTransforms.Current = ColorTransform.None;
+            _tab.Display(Model("a.jpg"));
+
+            Assert.Equal(Expected(files[0], 0, 2).BaseTitle, _tab.Titles.Title);
+        }
+        finally
+        {
+            ColorTransforms.Current = ColorTransform.None;
+        }
     }
 
     [Fact]

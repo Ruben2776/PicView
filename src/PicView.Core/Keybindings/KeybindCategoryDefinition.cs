@@ -188,6 +188,7 @@ public static class KeybindCategoryDefinition
         (Actions.Crop, t.Crop ?? string.Empty),
         (Actions.ChangeBackground, t.ChangeBackground ?? string.Empty),
         (Actions.OptimizeImage, t.OptimizeImage ?? string.Empty),
+        (Actions.SoftProof, t.SoftProof ?? "Soft proof"),
     ];
 
     public static List<(string FunctionName, string DisplayName)> GetInterfaceConfigurationEntries(LanguageModel t) =>

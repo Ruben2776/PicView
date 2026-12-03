@@ -389,6 +389,7 @@ public class TranslationViewModel
         SpeedUp.Value = t.SpeedUp;
         SlowDown.Value = t.SlowDown;
         SmartPresets.Value = t.SmartPresets;
+        SoftProof.Value = t.SoftProof;
         Software.Value = t.Software;
         Solarize.Value = t.Solarize;
         SortFilesBy.Value = t.SortFilesBy;
@@ -826,6 +827,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> SpeedUp { get; } = new();
     public BindableReactiveProperty<string?> SlowDown { get; } = new();
     public BindableReactiveProperty<string?> SmartPresets { get; } = new();
+    public BindableReactiveProperty<string?> SoftProof { get; } = new();
     public BindableReactiveProperty<string?> Software { get; } = new();
     public BindableReactiveProperty<string?> Solarize { get; } = new();
     public BindableReactiveProperty<string?> SortFilesBy { get; } = new();

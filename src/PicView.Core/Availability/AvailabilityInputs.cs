@@ -19,6 +19,7 @@ namespace PicView.Core.Availability;
 /// <param name="IsRenaming">The title bar is being edited to rename the file.</param>
 /// <param name="IsFollowingSystemSorting">The file order follows the file manager's: Follow System Sorting is on and
 /// the platform has a file manager to follow.</param>
+/// <param name="HasSoftProofProfile">A readable proof profile is set.</param>
 public readonly record struct AvailabilityInputs(
     string? FilePath,
     bool HasImage,
@@ -31,4 +32,5 @@ public readonly record struct AvailabilityInputs(
     bool IsScrollingEnabled,
     bool IsSideBySide,
     bool IsRenaming,
-    bool IsFollowingSystemSorting);
+    bool IsFollowingSystemSorting,
+    bool HasSoftProofProfile);
