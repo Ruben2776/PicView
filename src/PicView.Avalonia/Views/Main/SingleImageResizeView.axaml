@@ -350,8 +350,10 @@
                                 </StackPanel>
 
                                 <Panel Margin="0,0,0,14" x:Name="ConversionPanel">
-                                    <!--  Pulsed when the tool is opened to convert, to show where the format is picked. Behind the
-                                          field and past its edges, so it draws around the field without moving it  -->
+                                    <!--
+                                        Pulsed when the tool is opened to convert, to show where the format is picked. Behind the
+                                        field and past its edges, so it draws around the field without moving it
+                                    -->
                                     <Border
                                         Classes="searchBorder"
                                         IsHitTestVisible="False"
@@ -490,10 +492,9 @@
                                 Background="Transparent"
                                 BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
                                 BorderThickness="1"
-                                Classes="WindowToolButtonHover"
+                                Classes="MenuItemHover"
                                 CornerRadius="4"
                                 Foreground="{DynamicResource MainTextColor}"
-                                Height="35"
                                 IsChecked="{Binding ResizeImageViewModel.IsRemovingMetadata.Value, Mode=TwoWay}"
                                 Margin="0,0,0,14"
                                 Text="{Binding Translation.RemoveImageData.Value, Mode=OneWay}"
