@@ -254,6 +254,84 @@ public class ToolWindowDockTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void Dock_FixedWidth_TakesItsPreferredWidth_AndRemembersNoSize()
+    {
+        var (dock, content, window) = CreateShownDock(1200, 600);
+        var view = new Border();
+
+        dock.Dock(view, ToolWindowEdge.Right, 800, canResize: true, new DockedWidth(500, 300));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(500 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue);
+        Assert.Equal(500, view.Bounds.Width, precision: 6);
+        Assert.Equal(700 - ToolWindowDock.EdgeLineThickness, content.Bounds.Width, precision: 6);
+        Assert.Null(dock.Undock(view));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Dock_FixedWidth_NarrowingWindow_NarrowsTheToolBeforeTheContent()
+    {
+        var (dock, content, window) = CreateShownDock(1200, 600);
+        var view = new Border();
+        dock.Dock(view, ToolWindowEdge.Left, null, canResize: false, new DockedWidth(500, 300));
+        Dispatcher.UIThread.RunJobs();
+        var contentWidth = content.Bounds.Width;
+
+        window.Width = 1000;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(300, view.Bounds.Width, precision: 6);
+        Assert.Equal(contentWidth, content.Bounds.Width, precision: 6);
+
+        // At its least width, the content gives up the rest
+        window.Width = 900;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(300, view.Bounds.Width, precision: 6);
+        Assert.Equal(contentWidth - 100, content.Bounds.Width, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Dock_FixedWidth_WideningWindow_GrowsTheToolBackBeforeTheContent()
+    {
+        var (dock, content, window) = CreateShownDock(1200, 600);
+        var view = new Border();
+        dock.Dock(view, ToolWindowEdge.Right, null, canResize: false, new DockedWidth(500, 300));
+        Dispatcher.UIThread.RunJobs();
+        window.Width = 900;
+        Dispatcher.UIThread.RunJobs();
+        var contentWidth = content.Bounds.Width;
+
+        window.Width = 1000;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(400, view.Bounds.Width, precision: 6);
+        Assert.Equal(contentWidth, content.Bounds.Width, precision: 6);
+
+        // Back at its preferred width, the content takes the rest
+        window.Width = 1300;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(500, view.Bounds.Width, precision: 6);
+        Assert.Equal(contentWidth + 200, content.Bounds.Width, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DockedExtentFor_FixedWidth_IsItsPreferredWidth()
+    {
+        var (dock, _, window) = CreateShownDock(1200, 600);
+
+        var extent = dock.DockedExtentFor(new Border { Width = 900 }, ToolWindowEdge.Left, 800, canResize: true,
+            new DockedWidth(500, 300));
+
+        Assert.Equal(500 + ToolWindowDock.EdgeLineThickness, extent);
+        window.Close();
+    }
+
     private static (ToolWindowDock Dock, Border Content, Window Window) CreateShownDock(double width, double height)
     {
         var content = new Border();
