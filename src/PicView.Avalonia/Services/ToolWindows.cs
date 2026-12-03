@@ -127,6 +127,25 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     }
 
     /// <summary>
+    /// Closes the Docked tools that Escape closes, as Escape in the Main Window does before anything else it closes.
+    /// </summary>
+    /// <returns>Whether any Docked tool was closed.</returns>
+    public bool CloseDockedOnEscape()
+    {
+        var closed = false;
+        foreach (var (kind, tool) in _open.ToArray())
+        {
+            if (tool.Mode is ToolWindowMode.Docked && tool.Spec.CloseOnEscape)
+            {
+                _ = CloseOnUIThreadAsync(kind);
+                closed = true;
+            }
+        }
+
+        return closed;
+    }
+
+    /// <summary>
     /// Asks whether a key pressed in the Main Window belongs to a Docked tool instead of the window's Keybinds: Escape
     /// closes the Docked tool that has focus, and a text box in it keeps the keys it edits with.
     /// </summary>
