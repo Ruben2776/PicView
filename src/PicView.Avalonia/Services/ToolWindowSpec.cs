@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using PicView.Avalonia.Interfaces;
 using PicView.Core.Config;
+using PicView.Core.ToolWindows;
 
 namespace PicView.Avalonia.Services;
 
@@ -43,6 +44,10 @@ public sealed record ToolWindowSpec(
 
     /// Runs after the tool is first shown, in whichever state it opened.
     public Func<Control, Task>? OnOpened { get; init; }
+
+    /// Runs on the UI thread each time the tool is shown in a state: as it opens, and as it moves to another, also by
+    /// a drag that docks or tears it off.
+    public Action<ToolWindowState>? OnStateChanged { get; init; }
 
     /// Runs once when the tool closes, in whichever state it is, and not when it only changes state. Callers record
     /// their own state and dispose objects here.

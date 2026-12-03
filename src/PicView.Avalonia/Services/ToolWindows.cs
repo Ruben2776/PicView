@@ -180,12 +180,6 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         return FocusedInput.OwnsKeybind(focused, keybind);
     }
 
-    /// <summary>
-    /// The right-click menu of the open tool of this kind, or null when it is not open.
-    /// </summary>
-    internal ToolWindowMenu? MenuOf(SecondaryWindowKind kind) =>
-        _open.TryGetValue(kind, out var tool) ? tool.Menu : null;
-
     private async Task OpenOnUIThreadAsync(ToolWindowSpec spec)
     {
         if (_open.TryGetValue(spec.Kind, out var open))
@@ -200,10 +194,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
             view.DataContext = spec.DataContext;
         }
 
-        var tool = new OpenTool(spec, view)
-        {
-            Menu = ToolWindowMenu.Attach(view, this, spec.Kind)
-        };
+        var tool = new OpenTool(spec, view);
         _open[spec.Kind] = tool;
 
         var properties = spec.Properties;
@@ -326,7 +317,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
             tool.Mode = ToolWindowMode.Docked;
             tool.Edge = edge;
             tool.Window = null;
-            SetStatePseudoClasses(tool.View, tool.Mode, tool.Edge);
+            Shown(tool);
             return true;
         }
 
@@ -339,8 +330,15 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
 
         tool.Mode = floating ? ToolWindowMode.Floating : ToolWindowMode.Windowed;
         tool.Window = window;
-        SetStatePseudoClasses(tool.View, tool.Mode, tool.Edge);
+        Shown(tool);
         return true;
+    }
+
+    // The tool is shown in its state: its view is marked with it, and the tool is told
+    private static void Shown(OpenTool tool)
+    {
+        SetStatePseudoClasses(tool.View, tool.Mode, tool.Edge);
+        tool.Spec.OnStateChanged?.Invoke(ToolWindowDocking.StateOf(tool.Mode, tool.Edge));
     }
 
     // How the opener opens the window that shows the tool when Windowed or Floating
@@ -538,7 +536,6 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     {
         public ToolWindowSpec Spec { get; } = spec;
         public Control View { get; } = view;
-        public ToolWindowMenu? Menu { get; set; }
         public ToolWindowMode Mode { get; set; }
         public ToolWindowEdge Edge { get; set; }
 

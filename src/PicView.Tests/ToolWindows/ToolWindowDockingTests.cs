@@ -202,4 +202,27 @@ public class ToolWindowDockingTests
     {
         Assert.Equal(460d, ToolWindowDocking.ContentSizedExtent(460, 160, double.PositiveInfinity, 0, 100));
     }
+
+    [Theory]
+    [InlineData(ToolWindowMode.Windowed, ToolWindowEdge.Left, ToolWindowState.Windowed)]
+    [InlineData(ToolWindowMode.Floating, ToolWindowEdge.Right, ToolWindowState.Floating)]
+    [InlineData(ToolWindowMode.Docked, ToolWindowEdge.Left, ToolWindowState.DockedLeft)]
+    [InlineData(ToolWindowMode.Docked, ToolWindowEdge.Right, ToolWindowState.DockedRight)]
+    public void StateOf_NamesTheSideOnlyWhenDocked(ToolWindowMode mode, ToolWindowEdge edge, ToolWindowState expected)
+    {
+        Assert.Equal(expected, ToolWindowDocking.StateOf(mode, edge));
+    }
+
+    [Theory]
+    [InlineData(ToolWindowState.Windowed)]
+    [InlineData(ToolWindowState.Floating)]
+    [InlineData(ToolWindowState.DockedLeft)]
+    [InlineData(ToolWindowState.DockedRight)]
+    public void ModeOf_RoundTripsThroughStateOf(ToolWindowState state)
+    {
+        var (mode, edge) = ToolWindowDocking.ModeOf(state);
+
+        Assert.Equal(state, ToolWindowDocking.StateOf(mode, edge ?? ToolWindowEdge.Right));
+        Assert.Equal(mode is ToolWindowMode.Docked, edge is not null);
+    }
 }

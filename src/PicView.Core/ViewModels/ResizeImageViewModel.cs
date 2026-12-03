@@ -8,6 +8,7 @@ using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Saving;
+using PicView.Core.ToolWindows;
 using R3;
 
 namespace PicView.Core.ViewModels;
@@ -64,6 +65,12 @@ public class ResizeImageViewModel : IDisposable
 
     /// <summary>Whether a save removes the image metadata from the file it wrote, as Image Info's command does.</summary>
     public BindableReactiveProperty<bool> IsRemovingMetadata { get; } = new();
+
+    /// <summary>
+    /// Where the tool is shown: in its own window, floating over the Main Window, or docked at a side of it. Set by the
+    /// menu to move the tool, and kept in step by the tool when it moves on its own, as when it is dragged to a side.
+    /// </summary>
+    public BindableReactiveProperty<ToolWindowState> State { get; } = new(ToolWindowState.Windowed);
 
     /// <summary>How a save compresses the file it wrote, as Batch Resize does.</summary>
     public BindableReactiveProperty<CompressionMode> Compression { get; } = new(CompressionMode.None);
@@ -808,6 +815,7 @@ public class ResizeImageViewModel : IDisposable
         OutputExtension.Dispose();
         IsRemovingMetadata.Dispose();
         Compression.Dispose();
+        State.Dispose();
 
         CleanupTempFile(_lastTempFilePath);
         _lastTempFilePath = null;

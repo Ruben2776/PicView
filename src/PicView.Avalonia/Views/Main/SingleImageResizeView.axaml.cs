@@ -1,11 +1,11 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using PicView.Avalonia.Animations;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
-using PicView.Avalonia.Services;
 using PicView.Avalonia.UI;
 using PicView.Core.ViewModels;
 using R3;
@@ -96,15 +96,17 @@ public partial class SingleImageResizeView : AdaptiveView
         RegisterEventHandlers(mainVm);
 
         vm.ShowReset.Value = false;
+        CloseMenuItem.Click += SafeClose;
     }
 
-    private void SafeClose()
-    {
-        Dispatcher.Invoke(() => CloseRequested?.Invoke());
-    }
-    
-    private static async ValueTask<string?> SafePickAsync(string file, string extension) 
-        => await FilePicker.PickFileForSavingAsync(file, extension).ConfigureAwait(false);
+    private void SafeClose(object? sender, RoutedEventArgs e) =>
+        SafeClose();
+
+    private void SafeClose() => Dispatcher.Invoke(() =>
+        CloseRequested?.Invoke());
+
+    private static async ValueTask<string?> SafePickAsync(string file, string extension) =>
+        await FilePicker.PickFileForSavingAsync(file, extension).ConfigureAwait(false);
 
     private void RegisterEventHandlers(MainWindowViewModel mainVm)
     {
