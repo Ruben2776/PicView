@@ -111,6 +111,36 @@ public class ResizeImageViewModelSaveTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveImage_NoResizeOtherFormat_ConvertsAtTheImagesOwnSize()
+    {
+        var path = WriteImage("a.png", 4, 2);
+        var (_, resizeVm, tab) = await CreateAsync(path);
+        AskFor(resizeVm, 2, 1);
+        resizeVm.IsNoResize.Value = true;
+        // WebP
+        resizeVm.SelectedConversionIndex.Value = 3;
+
+        await resizeVm.SaveImage();
+
+        var converted = Path.ChangeExtension(path, ".webp");
+        Assert.Equal(converted, tab.Model.FileInfo?.FullName);
+        Assert.False(File.Exists(path));
+        AssertSize(converted, 4, 2);
+    }
+
+    [Fact]
+    public async Task IsNoResize_AsksForTheImagesOwnPixels()
+    {
+        var path = WriteImage("a.png", 4, 2);
+        var (_, resizeVm, _) = await CreateAsync(path);
+        AskFor(resizeVm, 2, 1);
+
+        resizeVm.IsNoResize.Value = true;
+
+        Assert.Equal(("4", "2"), (resizeVm.DesiredPixelWidth.Value, resizeVm.DesiredPixelHeight.Value));
+    }
+
+    [Fact]
     public async Task SaveImage_SingleImage_AsksForAPathAndWrites()
     {
         var (mainVm, resizeVm, tab) = await CreateAsync(null);

@@ -36,7 +36,6 @@ public static class ConfigFolders
         "EffectsWindow.json",
         "ResizeWindow.json",
         "BatchResizeWindow.json",
-        "ConvertWindow.json",
         "PrintWindow.json"
     ];
 

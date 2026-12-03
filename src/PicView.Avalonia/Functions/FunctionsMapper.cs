@@ -482,7 +482,7 @@ public class FunctionsMapper : IActionRunner
         PlatformActions.CheckForUpdates(_mainWindow);
 
     private ValueTask ConvertWindow() =>
-        _mainWindow.MainWindowInitializer.ShowConvertWindow();
+        _mainWindow.MainWindowInitializer.ShowSingleImageResizeWindow(toConvert: true);
 
     private ValueTask KeybindingsWindow()
     {

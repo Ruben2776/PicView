@@ -36,7 +36,7 @@
         <Style Selector="StackPanel#QualityPanel">
             <Setter Property="Grid.Row" Value="1" />
         </Style>
-        <Style Selector="StackPanel#ConversionPanel">
+        <Style Selector="Panel#ConversionPanel">
             <Setter Property="Grid.Row" Value="1" />
             <Setter Property="Grid.Column" Value="2" />
         </Style>
@@ -66,7 +66,7 @@
         <Style Selector="main|SingleImageResizeView:compact StackPanel#QualityPanel">
             <Setter Property="Grid.Row" Value="3" />
         </Style>
-        <Style Selector="main|SingleImageResizeView:compact StackPanel#ConversionPanel">
+        <Style Selector="main|SingleImageResizeView:compact Panel#ConversionPanel">
             <Setter Property="Grid.Row" Value="4" />
         </Style>
         <Style Selector="main|SingleImageResizeView:compact Grid.infoValues">
@@ -208,17 +208,16 @@
                                 Spacing="24"
                                 x:Name="UnitPanel">
                                 <RadioButton
-                                    Foreground="{DynamicResource MainTextColor}"
                                     GroupName="ResizeUnit"
                                     IsChecked="True"
                                     x:Name="PixelsRadioButton">
                                     <TextBlock Classes="txt" Text="{Binding Translation.PixelsTitle.Value, Mode=OneWay}" />
                                 </RadioButton>
-                                <RadioButton
-                                    Foreground="{DynamicResource MainTextColor}"
-                                    GroupName="ResizeUnit"
-                                    x:Name="PercentageRadioButton">
+                                <RadioButton GroupName="ResizeUnit" x:Name="PercentageRadioButton">
                                     <TextBlock Classes="txt" Text="{Binding Translation.Percentage.Value, Mode=OneWay}" />
+                                </RadioButton>
+                                <RadioButton GroupName="ResizeUnit" x:Name="NoResizeRadioButton">
+                                    <TextBlock Classes="txt" Text="{Binding Translation.NoResize.Value, Mode=OneWay}" />
                                 </RadioButton>
                             </StackPanel>
 
@@ -227,7 +226,11 @@
                                 RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                                 x:Name="FormGrid">
 
-                                <StackPanel Classes="field" x:Name="WidthPanel">
+                                <!--  Width, Height and Quality are set aside while the image is not resized  -->
+                                <StackPanel
+                                    Classes="field"
+                                    IsEnabled="{Binding !ResizeImageViewModel.IsNoResize.Value}"
+                                    x:Name="WidthPanel">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock
                                             Classes="txt bold label"
@@ -275,10 +278,14 @@
                                     Icon="{StaticResource LinkChainImage}"
                                     IconHeight="21"
                                     IconWidth="21"
+                                    IsEnabled="{Binding !ResizeImageViewModel.IsNoResize.Value}"
                                     Width="38"
                                     x:Name="LinkChainButton" />
 
-                                <StackPanel Classes="field" x:Name="HeightPanel">
+                                <StackPanel
+                                    Classes="field"
+                                    IsEnabled="{Binding !ResizeImageViewModel.IsNoResize.Value}"
+                                    x:Name="HeightPanel">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock
                                             Classes="txt bold label"
@@ -317,7 +324,10 @@
                                         x:Name="PercentHeightTextBox" />
                                 </StackPanel>
 
-                                <StackPanel Classes="field" x:Name="QualityPanel">
+                                <StackPanel
+                                    Classes="field"
+                                    IsEnabled="{Binding !ResizeImageViewModel.IsNoResize.Value}"
+                                    x:Name="QualityPanel">
                                     <TextBlock
                                         Classes="txt bold label"
                                         Foreground="{DynamicResource MainTextColor}"
@@ -339,31 +349,41 @@
                                         Text="{Binding Path=Value, ElementName=QualitySlider}" />
                                 </StackPanel>
 
-                                <StackPanel Classes="field" x:Name="ConversionPanel">
-                                    <TextBlock
-                                        Classes="txt bold label"
-                                        Foreground="{DynamicResource MainTextColor}"
-                                        Text="{Binding Translation.ConvertTo.Value, Mode=OneWay}" />
-                                    <ComboBox
-                                        CornerRadius="4"
-                                        FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
-                                        Foreground="{DynamicResource MainTextColor}"
-                                        Height="35"
-                                        HorizontalAlignment="Stretch"
-                                        Margin="0"
-                                        MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
-                                        Padding="8,7,0,7"
-                                        SelectedIndex="{Binding ResizeImageViewModel.SelectedConversionIndex.Value, Mode=TwoWay}"
-                                        x:Name="ConversionComboBox">
-                                        <ComboBoxItem Content="{CompiledBinding Translation.NoConversion.Value, Mode=OneWay}" x:Name="NoConversion" />
-                                        <ComboBoxItem Content=".png" x:Name="PngItem" />
-                                        <ComboBoxItem Content=".jpg" x:Name="JpgItem" />
-                                        <ComboBoxItem Content=".webp" x:Name="WebpItem" />
-                                        <ComboBoxItem Content=".avif" x:Name="AvifItem" />
-                                        <ComboBoxItem Content=".heic" x:Name="HeicItem" />
-                                        <ComboBoxItem Content=".jxl" x:Name="JxlItem" />
-                                    </ComboBox>
-                                </StackPanel>
+                                <Panel Margin="0,0,0,14" x:Name="ConversionPanel">
+                                    <!--  Pulsed when the tool is opened to convert, to show where the format is picked. Behind the
+                                          field and past its edges, so it draws around the field without moving it  -->
+                                    <Border
+                                        Classes="searchBorder"
+                                        IsHitTestVisible="False"
+                                        Margin="-8,-6"
+                                        Padding="0"
+                                        x:Name="ConversionPulse" />
+                                    <StackPanel>
+                                        <TextBlock
+                                            Classes="txt bold label"
+                                            Foreground="{DynamicResource MainTextColor}"
+                                            Text="{Binding Translation.ConvertTo.Value, Mode=OneWay}" />
+                                        <ComboBox
+                                            CornerRadius="4"
+                                            FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
+                                            Foreground="{DynamicResource MainTextColor}"
+                                            Height="35"
+                                            HorizontalAlignment="Stretch"
+                                            Margin="0"
+                                            MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
+                                            Padding="8,7,0,7"
+                                            SelectedIndex="{Binding ResizeImageViewModel.SelectedConversionIndex.Value, Mode=TwoWay}"
+                                            x:Name="ConversionComboBox">
+                                            <ComboBoxItem Content="{CompiledBinding Translation.NoConversion.Value, Mode=OneWay}" x:Name="NoConversion" />
+                                            <ComboBoxItem Content=".png" x:Name="PngItem" />
+                                            <ComboBoxItem Content=".jpg" x:Name="JpgItem" />
+                                            <ComboBoxItem Content=".webp" x:Name="WebpItem" />
+                                            <ComboBoxItem Content=".avif" x:Name="AvifItem" />
+                                            <ComboBoxItem Content=".heic" x:Name="HeicItem" />
+                                            <ComboBoxItem Content=".jxl" x:Name="JxlItem" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Panel>
                             </customControls:ProportionalGrid>
 
                             <!--  Current and new: pixels, file size and file type  -->
