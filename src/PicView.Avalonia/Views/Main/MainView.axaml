@@ -800,34 +800,33 @@
 
                 <Separator />
 
+                <!--  Optimize image  -->
+                <customControls:StyledMenuItem
+                    Command="{Binding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
+                    Header="{CompiledBinding Translation.OptimizeImage.Value,
+                                             Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanOptimize.Value,
+                                                Mode=OneWay}">
+                    <MenuItem.Icon>
+                        <Image
+                            Height="12"
+                            Source="{StaticResource PortalImage}"
+                            Width="12" />
+                    </MenuItem.Icon>
+                </customControls:StyledMenuItem>
+
                 <!--  Convert image  -->
                 <customControls:StyledMenuItem
                     Command="{CompiledBinding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.ConvertWindow}"
                     Header="{CompiledBinding Translation.ConvertTo.Value,
-                                             Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasFile.Value,
-                                                FallbackValue=False,
-                                                Mode=OneWay}">
+                                             Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image
                             Height="12"
                             Source="{StaticResource FileImage}"
                             Stretch="Fill"
-                            Width="12" />
-                    </MenuItem.Icon>
-                </customControls:StyledMenuItem>
-
-                <!--  ConvertTo image  -->
-                <customControls:StyledMenuItem
-                    Command="{Binding RunActionCommand}"
-                    CommandParameter="{x:Static keybindings:Actions.ConvertWindow}"
-                    Header="{CompiledBinding Translation.OptimizeImage.Value,
-                                             Mode=OneWay}">
-                    <MenuItem.Icon>
-                        <Image
-                            Height="12"
-                            Source="{StaticResource PortalImage}"
                             Width="12" />
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
