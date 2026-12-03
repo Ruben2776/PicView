@@ -12,14 +12,14 @@ public static class ActionRules
 {
     /// <summary>
     /// The rule that decides whether <paramref name="action"/> can run, or <see cref="ActionRule.Always"/> when it
-    /// has none.
+    /// has none. A Window Action has none: its window always opens, and follows what its Main Window shows.
     /// </summary>
     public static ActionRule RuleOf(string action) =>
         action switch
         {
             Actions.CopyFile or Actions.CopyFilePath or Actions.CopyBase64 or Actions.OpenWith
                 or Actions.OpenInExplorer or Actions.DeleteFile or Actions.DuplicateFile or Actions.Rename
-                or Actions.Reload or Actions.ShowFileProperties or Actions.Search or Actions.ConvertWindow
+                or Actions.Reload or Actions.ShowFileProperties or Actions.Search
                 or Actions.NextFolder or Actions.PrevFolder or Actions.NextArchive or Actions.PrevArchive
                 => ActionRule.HasFile,
 

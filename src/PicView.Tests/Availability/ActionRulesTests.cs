@@ -145,7 +145,6 @@ public class ActionRulesTests
     [InlineData(Actions.Reload, ActionRule.HasFile)]
     [InlineData(Actions.ShowFileProperties, ActionRule.HasFile)]
     [InlineData(Actions.Search, ActionRule.HasFile)]
-    [InlineData(Actions.ConvertWindow, ActionRule.HasFile)]
     [InlineData(Actions.NextFolder, ActionRule.HasFile)]
     [InlineData(Actions.PrevFolder, ActionRule.HasFile)]
     [InlineData(Actions.NextArchive, ActionRule.HasFile)]
@@ -208,6 +207,22 @@ public class ActionRulesTests
     public void RuleOf_UnruledAction_IsAlways(string action)
     {
         Assert.Equal(ActionRule.Always, ActionRules.RuleOf(action));
+    }
+
+    /// <summary>
+    /// A window always opens, and its view follows what its Main Window shows, so no Window Action is ruled.
+    /// </summary>
+    [Fact]
+    public void RuleOf_EveryWindowAction_IsAlways()
+    {
+        var windowActions = typeof(Actions).GetFields()
+            .Where(field => field is { IsLiteral: true, FieldType.Name: nameof(String) })
+            .Select(field => (string)field.GetRawConstantValue()!)
+            .Where(KeybindCategoryDefinition.IsWindowAction)
+            .ToList();
+
+        Assert.Contains(Actions.ConvertWindow, windowActions);
+        Assert.All(windowActions, action => Assert.Equal(ActionRule.Always, ActionRules.RuleOf(action)));
     }
 
     [Fact]
