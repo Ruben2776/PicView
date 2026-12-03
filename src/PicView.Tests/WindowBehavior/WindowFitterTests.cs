@@ -2055,10 +2055,9 @@ public class WindowFitterTests
     {
         var (_, vm, window) = CreateWindow();
 
-        var reserved = WindowFitter.GetReservedSpace(vm, new Size(240, 130));
+        var reserved = WindowFitter.GetReservedSpace(vm, 240);
 
         Assert.Equal(240, reserved.ToolWidth);
-        Assert.Equal(130, reserved.ToolHeight);
         Assert.Equal(0, WindowFitter.GetReservedSpace(vm).ToolWidth);
         window.Close();
     }

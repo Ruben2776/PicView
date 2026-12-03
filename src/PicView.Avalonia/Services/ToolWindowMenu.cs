@@ -7,8 +7,8 @@ namespace PicView.Avalonia.Services;
 
 /// <summary>
 /// The right-click menu of a Tool Window that has a Tool Window State, the same in every state: Windowed, Floating,
-/// the four edges it can dock to, and Close. The state it is in is checked, and an edge that holds another Tool
-/// Window is disabled.
+/// the two sides it can dock to, and Close. The state it is in is checked, and a side that holds another Tool Window is
+/// disabled.
 /// </summary>
 internal sealed class ToolWindowMenu
 {
@@ -24,9 +24,7 @@ internal sealed class ToolWindowMenu
         Edges = new Dictionary<ToolWindowEdge, MenuItem>
         {
             [ToolWindowEdge.Left] = StateItem(ToolWindowMode.Docked, ToolWindowEdge.Left),
-            [ToolWindowEdge.Top] = StateItem(ToolWindowMode.Docked, ToolWindowEdge.Top),
-            [ToolWindowEdge.Right] = StateItem(ToolWindowMode.Docked, ToolWindowEdge.Right),
-            [ToolWindowEdge.Bottom] = StateItem(ToolWindowMode.Docked, ToolWindowEdge.Bottom)
+            [ToolWindowEdge.Right] = StateItem(ToolWindowMode.Docked, ToolWindowEdge.Right)
         };
         Docked = new MenuItem();
         foreach (var item in Edges.Values)
@@ -42,7 +40,7 @@ internal sealed class ToolWindowMenu
     public MenuItem Windowed { get; }
     public MenuItem Floating { get; }
 
-    /// Holds the four edges
+    /// Holds the sides
     public MenuItem Docked { get; }
 
     public IReadOnlyDictionary<ToolWindowEdge, MenuItem> Edges { get; }
@@ -80,9 +78,7 @@ internal sealed class ToolWindowMenu
         Floating.Header = translation.Floating ?? "Floating";
         Docked.Header = translation.Docked ?? "Docked";
         Edges[ToolWindowEdge.Left].Header = translation.Left ?? "Left";
-        Edges[ToolWindowEdge.Top].Header = translation.Top ?? "Top";
         Edges[ToolWindowEdge.Right].Header = translation.Right ?? "Right";
-        Edges[ToolWindowEdge.Bottom].Header = translation.Bottom ?? "Bottom";
         Close.Header = translation.Close ?? "Close";
 
         var mode = _tools.ModeOf(_kind);

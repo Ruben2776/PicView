@@ -32,7 +32,7 @@ public class SingleImageResizeViewTests
     [InlineData(1600, false)]
     public void Width_PicksTheLayout_AndEveryControlFits(double width, bool compact)
     {
-        var (view, window) = Show(width, 900, Presenter.DockedBottomPseudoClass);
+        var (view, window) = Show(width, 900, Presenter.DockedLeftPseudoClass);
 
         Assert.Equal(compact, view.IsCompact);
         var widthAt = At(view, "PixelWidthTextBox");
@@ -77,8 +77,6 @@ public class SingleImageResizeViewTests
     [AvaloniaTheory]
     [InlineData(Presenter.WindowedPseudoClass)]
     [InlineData(Presenter.FloatingPseudoClass)]
-    [InlineData(Presenter.DockedTopPseudoClass)]
-    [InlineData(Presenter.DockedBottomPseudoClass)]
     [InlineData(Presenter.DockedLeftPseudoClass)]
     [InlineData(Presenter.DockedRightPseudoClass)]
     public void NoWidthToGoBy_IsTwoColumnsInEveryState(string pseudoClass)
@@ -227,8 +225,6 @@ public class SingleImageResizeViewTests
     [AvaloniaTheory]
     [InlineData(Presenter.WindowedPseudoClass)]
     [InlineData(Presenter.FloatingPseudoClass)]
-    [InlineData(Presenter.DockedTopPseudoClass)]
-    [InlineData(Presenter.DockedBottomPseudoClass)]
     [InlineData(Presenter.DockedLeftPseudoClass)]
     [InlineData(Presenter.DockedRightPseudoClass)]
     public void State_KeepsTheButtonsAtTheBottom(string pseudoClass)
@@ -246,8 +242,6 @@ public class SingleImageResizeViewTests
     }
 
     [AvaloniaTheory]
-    [InlineData(ToolWindowEdge.Top)]
-    [InlineData(ToolWindowEdge.Bottom)]
     [InlineData(ToolWindowEdge.Left)]
     [InlineData(ToolWindowEdge.Right)]
     public void DockedInTheSmallestMainWindow_FitsAndKeepsTheButtonsInView(ToolWindowEdge edge)
@@ -259,13 +253,8 @@ public class SingleImageResizeViewTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var view = new SingleImageResizeView();
-        ((IPseudoClasses)view.Classes).Set(edge switch
-        {
-            ToolWindowEdge.Top => Presenter.DockedTopPseudoClass,
-            ToolWindowEdge.Bottom => Presenter.DockedBottomPseudoClass,
-            ToolWindowEdge.Left => Presenter.DockedLeftPseudoClass,
-            _ => Presenter.DockedRightPseudoClass
-        }, true);
+        ((IPseudoClasses)view.Classes).Set(
+            edge is ToolWindowEdge.Left ? Presenter.DockedLeftPseudoClass : Presenter.DockedRightPseudoClass, true);
 
         dock.Dock(view, edge, null, canResize: false);
         Dispatcher.UIThread.RunJobs();

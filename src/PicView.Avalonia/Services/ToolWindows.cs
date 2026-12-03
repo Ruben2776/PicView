@@ -31,16 +31,6 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     public const string FloatingPseudoClass = ":floating";
 
     /// <summary>
-    /// The pseudo class of a tool's view while it is Docked at the top.
-    /// </summary>
-    public const string DockedTopPseudoClass = ":docked-top";
-
-    /// <summary>
-    /// The pseudo class of a tool's view while it is Docked at the bottom.
-    /// </summary>
-    public const string DockedBottomPseudoClass = ":docked-bottom";
-
-    /// <summary>
     /// The pseudo class of a tool's view while it is Docked at the right.
     /// </summary>
     public const string DockedRightPseudoClass = ":docked-right";
@@ -50,10 +40,10 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     /// </summary>
     public const string DockedLeftPseudoClass = ":docked-left";
 
-    // The edge a tool docks to when it is asked to dock and remembers none
+    // The side a tool docks to when it is asked to dock and remembers none
     private const ToolWindowEdge DefaultEdge = ToolWindowEdge.Right;
 
-    // The band along an edge of the Main Window that a dragged Floating Tool Window docks in
+    // The band along a side of the Main Window that a dragged Floating Tool Window docks in
     private const double DockZoneDepth = 40;
 
     private static readonly IReadOnlySet<ToolWindowEdge> NoEdges = new HashSet<ToolWindowEdge>();
@@ -80,7 +70,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     public ToolWindowMode? ModeOf(SecondaryWindowKind kind) => _open.TryGetValue(kind, out var tool) ? tool.Mode : null;
 
     /// <summary>
-    /// The edge the open tool of this kind is docked at, or null when it is not Docked.
+    /// The side the open tool of this kind is docked at, or null when it is not Docked.
     /// </summary>
     public ToolWindowEdge? EdgeOf(SecondaryWindowKind kind) =>
         _open.TryGetValue(kind, out var tool) && tool.Mode is ToolWindowMode.Docked ? tool.Edge : null;
@@ -92,7 +82,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
 
     /// <summary>
     /// Whether the open tool of this kind may dock to <paramref name="edge"/>: the Main Window has a dock, and the
-    /// edge is free or the tool's own.
+    /// side is free or the tool's own.
     /// </summary>
     public bool CanDockTo(SecondaryWindowKind kind, ToolWindowEdge edge) =>
         Dock is { } dock && _open.TryGetValue(kind, out var tool) &&
@@ -100,7 +90,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
 
     /// <summary>
     /// Opens the tool in the state it remembers, or brings the open one to the front. A tool remembered as Docked
-    /// whose edge is taken opens Windowed, and stays remembered as Docked.
+    /// whose side is taken opens Windowed, and stays remembered as Docked.
     /// </summary>
     public Task OpenAsync(ToolWindowSpec spec) =>
         Dispatcher.UIThread.CheckAccess() ? OpenOnUIThreadAsync(spec) : Dispatcher.UIThread.InvokeAsync(() => OpenOnUIThreadAsync(spec));
@@ -109,8 +99,8 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     /// Moves the open tool of this kind to another state, keeping its view, and remembers the state. Its
     /// <see cref="ToolWindowSpec.OnClosing"/> does not run.
     /// </summary>
-    /// <param name="edge">The edge to dock to; the remembered one when null.</param>
-    /// <returns>False when the tool is not open, or the edge holds another Tool Window.</returns>
+    /// <param name="edge">The side to dock to; the remembered one when null.</param>
+    /// <returns>False when the tool is not open, or the side holds another Tool Window.</returns>
     public Task<bool> ChangeStateAsync(SecondaryWindowKind kind, ToolWindowMode mode, ToolWindowEdge? edge = null) =>
         Dispatcher.UIThread.CheckAccess()
             ? ChangeStateOnUIThreadAsync(kind, mode, edge)
@@ -198,8 +188,9 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         _open[spec.Kind] = tool;
 
         var properties = spec.Properties;
-        var mode = ToolWindowDocking.OpensAs(properties.State, properties.DockEdge, Dock?.TakenEdges ?? NoEdges);
-        if (!await PresentAsync(tool, mode, properties.DockEdge ?? DefaultEdge).ConfigureAwait(true))
+        var edge = properties.DockEdge ?? DefaultEdge;
+        var mode = ToolWindowDocking.OpensAs(properties.State, edge, Dock?.TakenEdges ?? NoEdges);
+        if (!await PresentAsync(tool, mode, edge).ConfigureAwait(true))
         {
             // No window could be created for it, and nothing was shown
             _open.Remove(spec.Kind);
@@ -304,7 +295,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         }
     }
 
-    // Shows the tool's view, which is in no host, in a state. Docked falls back to Windowed when the edge cannot be
+    // Shows the tool's view, which is in no host, in a state. Docked falls back to Windowed when the side cannot be
     // had. False when no window could be created
     private async Task<bool> PresentAsync(OpenTool tool, ToolWindowMode mode, ToolWindowEdge edge)
     {
@@ -433,7 +424,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         OnFloatingDragEnded(tool, e);
     }
 
-    // Shows where the tool would dock while its floating window is dragged over an edge of the Main Window
+    // Shows where the tool would dock while its floating window is dragged over a side of the Main Window
     private void OnFloatingDragMoved(OpenTool tool, FloatingDragEventArgs e)
     {
         if (Dock is not { } dock || tool.Mode is not ToolWindowMode.Floating)
@@ -451,7 +442,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         }
     }
 
-    // Docks the tool where it is dropped on an edge, unless docking is suppressed; otherwise it stays floating
+    // Docks the tool where it is dropped on a side, unless docking is suppressed; otherwise it stays floating
     private void OnFloatingDragEnded(OpenTool tool, FloatingDragEventArgs e)
     {
         if (Dock is not { } dock)
@@ -508,8 +499,6 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         IPseudoClasses classes = view.Classes;
         classes.Set(WindowedPseudoClass, mode is ToolWindowMode.Windowed);
         classes.Set(FloatingPseudoClass, mode is ToolWindowMode.Floating);
-        classes.Set(DockedTopPseudoClass, docked && edge is ToolWindowEdge.Top);
-        classes.Set(DockedBottomPseudoClass, docked && edge is ToolWindowEdge.Bottom);
         classes.Set(DockedRightPseudoClass, docked && edge is ToolWindowEdge.Right);
         classes.Set(DockedLeftPseudoClass, docked && edge is ToolWindowEdge.Left);
     }

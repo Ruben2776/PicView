@@ -8,7 +8,7 @@ public class ToolWindowDockingTests
     [Fact]
     public void OpensAs_RememberedWindowed_StaysWindowed()
     {
-        var mode = ToolWindowDocking.OpensAs(ToolWindowMode.Windowed, null, new HashSet<ToolWindowEdge>());
+        var mode = ToolWindowDocking.OpensAs(ToolWindowMode.Windowed, ToolWindowEdge.Right, new HashSet<ToolWindowEdge>());
 
         Assert.Equal(ToolWindowMode.Windowed, mode);
     }
@@ -16,7 +16,7 @@ public class ToolWindowDockingTests
     [Fact]
     public void OpensAs_RememberedFloating_StaysFloating()
     {
-        var mode = ToolWindowDocking.OpensAs(ToolWindowMode.Floating, null, new HashSet<ToolWindowEdge>());
+        var mode = ToolWindowDocking.OpensAs(ToolWindowMode.Floating, ToolWindowEdge.Right, new HashSet<ToolWindowEdge>());
 
         Assert.Equal(ToolWindowMode.Floating, mode);
     }
@@ -37,14 +37,6 @@ public class ToolWindowDockingTests
         var mode = ToolWindowDocking.OpensAs(ToolWindowMode.Docked, ToolWindowEdge.Right, taken);
 
         Assert.Equal(ToolWindowMode.Windowed, mode);
-    }
-
-    [Fact]
-    public void OpensAs_RememberedDockedWithoutEdge_OpensDocked()
-    {
-        var mode = ToolWindowDocking.OpensAs(ToolWindowMode.Docked, null, new HashSet<ToolWindowEdge>());
-
-        Assert.Equal(ToolWindowMode.Docked, mode);
     }
 
     [Fact]
@@ -78,11 +70,10 @@ public class ToolWindowDockingTests
     }
 
     [Fact]
-    public void DockTargetAt_InsideTopBand_ReturnsTop()
+    public void DockTargetAt_NearTheTopOrBottomAwayFromTheSides_IsNoTarget()
     {
-        var target = ToolWindowDocking.DockTargetAt(500, 10, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
-
-        Assert.Equal(ToolWindowEdge.Top, target);
+        Assert.Null(ToolWindowDocking.DockTargetAt(500, 10, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null));
+        Assert.Null(ToolWindowDocking.DockTargetAt(500, 790, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null));
     }
 
     [Fact]
@@ -91,14 +82,6 @@ public class ToolWindowDockingTests
         var target = ToolWindowDocking.DockTargetAt(970, 300, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
 
         Assert.Equal(ToolWindowEdge.Right, target);
-    }
-
-    [Fact]
-    public void DockTargetAt_InsideBottomBand_ReturnsBottom()
-    {
-        var target = ToolWindowDocking.DockTargetAt(500, 790, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
-
-        Assert.Equal(ToolWindowEdge.Bottom, target);
     }
 
     [Fact]
@@ -128,21 +111,29 @@ public class ToolWindowDockingTests
     }
 
     [Fact]
-    public void DockTargetAt_CornerWithTakenEdge_PicksFreeEdge()
+    public void DockTargetAt_InACorner_IsTheSide()
     {
-        var taken = new HashSet<ToolWindowEdge> { ToolWindowEdge.Left };
+        // Nearer the top than the left
+        var target = ToolWindowDocking.DockTargetAt(30, 10, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
 
-        var target = ToolWindowDocking.DockTargetAt(10, 10, 1000, 800, 40, taken, null);
+        Assert.Equal(ToolWindowEdge.Left, target);
+    }
 
-        Assert.Equal(ToolWindowEdge.Top, target);
+    [Theory]
+    // A window narrower than two zones puts the point in both
+    [InlineData(25, ToolWindowEdge.Left)]
+    [InlineData(35, ToolWindowEdge.Right)]
+    public void DockTargetAt_InBothZones_IsTheNearerSide(double x, ToolWindowEdge expected)
+    {
+        Assert.Equal(expected, ToolWindowDocking.DockTargetAt(x, 300, 60, 800, 40, new HashSet<ToolWindowEdge>(), null));
     }
 
     [Fact]
-    public void DockTargetAt_CornerWithoutTaken_PicksNearestEdge()
+    public void DockTargetAt_InBothZonesWithTheNearerTaken_IsTheOtherSide()
     {
-        var target = ToolWindowDocking.DockTargetAt(30, 10, 1000, 800, 40, new HashSet<ToolWindowEdge>(), null);
+        var taken = new HashSet<ToolWindowEdge> { ToolWindowEdge.Left };
 
-        Assert.Equal(ToolWindowEdge.Top, target);
+        Assert.Equal(ToolWindowEdge.Right, ToolWindowDocking.DockTargetAt(25, 300, 60, 800, 40, taken, null));
     }
 
     [Fact]
@@ -180,42 +171,35 @@ public class ToolWindowDockingTests
     }
 
     [Fact]
-    public void ContentSizedExtent_AtASide_IsAShareOfTheWidth()
+    public void ContentSizedExtent_IsAShareOfTheWidth()
     {
         Assert.Equal(1000 * ToolWindowDocking.ContentSizedSideShare,
-            ToolWindowDocking.ContentSizedExtent(460, 160, 1000, 0, 100, atSide: true), 6);
+            ToolWindowDocking.ContentSizedExtent(460, 160, 1000, 0, 100), 6);
     }
 
     [Fact]
-    public void ContentSizedExtent_AtASide_TakesNoMoreThanItAsks()
+    public void ContentSizedExtent_TakesNoMoreThanItAsks()
     {
-        Assert.Equal(460d, ToolWindowDocking.ContentSizedExtent(460, 160, 3000, 0, 100, atSide: true));
+        Assert.Equal(460d, ToolWindowDocking.ContentSizedExtent(460, 160, 3000, 0, 100));
     }
 
     [Fact]
-    public void ContentSizedExtent_AtASide_NeverLessThanItsLeast()
+    public void ContentSizedExtent_NeverLessThanItsLeast()
     {
         // The share of 500 would be 175, but the tool fits in no less than 220
-        Assert.Equal(220d, ToolWindowDocking.ContentSizedExtent(460, 220, 500, 0, 100, atSide: true));
+        Assert.Equal(220d, ToolWindowDocking.ContentSizedExtent(460, 220, 500, 0, 100));
     }
 
     [Fact]
-    public void ContentSizedExtent_AtASide_LeavesTheContentItsLeastRoomBeforeItsOwnLeast()
+    public void ContentSizedExtent_LeavesTheContentItsLeastRoomBeforeItsOwnLeast()
     {
         // A tool of 50 at the other side and the content's 100 leave only 150 of 300
-        Assert.Equal(150d, ToolWindowDocking.ContentSizedExtent(460, 220, 300, 50, 100, atSide: true));
-    }
-
-    [Fact]
-    public void ContentSizedExtent_AtTheTopOrBottom_TakesWhatItAsksUpToWhatTheContentLeaves()
-    {
-        Assert.Equal(300d, ToolWindowDocking.ContentSizedExtent(300, 300, 800, 50, 100, atSide: false));
-        Assert.Equal(650d, ToolWindowDocking.ContentSizedExtent(900, 900, 800, 50, 100, atSide: false));
+        Assert.Equal(150d, ToolWindowDocking.ContentSizedExtent(460, 220, 300, 50, 100));
     }
 
     [Fact]
     public void ContentSizedExtent_Free_TakesWhatItAsks()
     {
-        Assert.Equal(460d, ToolWindowDocking.ContentSizedExtent(460, 160, double.PositiveInfinity, 0, 100, atSide: true));
+        Assert.Equal(460d, ToolWindowDocking.ContentSizedExtent(460, 160, double.PositiveInfinity, 0, 100));
     }
 }

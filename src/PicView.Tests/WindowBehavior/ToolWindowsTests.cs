@@ -111,7 +111,7 @@ public class ToolWindowsTests
         Assert.Equal(ToolWindowMode.Docked, _tools.ModeOf(Tool));
         Assert.Equal(ToolWindowEdge.Left, _tools.EdgeOf(Tool));
         Assert.Equal(ToolWindowEdge.Left, _dock.EdgeOf(_tools.ViewOf(Tool)!));
-        Assert.Equal(new Size(280, 0), _dock.Reserved.CurrentValue);
+        Assert.Equal(280, _dock.ReservedWidth.CurrentValue);
         Assert.Same(_mainWindow, TopLevel.GetTopLevel(_tools.ViewOf(Tool)));
         _mainWindow.Close();
     }
@@ -163,17 +163,17 @@ public class ToolWindowsTests
         var view = _tools.ViewOf(Tool);
         var window = (Window)TopLevel.GetTopLevel(view)!;
 
-        var changed = await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Bottom);
+        var changed = await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Left);
 
         Assert.True(changed);
         Assert.Same(view, _tools.ViewOf(Tool));
         Assert.Equal(1, _views);
-        Assert.Equal(ToolWindowEdge.Bottom, _dock.EdgeOf(view!));
+        Assert.Equal(ToolWindowEdge.Left, _dock.EdgeOf(view!));
         Assert.False(window.IsVisible);
         Assert.True(_tools.IsOpen(Tool));
         Assert.Equal(0, _closings);
         Assert.Equal(ToolWindowMode.Docked, properties.State);
-        Assert.Equal(ToolWindowEdge.Bottom, properties.DockEdge);
+        Assert.Equal(ToolWindowEdge.Left, properties.DockEdge);
         Assert.True(_saves > 0);
         _mainWindow.Close();
     }
@@ -192,7 +192,7 @@ public class ToolWindowsTests
 
         Assert.True(changed);
         Assert.Empty(_dock.TakenEdges);
-        Assert.Equal(default, _dock.Reserved.CurrentValue);
+        Assert.Equal(0, _dock.ReservedWidth.CurrentValue);
         Assert.IsType<FloatingToolWindow>(TopLevel.GetTopLevel(view));
         Assert.Equal(ToolWindowMode.Floating, properties.State);
         // Kept for the next time it docks
@@ -207,8 +207,8 @@ public class ToolWindowsTests
     {
         string[] all =
         [
-            Presenter.WindowedPseudoClass, Presenter.FloatingPseudoClass, Presenter.DockedTopPseudoClass,
-            Presenter.DockedBottomPseudoClass, Presenter.DockedRightPseudoClass, Presenter.DockedLeftPseudoClass
+            Presenter.WindowedPseudoClass, Presenter.FloatingPseudoClass, Presenter.DockedRightPseudoClass,
+            Presenter.DockedLeftPseudoClass
         ];
         await _tools.OpenAsync(Spec(new Properties()));
         var view = _tools.ViewOf(Tool)!;
@@ -224,10 +224,6 @@ public class ToolWindowsTests
         AssertOnly(Presenter.WindowedPseudoClass);
         await _tools.ChangeStateAsync(Tool, ToolWindowMode.Floating);
         AssertOnly(Presenter.FloatingPseudoClass);
-        await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Top);
-        AssertOnly(Presenter.DockedTopPseudoClass);
-        await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Bottom);
-        AssertOnly(Presenter.DockedBottomPseudoClass);
         await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Right);
         AssertOnly(Presenter.DockedRightPseudoClass);
         await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Left);
@@ -264,11 +260,11 @@ public class ToolWindowsTests
         var properties = new Properties { State = ToolWindowMode.Docked, DockEdge = ToolWindowEdge.Left };
         await _tools.OpenAsync(Spec(properties));
 
-        var changed = await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Top);
+        var changed = await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Right);
 
         Assert.True(changed);
-        Assert.Equal(ToolWindowEdge.Top, _tools.EdgeOf(Tool));
-        Assert.Equal(ToolWindowEdge.Top, properties.DockEdge);
+        Assert.Equal(ToolWindowEdge.Right, _tools.EdgeOf(Tool));
+        Assert.Equal(ToolWindowEdge.Right, properties.DockEdge);
         Assert.Single(_dock.TakenEdges);
         _mainWindow.Close();
     }
@@ -411,6 +407,18 @@ public class ToolWindowsTests
         Assert.False(floating.Edges[ToolWindowEdge.Right].IsEnabled);
         Assert.True(floating.Edges[ToolWindowEdge.Left].IsEnabled);
         Assert.False(floating.Edges[ToolWindowEdge.Left].IsChecked);
+        _mainWindow.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Menu_OffersTheTwoSides()
+    {
+        await _tools.OpenAsync(Spec(new Properties()));
+
+        var menu = _tools.MenuOf(Tool)!;
+
+        Assert.Equal([ToolWindowEdge.Left, ToolWindowEdge.Right], menu.Edges.Keys.Order());
+        Assert.Equal(menu.Edges.Values, menu.Docked.Items);
         _mainWindow.Close();
     }
 
