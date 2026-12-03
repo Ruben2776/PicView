@@ -19,6 +19,23 @@ public class ProportionalGrid : Grid
     protected override Type StyleKeyOverride => typeof(Grid);
 
     /// <summary>
+    /// The pseudo class of a grid that <see cref="StacksWhenNarrow"/> while its columns do not fit its width.
+    /// </summary>
+    public const string StackedPseudoClass = ":stacked";
+
+    /// <summary>
+    /// Whether the grid stacks its columns on its own when they do not fit its width, so a section of an
+    /// <see cref="AdaptiveView"/> that needs more width than the rest does not turn the whole view compact. Its styles
+    /// lay out the stacked layout under <c>:stacked</c>, and it asks only for the width its stacked layout needs.
+    /// </summary>
+    public bool StacksWhenNarrow { get; set; }
+
+    /// <summary>
+    /// Whether the grid shows its stacked layout.
+    /// </summary>
+    public bool IsStacked => PseudoClasses.Contains(StackedPseudoClass);
+
+    /// <summary>
     /// The width at which every child fits in its columns, as of the last measure.
     /// </summary>
     public double NeededWidth { get; private set; }
@@ -37,15 +54,41 @@ public class ProportionalGrid : Grid
     protected override Size MeasureOverride(Size constraint)
     {
         // Before the grid measures its children at the widths it gives them
-        NeededWidth = MeasureNeededWidth();
         GivenWidth = constraint.Width;
-        var desired = base.MeasureOverride(constraint);
-        return desired.WithWidth(Math.Max(desired.Width, NeededWidth));
+        if (!StacksWhenNarrow)
+        {
+            NeededWidth = MeasureNeededWidth(out _);
+            var desired = base.MeasureOverride(constraint);
+            return desired.WithWidth(Math.Max(desired.Width, NeededWidth));
+        }
+
+        // Its columns when they fit, else stacked. With no limit on its width it is never stacked, and asks for no
+        // more than its widest child, which is all the stacked layout needs
+        SetStacked(false);
+        NeededWidth = MeasureNeededWidth(out var widestChild);
+        if (NeededWidth > constraint.Width + 0.5)
+        {
+            SetStacked(true);
+            NeededWidth = MeasureNeededWidth(out widestChild);
+        }
+
+        var measured = base.MeasureOverride(constraint);
+        return measured.WithWidth(Math.Min(measured.Width, widestChild));
+    }
+
+    private void SetStacked(bool stacked)
+    {
+        if (IsStacked != stacked)
+        {
+            PseudoClasses.Set(StackedPseudoClass, stacked);
+        }
     }
 
     // The width at which every child fits its own width in the columns it takes
-    private double MeasureNeededWidth()
+    private double MeasureNeededWidth(out double widestChild)
     {
+        // No limit unless the children are measured below
+        widestChild = double.PositiveInfinity;
         var count = ColumnDefinitions.Count;
         if (count < 2)
         {
@@ -74,6 +117,7 @@ public class ProportionalGrid : Grid
 
         // The width of one star: the most any star column's content asks of it
         var perStar = 0d;
+        widestChild = 0;
         foreach (var child in Children)
         {
             if (!child.IsVisible)
@@ -94,6 +138,7 @@ public class ProportionalGrid : Grid
 
             child.Measure(Size.Infinity);
             var childWidth = child.DesiredSize.Width;
+            widestChild = Math.Max(widestChild, childWidth);
             if (allStar)
             {
                 perStar = Math.Max(perStar, (childWidth - ColumnSpacing * (last - first)) / stars);

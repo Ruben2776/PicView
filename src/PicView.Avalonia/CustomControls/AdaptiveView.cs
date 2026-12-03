@@ -102,5 +102,35 @@ public class AdaptiveView : UserControl
     }
 
     // Set before the children are measured, so they are measured in the layout they show
-    private void SetCompact(bool compact) => PseudoClasses.Set(CompactPseudoClass, compact);
+    private void SetCompact(bool compact)
+    {
+        if (IsCompact == compact)
+        {
+            return;
+        }
+
+        PseudoClasses.Set(CompactPseudoClass, compact);
+        InvalidatePathsToRestyled();
+    }
+
+    // A layout's styles invalidate the controls they move, but not the panels above them. A panel measured again at the
+    // width it had in the other layout keeps what it measured then, so the moved controls would keep their old size, as
+    // a footer whose buttons stack would keep the height of one row
+    private void InvalidatePathsToRestyled()
+    {
+        foreach (var layoutable in this.GetVisualDescendants().OfType<Layoutable>())
+        {
+            if (layoutable.IsMeasureValid)
+            {
+                continue;
+            }
+
+            for (var parent = layoutable.GetVisualParent<Layoutable>();
+                 parent is not null && !ReferenceEquals(parent, this);
+                 parent = parent.GetVisualParent<Layoutable>())
+            {
+                parent.InvalidateMeasure();
+            }
+        }
+    }
 }
