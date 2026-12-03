@@ -69,6 +69,12 @@ public class GlobalSettingsViewModel
 
     public BindableReactiveProperty<int> GalleryMouseWheelBehavior { get; } = new((int)Settings.Gallery.GalleryMouseWheelBehavior);
 
+    public BindableReactiveProperty<int> ColorTargetIndex { get; } = new((int)Settings.Color.Target);
+
+    public BindableReactiveProperty<string> CustomProfilePath { get; } = new(Settings.Color.CustomProfilePath);
+
+    public BindableReactiveProperty<string> ProofProfilePath { get; } = new(Settings.Color.ProofProfilePath);
+
     // Set by hand, not through a converter (macOS NativeMenu cannot bind a converted radio state)
     public BindableReactiveProperty<bool> IsConfigAuto { get; } = new(false);
 
@@ -181,6 +187,11 @@ public class GlobalSettingsViewModel
             // Through Follow like the others, so a change is saved; an index outside the enum falls back to Scroll
             Follow(GalleryMouseWheelBehavior, value => Settings.Gallery.GalleryMouseWheelBehavior =
                 Enum.IsDefined((GalleryMouseWheel)value) ? (GalleryMouseWheel)value : GalleryMouseWheel.Scroll);
+            // An index outside the enum falls back to Srgb
+            Follow(ColorTargetIndex, value => Settings.Color.Target =
+                Enum.IsDefined((ColorTarget)value) ? (ColorTarget)value : ColorTarget.Srgb);
+            Follow(CustomProfilePath, value => Settings.Color.CustomProfilePath = value);
+            Follow(ProofProfilePath, value => Settings.Color.ProofProfilePath = value);
             _isExtraSettingsInitialized = true;
         }
     }

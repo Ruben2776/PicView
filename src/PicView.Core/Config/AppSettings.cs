@@ -21,6 +21,35 @@ public class AppSettings
     public StartUp? StartUp { get; set; }
     public Navigation? Navigation { get; set; }
     public ComparisonSettings? Comparison { get; set; }
+    public ColorSettings? Color { get; set; }
+}
+
+/// <summary>
+/// The color space images are converted to when shown.
+/// </summary>
+public enum ColorTarget
+{
+    Srgb = 0,
+    Display = 1,
+    Custom = 2
+}
+
+public class ColorSettings
+{
+    /// <summary>
+    /// The color space images are converted to.
+    /// </summary>
+    public ColorTarget Target { get; set; } = ColorTarget.Srgb;
+
+    /// <summary>
+    /// The ICC profile file used when <see cref="Target"/> is <see cref="ColorTarget.Custom"/>. Empty for none.
+    /// </summary>
+    public string CustomProfilePath { get; set; } = "";
+
+    /// <summary>
+    /// The ICC profile file soft-proofed against. Empty for none.
+    /// </summary>
+    public string ProofProfilePath { get; set; } = "";
 }
 
 public class WindowProperties

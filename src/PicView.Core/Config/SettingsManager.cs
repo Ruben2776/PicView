@@ -326,6 +326,7 @@ public static class SettingsManager
             Zoom = GetDefaultZoom(),
             StartUp = new StartUp(),
             Navigation = new Navigation(),
+            Color = new ColorSettings(),
             Version = SettingsConfiguration.CurrentSettingsVersion
         };
 
@@ -523,6 +524,7 @@ public static class SettingsManager
         existingSettings.WindowProperties ??= new WindowProperties();
         existingSettings.Zoom ??= GetDefaultZoom();
         existingSettings.Navigation ??= new Navigation();
+        existingSettings.Color ??= new ColorSettings();
 
         existingSettings.Version = SettingsConfiguration.CurrentSettingsVersion;
         return existingSettings;
