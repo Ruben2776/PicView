@@ -14,7 +14,6 @@
     xmlns:coreVm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
     xmlns:keybindings="using:PicView.Core.Keybindings"
-    xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Border
@@ -256,7 +255,7 @@
                 Height="1"
                 Width="{Binding Path=Bounds.Width, ElementName=ParentBorder}"
                 x:Name="BorderRectangle" />
-            <main:ImageInfoView Background="{StaticResource NoisyTexture}" x:Name="ExifView" />
+            <Border Background="{StaticResource NoisyTexture}" x:Name="ToolHost" />
         </DockPanel>
     </Border>
 </Window>

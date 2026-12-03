@@ -1,16 +1,17 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.UI;
 using PicView.Core.ViewModels;
 using R3;
 
 namespace PicView.Avalonia.Win32.Views;
 
-public partial class ImageInfoWindow: GenericWindow, IDisposable
+public partial class ImageInfoWindow : GenericWindow, IToolWindowShell, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
 
@@ -18,7 +19,7 @@ public partial class ImageInfoWindow: GenericWindow, IDisposable
     {
         DataContext = viewModel;
         InitializeComponent();
-        ThemeManager.ApplyBackdrop(this, ExifView);
+        ThemeManager.ApplyBackdrop(this, ToolHost);
         
         if (Settings.Theme.GlassTheme)
         {
@@ -27,13 +28,15 @@ public partial class ImageInfoWindow: GenericWindow, IDisposable
             TopWindowBorder.Background = Brushes.Transparent;
             StarOutlineButtons.Background = Brushes.Transparent;
             RemoveRatingButton.Background = Brushes.Transparent;
-            ExifView.Background = Brushes.Transparent;
+            ToolHost.Background = Brushes.Transparent;
             
             CloseButton.Background = Brushes.Transparent;
             CloseButton.BorderThickness = new Thickness(0);
             MinimizeButton.Background = Brushes.Transparent;
             MinimizeButton.BorderThickness = new Thickness(0);
-            
+            StateButton.Background = Brushes.Transparent;
+            StateButton.BorderThickness = new Thickness(0);
+
             RecycleButton.BorderThickness = new Thickness(0);
             DuplicateButton.BorderThickness = new Thickness(0);
             OptimizeButton.BorderThickness = new Thickness(0);
@@ -52,6 +55,7 @@ public partial class ImageInfoWindow: GenericWindow, IDisposable
             }
             
             MinimizeButton.Foreground = new SolidColorBrush(color);
+            StateButton.Foreground = new SolidColorBrush(color);
             CloseButton.Foreground = new SolidColorBrush(color);
             RecycleButton.Foreground = new SolidColorBrush(color);
             DuplicateButton.Foreground = new SolidColorBrush(color);
@@ -80,18 +84,16 @@ public partial class ImageInfoWindow: GenericWindow, IDisposable
             RemoveRatingButton.Classes.Remove("noBorderHover");
             RemoveRatingButton.Classes.Add("hover");
         }
-        if (!Settings.Theme.Dark)
+        if (!Settings.Theme.Dark && !Settings.Theme.GlassTheme)
         {
-            if (!Settings.Theme.GlassTheme)
-            {
-                ExifView.Background = UIHelper.GetMenuBackgroundColor();
-            }
-            var copyButtons =  ExifView.GetVisualChildren().OfType<CopyButton>();
-            foreach (var btn in copyButtons)
-            {
-                btn.Classes.Add("hover");
-            }
+            ToolHost.Background = UIHelper.GetMenuBackgroundColor();
         }
+    }
+
+    public Control? ToolView
+    {
+        get => ToolHost.Child;
+        set => ToolHost.Child = value;
     }
     
     public void Dispose()

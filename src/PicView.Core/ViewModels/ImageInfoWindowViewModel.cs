@@ -4,6 +4,7 @@ using PicView.Core.Models;
 using PicView.Core.Saving;
 using PicView.Core.Sizing;
 using PicView.Core.Titles;
+using PicView.Core.ToolWindows;
 using R3;
 
 namespace PicView.Core.ViewModels;
@@ -11,6 +12,12 @@ namespace PicView.Core.ViewModels;
 public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
 {
     public ImageInfoWindowConfig? ImageInfoWindowConfig { get; set; }
+
+    /// <summary>
+    /// Where the tool is shown: in its own window, floating over the Main Window, or docked at a side of it. Set by the
+    /// menu to move the tool, and kept in step by the tool when it moves on its own, as when it is dragged to a side.
+    /// </summary>
+    public BindableReactiveProperty<ToolWindowState> State { get; } = new(ToolWindowState.Windowed);
     
     public int TextWidth => 100;
     public int CopyButtonWidth => 37;
@@ -151,7 +158,8 @@ public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
             HalfLineWidth,
             IsCopyButtonEnabled,
             IsExtraButtonsEnabled,
-            IsLoading);
+            IsLoading,
+            State);
         
         GC.SuppressFinalize(this);
     }
