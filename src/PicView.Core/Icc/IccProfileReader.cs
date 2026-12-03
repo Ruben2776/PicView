@@ -35,6 +35,16 @@ public static class IccProfileReader
             return new IccReadResult(null, IccRejection.Missing);
         }
 
+        return Read(bytes, Path.GetFileNameWithoutExtension(path));
+    }
+
+    /// <summary>
+    /// Checks profile bytes already in memory, such as a display's profile.
+    /// </summary>
+    /// <param name="bytes">The profile; kept by the result, not copied.</param>
+    /// <param name="fallbackDescription">The description when the profile has none.</param>
+    public static IccReadResult Read(byte[] bytes, string fallbackDescription)
+    {
         if (bytes.Length < MinimumLengthForSignature)
         {
             return new IccReadResult(null, IccRejection.Truncated);
@@ -55,7 +65,7 @@ public static class IccProfileReader
         var description = ReadDescription(bytes);
         if (string.IsNullOrWhiteSpace(description))
         {
-            description = Path.GetFileNameWithoutExtension(path);
+            description = fallbackDescription;
         }
 
         return new IccReadResult(new IccProfile(bytes, colorSpace, description), IccRejection.None);

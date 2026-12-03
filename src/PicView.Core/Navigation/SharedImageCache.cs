@@ -265,6 +265,18 @@ public sealed class SharedImageCache
         }
     }
 
+    /// <summary>
+    /// Drops the cached image of every file, as <see cref="Invalidate"/> drops one, e.g., after the color transform
+    /// changed, so every next request decodes again.
+    /// </summary>
+    public void InvalidateAll()
+    {
+        foreach (var path in _pathLookup.Keys)
+        {
+            Invalidate(path);
+        }
+    }
+
     #endregion
 
     #region Owners

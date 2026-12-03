@@ -1370,6 +1370,51 @@ public class TabLoadTests : IDisposable
     }
 
     [Fact]
+    public async Task ReloadAll_ReloadsEveryTabOfEveryWindow()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var b = await WriteImageAsync("b.jpg");
+        var c = await WriteImageAsync("c.jpg");
+        var core = new CoreViewModel(null, file =>
+        {
+            _decoded.Enqueue(file.FullName);
+            return new ImageModel { FileInfo = file };
+        });
+        core.InitializeNavigation(new TabServices(core.SharedCache, TestTabServices.NoThumbnails(core.SharedCache),
+            _mockFileWatcherService, _mockImageModelLoader, new MockPlatformSpecificService(), StartedSettings.New()),
+            new NavigationService());
+        var single = AddWindow(core);
+        var pair = AddWindow(core);
+        pair.WindowSettings.IsSideBySide.Value = true;
+        var singleTab = single.WindowTabs.ActiveTab.Value;
+        var pairTab = pair.WindowTabs.ActiveTab.Value;
+        await singleTab.Load.LoadAsync(c);
+        await pairTab.Load.LoadAsync(a);
+        await WaitUntil(() => pairTab.SecondaryModel?.FileInfo?.FullName == b, () => "the pair");
+        var before = new[] { singleTab.Model, pairTab.Model, pairTab.SecondaryModel! };
+
+        await core.ReloadAllAsync();
+
+        Assert.NotSame(before[0], singleTab.Model);
+        Assert.NotSame(before[1], pairTab.Model);
+        Assert.NotSame(before[2], pairTab.SecondaryModel);
+        foreach (var model in before)
+        {
+            // Not cached from before: either gone, or decoded again
+            Assert.False(core.SharedCache.TryGetReady(model.FileInfo!, out var cached) && ReferenceEquals(cached, model),
+                model.FileInfo!.Name);
+        }
+
+        static MainWindowViewModel AddWindow(CoreViewModel core)
+        {
+            var window = new MainWindowViewModel(core, new TranslationViewModel(), core.GlobalSettings,
+                core.GallerySettings);
+            core.MainWindows.MainWindows.Add(window);
+            return window;
+        }
+    }
+
+    [Fact]
     public async Task SaveAsync_TurnedThenSavedTwice_TurnsTheFileOnce()
     {
         // 2 wide, 1 high, so a quarter turn shows in its size

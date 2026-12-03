@@ -70,4 +70,16 @@ public interface IPlatformSpecificService
         GetShellThumbnail(path, width, height, out pixelWidth, out pixelHeight);
     
     byte[]? GetPixelsFromNativeImagingComponent(string path, out int pixelWidth, out int pixelHeight);
+
+    /// <summary>
+    /// The ICC profile of the display <paramref name="windowHandle"/> is on. Null when it has none, or on a platform
+    /// that does not say.
+    /// </summary>
+    byte[]? GetDisplayColorProfile(nint windowHandle) => null;
+
+    /// <summary>
+    /// Whether the system already color-manages the display <paramref name="windowHandle"/> is on, so converting to
+    /// its profile would convert twice.
+    /// </summary>
+    bool IsSystemColorManaged(nint windowHandle) => false;
 }

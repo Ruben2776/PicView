@@ -1,3 +1,4 @@
+using PicView.Core.Icc;
 using PicView.Core.IPlatform;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
@@ -16,11 +17,16 @@ public class CoreViewModel
     /// </param>
     /// <param name="globalSettings">The settings every tab follows; a test hands in one with a fake save.</param>
     /// <param name="saveGallerySettings">Saves the gallery settings; a test hands in one that writes no file.</param>
+    /// <param name="isSrgbEquivalent">
+    /// Whether a target profile is effectively sRGB, so <see cref="ColorManagement"/> needs no conversion for it. Null
+    /// counts no profile as sRGB.
+    /// </param>
     public CoreViewModel(
         IPlatformSpecificService? platformSpecificService,
         Func<FileInfo, CoreViewModel, ImageModel> imageLoader,
         GlobalSettingsViewModel? globalSettings = null,
-        Func<ValueTask<bool>>? saveGallerySettings = null)
+        Func<ValueTask<bool>>? saveGallerySettings = null,
+        Func<IccProfile, bool>? isSrgbEquivalent = null)
     {
         PlatformService = platformSpecificService;
         // One closure for the life of the app, not one per load.
@@ -28,6 +34,8 @@ public class CoreViewModel
         GlobalSettings = globalSettings ?? new GlobalSettingsViewModel();
         GallerySettings = new GallerySharedSettingsViewModel(saveGallerySettings);
         Writer = new ShownFileWriter(() => Effects);
+        ColorManagement = new ColorManagementService(GlobalSettings, platformSpecificService,
+            isSrgbEquivalent ?? (static _ => false), ReloadAllAsync);
     }
 
     /// <summary>For a loader that does not need the view model, as most tests have.</summary>
@@ -35,8 +43,10 @@ public class CoreViewModel
         IPlatformSpecificService? platformSpecificService,
         Func<FileInfo, ImageModel> imageLoader,
         GlobalSettingsViewModel? globalSettings = null,
-        Func<ValueTask<bool>>? saveGallerySettings = null)
-        : this(platformSpecificService, (file, _) => imageLoader(file), globalSettings, saveGallerySettings)
+        Func<ValueTask<bool>>? saveGallerySettings = null,
+        Func<IccProfile, bool>? isSrgbEquivalent = null)
+        : this(platformSpecificService, (file, _) => imageLoader(file), globalSettings, saveGallerySettings,
+            isSrgbEquivalent)
     {
     }
 
@@ -46,6 +56,38 @@ public class CoreViewModel
 
     /// <summary>Writes the image a tab shows; every writer of it goes through this.</summary>
     public ShownFileWriter Writer { get; }
+
+    /// <summary>
+    /// The effective color transform, which reloads every tab of every Main Window when it changes.
+    /// </summary>
+    public ColorManagementService ColorManagement { get; }
+
+    /// <summary>
+    /// Decodes again what every tab of every Main Window shows, after the color transform changed: every cached image
+    /// is dropped first, so preloading refills the neighbors in the new colors too.
+    /// </summary>
+    internal async ValueTask ReloadAllAsync()
+    {
+        SharedCache.InvalidateAll();
+        // Listed before the first await, on the caller's thread, as the windows and tabs change on the UI thread
+        var iterators = new List<IImageIterator>();
+        foreach (var window in MainWindows.MainWindows)
+        {
+            foreach (var tab in window.WindowTabs.Tabs.Value)
+            {
+                // A tab that never browsed files, such as a New Tab, has nothing to reload
+                if (tab.ImageIterator is { Files.Count: > 0 } iterator)
+                {
+                    iterators.Add(iterator);
+                }
+            }
+        }
+
+        foreach (var iterator in iterators)
+        {
+            await iterator.ReloadAsync().ConfigureAwait(false);
+        }
+    }
 
     /// <summary>
     /// The services every tab of every Main Window is created with, set once. Null until

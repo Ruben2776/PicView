@@ -240,6 +240,28 @@ public class SharedImageCacheTests
     }
 
     [Fact]
+    public async Task InvalidateAll_ThenTryGetReady_FindsNothing()
+    {
+        var files = Files(3);
+        _cache.SetFiles(Owner, files);
+        _cache.SetFiles(OtherOwner, [files[2]]);
+        var shown = await _cache.GetAsync(Owner, files[0], TestContext.Current.CancellationToken);
+        // Released, so it waits out its disposal delay, still ready
+        await _cache.GetAsync(Owner, files[1], TestContext.Current.CancellationToken);
+        var other = await _cache.GetAsync(OtherOwner, files[2], TestContext.Current.CancellationToken);
+        _cache.SetFiles(Owner, [files[0]]);
+        Assert.True(_cache.TryGetReady(files[1], out _));
+
+        _cache.InvalidateAll();
+        _cache.ForceDisposalQueue();
+
+        Assert.All(files, file => Assert.False(_cache.TryGetReady(file, out _), file.Name));
+        // As with Invalidate, an image an owner still holds is not disposed under it
+        Assert.False(Probe(shown!).IsDisposed);
+        Assert.False(Probe(other!).IsDisposed);
+    }
+
+    [Fact]
     public async Task Invalidate_ImageStillHeldByOwner_IsNotDisposed()
     {
         // A file changed on disk, e.g. by writing its rating, while its tab still shows the old image
