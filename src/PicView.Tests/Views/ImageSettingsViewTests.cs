@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using PicView.Avalonia.Views.Config;
@@ -36,6 +37,21 @@ public class ImageSettingsViewTests : IDisposable
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return (core, view, window);
+    }
+
+    [AvaloniaFact]
+    public void ColorManagementGroup_HasItsHeadingAboveTheColorTarget()
+    {
+        var (core, view, window) = Create();
+        core.Translation.ColorManagement.Value = "Color management";
+        Dispatcher.UIThread.RunJobs();
+        var heading = view.FindControl<TextBlock>("ColorManagementHeading")!;
+        var target = view.FindControl<Control>("ColorTargetBox")!;
+
+        Assert.Equal("Color management", heading.Text);
+        Assert.True(heading.Classes.Contains("searchHeader"));
+        Assert.True(heading.TranslatePoint(default(Point), view)!.Value.Y < target.TranslatePoint(default(Point), view)!.Value.Y);
+        window.Close();
     }
 
     [AvaloniaFact]

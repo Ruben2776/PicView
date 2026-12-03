@@ -113,6 +113,14 @@
             </StackPanel>
         </Border>
 
+        <TextBlock
+            Classes="txt bold searchHeader"
+            Margin="0,20,0,10"
+            Padding="7,0,7,0"
+            Text="{CompiledBinding Translation.ColorManagement.Value,
+                                   Mode=OneWay}"
+            x:Name="ColorManagementHeading" />
+
         <!--  Color target  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="ColorTarget">
             <StackPanel>
