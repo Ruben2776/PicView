@@ -40,16 +40,6 @@ public class ImageFitterDockedToolTests
     }
 
     [Fact]
-    public void Fit_AutoFitWithToolAtTheTop_WindowGrowsByItsHeight()
-    {
-        var fit = ImageFitter.Fit(Input(1000, 500, FitMode.AutoFit, Bars with { ToolHeight = 200 }));
-
-        Assert.Equal(1000, fit.WindowWidth, Precision);
-        Assert.Equal(758, fit.WindowHeight, Precision);
-        Assert.Equal(1000, fit.Width, Precision);
-    }
-
-    [Fact]
     public void Fit_AutoFitLargeImageWithToolAtTheSide_ImageGivesUpTheToolsWidth()
     {
         // Available area: 1920 - 15 - 300 wide, 1040 - 15 - 58 high; width is the tighter limit
@@ -71,19 +61,10 @@ public class ImageFitterDockedToolTests
     }
 
     [Fact]
-    public void Fit_FullscreenWithToolAtTheBottom_ImageFitsAboveIt()
-    {
-        var fit = ImageFitter.Fit(Input(2000, 4000, FitMode.Fullscreen, Bars with { ToolHeight = 280 }));
-
-        Assert.Equal(400, fit.Width, Precision);
-        Assert.Equal(800, fit.Height, Precision);
-    }
-
-    [Fact]
     public void Fit_FixedWindowWithTool_FitsInTheContentAsItIs()
     {
         // The content is laid out inside the docked tools, so its size is already without them
-        var fit = ImageFitter.Fit(Input(4000, 2000, FitMode.FixedWindow, Bars with { ToolWidth = 300, ToolHeight = 100 }) with
+        var fit = ImageFitter.Fit(Input(4000, 2000, FitMode.FixedWindow, Bars with { ToolWidth = 300 }) with
         {
             WindowContentWidth = 800,
             WindowContentHeight = 600
@@ -97,10 +78,10 @@ public class ImageFitterDockedToolTests
     public void WindowAvailableArea_WithTools_TakesThemAway()
     {
         var (width, height) = ImageFitter.WindowAvailableArea(1000, 600,
-            Bars with { ToolWidth = 200, ToolHeight = 100 });
+            Bars with { ToolWidth = 200 });
 
         Assert.Equal(800, width, Precision);
-        Assert.Equal(442, height, Precision);
+        Assert.Equal(542, height, Precision);
     }
 
     [Fact]
@@ -109,6 +90,5 @@ public class ImageFitterDockedToolTests
         var reserved = ReservedSpace.For(1, default, 0, 0);
 
         Assert.Equal(0, reserved.ToolWidth);
-        Assert.Equal(0, reserved.ToolHeight);
     }
 }

@@ -71,7 +71,7 @@ public static class ImageFitter
         var windowWidth = Math.Max(viewportWidth + reserved.GalleryWidth + reserved.ToolWidth,
             SizeDefaults.WindowMinSize);
         var windowHeight = Math.Max(
-            viewportHeight + reserved.Top + reserved.Bottom + reserved.GalleryHeight + reserved.ToolHeight,
+            viewportHeight + reserved.Top + reserved.Bottom + reserved.GalleryHeight,
             SizeDefaults.WindowMinSize);
 
         var fit = new Fit(windowWidth, windowHeight, imageWidth * scale, imageHeight * scale,
@@ -117,7 +117,7 @@ public static class ImageFitter
     public static (double Width, double Height) WindowAvailableArea(double windowWidth, double windowHeight,
         ReservedSpace reserved) =>
         (Math.Max(0, windowWidth - reserved.GalleryWidth - reserved.ToolWidth),
-            Math.Max(0, windowHeight - reserved.Top - reserved.Bottom - reserved.GalleryHeight - reserved.ToolHeight));
+            Math.Max(0, windowHeight - reserved.Top - reserved.Bottom - reserved.GalleryHeight));
 
     /// <summary>
     /// The size an AutoFit window opens at when it shows the start-up menu: 1000 by 470, scaled down to fit in 60% of
@@ -142,7 +142,7 @@ public static class ImageFitter
         {
             case FitMode.Fullscreen:
                 return (Math.Max(0, input.Screen.Width - reserved.GalleryWidth - reserved.ToolWidth),
-                    Math.Max(0, input.Screen.Height - reserved.GalleryHeight - reserved.ToolHeight));
+                    Math.Max(0, input.Screen.Height - reserved.GalleryHeight));
             case FitMode.FixedWindow:
                 // The content is laid out inside the Docked Tool Windows, so its size is already without them
                 return (Math.Max(0, input.WindowContentWidth - reserved.GalleryWidth),
@@ -153,8 +153,7 @@ public static class ImageFitter
 
                 // Never negative, even if the reserved space is larger than the screen
                 return (Math.Max(0, maxWindowWidth - reserved.GalleryWidth - reserved.ToolWidth),
-                    Math.Max(0, maxWindowHeight - (reserved.GalleryHeight + reserved.ToolHeight + reserved.Bottom +
-                                                   reserved.Top)));
+                    Math.Max(0, maxWindowHeight - (reserved.GalleryHeight + reserved.Bottom + reserved.Top)));
         }
     }
 }

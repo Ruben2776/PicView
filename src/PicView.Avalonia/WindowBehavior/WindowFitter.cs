@@ -275,7 +275,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                 .Subscribe(_ => FitSoon()),
             FollowContentBounds(vm),
             // A Tool Window docks, leaves its edge or is resized by its splitter, which changes the Reserved Space
-            window.SharedToolDock?.Reserved.Skip(1).Subscribe(_ => FitSoon()) ?? Disposable.Empty,
+            window.SharedToolDock?.ReservedWidth.Skip(1).Subscribe(_ => FitSoon()) ?? Disposable.Empty,
             // Only this window's size, as it changes on the UI thread
             window.GetPropertyChangedObservable(Window.ClientSizeProperty).ToObservable()
                 .Subscribe(change =>
@@ -827,10 +827,10 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     }
 
     // The room this window's Docked Tool Windows take, which is none in a window without a dock
-    private Size DockedTools() => window.SharedToolDock?.Reserved.CurrentValue ?? default;
+    private double DockedTools() => window.SharedToolDock?.ReservedWidth.CurrentValue ?? 0;
 
-    /// <param name="dockedTools">The width and height the window's Docked Tool Windows take.</param>
-    internal static ReservedSpace GetReservedSpace(MainWindowViewModel vm, Size dockedTools = default)
+    /// <param name="dockedToolsWidth">The width the window's Docked Tool Windows take.</param>
+    internal static ReservedSpace GetReservedSpace(MainWindowViewModel vm, double dockedToolsWidth = 0)
     {
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
         var gallery = tab.Gallery;
@@ -847,6 +847,6 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
 
         // What the window shows, not the settings: hiding the interface hides the bottom bar but keeps its setting
         return ReservedSpace.For(vm.WindowTabs.Tabs.CurrentValue.Count, vm.Interface.Value, galleryWidth,
-            galleryHeight) with { ToolWidth = dockedTools.Width, ToolHeight = dockedTools.Height };
+            galleryHeight) with { ToolWidth = dockedToolsWidth };
     }
 }

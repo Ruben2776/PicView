@@ -64,7 +64,7 @@ A window that works on images. Most work on what their Main Window shows: Print,
 _Avoid_: Secondary window, child window, dialog
 
 **Tool Window State**:
-How a Tool Window that works on what its Main Window shows is presented: **Windowed**, **Floating**, or **Docked** at one edge. The user changes it from the Tool Window's right-click menu, which also closes it. Each tool remembers its state for the whole app and opens in it; with nothing remembered it opens Windowed. Changing the state of an open Tool Window changes only that one: the same tool open in another Main Window stays as it is. Batch Resize and the App Windows have no state and are always decorated windows.
+How a Tool Window that works on what its Main Window shows is presented: **Windowed**, **Floating**, or **Docked** at one side. The user changes it from the Tool Window's right-click menu, which also closes it. Each tool remembers its state for the whole app and opens in it; with nothing remembered it opens Windowed. Changing the state of an open Tool Window changes only that one: the same tool open in another Main Window stays as it is. Batch Resize and the App Windows have no state and are always decorated windows.
 _Avoid_: Dock mode, view mode, window mode (that is a Main Window's Window Mode)
 
 **Windowed**:
@@ -76,7 +76,7 @@ The Tool Window State where the tool is a window with no title bar and no window
 _Avoid_: Popup, overlay, undocked
 
 **Docked**:
-The Tool Window State where the tool sits inside its Main Window at one edge: left, top, right or bottom, with no title bar. An edge holds at most one Tool Window, and a taken edge cannot be chosen. It spans every tab and sits outside a Docked Gallery at the same edge. A splitter sets its size, remembered per tool; a tool that cannot resize takes the size of its content. It is Reserved Space, and it stays shown in fullscreen and when the interface is hidden. A tool remembered as Docked whose edge is taken opens Windowed that once and stays remembered as Docked.
+The Tool Window State where the tool sits inside its Main Window at one side, left or right, the whole height of the window, with no title bar. A side holds at most one Tool Window, and a taken side cannot be chosen. It spans every tab and sits outside a Docked Gallery at the same side. A splitter sets its width, remembered per tool; a tool that cannot resize takes the width of its content. It is Reserved Space, and it stays shown in fullscreen and when the interface is hidden. A tool remembered as Docked whose side is taken opens Windowed that once and stays remembered as Docked.
 _Avoid_: Pinned, attached, side panel
 
 **Interface Visibility**:
