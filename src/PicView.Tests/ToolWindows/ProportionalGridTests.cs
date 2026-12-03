@@ -34,6 +34,22 @@ public class ProportionalGridTests
         Assert.Equal(390, grid.DesiredSize.Width);
     }
 
+    [AvaloniaTheory]
+    [InlineData(double.PositiveInfinity, false)]
+    [InlineData(390, false)]
+    [InlineData(389, true)]
+    public void StacksWhenNarrow_StacksWhereItsColumnsDoNotFit(double width, bool stacked)
+    {
+        var grid = Grid("*,*", 50, (0, 1, 170), (1, 1, 130));
+        grid.StacksWhenNarrow = true;
+
+        grid.Measure(new Size(width, 500));
+
+        Assert.Equal(stacked, grid.IsStacked);
+        // It asks only for what its stacked layout needs, so it never makes what holds it wider
+        Assert.Equal(170, grid.DesiredSize.Width);
+    }
+
     [AvaloniaFact]
     public void WeightedStars_KeepTheirWeights()
     {

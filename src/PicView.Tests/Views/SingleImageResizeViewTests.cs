@@ -184,6 +184,47 @@ public class SingleImageResizeViewTests
     }
 
     [AvaloniaTheory]
+    [InlineData("Remove image metadata")]
+    [InlineData("Supprimer les métadonnées de l'image")]
+    public void DockedAtASide_ExpandingTheOptions_KeepsTheFormInTwoColumns(string label)
+    {
+        // The form fits two columns in the share of the width a side gives, though the options' label does not
+        var (_, _, view, window) = DockAtLeft(1148, 1079);
+        Assert.False(view.IsCompact);
+
+        var toggle = ExpandOptions(view, label);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.False(view.IsCompact);
+        Assert.True(LabelFits(toggle), "The label is cut once the options expand");
+        // The options take one column each where they do not fit beside each other
+        var compression = view.FindControl<Control>("CompressionPanel")!;
+        Assert.True(At(view, "CompressionPanel").Y >= At(view, "RemoveMetadataButton").Y + toggle.Bounds.Height);
+        Assert.True(At(view, "CompressionPanel").X + compression.Bounds.Width <= view.Bounds.Width + 0.5);
+        AssertButtonsInView(view);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TurningCompactAtTheSameWidth_StacksTheButtons()
+    {
+        // A label longer than the width even with the options stacked turns the view compact at the width it had
+        // wide, where the footer keeps what it measured unless it is measured again
+        var (view, window) = Show(420, 900, Presenter.DockedLeftPseudoClass);
+        Assert.False(view.IsCompact);
+
+        ExpandOptions(view, "Supprimer toutes les métadonnées de l'image enregistrée sur le disque");
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.True(view.IsCompact);
+        Assert.True(At(view, "SaveButton").Y >= At(view, "CancelButton").Y + 35);
+        AssertButtonsInView(view);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
     [InlineData(Presenter.WindowedPseudoClass)]
     [InlineData(Presenter.FloatingPseudoClass)]
     [InlineData(Presenter.DockedTopPseudoClass)]
@@ -300,6 +341,19 @@ public class SingleImageResizeViewTests
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         return (dock, content, view, window);
+    }
+
+    // The buttons lie whole inside the footer, which ends at the view's bottom
+    private static void AssertButtonsInView(SingleImageResizeView view)
+    {
+        var footer = view.FindControl<Panel>("BottomBorder")!;
+        var footerBottom = footer.TranslatePoint(default, view)!.Value.Y + footer.Bounds.Height;
+        Assert.Equal(view.Bounds.Height, footerBottom, 3);
+        foreach (var name in (string[])["CancelButton", "SaveButton"])
+        {
+            var bottom = At(view, name).Y + view.FindControl<Control>(name)!.Bounds.Height;
+            Assert.True(bottom <= footerBottom + 0.5, $"{name} is cut at the bottom");
+        }
     }
 
     private static Point At(Control view, string name) =>
