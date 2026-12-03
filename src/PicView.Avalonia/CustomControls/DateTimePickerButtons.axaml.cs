@@ -154,7 +154,7 @@ public partial class DateTimePickerButtons : UserControl
         // Picking a year or month in the calendar's header only moves DisplayDate, and clicking a day of another
         // month moves DisplayDate to it, so the shown year and month win, keeping the selected day where it exists
         var displayDate = _popup.PartCalendar.DisplayDate;
-        var wantedDay = _popup.PartCalendar.SelectedDate?.Day ?? SelectedDateTime?.Day ?? 1;
+        var wantedDay = _popup.PartCalendar.SelectedDate?.Day ?? SelectedDateTime?.Day ?? DateTime.Today.Day;
         var day = Math.Min(wantedDay, DateTime.DaysInMonth(displayDate.Year, displayDate.Month));
         SelectedDateTime = new DateTime(displayDate.Year, displayDate.Month, day) + _popup.Clock.SelectedTime.TimeOfDay;
 
