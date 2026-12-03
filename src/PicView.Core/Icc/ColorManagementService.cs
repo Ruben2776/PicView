@@ -100,6 +100,24 @@ public sealed class ColorManagementService : IDisposable
     internal Task Reloading => _reloads.Saving;
 
     /// <summary>
+    /// Whether the target is the display's profile, so the display a window is on matters. Otherwise a window that
+    /// moves or is activated only needs <see cref="SetWindow" />.
+    /// </summary>
+    public bool FollowsDisplay => _settings.ColorTargetIndex.Value == (int)ColorTarget.Display;
+
+    /// <summary>
+    /// Names the window whose display a Display target reads, without reading it: the display is read once the
+    /// target becomes Display, or with <see cref="UpdateDisplay" />.
+    /// </summary>
+    public void SetWindow(nint windowHandle)
+    {
+        lock (_gate)
+        {
+            _windowHandle = windowHandle;
+        }
+    }
+
+    /// <summary>
     /// Reads the display profile and the system's color management again, for the display
     /// <paramref name="windowHandle" /> is on. Only different profile bytes, or a change in the system's color
     /// management, change the transform.

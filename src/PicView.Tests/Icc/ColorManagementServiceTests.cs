@@ -172,6 +172,24 @@ public class ColorManagementServiceTests : IDisposable
     }
 
     [Fact]
+    public void SetWindow_ReadsNothing_AndTheDisplayTargetReadsThatWindowsDisplay()
+    {
+        _platform.Profile = ColorProfiles.AdobeRGB1998.ToByteArray();
+        using var service = Create();
+        var reads = _platform.Reads;
+
+        // An activation while the target is sRGB only names the window
+        service.SetWindow(7);
+        Assert.Equal(reads, _platform.Reads);
+
+        _settings.ColorTargetIndex.Value = (int)ColorTarget.Display;
+
+        Assert.Equal(7, _platform.LastHandle);
+        Assert.NotNull(service.Current.CurrentValue.Target);
+        Assert.Equal(1, _reloads);
+    }
+
+    [Fact]
     public void Display_WithoutPlatform_IsNone()
     {
         using var service = new ColorManagementService(_settings, null, IsSrgb, CountReload);
@@ -311,7 +329,16 @@ public class ColorManagementServiceTests : IDisposable
         public byte[]? Profile { get; set; }
         public bool IsManaged { get; set; }
 
-        public byte[]? GetDisplayColorProfile(nint windowHandle) => Profile;
+        public int Reads { get; private set; }
+        public nint LastHandle { get; private set; }
+
+        public byte[]? GetDisplayColorProfile(nint windowHandle)
+        {
+            Reads++;
+            LastHandle = windowHandle;
+            return Profile;
+        }
+
         public bool IsSystemColorManaged(nint windowHandle) => IsManaged;
     }
 }

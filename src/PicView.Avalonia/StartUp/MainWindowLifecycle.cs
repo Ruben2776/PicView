@@ -441,7 +441,7 @@ public sealed class MainWindowLifecycle
             {
                 MostRecentlyActive = window;
                 // Each activation, as the display's color management may have changed while another app was in front
-                UpdateDisplay(window);
+                OnActivatedDisplay(window);
             }
         };
         FollowDisplay(window);
@@ -461,12 +461,20 @@ public sealed class MainWindowLifecycle
 
     /// <summary>
     /// Has the color management read the display again when the most recently active window moves to another screen,
-    /// or when the screens change. A window that is closing reads nothing.
+    /// or when the screens change. A window that is closing reads nothing, and nor does any window unless the color
+    /// target is the display's profile, so the default target costs nothing per move.
     /// </summary>
     private void FollowDisplay(MainWindow window)
     {
         window.PositionChanged += (_, _) =>
         {
+            if (!_core.ColorManagement.FollowsDisplay)
+            {
+                // Read again once the target is Display, wherever the window is by then
+                _displayScreenBounds = null;
+                return;
+            }
+
             // Many times a second while the window is dragged, so only a move to another screen reads the display
             if (window == MostRecentlyActive && MayBecomeActive(window)
                 && ScreenBounds(window) != _displayScreenBounds)
@@ -482,7 +490,7 @@ public sealed class MainWindowLifecycle
 
         EventHandler onScreensChanged = (_, _) =>
         {
-            if (window == MostRecentlyActive && MayBecomeActive(window))
+            if (_core.ColorManagement.FollowsDisplay && window == MostRecentlyActive && MayBecomeActive(window))
             {
                 UpdateDisplay(window);
             }
@@ -490,6 +498,23 @@ public sealed class MainWindowLifecycle
         screens.Changed += onScreensChanged;
         // The platform's screens outlive the window, and would keep it alive through the handler
         window.Closed += (_, _) => screens.Changed -= onScreensChanged;
+    }
+
+    /// <summary>
+    /// Has the color management follow the display of <paramref name="window"/>, which just became active: with a Display
+    /// target it reads it now, otherwise it only learns the window, whose display it reads once the target becomes
+    /// Display.
+    /// </summary>
+    private void OnActivatedDisplay(MainWindow window)
+    {
+        if (_core.ColorManagement.FollowsDisplay)
+        {
+            UpdateDisplay(window);
+            return;
+        }
+
+        _displayScreenBounds = null;
+        _core.ColorManagement.SetWindow(window.TryGetPlatformHandle()?.Handle ?? 0);
     }
 
     /// <summary>
