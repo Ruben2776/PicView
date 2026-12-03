@@ -7,8 +7,10 @@ using ImageMagick;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Navigation;
 using PicView.Core.ArchiveHandling;
+using PicView.Core.Config;
 using PicView.Core.FileHistory;
 using PicView.Core.FileSorting;
+using PicView.Core.Icc;
 using PicView.Core.IPlatform;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -84,6 +86,7 @@ public class TabLoadTests : IDisposable
 
     public void Dispose()
     {
+        ColorTransforms.Current = ColorTransform.None;
         foreach (var hold in _holds.Values)
         {
             hold.Model.TrySetResult(new ImageModel());
@@ -1390,10 +1393,12 @@ public class TabLoadTests : IDisposable
         var pairTab = pair.WindowTabs.ActiveTab.Value;
         await singleTab.Load.LoadAsync(c);
         await pairTab.Load.LoadAsync(a);
-        await WaitUntil(() => pairTab.SecondaryModel?.FileInfo?.FullName == b, () => "the pair");
+        await WaitUntil(() => string.Equals(pairTab.SecondaryModel?.FileInfo?.FullName, b, StringComparison.Ordinal),
+            () => "the pair");
         var before = new[] { singleTab.Model, pairTab.Model, pairTab.SecondaryModel! };
 
-        await core.ReloadAllAsync();
+        ChooseCustomProfile(core);
+        await core.ColorManagement.Reloading.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
 
         Assert.NotSame(before[0], singleTab.Model);
         Assert.NotSame(before[1], pairTab.Model);
@@ -1412,6 +1417,61 @@ public class TabLoadTests : IDisposable
             core.MainWindows.MainWindows.Add(window);
             return window;
         }
+    }
+
+    [Fact]
+    public async Task ReloadAll_TabsChangedDuringAReload_ReloadsTheLatestSnapshot()
+    {
+        // Each tab browses its own folder, so no preload reaches another tab's file
+        foreach (var folder in (string[])["1", "2", "3"])
+        {
+            Directory.CreateDirectory(Path.Combine(_testDirectory, folder));
+        }
+        var a = await WriteImageAsync(Path.Combine("1", "a.jpg"));
+        var b = await WriteImageAsync(Path.Combine("2", "b.jpg"));
+        var c = await WriteImageAsync(Path.Combine("3", "c.jpg"));
+        using var release = new ManualResetEventSlim();
+        var decoded = new ConcurrentQueue<string>();
+        var holdsA = 0;
+        var core = new CoreViewModel(null, file =>
+        {
+            decoded.Enqueue(file.FullName);
+            // Holds the first reload on a, so the tabs change while it runs
+            if (string.Equals(file.FullName, a, StringComparison.Ordinal) && Interlocked.Exchange(ref holdsA, 0) == 1)
+            {
+                release.Wait(WaitLimit);
+            }
+            return new ImageModel { FileInfo = file };
+        });
+        core.InitializeNavigation(new TabServices(core.SharedCache, TestTabServices.NoThumbnails(core.SharedCache),
+            _mockFileWatcherService, _mockImageModelLoader, new MockPlatformSpecificService(), StartedSettings.New()),
+            new NavigationService());
+        var window = new MainWindowViewModel(core, new TranslationViewModel(), core.GlobalSettings, core.GallerySettings);
+        core.MainWindows.MainWindows.Add(window);
+        var tabA = window.WindowTabs.ActiveTab.Value;
+        var tabB = window.WindowTabs.CreateTab();
+        await tabA.Load.LoadAsync(a);
+        await tabB.Load.LoadAsync(b);
+        decoded.Clear();
+        Volatile.Write(ref holdsA, 1);
+
+        // Takes A and B; the reload starts and waits on a, without holding up the change
+        ChooseCustomProfile(core);
+        await WaitUntil(() => decoded.Contains(a, StringComparer.Ordinal), () => "the held reload");
+        window.WindowTabs.CloseTab(tabB);
+        // Takes A alone, for the one more reload this change is due
+        core.GlobalSettings.ColorTargetIndex.Value = (int)ColorTarget.Srgb;
+        // Opened after that, so it decodes with the new transform and is not reloaded
+        var tabC = window.WindowTabs.CreateTab();
+        await tabC.Load.LoadAsync(c);
+        release.Set();
+        await core.ColorManagement.Reloading.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, decoded.Count(path => string.Equals(path, a, StringComparison.Ordinal)));
+        // Closed during the first reload, which skips it
+        Assert.DoesNotContain(b, decoded, StringComparer.Ordinal);
+        Assert.Equal(1, decoded.Count(path => string.Equals(path, c, StringComparison.Ordinal)));
+        Assert.Same(ColorTransform.None, ColorTransforms.Current);
     }
 
     [Fact]
@@ -2025,6 +2085,15 @@ public class TabLoadTests : IDisposable
             tab.ImageIterator.Initialize([]);
         }
         return tab;
+    }
+
+    // Changes the color transform, as choosing a custom profile does, which reloads every tab of core's windows
+    private void ChooseCustomProfile(CoreViewModel core)
+    {
+        var path = Path.Combine(_testDirectory, "adobe.icc");
+        File.WriteAllBytes(path, ColorProfiles.AdobeRGB1998.ToByteArray());
+        core.GlobalSettings.CustomProfilePath.Value = path;
+        core.GlobalSettings.ColorTargetIndex.Value = (int)ColorTarget.Custom;
     }
 
     // Holds the load of the file at path until the test sets its model

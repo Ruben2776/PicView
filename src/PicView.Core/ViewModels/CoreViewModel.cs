@@ -1,3 +1,4 @@
+using PicView.Core.DebugTools;
 using PicView.Core.Icc;
 using PicView.Core.IPlatform;
 using PicView.Core.Models;
@@ -5,6 +6,7 @@ using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
 using PicView.Core.Saving;
 using PicView.Core.Thumbnailing;
+using R3;
 
 namespace PicView.Core.ViewModels;
 
@@ -36,6 +38,9 @@ public class CoreViewModel
         Writer = new ShownFileWriter(() => Effects);
         ColorManagement = new ColorManagementService(GlobalSettings, platformSpecificService,
             isSrgbEquivalent ?? (static _ => false), ReloadAllAsync);
+        // Heard on the thread that changed the transform, the UI thread in the app, before its reload starts. The
+        // reload, which may run on the thread pool, never lists the windows' tabs itself
+        ColorManagement.Current.Skip(1).Subscribe(this, static (_, core) => core.TakeReloadSnapshot());
     }
 
     /// <summary>For a loader that does not need the view model, as most tests have.</summary>
@@ -62,15 +67,17 @@ public class CoreViewModel
     /// </summary>
     public ColorManagementService ColorManagement { get; }
 
+    // The tabs to reload, taken when the color transform last changed, with the iterator each browsed then
+    private (TabViewModel Tab, IImageIterator Iterator)[] _reloadSnapshot = [];
+
     /// <summary>
-    /// Decodes again what every tab of every Main Window shows, after the color transform changed: every cached image
-    /// is dropped first, so preloading refills the neighbors in the new colors too.
+    /// Takes the tabs of every Main Window that browse files, for the next <see cref="ReloadAllAsync"/>, replacing
+    /// the ones taken before. Call on the thread the windows and tabs change on. A tab opened after it decodes with the
+    /// new transform anyway.
     /// </summary>
-    internal async ValueTask ReloadAllAsync()
+    private void TakeReloadSnapshot()
     {
-        SharedCache.InvalidateAll();
-        // Listed before the first await, on the caller's thread, as the windows and tabs change on the UI thread
-        var iterators = new List<IImageIterator>();
+        var tabs = new List<(TabViewModel, IImageIterator)>();
         foreach (var window in MainWindows.MainWindows)
         {
             foreach (var tab in window.WindowTabs.Tabs.Value)
@@ -78,14 +85,38 @@ public class CoreViewModel
                 // A tab that never browsed files, such as a New Tab, has nothing to reload
                 if (tab.ImageIterator is { Files.Count: > 0 } iterator)
                 {
-                    iterators.Add(iterator);
+                    tabs.Add((tab, iterator));
                 }
             }
         }
 
-        foreach (var iterator in iterators)
+        Volatile.Write(ref _reloadSnapshot, tabs.ToArray());
+    }
+
+    /// <summary>
+    /// Decodes again what the tabs of the last snapshot show, after the color transform changed: every cached image
+    /// is dropped first, so preloading refills the neighbors in the new colors too. A tab closed since the snapshot,
+    /// or browsing other files with a new iterator, is skipped.
+    /// </summary>
+    internal async ValueTask ReloadAllAsync()
+    {
+        SharedCache.InvalidateAll();
+        foreach (var (tab, iterator) in Volatile.Read(ref _reloadSnapshot))
         {
-            await iterator.ReloadAsync().ConfigureAwait(false);
+            if (tab.IsDisposed || !ReferenceEquals(tab.ImageIterator, iterator))
+            {
+                continue;
+            }
+
+            try
+            {
+                await iterator.ReloadAsync().ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                // A tab closed during its reload; the others still reload
+                DebugHelper.LogDebug(nameof(CoreViewModel), nameof(ReloadAllAsync), e);
+            }
         }
     }
 
