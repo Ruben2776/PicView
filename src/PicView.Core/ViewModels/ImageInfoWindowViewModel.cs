@@ -18,6 +18,15 @@ public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
     /// menu to move the tool, and kept in step by the tool when it moves on its own, as when it is dragged to a side.
     /// </summary>
     public BindableReactiveProperty<ToolWindowState> State { get; } = new(ToolWindowState.Windowed);
+
+    /// <summary>
+    /// Whether the tool may dock at the left: the side is free, or already its own. The menu disables a side another
+    /// Tool Window holds. Kept in step by the tool while it is open.
+    /// </summary>
+    public BindableReactiveProperty<bool> CanDockLeft { get; } = new(true);
+
+    /// <inheritdoc cref="CanDockLeft"/>
+    public BindableReactiveProperty<bool> CanDockRight { get; } = new(true);
     
     public int TextWidth => 100;
     public int CopyButtonWidth => 37;
@@ -159,7 +168,9 @@ public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
             IsCopyButtonEnabled,
             IsExtraButtonsEnabled,
             IsLoading,
-            State);
+            State,
+            CanDockLeft,
+            CanDockRight);
         
         GC.SuppressFinalize(this);
     }

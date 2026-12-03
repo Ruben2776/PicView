@@ -325,7 +325,7 @@ public class ToolWindowDockTests
     public void Dock_FixedWidthBesideAnImage_TakesTheUnusedSpace()
     {
         var (dock, content, window) = CreateShownDock(1200, 600);
-        dock.ImageUsedWidth = 600;
+        dock.SetUnusedSpace(600, double.NaN);
         var view = new Border();
 
         dock.Dock(view, ToolWindowEdge.Right, null, canResize: false, new DockedWidth(500, 300));
@@ -340,7 +340,7 @@ public class ToolWindowDockTests
     public void Dock_FixedWidthBesideAnImage_GrowsAndNarrowsWithTheUnusedSpace()
     {
         var (dock, content, window) = CreateShownDock(1200, 600);
-        dock.ImageUsedWidth = 600;
+        dock.SetUnusedSpace(600, double.NaN);
         var view = new Border();
         dock.Dock(view, ToolWindowEdge.Left, null, canResize: false, new DockedWidth(500, 300));
         Dispatcher.UIThread.RunJobs();
@@ -358,7 +358,7 @@ public class ToolWindowDockTests
 
         // A larger image leaves less
         window.Width = 1200;
-        dock.ImageUsedWidth = 800;
+        dock.SetUnusedSpace(800, double.NaN);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(400, dock.ReservedWidth.CurrentValue, precision: 6);
         window.Close();
@@ -368,8 +368,7 @@ public class ToolWindowDockTests
     public void Dock_FixedWidthBesideAnAutoFitWindow_TakesTheScreensUnusedSpaceUpToItsMost()
     {
         var (dock, _, window) = CreateShownDock(1200, 600);
-        dock.UnusedScreenWidth = 700;
-        dock.ImageUsedWidth = 1000;
+        dock.SetUnusedSpace(1000, 700);
         var view = new Border();
 
         dock.Dock(view, ToolWindowEdge.Right, null, canResize: false, new DockedWidth(500, 300, SizeDefaults.DockedAutoFitMaximumWidth));
@@ -377,13 +376,39 @@ public class ToolWindowDockTests
 
         Assert.Equal(700, dock.ReservedWidth.CurrentValue, precision: 6);
 
-        dock.UnusedScreenWidth = 1500;
-        Dispatcher.UIThread.RunJobs();
+        dock.SetUnusedSpace(1000, 1500);
         Assert.Equal(SizeDefaults.DockedAutoFitMaximumWidth + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue, precision: 6);
 
-        dock.UnusedScreenWidth = 50;
-        Dispatcher.UIThread.RunJobs();
+        dock.SetUnusedSpace(1000, 50);
         Assert.Equal(300 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SetUnusedSpace_GivesTheToolItsWidthAtOnce_BeforeTheNextLayout()
+    {
+        var (dock, _, window) = CreateShownDock(1200, 600);
+        dock.SetUnusedSpace(600, double.NaN);
+        dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, new DockedWidth(500, 300));
+        Dispatcher.UIThread.RunJobs();
+
+        dock.SetUnusedSpace(1000, double.NaN);
+
+        Assert.Equal(300 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Dock_FixedWidthBesideAnAutoFitWindow_LeavesWhatTheOtherSideTakes()
+    {
+        var (dock, _, window) = CreateShownDock(1200, 600);
+        dock.Dock(new Border(), ToolWindowEdge.Left, 200, canResize: true);
+        dock.SetUnusedSpace(double.NaN, 700);
+
+        dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, new DockedWidth(500, 300, 900));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(200 + 500, dock.ReservedWidth.CurrentValue, precision: 6);
         window.Close();
     }
 

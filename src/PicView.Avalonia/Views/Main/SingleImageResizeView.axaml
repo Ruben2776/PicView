@@ -71,9 +71,9 @@
             <Setter Property="Grid.Row" Value="4" />
         </Style>
         <Style Selector="main|SingleImageResizeView:compact Grid.infoValues">
-            <Setter Property="Row" Value="1" />
-            <Setter Property="Column" Value="0" />
-            <Setter Property="ColumnSpan" Value="2" />
+            <Setter Property="Grid.Row" Value="1" />
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.ColumnSpan" Value="2" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="ColumnSpacing" Value="10" />
             <Setter Property="Margin" Value="0,2,0,0" />
@@ -132,6 +132,7 @@
                 Header="{CompiledBinding Translation.DockedLeft.Value,
                                          Mode=OneWay}"
                 IsChecked="{Binding ResizeImageViewModel.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                IsEnabled="{Binding ResizeImageViewModel.CanDockLeft.Value}"
                 ToggleType="Radio" />
 
             <!--  Docked  Right  -->
@@ -139,6 +140,7 @@
                 Header="{CompiledBinding Translation.DockedRight.Value,
                                          Mode=OneWay}"
                 IsChecked="{Binding ResizeImageViewModel.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                IsEnabled="{Binding ResizeImageViewModel.CanDockRight.Value}"
                 ToggleType="Radio" />
 
             <Separator />

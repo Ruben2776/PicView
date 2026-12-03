@@ -737,8 +737,9 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             WindowContentHeight = contentSize.Height,
             ReservedSpace = GetReservedSpace(vm, DockedTools())
         };
-        var fit = ImageFitter.Fit(input);
-        // A docked tool takes the Unused Space: the screen's beside an AutoFit window, else the window's beside the image
+        // A docked tool takes the Unused Space: the screen's beside an AutoFit window, else the window's beside the
+        // image. Neither depends on the tools' width, so the dock takes its new width first, and the image is fitted
+        // once, beside it
         if (state.FitMode is FitMode.AutoFit)
         {
             TellDockTheUnusedSpace(double.NaN, ImageFitter.UnusedScreenWidth(input));
@@ -747,9 +748,25 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         {
             TellDockTheUnusedSpace(ImageFitter.UsedWidth(input), double.NaN);
         }
+
+        var tools = DockedTools();
+        input = input with
+        {
+            // The content is laid out beside the width the tools took at the last layout until the next one
+            WindowContentWidth = Math.Max(0,
+                input.WindowContentWidth - (tools - (window.SharedToolDock?.LaidOutReservedWidth ?? tools))),
+            ReservedSpace = input.ReservedSpace with { ToolWidth = tools }
+        };
+        var fit = ImageFitter.Fit(input);
         if (fit.WindowWidth is 0 || fit.WindowHeight is 0)
         {
             return false;
+        }
+
+        // A docked tool's least width holds the window wider than a very narrow image needs
+        if (window.SharedToolDock?.LeastDockWidth.CurrentValue is { } least && fit.WindowWidth < least)
+        {
+            fit = fit with { WindowWidth = least };
         }
 
         _fittedScreen = screen;
@@ -839,11 +856,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
 
     private void TellDockTheUnusedSpace(double imageUsedWidth, double unusedScreenWidth)
     {
-        if (window.SharedToolDock is { } dock)
-        {
-            dock.ImageUsedWidth = imageUsedWidth;
-            dock.UnusedScreenWidth = unusedScreenWidth;
-        }
+        window.SharedToolDock?.SetUnusedSpace(imageUsedWidth, unusedScreenWidth);
     }
 
     // The room this window's Docked Tool Windows take, which is none in a window without a dock

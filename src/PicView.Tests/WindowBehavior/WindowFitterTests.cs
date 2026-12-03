@@ -2050,6 +2050,108 @@ public class WindowFitterTests
         window.Close();
     }
 
+    private static readonly DockedWidth InfoWidth = new(980, 400, 980);
+
+    [AvaloniaFact]
+    public void Follow_ToolWithADockedWidthBesideAnAutoFitWindow_TakesTheScreensUnusedSpace()
+    {
+        var (fitter, vm, window, dock) = CreateShownAutoFitWindowWithDock(() => Screen(1920, 1040));
+        using var following = fitter.Follow();
+        vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 600, 400));
+        Dispatcher.UIThread.RunJobs();
+
+        dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, InfoWidth);
+        Dispatcher.UIThread.RunJobs();
+
+        // Up to its most, and the image keeps its size
+        Assert.Equal(980 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(600, vm.ImageWidth.Value, precision: 6);
+        Assert.Equal(600 + 980 + ToolWindowDock.EdgeLineThickness, window.ClientSize.Width, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Follow_AutoFitNavigationToAWideImage_FitsTheImageOnceBesideTheNarrowedTool()
+    {
+        var (fitter, vm, window, dock) = CreateShownAutoFitWindowWithDock(() => Screen(1920, 1040));
+        using var following = fitter.Follow();
+        vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 600, 400));
+        Dispatcher.UIThread.RunJobs();
+        dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, InfoWidth);
+        Dispatcher.UIThread.RunJobs();
+        var widths = new List<double>();
+        using var listening = vm.ImageWidth.Skip(1).Subscribe(widths.Add);
+
+        vm.WindowTabs.ActiveTab.Value.Display(Model("b.jpg", 4000, 1000));
+        Dispatcher.UIThread.RunJobs();
+
+        // No room left on the screen: the tool keeps its least width, and the image fits beside it the first time
+        var margin = vm.GlobalSettings.WindowMargin.CurrentValue;
+        var least = 400 + ToolWindowDock.EdgeLineThickness;
+        Assert.Equal(least, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(1920 - margin - least, vm.ImageWidth.Value, precision: 6);
+        Assert.All(widths, width => Assert.Equal(vm.ImageWidth.Value, width, precision: 6));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Follow_ToolWithADockedWidthBesideAnAutoFitWindow_LeavesTheOtherSidesTool()
+    {
+        var (fitter, vm, window, dock) = CreateShownAutoFitWindowWithDock(() => Screen(1920, 1040));
+        using var following = fitter.Follow();
+        vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 800, 400));
+        Dispatcher.UIThread.RunJobs();
+        dock.Dock(new Border(), ToolWindowEdge.Left, 200, canResize: true);
+        Dispatcher.UIThread.RunJobs();
+
+        dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, InfoWidth);
+        Dispatcher.UIThread.RunJobs();
+
+        var margin = vm.GlobalSettings.WindowMargin.CurrentValue;
+        Assert.Equal(800, vm.ImageWidth.Value, precision: 6);
+        Assert.Equal(Math.Min(1920 - margin - 800, 200 + 980 + ToolWindowDock.EdgeLineThickness),
+            dock.ReservedWidth.CurrentValue, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Follow_ToolWithADockedWidthBesideAWindowThatKeepsItsSize_TakesTheUnusedSpaceBesideTheImage()
+    {
+        Border? content = null;
+        var (fitter, vm, window) = CreateWindow(() => Screen(1920, 1040),
+            () => content?.Bounds.Size ?? default);
+        content = new Border();
+        var dock = new ToolWindowDock();
+        dock.Children.Add(content);
+        window.Content = dock;
+        window.SharedToolDock = dock;
+        window.Width = 1200;
+        window.Height = 700;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        using var following = fitter.Follow();
+        vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 400, 300));
+        Dispatcher.UIThread.RunJobs();
+
+        dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, InfoWidth);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(1200 - 400, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(400, vm.ImageWidth.Value, precision: 6);
+
+        // A wider image leaves less: the tool narrows to its least, and the image fits beside it the first time
+        var widths = new List<double>();
+        using var listening = vm.ImageWidth.Skip(1).Subscribe(widths.Add);
+        vm.WindowTabs.ActiveTab.Value.Display(Model("b.jpg", 1000, 300));
+        Dispatcher.UIThread.RunJobs();
+
+        var least = 400 + ToolWindowDock.EdgeLineThickness;
+        Assert.Equal(least, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(1200 - least, vm.ImageWidth.Value, precision: 6);
+        Assert.All(widths, width => Assert.Equal(vm.ImageWidth.Value, width, precision: 6));
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void GetReservedSpace_WithDockedTools_ReservesThem()
     {

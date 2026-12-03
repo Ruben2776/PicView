@@ -44,8 +44,6 @@ public sealed class ToolWindowDock : Panel
     private readonly ReactiveProperty<double> _leastWidth = new(0);
     private readonly Border _preview;
     private double _previewExtent;
-    private double _imageUsedWidth = double.NaN;
-    private double _unusedScreenWidth = double.NaN;
     private Slot? _tearing;
     private bool _tornOff;
     private PixelPoint _pressedAt;
@@ -108,44 +106,51 @@ public sealed class ToolWindowDock : Panel
     public ReadOnlyReactiveProperty<double> LeastDockWidth => _leastWidth;
 
     /// <summary>
-    /// The width the content uses to show its image when its width is not limited, or NaN when it is not known. A tool
-    /// with a <see cref="DockedWidth"/> takes the Unused Space beyond it, down to its minimum, so it grows and narrows
-    /// with the room the image leaves. Without it, the tool takes its preferred width. Set on the UI thread.
+    /// The width the content uses to show its image when its width is not limited, or NaN when it is not known. Beside
+    /// it, a tool with a <see cref="DockedWidth"/> takes the window's Unused Space. See <see cref="SetUnusedSpace"/>.
     /// </summary>
-    public double ImageUsedWidth
-    {
-        get => _imageUsedWidth;
-        set
-        {
-            if (value.Equals(_imageUsedWidth))
-            {
-                return;
-            }
-
-            _imageUsedWidth = value;
-            InvalidateMeasure();
-        }
-    }
+    public double ImageUsedWidth { get; private set; } = double.NaN;
 
     /// <summary>
     /// Beside an AutoFit window, the screen's Unused Space: the work area's width beyond the window AutoFit would size
-    /// without the docked tools, or NaN when the window does not follow its image. A tool with a
-    /// <see cref="DockedWidth"/> takes it, between its minimum and <see cref="DockedWidth.AutoFitMaximum"/>, and the
-    /// window grows by it. Wins over <see cref="ImageUsedWidth"/>. Set on the UI thread.
+    /// without any docked tool, or NaN when the window does not follow its image. See <see cref="SetUnusedSpace"/>.
     /// </summary>
-    public double UnusedScreenWidth
-    {
-        set
-        {
-            if (value.Equals(_unusedScreenWidth))
-            {
-                return;
-            }
+    public double UnusedScreenWidth { get; private set; } = double.NaN;
 
-            _unusedScreenWidth = value;
-            InvalidateMeasure();
+    /// <summary>
+    /// Sets what a tool with a <see cref="DockedWidth"/> takes its width from, and gives it that width now, so a Fit
+    /// made right after reads the width the tools will take from <see cref="ReservedWidth"/>. Call on the UI thread.
+    /// </summary>
+    /// <param name="imageUsedWidth">The <see cref="ImageUsedWidth"/>: in a window that keeps its size, the tool takes
+    /// what the window has beyond it, down to its minimum.</param>
+    /// <param name="unusedScreenWidth">The <see cref="UnusedScreenWidth"/>: beside an AutoFit window, the tool takes it,
+    /// less what the other side takes, between its minimum and <see cref="DockedWidth.AutoFitMaximum"/>, and the window
+    /// grows by it. Wins over <paramref name="imageUsedWidth"/>.</param>
+    /// <remarks>With neither known, the tool takes its preferred width, and gives it up first as the window narrows.
+    /// </remarks>
+    public void SetUnusedSpace(double imageUsedWidth, double unusedScreenWidth)
+    {
+        if (imageUsedWidth.Equals(ImageUsedWidth) && unusedScreenWidth.Equals(UnusedScreenWidth))
+        {
+            return;
         }
+
+        ImageUsedWidth = imageUsedWidth;
+        UnusedScreenWidth = unusedScreenWidth;
+        // Before the dock's first layout its width is not known, and its measure works the widths out
+        if (Bounds.Width > 0 && UpdateFixedExtents(Bounds.Width))
+        {
+            PublishReserved();
+        }
+
+        InvalidateMeasure();
     }
+
+    /// <summary>
+    /// The width the Docked Tool Windows took when the content was last laid out. Until the next layout, the content's
+    /// width is short of what it will be by <see cref="ReservedWidth"/> less this.
+    /// </summary>
+    public double LaidOutReservedWidth { get; private set; }
 
     /// <summary>
     /// The sides that hold a Tool Window.
@@ -471,26 +476,12 @@ public sealed class ToolWindowDock : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        // A tool that cannot resize takes what its content asks for, which may change as it is used
-        var contentSized = false;
+        // A tool with a fixed width follows the window's width and the Unused Space. A tool that cannot resize takes
+        // what its content asks for, which may change as it is used
+        var contentSized = UpdateFixedExtents(availableSize.Width);
         foreach (var slot in _slots.Values)
         {
-            if (slot.FixedWidth is { } fixedWidth)
-            {
-                // The tool takes the change in the window's width before the image does
-                var fixedExtent = ShrinkFirstExtent(slot.Edge, fixedWidth, slot.Extent, slot.WidthAtExtent,
-                    availableSize.Width);
-                slot.WidthAtExtent = availableSize.Width;
-                if (!fixedExtent.Equals(slot.Extent))
-                {
-                    slot.Extent = fixedExtent;
-                    contentSized = true;
-                }
-
-                continue;
-            }
-
-            if (slot.CanResize)
+            if (slot.CanResize || slot.FixedWidth is not null)
             {
                 continue;
             }
@@ -556,6 +547,29 @@ public sealed class ToolWindowDock : Panel
     // A tool that cannot resize is free in its width, and has the dock's height
     private static Size ContentSizedAvailable(Size available) => new(double.PositiveInfinity, available.Height);
 
+    // Works out the width of each tool with a fixed width at the dock's width. Whether any changed
+    private bool UpdateFixedExtents(double width)
+    {
+        var changed = false;
+        foreach (var slot in _slots.Values)
+        {
+            if (slot.FixedWidth is not { } fixedWidth)
+            {
+                continue;
+            }
+
+            var extent = ShrinkFirstExtent(slot.Edge, fixedWidth, slot.Extent, slot.WidthAtExtent, width);
+            slot.WidthAtExtent = width;
+            if (!extent.Equals(slot.Extent))
+            {
+                slot.Extent = extent;
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
     // The width a tool that cannot resize takes out of what it asks for: the content keeps its least room, and the
     // tool narrows with the window down to the least it fits in. What it asks for when the dock's width is free, as in
     // a window that follows its content
@@ -567,11 +581,11 @@ public sealed class ToolWindowDock : Panel
     // the dock's width goes from previousWidth to width
     private double ShrinkFirstExtent(ToolWindowEdge edge, DockedWidth fixedWidth, double current, double previousWidth,
         double width) =>
-        double.IsFinite(_unusedScreenWidth)
-            ? ToolWindowDocking.UnusedScreenExtent(_unusedScreenWidth, fixedWidth.Minimum + EdgeLineThickness,
-                fixedWidth.AutoFitMaximum + EdgeLineThickness)
-            : double.IsFinite(width) && double.IsFinite(_imageUsedWidth)
-            ? ToolWindowDocking.UnusedSpaceExtent(width, _imageUsedWidth, fixedWidth.Minimum + EdgeLineThickness,
+        double.IsFinite(UnusedScreenWidth)
+            ? ToolWindowDocking.UnusedScreenExtent(UnusedScreenWidth - ExtentAt(Opposite(edge)),
+                fixedWidth.Minimum + EdgeLineThickness, fixedWidth.AutoFitMaximum + EdgeLineThickness)
+            : double.IsFinite(width) && double.IsFinite(ImageUsedWidth)
+            ? ToolWindowDocking.UnusedSpaceExtent(width, ImageUsedWidth, fixedWidth.Minimum + EdgeLineThickness,
                 ExtentAt(Opposite(edge)), MinimumContentSize)
             : ToolWindowDocking.ShrinkFirstExtent(current, previousWidth, width,
                 fixedWidth.Preferred + EdgeLineThickness, fixedWidth.Minimum + EdgeLineThickness,
@@ -585,7 +599,8 @@ public sealed class ToolWindowDock : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var left = ExtentAt(ToolWindowEdge.Left);
-        var contentWidth = Math.Max(0, finalSize.Width - left - ExtentAt(ToolWindowEdge.Right));
+        LaidOutReservedWidth = left + ExtentAt(ToolWindowEdge.Right);
+        var contentWidth = Math.Max(0, finalSize.Width - LaidOutReservedWidth);
         foreach (var child in Children)
         {
             if (ReferenceEquals(child, _preview))
