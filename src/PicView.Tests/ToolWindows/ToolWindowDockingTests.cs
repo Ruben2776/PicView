@@ -278,12 +278,12 @@ public class ToolWindowDockingTests
     [Theory]
     [InlineData(900, 900)]
     // Capped at its most
-    [InlineData(1600, SizeDefaults.AutoFitMaximumWidth)]
+    [InlineData(1600, SizeDefaults.DockedAutoFitMaximumWidth)]
     // Never below its minimum, so the image gives up the rest
     [InlineData(100, 400)]
     public void UnusedScreenExtent_TakesTheScreensUnusedSpace_BetweenItsMinimumAndItsMost(double unused,
         double expected)
     {
-        Assert.Equal(expected, ToolWindowDocking.UnusedScreenExtent(unused, 400, SizeDefaults.AutoFitMaximumWidth));
+        Assert.Equal(expected, ToolWindowDocking.UnusedScreenExtent(unused, 400, SizeDefaults.DockedAutoFitMaximumWidth));
     }
 }

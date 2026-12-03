@@ -14,7 +14,7 @@ public static class SizeDefaults
     
     public const int TabHeight = 30;
     
-    public const int AutoFitMaximumWidth = 980;
+    public const int DockedAutoFitMaximumWidth = 980;
     
     
     // Breakpoints
