@@ -377,6 +377,32 @@ public sealed class Keymap : IEquatable<Keymap>
     }
 
     /// <summary>
+    /// Migrates a keymap from before the Soft proof Action: its Keybinds in <paramref name="defaults"/> are added
+    /// when Soft proof has no Keybind yet, each only where neither layer binds it already.
+    /// </summary>
+    /// <returns>This keymap when nothing needs adding.</returns>
+    public Keymap WithSoftProofKeybind(Keymap defaults)
+    {
+        if (KeybindsFor(Actions.SoftProof).Count > 0)
+        {
+            return this;
+        }
+
+        Dictionary<Keybind, string>? actions = null;
+        foreach (var (keybind, action) in defaults._actions)
+        {
+            if (string.Equals(action, Actions.SoftProof, StringComparison.Ordinal) &&
+                !_actions.ContainsKey(keybind) && !_contextual.ContainsKey(keybind))
+            {
+                actions ??= new Dictionary<Keybind, string>(_actions);
+                actions[keybind] = action;
+            }
+        }
+
+        return actions is null ? this : new Keymap(actions.ToFrozenDictionary(), _contextual);
+    }
+
+    /// <summary>
     /// Whether binding the arrow Contextual Action <paramref name="contextualAction"/> to <paramref name="keybind"/>
     /// leaves the key doing what it did: the ordinary layer binds it to nothing, or to the Action the arrow falls
     /// through to. Other Contextual Actions always do.

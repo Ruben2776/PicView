@@ -345,6 +345,43 @@ public class KeymapTests
         Assert.Same(keymap, keymap.WithAnimationKeybinds(keymap));
     }
 
+    private const string DefaultsWithSoftProof = """
+                                                 {
+                                                   "Right": "Next",
+                                                   "Shift+P": "SoftProof"
+                                                 }
+                                                 """;
+
+    private static Keymap WithSoftProof(string userJson) =>
+        Keymap.FromJson(userJson, DefaultsWithSoftProof)
+            .WithSoftProofKeybind(Keymap.FromJson(null, DefaultsWithSoftProof));
+
+    [Fact]
+    public void WithSoftProofKeybind_FileFromBefore_GainsShiftP()
+    {
+        var keymap = WithSoftProof("""{ "Right": "Next" }""");
+
+        Assert.Equal(KeymapResolution.Action("SoftProof"), keymap.Resolve(new Keybind(Key.P, KeyModifiers.Shift)));
+        Assert.Equal(KeymapResolution.Action("Next"), keymap.Resolve(new Keybind(Key.Right)));
+    }
+
+    [Fact]
+    public void WithSoftProofKeybind_ShiftPTaken_KeepsTheUsersAction()
+    {
+        var keymap = WithSoftProof("""{ "Shift+P": "Print" }""");
+
+        Assert.Equal(KeymapResolution.Action("Print"), keymap.Resolve(new Keybind(Key.P, KeyModifiers.Shift)));
+        Assert.Empty(keymap.KeybindsFor("SoftProof"));
+    }
+
+    [Fact]
+    public void WithSoftProofKeybind_SoftProofAlreadyBound_AddsNothing()
+    {
+        var keymap = Keymap.FromJson("""{ "F9": "SoftProof" }""", DefaultsWithSoftProof);
+
+        Assert.Same(keymap, keymap.WithSoftProofKeybind(Keymap.FromJson(null, DefaultsWithSoftProof)));
+    }
+
     private static Keymap Migrated(string userJson) =>
         Keymap.FromJson(userJson, DefaultsWithArrows)
             .WithContextualNavigation(Keymap.FromJson(null, DefaultsWithArrows));
