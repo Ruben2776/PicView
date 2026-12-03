@@ -383,8 +383,7 @@ public class TabViewModel : IDisposable
     /// What changed in what the tab shows: once per <see cref="Display"/>, <see cref="DisplaySingleImage"/> and
     /// <see cref="ShowPage"/>, after the models, their bindables and the View History hold the new values, once per
     /// shown file that changed on disk, and once per <see cref="ShowRedecoded"/>. It fires on the thread that showed the
-    /// image, so a subscriber that touches the
-    /// UI hops to its thread itself. This is the one change the UI reacts to.
+    /// image, so a subscriber that touches the UI hops to its thread itself. This is the one change the UI reacts to.
     /// </summary>
     public Observable<ShownChange> Shown => _shown;
 
@@ -447,7 +446,7 @@ public class TabViewModel : IDisposable
     /// and a comparison keeps its swap, alignment and pin. <see cref="Shown"/> fires a
     /// <see cref="ShownChange.Redecoded"/>.
     /// </summary>
-    /// <returns>Whether they show: false when the tab shows other files by now, which a step showed decoded anew.</returns>
+    /// <returns>Whether they show: false when the tab shows other files by now, which a step decoded anew.</returns>
     public bool ShowRedecoded(ImageModel primary, ImageModel? secondary)
     {
         // Read once, as a load on another thread can show other models meanwhile
