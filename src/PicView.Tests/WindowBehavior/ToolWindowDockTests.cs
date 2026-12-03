@@ -21,7 +21,7 @@ public class ToolWindowDockTests
         Assert.True(docked);
         Assert.Contains(ToolWindowEdge.Right, dock.TakenEdges);
         Assert.Equal(ToolWindowEdge.Right, dock.EdgeOf(view));
-        Assert.Equal(new Size(300, 0), dock.Reserved.CurrentValue);
+        Assert.Equal(300, dock.ReservedWidth.CurrentValue);
         Assert.Equal(500, content.Bounds.Width, precision: 6);
         Assert.Equal(600, content.Bounds.Height, precision: 6);
         window.Close();
@@ -41,29 +41,24 @@ public class ToolWindowDockTests
         Assert.Equal(ToolWindowEdge.Left, dock.EdgeOf(first));
         Assert.Null(dock.EdgeOf(second));
         Assert.Null(second.Parent);
-        Assert.Equal(new Size(200, 0), dock.Reserved.CurrentValue);
+        Assert.Equal(200, dock.ReservedWidth.CurrentValue);
         window.Close();
     }
 
     [AvaloniaFact]
-    public void Dock_ToolsAtEveryEdge_ReserveBothAxes_AndTheSidesSitBetweenTopAndBottom()
+    public void Dock_ToolsAtBothSides_ReserveTheirWidth_AndTakeTheWholeHeight()
     {
         var (dock, content, window) = CreateShownDock(1000, 800);
         var left = new Border();
-        var top = new Border();
 
         dock.Dock(left, ToolWindowEdge.Left, 150, canResize: true);
-        dock.Dock(top, ToolWindowEdge.Top, 130, canResize: true);
         dock.Dock(new Border(), ToolWindowEdge.Right, 250, canResize: true);
-        dock.Dock(new Border(), ToolWindowEdge.Bottom, 170, canResize: true);
         Dispatcher.UIThread.RunJobs();
 
-        // The top and bottom tools each take a 12 px Drag Handle on top of their remembered size
-        Assert.Equal(new Size(400, 324), dock.Reserved.CurrentValue);
-        Assert.Equal(new Rect(150, 142, 600, 476), content.Bounds);
-        // The slot each view sits in: the top one spans the width, the left one starts below it
-        Assert.Equal(new Rect(0, 0, 1000, 142), ((Control)top.Parent!).Bounds);
-        Assert.Equal(new Rect(0, 142, 150, 476), ((Control)left.Parent!).Bounds);
+        Assert.Equal(400, dock.ReservedWidth.CurrentValue);
+        Assert.Equal(new Rect(150, 0, 600, 800), content.Bounds);
+        // The slot the view sits in
+        Assert.Equal(new Rect(0, 0, 150, 800), ((Control)left.Parent!).Bounds);
         window.Close();
     }
 
@@ -72,9 +67,9 @@ public class ToolWindowDockTests
     {
         var (dock, _, window) = CreateShownDock(800, 600);
 
-        dock.Dock(new Border(), ToolWindowEdge.Bottom, 10, canResize: true);
+        dock.Dock(new Border(), ToolWindowEdge.Left, 10, canResize: true);
 
-        Assert.Equal(new Size(0, ToolWindowDock.MinimumDockedSize), dock.Reserved.CurrentValue);
+        Assert.Equal(ToolWindowDock.MinimumDockedSize, dock.ReservedWidth.CurrentValue);
         window.Close();
     }
 
@@ -88,28 +83,9 @@ public class ToolWindowDockTests
         Dispatcher.UIThread.RunJobs();
 
         // Its content and the line along its inner side
-        Assert.Equal(new Size(180 + ToolWindowDock.EdgeLineThickness, 0), dock.Reserved.CurrentValue);
+        Assert.Equal(180 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue);
         Assert.Equal(620 - ToolWindowDock.EdgeLineThickness, content.Bounds.Width, precision: 6);
         Assert.Null(dock.Undock(view));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void Dock_ToolThatCannotResizeAtTheBottom_TakesTheHeightItsContentNeedsAtTheDocksWidth()
-    {
-        // Ten items of 100 wrap to three a row at 300 wide: four rows, where an unlimited width would give one
-        var (dock, _, window) = CreateShownDock(300, 600);
-        var view = new WrapPanel();
-        for (var i = 0; i < 10; i++)
-        {
-            view.Children.Add(new Border { Width = 100, Height = 20 });
-        }
-
-        dock.Dock(view, ToolWindowEdge.Bottom, null, canResize: false);
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(80, view.Bounds.Height, precision: 6);
-        Assert.True(dock.Reserved.CurrentValue.Height >= 80);
         window.Close();
     }
 
@@ -117,13 +93,13 @@ public class ToolWindowDockTests
     public void Dock_ToolThatCannotResizeAsksForMoreThanTheRoom_LeavesTheContentItsLeastRoom()
     {
         var (dock, content, window) = CreateShownDock(800, 300);
-        var view = new Border { Width = 180, Height = 500 };
+        var view = new Border { Width = 900, Height = 90 };
 
-        dock.Dock(view, ToolWindowEdge.Bottom, null, canResize: false);
+        dock.Dock(view, ToolWindowEdge.Left, null, canResize: false);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(100, content.Bounds.Height, precision: 6);
-        Assert.Equal(200, dock.Reserved.CurrentValue.Height, precision: 6);
+        Assert.Equal(100, content.Bounds.Width, precision: 6);
+        Assert.Equal(700, dock.ReservedWidth.CurrentValue, precision: 6);
         window.Close();
     }
 
@@ -138,7 +114,7 @@ public class ToolWindowDockTests
         view.Width = 220;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(new Size(220 + ToolWindowDock.EdgeLineThickness, 0), dock.Reserved.CurrentValue);
+        Assert.Equal(220 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue);
         window.Close();
     }
 
@@ -172,7 +148,7 @@ public class ToolWindowDockTests
         Assert.Equal(300, size);
         Assert.Empty(dock.TakenEdges);
         Assert.Null(view.Parent);
-        Assert.Equal(default, dock.Reserved.CurrentValue);
+        Assert.Equal(0, dock.ReservedWidth.CurrentValue);
         Assert.Equal(800, content.Bounds.Width, precision: 6);
         window.Close();
     }
@@ -211,35 +187,21 @@ public class ToolWindowDockTests
     }
 
     [AvaloniaFact]
-    public void ShowPreview_RightEdge_CoversTheRoomBetweenTheTopAndBottomTools()
+    public void ShowPreview_RightSide_CoversItsWidthTheWholeHeight()
     {
         var (dock, _, window) = CreateShownDock(800, 600);
-        dock.Dock(new Border(), ToolWindowEdge.Top, 150, canResize: true);
-        dock.Dock(new Border(), ToolWindowEdge.Bottom, 130, canResize: true);
+        dock.Dock(new Border(), ToolWindowEdge.Left, 150, canResize: true);
 
         dock.ShowPreview(ToolWindowEdge.Right, 250);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(ToolWindowEdge.Right, dock.PreviewEdge);
-        Assert.Equal(new Rect(550, 162, 250, 296), dock.PreviewBounds);
+        Assert.Equal(new Rect(550, 0, 250, 600), dock.PreviewBounds);
         window.Close();
     }
 
     [AvaloniaFact]
-    public void ShowPreview_BottomEdge_SpansTheWidth()
-    {
-        var (dock, _, window) = CreateShownDock(800, 600);
-        dock.Dock(new Border(), ToolWindowEdge.Left, 150, canResize: true);
-
-        dock.ShowPreview(ToolWindowEdge.Bottom, 80);
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(new Rect(0, 520, 800, 80), dock.PreviewBounds);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void ShowPreview_LeavesReservedAndContentUnchanged()
+    public void ShowPreview_LeavesTheReservedWidthAndContentUnchanged()
     {
         var (dock, content, window) = CreateShownDock(800, 600);
         dock.Dock(new Border(), ToolWindowEdge.Right, 300, canResize: true);
@@ -249,7 +211,7 @@ public class ToolWindowDockTests
         dock.ShowPreview(ToolWindowEdge.Left, 200);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(new Size(300, 0), dock.Reserved.CurrentValue);
+        Assert.Equal(300, dock.ReservedWidth.CurrentValue);
         Assert.Equal(contentBounds, content.Bounds);
         window.Close();
     }
