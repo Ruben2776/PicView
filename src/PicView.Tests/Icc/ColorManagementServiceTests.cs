@@ -98,6 +98,53 @@ public class ColorManagementServiceTests : IDisposable
     }
 
     [Fact]
+    public void Recompute_CustomFileMissingThenWritten_ReadsItAgain()
+    {
+        using var service = Create();
+        var path = Path.Combine(_directory, "later.icc");
+        _settings.CustomProfilePath.Value = path;
+        _settings.ColorTargetIndex.Value = (int)ColorTarget.Custom;
+        Assert.Equal("Missing", service.TargetNote.CurrentValue);
+
+        Write("later.icc", ColorProfiles.AdobeRGB1998.ToByteArray());
+        service.UpdateDisplay(0);
+
+        Assert.NotNull(service.Current.CurrentValue.Target);
+        Assert.Null(service.TargetNote.CurrentValue);
+        Assert.Equal(1, _reloads);
+    }
+
+    [Fact]
+    public void Recompute_ProofFileMissingThenWritten_ReadsItAgain()
+    {
+        using var service = Create();
+        _settings.ProofProfilePath.Value = Path.Combine(_directory, "later.icc");
+        Assert.Equal("Missing", service.ProofNote.CurrentValue);
+
+        Write("later.icc", ColorProfiles.CoatedFOGRA39.ToByteArray());
+        service.IsSoftProofing.Value = true;
+
+        Assert.True(service.IsSoftProofing.Value);
+        Assert.True(service.HasProofProfile.CurrentValue);
+        Assert.Null(service.ProofNote.CurrentValue);
+        Assert.NotNull(service.Current.CurrentValue.Proof);
+    }
+
+    [Fact]
+    public void Recompute_ValidCustomFile_IsNotReadAgain()
+    {
+        using var service = Create();
+        _settings.CustomProfilePath.Value = Write("adobe.icc", ColorProfiles.AdobeRGB1998.ToByteArray());
+        _settings.ColorTargetIndex.Value = (int)ColorTarget.Custom;
+        var target = service.Current.CurrentValue.Target;
+
+        service.UpdateDisplay(0);
+
+        Assert.Same(target, service.Current.CurrentValue.Target);
+        Assert.Equal(1, _reloads);
+    }
+
+    [Fact]
     public void Custom_CmykFile_FallsBackToSrgbAsNotIcc()
     {
         using var service = Create();

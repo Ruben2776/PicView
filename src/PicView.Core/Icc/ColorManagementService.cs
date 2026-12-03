@@ -11,7 +11,7 @@ namespace PicView.Core.Icc;
 /// </summary>
 /// <remarks>
 /// A profile file is read when its path changes, not per image, so an unchanged input keeps its profile instance and
-/// the transform keeps its identity. Reloads are coalesced: one runs at a time, and changes during it run exactly one
+/// the transform keeps its identity. A file that was rejected is read again on each recompute until it is accepted. Reloads are coalesced: one runs at a time, and changes during it run exactly one
 /// more, which reads the latest transform. A change never waits for a reload.
 /// </remarks>
 public sealed class ColorManagementService : IDisposable
@@ -176,7 +176,8 @@ public sealed class ColorManagementService : IDisposable
                 return _displayTarget;
             case ColorTarget.Custom:
                 var path = _settings.CustomProfilePath.Value ?? "";
-                if (!string.Equals(path, _customPath, StringComparison.Ordinal))
+                // A rejected file is read again, as it may have been fixed or put in place since
+                if (!string.Equals(path, _customPath, StringComparison.Ordinal) || _customNote is not null)
                 {
                     _customPath = path;
                     (_customTarget, _customNote) = ReadTarget(path);
@@ -227,7 +228,8 @@ public sealed class ColorManagementService : IDisposable
 
     private void ReadProof(string path)
     {
-        if (string.Equals(path, _proofPath, StringComparison.Ordinal))
+        // A rejected file is read again, as it may have been fixed or put in place since
+        if (string.Equals(path, _proofPath, StringComparison.Ordinal) && _proofRejection is null)
         {
             return;
         }
