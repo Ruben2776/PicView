@@ -19,6 +19,15 @@ public class ResizeImageViewModel : IDisposable
     private bool _isInternalChange;
     private string? _lastTempFilePath;
 
+    // How long the output size waits for the settings and image to settle before it encodes a trial file
+    private static readonly TimeSpan OutputFileSizeDelay = TimeSpan.FromMilliseconds(500);
+
+    // Asks for the output size again when nothing it reads has changed, as a new image of the same size
+    private readonly Subject<Unit> _outputFileSizeRequested = new();
+
+    // Cancelled by every request, so an output size that is still being worked out is dropped for the newer one
+    private CancellationTokenSource _outputFileSizeCts = new();
+
     public BindableReactiveProperty<uint> OriginalPixelWidth { get; } = new();
     public BindableReactiveProperty<uint> OriginalPixelHeight { get; } = new();
     public BindableReactiveProperty<string> OriginalFileSize { get; } = new();
@@ -44,14 +53,14 @@ public class ResizeImageViewModel : IDisposable
     /// </summary>
     public BindableReactiveProperty<bool> IsNoResize { get; } = new();
 
-    public BindableReactiveProperty<string> PercentWidth { get; } = new("100");
-    public BindableReactiveProperty<string> PercentHeight { get; } = new("100");
+    public BindableReactiveProperty<string> PercentWidth { get; } = new("100", StringComparer.Ordinal);
+    public BindableReactiveProperty<string> PercentHeight { get; } = new("100", StringComparer.Ordinal);
 
     /// <summary>The image's file type, as "JPG"; empty for an image that is not a file.</summary>
-    public BindableReactiveProperty<string> OriginalExtension { get; } = new(string.Empty);
+    public BindableReactiveProperty<string> OriginalExtension { get; } = new(string.Empty, StringComparer.Ordinal);
 
     /// <summary>The file type a save writes: the image's own, or the one it is converted to.</summary>
-    public BindableReactiveProperty<string> OutputExtension { get; } = new(string.Empty);
+    public BindableReactiveProperty<string> OutputExtension { get; } = new(string.Empty, StringComparer.Ordinal);
 
     /// <summary>Whether a save removes the image metadata from the file it wrote, as Image Info's command does.</summary>
     public BindableReactiveProperty<bool> IsRemovingMetadata { get; } = new();
@@ -78,7 +87,7 @@ public class ResizeImageViewModel : IDisposable
     {
         _mainVm = mainVm;
 
-        Observable.EveryValueChanged(_mainVm.WindowTabs.ActiveTab.Value, tab => tab.Model).Subscribe(UpdateFromImageChange, 
+        Observable.EveryValueChanged(_mainVm.WindowTabs.ActiveTab.Value, tab => tab.Model, _outputFileSizeCts.Token).Subscribe(UpdateFromImageChange, 
                 DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
             .AddTo(ref _disposables);
 
@@ -137,14 +146,26 @@ public class ResizeImageViewModel : IDisposable
             DesiredPixelHeight.Select(_ => Unit.Default),
             Quality.Select(_ => Unit.Default),
             SelectedConversionIndex.Select(_ => Unit.Default),
-            IsNoResize.Select(_ => Unit.Default)
+            IsNoResize.Select(_ => Unit.Default),
+            _outputFileSizeRequested
         )
-        .Debounce(TimeSpan.FromMilliseconds(50))
+        .Do(_ => CancelOutputFileSize())
+        .Debounce(OutputFileSizeDelay)
         .SubscribeAwait(async (_, _) =>
         {
-            await UpdateOutputFileSizeAsync().ConfigureAwait(false);
+            // The source made by the last request, which the debounce let through
+            var token = Volatile.Read(ref _outputFileSizeCts).Token;
+            await UpdateOutputFileSizeAsync(token).ConfigureAwait(false);
         }, DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(UpdateOutputFileSizeAsync)))
         .AddTo(ref _disposables);
+    }
+
+    // Stops the output size being worked out, if it is, and starts a new source for the next one. The old source is
+    // not disposed, as the work it cancels may still be reading its token
+    private void CancelOutputFileSize()
+    {
+        var previous = Interlocked.Exchange(ref _outputFileSizeCts, new CancellationTokenSource());
+        previous.Cancel();
     }
 
     private void UpdateFromImageChange(ImageModel? model)
@@ -153,6 +174,11 @@ public class ResizeImageViewModel : IDisposable
         {
             return;
         }
+
+        // The last image's output size is wrong for this one, so it is blank until the new one is worked out
+        CancelOutputFileSize();
+        OutputFileSize.Value = string.Empty;
+
         OriginalPixelWidth.Value = _mainVm.WindowTabs.ActiveTab.CurrentValue.Model.PixelWidth;
         OriginalPixelHeight.Value = _mainVm.WindowTabs.ActiveTab.CurrentValue.Model.PixelHeight;
         
@@ -191,7 +217,7 @@ public class ResizeImageViewModel : IDisposable
             OriginalFileSize.Value = string.Empty;
         }
 
-        _ = UpdateOutputFileSizeAsync();
+        _outputFileSizeRequested.OnNext(Unit.Default);
     }
 
     // Sets the pixels from a percentage typed in; linked, the other side takes the same percentage
@@ -623,11 +649,21 @@ public class ResizeImageViewModel : IDisposable
         SyncPercentagesFromPixels();
         ShowReset.Value = false;
 
-        _ = UpdateOutputFileSizeAsync();
+        _outputFileSizeRequested.OnNext(Unit.Default);
     }
 
-    public async Task UpdateOutputFileSizeAsync()
+    /// <summary>
+    /// Encodes a trial file with the current settings and shows its size in <see cref="OutputFileSize"/>. A cancelled
+    /// one leaves the size as it is.
+    /// </summary>
+    public async Task UpdateOutputFileSizeAsync(CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+
         var tab = _mainVm.WindowTabs.ActiveTab.CurrentValue;
 
         var fileInfo = tab.FileInfo.CurrentValue ?? tab.Model?.FileInfo;
@@ -652,7 +688,8 @@ public class ResizeImageViewModel : IDisposable
         {
             var quality = GetQualityValue(ext, tempFilePath);
 
-            using var magickImage = new MagickImage(fileInfo);
+            using var magickImage = new MagickImage();
+            await magickImage.ReadAsync(fileInfo, cancellationToken).ConfigureAwait(false);
             if (quality is not null)
             {
                 magickImage.Quality = quality.Value;
@@ -674,13 +711,18 @@ public class ResizeImageViewModel : IDisposable
                 magickImage.Resize(w, h);
             }
 
-            await magickImage.WriteAsync(tempFilePath).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            await magickImage.WriteAsync(tempFilePath, cancellationToken).ConfigureAwait(false);
 
             var tempFileInfo = new FileInfo(tempFilePath);
-            if (tempFileInfo.Exists)
+            if (tempFileInfo.Exists && !cancellationToken.IsCancellationRequested)
             {
                 OutputFileSize.Value = tempFileInfo.Length.GetReadableFileSize();
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A newer image or setting asked for the output size again
         }
         catch (Exception e)
         {
@@ -744,6 +786,8 @@ public class ResizeImageViewModel : IDisposable
     public void Dispose()
     {
         _disposables.Dispose();
+        _outputFileSizeCts.Cancel();
+        _outputFileSizeRequested.Dispose();
         DesiredPixelWidth.Dispose();
         DesiredPixelHeight.Dispose();
         Quality.Dispose();
