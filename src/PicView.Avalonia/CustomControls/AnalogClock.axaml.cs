@@ -5,7 +5,6 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using PicView.Avalonia.Animations;
 using PicView.Avalonia.UI;
 
 namespace PicView.Avalonia.CustomControls;
@@ -29,7 +28,6 @@ public partial class AnalogClock : UserControl
     private Arc? _elapsedHoursArc;
     private Arc? _elapsedMinutesArc;
     private Border? _hourHand;
-    private DateTime _initialTime;
 
     private bool _isDraggingHourHand;
     private bool _isDraggingHours;
@@ -47,7 +45,6 @@ public partial class AnalogClock : UserControl
     public AnalogClock()
     {
         InitializeComponent();
-        _initialTime = SelectedTime;
         _isPM = SelectedTime.Hour >= 12;
         _is24Hour = !DateTimeFormatInfo.CurrentInfo.ShortTimePattern.Contains("tt", StringComparison.Ordinal);
 
@@ -66,9 +63,6 @@ public partial class AnalogClock : UserControl
 
             EnsureProperSize();
 
-            CancelButton.Click += async (_, _) => await Cancel().ConfigureAwait(true);
-            AcceptButton.Click += async (_, _) => await Accept().ConfigureAwait(true);
-
             AmBtn.Click += (_, _) => SetMeridiem(false);
             PmBtn.Click += (_, _) => SetMeridiem(true);
 
@@ -86,9 +80,6 @@ public partial class AnalogClock : UserControl
         set => SetValue(SelectedTimeProperty, value);
     }
 
-    public event EventHandler? Accepted;
-    public event EventHandler? Cancelled;
-
     // This callback is triggered whenever the SelectedTime property changes.
     private static DateTime CoerceSelectedTime(AvaloniaObject instance, DateTime value)
     {
@@ -99,7 +90,6 @@ public partial class AnalogClock : UserControl
 
         // When the property is set externally, update the clock's visual state.
         clock.UpdateHands(value);
-        clock._initialTime = value; // Update initial time for cancel functionality
 
         return value;
     }
@@ -108,24 +98,14 @@ public partial class AnalogClock : UserControl
 
     private void EnsureProperSize()
     {
-        double clockWidth;
         if (double.IsNaN(ClockContainer.Width) || double.IsNaN(ClockContainer.Height))
         {
-            ClockContainer.Width = ClockContainer.Height = clockWidth = 300;
+            ClockContainer.Width = ClockContainer.Height = 300;
         }
         else if (Math.Abs(Width - Height) > .1)
         {
-            var highestNumber = Math.Max(Width, Height);
-            ClockContainer.Width = ClockContainer.Height = clockWidth = highestNumber;
+            ClockContainer.Width = ClockContainer.Height = Math.Max(Width, Height);
         }
-        else
-        {
-            clockWidth = ClockContainer.Width;
-        }
-
-        var newWidth = clockWidth / 2 + OuterBorder.Padding.Left + OuterBorder.Padding.Right;
-        AcceptButton.Width = CancelButton.Width = newWidth;
-        DownArrow.Margin = new Thickness(newWidth, -1, 0, 0);
     }
 
     private void GenerateClockFace()
@@ -568,25 +548,6 @@ public partial class AnalogClock : UserControl
     #endregion
 
     #region Events
-
-    private async Task Accept()
-    {
-        const double speed = .3;
-        var closeAnimation = AnimationsHelper.OpacityAnimation(1, 0, speed);
-        await closeAnimation.RunAsync(this).ConfigureAwait(true);
-        Accepted?.Invoke(this, EventArgs.Empty);
-        await Task.Delay(TimeSpan.FromSeconds(speed * 3)).ConfigureAwait(true);
-        IsVisible = false; // Hide the control
-    }
-
-    private async Task Cancel()
-    {
-        SelectedTime = _initialTime; // Reset to the original time
-        var closeAnimation = AnimationsHelper.OpacityAnimation(1, 0, .3);
-        await closeAnimation.RunAsync(this).ConfigureAwait(true);
-        IsVisible = false; // Hide the control
-        Cancelled?.Invoke(this, EventArgs.Empty);
-    }
 
     private void ElapsedHoursArc_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
