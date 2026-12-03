@@ -9,6 +9,7 @@ using PicView.Core.IPlatform;
 using PicView.Core.ProcessHandling;
 using PicView.Core.ViewModels;
 using PicView.Core.WindowsNT;
+using PicView.Core.WindowsNT.Color;
 using PicView.Core.WindowsNT.FileAssociation;
 using PicView.Core.WindowsNT.FileHandling;
 using PicView.Core.WindowsNT.Imaging;
@@ -176,6 +177,10 @@ public class App : Application, IPlatformSpecificService
     {
         return Win32Image.GetPixelsFromNativeImagingComponent(path, out pixelWidth, out pixelHeight);
     }
+
+    public byte[]? GetDisplayColorProfile(nint windowHandle) => DisplayColorProfile.Read(windowHandle);
+
+    public bool IsSystemColorManaged(nint windowHandle) => DisplayColorProfile.IsSystemColorManaged(windowHandle);
 
     #endregion
 

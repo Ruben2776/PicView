@@ -33,6 +33,9 @@ public sealed class MainWindowLifecycle
     private readonly List<MainWindow> _open = [];
     private readonly HashSet<MainWindow> _closing = [];
 
+    // The bounds of the screen the display was last read for, so a move within it reads nothing
+    private PixelRect? _displayScreenBounds;
+
     // The dispatcher of the thread the app was made on, which every Main Window is made on. A pool thread can have
     // a dispatcher of its own, so what Dispatcher.UIThread is there is not asked
     private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
@@ -437,8 +440,11 @@ public sealed class MainWindowLifecycle
             if (MayBecomeActive(window))
             {
                 MostRecentlyActive = window;
+                // Each activation, as the display's color management may have changed while another app was in front
+                UpdateDisplay(window);
             }
         };
+        FollowDisplay(window);
         window.Closed += (_, _) =>
         {
             _open.Remove(window);
@@ -452,6 +458,46 @@ public sealed class MainWindowLifecycle
 
         return window;
     }
+
+    /// <summary>
+    /// Has the color management read the display again when the most recently active window moves to another screen,
+    /// or when the screens change.
+    /// </summary>
+    private void FollowDisplay(MainWindow window)
+    {
+        window.PositionChanged += (_, _) =>
+        {
+            // Many times a second while the window is dragged, so only a move to another screen reads the display
+            if (window == MostRecentlyActive && ScreenBounds(window) != _displayScreenBounds)
+            {
+                UpdateDisplay(window);
+            }
+        };
+
+        if (window.Screens is { } screens)
+        {
+            screens.Changed += (_, _) =>
+            {
+                if (window == MostRecentlyActive)
+                {
+                    UpdateDisplay(window);
+                }
+            };
+        }
+    }
+
+    /// <summary>
+    /// Has the color management read the profile and color management of the display <paramref name="window"/> is
+    /// on; only a change there reloads the shown images.
+    /// </summary>
+    private void UpdateDisplay(MainWindow window)
+    {
+        _displayScreenBounds = ScreenBounds(window);
+        _core.ColorManagement.UpdateDisplay(window.TryGetPlatformHandle()?.Handle ?? 0);
+    }
+
+    // Screens don't overlap, so the bounds tell one from another without relying on the screen objects' identity
+    private static PixelRect? ScreenBounds(MainWindow window) => window.Screens?.ScreenFromWindow(window)?.Bounds;
 
     /// <summary>
     /// Whether an activation of <paramref name="window"/> may make it the active one: only while it is open and not
