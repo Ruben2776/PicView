@@ -111,13 +111,9 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
         view.MainContextMenu.Open();
     }
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(view) is Window hostWindow)
-        {
-            hostWindow.Close();
-        }
-    }
+    // Once the menu has closed, since closing the tool takes the menu's own view away
+    private void OnCloseClick(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(() => view.CloseRequested?.Invoke());
 
     private void OnPixelWidthKeyDown(object? sender, KeyEventArgs e)
     {

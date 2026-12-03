@@ -4,6 +4,7 @@
     x:Class="PicView.Avalonia.Views.Main.ImageInfoView"
     x:DataType="coreVm:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
     xmlns:coreVm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:keybindings="using:PicView.Core.Keybindings"
@@ -358,6 +359,37 @@
                 </customControls:StyledMenuItem>
 
             </customControls:StyledMenuItem>
+
+            <Separator />
+
+            <!--  Window  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.Window.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Windowed}"
+                MinWidth="180"
+                ToggleType="Radio" />
+
+            <!--  Floating  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.Floating.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Floating}"
+                ToggleType="Radio" />
+
+            <!--  Docked  Left  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.DockedLeft.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                ToggleType="Radio" />
+
+            <!--  Docked  Right  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.DockedRight.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                ToggleType="Radio" />
 
             <Separator />
 

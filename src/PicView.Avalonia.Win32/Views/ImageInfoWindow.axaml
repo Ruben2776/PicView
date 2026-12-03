@@ -9,10 +9,10 @@
     x:DataType="coreVm:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:buttons="clr-namespace:PicView.Avalonia.Views.UC.Buttons;assembly=PicView.Avalonia"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters;assembly=PicView.Avalonia"
     xmlns:coreVm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
     xmlns:keybindings="using:PicView.Core.Keybindings"
-    xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <DockPanel Background="Transparent" PointerPressed="MoveWindow">
@@ -60,6 +60,49 @@
                 IsRepeatEnabled="False"
                 Width="29"
                 x:Name="MinimizeButton" />
+
+            <customControls:IconButton
+                Background="{DynamicResource WindowButtonBackgroundColor}"
+                BorderBrush="{DynamicResource TitleBarButtonBorder}"
+                BorderThickness="0,0,1,0"
+                Classes="hover"
+                ClickMode="Press"
+                DockPanel.Dock="Right"
+                Foreground="{DynamicResource MainTextColor}"
+                Icon="{StaticResource GeneralSettingsImage}"
+                IconHeight="16"
+                IconWidth="16"
+                Width="30"
+                x:Name="StateButton">
+                <customControls:IconButton.Flyout>
+                    <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
+                        <!--  Window  -->
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.Window.Value, Mode=OneWay}"
+                            IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Windowed}"
+                            MinWidth="180"
+                            ToggleType="Radio" />
+
+                        <!--  Floating  -->
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.Floating.Value, Mode=OneWay}"
+                            IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Floating}"
+                            ToggleType="Radio" />
+
+                        <!--  Docked  Left  -->
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.DockedLeft.Value, Mode=OneWay}"
+                            IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                            ToggleType="Radio" />
+
+                        <!--  Docked  Right  -->
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.DockedRight.Value, Mode=OneWay}"
+                            IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                            ToggleType="Radio" />
+                    </MenuFlyout>
+                </customControls:IconButton.Flyout>
+            </customControls:IconButton>
 
             <buttons:StarOutlineButtons
                 Background="Transparent"
@@ -247,6 +290,6 @@
             Height="1"
             Width="{Binding Path=Bounds.Width, ElementName=TopWindowBorder}"
             x:Name="BorderRectangle" />
-        <main:ImageInfoView Background="{StaticResource WindowMainBackgroundColor}" x:Name="ExifView" />
+        <Border Background="{StaticResource WindowMainBackgroundColor}" x:Name="ToolHost" />
     </DockPanel>
 </Window>

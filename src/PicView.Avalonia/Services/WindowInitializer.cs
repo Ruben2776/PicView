@@ -100,22 +100,40 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
 
     public void ShowImageInfoWindow(MainWindowViewModel vm)
     {
-        vm.InfoWindow ??= new ImageInfoWindowViewModel(vm);
-        if (vm.InfoWindow.ImageInfoWindowConfig?.WindowProperties is null)
+        var infoVm = vm.InfoWindow ??= new ImageInfoWindowViewModel(vm);
+        if (infoVm.ImageInfoWindowConfig?.WindowProperties is null)
         {
-            vm.InfoWindow.ImageInfoWindowConfig = new ImageInfoWindowConfig();
-            vm.InfoWindow.ImageInfoWindowConfig.Load();
+            infoVm.ImageInfoWindowConfig = new ImageInfoWindowConfig();
+            infoVm.ImageInfoWindowConfig.Load();
         }
 
         vm.Exif ??= new ExifViewModel(vm.Translation.LanguageChanged);
-        var config = vm.InfoWindow.ImageInfoWindowConfig;
-        _ = _toolWindows.OpenAsync(SecondaryWindowKind.ImageInfo, new SecondaryWindowSpec(
-            factory => factory.CreateImageInfoWindow(vm))
+        var config = infoVm.ImageInfoWindowConfig;
+        const SecondaryWindowKind kind = SecondaryWindowKind.ImageInfo;
+
+        // The state the menu asks for, while the tool is open
+        IDisposable? stateRequests = null;
+        _ = ToolWindows.OpenAsync(new ToolWindowSpec(
+            kind,
+            () => new ImageInfoView
+            {
+                CloseRequested = () => _ = ToolWindows.CloseAsync(kind)
+            },
+            provider => provider.CreateImageInfoWindow(vm),
+            config.WindowProperties!,
+            config.SaveAsync)
         {
             Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.ImageInfo),
-            Placement = new SecondaryWindowPlacement.Remembered(config.WindowProperties!, config.SaveAsync),
+            DataContext = vm,
+            OnStateChanged = state => infoVm.State.Value = state,
+            OnOpened = _ =>
+            {
+                stateRequests = FollowStateRequests(kind, infoVm.State);
+                return Task.CompletedTask;
+            },
             OnClosing = _ =>
             {
+                stateRequests?.Dispose();
                 vm.Exif?.Dispose();
                 vm.Exif = null;
                 vm.InfoWindow?.Dispose();
@@ -260,11 +278,9 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             CanResize = false,
             DataContext = vm,
             OnStateChanged = state => resizeVm.State.Value = state,
-            OnOpened = opened =>
+            OnOpened = _ =>
             {
-                // Once the menu has closed, since the change moves the menu's own view to another window
-                stateRequests = resizeVm.State.Skip(1).Subscribe(state =>
-                    Dispatcher.UIThread.Post(() => _ = MoveResizeToolAsync(resizeVm, state)));
+                stateRequests = FollowStateRequests(SecondaryWindowKind.SingleImageResize, resizeVm.State);
                 return Task.CompletedTask;
             },
             OnClosing = view =>
@@ -281,19 +297,24 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         }
     }
 
-    // Moves the Resize tool to the state its menu asks for. One the tool cannot take, as a side another Tool Window
-    // holds, leaves it where it is, and the menu shows that again
-    private async Task MoveResizeToolAsync(ResizeImageViewModel resizeVm, ToolWindowState state)
+    // Moves the open tool of this kind each time its menu asks for another state, until disposed. Once the menu has
+    // closed, since the change moves the menu's own view to another window
+    private IDisposable FollowStateRequests(SecondaryWindowKind kind, BindableReactiveProperty<ToolWindowState> state) =>
+        state.Skip(1).Subscribe(requested => Dispatcher.UIThread.Post(() => _ = MoveToolAsync(kind, state, requested)));
+
+    // A state the tool cannot take, as a side another Tool Window holds, leaves it where it is, and the menu shows
+    // that again
+    private async Task MoveToolAsync(SecondaryWindowKind kind, BindableReactiveProperty<ToolWindowState> state,
+        ToolWindowState requested)
     {
-        const SecondaryWindowKind kind = SecondaryWindowKind.SingleImageResize;
-        var (mode, edge) = ToolWindowDocking.ModeOf(state);
+        var (mode, edge) = ToolWindowDocking.ModeOf(requested);
         if (await ToolWindows.ChangeStateAsync(kind, mode, edge).ConfigureAwait(true) ||
             ToolWindows.ModeOf(kind) is not { } actual)
         {
             return;
         }
 
-        resizeVm.State.Value = ToolWindowDocking.StateOf(actual, ToolWindows.EdgeOf(kind) ?? default);
+        state.Value = ToolWindowDocking.StateOf(actual, ToolWindows.EdgeOf(kind) ?? default);
     }
 
     public async ValueTask ShowBatchResizeWindow()
