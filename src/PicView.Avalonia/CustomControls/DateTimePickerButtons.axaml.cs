@@ -98,7 +98,7 @@ public partial class DateTimePickerButtons : UserControl
 
         PickerButton.Click += OnPickerButtonClick;
         _popup.Accepted += OnPopupAccepted;
-        _popup.Cancelled += OnPopupCancelled;
+        _popup.Closed += OnPopupClosed;
 
         DateBox.KeyUp += DateBoxOnKeyUp;
     }
@@ -129,7 +129,7 @@ public partial class DateTimePickerButtons : UserControl
         if (_popup is not null)
         {
             _popup.Accepted -= OnPopupAccepted;
-            _popup.Cancelled -= OnPopupCancelled;
+            _popup.Closed -= OnPopupClosed;
         }
     }
 
@@ -139,7 +139,7 @@ public partial class DateTimePickerButtons : UserControl
         FlyoutBase.ShowAttachedFlyout(PickerButton);
     }
 
-    private void OnPopupCancelled(object? sender, EventArgs e) => _flyout?.Hide();
+    private void OnPopupClosed(object? sender, EventArgs e) => _flyout?.Hide();
 
     /// <summary>
     /// Commits the pop-up's date and time together.

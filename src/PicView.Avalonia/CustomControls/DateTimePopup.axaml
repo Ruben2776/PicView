@@ -3,7 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls">
-    <StackPanel>
+    <StackPanel HorizontalAlignment="Left">
         <StackPanel x:Name="PickersRow" Orientation="Horizontal">
             <Calendar
                 x:Name="PartCalendar"
@@ -22,10 +22,12 @@
             BorderBrush="{DynamicResource MenuBorderColor}"
             BorderThickness="1"
             CornerRadius="0,0,4,4">
-            <StackPanel Orientation="Horizontal">
+            <Grid ColumnDefinitions="*,*">
                 <customControls:IconButton
                     x:Name="CancelButton"
+                    Grid.Column="0"
                     Height="30"
+                    HorizontalAlignment="Stretch"
                     Background="Transparent"
                     Classes="MenuItemHover"
                     CornerRadius="0,0,0,4"
@@ -35,7 +37,9 @@
                     IconWidth="12" />
                 <customControls:IconButton
                     x:Name="AcceptButton"
+                    Grid.Column="1"
                     Height="30"
+                    HorizontalAlignment="Stretch"
                     Background="{DynamicResource AccentColor}"
                     Classes="PrimaryBtnHover"
                     CornerRadius="0,0,4,0"
@@ -43,11 +47,12 @@
                     Icon="{StaticResource CheckmarkImage}"
                     IconHeight="14"
                     IconWidth="14" />
-            </StackPanel>
+            </Grid>
         </Border>
         <Polygon
             x:Name="DownArrow"
             Margin="0,-4,0,0"
+            HorizontalAlignment="Center"
             Fill="{DynamicResource PopUpBackgroundColor}"
             Points="0,0 15,30, 30,0"
             Stroke="{DynamicResource PopUpMainBorderColor}"
