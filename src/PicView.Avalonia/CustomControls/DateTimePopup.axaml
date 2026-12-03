@@ -1,20 +1,20 @@
 <UserControl
     x:Class="PicView.Avalonia.CustomControls.DateTimePopup"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls">
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel HorizontalAlignment="Left">
-        <StackPanel x:Name="PickersRow" Orientation="Horizontal">
+        <StackPanel Orientation="Horizontal" x:Name="PickersRow">
             <Calendar
-                x:Name="PartCalendar"
-                Width="330"
-                Height="336"
                 AllowTapRangeSelection="True"
                 Background="{DynamicResource MenuBackgroundColor}"
                 BorderBrush="{DynamicResource MenuBorderColor}"
                 BorderThickness="1,1,1,0"
                 CornerRadius="4,0,0,0"
-                DisplayDateStart="1601/01/01" />
+                DisplayDateStart="1601/01/01"
+                Height="336"
+                Width="330"
+                x:Name="PartCalendar" />
             <customControls:AnalogClock x:Name="Clock" />
         </StackPanel>
         <Border
@@ -24,39 +24,41 @@
             CornerRadius="0,0,4,4">
             <Grid ColumnDefinitions="*,*">
                 <customControls:IconButton
-                    x:Name="CancelButton"
-                    Grid.Column="0"
-                    Height="30"
-                    HorizontalAlignment="Stretch"
                     Background="Transparent"
                     Classes="MenuItemHover"
                     CornerRadius="0,0,0,4"
                     Data="{StaticResource CloseGeometry}"
                     Foreground="{DynamicResource MainTextColor}"
-                    IconHeight="12"
-                    IconWidth="12" />
-                <customControls:IconButton
-                    x:Name="AcceptButton"
-                    Grid.Column="1"
+                    Grid.Column="0"
                     Height="30"
                     HorizontalAlignment="Stretch"
+                    IconHeight="12"
+                    IconWidth="12"
+                    x:Name="CancelButton" />
+                <customControls:IconButton
                     Background="{DynamicResource AccentColor}"
                     Classes="PrimaryBtnHover"
                     CornerRadius="0,0,4,0"
                     Foreground="{DynamicResource MainTextColor}"
+                    Grid.Column="1"
+                    Height="30"
+                    HorizontalAlignment="Stretch"
                     Icon="{StaticResource CheckmarkImage}"
                     IconHeight="14"
-                    IconWidth="14" />
+                    IconWidth="14"
+                    x:Name="AcceptButton" />
             </Grid>
         </Border>
+
         <Polygon
-            x:Name="DownArrow"
-            Margin="0,-4,0,0"
-            HorizontalAlignment="Center"
             Fill="{DynamicResource PopUpBackgroundColor}"
+            HorizontalAlignment="Right"
+            Margin="0,-4,2,0"
             Points="0,0 15,30, 30,0"
             Stroke="{DynamicResource PopUpMainBorderColor}"
             StrokeThickness="1"
-            ZIndex="-1" />
+            ZIndex="-1"
+            x:Name="DownArrow" />
+
     </StackPanel>
 </UserControl>
