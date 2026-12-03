@@ -388,6 +388,49 @@
                                 </Panel>
                             </customControls:ProportionalGrid>
 
+                            <!--  More options, applied to the file a save writes  -->
+                            <customControls:ProportionalGrid
+                                ColumnDefinitions="*,*"
+                                ColumnSpacing="50"
+                                Margin="0,15,0,15"
+                                MaxWidth="{x:Static main:SingleImageResizeView.MaximumContentWidth}"
+                                RowDefinitions="Auto,Auto"
+                                StacksWhenNarrow="True"
+                                x:Name="OptionsGrid">
+
+                                <customControls:TextToggleButton
+                                    Background="Transparent"
+                                    Classes="MenuItemHover"
+                                    CornerRadius="4"
+                                    Foreground="{DynamicResource MainTextColor}"
+                                    IsChecked="{Binding ResizeImageViewModel.IsRemovingMetadata.Value, Mode=TwoWay}"
+                                    Margin="0,0,0,14"
+                                    Text="{Binding Translation.RemoveImageData.Value, Mode=OneWay}"
+                                    VerticalAlignment="Bottom"
+                                    x:Name="RemoveMetadataButton" />
+
+                                <StackPanel Classes="field" x:Name="CompressionPanel">
+                                    <TextBlock
+                                        Classes="txt bold label"
+                                        Foreground="{DynamicResource MainTextColor}"
+                                        Text="{Binding Translation.Compression.Value, Mode=OneWay}" />
+                                    <ComboBox
+                                        CornerRadius="4"
+                                        DisplayMemberBinding="{Binding Label}"
+                                        FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
+                                        Foreground="{DynamicResource MainTextColor}"
+                                        Height="35"
+                                        HorizontalAlignment="Stretch"
+                                        ItemsSource="{Binding ResizeImageViewModel.CompressionChoices}"
+                                        Margin="0"
+                                        MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
+                                        Padding="8,7,0,7"
+                                        SelectedValue="{Binding ResizeImageViewModel.Compression.Value, Mode=TwoWay}"
+                                        SelectedValueBinding="{Binding Value}"
+                                        x:Name="CompressionComboBox" />
+                                </StackPanel>
+                            </customControls:ProportionalGrid>
+
                             <!--  Current and new: pixels, file size and file type  -->
                             <StackPanel
                                 Grid.IsSharedSizeScope="True"
@@ -464,64 +507,6 @@
 
                         </StackPanel>
 
-                        <!--  Shows and hides the options below; stretches the whole width, past the content's  -->
-                        <customControls:IconButton
-                            Background="{StaticResource ToolWindowFooterBackground}"
-                            BorderBrush="{StaticResource ToolWindowButtonBorderColor}"
-                            BorderThickness="0,1,0,1"
-                            Classes="MenuItemHover"
-                            Data="{StaticResource FilledArrowDownGeometry}"
-                            Foreground="{DynamicResource MainTextColor}"
-                            HorizontalAlignment="Stretch"
-                            IconHeight="20"
-                            IconWidth="20"
-                            x:Name="ExpandButton" />
-
-                        <!--  More options, applied to the file a save writes  -->
-                        <customControls:ProportionalGrid
-                            ColumnDefinitions="*,*"
-                            ColumnSpacing="50"
-                            IsVisible="False"
-                            Margin="16,14,16,0"
-                            MaxWidth="{x:Static main:SingleImageResizeView.MaximumContentWidth}"
-                            RowDefinitions="Auto,Auto"
-                            StacksWhenNarrow="True"
-                            x:Name="OptionsGrid">
-
-                            <customControls:TextToggleButton
-                                Background="Transparent"
-                                BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
-                                BorderThickness="1"
-                                Classes="MenuItemHover"
-                                CornerRadius="4"
-                                Foreground="{DynamicResource MainTextColor}"
-                                IsChecked="{Binding ResizeImageViewModel.IsRemovingMetadata.Value, Mode=TwoWay}"
-                                Margin="0,0,0,14"
-                                Text="{Binding Translation.RemoveImageData.Value, Mode=OneWay}"
-                                VerticalAlignment="Bottom"
-                                x:Name="RemoveMetadataButton" />
-
-                            <StackPanel Classes="field" x:Name="CompressionPanel">
-                                <TextBlock
-                                    Classes="txt bold label"
-                                    Foreground="{DynamicResource MainTextColor}"
-                                    Text="{Binding Translation.Compression.Value, Mode=OneWay}" />
-                                <ComboBox
-                                    CornerRadius="4"
-                                    DisplayMemberBinding="{Binding Label}"
-                                    FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
-                                    Foreground="{DynamicResource MainTextColor}"
-                                    Height="35"
-                                    HorizontalAlignment="Stretch"
-                                    ItemsSource="{Binding ResizeImageViewModel.CompressionChoices}"
-                                    Margin="0"
-                                    MinWidth="{x:Static main:SingleImageResizeView.MinimumFieldWidth}"
-                                    Padding="8,7,0,7"
-                                    SelectedValue="{Binding ResizeImageViewModel.Compression.Value, Mode=TwoWay}"
-                                    SelectedValueBinding="{Binding Value}"
-                                    x:Name="CompressionComboBox" />
-                            </StackPanel>
-                        </customControls:ProportionalGrid>
                     </StackPanel>
                 </Border>
             </ScrollViewer>
