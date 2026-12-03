@@ -41,6 +41,7 @@ public class CoreViewModel
         // Heard on the thread that changed the transform, the UI thread in the app, before its reload starts. The
         // reload, which may run on the thread pool, never lists the windows' tabs itself
         ColorManagement.Current.Skip(1).Subscribe(this, static (_, core) => core.TakeReloadSnapshot());
+        ColorSettings = new ColorSettingsViewModel(ColorManagement, GlobalSettings, Translation);
     }
 
     /// <summary>For a loader that does not need the view model, as most tests have.</summary>
@@ -66,6 +67,9 @@ public class CoreViewModel
     /// The effective color transform, which reloads every tab of every Main Window when it changes.
     /// </summary>
     public ColorManagementService ColorManagement { get; }
+
+    /// <summary>What the color management settings show besides the settings themselves.</summary>
+    public ColorSettingsViewModel ColorSettings { get; }
 
     // The tabs to reload, taken when the color transform last changed, with the iterator each browsed then
     private (TabViewModel Tab, IImageIterator Iterator)[] _reloadSnapshot = [];

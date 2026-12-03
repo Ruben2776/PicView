@@ -113,5 +113,134 @@
             </StackPanel>
         </Border>
 
+        <!--  Color target  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="ColorTarget">
+            <StackPanel>
+                <TextBlock
+                    Classes="txt bold"
+                    Margin="0,20,0,20"
+                    Text="{CompiledBinding Translation.ColorTarget.Value,
+                                           Mode=OneWay}" />
+                <ComboBox
+                    BorderThickness="1"
+                    FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
+                    Foreground="{DynamicResource MainTextColor}"
+                    Margin="0,6,0,10"
+                    Padding="5,7,0,7"
+                    SelectedIndex="{CompiledBinding GlobalSettings.ColorTargetIndex.Value,
+                                                    Mode=TwoWay}"
+                    Width="300"
+                    x:Name="ColorTargetBox">
+                    <ComboBoxItem Content="sRGB" Foreground="{DynamicResource MainTextColor}" />
+                    <!--  Hidden, not removed, where the system has no display profile, so the index stays the ColorTarget value  -->
+                    <ComboBoxItem
+                        Content="{CompiledBinding Translation.DisplayProfile.Value,
+                                                  Mode=OneWay}"
+                        Foreground="{DynamicResource MainTextColor}"
+                        x:Name="DisplayProfileItem" />
+                    <ComboBoxItem Content="{CompiledBinding Translation.CustomProfile.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
+                </ComboBox>
+                <TextBlock
+                    Classes="txt"
+                    IsVisible="{CompiledBinding ColorSettings.TargetNoteText.Value,
+                                                Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Margin="0,0,0,10"
+                    MaxWidth="300"
+                    Text="{CompiledBinding ColorSettings.TargetNoteText.Value,
+                                           Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    x:Name="TargetNoteBlock" />
+            </StackPanel>
+        </Border>
+
+        <!--  Custom color profile  -->
+        <Border
+            Classes="searchBorder"
+            IsVisible="{CompiledBinding ColorSettings.IsCustomTarget.Value,
+                                        Mode=OneWay}"
+            ui:SearchProperties.Key="CustomColorProfile"
+            x:Name="CustomProfileRow">
+            <StackPanel>
+                <TextBlock
+                    Classes="txt bold"
+                    Margin="0,20,0,20"
+                    Text="{CompiledBinding Translation.CustomProfile.Value,
+                                           Mode=OneWay}" />
+                <TextBox
+                    IsReadOnly="True"
+                    Margin="0,6,0,6"
+                    Text="{CompiledBinding GlobalSettings.CustomProfilePath.Value,
+                                           Mode=OneWay}"
+                    Width="300"
+                    x:Name="CustomProfilePathBox" />
+                <StackPanel Margin="0,0,0,10" Orientation="Horizontal" Spacing="8">
+                    <Button
+                        Classes="ToolButtonStyle"
+                        Click="BrowseCustomProfile"
+                        Content="{CompiledBinding Translation.Browse.Value,
+                                                  Mode=OneWay}"
+                        Height="NaN"
+                        Padding="14,6"
+                        x:Name="BrowseCustomProfileButton" />
+                    <Button
+                        Classes="ToolButtonStyle"
+                        Click="ClearCustomProfile"
+                        Content="{CompiledBinding Translation.Clear.Value,
+                                                  Mode=OneWay}"
+                        Height="NaN"
+                        Padding="14,6"
+                        x:Name="ClearCustomProfileButton" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!--  Soft-proof profile  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="SoftProofProfile">
+            <StackPanel>
+                <TextBlock
+                    Classes="txt bold"
+                    Margin="0,20,0,20"
+                    Text="{CompiledBinding Translation.SoftProofProfile.Value,
+                                           Mode=OneWay}" />
+                <TextBox
+                    IsReadOnly="True"
+                    Margin="0,6,0,6"
+                    Text="{CompiledBinding GlobalSettings.ProofProfilePath.Value,
+                                           Mode=OneWay}"
+                    Watermark="{CompiledBinding Translation.None.Value,
+                                                Mode=OneWay}"
+                    Width="300"
+                    x:Name="ProofProfilePathBox" />
+                <StackPanel Margin="0,0,0,10" Orientation="Horizontal" Spacing="8">
+                    <Button
+                        Classes="ToolButtonStyle"
+                        Click="BrowseProofProfile"
+                        Content="{CompiledBinding Translation.Browse.Value,
+                                                  Mode=OneWay}"
+                        Height="NaN"
+                        Padding="14,6"
+                        x:Name="BrowseProofProfileButton" />
+                    <Button
+                        Classes="ToolButtonStyle"
+                        Click="ClearProofProfile"
+                        Content="{CompiledBinding Translation.Clear.Value,
+                                                  Mode=OneWay}"
+                        Height="NaN"
+                        Padding="14,6"
+                        x:Name="ClearProofProfileButton" />
+                </StackPanel>
+                <TextBlock
+                    Classes="txt"
+                    IsVisible="{CompiledBinding ColorSettings.ProofNoteText.Value,
+                                                Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Margin="0,0,0,10"
+                    MaxWidth="300"
+                    Text="{CompiledBinding ColorSettings.ProofNoteText.Value,
+                                           Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    x:Name="ProofNoteBlock" />
+            </StackPanel>
+        </Border>
+
     </StackPanel>
 </UserControl>

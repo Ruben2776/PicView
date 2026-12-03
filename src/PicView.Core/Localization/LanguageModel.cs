@@ -480,6 +480,15 @@ public class LanguageModel
     public string? Soft { get; set; }
     public string? SoftMatte { get; set; }
     public string? SoftProof { get; set; }
+    public string? ColorManagement { get; set; }
+    public string? ColorTarget { get; set; }
+    public string? DisplayProfile { get; set; }
+    public string? CustomProfile { get; set; }
+    public string? SoftProofProfile { get; set; }
+    public string? Browse { get; set; }
+    public string? ColorSystemManagedNote { get; set; }
+    public string? ColorProfileMissing { get; set; }
+    public string? ColorProfileInvalid { get; set; }
     public string? Software { get; set; }
     public string? Solarize { get; set; }
     public string? SortFilesBy { get; set; }

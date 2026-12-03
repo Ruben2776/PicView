@@ -71,6 +71,12 @@ public static class SettingsSearchIndex
             t.MotionPhoto, "Motion Photo Live Photo Video Autoplay");
         Add(SettingKey.ImageAliasing, t.ImageAliasing,
             t.HighQuality, t.NearestNeighbor, "Scaling Pixelated Nearest Neighbor");
+        Add(SettingKey.ColorTarget, t.ColorTarget,
+            t.ColorManagement, t.DisplayProfile, t.CustomProfile, "Profile ICC ICM sRGB Monitor Calibration");
+        Add(SettingKey.CustomColorProfile, t.CustomProfile,
+            t.ColorManagement, t.ColorTarget, t.Browse, "Profile ICC ICM");
+        Add(SettingKey.SoftProofProfile, t.SoftProofProfile,
+            t.ColorManagement, t.SoftProof, t.Browse, "Profile ICC ICM CMYK Print Proof");
 
         // Window
         StartCategory(SettingsCategory.Window, t.Window);

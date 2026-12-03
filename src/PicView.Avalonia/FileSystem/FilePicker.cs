@@ -18,6 +18,12 @@ public static class FilePicker
         return await _filePickerService.SelectFile().ConfigureAwait(false);
     }
 
+    public static async Task<string?> SelectIccProfile()
+    {
+        _filePickerService ??= new FilePickerService();
+        return await _filePickerService.SelectIccProfile().ConfigureAwait(false);
+    }
+
     public static async Task<IReadOnlyList<string>> SelectFiles()
     {
         _filePickerService ??= new FilePickerService();

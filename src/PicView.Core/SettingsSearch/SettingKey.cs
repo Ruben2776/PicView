@@ -34,6 +34,9 @@ public enum SettingKey
     SideBySideOrder,
     AutoPlayMotionPhotos,
     ImageAliasing,
+    ColorTarget,
+    CustomColorProfile,
+    SoftProofProfile,
 
     // Window
     AutoFitWindow,

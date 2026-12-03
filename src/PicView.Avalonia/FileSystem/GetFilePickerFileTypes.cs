@@ -14,6 +14,12 @@ public static class GetFilePickerFileTypes
         MimeTypes = ["image/*"]
     };
 
+    public static FilePickerFileType IccProfileFileType { get; } = new("ICC")
+    {
+        Patterns = ["*.icc", "*.icm"],
+        AppleUniformTypeIdentifiers = ["com.apple.colorsync-profile"]
+    };
+
     public static FilePickerFileType AvifFileType { get; } = new(".avif")
     {
         Patterns = ["*.avif"],

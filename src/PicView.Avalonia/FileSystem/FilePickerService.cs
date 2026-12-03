@@ -41,6 +41,35 @@ public class FilePickerService(IStorageProvider? storageProvider = null) : ISave
         return files.Count >= 1 ? files[0].Path.LocalPath : null;
     }
 
+    /// <summary>Asks the user for an ICC profile; null when the picker is cancelled.</summary>
+    public async Task<string?> SelectIccProfile()
+    {
+        try
+        {
+            var provider = GetStorageProvider();
+            if (provider is null)
+            {
+                return null;
+            }
+
+            var options = new FilePickerOpenOptions
+            {
+                Title = $"{TranslationManager.Translation.Browse} - PicView",
+                AllowMultiple = false,
+                FileTypeFilter = [GetFilePickerFileTypes.IccProfileFileType]
+            };
+
+            var files = await ExecuteOnUIThread(() => provider.OpenFilePickerAsync(options)).ConfigureAwait(false);
+            return files is { Count: > 0 } ? files[0].Path.LocalPath : null;
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(FilePickerService), nameof(SelectIccProfile), e);
+        }
+
+        return null;
+    }
+
     /// <summary>Asks the user for one or more files; empty when the picker is cancelled.</summary>
     public async Task<IReadOnlyList<string>> SelectFiles()
     {
