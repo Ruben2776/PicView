@@ -372,14 +372,14 @@ public class ToolWindowDockTests
         dock.ImageUsedWidth = 1000;
         var view = new Border();
 
-        dock.Dock(view, ToolWindowEdge.Right, null, canResize: false, new DockedWidth(500, 300, SizeDefaults.AutoFitMaximumWidth));
+        dock.Dock(view, ToolWindowEdge.Right, null, canResize: false, new DockedWidth(500, 300, SizeDefaults.DockedAutoFitMaximumWidth));
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(700, dock.ReservedWidth.CurrentValue, precision: 6);
 
         dock.UnusedScreenWidth = 1500;
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(900 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(SizeDefaults.DockedAutoFitMaximumWidth + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue, precision: 6);
 
         dock.UnusedScreenWidth = 50;
         Dispatcher.UIThread.RunJobs();
