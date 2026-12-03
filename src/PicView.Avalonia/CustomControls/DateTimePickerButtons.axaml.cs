@@ -90,7 +90,7 @@ public partial class DateTimePickerButtons : UserControl
         _popup = new DateTimePopup();
         _flyout = new Flyout
         {
-            Placement = PlacementMode.Top,
+            Placement = PlacementMode.TopEdgeAlignedRight,
             ShowMode = FlyoutShowMode.Standard,
             Content = _popup
         };

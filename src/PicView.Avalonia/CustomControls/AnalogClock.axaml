@@ -4,67 +4,67 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Border
-        x:Name="OuterBorder"
-        Padding="15,20,15,15"
-        Background="{DynamicResource PopUpBackgroundColor}"
-        BorderBrush="{DynamicResource PopUpMainBorderColor}"
+        Background="{DynamicResource MenuBackgroundColor}"
+        BorderBrush="{DynamicResource MenuBorderColor}"
         BorderThickness="0,1,1,0"
-        CornerRadius="0,4,0,0">
+        CornerRadius="0,4,0,0"
+        Padding="15,20,15,15"
+        x:Name="OuterBorder">
 
         <Panel
-            x:Name="ClockContainer"
+            Height="300"
             Width="300"
-            Height="300">
+            x:Name="ClockContainer">
             <Ellipse
-                x:Name="CircularBorder"
-                Fill="{DynamicResource MenuBackgroundColor}"
+                Fill="{DynamicResource PopUpBackgroundColor}"
                 Stroke="{DynamicResource PopUpMainBorderColor}"
-                StrokeThickness="1" />
+                StrokeThickness="1"
+                x:Name="CircularBorder" />
             <Panel
-                x:Name="MainPanel"
+                Height="300"
                 Width="300"
-                Height="300">
+                x:Name="MainPanel">
                 <Ellipse
-                    Width="20"
-                    Height="20"
                     Fill="{DynamicResource MainTextColorFaded}"
-                    StrokeThickness="2" />
+                    Height="20"
+                    StrokeThickness="2"
+                    Width="20" />
 
                 <TextBlock
-                    x:Name="DigitalTime"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Bottom"
                     Classes="txt"
                     FontSize="14"
-                    ZIndex="1" />
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Bottom"
+                    ZIndex="1"
+                    x:Name="DigitalTime" />
 
                 <Canvas x:Name="MainCanvas" />
 
                 <StackPanel
-                    Margin="0,0,-22,-10"
                     HorizontalAlignment="Right"
-                    VerticalAlignment="Bottom"
-                    Orientation="Horizontal">
+                    Margin="0,0,-22,-10"
+                    Orientation="Horizontal"
+                    VerticalAlignment="Bottom">
                     <Button
-                        x:Name="AmBtn"
-                        Padding="10,5"
                         Background="Transparent"
                         BorderBrush="{DynamicResource PopUpMainBorderColor}"
                         BorderThickness="1"
                         Classes="MenuItemHover"
                         CornerRadius="4"
-                        ZIndex="1">
+                        Padding="10,5"
+                        ZIndex="1"
+                        x:Name="AmBtn">
                         <TextBlock Classes="txt" Text="AM" />
                     </Button>
                     <Button
-                        x:Name="PmBtn"
-                        Padding="10,5"
                         Background="Transparent"
                         BorderBrush="{DynamicResource PopUpMainBorderColor}"
                         BorderThickness="1"
                         Classes="MenuItemHover"
                         CornerRadius="4"
-                        ZIndex="1">
+                        Padding="10,5"
+                        ZIndex="1"
+                        x:Name="PmBtn">
                         <TextBlock Classes="txt" Text="PM" />
                     </Button>
                 </StackPanel>
