@@ -1,3 +1,4 @@
+using PicView.Core.Sizing;
 using PicView.Core.ToolWindows;
 using Xunit;
 
@@ -273,5 +274,16 @@ public class ToolWindowDockingTests
     {
         Assert.Equal(400d, ToolWindowDocking.UnusedSpaceExtent(1200, 500, 300, 300, 100));
         Assert.Equal(250d, ToolWindowDocking.UnusedSpaceExtent(450, 800, 300, 100, 100));
+    }
+    [Theory]
+    [InlineData(900, 900)]
+    // Capped at its most
+    [InlineData(1600, SizeDefaults.AutoFitMaximumWidth)]
+    // Never below its minimum, so the image gives up the rest
+    [InlineData(100, 400)]
+    public void UnusedScreenExtent_TakesTheScreensUnusedSpace_BetweenItsMinimumAndItsMost(double unused,
+        double expected)
+    {
+        Assert.Equal(expected, ToolWindowDocking.UnusedScreenExtent(unused, 400, SizeDefaults.AutoFitMaximumWidth));
     }
 }

@@ -143,4 +143,26 @@ public class ImageFitterDockedToolTests
 
         Assert.True(double.IsNaN(ImageFitter.UsedWidth(input)));
     }
+    [Fact]
+    public void UnusedScreenWidth_SmallImage_IsTheWorkAreaBeyondTheWindowWithoutTheTool()
+    {
+        // The window is the image's 1000 wide; the work area is 1920 less the 15 margin
+        var input = Input(1000, 500, FitMode.AutoFit, Bars with { ToolWidth = 600 });
+
+        Assert.Equal(1905 - 1000, ImageFitter.UnusedScreenWidth(input), Precision);
+    }
+
+    [Fact]
+    public void UnusedScreenWidth_ImageAsWideAsTheScreen_IsNone()
+    {
+        var input = Input(4000, 1000, FitMode.AutoFit, Bars with { ToolWidth = 600 });
+
+        Assert.Equal(0, ImageFitter.UnusedScreenWidth(input), Precision);
+    }
+
+    [Fact]
+    public void UnusedScreenWidth_NoImage_IsNotKnown()
+    {
+        Assert.True(double.IsNaN(ImageFitter.UnusedScreenWidth(Input(0, 0, FitMode.AutoFit, Bars))));
+    }
 }

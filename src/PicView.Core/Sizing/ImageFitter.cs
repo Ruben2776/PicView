@@ -140,6 +140,18 @@ public static class ImageFitter
     }
 
     /// <summary>
+    /// The width of the screen's work area, less the margin AutoFit keeps, beyond the window AutoFit sizes for the
+    /// image when no tool is docked at its sides. A docked tool takes it, so the window grows by the tool's width
+    /// before the image gives any up. NaN when there is no image to fit.
+    /// </summary>
+    public static double UnusedScreenWidth(FitInput input)
+    {
+        var fit = Fit(input with { Mode = FitMode.AutoFit, ReservedSpace = input.ReservedSpace with { ToolWidth = 0 } });
+        return fit.WindowWidth is 0 ? double.NaN 
+            : Math.Max(0, input.Screen.WorkingAreaWidth - input.ScreenMargin - fit.WindowWidth);
+    }
+
+    /// <summary>
     /// The Available Area of a window that keeps its size: the window minus the Reserved Space. A tab that shows no
     /// image fills it, so an AutoFit window keeps the size the last image gave it.
     /// </summary>
