@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using PicView.Avalonia.Animations;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Services;
@@ -27,6 +28,7 @@ public partial class SingleImageResizeView : AdaptiveView
     /// </summary>
     public const double MaximumContentWidth = 560;
 
+    private readonly BorderPulse _conversionPulse = new();
     private DisposableBag _disposables;
     private bool _isInitialized;
 
@@ -49,6 +51,7 @@ public partial class SingleImageResizeView : AdaptiveView
     /// </summary>
     public void Teardown()
     {
+        _conversionPulse.Dispose();
         _disposables.Dispose();
         if (DataContext is MainWindowViewModel mainVm)
         {
@@ -60,6 +63,19 @@ public partial class SingleImageResizeView : AdaptiveView
         PixelHeightTextBox.KeyDown -= TextBoxOnKeyDown;
         PercentWidthTextBox.KeyDown -= TextBoxOnKeyDown;
         PercentHeightTextBox.KeyDown -= TextBoxOnKeyDown;
+    }
+
+    /// <summary>
+    /// Pulses Convert To, to show where the format is picked when the tool is opened to convert. Waits for the layout,
+    /// so a view that is only now being shown pulses once it is on screen.
+    /// </summary>
+    public void PulseConversion()
+    {
+        global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            ConversionPanel.BringIntoView();
+            _conversionPulse.Pulse(ConversionPulse);
+        }, global::Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     // Loaded again each time the view moves to another state, so set up once
@@ -98,17 +114,15 @@ public partial class SingleImageResizeView : AdaptiveView
         // VM -> UI sync
         vm.IsLoading.Subscribe(SetLoadingState).AddTo(ref _disposables);
         vm.IsKeepingAspectRatio.Subscribe(ToggleLinkChain).AddTo(ref _disposables);
-        vm.IsPercentage.Subscribe(isPercentage => Dispatcher.Invoke(() =>
-        {
-            PercentageRadioButton.IsChecked = isPercentage;
-            PixelsRadioButton.IsChecked = !isPercentage;
-        })).AddTo(ref _disposables);
+        vm.IsPercentage.Subscribe(_ => SyncUnitRadioButtons(vm)).AddTo(ref _disposables);
+        vm.IsNoResize.Subscribe(_ => SyncUnitRadioButtons(vm)).AddTo(ref _disposables);
 
         // UI -> VM: the group unchecks the other, so only a check is acted on
         PixelsRadioButton.IsCheckedChanged += (_, _) =>
         {
             if (PixelsRadioButton.IsChecked is true)
             {
+                vm.IsNoResize.Value = false;
                 vm.IsPercentage.Value = false;
             }
         };
@@ -116,7 +130,15 @@ public partial class SingleImageResizeView : AdaptiveView
         {
             if (PercentageRadioButton.IsChecked is true)
             {
+                vm.IsNoResize.Value = false;
                 vm.IsPercentage.Value = true;
+            }
+        };
+        NoResizeRadioButton.IsCheckedChanged += (_, _) =>
+        {
+            if (NoResizeRadioButton.IsChecked is true)
+            {
+                vm.IsNoResize.Value = true;
             }
         };
 
@@ -131,6 +153,19 @@ public partial class SingleImageResizeView : AdaptiveView
         PixelHeightTextBox.KeyDown += TextBoxOnKeyDown;
         PercentWidthTextBox.KeyDown += TextBoxOnKeyDown;
         PercentHeightTextBox.KeyDown += TextBoxOnKeyDown;
+    }
+
+    // Not resizing wins over the unit, which is kept for when a size is asked for again
+    private void SyncUnitRadioButtons(ResizeImageViewModel vm)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            var isNoResize = vm.IsNoResize.CurrentValue;
+            var isPercentage = vm.IsPercentage.CurrentValue;
+            NoResizeRadioButton.IsChecked = isNoResize;
+            PercentageRadioButton.IsChecked = !isNoResize && isPercentage;
+            PixelsRadioButton.IsChecked = !isNoResize && !isPercentage;
+        });
     }
 
     private void TextBoxOnKeyDown(object? sender, KeyEventArgs e)

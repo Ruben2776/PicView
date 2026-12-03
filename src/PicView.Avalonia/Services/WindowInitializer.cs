@@ -221,7 +221,11 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         }).ConfigureAwait(false);
     }
 
-    public async ValueTask ShowSingleImageResizeWindow()
+    /// <summary>
+    /// Shows the Resize tool. To convert, it is set not to resize and Convert To is pulsed, to show where the format is
+    /// picked.
+    /// </summary>
+    public async ValueTask ShowSingleImageResizeWindow(bool toConvert = false)
     {
         if (mainWindow.ViewModel is not { } vm)
         {
@@ -229,6 +233,11 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         }
 
         vm.ResizeImageViewModel ??= new ResizeImageViewModel();
+        if (toConvert)
+        {
+            vm.ResizeImageViewModel.IsNoResize.Value = true;
+        }
+
         var config = new ResizeWindowConfig();
         config.Load();
         await ToolWindows.OpenAsync(new ToolWindowSpec(
@@ -250,7 +259,12 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
                 ((SingleImageResizeView)view).Teardown();
                 return Task.CompletedTask;
             }
-        }).ConfigureAwait(false);
+        }).ConfigureAwait(true);
+
+        if (toConvert && ToolWindows.ViewOf(SecondaryWindowKind.SingleImageResize) is SingleImageResizeView view)
+        {
+            view.PulseConversion();
+        }
     }
 
     public async ValueTask ShowBatchResizeWindow()
@@ -331,19 +345,6 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
                 : listing.AroundAsync(file, null, PicView.Core.FileSorting.ListingReuse.Any, CancellationToken.None)).AsTask())
             .ConfigureAwait(false);
         return listed.Files;
-    }
-
-    public async ValueTask ShowConvertWindow()
-    {
-        var config = new ConvertWindowConfig();
-        config.Load();
-        await _toolWindows.OpenAsync(SecondaryWindowKind.Convert, new SecondaryWindowSpec(
-            factory => factory.CreateConvertWindow(), WindowOwner.MainWindowExceptMacOS)
-        {
-            Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.FileConversion),
-            Placement = new SecondaryWindowPlacement.Remembered(config.WindowProperties!, config.SaveAsync),
-            Configure = window => window.DataContext = mainWindow.DataContext
-        }).ConfigureAwait(false);
     }
 
     public void ShowFileAssociationsWindow()

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PicView.Avalonia.Animations;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.SettingsSearch;
@@ -19,13 +20,6 @@ namespace PicView.Avalonia.Controllers;
 /// </summary>
 public class SettingsSearchController(SettingsView view) : IDisposable
 {
-    private const string ClassSearchPulse = "searchPulse";
-    private const string AccentColorKey = "AccentColor";
-    private const double PulseBackgroundOpacity = 0.14;
-
-    // The row's brush transitions take 0.4 s each way, so the pulse is over after about 1.5 s
-    private static readonly TimeSpan PulseHold = TimeSpan.FromMilliseconds(1100);
-
     private readonly Dictionary<SettingKey, Control> _rows = [];
 
     private bool _isScrollingProgrammatically;
@@ -33,8 +27,7 @@ public class SettingsSearchController(SettingsView view) : IDisposable
     private List<KeyValuePair<SettingsCategory, Control>>? _orderedSections;
     private Dictionary<SettingsCategory, Control>? _sectionsMap;
 
-    private Control? _pulsedRow;
-    private IDisposable? _pulseTimer;
+    private readonly BorderPulse _pulse = new();
     private IDisposable? _categorySubscription;
     private IDisposable? _suggestionsSubscription;
 
@@ -83,7 +76,7 @@ public class SettingsSearchController(SettingsView view) : IDisposable
 
         _categorySubscription?.Dispose();
         _suggestionsSubscription?.Dispose();
-        EndPulse();
+        _pulse.Dispose();
         _rows.Clear();
 
         GC.SuppressFinalize(this);
@@ -268,7 +261,7 @@ public class SettingsSearchController(SettingsView view) : IDisposable
         }
 
         ScrollToControl(row);
-        Pulse(row);
+        _pulse.Pulse(row);
         FocusSetting(row);
     }
 
@@ -285,38 +278,6 @@ public class SettingsSearchController(SettingsView view) : IDisposable
         }
 
         target.Focus(NavigationMethod.Tab);
-    }
-
-    private void Pulse(Control row)
-    {
-        EndPulse();
-
-        _pulsedRow = row;
-        row.Classes.Add(ClassSearchPulse);
-
-        if (row is Border border &&
-            row.TryFindResource(AccentColorKey, row.ActualThemeVariant, out var resource) &&
-            resource is Color accent)
-        {
-            border.Background = new SolidColorBrush(accent, PulseBackgroundOpacity);
-        }
-
-        _pulseTimer = DispatcherTimer.RunOnce(EndPulse, PulseHold);
-    }
-
-    private void EndPulse()
-    {
-        _pulseTimer?.Dispose();
-        _pulseTimer = null;
-
-        if (_pulsedRow is null)
-        {
-            return;
-        }
-
-        _pulsedRow.Classes.Remove(ClassSearchPulse);
-        _pulsedRow.ClearValue(Border.BackgroundProperty);
-        _pulsedRow = null;
     }
 
     private void InitializeSections()

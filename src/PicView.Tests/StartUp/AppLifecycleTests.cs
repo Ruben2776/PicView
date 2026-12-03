@@ -58,7 +58,7 @@ public class AppLifecycleTests : IAsyncDisposable
     private readonly FileHistoryFileBackup _fileHistoryBackup = new();
     private readonly ConfigFileBackup _batchResizeConfigBackup = new(new BatchResizeWindowConfig());
     private readonly ConfigFileBackup _effectsConfigBackup = new(new EffectsWindowConfig());
-    private readonly ConfigFileBackup _convertConfigBackup = new(new ConvertWindowConfig());
+    private readonly ConfigFileBackup _imageInfoConfigBackup = new(new ImageInfoWindowConfig());
     private readonly List<AppLifecycle> _apps = [];
     private readonly string _folder;
     private readonly CoreViewModel _core;
@@ -162,7 +162,7 @@ public class AppLifecycleTests : IAsyncDisposable
         _fileHistoryBackup.Dispose();
         _batchResizeConfigBackup.Dispose();
         _effectsConfigBackup.Dispose();
-        _convertConfigBackup.Dispose();
+        _imageInfoConfigBackup.Dispose();
     }
 
     [AvaloniaFact]
@@ -1883,11 +1883,11 @@ public class AppLifecycleTests : IAsyncDisposable
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
         var second = await app.MainWindows.OpenNewAsync(app.MainWindows.Open[0]);
-        await second.MainWindowInitializer.ShowConvertWindow();
+        second.MainWindowInitializer.ShowImageInfoWindow(second.ViewModel!);
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-        var convert = Assert.Single(_provider.ConvertWindows);
+        var imageInfo = Assert.Single(_provider.ImageInfoWindows);
         var closed = false;
-        convert.Closed += (_, _) => closed = true;
+        imageInfo.Closed += (_, _) => closed = true;
 
         await app.MainWindows.CloseAsync(second);
 
@@ -4069,7 +4069,7 @@ public class AppLifecycleTests : IAsyncDisposable
         public int AboutWindowsCreated => AboutWindows.Count;
         public List<Window> AboutWindows { get; } = [];
         public List<Window> BatchResizeWindows { get; } = [];
-        public List<Window> ConvertWindows { get; } = [];
+        public List<Window> ImageInfoWindows { get; } = [];
         public List<Window> EffectsWindows { get; } = [];
 
         public MainWindow CreateMainWindow(TabViewModel? firstTab = null, WindowSettings? windowSettings = null)
@@ -4110,12 +4110,6 @@ public class AppLifecycleTests : IAsyncDisposable
             return window;
         }
         public Window CreateFileAssociationsWindow() => Track(new Window());
-        public Window CreateConvertWindow()
-        {
-            var window = Track(new Window());
-            ConvertWindows.Add(window);
-            return window;
-        }
 
         public Window CreateEffectsWindow()
         {
@@ -4123,7 +4117,13 @@ public class AppLifecycleTests : IAsyncDisposable
             EffectsWindows.Add(window);
             return window;
         }
-        public Window CreateImageInfoWindow(MainWindowViewModel vm) => Track(new Window());
+        public Window CreateImageInfoWindow(MainWindowViewModel vm)
+        {
+            var window = Track(new Window());
+            ImageInfoWindows.Add(window);
+            return window;
+        }
+
         public Window CreateKeybindingsWindow() => Track(new Window());
         public Window CreateSettingsWindow(SettingsWindowConfig config) => Track(new Window());
         public Window CreateSingleImageResizeWindow(MainWindowViewModel vm) => Track(new Window());

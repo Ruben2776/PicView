@@ -33,7 +33,7 @@ public class KnownFileNamesTests
         [
             "UserSettings.json", "keybindings.json", "FileHistory.json", "Favorites.json",
             "SettingsWindow.json", "ImageInfoWindow.json", "KeybindingWindowConfig.json", "EffectsWindow.json",
-            "ResizeWindow.json", "BatchResizeWindow.json", "ConvertWindow.json", "PrintWindow.json"
+            "ResizeWindow.json", "BatchResizeWindow.json", "PrintWindow.json"
         ];
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), ConfigFolders.KnownFileNames.Order(StringComparer.Ordinal));

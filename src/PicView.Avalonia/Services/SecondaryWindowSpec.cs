@@ -16,7 +16,6 @@ public enum SecondaryWindowKind
     Effects,
     SingleImageResize,
     BatchResize,
-    Convert,
     FileAssociations,
     PrintPreview
 }

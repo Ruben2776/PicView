@@ -24,7 +24,7 @@ namespace PicView.Tests.WindowBehavior;
 public class ToolWindowsTests
 {
     private const SecondaryWindowKind Tool = SecondaryWindowKind.ImageInfo;
-    private const SecondaryWindowKind OtherTool = SecondaryWindowKind.Convert;
+    private const SecondaryWindowKind OtherTool = SecondaryWindowKind.Effects;
 
     private readonly MainWindow _mainWindow;
     private readonly ToolWindowDock _dock = new();
@@ -546,7 +546,6 @@ public class ToolWindowsTests
         public Window CreateAboutWindow() => new();
         public Window CreateBatchResizeWindow() => new();
         public Window CreateFileAssociationsWindow() => new();
-        public Window CreateConvertWindow() => new ShellWindow();
         public Window CreateEffectsWindow() => new ShellWindow();
         public Window CreateImageInfoWindow(MainWindowViewModel vm) => new ShellWindow();
         public Window CreateKeybindingsWindow() => new();

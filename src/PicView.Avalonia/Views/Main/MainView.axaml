@@ -36,7 +36,9 @@
                 CommandParameter="{x:Static keybindings:Actions.Save}"
                 Header="{CompiledBinding Translation.Save.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="SavePath" />
                 </MenuItem.Icon>
@@ -48,7 +50,8 @@
                 CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                 Header="{CompiledBinding Translation.SaveAs.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                            Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="SavePath" />
                 </MenuItem.Icon>
@@ -73,7 +76,9 @@
                 CommandParameter="{x:Static keybindings:Actions.OpenWith}"
                 Header="{CompiledBinding Translation.OpenWith.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}"
                 x:Name="OpenWithMenuItem">
                 <MenuItem.Icon>
                     <Image
@@ -89,7 +94,9 @@
                 CommandParameter="{x:Static keybindings:Actions.OpenInExplorer}"
                 Header="{CompiledBinding Translation.ShowInFolder.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="ShowInFolderPath" />
                 </MenuItem.Icon>
@@ -553,7 +560,9 @@
                     CommandParameter="{x:Static keybindings:Actions.NextFolder}"
                     Header="{CompiledBinding Translation.NextFolder.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image
                             Height="14"
@@ -568,7 +577,9 @@
                     CommandParameter="{x:Static keybindings:Actions.PrevFolder}"
                     Header="{CompiledBinding Translation.PrevFolder.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image
                             Height="14"
@@ -621,7 +632,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFilled}"
                     Header="{CompiledBinding Translation.Fill.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -633,7 +646,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFitted}"
                     Header="{CompiledBinding Translation.Fit.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -645,7 +660,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperStretched}"
                     Header="{CompiledBinding Translation.Stretch.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -658,7 +675,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperCentered}"
                     Header="{CompiledBinding Translation.Center.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -670,7 +689,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperTiled}"
                     Header="{CompiledBinding Translation.Tile.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -684,7 +705,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsLockScreen}"
                     Header="{CompiledBinding Translation.SetAsLockScreenImage.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}"
                     x:Name="LockScreenItem">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
@@ -764,7 +787,9 @@
                     CommandParameter="{x:Static keybindings:Actions.ShowFileProperties}"
                     Header="{CompiledBinding Translation.FileProperties.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image
                             Height="12"
@@ -775,15 +800,30 @@
 
                 <Separator />
 
-                <!--  Optimize image  -->
+                <!--  Convert image  -->
+                <customControls:StyledMenuItem
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ConvertWindow}"
+                    Header="{CompiledBinding Translation.ConvertTo.Value,
+                                             Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
+                    <MenuItem.Icon>
+                        <Image
+                            Height="12"
+                            Source="{StaticResource FileImage}"
+                            Stretch="Fill"
+                            Width="12" />
+                    </MenuItem.Icon>
+                </customControls:StyledMenuItem>
+
+                <!--  ConvertTo image  -->
                 <customControls:StyledMenuItem
                     Command="{Binding RunActionCommand}"
-                    CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
+                    CommandParameter="{x:Static keybindings:Actions.ConvertWindow}"
                     Header="{CompiledBinding Translation.OptimizeImage.Value,
-                                             Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.CanOptimize.Value,
-                                                Mode=OneWay}"
-                    x:Name="OptimizeMenuItem">
+                                             Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image
                             Height="12"
@@ -815,7 +855,9 @@
                     CommandParameter="{x:Static keybindings:Actions.Flip}"
                     Header="{CompiledBinding WindowTabs.ActiveTab.Value.Orientation.FlipLabel.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.CanTransform.Value, FallbackValue=False, Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}"
                     StaysOpenOnClick="True">
                     <MenuItem.Icon>
                         <Image Classes="FlipImage">
@@ -832,7 +874,9 @@
                     CommandParameter="{x:Static keybindings:Actions.RotateLeft}"
                     Header="{CompiledBinding Translation.RotateLeft.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.CanTransform.Value, FallbackValue=False, Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}"
                     StaysOpenOnClick="True">
                     <MenuItem.Icon>
                         <Path Classes="RotateLeftPath" />
@@ -845,7 +889,9 @@
                     CommandParameter="{x:Static keybindings:Actions.RotateRight}"
                     Header="{CompiledBinding Translation.RotateRight.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.CanTransform.Value, FallbackValue=False, Mode=OneWay}"
+                    IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}"
                     StaysOpenOnClick="True">
                     <MenuItem.Icon>
                         <Path Classes="RotateRightPath" />
@@ -933,7 +979,9 @@
                 CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
                 Header="{CompiledBinding Translation.DeleteFile.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="RecyclePath" />
                 </MenuItem.Icon>

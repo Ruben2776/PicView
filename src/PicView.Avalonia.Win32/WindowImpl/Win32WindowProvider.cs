@@ -23,7 +23,6 @@ public class Win32WindowProvider : IWindowProvider
     
     public Window CreateFileAssociationsWindow() => new FileAssociationWindow();
 
-    public Window CreateConvertWindow() => new ConvertWindow();
 
     public Window CreateEffectsWindow() => new EffectsWindow();
 
