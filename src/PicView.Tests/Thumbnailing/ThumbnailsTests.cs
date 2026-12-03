@@ -6,6 +6,8 @@ using PicView.Core.Thumbnailing;
 
 namespace PicView.Tests.Thumbnailing;
 
+// Caching an image reads the preload settings, which every test in this collection sets
+[Collection("Sequential")]
 public class ThumbnailsTests
 {
     private const uint Tab = 7;
@@ -17,6 +19,7 @@ public class ThumbnailsTests
 
     public ThumbnailsTests()
     {
+        SetDefaults();
         _thumbnails = new Thumbnails(_decoder, _images);
     }
 
