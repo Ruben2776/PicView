@@ -72,7 +72,20 @@ public class CropService(TabViewModel tabViewModel, MainWindow mainWindow) : ICr
             return null;
         }
 
-        return RenderSelection(sourceBitmap, tabViewModel.Crop);
+        // The shown bitmap may be converted to a color target or proof; the crop is sRGB. It has the same pixel size,
+        // so the selection carries over. The selection is a copy, so an owned source is done with after it
+        var source = SrgbOutput.For(tabViewModel, sourceBitmap, out var owned);
+        try
+        {
+            return RenderSelection(source, tabViewModel.Crop);
+        }
+        finally
+        {
+            if (owned)
+            {
+                source.Dispose();
+            }
+        }
     }
 
     /// <summary>

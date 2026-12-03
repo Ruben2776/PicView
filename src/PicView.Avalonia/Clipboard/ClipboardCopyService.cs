@@ -2,6 +2,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Svg;
 using PicView.Core.DebugTools;
@@ -158,11 +159,32 @@ public class ClipboardCopyService(
         return (false, false);
     }
 
-    private Task<bool> CopyBitmapAsync(TabViewModel tab, Bitmap bitmap)
+    private async Task<bool> CopyBitmapAsync(TabViewModel tab, Bitmap shown)
     {
+        // The shown bitmap may be converted to a color target or proof; the clipboard gets sRGB
+        var bitmap = SrgbOutput.For(tab, shown, out var owned);
         var orientation = tab.Orientation.Current.CurrentValue;
-        // A turned copy is never disposed here, since pasting in PicView can show that same bitmap in a tab
-        return CopyImageAsync(orientation == Orientation.Upright ? bitmap : OrientedBitmap.Render(bitmap, orientation));
+        var isHeld = false;
+        try
+        {
+            // A copy that went to the clipboard is never disposed here, since pasting in PicView can show that same
+            // bitmap in a tab
+            if (orientation == Orientation.Upright)
+            {
+                isHeld = await CopyImageAsync(bitmap).ConfigureAwait(false);
+                return isHeld;
+            }
+
+            return await CopyImageAsync(OrientedBitmap.Render(bitmap, orientation)).ConfigureAwait(false);
+        }
+        finally
+        {
+            // An owned bitmap is only the source of a turned copy, or was not copied
+            if (owned && !isHeld)
+            {
+                bitmap.Dispose();
+            }
+        }
     }
 
     public async Task<bool> CopyFileAsync(string? filePath)

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.Svg;
 using PicView.Core.Printing;
 using PicView.Core.ViewModels;
@@ -59,12 +60,24 @@ internal sealed class PrintSource : IDisposable
         var rendered = tab.Image.CurrentValue is Bitmap ? null : SvgFallback.RenderShown(tab);
         try
         {
-            if ((tab.Image.CurrentValue as Bitmap ?? rendered) is not { PixelSize: { Width: > 0, Height: > 0 } size } bitmap)
+            if ((tab.Image.CurrentValue as Bitmap ?? rendered) is not { PixelSize: { Width: > 0, Height: > 0 } } bitmap)
             {
                 return null;
             }
 
-            return Copy(tab, bitmap, size);
+            // The shown bitmap may be converted to a color target or proof; paper gets sRGB
+            var output = SrgbOutput.For(tab, bitmap, out var owned);
+            try
+            {
+                return Copy(tab, output, output.PixelSize);
+            }
+            finally
+            {
+                if (owned)
+                {
+                    output.Dispose();
+                }
+            }
         }
         finally
         {
