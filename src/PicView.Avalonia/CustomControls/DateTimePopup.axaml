@@ -1,19 +1,23 @@
-﻿<UserControl
-    x:Class="PicView.Avalonia.CustomControls.CalendarContainer"
+<UserControl
+    x:Class="PicView.Avalonia.CustomControls.DateTimePopup"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls">
     <StackPanel>
-        <Calendar
-            x:Name="PartCalendar"
-            AllowTapRangeSelection="True"
-            Background="{DynamicResource MenuBackgroundColor}"
-            BorderBrush="{DynamicResource MenuBorderColor}"
-            BorderThickness="1,1,1,0"
-            CornerRadius="2,2,0,0"
-            DisplayDateStart="1601/01/01" />
+        <StackPanel x:Name="PickersRow" Orientation="Horizontal">
+            <Calendar
+                x:Name="PartCalendar"
+                Width="330"
+                Height="336"
+                AllowTapRangeSelection="True"
+                Background="{DynamicResource MenuBackgroundColor}"
+                BorderBrush="{DynamicResource MenuBorderColor}"
+                BorderThickness="1,1,1,0"
+                CornerRadius="4,0,0,0"
+                DisplayDateStart="1601/01/01" />
+            <customControls:AnalogClock x:Name="Clock" />
+        </StackPanel>
         <Border
-            Margin="0,-2,0,0"
             Background="{DynamicResource MenuBackgroundColor}"
             BorderBrush="{DynamicResource MenuBorderColor}"
             BorderThickness="1"
@@ -21,7 +25,6 @@
             <StackPanel Orientation="Horizontal">
                 <customControls:IconButton
                     x:Name="CancelButton"
-                    Width="136"
                     Height="30"
                     Background="Transparent"
                     Classes="MenuItemHover"
@@ -32,7 +35,6 @@
                     IconWidth="12" />
                 <customControls:IconButton
                     x:Name="AcceptButton"
-                    Width="136"
                     Height="30"
                     Background="{DynamicResource AccentColor}"
                     Classes="PrimaryBtnHover"
@@ -45,7 +47,7 @@
         </Border>
         <Polygon
             x:Name="DownArrow"
-            Margin="122,-4,0,0"
+            Margin="0,-4,0,0"
             Fill="{DynamicResource PopUpBackgroundColor}"
             Points="0,0 15,30, 30,0"
             Stroke="{DynamicResource PopUpMainBorderColor}"

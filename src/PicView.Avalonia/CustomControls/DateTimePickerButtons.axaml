@@ -8,37 +8,20 @@
     Background="Transparent">
     <Panel>
         <customControls:DateTimeInput x:Name="DateBox" Margin="0" />
-        <StackPanel
+        <customControls:IconButton
+            x:Name="PickerButton"
+            Width="35"
+            Height="35"
             HorizontalAlignment="Right"
-            Orientation="Horizontal"
-            ZIndex="1">
-            <customControls:IconButton
-                x:Name="CalendarButton"
-                Width="35"
-                Height="35"
-                Background="Transparent"
-                Classes="MenuItemHover"
-                Foreground="{DynamicResource MainTextColor}"
-                Icon="{StaticResource CalendarImage}"
-                IconHeight="16"
-                IconWidth="16"
-                IsVisible="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull}}"
-                ZIndex="1" />
-            <customControls:IconButton
-                x:Name="TimePickerButton"
-                Width="35"
-                Height="35"
-                Background="Transparent"
-                Classes="MenuItemHover"
-                Foreground="{DynamicResource MainTextColor}"
-                Icon="{StaticResource ClockImage}"
-                IconHeight="18"
-                IconWidth="18"
-                IsVisible="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull}}"
-                ZIndex="1" />
-        </StackPanel>
+            Background="Transparent"
+            Classes="MenuItemHover"
+            Foreground="{DynamicResource MainTextColor}"
+            Icon="{StaticResource CalendarImage}"
+            IconHeight="16"
+            IconWidth="16"
+            IsVisible="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
+                                        Converter={x:Static ObjectConverters.IsNotNull}}"
+            ZIndex="1" />
     </Panel>
 
 </UserControl>
