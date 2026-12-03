@@ -525,6 +525,13 @@ public static class SettingsManager
         existingSettings.Zoom ??= GetDefaultZoom();
         existingSettings.Navigation ??= new Navigation();
         existingSettings.Color ??= new ColorSettings();
+        // A hand-edited file may null the paths or give a number that is no color target
+        existingSettings.Color.CustomProfilePath ??= "";
+        existingSettings.Color.ProofProfilePath ??= "";
+        if (!Enum.IsDefined(existingSettings.Color.Target))
+        {
+            existingSettings.Color.Target = ColorTarget.Srgb;
+        }
 
         existingSettings.Version = SettingsConfiguration.CurrentSettingsVersion;
         return existingSettings;

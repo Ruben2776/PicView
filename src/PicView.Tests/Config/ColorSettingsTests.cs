@@ -41,6 +41,21 @@ public class ColorSettingsTests
     }
 
     [Fact]
+    public void LoadingSettingsWithNullPathsAndAnUnknownTarget_GivesDefaults()
+    {
+        var json = JsonSerializer.Serialize(GetDefaults(), SettingsGenerationContext.Default.AppSettings);
+        var node = JsonNode.Parse(json)!.AsObject();
+        node["Color"] = JsonNode.Parse("""{ "Target": 7, "CustomProfilePath": null, "ProofProfilePath": null }""");
+
+        var loaded = JsonSerializer.Deserialize(node.ToJsonString(), SettingsGenerationContext.Default.AppSettings);
+        var ensured = EnsureSettings(loaded!);
+
+        Assert.Equal(ColorTarget.Srgb, ensured.Color!.Target);
+        Assert.Equal("", ensured.Color.CustomProfilePath);
+        Assert.Equal("", ensured.Color.ProofProfilePath);
+    }
+
+    [Fact]
     public void ColorTargetIndex_Change_WritesTheSetting()
     {
         var settings = new GlobalSettingsViewModel(() => ValueTask.FromResult(true));
