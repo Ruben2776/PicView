@@ -12,6 +12,7 @@ using PicView.Core.ImageEffects;
 using PicView.Core.IPlatform;
 using PicView.Core.Localization;
 using PicView.Core.Printing;
+using PicView.Core.Sizing;
 using PicView.Core.ToolWindows;
 using PicView.Core.Update;
 using PicView.Core.ViewModels;
@@ -99,7 +100,7 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
 
     // Docked, Image Info has no splitter. It is wide enough for its two columns, which its rows wrap into from a 960
     // wide view, and narrows with the Main Window before the image does, down to the least width of its window
-    internal static readonly DockedWidth ImageInfoDockedWidth = new(Preferred: 960, Minimum: 400);
+    internal static readonly DockedWidth ImageInfoDockedWidth = new(Preferred: 960, Minimum: 400, AutoFitMaximum: SizeDefaults.AutoFitMaximumWidth);
 
     public void ShowImageInfoWindow(MainWindowViewModel vm)
     {
