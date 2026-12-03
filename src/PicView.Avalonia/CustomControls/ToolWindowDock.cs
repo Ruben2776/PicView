@@ -150,9 +150,12 @@ public sealed class ToolWindowDock : Panel
     /// <param name="size">The remembered width it takes, or null to take what its content asks for. Not used when it
     /// cannot resize.</param>
     /// <param name="canResize">Whether a splitter sets its width. Otherwise it takes the width of its content.</param>
+    /// <param name="fixedWidth">The width it takes instead, with no splitter, giving up its width before the image does
+    /// as the window narrows. Wins over <paramref name="canResize"/>.</param>
     /// <returns>False when the side holds another Tool Window, and nothing was docked.</returns>
-    public bool Dock(Control view, ToolWindowEdge edge, double? size, bool canResize)
+    public bool Dock(Control view, ToolWindowEdge edge, double? size, bool canResize, DockedWidth? fixedWidth = null)
     {
+        canResize &= fixedWidth is null;
         if (!ToolWindowDocking.CanDockTo(edge, _takenEdges, EdgeOf(view)))
         {
             return false;
@@ -170,7 +173,7 @@ public sealed class ToolWindowDock : Panel
             Remove(current);
         }
 
-        var slot = new Slot(this, view, edge, canResize);
+        var slot = new Slot(this, view, edge, canResize) { FixedWidth = fixedWidth };
         _slots[edge] = slot;
         _takenEdges.Add(edge);
         // After the content, so a tool is drawn over anything the content lets out of its bounds
@@ -180,9 +183,18 @@ public sealed class ToolWindowDock : Panel
         // its room is not known, and the tool is measured free
         slot.Measure(Bounds.Width > 0 && Bounds.Height > 0 ? ContentSizedAvailable(Bounds.Size) : Size.Infinity);
         var asked = slot.DesiredSize.Width;
-        slot.Extent = canResize
-            ? ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value : asked, MinimumDockedSize, MaximumExtent(edge))
-            : asked;
+        if (fixedWidth is { } fixedExtent)
+        {
+            slot.WidthAtExtent = Bounds.Width > 0 ? Bounds.Width : double.NaN;
+            slot.Extent = ShrinkFirstExtent(edge, fixedExtent, 0, double.NaN, slot.WidthAtExtent);
+        }
+        else
+        {
+            slot.Extent = canResize
+                ? ToolWindowDocking.ReservedExtent(size is > 0 ? size.Value : asked, MinimumDockedSize, MaximumExtent(edge))
+                : asked;
+        }
+
         InvalidateMeasure();
         PublishReserved();
         return true;
@@ -210,9 +222,15 @@ public sealed class ToolWindowDock : Panel
     /// The width <paramref name="view"/> would take docked at <paramref name="edge"/>, sized as <see cref="Dock"/> sizes
     /// it. It measures the view as it is now, so the caller applies the docked look before asking.
     /// </summary>
-    public double DockedExtentFor(Control view, ToolWindowEdge edge, double? size, bool canResize)
+    public double DockedExtentFor(Control view, ToolWindowEdge edge, double? size, bool canResize,
+        DockedWidth? fixedWidth = null)
     {
         var known = Bounds.Width > 0 && Bounds.Height > 0;
+        if (fixedWidth is { } fixedExtent)
+        {
+            return ShrinkFirstExtent(edge, fixedExtent, 0, double.NaN, known ? Bounds.Width : double.PositiveInfinity);
+        }
+
         view.Measure(known ? ContentSizedAvailable(Bounds.Size) : Size.Infinity);
         var width = view.DesiredSize.Width;
         if (!canResize)
@@ -388,6 +406,21 @@ public sealed class ToolWindowDock : Panel
         var contentSized = false;
         foreach (var slot in _slots.Values)
         {
+            if (slot.FixedWidth is { } fixedWidth)
+            {
+                // The tool takes the change in the window's width before the image does
+                var fixedExtent = ShrinkFirstExtent(slot.Edge, fixedWidth, slot.Extent, slot.WidthAtExtent,
+                    availableSize.Width);
+                slot.WidthAtExtent = availableSize.Width;
+                if (!fixedExtent.Equals(slot.Extent))
+                {
+                    slot.Extent = fixedExtent;
+                    contentSized = true;
+                }
+
+                continue;
+            }
+
             if (slot.CanResize)
             {
                 continue;
@@ -442,7 +475,9 @@ public sealed class ToolWindowDock : Panel
         {
             // A tool that cannot resize is left free in its width, so it asks again when its content grows. Held to
             // less than it asks for, it is measured at that, so it lays out to fit it
-            var width = slot.CanResize || slot.Extent < slot.DesiredSize.Width ? slot.Extent : double.PositiveInfinity;
+            var width = slot.CanResize || slot.FixedWidth is not null || slot.Extent < slot.DesiredSize.Width
+                ? slot.Extent
+                : double.PositiveInfinity;
             slot.Measure(new Size(width, height));
         }
 
@@ -457,6 +492,13 @@ public sealed class ToolWindowDock : Panel
     // a window that follows its content
     private double ContentSizedExtent(ToolWindowEdge edge, double asked, double least, double width) =>
         ToolWindowDocking.ContentSizedExtent(asked, least, width, ExtentAt(Opposite(edge)), MinimumContentSize);
+
+    // The width a tool with a fixed width takes, its edge line included, as the dock's width goes from previousWidth to
+    // width
+    private double ShrinkFirstExtent(ToolWindowEdge edge, DockedWidth fixedWidth, double current, double previousWidth,
+        double width) =>
+        ToolWindowDocking.ShrinkFirstExtent(current, previousWidth, width, fixedWidth.Preferred + EdgeLineThickness,
+            fixedWidth.Minimum + EdgeLineThickness, ExtentAt(Opposite(edge)), MinimumContentSize);
 
     // The least width a tool at a side fits in, once measured free: what an Adaptive View's compact layout needs.
     // Any other view keeps the width it asks for
@@ -556,6 +598,12 @@ public sealed class ToolWindowDock : Panel
 
         /// The width the slot takes, its edge line and splitter included
         public double Extent { get; set; }
+
+        /// The width it takes instead of a splitter's or its content's, when it gives up its width before the image does
+        public DockedWidth? FixedWidth { get; init; }
+
+        /// The dock's width when <see cref="Extent"/> was last worked out for a <see cref="FixedWidth"/>
+        public double WidthAtExtent { get; set; } = double.NaN;
 
         /// Lets go of the view, so it can be shown elsewhere
         public void Release() => Children.Remove(View);

@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace PicView.Core.ToolWindows;
 
 /// <summary>
@@ -29,6 +31,14 @@ public enum ToolWindowState
     DockedLeft,
     DockedRight
 }
+
+/// <summary>
+/// The width of a Docked tool that has no splitter and gives up its width before the image does: it takes
+/// <see cref="Preferred"/> while the Main Window has room, and narrows with the window down to <see cref="Minimum"/>.
+/// Both are the view's own width, without the dock's lines.
+/// </summary>
+[StructLayout(LayoutKind.Auto)]
+public readonly record struct DockedWidth(double Preferred, double Minimum);
 
 /// <summary>
 /// Decides which Tool Window State a tool opens in, which edges are free and what the space a docked tool takes is.
@@ -145,6 +155,33 @@ public static class ToolWindowDocking
         }
 
         var extent = Math.Min(asked, Math.Max(width * ContentSizedSideShare, least));
+        return Math.Min(extent, Math.Max(0, width - opposite - minimumContent));
+    }
+
+    /// <summary>
+    /// The width a docked tool with a <see cref="DockedWidth"/> takes as the Main Window's width changes from
+    /// <paramref name="previousWidth"/> to <paramref name="width"/>. The tool takes the change first: it narrows down to
+    /// <paramref name="minimum"/> before the image gives up any width, and grows back to <paramref name="preferred"/>
+    /// before the image gains any. The image keeps <paramref name="minimumContent"/> whatever the tool needs.
+    /// </summary>
+    /// <param name="current">The width the tool takes now; not positive when it has none yet, which starts it at
+    /// <paramref name="preferred"/>.</param>
+    /// <param name="previousWidth">The Main Window's width when <paramref name="current"/> was worked out; not finite
+    /// when it was not known.</param>
+    /// <param name="width">The Main Window's width; not finite in a window that follows its content, which leaves the
+    /// tool <paramref name="preferred"/>.</param>
+    /// <param name="opposite">The width the tool at the other side takes.</param>
+    public static double ShrinkFirstExtent(double current, double previousWidth, double width, double preferred,
+        double minimum, double opposite, double minimumContent)
+    {
+        var most = Math.Max(minimum, preferred);
+        if (!double.IsFinite(width))
+        {
+            return most;
+        }
+
+        var extent = current > 0 && double.IsFinite(previousWidth) ? current + (width - previousWidth) : most;
+        extent = Math.Clamp(extent, minimum, most);
         return Math.Min(extent, Math.Max(0, width - opposite - minimumContent));
     }
 

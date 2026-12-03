@@ -225,4 +225,34 @@ public class ToolWindowDockingTests
         Assert.Equal(state, ToolWindowDocking.StateOf(mode, edge ?? ToolWindowEdge.Right));
         Assert.Equal(mode is ToolWindowMode.Docked, edge is not null);
     }
+
+    [Fact]
+    public void ShrinkFirstExtent_NoWidthYet_StartsAtThePreferredWidth()
+    {
+        Assert.Equal(500d, ToolWindowDocking.ShrinkFirstExtent(0, double.NaN, 1200, 500, 300, 0, 100));
+    }
+
+    [Fact]
+    public void ShrinkFirstExtent_WindowFollowsItsContent_IsThePreferredWidth()
+    {
+        Assert.Equal(500d, ToolWindowDocking.ShrinkFirstExtent(350, 900, double.PositiveInfinity, 500, 300, 0, 100));
+    }
+
+    [Theory]
+    [InlineData(500, 1200, 1100, 400)]
+    [InlineData(500, 1200, 800, 300)]
+    [InlineData(300, 800, 900, 400)]
+    [InlineData(400, 900, 1300, 500)]
+    public void ShrinkFirstExtent_TakesTheChangeFirst_BetweenItsLeastAndPreferredWidth(double current,
+        double previousWidth, double width, double expected)
+    {
+        Assert.Equal(expected, ToolWindowDocking.ShrinkFirstExtent(current, previousWidth, width, 500, 300, 0, 100));
+    }
+
+    [Fact]
+    public void ShrinkFirstExtent_LeavesTheContentItsLeastRoom()
+    {
+        // 450 wide, with 100 at the other side and 100 kept for the content
+        Assert.Equal(250d, ToolWindowDocking.ShrinkFirstExtent(300, 500, 450, 500, 300, 100, 100));
+    }
 }

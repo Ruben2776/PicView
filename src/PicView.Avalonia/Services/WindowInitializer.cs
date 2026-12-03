@@ -98,6 +98,10 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         return StringExtensions.CombineWithAppName(TranslationManager.Translation.About);
     }
 
+    // Docked, Image Info has no splitter. It is wide enough for its copy buttons, which show from a 600 wide layout,
+    // and narrows with the Main Window before the image does, down to the least width of its window
+    private static readonly DockedWidth ImageInfoDockedWidth = new(Preferred: 620, Minimum: 400);
+
     public void ShowImageInfoWindow(MainWindowViewModel vm)
     {
         var infoVm = vm.InfoWindow ??= new ImageInfoWindowViewModel(vm);
@@ -125,6 +129,7 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         {
             Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.ImageInfo),
             DataContext = vm,
+            DockedWidth = ImageInfoDockedWidth,
             OnStateChanged = state => infoVm.State.Value = state,
             OnOpened = _ =>
             {

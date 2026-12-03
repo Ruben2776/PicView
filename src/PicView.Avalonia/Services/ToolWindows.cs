@@ -312,7 +312,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         SubscribeToDock();
         var spec = tool.Spec;
         if (mode is ToolWindowMode.Docked && Dock is { } dock &&
-            dock.Dock(tool.View, edge, spec.Properties.DockedSize, spec.CanResize))
+            dock.Dock(tool.View, edge, spec.Properties.DockedSize, spec.CanResize, spec.DockedWidth))
         {
             tool.Mode = ToolWindowMode.Docked;
             tool.Edge = edge;
@@ -451,7 +451,8 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
 
         if (!e.SuppressDock && DockTargetFor(dock, e.Pointer) is { } edge)
         {
-            dock.ShowPreview(edge, dock.DockedExtentFor(tool.View, edge, tool.Spec.Properties.DockedSize, tool.Spec.CanResize));
+            dock.ShowPreview(edge, dock.DockedExtentFor(tool.View, edge, tool.Spec.Properties.DockedSize,
+                tool.Spec.CanResize, tool.Spec.DockedWidth));
         }
         else
         {

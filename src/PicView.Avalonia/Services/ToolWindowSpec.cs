@@ -33,6 +33,11 @@ public sealed record ToolWindowSpec(
     /// takes the size of its content.
     public bool CanResize { get; init; } = true;
 
+    /// The width the tool takes when Docked, with no splitter: it gives up its width before the image does as the Main
+    /// Window narrows. Null docks it as <see cref="CanResize"/> says. Windowed and Floating still follow
+    /// <see cref="CanResize"/>.
+    public DockedWidth? DockedWidth { get; init; }
+
     /// Whether Escape closes the tool, in every state.
     public bool CloseOnEscape { get; init; } = true;
 
