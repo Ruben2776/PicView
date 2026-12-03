@@ -102,7 +102,7 @@ public class DateTimePickerButtonsTests
     }
 
     [AvaloniaFact]
-    public void Accept_WhenNoValueAndNoDaySelected_ShouldUseDisplayedMonthAndClockTime()
+    public void Accept_WhenNoValueAndNoDaySelected_ShouldUseTodaysDayInDisplayedMonth()
     {
         var (picker, popup) = ShowPickerWithPopup(null);
 
@@ -112,7 +112,8 @@ public class DateTimePickerButtonsTests
         Dispatcher.UIThread.RunJobs();
         Click(popup.AcceptButton);
 
-        Assert.Equal(new DateTime(2024, 5, 1, 8, 0, 0), picker.SelectedDateTime);
+        // With nothing to keep, the day falls back to today's; May has 31 days, so it is never clamped here
+        Assert.Equal(new DateTime(2024, 5, DateTime.Today.Day, 8, 0, 0), picker.SelectedDateTime);
     }
 
     [AvaloniaFact]
