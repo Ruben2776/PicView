@@ -77,30 +77,51 @@ public class CoreViewModel
     /// <summary>
     /// Takes the tabs of every Main Window that browse files, for the next <see cref="ReloadAllAsync"/>, replacing
     /// the ones taken before. Call on the thread the windows and tabs change on. A tab opened after it decodes with the
-    /// new transform anyway.
+    /// new transform anyway. The tabs the user sees come first: the Active Main Window's selected tab, then the other
+    /// windows' selected tabs, then the rest, each in window order.
     /// </summary>
     private void TakeReloadSnapshot()
     {
         var tabs = new List<(TabViewModel, IImageIterator)>();
+        var active = MainWindows.ActiveWindow.Value;
+        if (active is not null)
+        {
+            Add(active.WindowTabs.ActiveTab.Value);
+        }
+
+        foreach (var window in MainWindows.MainWindows)
+        {
+            if (!ReferenceEquals(window, active))
+            {
+                Add(window.WindowTabs.ActiveTab.Value);
+            }
+        }
+
         foreach (var window in MainWindows.MainWindows)
         {
             foreach (var tab in window.WindowTabs.Tabs.Value)
             {
-                // A tab that never browsed files, such as a New Tab, has nothing to reload
-                if (tab.ImageIterator is { Files.Count: > 0 } iterator)
-                {
-                    tabs.Add((tab, iterator));
-                }
+                Add(tab);
             }
         }
 
         Volatile.Write(ref _reloadSnapshot, tabs.ToArray());
+
+        void Add(TabViewModel tab)
+        {
+            // A tab that never browsed files, such as a New Tab, has nothing to reload
+            if (tab.ImageIterator is { Files.Count: > 0 } iterator &&
+                !tabs.Exists(taken => ReferenceEquals(taken.Item1, tab)))
+            {
+                tabs.Add((tab, iterator));
+            }
+        }
     }
 
     /// <summary>
-    /// Decodes again what the tabs of the last snapshot show, after the color transform changed: every cached image
-    /// is dropped first, so preloading refills the neighbors in the new colors too. A tab closed since the snapshot,
-    /// or browsing other files with a new iterator, is skipped.
+    /// Decodes again what the tabs of the last snapshot show, after the color transform changed, in its order: every
+    /// cached image is dropped first, so preloading refills the neighbors in the new colors too. A tab closed since the
+    /// snapshot, or browsing other files with a new iterator, is skipped.
     /// </summary>
     internal async ValueTask ReloadAllAsync()
     {
@@ -114,7 +135,7 @@ public class CoreViewModel
 
             try
             {
-                await iterator.ReloadAsync().ConfigureAwait(false);
+                await iterator.RedecodeAsync().ConfigureAwait(false);
             }
             catch (Exception e)
             {

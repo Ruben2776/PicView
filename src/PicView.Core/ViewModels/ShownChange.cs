@@ -13,5 +13,11 @@ public enum ShownChange
     /// <summary>
     /// The shown image is the same object; its file or its pixel size changed on disk.
     /// </summary>
-    File
+    File,
+
+    /// <summary>
+    /// The shown files are the same, decoded again, as after the color transform changed: the images are new, and
+    /// the zoom, the orientation, the shown page, the View History and the title's phase stay as they were.
+    /// </summary>
+    Redecoded
 }

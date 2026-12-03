@@ -294,6 +294,26 @@ public sealed class ComparisonViewModel : IDisposable
     }
 
     /// <summary>
+    /// The tab shows its pair decoded again, as after the color transform changed: the images change, and the swap,
+    /// the alignment and the overrides stay. A pinned primary that is the one decoded again follows it.
+    /// </summary>
+    public void OnPairRedecoded(ImageModel primary, ImageModel? secondary)
+    {
+        if (_overrideA is { } pinned && !_ownsA && ReferenceEquals(pinned, _primary))
+        {
+            // The new one held before the old one is let go
+            var held = _hold?.Invoke(primary);
+            _heldA?.Dispose();
+            _heldA = held;
+            _overrideA = primary;
+        }
+
+        _primary = primary;
+        _secondary = secondary;
+        UpdateShown();
+    }
+
+    /// <summary>
     /// The tab shows a new pair: the swap and the alignment reset, and unless pinned the overrides are cleared.
     /// </summary>
     public void OnPairChanged(ImageModel primary, ImageModel? secondary)

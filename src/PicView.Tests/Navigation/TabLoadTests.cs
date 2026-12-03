@@ -16,6 +16,7 @@ using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
+using PicView.Core.Navigation.Tiff;
 using PicView.Core.Titles;
 using PicView.Core.ViewModels;
 using PicView.Tests.ArchiveHandling;
@@ -1452,6 +1453,8 @@ public class TabLoadTests : IDisposable
         var tabB = window.WindowTabs.CreateTab();
         await tabA.Load.LoadAsync(a);
         await tabB.Load.LoadAsync(b);
+        // Selected, so its reload runs first and B's waits behind it
+        window.WindowTabs.SelectTab(tabA);
         decoded.Clear();
         Volatile.Write(ref holdsA, 1);
 
@@ -1472,6 +1475,180 @@ public class TabLoadTests : IDisposable
         Assert.DoesNotContain(b, decoded, StringComparer.Ordinal);
         Assert.Equal(1, decoded.Count(path => string.Equals(path, c, StringComparison.Ordinal)));
         Assert.Same(ColorTransform.None, ColorTransforms.Current);
+    }
+
+    [Fact]
+    public async Task ReloadAll_KeepsZoomRotationAndTitle_AndTheOldImageUntilTheNewOneIsReady()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var held = new HeldRedecode(a);
+        var core = CoreWithLoader(held.Load);
+        var tab = AddMainWindow(core).WindowTabs.ActiveTab.Value;
+        await tab.Load.LoadAsync(a);
+        var old = tab.Image.Value;
+        tab.Zoom.SetFactor(2.5);
+        tab.Orientation.TurnRight();
+        var orientation = tab.Orientation.Current.CurrentValue;
+        var history = tab.ViewHistory.Entries;
+        var shown = new ConcurrentQueue<object?>();
+        using var watch = tab.Image.Skip(1).Subscribe(shown.Enqueue);
+
+        held.HoldNext();
+        ChooseCustomProfile(core);
+        await held.Requested.Task.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        // While the new decode runs, the old image stays, and the title does not say Loading
+        Assert.Same(old, tab.Image.Value);
+        Assert.Equal(TitlePhase.None, tab.Titles.Phase);
+        held.Release();
+        await core.ColorManagement.Reloading.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(tab.Image.Value);
+        Assert.NotSame(old, tab.Image.Value);
+        // Swapped once, with no Stand-in or blank in between
+        Assert.Equal([tab.Image.Value], shown);
+        Assert.Equal(2.5, tab.Zoom.Factor);
+        Assert.Equal(orientation, tab.Orientation.Current.CurrentValue);
+        Assert.Equal(TitlePhase.None, tab.Titles.Phase);
+        Assert.Equal(history, tab.ViewHistory.Entries);
+    }
+
+    [Fact]
+    public async Task ReloadAll_SideBySide_KeepsBothImagesUntilBothNewOnesAreReady()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var b = await WriteImageAsync("b.jpg");
+        var held = new HeldRedecode(b);
+        var core = CoreWithLoader(held.Load);
+        var window = AddMainWindow(core);
+        window.WindowSettings.IsSideBySide.Value = true;
+        var tab = window.WindowTabs.ActiveTab.Value;
+        await tab.Load.LoadAsync(a);
+        await WaitUntil(() => string.Equals(tab.SecondaryModel?.FileInfo?.FullName, b, StringComparison.Ordinal),
+            () => "the pair");
+        var (oldFirst, oldSecond) = (tab.Image.Value, tab.SecondaryImage.Value);
+        tab.Zoom.SetFactor(3);
+        var shown = new ConcurrentQueue<object?>();
+        var shownBeside = new ConcurrentQueue<object?>();
+        using var watch = tab.Image.Skip(1).Subscribe(shown.Enqueue);
+        using var watchBeside = tab.SecondaryImage.Skip(1).Subscribe(shownBeside.Enqueue);
+
+        held.HoldNext();
+        ChooseCustomProfile(core);
+        await held.Requested.Task.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        Assert.Same(oldFirst, tab.Image.Value);
+        Assert.Same(oldSecond, tab.SecondaryImage.Value);
+        held.Release();
+        await core.ColorManagement.Reloading.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+
+        Assert.NotSame(oldFirst, tab.Image.Value);
+        Assert.NotSame(oldSecond, tab.SecondaryImage.Value);
+        Assert.Equal([tab.Image.Value], shown);
+        Assert.Equal([tab.SecondaryImage.Value], shownBeside);
+        Assert.Equal(3, tab.Zoom.Factor);
+    }
+
+    [Fact]
+    public async Task ReloadAll_MultiPageTiff_KeepsTheShownPageAndTheViewHistory()
+    {
+        var a = await WriteImageAsync("a.tif");
+        var core = CoreWithLoader(file => new ImageModel
+        {
+            FileInfo = file,
+            TiffNavigation = new TiffNavigationInfo { PageCount = 3, Pages = [new object(), new object(), new object()] }
+        });
+        var tab = AddMainWindow(core).WindowTabs.ActiveTab.Value;
+        await tab.Load.LoadAsync(a);
+        tab.ShowPage(2);
+        var oldPage = tab.Image.Value;
+        var history = tab.ViewHistory.Entries;
+
+        ChooseCustomProfile(core);
+        await core.ColorManagement.Reloading.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, tab.Model.TiffNavigation!.CurrentPage);
+        Assert.NotSame(oldPage, tab.Image.Value);
+        Assert.Same(tab.Model.TiffNavigation.Pages![2], tab.Image.Value);
+        Assert.Equal(history, tab.ViewHistory.Entries);
+    }
+
+    [Fact]
+    public async Task ReloadAll_ReloadsTheActiveWindowsSelectedTabFirst_ThenTheOtherSelectedTabs_ThenTheRest()
+    {
+        var paths = new List<string>();
+        foreach (var name in (string[])["a1", "b1", "a2", "b2"])
+        {
+            // Each tab browses its own folder, so no preload reaches another tab's file
+            Directory.CreateDirectory(Path.Combine(_testDirectory, name));
+            paths.Add(await WriteImageAsync(Path.Combine(name, name + ".jpg")));
+        }
+        var decoded = new ConcurrentQueue<string>();
+        var core = CoreWithLoader(file =>
+        {
+            decoded.Enqueue(file.FullName);
+            return new ImageModel { FileInfo = file, Image = new object() };
+        });
+        var first = AddMainWindow(core);
+        var second = AddMainWindow(core);
+        var a1 = first.WindowTabs.ActiveTab.Value;
+        var b1 = first.WindowTabs.CreateTab();
+        var a2 = second.WindowTabs.ActiveTab.Value;
+        var b2 = second.WindowTabs.CreateTab();
+        foreach (var (tab, path) in new[] { a1, b1, a2, b2 }.Zip(paths))
+        {
+            await tab.Load.LoadAsync(path);
+        }
+        first.WindowTabs.SelectTab(b1);
+        second.WindowTabs.SelectTab(b2);
+        core.MainWindows.ActiveWindow.Value = second;
+        decoded.Clear();
+
+        ChooseCustomProfile(core);
+        await core.ColorManagement.Reloading.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+
+        Assert.Equal([paths[3], paths[1], paths[0], paths[2]], decoded);
+    }
+
+    // A core whose cache decodes with loader, with the fakes as its services
+    private CoreViewModel CoreWithLoader(Func<FileInfo, ImageModel> loader)
+    {
+        var core = new CoreViewModel(null, loader);
+        core.InitializeNavigation(new TabServices(core.SharedCache, TestTabServices.NoThumbnails(core.SharedCache),
+            _mockFileWatcherService, _mockImageModelLoader, new MockPlatformSpecificService(), StartedSettings.New()),
+            new NavigationService());
+        return core;
+    }
+
+    private static MainWindowViewModel AddMainWindow(CoreViewModel core)
+    {
+        var window = new MainWindowViewModel(core, new TranslationViewModel(), core.GlobalSettings,
+            core.GallerySettings);
+        core.MainWindows.MainWindows.Add(window);
+        return window;
+    }
+
+    // Decodes every file to a new image, and holds the decode of one file once asked to, until released
+    private sealed class HeldRedecode(string heldPath)
+    {
+        private readonly ManualResetEventSlim _release = new();
+        private int _holdsNext;
+
+        public TaskCompletionSource Requested { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void HoldNext() => Volatile.Write(ref _holdsNext, 1);
+
+        public void Release() => _release.Set();
+
+        public ImageModel Load(FileInfo file)
+        {
+            if (string.Equals(file.FullName, heldPath, StringComparison.Ordinal) &&
+                Interlocked.Exchange(ref _holdsNext, 0) == 1)
+            {
+                Requested.TrySetResult();
+                _release.Wait(WaitLimit);
+            }
+
+            return new ImageModel { FileInfo = file, Image = new object() };
+        }
     }
 
     [Fact]

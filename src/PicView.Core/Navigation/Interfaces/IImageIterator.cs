@@ -124,6 +124,13 @@ public interface IImageIterator : IDisposable
     ValueTask ReloadAsync(bool clearCache = true);
 
     /// <summary>
+    /// Decodes the files the tab shows again, as after the color transform changed, and swaps them in once all are
+    /// ready (<see cref="ViewModels.TabViewModel.ShowRedecoded"/>). Unlike <see cref="ReloadAsync"/>, the old images
+    /// stay until then: no Loading, no Stand-in, and the view is not reset. The cache must have dropped them first.
+    /// </summary>
+    ValueTask RedecodeAsync();
+
+    /// <summary>
     /// Shows what the tab shows at <paramref name="index"/>: the image there, or with Side-by-Side on, the pair that holds
     /// it, so the last image shows with the one before it (ADR-0024).
     /// </summary>

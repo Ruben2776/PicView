@@ -658,6 +658,42 @@ public class ImageIterator(SharedImageCache cache, Thumbnails thumbnails, TabVie
         await IterateToIndexAsync(CurrentIndex, ct).ConfigureAwait(false);
     }
 
+    public async ValueTask RedecodeAsync()
+    {
+        // What the tab shows, read once: a step meanwhile shows its files decoded anew anyway
+        var shown = _tab.Model.FileInfo;
+        var beside = _tab.SecondaryModel?.FileInfo;
+        if (shown is null)
+        {
+            return;
+        }
+
+        // The models the owner kept are stale; the tab holds the shown ones until the new ones replace them
+        Cache.ReleaseImages(_tab.Id);
+        var ct = _tab.GetTabCancellation().Token;
+        try
+        {
+            var first = Cache.GetAsync(_tab.Id, shown, ct);
+            var second = beside is null ? ValueTask.FromResult<ImageModel?>(null) : Cache.GetAsync(_tab.Id, beside, ct);
+            var primary = await first.ConfigureAwait(false);
+            var secondary = await second.ConfigureAwait(false);
+            // A decode that failed leaves the old image showing rather than none
+            if (primary is null || (beside is not null && secondary is null))
+            {
+                return;
+            }
+
+            if (_tab.ShowRedecoded(primary, secondary))
+            {
+                TriggerPreload();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The tab moved on or closed, and shows what it moved to decoded anew
+        }
+    }
+
     // A reload shows the page of a multi-page TIFF the tab shows again, so it records nothing. Without this the file would
     // show at its first page, as a new view that drops the entries after it
     private void KeepTheShownPage()

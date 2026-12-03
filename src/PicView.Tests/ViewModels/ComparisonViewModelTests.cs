@@ -137,6 +137,38 @@ public class ComparisonViewModelTests
     }
 
     [Fact]
+    public void OnPairRedecoded_KeepsSwapAndAlignment_AndShowsTheNewImages()
+    {
+        using var vm = New(Model("a.jpg"), Model("b.jpg"));
+        vm.Swap();
+        vm.ToggleAligning();
+        var a = Model("a.jpg");
+        var b = Model("b.jpg");
+
+        vm.OnPairRedecoded(a, b);
+
+        Assert.True(vm.IsSwapped.Value);
+        Assert.Equal(1, vm.AlignmentStep.Value);
+        Assert.Same(b.Image, vm.ImageA.Value);
+        Assert.Same(a.Image, vm.ImageB.Value);
+    }
+
+    [Fact]
+    public void OnPairRedecoded_PinnedPrimary_FollowsTheNewOne()
+    {
+        var a = Model("a.jpg");
+        using var vm = New(a, Model("b.jpg"));
+        vm.TogglePin();
+        var redecoded = Model("a.jpg");
+
+        vm.OnPairRedecoded(redecoded, Model("b.jpg"));
+
+        Assert.True(vm.IsPinned.Value);
+        Assert.Same(redecoded.Image, vm.ImageA.Value);
+        Assert.False(IsDisposed(a));
+    }
+
+    [Fact]
     public void TogglePin_OnWithAEmpty_PinsThePrimaryAsA()
     {
         var a = Model("a.jpg");

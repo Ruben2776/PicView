@@ -318,6 +318,18 @@ public class TabViewModel : IDisposable
         }
     }
 
+    // The comparison shows the pair decoded again, and keeps how it shows it
+    private void FollowRedecodedPair()
+    {
+        lock (_comparisonGate)
+        {
+            if (!IsDisposed && _comparison is { } comparison)
+            {
+                comparison.OnPairRedecoded(Model, SecondaryModel);
+            }
+        }
+    }
+
     #endregion
 
     public GalleryViewModel Gallery { get; } = new();
@@ -369,8 +381,9 @@ public class TabViewModel : IDisposable
 
     /// <summary>
     /// What changed in what the tab shows: once per <see cref="Display"/>, <see cref="DisplaySingleImage"/> and
-    /// <see cref="ShowPage"/>, after the models, their bindables and the View History hold the new values, and once per
-    /// shown file that changed on disk. It fires on the thread that showed the image, so a subscriber that touches the
+    /// <see cref="ShowPage"/>, after the models, their bindables and the View History hold the new values, once per
+    /// shown file that changed on disk, and once per <see cref="ShowRedecoded"/>. It fires on the thread that showed the
+    /// image, so a subscriber that touches the
     /// UI hops to its thread itself. This is the one change the UI reacts to.
     /// </summary>
     public Observable<ShownChange> Shown => _shown;
@@ -425,6 +438,50 @@ public class TabViewModel : IDisposable
         ShowModels(primary, secondary);
         RecordShown();
         Publish(ShownChange.Image);
+    }
+
+    /// <summary>
+    /// Swaps in <paramref name="primary"/> and <paramref name="secondary"/>, the shown files decoded again, as after
+    /// the color transform changed. The view stays as it is: the shown page of a multi-page TIFF carries over, the
+    /// zoom and the orientation are kept, nothing is recorded, the title's phase stays, the animation playbacks go on
+    /// and a comparison keeps its swap, alignment and pin. <see cref="Shown"/> fires a
+    /// <see cref="ShownChange.Redecoded"/>.
+    /// </summary>
+    /// <returns>Whether they show: false when the tab shows other files by now, which a step showed decoded anew.</returns>
+    public bool ShowRedecoded(ImageModel primary, ImageModel? secondary)
+    {
+        // Read once, as a load on another thread can show other models meanwhile
+        var shown = Model;
+        var shownBeside = SecondaryModel;
+        if (IsDisposed || !IsSameFile(shown, primary) || !IsSameFile(shownBeside, secondary))
+        {
+            return false;
+        }
+
+        if (shown.TiffNavigation is { } shownTiff && primary.TiffNavigation is { } tiff &&
+            shownTiff.CurrentPage >= 0 && shownTiff.CurrentPage < tiff.PageCount)
+        {
+            SetPage(primary, tiff, shownTiff.CurrentPage);
+        }
+
+        SecondaryModel = secondary;
+        SecondaryImage.Value = secondary?.Image;
+        SecondaryFileInfo.Value = secondary?.FileInfo;
+        SecondaryImageType.Value = secondary?.ImageType;
+
+        Model = primary;
+        FileInfo.Value = primary.FileInfo;
+        Image.Value = primary.Image;
+        ImageType.Value = primary.ImageType;
+
+        // The playbacks decode the files themselves, unconverted, so they go on where they are
+        FollowRedecodedPair();
+        HoldShown();
+        Publish(ShownChange.Redecoded);
+        return true;
+
+        static bool IsSameFile(ImageModel? a, ImageModel? b) =>
+            string.Equals(a?.FileInfo?.FullName, b?.FileInfo?.FullName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
