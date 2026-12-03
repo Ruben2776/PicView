@@ -4114,15 +4114,25 @@ public class AppLifecycleTests : IAsyncDisposable
         }
         public Window CreateImageInfoWindow(MainWindowViewModel vm)
         {
-            var window = Track(new Window());
+            var window = Track(new ToolShellWindow());
             ImageInfoWindows.Add(window);
             return window;
         }
 
         public Window CreateKeybindingsWindow() => Track(new Window());
         public Window CreateSettingsWindow(SettingsWindowConfig config) => Track(new Window());
-        public Window CreateSingleImageResizeWindow(MainWindowViewModel vm) => Track(new Window());
+        public Window CreateSingleImageResizeWindow(MainWindowViewModel vm) => Track(new ToolShellWindow());
         public Window CreatePrintPreviewWindow() => Track(new Window());
+
+        // The Windowed host of a Tool Window that has a Tool Window State, which shows the tool's view
+        private sealed class ToolShellWindow : Window, IToolWindowShell
+        {
+            public Control? ToolView
+            {
+                get => Content as Control;
+                set => Content = value;
+            }
+        }
 
         public ISystemPrinters CreateSystemPrinters() => throw new NotSupportedException();
 

@@ -8,6 +8,12 @@ public partial class ImageInfoView : UserControl
 {
     public ImageInfoViewController? Controller;
 
+    /// <summary>
+    /// Asks the tool to close, as Close in the menu does. Set by the tool that shows the view, since the window the view
+    /// is in is the Main Window while it is Docked.
+    /// </summary>
+    public Action? CloseRequested { get; set; }
+
     public ImageInfoView()
     {
         InitializeComponent();

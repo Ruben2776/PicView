@@ -11,7 +11,6 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:buttons="clr-namespace:PicView.Avalonia.Views.UC.Buttons;assembly=PicView.Avalonia"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
-    xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:keybindings="using:PicView.Core.Keybindings">
@@ -176,10 +175,10 @@
                 TextAlignment="Center" />
 
         </DockPanel>
-        <main:ImageInfoView
+        <Border
             Background="{DynamicResource WindowMainBackgroundColor}"
             DockPanel.Dock="Bottom"
             PointerPressed="MoveWindow"
-            x:Name="XExifView" />
+            x:Name="ToolHost" />
     </DockPanel>
 </Window>
