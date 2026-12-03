@@ -382,6 +382,7 @@
                 Header="{CompiledBinding Translation.DockedLeft.Value,
                                          Mode=OneWay}"
                 IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                IsEnabled="{Binding InfoWindow.CanDockLeft.Value}"
                 ToggleType="Radio" />
 
             <!--  Docked  Right  -->
@@ -389,6 +390,7 @@
                 Header="{CompiledBinding Translation.DockedRight.Value,
                                          Mode=OneWay}"
                 IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                IsEnabled="{Binding InfoWindow.CanDockRight.Value}"
                 ToggleType="Radio" />
 
             <Separator />

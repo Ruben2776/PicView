@@ -6,7 +6,9 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Core.Config;
+using PicView.Core.DebugTools;
 using PicView.Core.ToolWindows;
+using R3;
 
 namespace PicView.Avalonia.Services;
 
@@ -334,11 +336,22 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         return true;
     }
 
-    // The tool is shown in its state: its view is marked with it, and the tool is told
-    private static void Shown(OpenTool tool)
+    // The tool is shown in its state: its view is marked with it, and the tool is told. Every tool learns which sides
+    // it may dock at now
+    private void Shown(OpenTool tool)
     {
         SetStatePseudoClasses(tool.View, tool.Mode, tool.Edge);
         tool.Spec.OnStateChanged?.Invoke(ToolWindowDocking.StateOf(tool.Mode, tool.Edge));
+        TellDockableEdges();
+    }
+
+    private void TellDockableEdges()
+    {
+        foreach (var (kind, open) in _open)
+        {
+            open.Spec.OnDockableEdgesChanged?.Invoke(CanDockTo(kind, ToolWindowEdge.Left),
+                CanDockTo(kind, ToolWindowEdge.Right));
+        }
     }
 
     // How the opener opens the window that shows the tool when Windowed or Floating
@@ -375,7 +388,7 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         };
     }
 
-    // The dock's tear off events, subscribed once for the Main Window's dock
+    // The dock's tear off events and least width, subscribed once for the Main Window's dock, as its first tool shows
     private void SubscribeToDock()
     {
         if (Dock is not { } dock || ReferenceEquals(dock, _subscribedDock))
@@ -384,6 +397,11 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         }
 
         _subscribedDock = dock;
+        // A docked tool that keeps a least width keeps the window at least as wide as the dock needs
+        dock.LeastDockWidth
+            .Subscribe(mainWindow.KeepDockedToolsLeastWidth,
+                DebugHelper.LogError(nameof(ToolWindows), nameof(MainWindow.KeepDockedToolsLeastWidth)))
+            .AddTo(mainWindow.Disposables);
         dock.TearOffStarted += (_, e) => OnTearOffStarted(e);
         dock.TearOffMoved += (_, e) => OnTearOffMoved(e);
         dock.TearOffEnded += (_, e) => OnTearOffEnded(e);
@@ -504,6 +522,8 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
 
         tool.Window = null;
         SetStatePseudoClasses(tool.View, null, default);
+        // The side it held is free for the others
+        TellDockableEdges();
         if (tool.Spec.OnClosing is not null)
         {
             await tool.Spec.OnClosing(tool.View).ConfigureAwait(true);

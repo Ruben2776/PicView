@@ -93,12 +93,14 @@
                         <customControls:StyledMenuItem
                             Header="{CompiledBinding Translation.DockedLeft.Value, Mode=OneWay}"
                             IsChecked="{Binding ResizeImageViewModel.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                            IsEnabled="{Binding ResizeImageViewModel.CanDockLeft.Value}"
                             ToggleType="Radio" />
 
                         <!--  Docked  Right  -->
                         <customControls:StyledMenuItem
                             Header="{CompiledBinding Translation.DockedRight.Value, Mode=OneWay}"
                             IsChecked="{Binding ResizeImageViewModel.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                            IsEnabled="{Binding ResizeImageViewModel.CanDockRight.Value}"
                             ToggleType="Radio" />
                     </MenuFlyout>
                 </customControls:IconButton.Flyout>

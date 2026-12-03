@@ -98,9 +98,13 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         return StringExtensions.CombineWithAppName(TranslationManager.Translation.About);
     }
 
-    // Docked, Image Info has no splitter. It is wide enough for its two columns, which its rows wrap into from a 960
-    // wide view, and narrows with the Main Window before the image does, down to the least width of its window
-    internal static readonly DockedWidth ImageInfoDockedWidth = new(Preferred: 960, Minimum: 400, AutoFitMaximum: SizeDefaults.DockedAutoFitMaximumWidth);
+    // Docked, Image Info has no splitter. It takes the Unused Space beside the image, down to the least width of its
+    // window. Beside an AutoFit window it is at most wide enough for its two columns, which its rows wrap into from a
+    // 960 wide view; with no image to go by it takes that width too, so it keeps its width as the image comes and goes
+    internal static readonly DockedWidth ImageInfoDockedWidth = new(
+        Preferred: SizeDefaults.DockedAutoFitMaximumWidth,
+        Minimum: 400,
+        AutoFitMaximum: SizeDefaults.DockedAutoFitMaximumWidth);
 
     public void ShowImageInfoWindow(MainWindowViewModel vm)
     {
@@ -131,9 +135,15 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             DataContext = vm,
             DockedWidth = ImageInfoDockedWidth,
             OnStateChanged = state => infoVm.State.Value = state,
+            OnDockableEdgesChanged = (left, right) =>
+            {
+                infoVm.CanDockLeft.Value = left;
+                infoVm.CanDockRight.Value = right;
+            },
             OnOpened = _ =>
             {
-                stateRequests = FollowStateRequests(kind, infoVm.State);
+                // Not once it has closed again, which would leave nothing to dispose it
+                stateRequests = ToolWindows.IsOpen(kind) ? FollowStateRequests(kind, infoVm.State) : null;
                 return Task.CompletedTask;
             },
             OnClosing = _ =>
@@ -283,9 +293,17 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             CanResize = false,
             DataContext = vm,
             OnStateChanged = state => resizeVm.State.Value = state,
+            OnDockableEdgesChanged = (left, right) =>
+            {
+                resizeVm.CanDockLeft.Value = left;
+                resizeVm.CanDockRight.Value = right;
+            },
             OnOpened = _ =>
             {
-                stateRequests = FollowStateRequests(SecondaryWindowKind.SingleImageResize, resizeVm.State);
+                // Not once it has closed again, which would leave nothing to dispose it
+                stateRequests = ToolWindows.IsOpen(SecondaryWindowKind.SingleImageResize)
+                    ? FollowStateRequests(SecondaryWindowKind.SingleImageResize, resizeVm.State)
+                    : null;
                 return Task.CompletedTask;
             },
             OnClosing = view =>

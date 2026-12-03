@@ -72,6 +72,15 @@ public class ResizeImageViewModel : IDisposable
     /// </summary>
     public BindableReactiveProperty<ToolWindowState> State { get; } = new(ToolWindowState.Windowed);
 
+    /// <summary>
+    /// Whether the tool may dock at the left: the side is free, or already its own. The menu disables a side another
+    /// Tool Window holds. Kept in step by the tool while it is open.
+    /// </summary>
+    public BindableReactiveProperty<bool> CanDockLeft { get; } = new(true);
+
+    /// <inheritdoc cref="CanDockLeft"/>
+    public BindableReactiveProperty<bool> CanDockRight { get; } = new(true);
+
     /// <summary>How a save compresses the file it wrote, as Batch Resize does.</summary>
     public BindableReactiveProperty<CompressionMode> Compression { get; } = new(CompressionMode.None);
 
@@ -816,6 +825,8 @@ public class ResizeImageViewModel : IDisposable
         IsRemovingMetadata.Dispose();
         Compression.Dispose();
         State.Dispose();
+        CanDockLeft.Dispose();
+        CanDockRight.Dispose();
 
         CleanupTempFile(_lastTempFilePath);
         _lastTempFilePath = null;
