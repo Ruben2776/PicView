@@ -238,7 +238,7 @@ public static class GetImage
     /// target, ending in RGB. With <see cref="ColorTransform.None" /> only an embedded profile is converted, to sRGB,
     /// and an untagged image is left as it is. Otherwise an untagged image is taken as
     /// <see cref="ColorProfiles.USWebCoatedSWOP" /> when it is CMYK and as sRGB when not. A step that fails is logged
-    /// and ends the conversion, leaving the pixels as that step found them.
+    /// and ends the conversion, leaving the pixels as that step found them, or converted to sRGB when they are CMYK.
     /// </summary>
     internal static void TransformToTarget(IMagickImage<byte> image, ColorTransform transform)
     {
@@ -268,6 +268,26 @@ public static class GetImage
         catch (Exception e)
         {
             DebugHelper.LogDebug(nameof(GetImage), nameof(TransformToTarget), e);
+            // A step that failed once the image was CMYK, as after a CMYK proof, must not leave CMYK pixels for the
+            // bitmap converter
+            if (image.ColorSpace is ColorSpace.CMYK)
+            {
+                ToSrgb(image);
+            }
+        }
+    }
+
+    private static void ToSrgb(IMagickImage<byte> image)
+    {
+        try
+        {
+            image.TransformColorSpace(ColorProfiles.SRGB);
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(GetImage), nameof(ToSrgb), e);
+            // Without the profiles, ImageMagick's own conversion
+            image.ColorSpace = ColorSpace.sRGB;
         }
     }
 

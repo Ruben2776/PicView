@@ -244,6 +244,30 @@ public class GetImageTests : IDisposable
         (model.Image as IDisposable)?.Dispose();
     }
 
+    [AvaloniaFact]
+    public void TransformToTarget_TargetStepFailsAfterACmykProof_LeavesTheImageInSrgb()
+    {
+        var gradient = CreateGradientImage("png", withAlpha: false);
+        using var image = new MagickImage(gradient);
+        // A header LittleCMS reads, with no tags behind it, so the step to it fails once the image is CMYK
+        var broken = ColorProfiles.AdobeRGB1998.ToByteArray();
+        broken.AsSpan(128).Clear();
+        var transform = new ColorTransform(new IccProfile(broken, IccDataColorSpace.Rgb, "broken"),
+            Fogra39Proof().Proof);
+
+        GetImage.TransformToTarget(image, transform);
+
+        // The proof stays, shown in sRGB, as a proof without a target is
+        Assert.Equal(ColorSpace.sRGB, image.ColorSpace);
+        using var expected = new MagickImage(gradient);
+        expected.SetProfile(ColorProfiles.SRGB);
+        expected.TransformColorSpace(ColorProfiles.CoatedFOGRA39);
+        expected.TransformColorSpace(ColorProfiles.SRGB);
+        using var expectedBitmap = expected.ToWriteableBitmap();
+        using var actual = MagickBitmapConverter.ToBgraWriteableBitmap(image);
+        AssertCloseTo(ReadPremulBgra(expectedBitmap), ReadPremulBgra(actual), tolerance: 4);
+    }
+
     private static IccProfile Icc(IColorProfile profile, IccDataColorSpace colorSpace) =>
         new(profile.ToByteArray(), colorSpace, profile.Description ?? "");
 
