@@ -91,4 +91,56 @@ public class ImageFitterDockedToolTests
 
         Assert.Equal(0, reserved.ToolWidth);
     }
+    [Fact]
+    public void UsedWidth_ImageSmallerThanTheWindow_IsItsOwnWidth()
+    {
+        var input = Input(800, 400, FitMode.FixedWindow, Bars with { ToolWidth = 300 }) with
+        {
+            WindowContentWidth = 500, WindowContentHeight = 900
+        };
+
+        Assert.Equal(800, ImageFitter.UsedWidth(input), Precision);
+    }
+
+    [Fact]
+    public void UsedWidth_ImageTallerThanTheWindow_IsItsWidthAtTheScaleItsHeightGivesIt()
+    {
+        var input = Input(1000, 2000, FitMode.FixedWindow, Bars with { GalleryWidth = 120 }) with
+        {
+            WindowContentWidth = 600, WindowContentHeight = 800
+        };
+
+        // 0.4 of its size to fit 800 high, beside the gallery
+        Assert.Equal(400 + 120, ImageFitter.UsedWidth(input), Precision);
+    }
+
+    [Fact]
+    public void UsedWidth_TurnedImage_IsItsShownWidth()
+    {
+        var input = Input(1000, 400, FitMode.FixedWindow, Bars) with
+        {
+            QuarterTurns = 1, WindowContentWidth = 600, WindowContentHeight = 2000
+        };
+
+        Assert.Equal(400, ImageFitter.UsedWidth(input), Precision);
+    }
+
+    [Fact]
+    public void UsedWidth_ScrollingImage_IsItsOwnWidthBesideTheScrollbar()
+    {
+        var input = Input(1000, 4000, FitMode.FixedWindow, Bars) with
+        {
+            ScrollEnabled = true, WindowContentWidth = 600, WindowContentHeight = 800
+        };
+
+        Assert.Equal(1000 + SizeDefaults.VerticalScrollbarSize, ImageFitter.UsedWidth(input), Precision);
+    }
+
+    [Fact]
+    public void UsedWidth_NoImage_IsNotKnown()
+    {
+        var input = Input(0, 0, FitMode.FixedWindow, Bars) with { WindowContentHeight = 800 };
+
+        Assert.True(double.IsNaN(ImageFitter.UsedWidth(input)));
+    }
 }

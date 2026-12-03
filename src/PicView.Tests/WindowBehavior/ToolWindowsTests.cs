@@ -7,7 +7,6 @@ using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Printing;
 using PicView.Avalonia.Services;
-using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Config;
 using PicView.Core.Sizing;
 using PicView.Core.ToolWindows;
@@ -400,6 +399,29 @@ public class ToolWindowsTests
         await _tools.ChangeStateAsync(Tool, ToolWindowMode.Floating);
 
         Assert.Equal([ToolWindowState.Windowed, ToolWindowState.DockedLeft, ToolWindowState.Floating], states);
+        _mainWindow.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task DockedWithADockedWidth_KeepsTheMainWindowWideEnoughForItsMinimum()
+    {
+        var spec = Spec(new Properties { State = ToolWindowMode.Docked, DockEdge = ToolWindowEdge.Right }) with
+        {
+            DockedWidth = new DockedWidth(1000, 950)
+        };
+
+        await _tools.OpenAsync(spec);
+        Dispatcher.UIThread.RunJobs();
+
+        // Its minimum, its edge line and the image's least room
+        var least = 950 + ToolWindowDock.EdgeLineThickness + 100;
+        Assert.Equal(least, _mainWindow.MinWidth);
+        Assert.True(_mainWindow.Width >= least);
+        Assert.Equal(950 + ToolWindowDock.EdgeLineThickness, _dock.ReservedWidth.CurrentValue, precision: 6);
+
+        await _tools.CloseAsync(Tool);
+
+        Assert.Equal(SizeDefaults.WindowMinSize, _mainWindow.MinWidth);
         _mainWindow.Close();
     }
 

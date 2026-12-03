@@ -637,6 +637,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }
         else if (tab.CurrentView.Value is StartUpMenu menu)
         {
+            TellDockTheImageWidth(double.NaN);
             FitStartUpMenu(menu);
         }
     }
@@ -718,7 +719,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         var state = vm.WindowModeState.CurrentValue;
         var contentSize = _readContentSize();
         var screen = _readScreen();
-        var fit = ImageFitter.Fit(new FitInput
+        var input = new FitInput
         {
             ImageWidth = sizes.Width,
             ImageHeight = sizes.Height,
@@ -735,7 +736,10 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             WindowContentWidth = contentSize.Width,
             WindowContentHeight = contentSize.Height,
             ReservedSpace = GetReservedSpace(vm, DockedTools())
-        });
+        };
+        var fit = ImageFitter.Fit(input);
+        // A docked tool takes the Unused Space beside the image, in a window that keeps its size
+        TellDockTheImageWidth(state.FitMode is FitMode.AutoFit ? double.NaN : ImageFitter.UsedWidth(input));
         if (fit.WindowWidth is 0 || fit.WindowHeight is 0)
         {
             return false;
@@ -824,6 +828,14 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             WorkingAreaHeight = screen.WorkingArea.Height / scaling,
             Scaling = scaling
         };
+    }
+
+    private void TellDockTheImageWidth(double width)
+    {
+        if (window.SharedToolDock is { } dock)
+        {
+            dock.ImageUsedWidth = width;
+        }
     }
 
     // The room this window's Docked Tool Windows take, which is none in a window without a dock

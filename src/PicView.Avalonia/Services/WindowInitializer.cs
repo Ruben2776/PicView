@@ -7,7 +7,6 @@ using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Printing;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.Config;
-using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
 using PicView.Core.ImageEffects;
 using PicView.Core.IPlatform;
@@ -98,9 +97,9 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         return StringExtensions.CombineWithAppName(TranslationManager.Translation.About);
     }
 
-    // Docked, Image Info has no splitter. It is wide enough for its copy buttons, which show from a 600 wide layout,
-    // and narrows with the Main Window before the image does, down to the least width of its window
-    private static readonly DockedWidth ImageInfoDockedWidth = new(Preferred: 620, Minimum: 400);
+    // Docked, Image Info has no splitter. It is wide enough for its two columns, which its rows wrap into from a 960
+    // wide view, and narrows with the Main Window before the image does, down to the least width of its window
+    internal static readonly DockedWidth ImageInfoDockedWidth = new(Preferred: 960, Minimum: 400);
 
     public void ShowImageInfoWindow(MainWindowViewModel vm)
     {

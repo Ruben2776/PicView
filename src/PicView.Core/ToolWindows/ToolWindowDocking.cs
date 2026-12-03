@@ -186,6 +186,21 @@ public static class ToolWindowDocking
     }
 
     /// <summary>
+    /// The width a docked tool with a <see cref="DockedWidth"/> takes from the Unused Space: what the Main Window has
+    /// beyond the width the content uses to show its image. The tool takes all of it, but never less than
+    /// <paramref name="minimum"/>, and the image keeps <paramref name="minimumContent"/> whatever the tool needs.
+    /// </summary>
+    /// <param name="width">The Main Window's width.</param>
+    /// <param name="used">The width the content uses to show its image when its width is not limited.</param>
+    /// <param name="opposite">The width the tool at the other side takes.</param>
+    public static double UnusedSpaceExtent(double width, double used, double minimum, double opposite,
+        double minimumContent)
+    {
+        var extent = Math.Max(minimum, width - opposite - used);
+        return Math.Min(extent, Math.Max(0, width - opposite - minimumContent));
+    }
+
+    /// <summary>
     /// Whether a drag from its press has moved far enough, in pixels, to tear a Docked Tool Window off its edge.
     /// A move of exactly <paramref name="threshold"/> counts.
     /// </summary>

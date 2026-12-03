@@ -111,6 +111,35 @@ public static class ImageFitter
     }
 
     /// <summary>
+    /// The width a window that keeps its size uses to show the image when its width is not limited: the image at the
+    /// scale its height gives it, with the scrollbar and a gallery docked at the side. What the window has beyond it is
+    /// Unused Space. NaN when there is no image to fit, or the image would grow without end.
+    /// </summary>
+    /// <param name="input">The Fit as it is made, whose <see cref="FitInput.WindowContentHeight"/> is the height the
+    /// image is shown in.</param>
+    public static double UsedWidth(FitInput input)
+    {
+        var fit = Fit(input with
+        {
+            Mode = FitMode.FixedWindow,
+            WindowContentWidth = double.PositiveInfinity,
+            WindowZoomFactor = 0
+        });
+        if (fit.Scale is not > 0 || !double.IsFinite(fit.Scale))
+        {
+            return double.NaN;
+        }
+
+        var width = input.QuarterTurns % 2 != 0 ? fit.Height : fit.Width;
+        if (input.ScrollEnabled)
+        {
+            width += SizeDefaults.VerticalScrollbarSize;
+        }
+
+        return width + input.ReservedSpace.GalleryWidth;
+    }
+
+    /// <summary>
     /// The Available Area of a window that keeps its size: the window minus the Reserved Space. A tab that shows no
     /// image fills it, so an AutoFit window keeps the size the last image gave it.
     /// </summary>

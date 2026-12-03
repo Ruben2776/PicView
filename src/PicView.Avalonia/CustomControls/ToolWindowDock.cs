@@ -41,8 +41,10 @@ public sealed class ToolWindowDock : Panel
     private readonly Dictionary<ToolWindowEdge, Slot> _slots = [];
     private readonly HashSet<ToolWindowEdge> _takenEdges = [];
     private readonly ReactiveProperty<double> _reservedWidth = new(0);
+    private readonly ReactiveProperty<double> _leastWidth = new(0);
     private readonly Border _preview;
     private double _previewExtent;
+    private double _imageUsedWidth = double.NaN;
     private Slot? _tearing;
     private bool _tornOff;
     private PixelPoint _pressedAt;
@@ -98,6 +100,33 @@ public sealed class ToolWindowDock : Panel
     public ReadOnlyReactiveProperty<double> ReservedWidth => _reservedWidth;
 
     /// <summary>
+    /// The least width the dock needs while a tool with a <see cref="DockedWidth"/> is docked: its minimum, what the
+    /// other side takes and the content's least room, so the Main Window cannot narrow the tool below its minimum. 0
+    /// when no such tool is docked. Published on the UI thread.
+    /// </summary>
+    public ReadOnlyReactiveProperty<double> LeastDockWidth => _leastWidth;
+
+    /// <summary>
+    /// The width the content uses to show its image when its width is not limited, or NaN when it is not known. A tool
+    /// with a <see cref="DockedWidth"/> takes the Unused Space beyond it, down to its minimum, so it grows and narrows
+    /// with the room the image leaves. Without it, the tool takes its preferred width. Set on the UI thread.
+    /// </summary>
+    public double ImageUsedWidth
+    {
+        get => _imageUsedWidth;
+        set
+        {
+            if (value.Equals(_imageUsedWidth))
+            {
+                return;
+            }
+
+            _imageUsedWidth = value;
+            InvalidateMeasure();
+        }
+    }
+
+    /// <summary>
     /// The sides that hold a Tool Window.
     /// </summary>
     public IReadOnlySet<ToolWindowEdge> TakenEdges => _takenEdges;
@@ -150,8 +179,8 @@ public sealed class ToolWindowDock : Panel
     /// <param name="size">The remembered width it takes, or null to take what its content asks for. Not used when it
     /// cannot resize.</param>
     /// <param name="canResize">Whether a splitter sets its width. Otherwise it takes the width of its content.</param>
-    /// <param name="fixedWidth">The width it takes instead, with no splitter, giving up its width before the image does
-    /// as the window narrows. Wins over <paramref name="canResize"/>.</param>
+    /// <param name="fixedWidth">The widths it takes instead, with no splitter: the Unused Space beside the image, see
+    /// <see cref="ImageUsedWidth"/>. Wins over <paramref name="canResize"/>.</param>
     /// <returns>False when the side holds another Tool Window, and nothing was docked.</returns>
     public bool Dock(Control view, ToolWindowEdge edge, double? size, bool canResize, DockedWidth? fixedWidth = null)
     {
@@ -397,8 +426,27 @@ public sealed class ToolWindowDock : Panel
     private static Rect EdgeRect(ToolWindowEdge edge, double extent, Size size) =>
         new(edge is ToolWindowEdge.Left ? 0 : Math.Max(0, size.Width - extent), 0, extent, size.Height);
 
-    private void PublishReserved() =>
+    private void PublishReserved()
+    {
         _reservedWidth.Value = ExtentAt(ToolWindowEdge.Left) + ExtentAt(ToolWindowEdge.Right);
+
+        var hasFixedWidth = false;
+        var least = MinimumContentSize;
+        foreach (var slot in _slots.Values)
+        {
+            if (slot.FixedWidth is { } fixedWidth)
+            {
+                hasFixedWidth = true;
+                least += fixedWidth.Minimum + EdgeLineThickness;
+            }
+            else
+            {
+                least += slot.Extent;
+            }
+        }
+
+        _leastWidth.Value = hasFixedWidth ? least : 0;
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -493,12 +541,16 @@ public sealed class ToolWindowDock : Panel
     private double ContentSizedExtent(ToolWindowEdge edge, double asked, double least, double width) =>
         ToolWindowDocking.ContentSizedExtent(asked, least, width, ExtentAt(Opposite(edge)), MinimumContentSize);
 
-    // The width a tool with a fixed width takes, its edge line included, as the dock's width goes from previousWidth to
-    // width
+    // The width a tool with a fixed width takes, its edge line included: the Unused Space when the image's width is
+    // known, else its preferred width, given up first as the dock's width goes from previousWidth to width
     private double ShrinkFirstExtent(ToolWindowEdge edge, DockedWidth fixedWidth, double current, double previousWidth,
         double width) =>
-        ToolWindowDocking.ShrinkFirstExtent(current, previousWidth, width, fixedWidth.Preferred + EdgeLineThickness,
-            fixedWidth.Minimum + EdgeLineThickness, ExtentAt(Opposite(edge)), MinimumContentSize);
+        double.IsFinite(width) && double.IsFinite(_imageUsedWidth)
+            ? ToolWindowDocking.UnusedSpaceExtent(width, _imageUsedWidth, fixedWidth.Minimum + EdgeLineThickness,
+                ExtentAt(Opposite(edge)), MinimumContentSize)
+            : ToolWindowDocking.ShrinkFirstExtent(current, previousWidth, width,
+                fixedWidth.Preferred + EdgeLineThickness, fixedWidth.Minimum + EdgeLineThickness,
+                ExtentAt(Opposite(edge)), MinimumContentSize);
 
     // The least width a tool at a side fits in, once measured free: what an Adaptive View's compact layout needs.
     // Any other view keeps the width it asks for
