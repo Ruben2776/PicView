@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -20,13 +21,10 @@ public class DateTimePickerButtonsTests
     [AvaloniaFact]
     public void CalendarAccept_AfterClickingDay_ShouldUseClickedDate()
     {
-        var (picker, container) = ShowPickerWithCalendar(new DateTime(2024, 3, 10, 14, 30, 0));
+        var (picker, popup) = ShowPickerWithPopup(new DateTime(2024, 3, 10, 14, 30, 0));
 
-        var dayButton = container.PartCalendar.GetVisualDescendants()
-            .OfType<CalendarDayButton>()
-            .First(b => b.DataContext is DateTime d && d == new DateTime(2024, 3, 20));
-        Click(dayButton);
-        Click(container.AcceptButton);
+        Click(DayButton(popup, new DateTime(2024, 3, 20)));
+        Click(popup.AcceptButton);
 
         Assert.Equal(new DateTime(2024, 3, 20, 14, 30, 0), picker.SelectedDateTime);
     }
@@ -34,14 +32,11 @@ public class DateTimePickerButtonsTests
     [AvaloniaFact]
     public void CalendarAccept_AfterClickingDayOfNextMonth_ShouldUseClickedDate()
     {
-        var (picker, container) = ShowPickerWithCalendar(new DateTime(2024, 3, 10, 14, 30, 0));
+        var (picker, popup) = ShowPickerWithPopup(new DateTime(2024, 3, 10, 14, 30, 0));
 
         // March 2024's grid ends with the first days of April
-        var dayButton = container.PartCalendar.GetVisualDescendants()
-            .OfType<CalendarDayButton>()
-            .First(b => b.DataContext is DateTime d && d == new DateTime(2024, 4, 2));
-        Click(dayButton);
-        Click(container.AcceptButton);
+        Click(DayButton(popup, new DateTime(2024, 4, 2)));
+        Click(popup.AcceptButton);
 
         Assert.Equal(new DateTime(2024, 4, 2, 14, 30, 0), picker.SelectedDateTime);
     }
@@ -54,18 +49,81 @@ public class DateTimePickerButtonsTests
     public void CalendarAccept_AfterChangingYearOrMonthOnly_ShouldUseDisplayedYearAndMonth(int selectedDay, int year,
         int month, int expectedDay)
     {
-        var (picker, container) = ShowPickerWithCalendar(new DateTime(2024, 3, selectedDay, 14, 30, 0));
+        var (picker, popup) = ShowPickerWithPopup(new DateTime(2024, 3, selectedDay, 14, 30, 0));
 
         // Picking a year or month in the calendar's header moves DisplayDate without selecting a day
-        container.PartCalendar.DisplayDate = new DateTime(year, month, 1);
+        popup.PartCalendar.DisplayDate = new DateTime(year, month, 1);
         Dispatcher.UIThread.RunJobs();
-        Click(container.AcceptButton);
+        Click(popup.AcceptButton);
 
         Assert.Equal(new DateTime(year, month, expectedDay, 14, 30, 0), picker.SelectedDateTime);
     }
 
-    private static (DateTimePickerButtons Picker, CalendarContainer Container) ShowPickerWithCalendar(
-        DateTime selected)
+    [AvaloniaFact]
+    public void Accept_AfterChangingDayAndTime_ShouldSaveBoth()
+    {
+        var (picker, popup) = ShowPickerWithPopup(new DateTime(2024, 3, 10, 14, 30, 0));
+
+        Click(DayButton(popup, new DateTime(2024, 3, 20)));
+        // Only the clock's time of day counts, not the date it carries
+        popup.Clock.SelectedTime = new DateTime(1999, 1, 1, 9, 15, 0);
+        Click(popup.AcceptButton);
+
+        Assert.Equal(new DateTime(2024, 3, 20, 9, 15, 0), picker.SelectedDateTime);
+    }
+
+    [AvaloniaFact]
+    public void Accept_ShouldRunCommandOnce()
+    {
+        var command = new CountingCommand();
+        var (picker, popup) = ShowPickerWithPopup(new DateTime(2024, 3, 10, 14, 30, 0));
+        picker.Command = command;
+
+        Click(DayButton(popup, new DateTime(2024, 3, 20)));
+        popup.Clock.SelectedTime = new DateTime(2024, 3, 10, 9, 15, 0);
+        Click(popup.AcceptButton);
+
+        Assert.Equal(1, command.Count);
+    }
+
+    [AvaloniaFact]
+    public void Cancel_AfterChangingDayAndTime_ShouldLeaveValueAndRestorePopup()
+    {
+        var original = new DateTime(2024, 3, 10, 14, 30, 0);
+        var (picker, popup) = ShowPickerWithPopup(original);
+
+        Click(DayButton(popup, new DateTime(2024, 3, 20)));
+        popup.Clock.SelectedTime = new DateTime(2024, 3, 10, 9, 15, 0);
+        Click(popup.CancelButton);
+
+        Assert.Equal(original, picker.SelectedDateTime);
+        Assert.Equal(original.Date, popup.PartCalendar.SelectedDate);
+        Assert.Equal(original.TimeOfDay, popup.Clock.SelectedTime.TimeOfDay);
+    }
+
+    [AvaloniaFact]
+    public void Accept_WhenNoValueAndNoDaySelected_ShouldUseDisplayedMonthAndClockTime()
+    {
+        var (picker, popup) = ShowPickerWithPopup(null);
+
+        popup.PartCalendar.SelectedDate = null;
+        popup.PartCalendar.DisplayDate = new DateTime(2024, 5, 1);
+        popup.Clock.SelectedTime = new DateTime(2024, 5, 1, 8, 0, 0);
+        Dispatcher.UIThread.RunJobs();
+        Click(popup.AcceptButton);
+
+        Assert.Equal(new DateTime(2024, 5, 1, 8, 0, 0), picker.SelectedDateTime);
+    }
+
+    [AvaloniaFact]
+    public void Picker_ShouldHaveSingleButton()
+    {
+        var (picker, _) = ShowPickerWithPopup(new DateTime(2024, 3, 10, 14, 30, 0));
+
+        Assert.Single(picker.GetVisualDescendants().OfType<IconButton>());
+    }
+
+    private static (DateTimePickerButtons Picker, DateTimePopup Popup) ShowPickerWithPopup(DateTime? selected)
     {
         var picker = new DateTimePickerButtons { Width = 300 };
         new Window { Content = picker, Width = 800, Height = 800 }.Show();
@@ -73,17 +131,21 @@ public class DateTimePickerButtonsTests
         picker.SelectedDateTime = selected;
 
         // The headless platform cannot open the flyout popup, so host its content in a window of its own
-        // and prime it the way ShowPopUpControl does before it opens the flyout
-        var flyout = (Flyout)FlyoutBase.GetAttachedFlyout(picker.CalendarButton)!;
-        var container = (CalendarContainer)flyout.Content!;
+        // and prime it the way the picker button does before it opens the flyout
+        var flyout = (Flyout)FlyoutBase.GetAttachedFlyout(picker.PickerButton)!;
+        var popup = (DateTimePopup)flyout.Content!;
         flyout.Content = null;
-        new Window { Content = container, Width = 800, Height = 800 }.Show();
-        container.PartCalendar.SelectedDate = selected;
-        container.PartCalendar.DisplayDate = selected;
+        new Window { Content = popup, Width = 1000, Height = 800 }.Show();
+        popup.Prime(picker.SelectedDateTime);
         Dispatcher.UIThread.RunJobs();
 
-        return (picker, container);
+        return (picker, popup);
     }
+
+    private static CalendarDayButton DayButton(DateTimePopup popup, DateTime date) =>
+        popup.PartCalendar.GetVisualDescendants()
+            .OfType<CalendarDayButton>()
+            .First(b => b.DataContext is DateTime d && d == date);
 
     private static void Click(Visual target)
     {
@@ -93,5 +155,18 @@ public class DateTimePickerButtonsTests
         topLevel.MouseDown(point, MouseButton.Left);
         topLevel.MouseUp(point, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private sealed class CountingCommand : ICommand
+    {
+        public int Count { get; private set; }
+
+#pragma warning disable CS0067
+        public event EventHandler? CanExecuteChanged;
+#pragma warning restore CS0067
+
+        public bool CanExecute(object? parameter) => true;
+
+        public void Execute(object? parameter) => Count++;
     }
 }

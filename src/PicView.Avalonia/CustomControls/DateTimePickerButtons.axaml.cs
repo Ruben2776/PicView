@@ -27,10 +27,8 @@ public partial class DateTimePickerButtons : UserControl
     public static readonly StyledProperty<object?> CommandParameterProperty =
         AvaloniaProperty.Register<IconButton, object?>(nameof(CommandParameter));
 
-    private CalendarContainer? _calendarContainer;
-    private Flyout? _calendarFlyout;
-    private AnalogClock? _clock;
-    private Flyout? _timePickerFlyout;
+    private Flyout? _flyout;
+    private DateTimePopup? _popup;
 
     public DateTimePickerButtons()
     {
@@ -89,34 +87,19 @@ public partial class DateTimePickerButtons : UserControl
             DateBox.SelectedDateTime = null;
         }
         
-        _calendarContainer = new CalendarContainer();
-        _calendarFlyout = new Flyout
+        _popup = new DateTimePopup();
+        _flyout = new Flyout
         {
             Placement = PlacementMode.Top,
             ShowMode = FlyoutShowMode.Standard,
-            Content = _calendarContainer
+            Content = _popup
         };
-        FlyoutBase.SetAttachedFlyout(CalendarButton, _calendarFlyout);
+        FlyoutBase.SetAttachedFlyout(PickerButton, _flyout);
 
-        _clock = new AnalogClock();
-        _timePickerFlyout = new Flyout
-        {
-            Placement = PlacementMode.Top,
-            ShowMode = FlyoutShowMode.Standard,
-            Content = _clock,
-            HorizontalOffset = -TimePickerButton.Width / 2 + 5
-        };
-        FlyoutBase.SetAttachedFlyout(TimePickerButton, _timePickerFlyout);
+        PickerButton.Click += OnPickerButtonClick;
+        _popup.Accepted += OnPopupAccepted;
+        _popup.Cancelled += OnPopupCancelled;
 
-        CalendarButton.Click += (_, _) => ShowPopUpControl(true);
-        TimePickerButton.Click += (_, _) => ShowPopUpControl(false);
-
-        _calendarContainer.Accepted += OnCalendarAccepted;
-        _calendarContainer.Cancelled += (_, _) => _calendarFlyout.Hide();
-
-        _clock.Accepted += OnClockAccepted;
-        _clock.Cancelled += (_, _) => _timePickerFlyout.Hide();
-        
         DateBox.KeyUp += DateBoxOnKeyUp;
     }
 
@@ -140,72 +123,40 @@ public partial class DateTimePickerButtons : UserControl
     protected override void OnDetachedFromLogicalTree(LogicalTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromLogicalTree(e);
-        
+
         DateBox.KeyUp -= DateBoxOnKeyUp;
-        _clock.Accepted -= OnClockAccepted;
-        _calendarContainer.Accepted -= OnCalendarAccepted;
+        PickerButton.Click -= OnPickerButtonClick;
+        if (_popup is not null)
+        {
+            _popup.Accepted -= OnPopupAccepted;
+            _popup.Cancelled -= OnPopupCancelled;
+        }
     }
 
-    private void ShowPopUpControl(bool calendar)
+    private void OnPickerButtonClick(object? sender, RoutedEventArgs e)
     {
-        if (calendar)
-        {
-            _calendarContainer.IsVisible = true;
-            _calendarContainer.Opacity = 1;
-            if (SelectedDateTime.HasValue)
-            {
-                _calendarContainer.PartCalendar.SelectedDate = SelectedDateTime.Value;
-                _calendarContainer.PartCalendar.DisplayDate = SelectedDateTime.Value;
-            }
-        }
-        else
-        {
-            _clock.IsVisible = true;
-            _clock.Opacity = 1;
-            if (SelectedDateTime.HasValue)
-            {
-                _clock.SelectedTime = SelectedDateTime.Value;
-            }
-        }
-
-        FlyoutBase.ShowAttachedFlyout(calendar ? CalendarButton : TimePickerButton);
+        _popup?.Prime(SelectedDateTime);
+        FlyoutBase.ShowAttachedFlyout(PickerButton);
     }
+
+    private void OnPopupCancelled(object? sender, EventArgs e) => _flyout?.Hide();
 
     /// <summary>
-    /// Handles the Accepted event from the calendar popup.
-    /// It combines the newly selected date with the existing time.
+    /// Commits the pop-up's date and time together.
     /// </summary>
-    private void OnCalendarAccepted(object? sender, EventArgs e)
+    private void OnPopupAccepted(object? sender, EventArgs e)
     {
-        if (_calendarContainer.PartCalendar.SelectedDate is not { } selectedDate)
+        if (_popup is null)
         {
             return;
         }
 
         // Picking a year or month in the calendar's header only moves DisplayDate, and clicking a day of another
         // month moves DisplayDate to it, so the shown year and month win, keeping the selected day where it exists
-        var displayDate = _calendarContainer.PartCalendar.DisplayDate;
-        var day = Math.Min(selectedDate.Day, DateTime.DaysInMonth(displayDate.Year, displayDate.Month));
-        var newDate = new DateTime(displayDate.Year, displayDate.Month, day);
-        var oldTime = SelectedDateTime?.TimeOfDay ?? DateTime.Now.TimeOfDay;
-        SelectedDateTime = newDate + oldTime;
-
-        ExecuteCommand();
-    }
-
-    /// <summary>
-    /// Handles the Accepted event from the clock popup.
-    /// It combines the existing date with the newly selected time.
-    /// </summary>
-    private void OnClockAccepted(object? sender, EventArgs e)
-    {
-        if (!SelectedDateTime.HasValue)
-        {
-            return;
-        }
-        var oldDate = SelectedDateTime.Value.Date;
-        var newTime = _clock.SelectedTime.TimeOfDay;
-        SelectedDateTime = oldDate + newTime;
+        var displayDate = _popup.PartCalendar.DisplayDate;
+        var wantedDay = _popup.PartCalendar.SelectedDate?.Day ?? SelectedDateTime?.Day ?? 1;
+        var day = Math.Min(wantedDay, DateTime.DaysInMonth(displayDate.Year, displayDate.Month));
+        SelectedDateTime = new DateTime(displayDate.Year, displayDate.Month, day) + _popup.Clock.SelectedTime.TimeOfDay;
 
         ExecuteCommand();
     }
