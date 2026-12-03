@@ -36,7 +36,6 @@ public partial class SingleImageResizeView : AdaptiveView
     {
         PreferredWidth = 460;
         InitializeComponent();
-        ExpandButton.Click += (_, _) => ToggleOptions();
         Loaded += OnLoaded;
     }
 
@@ -186,28 +185,6 @@ public partial class SingleImageResizeView : AdaptiveView
             ParentContainer.IsHitTestVisible = !isLoading;
             SpinWaiter.IsVisible = isLoading;
         });
-    }
-
-    // Shows or hides the options under the Expand button, with its arrow pointing the way it would go next
-    private void ToggleOptions()
-    {
-        var isExpanded = !OptionsGrid.IsVisible;
-        OptionsGrid.IsVisible = isExpanded;
-        // The options change what the view needs, which the scroller around them does not pass on to it or its dock
-        InvalidateNeeds();
-
-        var resourceName = isExpanded ? "FilledArrowUpGeometry" : "FilledArrowDownGeometry";
-        if (this.TryFindResource(resourceName, out var geometry) && geometry is StreamGeometry arrow)
-        {
-            ExpandButton.Data = arrow;
-        }
-
-        if (isExpanded)
-        {
-            // Brings the options into view when the form scrolls, once they have been laid out
-            global::Avalonia.Threading.Dispatcher.UIThread.Post(() => OptionsGrid.BringIntoView(),
-                global::Avalonia.Threading.DispatcherPriority.Background);
-        }
     }
 
     private void ToggleLinkChain(bool isKeepingAspectRatio)
