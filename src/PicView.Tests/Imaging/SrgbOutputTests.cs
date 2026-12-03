@@ -61,6 +61,38 @@ public class SrgbOutputTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void For_DecodedWithATargetThatIsNoLongerOn_StillReturnsTheDefaultDecode()
+    {
+        // A tab whose image was decoded before the target was turned off, and not decoded again since
+        var (tab, file) = CreateTab(AdobeRgbTarget());
+        var shown = (Bitmap)tab.Model.Image!;
+        ColorTransforms.Current = ColorTransform.None;
+
+        var result = SrgbOutput.For(tab, shown, out var owned);
+
+        Assert.True(owned);
+        using var expected = GetImage.GetSkBitmap(file, ColorTransform.None);
+        Assert.Equal(ReadPremulBgra(expected!), ReadPremulBgra(result));
+        result.Dispose();
+        shown.Dispose();
+    }
+
+    [AvaloniaFact]
+    public void For_DecodedWithoutATargetThatIsOnNow_ReturnsTheShownBitmap()
+    {
+        // Decoded before the target was turned on: its pixels are sRGB already
+        var (tab, _) = CreateTab(ColorTransform.None);
+        var shown = (Bitmap)tab.Model.Image!;
+        ColorTransforms.Current = AdobeRgbTarget();
+
+        var result = SrgbOutput.For(tab, shown, out var owned);
+
+        Assert.Same(shown, result);
+        Assert.False(owned);
+        shown.Dispose();
+    }
+
+    [AvaloniaFact]
     public void For_StandIn_ReturnsTheShownBitmap()
     {
         var (tab, _) = CreateTab(AdobeRgbTarget());

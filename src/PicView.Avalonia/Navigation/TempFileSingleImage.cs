@@ -2,6 +2,7 @@ using Avalonia.Media.Imaging;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.Svg;
 using PicView.Core.DebugTools;
+using PicView.Core.Icc;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Models;
 using PicView.Core.Svg;
@@ -52,7 +53,9 @@ internal static class TempFileSingleImage
                 return await LoadSvgModelAsync(fileInfo).ConfigureAwait(false);
             }
 
-            var bitmap = await GetImage.GetNonStandardBitmapAsync(fileInfo).ConfigureAwait(false);
+            // Read once, so the model names the transform its pixels have
+            var transform = ColorTransforms.Current;
+            var bitmap = await GetImage.GetNonStandardBitmapAsync(fileInfo, transform: transform).ConfigureAwait(false);
             if (bitmap is null)
             {
                 return null;
@@ -63,7 +66,8 @@ internal static class TempFileSingleImage
                 Image = bitmap,
                 PixelWidth = (uint)bitmap.PixelSize.Width,
                 PixelHeight = (uint)bitmap.PixelSize.Height,
-                ImageType = ImageType.Bitmap
+                ImageType = ImageType.Bitmap,
+                ColorTransform = transform
             };
         }
         catch (Exception e)

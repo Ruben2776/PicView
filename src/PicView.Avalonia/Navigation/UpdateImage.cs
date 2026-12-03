@@ -91,12 +91,13 @@ public static class UpdateImage
             await GetImageModel.GetBase64ImageModelAsync(base64, ct)
                 .ConfigureAwait(false);
 
-        if (base64Model?.Image is not Bitmap bitmap)
+        if (base64Model?.Image is not Bitmap)
         {
             return false;
         }
 
-        SetSingleImage(vm, bitmap, SingleImageType.Base64, TranslationManager.Translation.Base64Image, tab);
+        // Its own model, which keeps the color transform it was decoded with
+        SetSingleImage(vm, base64Model, SingleImageType.Base64, TranslationManager.Translation.Base64Image, tab);
         return true;
     }
 }

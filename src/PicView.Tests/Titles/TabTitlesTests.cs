@@ -75,20 +75,32 @@ public class TabTitlesTests
     }
 
     [Fact]
-    public void Display_WhileProofing_TitleNamesTheProofProfile_AndDropsItWhenItEnds()
+    public void Display_ProofedModel_TitleNamesTheProofProfile_AndDropsItWhenRedecodedWithout()
     {
         var files = Browse("a.jpg", "b.jpg");
-        var proof = new IccProfile([], IccDataColorSpace.Cmyk, "Coated FOGRA39");
+        var proofed = Model("a.jpg");
+        proofed.ColorTransform = new ColorTransform(null, Proof());
+
+        _tab.Display(proofed);
+
+        Assert.EndsWith(" — Soft proof (Coated FOGRA39)", _tab.Titles.Title, StringComparison.Ordinal);
+        Assert.Contains("Soft proof (Coated FOGRA39) - ", _tab.Titles.WindowTitle, StringComparison.Ordinal);
+
+        // The reload after the transform changed swaps in the file decoded again, which marks the titles
+        _tab.ShowRedecoded(Model("a.jpg"), null);
+
+        Assert.Equal(Expected(files[0], 0, 2).BaseTitle, _tab.Titles.Title);
+    }
+
+    [Fact]
+    public void Display_ModelDecodedBeforeProofing_HasNoProofSuffix()
+    {
+        var files = Browse("a.jpg", "b.jpg");
         try
         {
-            ColorTransforms.Current = new ColorTransform(null, proof);
-            _tab.Display(Model("a.jpg"));
+            // Proofing is on, but this model was decoded before, and shows no proof
+            ColorTransforms.Current = new ColorTransform(null, Proof());
 
-            Assert.EndsWith(" — Soft proof (Coated FOGRA39)", _tab.Titles.Title, StringComparison.Ordinal);
-            Assert.Contains("Soft proof (Coated FOGRA39) - ", _tab.Titles.WindowTitle, StringComparison.Ordinal);
-
-            // The reload after the transform changed shows the same file again, which marks the titles
-            ColorTransforms.Current = ColorTransform.None;
             _tab.Display(Model("a.jpg"));
 
             Assert.Equal(Expected(files[0], 0, 2).BaseTitle, _tab.Titles.Title);
@@ -98,6 +110,22 @@ public class TabTitlesTests
             ColorTransforms.Current = ColorTransform.None;
         }
     }
+
+    [Fact]
+    public void DisplaySingleImage_ProofedModel_TitleNamesTheProofProfile()
+    {
+        var single = new ImageModel
+        {
+            Image = new object(), PixelWidth = 1, PixelHeight = 1,
+            ColorTransform = new ColorTransform(null, Proof())
+        };
+
+        _tab.DisplaySingleImage(single, SingleImageType.Base64, "Pasted");
+
+        Assert.EndsWith(" — Soft proof (Coated FOGRA39)", _tab.Titles.Title, StringComparison.Ordinal);
+    }
+
+    private static IccProfile Proof() => new([], IccDataColorSpace.Cmyk, "Coated FOGRA39");
 
     [Fact]
     public void DisplaySingleImage_WithTitle_TabTitleIsTheTitle()

@@ -99,7 +99,7 @@ public static class GetImageModel
 
         // Read once, so every step of this decode uses the same transform
         transform ??= ColorTransforms.Current;
-        var imageModel = new ImageModel { FileInfo = fileInfo };
+        var imageModel = new ImageModel { FileInfo = fileInfo, ColorTransform = transform };
         var shouldDisposeMagickImage = magickImage is null;
 
         try
@@ -172,7 +172,7 @@ public static class GetImageModel
 
         // Read once, so every step of this decode uses the same transform
         var transform = ColorTransforms.Current;
-        var imageModel = new ImageModel { FileInfo = fileInfo };
+        var imageModel = new ImageModel { FileInfo = fileInfo, ColorTransform = transform };
         var shouldDisposeMagickImage = magickImage is null;
 
         try
@@ -185,7 +185,8 @@ public static class GetImageModel
                     return imageModel;
 
                 case Container.Base64:
-                    return await GetBase64ImageModelAsync(fileInfo, ct).ConfigureAwait(false) ?? CreateErrorImageModel(fileInfo);
+                    return await GetBase64ImageModelAsync(fileInfo, ct, transform).ConfigureAwait(false) ??
+                           CreateErrorImageModel(fileInfo);
             }
 
             magickImage ??= GetImage.CreateAndPingMagickImage(fileInfo);
@@ -224,10 +225,20 @@ public static class GetImageModel
 
     /// <summary>Synchronously builds a model from a file holding base64 image data.</summary>
     /// <param name="transform">The color transform to apply; null for <see cref="ColorTransforms.Current" />.</param>
-    public static ImageModel? GetBase64ImageModel(FileInfo fileInfo, ColorTransform? transform = null) =>
-        fileInfo is null ? null : CreateBitmapModel(GetImage.GetBase64Image(fileInfo, transform), fileInfo);
+    public static ImageModel? GetBase64ImageModel(FileInfo fileInfo, ColorTransform? transform = null)
+    {
+        if (fileInfo is null)
+        {
+            return null;
+        }
 
-    public static async ValueTask<ImageModel?> GetBase64ImageModelAsync(FileInfo fileInfo, CancellationToken ct)
+        transform ??= ColorTransforms.Current;
+        return CreateBitmapModel(GetImage.GetBase64Image(fileInfo, transform), fileInfo, transform);
+    }
+
+    /// <param name="transform">The color transform to apply; null for <see cref="ColorTransforms.Current" />.</param>
+    public static async ValueTask<ImageModel?> GetBase64ImageModelAsync(FileInfo fileInfo, CancellationToken ct,
+        ColorTransform? transform = null)
     {
         if (fileInfo is null)
         {
@@ -236,8 +247,9 @@ public static class GetImageModel
 
         try
         {
-            var base64DataImage = await GetImage.GetBase64ImageAsync(fileInfo, ct).ConfigureAwait(false);
-            return CreateBitmapModel(base64DataImage, fileInfo);
+            transform ??= ColorTransforms.Current;
+            var base64DataImage = await GetImage.GetBase64ImageAsync(fileInfo, ct, transform).ConfigureAwait(false);
+            return CreateBitmapModel(base64DataImage, fileInfo, transform);
         }
         catch (OperationCanceledException)
         {
@@ -251,8 +263,16 @@ public static class GetImageModel
     }
 
     /// <summary>Synchronously builds a model from base64 image data.</summary>
-    public static ImageModel? GetBase64ImageModel(string base64String) =>
-        string.IsNullOrEmpty(base64String) ? null : CreateBitmapModel(GetImage.GetBase64Image(base64String), null);
+    public static ImageModel? GetBase64ImageModel(string base64String)
+    {
+        if (string.IsNullOrEmpty(base64String))
+        {
+            return null;
+        }
+
+        var transform = ColorTransforms.Current;
+        return CreateBitmapModel(GetImage.GetBase64Image(base64String, transform), null, transform);
+    }
 
     public static async ValueTask<ImageModel?> GetBase64ImageModelAsync(string base64String, CancellationToken ct)
     {
@@ -263,8 +283,9 @@ public static class GetImageModel
 
         try
         {
-            var base64DataImage = await GetImage.GetBase64ImageAsync(base64String, ct).ConfigureAwait(false);
-            return CreateBitmapModel(base64DataImage, null);
+            var transform = ColorTransforms.Current;
+            var base64DataImage = await GetImage.GetBase64ImageAsync(base64String, ct, transform).ConfigureAwait(false);
+            return CreateBitmapModel(base64DataImage, null, transform);
         }
         catch (OperationCanceledException)
         {
@@ -475,6 +496,8 @@ public static class GetImageModel
 
     private static void SetSvgProperties(object? image, ImageModel imageModel, MagickImage magickImage)
     {
+        // A drawing, and its fallback bitmap, is not converted
+        imageModel.ColorTransform = ColorTransform.None;
         if (image is SvgDrawing drawing)
         {
             imageModel.PixelWidth = (uint)Math.Ceiling(drawing.Width);
@@ -671,9 +694,9 @@ public static class GetImageModel
 
     #endregion
 
-    private static ImageModel CreateBitmapModel(Bitmap? bitmap, FileInfo? fileInfo)
+    private static ImageModel CreateBitmapModel(Bitmap? bitmap, FileInfo? fileInfo, ColorTransform transform)
     {
-        var model = new ImageModel { FileInfo = fileInfo };
+        var model = new ImageModel { FileInfo = fileInfo, ColorTransform = transform };
         SetBitmapProperties(bitmap, model);
         return model;
     }

@@ -111,8 +111,9 @@ public static class GetImage
     /// <summary>
     /// <see cref="GetNonStandardBitmap" /> wrapped for async callers; the decode itself is synchronous.
     /// </summary>
-    public static ValueTask<Bitmap?> GetNonStandardBitmapAsync(FileInfo fileInfo, MagickImage? magickImage = null) =>
-        ValueTask.FromResult(GetNonStandardBitmap(fileInfo, magickImage));
+    public static ValueTask<Bitmap?> GetNonStandardBitmapAsync(FileInfo fileInfo, MagickImage? magickImage = null,
+        ColorTransform? transform = null) =>
+        ValueTask.FromResult(GetNonStandardBitmap(fileInfo, magickImage, transform));
 
     /// <summary>
     /// Decodes a camera raw file. Raw images need to be loaded by file path, else only the embedded thumbnail
@@ -152,13 +153,14 @@ public static class GetImage
         }
     }
 
-    /// <inheritdoc cref="GetBase64Image(FileInfo)" />
-    public static async ValueTask<Bitmap?> GetBase64ImageAsync(FileInfo fileInfo, CancellationToken ct = default)
+    /// <inheritdoc cref="GetBase64Image(FileInfo, ColorTransform)" />
+    public static async ValueTask<Bitmap?> GetBase64ImageAsync(FileInfo fileInfo, CancellationToken ct = default,
+        ColorTransform? transform = null)
     {
         try
         {
             var base64String = await File.ReadAllTextAsync(fileInfo.FullName, ct).ConfigureAwait(false);
-            return await GetBase64ImageAsync(base64String, ct).ConfigureAwait(false);
+            return await GetBase64ImageAsync(base64String, ct, transform).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -199,10 +201,12 @@ public static class GetImage
     }
 
     /// <summary>
-    /// <see cref="GetBase64Image(string)" /> for async callers; the data is already in memory, so decoding is synchronous.
+    /// <see cref="GetBase64Image(string, ColorTransform)" /> for async callers; the data is already in memory, so
+    /// decoding is synchronous.
     /// </summary>
-    public static ValueTask<Bitmap?> GetBase64ImageAsync(string base64String, CancellationToken ct = default) =>
-        ValueTask.FromResult(ct.IsCancellationRequested ? null : GetBase64Image(base64String));
+    public static ValueTask<Bitmap?> GetBase64ImageAsync(string base64String, CancellationToken ct = default,
+        ColorTransform? transform = null) =>
+        ValueTask.FromResult(ct.IsCancellationRequested ? null : GetBase64Image(base64String, transform));
 
     /// <summary>Applies the EXIF orientation, converts to the color target and copies the pixels into a bitmap.</summary>
     private static WriteableBitmap ToOrientedBitmap(MagickImage magickImage, bool dispose, ColorTransform transform)

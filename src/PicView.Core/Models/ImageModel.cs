@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using PicView.Core.Icc;
 using PicView.Core.ImageDecoding;
 using PicView.Core.MotionPhoto;
 using PicView.Core.Navigation.Tiff;
@@ -15,6 +16,13 @@ public class ImageModel : IDisposable
     public ImageType ImageType { get; set; }
     public TiffNavigationInfo? TiffNavigation { get; set; }
     public MotionPhotoInfo? MotionPhoto { get; set; }
+
+    /// <summary>
+    /// The color transform <see cref="Image"/> was decoded with, which may no longer be the current one: a tab that was
+    /// not decoded again keeps the colors it had. <see cref="ColorTransform.None"/> for pixels in sRGB, as from the
+    /// clipboard.
+    /// </summary>
+    public ColorTransform ColorTransform { get; set; } = ColorTransform.None;
 
     /// <summary>
     /// The SVG file a Single Image was drawn from, when the model names no <see cref="FileInfo"/>: the temp file

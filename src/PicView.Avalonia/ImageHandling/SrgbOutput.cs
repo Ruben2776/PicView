@@ -1,6 +1,7 @@
 using Avalonia.Media.Imaging;
 using PicView.Core.DebugTools;
 using PicView.Core.Icc;
+using PicView.Core.Models;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.ImageHandling;
@@ -12,15 +13,17 @@ namespace PicView.Avalonia.ImageHandling;
 internal static class SrgbOutput
 {
     /// <summary>
-    /// The sRGB pixels of what <paramref name="tab"/> shows. That is <paramref name="shown"/> itself when no color
-    /// transform is active, when it is a Stand-in (not the model's image) or when the model has no file, or when the
-    /// file cannot be decoded again. Otherwise it is the file decoded with <see cref="ColorTransform.None" />.
+    /// The sRGB pixels of what <paramref name="tab"/> shows. That is <paramref name="shown"/> itself when the shown
+    /// model was decoded with no color transform (<see cref="ImageModel.ColorTransform" />, whatever the transform is
+    /// now), when it is a Stand-in (not the model's image) or when the model has no file, such as a Base64 or temp-file
+    /// Single Image, or when the file cannot be decoded again. Otherwise it is the file decoded with
+    /// <see cref="ColorTransform.None" />.
     /// </summary>
     /// <param name="owned">Whether the caller must dispose the result. It is never true for <paramref name="shown"/>.</param>
     public static Bitmap For(TabViewModel tab, Bitmap shown, out bool owned)
     {
         owned = false;
-        if (ColorTransforms.Current.IsNone || !ReferenceEquals(shown, tab.Model.Image)
+        if (tab.Model.ColorTransform.IsNone || !ReferenceEquals(shown, tab.Model.Image)
             || tab.Model.FileInfo is not { } file)
         {
             return shown;

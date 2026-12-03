@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using PicView.Core.Extensions;
-using PicView.Core.Icc;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
@@ -256,9 +255,9 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
         var zoom = _tab.Zoom.Level.CurrentValue;
         var width = model.PixelWidth;
         var height = model.PixelHeight;
-        // A proof in the transform means the shown images are soft-proofed; the reload that follows a change shows
-        // them again, which marks these titles
-        var proofDescription = ColorTransforms.Current.Proof is { } proof ? proof.Description ?? string.Empty : null;
+        // The shown image was soft-proofed when it was decoded through a proof, whatever the transform is now; the
+        // reload that follows a change swaps in the files decoded again, which marks these titles
+        var proofDescription = model.ColorTransform.Proof is { } proof ? proof.Description ?? string.Empty : null;
 
         if (singleImageType is not SingleImageType.None)
         {
