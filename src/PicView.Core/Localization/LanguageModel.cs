@@ -137,6 +137,8 @@ public class LanguageModel
     public string? Docked { get; set; }
     public string? DockedGalleryItemSize { get; set; }
     public string? DockedGalleryThumbnailStretch { get; set; }
+    public string? DockedLeft { get; set; }
+    public string? DockedRight { get; set; }
     public string? Down { get; set; }
     public string? Downloading { get; set; }
     public string? Dpi { get; set; }

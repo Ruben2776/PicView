@@ -60,6 +60,9 @@ public class TranslationViewModel
         Difference.Value = t.Difference;
         DockedGalleryItemSize.Value = t.DockedGalleryItemSize;
         DockedGalleryThumbnailStretch.Value = t.DockedGalleryThumbnailStretch;
+        DockedLeft.Value = t.DockedLeft;
+        DockedRight.Value = t.DockedRight;
+        Floating.Value = t.Floating;
         Brightness.Value = t.Brightness;
         CameraMaker.Value = t.CameraMaker;
         CameraModel.Value = t.CameraModel;
@@ -501,6 +504,9 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Difference { get; } = new();
     public BindableReactiveProperty<string?> DockedGalleryItemSize { get; } = new();
     public BindableReactiveProperty<string?> DockedGalleryThumbnailStretch { get; } = new();
+    public BindableReactiveProperty<string?> DockedLeft { get; } = new();
+    public BindableReactiveProperty<string?> DockedRight { get; } = new();
+    public BindableReactiveProperty<string?> Floating { get; } = new();
     public BindableReactiveProperty<string?> Brightness { get; } = new();
     public BindableReactiveProperty<string?> CameraMaker { get; } = new();
     public BindableReactiveProperty<string?> CameraModel { get; } = new();

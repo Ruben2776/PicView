@@ -390,57 +390,16 @@ public class ToolWindowsTests
     }
 
     [AvaloniaFact]
-    public async Task Menu_ShowsTheStateAndDisablesATakenEdge()
+    public async Task OnStateChanged_TellsTheStateAsTheToolOpensAndMoves()
     {
-        await _tools.OpenAsync(Spec(new Properties { State = ToolWindowMode.Docked, DockEdge = ToolWindowEdge.Right }));
-        await _tools.OpenAsync(Spec(new Properties { State = ToolWindowMode.Floating }, OtherTool));
-
-        var docked = _tools.MenuOf(Tool)!;
-        var floating = _tools.MenuOf(OtherTool)!;
-        docked.Refresh();
-        floating.Refresh();
-
-        Assert.True(docked.Edges[ToolWindowEdge.Right].IsChecked);
-        Assert.True(docked.Edges[ToolWindowEdge.Right].IsEnabled);
-        Assert.False(docked.Windowed.IsChecked);
-        Assert.True(floating.Floating.IsChecked);
-        Assert.False(floating.Edges[ToolWindowEdge.Right].IsEnabled);
-        Assert.True(floating.Edges[ToolWindowEdge.Left].IsEnabled);
-        Assert.False(floating.Edges[ToolWindowEdge.Left].IsChecked);
-        _mainWindow.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task Menu_OffersTheTwoSides()
-    {
-        await _tools.OpenAsync(Spec(new Properties()));
-
-        var menu = _tools.MenuOf(Tool)!;
-
-        Assert.Equal([ToolWindowEdge.Left, ToolWindowEdge.Right], menu.Edges.Keys.Order());
-        Assert.Equal(menu.Edges.Values, menu.Docked.Items);
-        _mainWindow.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task Menu_IsTheViewsContextMenu_AfterTheItemsItAlreadyHad()
-    {
-        var own = new MenuItem { Header = "Own" };
-        var spec = Spec(new Properties()) with
-        {
-            CreateView = () => new Border { ContextMenu = new ContextMenu { Items = { own } } }
-        };
+        var states = new List<ToolWindowState>();
+        var spec = Spec(new Properties()) with { OnStateChanged = states.Add };
 
         await _tools.OpenAsync(spec);
+        await _tools.ChangeStateAsync(Tool, ToolWindowMode.Docked, ToolWindowEdge.Left);
+        await _tools.ChangeStateAsync(Tool, ToolWindowMode.Floating);
 
-        var items = _tools.ViewOf(Tool)!.ContextMenu!.Items;
-        var menu = _tools.MenuOf(Tool)!;
-        Assert.Same(own, items[0]);
-        Assert.IsType<Separator>(items[1]);
-        Assert.Same(menu.Windowed, items[2]);
-        Assert.Same(menu.Floating, items[3]);
-        Assert.Same(menu.Docked, items[4]);
-        Assert.Same(menu.Close, items[^1]);
+        Assert.Equal([ToolWindowState.Windowed, ToolWindowState.DockedLeft, ToolWindowState.Floating], states);
         _mainWindow.Close();
     }
 
