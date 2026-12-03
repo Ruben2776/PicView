@@ -505,11 +505,13 @@ public sealed class ToolWindowDock : Panel
             this[!BackgroundProperty] = new DynamicResourceExtension("WindowMainBackgroundColor");
 
             // First, so it is outermost on the inner side, at the content's edge
-            var edgeLine = new Border();
-            edgeLine[!Border.BorderBrushProperty] = new DynamicResourceExtension("ToolWindowButtonBorderColor");
-            edgeLine.BorderThickness = edge is ToolWindowEdge.Left
-                ? new Thickness(0, 0, EdgeLineThickness, 0)
-                : new Thickness(EdgeLineThickness, 0, 0, 0);
+            var edgeLine = new Border
+            {
+                [!Border.BorderBrushProperty] = new DynamicResourceExtension("ToolWindowButtonBorderColor"),
+                BorderThickness = edge is ToolWindowEdge.Left
+                    ? new Thickness(0, 0, EdgeLineThickness, 0)
+                    : new Thickness(EdgeLineThickness, 0, 0, 0)
+            };
             SetDock(edgeLine, InnerSide(edge));
             Children.Add(edgeLine);
 
@@ -520,7 +522,8 @@ public sealed class ToolWindowDock : Panel
                     Height = HandleThickness,
                     Background = Brushes.Transparent,
                     Cursor = new Cursor(StandardCursorType.SizeAll),
-                    Child = CreateGrip()
+                    Child = CreateGrip(),
+                    Margin = new Thickness(0,3,0,1)
                 };
                 SetDock(_handle, global::Avalonia.Controls.Dock.Top);
                 _handle.PointerPressed += OnHandlePressed;
@@ -566,7 +569,7 @@ public sealed class ToolWindowDock : Panel
             var grip = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 3,
+                Spacing = 4,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -574,7 +577,7 @@ public sealed class ToolWindowDock : Panel
             {
                 var dot = new Ellipse
                 {
-                    Width = 3, Height = 3,
+                    Width = 4, Height = 4,
                     [!Shape.FillProperty] = new DynamicResourceExtension("WindowBorderColor")
                 };
                 grip.Children.Add(dot);
