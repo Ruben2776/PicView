@@ -136,6 +136,7 @@ public abstract class MainWindow : Window, IMainWindow
 
         // A docked tool that keeps a least width keeps the window at least as wide as the dock needs
         SharedToolDock?.LeastDockWidth
+            .Skip(1)
             .Subscribe(KeepDockedToolsLeastWidth,
                 DebugHelper.LogError(nameof(MainWindow), nameof(KeepDockedToolsLeastWidth)))
             .AddTo(Disposables);
