@@ -5,6 +5,7 @@ using Avalonia.Platform;
 using ImageMagick;
 using PicView.Core.DebugTools;
 using PicView.Core.FileHandling;
+using PicView.Core.Icc;
 using PicView.Core.ImageReading;
 using PicView.Core.ViewModels;
 using SkiaSharp;
@@ -14,11 +15,18 @@ namespace PicView.Avalonia.ImageHandling;
 public static class GetImage
 {
     /// <summary>
-    /// Decodes a common format (JPEG, PNG, WebP, ...) with Skia.
+    /// Decodes a common format (JPEG, PNG, WebP, ...) with Skia, converting to the current color target.
     /// Skia reads the file itself through native, memory-mapped I/O and decodes straight into the
     /// <see cref="WriteableBitmap"/> framebuffer, so no managed buffers or extra pixel copies are made.
     /// </summary>
-    public static Bitmap? GetSkBitmap(FileInfo fileInfo)
+    public static Bitmap? GetSkBitmap(FileInfo fileInfo) => GetSkBitmap(fileInfo, ColorTransforms.Current);
+
+    /// <summary>
+    /// <see cref="GetSkBitmap(FileInfo)" /> with <paramref name="transform" />'s target. Skia can't soft-proof or
+    /// use every profile; <see cref="GetImageModel" /> sends those transforms to ImageMagick, and here they convert
+    /// to the target if Skia can use it, else to sRGB as without a transform.
+    /// </summary>
+    public static Bitmap? GetSkBitmap(FileInfo fileInfo, ColorTransform transform)
     {
         if (fileInfo is null)
         {
@@ -33,10 +41,13 @@ public static class GetImage
             return GetSkBitmapFromStream(fileInfo);
         }
 
-        // A target color space makes Skia convert an embedded non-sRGB profile while decoding. Without one it copies
-        // the values as they are, which is right for sRGB and untagged images and keeps them byte for byte
+        // A target color space makes Skia convert while decoding, taking untagged images as sRGB. Without a color
+        // target, only an embedded non-sRGB profile needs it; Skia then copies the values as they are, which is right
+        // for sRGB and untagged images and keeps them byte for byte.
+        // TODO: move this conversion to the GPU at draw time (3D color table in a shader), so switching is instant and needs no re-decode. See the color management design, approach C.
         var source = codec.Info.ColorSpace;
-        var target = source is null || source.IsSrgb ? null : SKColorSpace.CreateSrgb();
+        var target = ColorTargets.SkiaTarget(transform)
+                     ?? (source is null || source.IsSrgb ? null : SKColorSpace.CreateSrgb());
         var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul, target);
         if (info.Width <= 0 || info.Height <= 0)
         {
@@ -72,11 +83,14 @@ public static class GetImage
     }
 
     /// <summary>
-    /// Decodes any format ImageMagick supports, applying the EXIF orientation and converting to sRGB.
+    /// Decodes any format ImageMagick supports, applying the EXIF orientation and converting to the color target.
     /// Falls back to Skia for common formats when ImageMagick cannot read the file.
     /// </summary>
-    public static Bitmap? GetNonStandardBitmap(FileInfo fileInfo, MagickImage? magickImage = null)
+    /// <param name="transform">The color transform to apply; null for <see cref="ColorTransforms.Current" />.</param>
+    public static Bitmap? GetNonStandardBitmap(FileInfo fileInfo, MagickImage? magickImage = null,
+        ColorTransform? transform = null)
     {
+        transform ??= ColorTransforms.Current;
         var shouldDisposeMagickImage = magickImage is null;
         magickImage ??= new MagickImage();
 
@@ -88,10 +102,10 @@ public static class GetImage
         {
             magickImage.Dispose();
             DebugHelper.LogDebug(nameof(GetImage), nameof(GetNonStandardBitmap), e);
-            return fileInfo.IsCommon() ? GetSkBitmap(fileInfo) : null;
+            return fileInfo.IsCommon() ? GetSkBitmap(fileInfo, transform) : null;
         }
 
-        return ToOrientedSrgbBitmap(magickImage, shouldDisposeMagickImage);
+        return ToOrientedBitmap(magickImage, shouldDisposeMagickImage, transform);
     }
 
     /// <summary>
@@ -104,29 +118,32 @@ public static class GetImage
     /// Decodes a camera raw file. Raw images need to be loaded by file path, else only the embedded thumbnail
     /// is read. https://github.com/Ruben2776/PicView/issues/221
     /// </summary>
-    public static Bitmap? GetRawBitmap(FileInfo fileInfo, MagickImage? magickImage)
+    /// <param name="transform">The color transform to apply; null for <see cref="ColorTransforms.Current" />.</param>
+    public static Bitmap? GetRawBitmap(FileInfo fileInfo, MagickImage? magickImage, ColorTransform? transform = null)
     {
         var shouldDisposeMagickImage = magickImage is null;
         magickImage ??= new MagickImage();
         magickImage.Read(fileInfo);
-        return ToOrientedSrgbBitmap(magickImage, shouldDisposeMagickImage);
+        return ToOrientedBitmap(magickImage, shouldDisposeMagickImage, transform ?? ColorTransforms.Current);
     }
 
     /// <inheritdoc cref="GetRawBitmap" />
-    public static async ValueTask<Bitmap?> GetRawBitmapAsync(FileInfo fileInfo, MagickImage? magickImage)
+    public static async ValueTask<Bitmap?> GetRawBitmapAsync(FileInfo fileInfo, MagickImage? magickImage,
+        ColorTransform? transform = null)
     {
         var shouldDisposeMagickImage = magickImage is null;
         magickImage ??= new MagickImage();
         await magickImage.ReadAsync(fileInfo).ConfigureAwait(false);
-        return ToOrientedSrgbBitmap(magickImage, shouldDisposeMagickImage);
+        return ToOrientedBitmap(magickImage, shouldDisposeMagickImage, transform ?? ColorTransforms.Current);
     }
 
     /// <summary>Decodes a file holding base64 image data.</summary>
-    public static Bitmap? GetBase64Image(FileInfo fileInfo)
+    /// <param name="transform">The color transform to apply; null for <see cref="ColorTransforms.Current" />.</param>
+    public static Bitmap? GetBase64Image(FileInfo fileInfo, ColorTransform? transform = null)
     {
         try
         {
-            return GetBase64Image(File.ReadAllText(fileInfo.FullName));
+            return GetBase64Image(File.ReadAllText(fileInfo.FullName), transform);
         }
         catch (Exception e)
         {
@@ -155,7 +172,8 @@ public static class GetImage
     }
 
     /// <summary>Decodes base64 image data.</summary>
-    public static Bitmap? GetBase64Image(string base64String)
+    /// <param name="transform">The color transform to apply; null for <see cref="ColorTransforms.Current" />.</param>
+    public static Bitmap? GetBase64Image(string base64String, ColorTransform? transform = null)
     {
         try
         {
@@ -171,7 +189,7 @@ public static class GetImage
             };
 
             magickImage.Read(base64Data, readSettings);
-            return ToOrientedSrgbBitmap(magickImage, dispose: false);
+            return ToOrientedBitmap(magickImage, dispose: false, transform ?? ColorTransforms.Current);
         }
         catch (Exception e)
         {
@@ -186,13 +204,13 @@ public static class GetImage
     public static ValueTask<Bitmap?> GetBase64ImageAsync(string base64String, CancellationToken ct = default) =>
         ValueTask.FromResult(ct.IsCancellationRequested ? null : GetBase64Image(base64String));
 
-    /// <summary>Applies the EXIF orientation, converts to sRGB and copies the pixels into a bitmap.</summary>
-    private static WriteableBitmap ToOrientedSrgbBitmap(MagickImage magickImage, bool dispose)
+    /// <summary>Applies the EXIF orientation, converts to the color target and copies the pixels into a bitmap.</summary>
+    private static WriteableBitmap ToOrientedBitmap(MagickImage magickImage, bool dispose, ColorTransform transform)
     {
         try
         {
             magickImage.AutoOrient();
-            TransformToSrgbIfNeeded(magickImage);
+            TransformToTarget(magickImage, transform);
             return MagickBitmapConverter.ToBgraWriteableBitmap(magickImage);
         }
         finally
@@ -211,21 +229,54 @@ public static class GetImage
         return magickImage;
     }
 
-    internal static void TransformToSrgbIfNeeded(MagickImage magickImage)
+    /// <summary>
+    /// Converts <paramref name="image" /> from its embedded profile, through the proof when one is set, to the
+    /// target, ending in RGB. With <see cref="ColorTransform.None" /> only an embedded profile is converted, to sRGB,
+    /// and an untagged image is left as it is. Otherwise an untagged image is taken as
+    /// <see cref="ColorProfiles.USWebCoatedSWOP" /> when it is CMYK and as sRGB when not. A step that fails is logged
+    /// and ends the conversion, leaving the pixels as that step found them.
+    /// </summary>
+    internal static void TransformToTarget(IMagickImage<byte> image, ColorTransform transform)
     {
-        if (magickImage.GetColorProfile() is null)
+        var hasProfile = image.GetColorProfile() is not null;
+        if (transform.IsNone && !hasProfile)
         {
             return;
         }
 
+        // TODO: move this conversion to the GPU at draw time (3D color table in a shader), so switching is instant and needs no re-decode. See the color management design, approach C.
         try
         {
-            magickImage.TransformColorSpace(ColorProfiles.SRGB);
+            if (!hasProfile)
+            {
+                SetDefaultProfile(image);
+            }
+
+            if (transform.Proof is { } proof)
+            {
+                image.TransformColorSpace(new ColorProfile(proof.Bytes));
+            }
+
+            image.TransformColorSpace(transform.Target is { } target
+                ? new ColorProfile(target.Bytes)
+                : ColorProfiles.SRGB);
         }
         catch (Exception e)
         {
-            DebugHelper.LogDebug(nameof(GetImage), nameof(TransformToSrgbIfNeeded), e);
+            DebugHelper.LogDebug(nameof(GetImage), nameof(TransformToTarget), e);
         }
+    }
+
+    /// <summary>Tags an untagged image with the profile its values are taken to be in.</summary>
+    private static void SetDefaultProfile(IMagickImage<byte> image)
+    {
+        if (image.ColorSpace is ColorSpace.CMYK)
+        {
+            image.SetProfile(ColorProfiles.USWebCoatedSWOP);
+            return;
+        }
+
+        image.SetProfile(ColorProfiles.SRGB);
     }
     
     public static WriteableBitmap? GetShellBitmap(string path, CoreViewModel core)

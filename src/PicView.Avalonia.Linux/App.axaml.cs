@@ -32,7 +32,8 @@ public class App : Application, IPlatformSpecificService
     {
         base.OnFrameworkInitializationCompleted();
         var settingsExists = LoadSettings();
-        _coreViewModel = new CoreViewModel(this, static (file, core) => GetImageModel.GetImageModelSync(file, core: core));
+        _coreViewModel = new CoreViewModel(this, static (file, core) => GetImageModel.GetImageModelSync(file, core: core),
+            isSrgbEquivalent: ColorTargets.IsSrgbEquivalent);
         DataContext = _coreViewModel;
 
         _ = new AppLifecycle(_coreViewModel, new LinuxWindowProvider(), SingleProcess.Listener)

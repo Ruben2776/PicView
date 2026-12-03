@@ -7,6 +7,7 @@ using PicView.Avalonia.AnimatedImage.Decoding;
 using PicView.Avalonia.Svg;
 using PicView.Core.DebugTools;
 using PicView.Core.Exif;
+using PicView.Core.Icc;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Models;
 using PicView.Core.MotionPhoto;
@@ -76,12 +77,17 @@ public static class GetImageModel
     /// (the core view model, the SVG theme color) are then read inline; from other threads it waits for the UI thread.
     /// </summary>
     /// <inheritdoc cref="GetImageModelAsync"/>
+    /// <param name="transform">
+    /// The color transform to decode with; null for <see cref="ColorTransforms.Current" />. Output that must be sRGB,
+    /// such as Print, passes <see cref="ColorTransform.None" />.
+    /// </param>
     /// <returns>The constructed <see cref="ImageModel"/>, or null when <paramref name="ct"/> was canceled.</returns>
     public static ImageModel GetImageModelSync(
         FileInfo fileInfo,
         MagickImage? magickImage = null,
         CoreViewModel? core = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        ColorTransform? transform = null)
     {
         if (fileInfo is null)
         {
@@ -91,6 +97,8 @@ public static class GetImageModel
 
         ct.ThrowIfCancellationRequested();
 
+        // Read once, so every step of this decode uses the same transform
+        transform ??= ColorTransforms.Current;
         var imageModel = new ImageModel { FileInfo = fileInfo };
         var shouldDisposeMagickImage = magickImage is null;
 
@@ -99,24 +107,25 @@ public static class GetImageModel
             switch (GetContainer(fileInfo))
             {
                 case Container.Livp:
-                    DecodeLivpCover(fileInfo, imageModel, MotionPhotoExtractor.ExtractLivpCoverToTempFile(fileInfo));
+                    DecodeLivpCover(fileInfo, imageModel, MotionPhotoExtractor.ExtractLivpCoverToTempFile(fileInfo),
+                        transform);
                     return imageModel;
 
                 case Container.Base64:
-                    return GetBase64ImageModel(fileInfo) ?? CreateErrorImageModel(fileInfo);
+                    return GetBase64ImageModel(fileInfo, transform) ?? CreateErrorImageModel(fileInfo);
             }
 
             magickImage ??= GetImage.CreateAndPingMagickImage(fileInfo);
 
             ct.ThrowIfCancellationRequested();
 
-            var plan = PlanDecode(magickImage);
+            var plan = PlanDecode(magickImage, transform);
             if (plan.TryShellFirst && TryProcessShellBitmap(fileInfo, imageModel, core ?? GetCoreViewModel()))
             {
                 return imageModel;
             }
 
-            Decode(plan.Decoder, fileInfo, imageModel, magickImage);
+            Decode(plan.Decoder, fileInfo, imageModel, magickImage, transform);
             CompleteModel(fileInfo, imageModel, magickImage, plan.Animation);
 
             return imageModel;
@@ -161,6 +170,8 @@ public static class GetImageModel
 
         ct.ThrowIfCancellationRequested();
 
+        // Read once, so every step of this decode uses the same transform
+        var transform = ColorTransforms.Current;
         var imageModel = new ImageModel { FileInfo = fileInfo };
         var shouldDisposeMagickImage = magickImage is null;
 
@@ -170,7 +181,7 @@ public static class GetImageModel
             {
                 case Container.Livp:
                     var coverPath = await MotionPhotoExtractor.ExtractLivpCoverToTempFileAsync(fileInfo).ConfigureAwait(false);
-                    DecodeLivpCover(fileInfo, imageModel, coverPath);
+                    DecodeLivpCover(fileInfo, imageModel, coverPath, transform);
                     return imageModel;
 
                 case Container.Base64:
@@ -181,14 +192,14 @@ public static class GetImageModel
 
             ct.ThrowIfCancellationRequested();
 
-            var plan = PlanDecode(magickImage);
+            var plan = PlanDecode(magickImage, transform);
             if (plan.TryShellFirst &&
                 TryProcessShellBitmap(fileInfo, imageModel, core ?? await GetCoreViewModelAsync()))
             {
                 return imageModel;
             }
 
-            await DecodeAsync(plan.Decoder, fileInfo, imageModel, magickImage).ConfigureAwait(false);
+            await DecodeAsync(plan.Decoder, fileInfo, imageModel, magickImage, transform).ConfigureAwait(false);
             CompleteModel(fileInfo, imageModel, magickImage, plan.Animation);
 
             return imageModel;
@@ -212,8 +223,9 @@ public static class GetImageModel
     }
 
     /// <summary>Synchronously builds a model from a file holding base64 image data.</summary>
-    public static ImageModel? GetBase64ImageModel(FileInfo fileInfo) =>
-        fileInfo is null ? null : CreateBitmapModel(GetImage.GetBase64Image(fileInfo), fileInfo);
+    /// <param name="transform">The color transform to apply; null for <see cref="ColorTransforms.Current" />.</param>
+    public static ImageModel? GetBase64ImageModel(FileInfo fileInfo, ColorTransform? transform = null) =>
+        fileInfo is null ? null : CreateBitmapModel(GetImage.GetBase64Image(fileInfo, transform), fileInfo);
 
     public static async ValueTask<ImageModel?> GetBase64ImageModelAsync(FileInfo fileInfo, CancellationToken ct)
     {
@@ -314,15 +326,20 @@ public static class GetImageModel
         return Container.None;
     }
 
+    /// <summary><see cref="PlanDecode(MagickImage, ColorTransform)" /> for the current color transform.</summary>
+    internal static DecodePlan PlanDecode(MagickImage magickImage) => PlanDecode(magickImage, ColorTransforms.Current);
+
     /// <summary>
-    /// Maps a pinged image to its decoder. Common formats go through Skia unless they need rotating, which only the
-    /// ImageMagick path does. Skia converts the embedded color profile of JPEG, PNG and WebP while decoding; for the
-    /// other common formats a non-sRGB profile also needs ImageMagick.
+    /// Maps a pinged image to its decoder. Common formats go through Skia unless they need rotating, or a color
+    /// transform Skia can't apply (a proof, or a target profile Skia rejects), which only the ImageMagick path does.
+    /// Skia converts the embedded color profile of JPEG, PNG and WebP while decoding; for the other common formats a
+    /// non-sRGB profile also needs ImageMagick. The platform's imaging component is tried first only without a color
+    /// transform, as it doesn't convert.
     /// </summary>
-    internal static DecodePlan PlanDecode(MagickImage magickImage)
+    internal static DecodePlan PlanDecode(MagickImage magickImage, ColorTransform transform)
     {
-        var shouldAutoOrient = ShouldAutoOrient(magickImage);
-        var standard = shouldAutoOrient ? Decoder.Magick : Decoder.Skia;
+        var needsMagick = ShouldAutoOrient(magickImage) || !ColorTargets.CanSkiaDecode(transform);
+        var standard = needsMagick ? Decoder.Magick : Decoder.Skia;
 
         return magickImage.Format switch
         {
@@ -333,14 +350,14 @@ public static class GetImageModel
 
             MagickFormat.Png or MagickFormat.Png00 or MagickFormat.Png8 or MagickFormat.Png24 or MagickFormat.Png32
                 or MagickFormat.Png48 or MagickFormat.Png64 =>
-                new DecodePlan(standard, TryShellFirst: IsEightBitGray(magickImage)),
+                new DecodePlan(standard, TryShellFirst: transform.IsNone && IsEightBitGray(magickImage)),
 
             MagickFormat.APng // TODO add animation one day
                 or MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg =>
                 new DecodePlan(standard),
 
             MagickFormat.Bmp or MagickFormat.Ico or MagickFormat.Icon or MagickFormat.Wbmp =>
-                new DecodePlan(shouldAutoOrient || HasNonSrgbColorProfile(magickImage) ? Decoder.Magick : Decoder.Skia),
+                new DecodePlan(needsMagick || HasNonSrgbColorProfile(magickImage) ? Decoder.Magick : Decoder.Skia),
 
             MagickFormat.Avif => new DecodePlan(Decoder.Magick, AnimationProbe.Avif),
 
@@ -387,31 +404,33 @@ public static class GetImageModel
     #region Decoding
 
     /// <summary>Runs <paramref name="decoder"/> and stores the result in <paramref name="imageModel"/>.</summary>
-    private static void Decode(Decoder decoder, FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
+    private static void Decode(Decoder decoder, FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage,
+        ColorTransform transform)
     {
         switch (decoder)
         {
             case Decoder.Skia:
-                SetBitmapProperties(GetImage.GetSkBitmap(fileInfo), imageModel);
+                SetBitmapProperties(GetImage.GetSkBitmap(fileInfo, transform), imageModel);
                 break;
 
             case Decoder.Magick:
-                SetBitmapProperties(GetImage.GetNonStandardBitmap(fileInfo, magickImage), imageModel);
+                SetBitmapProperties(GetImage.GetNonStandardBitmap(fileInfo, magickImage, transform), imageModel);
                 break;
 
             case Decoder.Raw:
-                SetBitmapProperties(GetImage.GetRawBitmap(fileInfo, magickImage), imageModel);
+                SetBitmapProperties(GetImage.GetRawBitmap(fileInfo, magickImage, transform), imageModel);
                 break;
 
             case Decoder.Tiff:
-                SetBitmapProperties(GetImage.GetNonStandardBitmap(fileInfo, magickImage), imageModel);
-                LoadTiffPages(fileInfo, imageModel);
+                SetBitmapProperties(GetImage.GetNonStandardBitmap(fileInfo, magickImage, transform), imageModel);
+                LoadTiffPages(fileInfo, imageModel, transform);
                 break;
 
             default:
             case Decoder.Tga:
                 magickImage.Read(fileInfo);
-                SetBitmapProperties(magickImage.ToWriteableBitmap(), imageModel);
+                GetImage.TransformToTarget(magickImage, transform);
+                SetBitmapProperties(MagickBitmapConverter.ToBgraWriteableBitmap(magickImage), imageModel);
                 break;
 
             case Decoder.Svg:
@@ -424,25 +443,27 @@ public static class GetImageModel
     /// <see cref="Decode"/> for async callers. Only the decoders that do async I/O are awaited; the others are
     /// CPU-bound and run synchronously without allocating a state machine.
     /// </summary>
-    private static ValueTask DecodeAsync(Decoder decoder, FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
+    private static ValueTask DecodeAsync(Decoder decoder, FileInfo fileInfo, ImageModel imageModel,
+        MagickImage magickImage, ColorTransform transform)
     {
         switch (decoder)
         {
             case Decoder.Raw:
-                return DecodeRawAsync(fileInfo, imageModel, magickImage);
+                return DecodeRawAsync(fileInfo, imageModel, magickImage, transform);
 
             case Decoder.Svg:
                 return DecodeSvgAsync(fileInfo, imageModel, magickImage);
 
             default:
-                Decode(decoder, fileInfo, imageModel, magickImage);
+                Decode(decoder, fileInfo, imageModel, magickImage, transform);
                 return ValueTask.CompletedTask;
         }
     }
 
-    private static async ValueTask DecodeRawAsync(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
+    private static async ValueTask DecodeRawAsync(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage,
+        ColorTransform transform)
     {
-        var bitmap = await GetImage.GetRawBitmapAsync(fileInfo, magickImage).ConfigureAwait(false);
+        var bitmap = await GetImage.GetRawBitmapAsync(fileInfo, magickImage, transform).ConfigureAwait(false);
         SetBitmapProperties(bitmap, imageModel);
     }
 
@@ -469,10 +490,10 @@ public static class GetImageModel
         imageModel.ImageType = image is not null ? ImageType.Svg : ImageType.Invalid;
     }
 
-    private static void LoadTiffPages(FileInfo fileInfo, ImageModel imageModel)
+    private static void LoadTiffPages(FileInfo fileInfo, ImageModel imageModel, ColorTransform transform)
     {
-        var pages = TiffManager.LoadTiffPages(fileInfo.FullName);
-        if (pages.Count == 0)
+        using var pages = TiffManager.LoadTiffPages(fileInfo.FullName);
+        if (pages is null || pages.Count == 0)
         {
             return;
         }
@@ -480,7 +501,8 @@ public static class GetImageModel
         var bitmapPages = new object[pages.Count];
         for (var i = 0; i < pages.Count; i++)
         {
-            bitmapPages[i] = pages[i].ToWriteableBitmap();
+            GetImage.TransformToTarget(pages[i], transform);
+            bitmapPages[i] = MagickBitmapConverter.ToBgraWriteableBitmap(pages[i]);
         }
 
         imageModel.TiffNavigation = new TiffNavigationInfo
@@ -518,7 +540,8 @@ public static class GetImageModel
     /// Decodes the cover image of an Apple .livp container, extracted to <paramref name="coverPath"/>, through the
     /// regular pipeline, while the model keeps pointing at the original .livp file.
     /// </summary>
-    private static void DecodeLivpCover(FileInfo livpFile, ImageModel imageModel, string? coverPath)
+    private static void DecodeLivpCover(FileInfo livpFile, ImageModel imageModel, string? coverPath,
+        ColorTransform transform)
     {
         if (coverPath is null)
         {
@@ -529,11 +552,14 @@ public static class GetImageModel
         var coverFile = new FileInfo(coverPath);
         using var coverMagickImage = GetImage.CreateAndPingMagickImage(coverFile);
 
-        // Skia converts a JPEG's embedded color profile itself, so only orientation needs ImageMagick
+        // Skia converts a JPEG's embedded color profile itself, so only orientation, or a color transform Skia can't
+        // apply, needs ImageMagick
         var isJpeg = coverMagickImage.Format is MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg;
-        var decoder = isJpeg && !ShouldAutoOrient(coverMagickImage) ? Decoder.Skia : Decoder.Magick;
+        var decoder = isJpeg && !ShouldAutoOrient(coverMagickImage) && ColorTargets.CanSkiaDecode(transform)
+            ? Decoder.Skia
+            : Decoder.Magick;
 
-        Decode(decoder, coverFile, imageModel, coverMagickImage);
+        Decode(decoder, coverFile, imageModel, coverMagickImage, transform);
 
         imageModel.FileInfo = livpFile;
         if (imageModel.ImageType is ImageType.Bitmap)

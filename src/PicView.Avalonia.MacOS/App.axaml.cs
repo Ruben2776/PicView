@@ -73,7 +73,8 @@ public class App : Application, IPlatformSpecificService
         var settingsExists = LoadSettings();
         TranslationManager.Init();
 
-        _coreViewModel = new CoreViewModel(this, static (file, core) => GetImageModel.GetImageModelSync(file, core: core));
+        _coreViewModel = new CoreViewModel(this, static (file, core) => GetImageModel.GetImageModelSync(file, core: core),
+            isSrgbEquivalent: ColorTargets.IsSrgbEquivalent);
         DataContext = _coreViewModel;
 
         _app = new AppLifecycle(_coreViewModel, new MacWindowProvider());

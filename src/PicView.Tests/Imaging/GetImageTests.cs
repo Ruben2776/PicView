@@ -4,6 +4,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using ImageMagick;
 using PicView.Avalonia.ImageHandling;
+using PicView.Core.Icc;
 
 namespace PicView.Tests.Imaging;
 
@@ -88,6 +89,169 @@ public class GetImageTests : IDisposable
 
         Assert.Equal(GetImageModel.Decoder.Skia, GetImageModel.PlanDecode(pinged).Decoder);
     }
+
+    [AvaloniaTheory]
+    [InlineData("png")]
+    [InlineData("jpg")]
+    public void GetSkBitmap_AdobeRgbTarget_ConvertsUntaggedSrgb(string extension)
+    {
+        // Untagged values are taken as sRGB, so they are converted to the target too
+        var path = CreateGradientImage(extension, withAlpha: false);
+
+        using var actual = GetImage.GetSkBitmap(new FileInfo(path), AdobeRgbTarget());
+
+        Assert.NotNull(actual);
+        using var expected = new MagickImage(path);
+        expected.SetProfile(ColorProfiles.SRGB);
+        expected.TransformColorSpace(ColorProfiles.AdobeRGB1998);
+        using var expectedBitmap = expected.ToWriteableBitmap();
+        AssertCloseTo(ReadPremulBgra(expectedBitmap), ReadPremulBgra(actual), tolerance: 3);
+    }
+
+    [AvaloniaFact]
+    public void GetSkBitmap_NoneTransform_KeepsBytes()
+    {
+        var path = CreateGradientImage("png", withAlpha: false);
+
+        using var actual = GetImage.GetSkBitmap(new FileInfo(path), ColorTransform.None);
+
+        Assert.NotNull(actual);
+        Assert.Equal(ReadMagickAsSrgb(path), ReadPremulBgra(actual));
+    }
+
+    [AvaloniaFact]
+    public void PlanDecode_MatrixTarget_StaysOnSkia()
+    {
+        var path = CreateGradientImage("jpg", withAlpha: false);
+        using var pinged = GetImage.CreateAndPingMagickImage(new FileInfo(path));
+
+        Assert.Equal(GetImageModel.Decoder.Skia, GetImageModel.PlanDecode(pinged, AdobeRgbTarget()).Decoder);
+    }
+
+    [AvaloniaFact]
+    public void PlanDecode_LutTarget_GoesToMagick()
+    {
+        // Magick.NET ships no lookup-table RGB profile. A profile Skia rejects stands in for one, which pins the
+        // routing; the conversion itself is LittleCMS's
+        var lut = new IccProfile(ColorProfiles.AdobeRGB1998.ToByteArray()[..128], IccDataColorSpace.Rgb, "lut");
+        var transform = new ColorTransform(lut, null);
+        var path = CreateGradientImage("jpg", withAlpha: false);
+        using var pinged = GetImage.CreateAndPingMagickImage(new FileInfo(path));
+
+        Assert.Null(ColorTargets.SkiaTarget(transform));
+        Assert.Equal(GetImageModel.Decoder.Magick, GetImageModel.PlanDecode(pinged, transform).Decoder);
+    }
+
+    [AvaloniaFact]
+    public void PlanDecode_Proof_GoesToMagick()
+    {
+        var path = CreateGradientImage("jpg", withAlpha: false);
+        using var pinged = GetImage.CreateAndPingMagickImage(new FileInfo(path));
+
+        Assert.Equal(GetImageModel.Decoder.Magick, GetImageModel.PlanDecode(pinged, Fogra39Proof()).Decoder);
+    }
+
+    [AvaloniaFact]
+    public void GetImageModelSync_AdobeRgbFileWithProof_MatchesMagickTwoStep()
+    {
+        var path = CreateAdobeRgbImage("png");
+
+        var model = GetImageModel.GetImageModelSync(new FileInfo(path), transform: Fogra39Proof());
+
+        using var actual = Assert.IsAssignableFrom<Bitmap>(model.Image);
+        using var expected = new MagickImage(path);
+        expected.TransformColorSpace(ColorProfiles.CoatedFOGRA39);
+        expected.TransformColorSpace(ColorProfiles.SRGB);
+        using var expectedBitmap = expected.ToWriteableBitmap();
+        AssertCloseTo(ReadPremulBgra(expectedBitmap), ReadPremulBgra(actual), tolerance: 4);
+    }
+
+    [AvaloniaFact]
+    public void GetImageModelSync_CmykJpegWithProof_Shows()
+    {
+        var gradient = CreateGradientImage("png", withAlpha: false);
+        var path = Path.Combine(_directory, "cmyk.jpg");
+        using (var image = new MagickImage(gradient))
+        {
+            image.ColorSpace = ColorSpace.CMYK;
+            image.Write(path, MagickFormat.Jpeg);
+        }
+
+        var model = GetImageModel.GetImageModelSync(new FileInfo(path), transform: Fogra39Proof());
+
+        using var actual = Assert.IsAssignableFrom<Bitmap>(model.Image);
+        Assert.Equal(new PixelSize(61, 37), actual.PixelSize);
+        // Bgra8888 shows the conversion ended in RGB, so the direct framebuffer copy was used
+        Assert.Equal(PixelFormat.Bgra8888, actual.Format);
+    }
+
+    [AvaloniaFact]
+    public void GetImageModelSync_GrayPngWithProof_MatchesTheSameRgbImage()
+    {
+        // Untagged gray is taken as sRGB, so it converts like an RGB image holding the same gray values
+        var gradient = CreateGradientImage("png", withAlpha: false);
+        var grayPath = Path.Combine(_directory, "gray.png");
+        var rgbPath = Path.Combine(_directory, "gray-as-rgb.png");
+        using (var image = new MagickImage(gradient))
+        {
+            image.ColorType = ColorType.Grayscale;
+            image.Write(grayPath, MagickFormat.Png);
+            image.ColorType = ColorType.TrueColor;
+            image.Write(rgbPath, MagickFormat.Png24);
+        }
+
+        var model = GetImageModel.GetImageModelSync(new FileInfo(grayPath), transform: Fogra39Proof());
+
+        using var actual = Assert.IsAssignableFrom<Bitmap>(model.Image);
+        using var expected = new MagickImage(rgbPath);
+        Assert.Equal(ColorSpace.sRGB, expected.ColorSpace);
+        expected.SetProfile(ColorProfiles.SRGB);
+        expected.TransformColorSpace(ColorProfiles.CoatedFOGRA39);
+        expected.TransformColorSpace(ColorProfiles.SRGB);
+        using var expectedBitmap = expected.ToWriteableBitmap();
+        AssertCloseTo(ReadPremulBgra(expectedBitmap), ReadPremulBgra(actual), tolerance: 4);
+    }
+
+    [AvaloniaFact]
+    public void GetImageModelSync_TiffSecondPage_IsConverted()
+    {
+        var gradient = CreateGradientImage("png", withAlpha: false);
+        var path = Path.Combine(_directory, "pages.tif");
+        using (var pages = new MagickImageCollection())
+        {
+            pages.Add(new MagickImage(gradient));
+            var second = new MagickImage(gradient);
+            second.Flop();
+            pages.Add(second);
+            pages.Write(path, MagickFormat.Tiff);
+        }
+
+        var model = GetImageModel.GetImageModelSync(new FileInfo(path), transform: AdobeRgbTarget());
+
+        Assert.NotNull(model.TiffNavigation);
+        var actual = Assert.IsAssignableFrom<Bitmap>(model.TiffNavigation.Pages[1]);
+        using var expectedPages = new MagickImageCollection(path);
+        var expected = expectedPages[1];
+        expected.SetProfile(ColorProfiles.SRGB);
+        expected.TransformColorSpace(ColorProfiles.AdobeRGB1998);
+        using var expectedBitmap = expected.ToWriteableBitmap();
+        AssertCloseTo(ReadPremulBgra(expectedBitmap), ReadPremulBgra(actual), tolerance: 3);
+        foreach (var page in model.TiffNavigation.Pages)
+        {
+            (page as IDisposable)?.Dispose();
+        }
+
+        (model.Image as IDisposable)?.Dispose();
+    }
+
+    private static IccProfile Icc(IColorProfile profile, IccDataColorSpace colorSpace) =>
+        new(profile.ToByteArray(), colorSpace, profile.Description ?? "");
+
+    private static ColorTransform AdobeRgbTarget() =>
+        new(Icc(ColorProfiles.AdobeRGB1998, IccDataColorSpace.Rgb), null);
+
+    private static ColorTransform Fogra39Proof() =>
+        new(null, Icc(ColorProfiles.CoatedFOGRA39, IccDataColorSpace.Cmyk));
 
     /// <summary>The gradient, its values meant as Adobe RGB, which differs from sRGB most in saturated colors.</summary>
     private string CreateAdobeRgbImage(string extension)
