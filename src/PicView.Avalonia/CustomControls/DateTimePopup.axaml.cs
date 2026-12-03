@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
 using PicView.Avalonia.Animations;
 
 namespace PicView.Avalonia.CustomControls;
@@ -17,13 +19,21 @@ public partial class DateTimePopup : UserControl
     {
         InitializeComponent();
 
-        PickersRow.SizeChanged += (_, _) => FitBarAndArrow();
+        PartCalendar.TemplateApplied += OnCalendarTemplateApplied;
+
         AcceptButton.Click += async (_, _) => await Accept().ConfigureAwait(true);
         CancelButton.Click += async (_, _) => await Cancel().ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Raised when accept is clicked, before the popup fades out.
+    /// </summary>
     public event EventHandler? Accepted;
-    public event EventHandler? Cancelled;
+
+    /// <summary>
+    /// Raised once the popup has faded out after accept or cancel.
+    /// </summary>
+    public event EventHandler? Closed;
 
     /// <summary>
     /// Shows <paramref name="value"/> in the calendar and the clock, and remembers it so cancelling can restore it.
@@ -45,29 +55,67 @@ public partial class DateTimePopup : UserControl
         Clock.SelectedTime = _initialTime;
     }
 
-    private void FitBarAndArrow()
+    /// <summary>
+    /// The theme's Calendar template centres its content at its natural size and lays the days out in Auto rows
+    /// and columns, so its parts are stretched here to fill the calendar's size, matching the clock beside it.
+    /// Values set from code outrank the ones the template sets; no colours or borders change.
+    /// </summary>
+    private void OnCalendarTemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {
-        var width = PickersRow.Bounds.Width;
-        CancelButton.Width = AcceptButton.Width = width / 2;
+        if (e.NameScope.Find<StackPanel>("PART_Root") is { } root)
+        {
+            root.HorizontalAlignment = HorizontalAlignment.Stretch;
+        }
 
-        // The flyout opens centred above the button, so the arrow's tip goes in the middle
-        DownArrow.Margin = new Thickness(width / 2 - 15, -4, 0, 0);
+        if (e.NameScope.Find<CalendarItem>("PART_CalendarItem") is not { } item)
+        {
+            return;
+        }
+
+        item.Height = PartCalendar.Height;
+        item.TemplateApplied += OnCalendarItemTemplateApplied;
+    }
+
+    private static void OnCalendarItemTemplateApplied(object? sender, TemplateAppliedEventArgs e)
+    {
+        // The first row of the month view holds the day names
+        if (e.NameScope.Find<Grid>("PART_MonthView") is { } monthView)
+        {
+            // The template's unnamed Border around the grids keeps a vertical margin, which would leave a gap
+            // above and below the calendar beside the clock
+            if (monthView.Parent?.Parent is Border border)
+            {
+                border.Margin = default;
+            }
+
+            monthView.ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*");
+            monthView.RowDefinitions = new RowDefinitions("Auto,*,*,*,*,*,*");
+        }
+
+        if (e.NameScope.Find<Grid>("PART_YearView") is { } yearView)
+        {
+            yearView.ColumnDefinitions = new ColumnDefinitions("*,*,*,*");
+            yearView.RowDefinitions = new RowDefinitions("*,*,*");
+        }
     }
 
     private async Task Accept()
     {
         Accepted?.Invoke(this, EventArgs.Empty);
-        var closeAnimation = AnimationsHelper.OpacityAnimation(1, 0, .3);
-        await closeAnimation.RunAsync(this).ConfigureAwait(true);
-        IsVisible = false;
+        await FadeOut().ConfigureAwait(true);
     }
 
     private async Task Cancel()
     {
         Restore();
+        await FadeOut().ConfigureAwait(true);
+    }
+
+    private async Task FadeOut()
+    {
         var closeAnimation = AnimationsHelper.OpacityAnimation(1, 0, .3);
         await closeAnimation.RunAsync(this).ConfigureAwait(true);
         IsVisible = false;
-        Cancelled?.Invoke(this, EventArgs.Empty);
+        Closed?.Invoke(this, EventArgs.Empty);
     }
 }
