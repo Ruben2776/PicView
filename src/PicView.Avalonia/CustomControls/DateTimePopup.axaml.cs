@@ -1,58 +1,106 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
-using PicView.Avalonia.Animations;
 
 namespace PicView.Avalonia.CustomControls;
 
 /// <summary>
-/// A calendar and an analog clock side by side, sharing one cancel and accept bar,
-/// so a date and a time of day are picked and committed together.
+/// A calendar and an analog clock side by side, sharing one cancel and accept bar, so a date and a time of day are
+/// picked and committed together. One is made for each opening and leaves its host when it closes.
 /// </summary>
-public partial class DateTimePopup : UserControl
+public partial class DateTimePopup : AnimatedPopUp
 {
-    private DateTime? _initialDate;
-    private DateTime _initialTime;
+    // The calendar's DisplayDateStart: an earlier date would throw when set
+    private static readonly DateTime EarliestDate = new(1601, 1, 1);
 
-    public DateTimePopup()
+    private bool _closing;
+
+    public DateTimePopup() : this(null)
+    {
+    }
+
+    /// <param name="value">The date and time it starts on; <c>null</c> selects no day and starts on today and now.</param>
+    public DateTimePopup(DateTime? value)
     {
         InitializeComponent();
+        Focusable = true;
 
         PartCalendar.TemplateApplied += OnCalendarTemplateApplied;
 
-        AcceptButton.Click += async (_, _) => await Accept().ConfigureAwait(true);
-        CancelButton.Click += async (_, _) => await Cancel().ConfigureAwait(true);
+        var date = value?.Date;
+        if (date < EarliestDate)
+        {
+            date = EarliestDate;
+        }
+
+        PartCalendar.SelectedDate = date;
+        PartCalendar.DisplayDate = date ?? DateTime.Today;
+        Clock.SelectedTime = value ?? DateTime.Now;
+
+        AcceptButton.Click += OnAcceptClick;
+        CancelButton.Click += OnCancelClick;
+        Loaded += OnLoaded;
     }
 
     /// <summary>
-    /// Raised when accept is clicked, before the popup fades out.
+    /// Raised once when accept is clicked or Enter pressed, before the pop-up closes.
     /// </summary>
     public event EventHandler? Accepted;
 
     /// <summary>
-    /// Raised once the popup has faded out after accept or cancel.
+    /// Closes without accepting.
     /// </summary>
-    public event EventHandler? Closed;
-
-    /// <summary>
-    /// Shows <paramref name="value"/> in the calendar and the clock, and remembers it so cancelling can restore it.
-    /// </summary>
-    public void Prime(DateTime? value)
+    public void Cancel()
     {
-        IsVisible = true;
-        Opacity = 1;
+        if (_closing)
+        {
+            return;
+        }
 
-        _initialDate = value?.Date;
-        _initialTime = value ?? DateTime.Now;
-        Restore();
+        _closing = true;
+        _ = AnimatedClosing();
     }
 
-    private void Restore()
+    private void Accept()
     {
-        PartCalendar.SelectedDate = _initialDate;
-        PartCalendar.DisplayDate = _initialDate ?? DateTime.Today;
-        Clock.SelectedTime = _initialTime;
+        if (_closing)
+        {
+            return;
+        }
+
+        _closing = true;
+        Accepted?.Invoke(this, EventArgs.Empty);
+        _ = AnimatedClosing();
+    }
+
+    private void OnAcceptClick(object? sender, RoutedEventArgs e) => Accept();
+
+    private void OnCancelClick(object? sender, RoutedEventArgs e) => Cancel();
+
+    // So Escape and Enter reach it, docked or floating
+    private void OnLoaded(object? sender, RoutedEventArgs e) => Focus();
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+
+        switch (e.Key)
+        {
+            case Key.Escape:
+                Cancel();
+                e.Handled = true;
+                break;
+            case Key.Enter:
+                Accept();
+                e.Handled = true;
+                break;
+            // The calendar moves its selection with these first; what is left must not scroll Image Info behind it
+            case Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End:
+                e.Handled = true;
+                break;
+        }
     }
 
     /// <summary>
@@ -97,25 +145,5 @@ public partial class DateTimePopup : UserControl
             yearView.ColumnDefinitions = new ColumnDefinitions("*,*,*,*");
             yearView.RowDefinitions = new RowDefinitions("*,*,*");
         }
-    }
-
-    private async Task Accept()
-    {
-        Accepted?.Invoke(this, EventArgs.Empty);
-        await FadeOut().ConfigureAwait(true);
-    }
-
-    private async Task Cancel()
-    {
-        Restore();
-        await FadeOut().ConfigureAwait(true);
-    }
-
-    private async Task FadeOut()
-    {
-        var closeAnimation = AnimationsHelper.OpacityAnimation(1, 0, .3);
-        await closeAnimation.RunAsync(this).ConfigureAwait(true);
-        IsVisible = false;
-        Closed?.Invoke(this, EventArgs.Empty);
     }
 }

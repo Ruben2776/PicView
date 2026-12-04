@@ -1,11 +1,15 @@
-﻿using System.Windows.Input;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
+using PicView.Avalonia.Views.Main;
+using PicView.Core.DebugTools;
+using PicView.Core.ViewModels;
+using R3;
 
 namespace PicView.Avalonia.CustomControls;
 
@@ -27,8 +31,7 @@ public partial class DateTimePickerButtons : UserControl
     public static readonly StyledProperty<object?> CommandParameterProperty =
         AvaloniaProperty.Register<IconButton, object?>(nameof(CommandParameter));
 
-    private Flyout? _flyout;
-    private DateTimePopup? _popup;
+    private IDisposable? _imageChangesSubscription;
 
     public DateTimePickerButtons()
     {
@@ -47,6 +50,22 @@ public partial class DateTimePickerButtons : UserControl
         get => GetValue(CommandParameterProperty);
         set => SetValue(CommandParameterProperty, value);
     }
+
+    /// <summary>
+    /// The panel the pop-up opens in. When <c>null</c>, the Image Info view this picker is in.
+    /// </summary>
+    internal Panel? PopUpHost { get; set; }
+
+    /// <summary>
+    /// Signals that the active image or tab changed, which cancels an open pop-up, so accepting never writes to
+    /// another file than the one it was opened for. When <c>null</c>, the main window's active tab is watched.
+    /// </summary>
+    internal Observable<Unit>? ImageChanges { get; set; }
+
+    /// <summary>
+    /// The pop-up currently in its host, if any.
+    /// </summary>
+    internal DateTimePopup? OpenPopup { get; private set; }
 
     /// <summary>
     /// Gets or sets the selected date and time.
@@ -86,20 +105,8 @@ public partial class DateTimePickerButtons : UserControl
         {
             DateBox.SelectedDateTime = null;
         }
-        
-        _popup = new DateTimePopup();
-        _flyout = new Flyout
-        {
-            Placement = PlacementMode.TopEdgeAlignedRight,
-            ShowMode = FlyoutShowMode.Standard,
-            Content = _popup
-        };
-        FlyoutBase.SetAttachedFlyout(PickerButton, _flyout);
 
         PickerButton.Click += OnPickerButtonClick;
-        _popup.Accepted += OnPopupAccepted;
-        _popup.Closed += OnPopupClosed;
-
         DateBox.KeyUp += DateBoxOnKeyUp;
     }
 
@@ -126,37 +133,77 @@ public partial class DateTimePickerButtons : UserControl
 
         DateBox.KeyUp -= DateBoxOnKeyUp;
         PickerButton.Click -= OnPickerButtonClick;
-        if (_popup is not null)
-        {
-            _popup.Accepted -= OnPopupAccepted;
-            _popup.Closed -= OnPopupClosed;
-        }
+        OpenPopup?.Cancel();
+        ClosePopup();
     }
 
     private void OnPickerButtonClick(object? sender, RoutedEventArgs e)
     {
-        _popup?.Prime(SelectedDateTime);
-        FlyoutBase.ShowAttachedFlyout(PickerButton);
+        if (OpenPopup is not null)
+        {
+            return;
+        }
+
+        var host = PopUpHost ?? this.FindAncestorOfType<ImageInfoView>()?.PopUpHost;
+        if (host is null)
+        {
+            return;
+        }
+
+        var popup = new DateTimePopup(SelectedDateTime);
+        popup.Accepted += OnPopupAccepted;
+        popup.DetachedFromVisualTree += OnPopupDetached;
+        _imageChangesSubscription = (ImageChanges ?? ActiveImageChanges())?
+            .Subscribe(_ => popup.Cancel(), DebugHelper.LogError(nameof(DateTimePickerButtons), nameof(ImageChanges)));
+        OpenPopup = popup;
+        host.Children.Add(popup);
     }
 
-    private void OnPopupClosed(object? sender, EventArgs e) => _flyout?.Hide();
+    private Observable<Unit>? ActiveImageChanges()
+    {
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            return null;
+        }
+
+        var activeTab = vm.WindowTabs.ActiveTab;
+        return Observable.Merge(
+            activeTab.Skip(1).AsUnitObservable(),
+            activeTab.Select(static tab => tab.Shown.AsUnitObservable()).Switch());
+    }
+
+    private void OnPopupDetached(object? sender, VisualTreeAttachmentEventArgs e) => ClosePopup();
+
+    private void ClosePopup()
+    {
+        _imageChangesSubscription?.Dispose();
+        _imageChangesSubscription = null;
+        if (OpenPopup is not { } popup)
+        {
+            return;
+        }
+
+        popup.Accepted -= OnPopupAccepted;
+        popup.DetachedFromVisualTree -= OnPopupDetached;
+        OpenPopup = null;
+    }
 
     /// <summary>
     /// Commits the pop-up's date and time together.
     /// </summary>
     private void OnPopupAccepted(object? sender, EventArgs e)
     {
-        if (_popup is null)
+        if (sender is not DateTimePopup popup)
         {
             return;
         }
 
         // Picking a year or month in the calendar's header only moves DisplayDate, and clicking a day of another
         // month moves DisplayDate to it, so the shown year and month win, keeping the selected day where it exists
-        var displayDate = _popup.PartCalendar.DisplayDate;
-        var wantedDay = _popup.PartCalendar.SelectedDate?.Day ?? SelectedDateTime?.Day ?? DateTime.Today.Day;
+        var displayDate = popup.PartCalendar.DisplayDate;
+        var wantedDay = popup.PartCalendar.SelectedDate?.Day ?? SelectedDateTime?.Day ?? DateTime.Today.Day;
         var day = Math.Min(wantedDay, DateTime.DaysInMonth(displayDate.Year, displayDate.Month));
-        SelectedDateTime = new DateTime(displayDate.Year, displayDate.Month, day) + _popup.Clock.SelectedTime.TimeOfDay;
+        SelectedDateTime = new DateTime(displayDate.Year, displayDate.Month, day) + popup.Clock.SelectedTime.TimeOfDay;
 
         ExecuteCommand();
     }
