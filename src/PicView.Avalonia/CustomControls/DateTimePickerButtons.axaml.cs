@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using PicView.Avalonia.Views.Main;
@@ -32,6 +33,7 @@ public partial class DateTimePickerButtons : UserControl
         AvaloniaProperty.Register<IconButton, object?>(nameof(CommandParameter));
 
     private IDisposable? _imageChangesSubscription;
+    private IInputElement? _focusedBeforeOpening;
 
     public DateTimePickerButtons()
     {
@@ -150,11 +152,15 @@ public partial class DateTimePickerButtons : UserControl
             return;
         }
 
+        // The picker button takes no focus, so this is what had it before the click
+        _focusedBeforeOpening = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
         var popup = new DateTimePopup(SelectedDateTime);
         popup.Accepted += OnPopupAccepted;
         popup.DetachedFromVisualTree += OnPopupDetached;
         _imageChangesSubscription = (ImageChanges ?? ActiveImageChanges())?
-            .Subscribe(_ => popup.Cancel(), DebugHelper.LogError(nameof(DateTimePickerButtons), nameof(ImageChanges)));
+            // A tab publishes Shown on the thread that showed the image, often a pool thread
+            .Subscribe(_ => Dispatcher.UIThread.Post(popup.Cancel),
+                DebugHelper.LogError(nameof(DateTimePickerButtons), nameof(ImageChanges)));
         OpenPopup = popup;
         host.Children.Add(popup);
     }
@@ -172,7 +178,18 @@ public partial class DateTimePickerButtons : UserControl
             activeTab.Select(static tab => tab.Shown.AsUnitObservable()).Switch());
     }
 
-    private void OnPopupDetached(object? sender, VisualTreeAttachmentEventArgs e) => ClosePopup();
+    private void OnPopupDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        ClosePopup();
+        // The pop-up had focus. Given back, a second Escape does what it did before the pop-up opened, instead of going
+        // on to the main window's keybinds with nothing focused. Posted, since focus is cleared after the focused
+        // pop-up has left the tree
+        if (_focusedBeforeOpening is { } focused)
+        {
+            _focusedBeforeOpening = null;
+            Dispatcher.UIThread.Post(() => focused.Focus());
+        }
+    }
 
     private void ClosePopup()
     {
