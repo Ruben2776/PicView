@@ -200,6 +200,63 @@ public class SettingsViewModelTests
         return vm;
     }
 
+    [Fact]
+    public void WindowBackdropIndex_StartsFromTheSavedFlags()
+    {
+        Settings.Theme.UseAcrylic = false;
+
+        using var vm = Started(NewSettings());
+
+        Assert.Equal((int)WindowBackdrop.Transparent, vm.WindowBackdropIndex.Value);
+    }
+
+    [Fact]
+    public void WindowBackdropIndex_SavedMicaWithoutSupport_ShowsBlur()
+    {
+        WindowBackdrops.Write(Settings.Theme, WindowBackdrop.Mica);
+
+        using var vm = Started(NewSettings());
+
+        var expected = WindowBackdrops.IsMicaSupported ? WindowBackdrop.Mica : WindowBackdrop.Blur;
+        Assert.Equal((int)expected, vm.WindowBackdropIndex.Value);
+    }
+
+    [Fact]
+    public void ChoosingNone_WritesTheFlagsAndTellsTheThemeService()
+    {
+        var themeService = new RecordingThemeService();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+        vm.Initialize(themeService, new NoLanguageService(), new NoImageSettingsService());
+
+        vm.WindowBackdropIndex.Value = (int)WindowBackdrop.None;
+
+        Assert.True(Settings.Theme.UseNoTransparency);
+        Assert.False(Settings.Theme.UseAcrylic);
+        Assert.Equal(WindowBackdrop.None, themeService.LastBackdrop);
+    }
+
+    [Fact]
+    public void WindowBackdropIndex_NoSelection_WritesNothing()
+    {
+        var themeService = new RecordingThemeService();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+        vm.Initialize(themeService, new NoLanguageService(), new NoImageSettingsService());
+
+        vm.WindowBackdropIndex.Value = -1;
+
+        Assert.True(Settings.Theme.UseAcrylic);
+        Assert.Null(themeService.LastBackdrop);
+    }
+
+    private sealed class RecordingThemeService : IThemeService
+    {
+        public WindowBackdrop? LastBackdrop { get; private set; }
+        public void SetTheme(int themeIndex) { }
+        public void SetColorTheme(int colorIndex) { }
+        public void SetBackdrop(WindowBackdrop backdrop) => LastBackdrop = backdrop;
+        public void SetBackground(int backgroundIndex) { }
+    }
+
     private sealed class NoThemeService : IThemeService
     {
         public void SetTheme(int themeIndex) { }
@@ -271,7 +328,7 @@ public class SettingsViewModelTests
             vm.SearchQuery.Value = "Theme-a";
             Assert.Equal(SettingKey.Theme, Assert.Single(vm.Suggestions.Value).Key);
 
-            vm.SearchQuery.Value = "BlurWindowBackground-a";
+            vm.SearchQuery.Value = "WindowBackdrop-a";
             Assert.Empty(vm.Suggestions.Value);
         }
         finally

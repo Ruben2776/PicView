@@ -442,16 +442,48 @@
                 x:Name="ConstrainingBackgroundColorToggleButton" />
         </Border>
 
-        <!--  Blur window background  -->
+        <!--  Window backdrop, in the order of WindowBackdrop  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="WindowBlur">
-            <customControls:TextToggleButton
-                Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsUsingAcrylic.Value,
-                                            Mode=TwoWay}"
-                Margin="0,0,0,10"
-                Text="{CompiledBinding Translation.BlurWindowBackground.Value,
-                                       Mode=OneWay}"
-                x:Name="BlurWindowBackgroundToggleButton" />
+            <StackPanel Margin="0,0,0,10">
+                <TextBlock
+                    Classes="txt bold"
+                    Margin="0,20,0,10"
+                    Text="{CompiledBinding Translation.WindowBackdrop.Value,
+                                           Mode=OneWay}" />
+
+                <ComboBox
+                    BorderThickness="1"
+                    FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
+                    Foreground="{DynamicResource MainTextColor}"
+                    Margin="0,6,0,10"
+                    Padding="5,7,0,7"
+                    SelectedIndex="{CompiledBinding SettingsViewModel.WindowBackdropIndex.Value,
+                                                    Mode=TwoWay}"
+                    Width="300"
+                    x:Name="WindowBackdropBox">
+                    <ComboBoxItem
+                        Content="{CompiledBinding Translation.None.Value,
+                                                  Mode=OneWay}"
+                        Foreground="{DynamicResource MainTextColor}"
+                        x:Name="BackdropNoneBox" />
+                    <ComboBoxItem
+                        Content="{CompiledBinding Translation.Blur.Value,
+                                                  Mode=OneWay}"
+                        Foreground="{DynamicResource MainTextColor}"
+                        x:Name="BackdropBlurBox" />
+                    <ComboBoxItem
+                        Content="{CompiledBinding Translation.Transparent.Value,
+                                                  Mode=OneWay}"
+                        Foreground="{DynamicResource MainTextColor}"
+                        x:Name="BackdropTransparentBox" />
+                    <ComboBoxItem
+                        Content="{CompiledBinding Translation.Mica.Value,
+                                                  Mode=OneWay}"
+                        Foreground="{DynamicResource MainTextColor}"
+                        IsVisible="{CompiledBinding SettingsViewModel.IsMicaSupported}"
+                        x:Name="BackdropMicaBox" />
+                </ComboBox>
+            </StackPanel>
         </Border>
 
     </StackPanel>

@@ -45,8 +45,8 @@ public static class SettingsSearchIndex
             "Background Texture Wallpaper Checkerboard Transparent");
         Add(SettingKey.ConstrainBackground, t.ConstrainBackgroundToImage,
             "Background Constrain");
-        Add(SettingKey.WindowBlur, t.BlurWindowBackground,
-            t.Blur, "Acrylic Transparency Translucent");
+        Add(SettingKey.WindowBlur, t.WindowBackdrop,
+            t.Blur, t.None, t.Transparent, "Mica Acrylic Transparency Translucent Backdrop");
 
         // Interface
         StartCategory(SettingsCategory.Interface, t.InterfaceConfiguration);

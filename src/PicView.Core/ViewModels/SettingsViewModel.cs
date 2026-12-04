@@ -203,7 +203,12 @@ public class SettingsViewModel : IDisposable
     // Appearance
     public BindableReactiveProperty<int> ThemeIndex { get; } = new(Settings.Theme.GlassTheme ? 2 : Settings.Theme.Dark ? 0 : 1);
     public BindableReactiveProperty<int> ColorThemeIndex { get; } = new(Settings.Theme.ColorTheme);
-    public BindableReactiveProperty<bool> IsUsingAcrylic { get; } = new(Settings.Theme.UseAcrylic);
+    public BindableReactiveProperty<int> WindowBackdropIndex { get; } = new((int)WindowBackdrops.Current);
+
+    /// <summary>
+    /// Whether the Mica backdrop is offered: Windows 11 and later.
+    /// </summary>
+    public bool IsMicaSupported => WindowBackdrops.IsMicaSupported;
     
     // Image
     public BindableReactiveProperty<bool> IsScalingSetToNearestNeighbor { get; } = new(Settings.ImageScaling.IsScalingSetToNearestNeighbor);
@@ -304,7 +309,7 @@ public class SettingsViewModel : IDisposable
             DeletionIndex,
             ThemeIndex,
             ColorThemeIndex,
-            IsUsingAcrylic,
+            WindowBackdropIndex,
             IsScalingSetToNearestNeighbor,
             ImageScalingIndex,
             IsAutoPlayingMotionPhotos,
@@ -453,12 +458,19 @@ public class SettingsViewModel : IDisposable
             }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
             
-        Observable.EveryValueChanged(this, x => x.IsUsingAcrylic.CurrentValue)
+        WindowBackdropIndex
             .Skip(1)
             .SubscribeAwait(async (x, _) =>
             {
-                Settings.Theme.UseAcrylic = x;
-                _themeService?.SetBackdrop(x ? WindowBackdrop.Blur : WindowBackdrop.Transparent);
+                // -1, as the combobox gives with no selection, stores nothing
+                var backdrop = (WindowBackdrop)x;
+                if (!Enum.IsDefined(backdrop))
+                {
+                    return;
+                }
+
+                WindowBackdrops.Write(Settings.Theme, backdrop);
+                _themeService?.SetBackdrop(backdrop);
                 await SaveSettingsAsync().ConfigureAwait(false);
             }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);

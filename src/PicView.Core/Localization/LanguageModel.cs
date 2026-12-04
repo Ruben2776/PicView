@@ -53,7 +53,6 @@ public class LanguageModel
     public string? Blink { get; set; }
     public string? Blue { get; set; }
     public string? Blur { get; set; }
-    public string? BlurWindowBackground { get; set; }
     public string? Bottom { get; set; }
     public string? Brightness { get; set; }
     public string? CameraMaker { get; set; }
@@ -276,6 +275,7 @@ public class LanguageModel
     public string? MegaPixels { get; set; }
     public string? Meter { get; set; }
     public string? MeteringMode { get; set; }
+    public string? Mica { get; set; }
     public string? Midtones { get; set; }
     public string? Minimize { get; set; }
     public string? MiscSettings { get; set; }
@@ -518,6 +518,7 @@ public class LanguageModel
     public string? Tonal { get; set; }
     public string? ToolWindows { get; set; }
     public string? Top { get; set; }
+    public string? Transparent { get; set; }
     public string? TurnedSvgNotSaved { get; set; }
     public string? TwoPointAlign { get; set; }
     public string? UnableToRender { get; set; }
@@ -551,6 +552,7 @@ public class LanguageModel
     public string? Width { get; set; }
     public string? WidthAndHeight { get; set; }
     public string? Window { get; set; }
+    public string? WindowBackdrop { get; set; }
     public string? WindowManagement { get; set; }
     public string? WindowMargin { get; set; }
     public string? WindowScaling { get; set; }

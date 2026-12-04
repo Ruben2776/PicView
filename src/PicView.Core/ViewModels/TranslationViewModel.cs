@@ -55,7 +55,6 @@ public class TranslationViewModel
         Blink.Value = t.Blink;
         Blue.Value = t.Blue;
         Blur.Value = t.Blur;
-        BlurWindowBackground.Value = t.BlurWindowBackground;
         Bottom.Value = t.Bottom;
         Custom.Value = t.Custom;
         Difference.Value = t.Difference;
@@ -217,6 +216,7 @@ public class TranslationViewModel
         MaxAperture.Value = t.MaxAperture;
         Maximize.Value = t.Maximize;
         MeteringMode.Value = t.MeteringMode;
+        Mica.Value = t.Mica;
         Midtones.Value = t.Midtones;
         MiscSettings.Value = t.MiscSettings;
         Modified.Value = t.Modified;
@@ -418,6 +418,7 @@ public class TranslationViewModel
         Tonal.Value = t.Tonal;
         ToolWindows.Value = t.ToolWindows;
         Top.Value = t.Top;
+        Transparent.Value = t.Transparent;
         TwoPointAlign.Value = t.TwoPointAlign;
         Unassociate.Value = t.Unassociate;
         UnFlip.Value = t.Unflip;
@@ -441,6 +442,7 @@ public class TranslationViewModel
         Width.Value = t.Width;
         WidthAndHeight.Value = t.WidthAndHeight;
         Window.Value = t.Window;
+        WindowBackdrop.Value = t.WindowBackdrop;
         WindowManagement.Value = t.WindowManagement;
         WindowMargin.Value = t.WindowMargin;
         WindowScaling.Value = t.WindowScaling;
@@ -492,7 +494,6 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Blink { get; } = new();
     public BindableReactiveProperty<string?> Blue { get; } = new();
     public BindableReactiveProperty<string?> Blur { get; } = new();
-    public BindableReactiveProperty<string?> BlurWindowBackground { get; } = new();
     public BindableReactiveProperty<string?> Bottom { get; } = new();
     public BindableReactiveProperty<string?> Custom { get; } = new();
     public BindableReactiveProperty<string?> Difference { get; } = new();
@@ -654,6 +655,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> MaxAperture { get; } = new();
     public BindableReactiveProperty<string?> Maximize { get; } = new();
     public BindableReactiveProperty<string?> MeteringMode { get; } = new();
+    public BindableReactiveProperty<string?> Mica { get; } = new();
     public BindableReactiveProperty<string?> Midtones { get; } = new();
     public BindableReactiveProperty<string?> MiscSettings { get; } = new();
     public BindableReactiveProperty<string?> Modified { get; } = new();
@@ -855,6 +857,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Tonal { get; } = new();
     public BindableReactiveProperty<string?> ToolWindows { get; } = new();
     public BindableReactiveProperty<string?> Top { get; } = new();
+    public BindableReactiveProperty<string?> Transparent { get; } = new();
     public BindableReactiveProperty<string?> TwoPointAlign { get; } = new();
     public BindableReactiveProperty<string?> Unassociate { get; } = new();
     public BindableReactiveProperty<string?> UnFlip { get; } = new();
@@ -878,6 +881,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Width { get; } = new();
     public BindableReactiveProperty<string?> WidthAndHeight { get; } = new();
     public BindableReactiveProperty<string?> Window { get; } = new();
+    public BindableReactiveProperty<string?> WindowBackdrop { get; } = new();
     public BindableReactiveProperty<string?> WindowManagement { get; } = new();
     public BindableReactiveProperty<string?> WindowMargin { get; } = new();
     public BindableReactiveProperty<string?> WindowScaling { get; } = new();
