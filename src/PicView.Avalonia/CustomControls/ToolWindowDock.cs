@@ -37,6 +37,8 @@ public sealed class ToolWindowDock : Panel
     private const double HandleThickness = 12;
     private const double TearOffDistance = 20;
     private const int GripDots = 5;
+    // Grab room on either side of the grip
+    private const double HandleSidePadding = 16;
 
     private readonly Dictionary<ToolWindowEdge, Slot> _slots = [];
     private readonly HashSet<ToolWindowEdge> _takenEdges = [];
@@ -623,6 +625,7 @@ public sealed class ToolWindowDock : Panel
     private sealed class Slot : DockPanel
     {
         private readonly ToolWindowDock _dock;
+        private readonly Panel _content;
         private readonly Border? _handle;
         private readonly Border? _splitter;
         private PixelPoint _dragStart;
@@ -649,21 +652,6 @@ public sealed class ToolWindowDock : Panel
             SetDock(edgeLine, InnerSide(edge));
             Children.Add(edgeLine);
 
-            if (dock.ShowsHandles)
-            {
-                _handle = new Border
-                {
-                    Height = HandleThickness,
-                    Background = Brushes.Transparent,
-                    Cursor = new Cursor(StandardCursorType.SizeAll),
-                    Child = CreateGrip(),
-                    Margin = new Thickness(0,3,0,1)
-                };
-                SetDock(_handle, global::Avalonia.Controls.Dock.Top);
-                _handle.PointerPressed += OnHandlePressed;
-                Children.Add(_handle);
-            }
-
             if (canResize)
             {
                 _splitter = new Border
@@ -681,7 +669,28 @@ public sealed class ToolWindowDock : Panel
                 Children.Add(_splitter);
             }
 
-            Children.Add(view);
+            // The view fills the slot; the handle lies over its top, so the view's scrollbar reaches the top
+            _content = new Panel();
+            _content.Children.Add(view);
+            if (dock.ShowsHandles)
+            {
+                _handle = new Border
+                {
+                    Height = HandleThickness,
+                    // Only as wide as the grip with room to grab it, so a scrollbar at either side stays usable
+                    Padding = new Thickness(HandleSidePadding, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Background = Brushes.Transparent,
+                    Cursor = new Cursor(StandardCursorType.SizeAll),
+                    Child = CreateGrip(),
+                    Margin = new Thickness(0, 3, 0, 1)
+                };
+                _handle.PointerPressed += OnHandlePressed;
+                _content.Children.Add(_handle);
+            }
+
+            Children.Add(_content);
         }
 
         public Control View { get; }
@@ -698,7 +707,7 @@ public sealed class ToolWindowDock : Panel
         public double WidthAtExtent { get; set; } = double.NaN;
 
         /// Lets go of the view, so it can be shown elsewhere
-        public void Release() => Children.Remove(View);
+        public void Release() => _content.Children.Remove(View);
 
         // The side that faces the content
         private static Dock InnerSide(ToolWindowEdge edge) =>
