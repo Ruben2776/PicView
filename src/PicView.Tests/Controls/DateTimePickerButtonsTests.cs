@@ -150,6 +150,68 @@ public class DateTimePickerButtonsTests
     }
 
     [AvaloniaFact]
+    public void ImageChange_FromABackgroundThread_CancelsWithoutCommitting()
+    {
+        var original = new DateTime(2024, 3, 10, 14, 30, 0);
+        var command = new CountingCommand();
+        var (picker, popup, imageChanges) = ShowPickerWithPopup(original);
+        picker.Command = command;
+
+        // A tab shows an image that was not preloaded, and publishes Shown, from a pool thread
+        Click(DayButton(popup, new DateTime(2024, 3, 20)));
+        var poolThread = new Thread(() => imageChanges.OnNext(Unit.Default));
+        poolThread.Start();
+        poolThread.Join();
+        Dispatcher.UIThread.RunJobs();
+        Click(popup.AcceptButton);
+
+        Assert.Equal(original, picker.SelectedDateTime);
+        Assert.Equal(0, command.Count);
+    }
+
+    [AvaloniaFact]
+    public void Closing_GivesFocusBackToWhatHadItBefore()
+    {
+        var picker = new DateTimePickerButtons { Width = 300 };
+        var textBox = new TextBox();
+        var host = new Panel { Children = { new StackPanel { Children = { textBox, picker } } } };
+        new Window { Content = host, Width = 1000, Height = 800 }.Show();
+        Dispatcher.UIThread.RunJobs();
+        picker.PopUpHost = host;
+        picker.ImageChanges = new Subject<Unit>();
+        textBox.Focus();
+
+        picker.PickerButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        var popup = picker.OpenPopup!;
+        PopUpTestHelper.WaitForOpening(popup);
+        Click(popup.CancelButton);
+        // The end of the closing slide, which headless never reaches once an opening slide has run
+        popup.FinishClosing(remove: true);
+        Dispatcher.UIThread.RunJobs();
+
+        // So a second Escape does what it did before the pop-up opened, in Image Info, instead of reaching the main
+        // window's keybinds with nothing focused
+        Assert.True(textBox.IsFocused);
+        Assert.Null(picker.OpenPopup);
+    }
+
+    [AvaloniaFact]
+    public void RightClickInThePopup_DoesNotReachImageInfosContextMenu()
+    {
+        var (picker, popup, _) = ShowPickerWithPopup(new DateTime(2024, 3, 10, 14, 30, 0));
+        var host = (Panel)picker.Parent!;
+        var reached = false;
+        host.AddHandler(Control.ContextRequestedEvent, (_, _) => reached = true, RoutingStrategies.Bubble);
+
+        // Releasing the right button raises ContextRequested from what is under the pointer; Image Info's own
+        // ContextMenu opens on it when it bubbles up unhandled
+        popup.AcceptButton.RaiseEvent(new ContextRequestedEventArgs());
+
+        Assert.False(reached);
+    }
+
+    [AvaloniaFact]
     public void ImageChange_WhileOpen_CancelsWithoutCommitting()
     {
         var original = new DateTime(2024, 3, 10, 14, 30, 0);

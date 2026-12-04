@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 
 namespace PicView.Avalonia.CustomControls;
 
@@ -42,6 +43,8 @@ public partial class DateTimePopup : AnimatedPopUp
         AcceptButton.Click += OnAcceptClick;
         CancelButton.Click += OnCancelClick;
         Loaded += OnLoaded;
+        // Releasing the right button in it raises ContextRequested, which would open the host's own context menu
+        AddHandler(ContextRequestedEvent, OnContextRequested);
     }
 
     /// <summary>
@@ -54,6 +57,8 @@ public partial class DateTimePopup : AnimatedPopUp
     /// </summary>
     public void Cancel()
     {
+        // Off the UI thread it would mark itself closing and then fail to close, taking no input after
+        Dispatcher.UIThread.VerifyAccess();
         if (_closing)
         {
             return;
@@ -65,6 +70,8 @@ public partial class DateTimePopup : AnimatedPopUp
 
     private void Accept()
     {
+        // Off the UI thread it would mark itself closing and then fail to close, taking no input after
+        Dispatcher.UIThread.VerifyAccess();
         if (_closing)
         {
             return;
@@ -78,6 +85,8 @@ public partial class DateTimePopup : AnimatedPopUp
     private void OnAcceptClick(object? sender, RoutedEventArgs e) => Accept();
 
     private void OnCancelClick(object? sender, RoutedEventArgs e) => Cancel();
+
+    private static void OnContextRequested(object? sender, ContextRequestedEventArgs e) => e.Handled = true;
 
     // So Escape and Enter reach it, docked or floating
     private void OnLoaded(object? sender, RoutedEventArgs e) => Focus();
