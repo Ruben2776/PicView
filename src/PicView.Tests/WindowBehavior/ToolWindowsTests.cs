@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -34,6 +34,8 @@ public class ToolWindowsTests
 
     public ToolWindowsTests()
     {
+        // A Main Window reads its backdrop from the settings as it is made
+        SetDefaults();
         _mainWindow = new TestMainWindow(new NoOpModeAdapter(), new ShellProvider())
         {
             Width = 1000,
@@ -446,6 +448,48 @@ public class ToolWindowsTests
         Assert.True(_mainWindow.IsVisible);
         _mainWindow.Close();
     }
+
+    [AvaloniaFact]
+    public async Task KeyDown_EscapeWithFocusInAPopUpInADockedTool_LeavesTheToolOpen()
+    {
+        var inner = await OpenDockedToolWithPopUp();
+
+        var handled = _tools.KeyDown(new Keybind(Key.Escape), inner);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(handled);
+        Assert.True(_tools.IsOpen(Tool));
+        Assert.Equal(0, _closings);
+        _mainWindow.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.Enter)]
+    [InlineData(Key.Down)]
+    [InlineData(Key.Right)]
+    [InlineData(Key.A)]
+    public async Task KeyDown_AnyKeyWithFocusInAPopUpInADockedTool_IsTheTools(Key key)
+    {
+        var inner = await OpenDockedToolWithPopUp();
+
+        Assert.True(_tools.KeyDown(new Keybind(key), inner));
+        _mainWindow.Close();
+    }
+
+    // A pop-up over a Docked tool, such as Image Info's date and time picker, with a button in it
+    private async Task<Button> OpenDockedToolWithPopUp()
+    {
+        var inner = new Button();
+        var spec = Spec(new Properties { State = ToolWindowMode.Docked, DockEdge = ToolWindowEdge.Right }) with
+        {
+            CreateView = () => new Panel { Children = { new TestPopUp { Content = inner } } }
+        };
+        await _tools.OpenAsync(spec);
+        Dispatcher.UIThread.RunJobs();
+        return inner;
+    }
+
+    private sealed class TestPopUp : AnimatedPopUp;
 
     [AvaloniaFact]
     public async Task KeyDown_TypingInADockedToolsTextBox_IsTheToolsAndElsewhereTheMainWindows()
