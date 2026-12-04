@@ -8,6 +8,6 @@ public partial class ConvertWindow : GenericWindow
     public ConvertWindow()
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, ConvertView);
+        ThemeManager.ApplyBackdrop(this, ConvertView);
     }
 }

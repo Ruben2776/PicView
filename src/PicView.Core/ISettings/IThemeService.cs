@@ -1,3 +1,5 @@
+using PicView.Core.ColorHandling;
+
 namespace PicView.Core.ISettings;
 
 public interface IThemeService
@@ -6,9 +8,9 @@ public interface IThemeService
     void SetColorTheme(int colorIndex);
 
     /// <summary>
-    /// Turns the blur behind every open window on or off.
+    /// Sets the backdrop behind every open window.
     /// </summary>
-    void SetAcrylic(bool isEnabled);
+    void SetBackdrop(WindowBackdrop backdrop);
 
     /// <summary>
     /// Sets the Active Main Window's background choice; does nothing when no Main Window is active.

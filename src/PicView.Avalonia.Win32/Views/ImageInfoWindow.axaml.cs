@@ -18,7 +18,7 @@ public partial class ImageInfoWindow: GenericWindow, IDisposable
     {
         DataContext = viewModel;
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, ExifView);
+        ThemeManager.ApplyBackdrop(this, ExifView);
         
         if (Settings.Theme.GlassTheme)
         {

@@ -1,4 +1,5 @@
 using PicView.Avalonia.ColorManagement;
+using PicView.Core.ColorHandling;
 using PicView.Core.ISettings;
 using PicView.Core.ViewModels;
 
@@ -20,9 +21,9 @@ public class ThemeService(MainWindowOverviewViewModel? mainWindows) : IThemeServ
         ThemeManager.SetColorTheme(colorIndex);
     }
 
-    public void SetAcrylic(bool isEnabled)
+    public void SetBackdrop(WindowBackdrop backdrop)
     {
-        ThemeManager.SetAcrylic(isEnabled);
+        ThemeManager.SetBackdrop(backdrop);
     }
 
     /// <inheritdoc cref="BackgroundManager.SetBackground(MainWindowOverviewViewModel, int)"/>

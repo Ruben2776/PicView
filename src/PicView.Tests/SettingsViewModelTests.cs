@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using PicView.Core.Config;
+using PicView.Core.ColorHandling;
 using PicView.Core.ISettings;
 using PicView.Core.Localization;
 using PicView.Core.SettingsSearch;
@@ -203,7 +204,7 @@ public class SettingsViewModelTests
     {
         public void SetTheme(int themeIndex) { }
         public void SetColorTheme(int colorIndex) { }
-        public void SetAcrylic(bool isEnabled) { }
+        public void SetBackdrop(WindowBackdrop backdrop) { }
         public void SetBackground(int backgroundIndex) { }
     }
 

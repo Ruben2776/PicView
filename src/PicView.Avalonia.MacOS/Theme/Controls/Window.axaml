@@ -36,11 +36,17 @@
             </ControlTemplate>
         </Setter>
 
-        <!--  Set by ThemeManager.ApplyAcrylic when the blur is turned off. Tool windows get their background from it  -->
-        <Style Selector="^.no-acrylic">
+        <!--  Set by ThemeManager.ApplyBackdrop for every backdrop but the blur, the default above. Tool windows get their background from it  -->
+        <Style Selector="^.backdrop-transparent">
             <Setter Property="TransparencyLevelHint" Value="Transparent" />
         </Style>
-        <Style Selector="^.no-acrylic /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
+        <Style Selector="^.backdrop-none">
+            <Setter Property="TransparencyLevelHint" Value="None" />
+        </Style>
+        <Style Selector="^.backdrop-mica">
+            <Setter Property="TransparencyLevelHint" Value="Mica" />
+        </Style>
+        <Style Selector="^.backdrop-transparent /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-none /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-mica /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
             <Setter Property="IsVisible" Value="False" />
         </Style>
     </ControlTheme>

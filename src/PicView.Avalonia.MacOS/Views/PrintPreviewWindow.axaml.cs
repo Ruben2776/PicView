@@ -9,7 +9,7 @@ public partial class PrintPreviewWindow : GenericWindow
     public PrintPreviewWindow()
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, PrintPreviewView);
+        ThemeManager.ApplyBackdrop(this, PrintPreviewView);
     }
 
 }

@@ -32,7 +32,7 @@ public partial class SettingsWindow : GenericWindow
         {
             SettingsRectangle.IsVisible = false;
         }
-        ThemeManager.ApplyAcrylic(this, SettingsView);
+        ThemeManager.ApplyBackdrop(this, SettingsView);
         Loaded += delegate
         {
             SettingsView.Focus();

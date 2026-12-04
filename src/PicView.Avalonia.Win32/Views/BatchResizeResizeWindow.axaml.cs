@@ -13,7 +13,7 @@ public partial class BatchResizeWindow : GenericWindow, IDisposable
     public BatchResizeWindow()
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, ResizeView);
+        ThemeManager.ApplyBackdrop(this, ResizeView);
         StartUp();
     }
 

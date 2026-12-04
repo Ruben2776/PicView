@@ -13,7 +13,7 @@ public partial class SettingsWindow : GenericWindow
     public SettingsWindow(SettingsWindowConfig config)
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, SettingsView);
+        ThemeManager.ApplyBackdrop(this, SettingsView);
 
         Loaded += delegate
         {

@@ -20,7 +20,7 @@ public partial class FileAssociationWindow : GenericWindow
     public FileAssociationWindow()
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, BackgroundPanel);
+        ThemeManager.ApplyBackdrop(this, BackgroundPanel);
 
         Loaded += delegate
         {

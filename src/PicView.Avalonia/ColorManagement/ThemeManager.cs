@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using PicView.Avalonia.CustomControls;
+using PicView.Core.ColorHandling;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.ColorManagement;
@@ -118,18 +119,25 @@ public static class ThemeManager
     }
 
     /// <summary>
-    /// The style class, set in the Window theme, that turns a window's blur off.
+    /// The style classes, styled in the Window theme, for the backdrops other than the blur, which is the theme's
+    /// default. A window carries the class of its backdrop and no other.
     /// </summary>
-    public const string NoAcrylicClass = "no-acrylic";
+    public const string BackdropNoneClass = "backdrop-none";
+
+    /// <inheritdoc cref="BackdropNoneClass"/>
+    public const string BackdropTransparentClass = "backdrop-transparent";
+
+    /// <inheritdoc cref="BackdropNoneClass"/>
+    public const string BackdropMicaClass = "backdrop-mica";
 
     /// <summary>
-    /// Whether windows blur what is behind them: the setting, or always for the glass theme.
+    /// Whether windows show a material behind their content (the blur or Mica), so their backgrounds can stay clear.
     /// </summary>
-    public static bool IsAcrylicEnabled => Settings.Theme.UseAcrylic || Settings.Theme.GlassTheme;
+    public static bool HasBackdropEffect => WindowBackdrops.HasEffect(WindowBackdrops.Current);
 
     /// <summary>
     /// The view each tool window paints its background with, and the tool window background laid over it while the
-    /// blur is off. Weak, so a closed window is not kept.
+    /// window has no backdrop material. Weak, so a closed window is not kept.
     /// </summary>
     private static readonly ConditionalWeakTable<Window, ToolWindowBackground> ToolWindowBackgrounds = new();
 
@@ -144,14 +152,14 @@ public static class ThemeManager
     }
 
     /// <summary>
-    /// Turns the window's blur on or off, as <see cref="IsAcrylicEnabled"/> says, and keeps doing so when
-    /// <see cref="SetAcrylic"/> changes it. Without the blur, <paramref name="view"/> is painted with
-    /// <see cref="BackgroundManager.GetToolWindowBg"/>; with it, the view keeps its own background.
+    /// Gives the window the backdrop <see cref="WindowBackdrops.Current"/> asks for, and keeps doing so when
+    /// <see cref="SetBackdrop"/> changes it. Without a backdrop material, <paramref name="view"/> is painted with
+    /// <see cref="BackgroundManager.GetToolWindowBg"/>; with one, the view keeps its own background.
     /// </summary>
     /// <param name="window">The tool window.</param>
     /// <param name="view">The control that paints the window's background.</param>
     /// <remarks>Call after <c>InitializeComponent</c>, on the UI thread.</remarks>
-    public static void ApplyAcrylic(Window window, Control view)
+    public static void ApplyBackdrop(Window window, Control view)
     {
         if (ToolWindowBackgrounds.TryGetValue(window, out var previous))
         {
@@ -159,18 +167,20 @@ public static class ThemeManager
         }
 
         ToolWindowBackgrounds.AddOrUpdate(window, new ToolWindowBackground(view));
-        ApplyAcrylic(window);
+        ApplyBackdrop(window);
     }
 
     /// <summary>
-    /// Turns the window's blur on or off, as <see cref="IsAcrylicEnabled"/> says, and paints the background view
-    /// given to <see cref="ApplyAcrylic(Window, Control)"/>, if any. A Main Window paints its own background from
+    /// Gives the window the backdrop <see cref="WindowBackdrops.Current"/> asks for, and paints the background view
+    /// given to <see cref="ApplyBackdrop(Window, Control)"/>, if any. A Main Window paints its own background from
     /// its background choice.
     /// </summary>
-    public static void ApplyAcrylic(Window window)
+    public static void ApplyBackdrop(Window window)
     {
-        var isEnabled = IsAcrylicEnabled;
-        window.Classes.Set(NoAcrylicClass, !isEnabled);
+        var backdrop = WindowBackdrops.Current;
+        window.Classes.Set(BackdropNoneClass, backdrop == WindowBackdrop.None);
+        window.Classes.Set(BackdropTransparentClass, backdrop == WindowBackdrop.Transparent);
+        window.Classes.Set(BackdropMicaClass, backdrop == WindowBackdrop.Mica);
 
         if (!ToolWindowBackgrounds.TryGetValue(window, out var background))
         {
@@ -179,13 +189,13 @@ public static class ThemeManager
 
         background.Override?.Dispose();
         background.Override = null;
-        if (isEnabled || BackgroundPropertyOf(background.View) is not { } property)
+        if (WindowBackdrops.HasEffect(backdrop) || BackgroundPropertyOf(background.View) is not { } property)
         {
             return;
         }
 
         // Above the local value, so what the view sets for itself (a theme resource, or the glass or light
-        // theme's brush from code) stays underneath and comes back when the blur is turned on again
+        // theme's brush from code) stays underneath and comes back when a backdrop material is chosen again
         background.Override = background.View.SetValue(property, BackgroundManager.GetToolWindowBg(),
             BindingPriority.Animation);
     }
@@ -199,11 +209,11 @@ public static class ThemeManager
     };
 
     /// <summary>
-    /// Turns the blur on or off for every open window. Windows opened later read the setting themselves.
+    /// Sets the window backdrop for every open window. Windows opened later read the setting themselves.
     /// </summary>
-    public static void SetAcrylic(bool isEnabled)
+    public static void SetBackdrop(WindowBackdrop backdrop)
     {
-        Settings.Theme.UseAcrylic = isEnabled;
+        WindowBackdrops.Write(Settings.Theme, backdrop);
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
         {
             return;
@@ -211,10 +221,10 @@ public static class ThemeManager
 
         foreach (var window in desktop.Windows)
         {
-            ApplyAcrylic(window);
+            ApplyBackdrop(window);
             if (window is MainWindow { DataContext: MainWindowViewModel vm })
             {
-                // Its Transparent background choice depends on the blur
+                // Its Transparent background choice depends on the backdrop
                 BackgroundManager.Repaint(vm.WindowSettings);
             }
         }

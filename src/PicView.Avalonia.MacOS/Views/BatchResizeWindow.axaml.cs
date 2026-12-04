@@ -8,6 +8,6 @@ public partial class BatchResizeWindow : GenericWindow
     public BatchResizeWindow()
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, XBatchResizeView);
+        ThemeManager.ApplyBackdrop(this, XBatchResizeView);
     }
 }

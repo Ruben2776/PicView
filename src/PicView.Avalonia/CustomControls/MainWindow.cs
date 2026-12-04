@@ -89,7 +89,7 @@ public abstract class MainWindow : Window, IMainWindow
     {
         UIHelper = new UIControlHelper();
         FrameProvider = new AvaloniaRenderingFrameProvider(GetTopLevel(this));
-        ThemeManager.ApplyAcrylic(this);
+        ThemeManager.ApplyBackdrop(this);
         Loaded += OnLoaded;
     }
 

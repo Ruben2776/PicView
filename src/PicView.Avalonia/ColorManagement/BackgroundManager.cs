@@ -49,11 +49,12 @@ public static class BackgroundManager
     };
 
     /// <summary>
-    /// The Transparent background: clear over the blur, or a tint in the theme's color when the blur is off.
+    /// The Transparent background: clear over a backdrop material (the blur or Mica), or a tint in the theme's color
+    /// without one.
     /// </summary>
     public static Brush DetermineAndGetTransparentBg()
     {
-        if (ThemeManager.IsAcrylicEnabled)
+        if (ThemeManager.HasBackdropEffect)
         {
             return new SolidColorBrush(Colors.Transparent);
         }
@@ -64,7 +65,7 @@ public static class BackgroundManager
     }
 
     /// <summary>
-    /// A tool window's background when the blur is off, in the theme's colour.
+    /// A tool window's background without a backdrop material, in the theme's colour.
     /// </summary>
     public static Brush GetToolWindowBg() => Settings.Theme.Dark
         ? new SolidColorBrush(Color.FromArgb(254, 37, 37, 37))
@@ -114,7 +115,7 @@ public static class BackgroundManager
     /// <returns>A drawing brush representing the alternative checkerboard pattern.</returns>
     public static DrawingBrush CreateCheckerboardBrushAlt(int size = AlternativeCheckerboardSize)
     {
-        var secondaryColor = ThemeManager.IsAcrylicEnabled
+        var secondaryColor = ThemeManager.HasBackdropEffect
             ? Color.FromRgb(40, 40, 40)
             : Colors.Black;
 
@@ -124,7 +125,7 @@ public static class BackgroundManager
     public static DrawingBrush CreateCheckerboardBrush()
     {
         var primaryColor = Colors.White;
-        var secondaryColor = ThemeManager.IsAcrylicEnabled
+        var secondaryColor = ThemeManager.HasBackdropEffect
             ? Color.Parse("#F81F1F1F")
             : Colors.Black;
 

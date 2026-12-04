@@ -27,7 +27,7 @@ public partial class OpenWithView : Window
     public void Start()
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, MainPanel);
+        ThemeManager.ApplyBackdrop(this, MainPanel);
         if (!Settings.Theme.Dark && !Settings.Theme.GlassTheme)
         {
             MainPanel.Background = UIHelper.GetMenuBackgroundColor();

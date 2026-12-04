@@ -12,7 +12,7 @@ public partial class AboutWindow : GenericWindow, IPlatformSpecificUpdate
     public AboutWindow()
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, XAboutView);
+        ThemeManager.ApplyBackdrop(this, XAboutView);
         if (!Settings.Theme.Dark || Settings.Theme.GlassTheme)
         {
             XAboutView.Background = Brushes.Transparent;

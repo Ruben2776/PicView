@@ -10,6 +10,6 @@ public partial class SingleImageResizeWindow : GenericWindow
     {
         DataContext = vm;
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, XAboutView);
+        ThemeManager.ApplyBackdrop(this, XAboutView);
     }
 }

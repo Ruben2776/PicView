@@ -8,6 +8,6 @@ public partial class EffectsWindow : GenericWindow
     public EffectsWindow()
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, XEffectsView);
+        ThemeManager.ApplyBackdrop(this, XEffectsView);
     }
 }

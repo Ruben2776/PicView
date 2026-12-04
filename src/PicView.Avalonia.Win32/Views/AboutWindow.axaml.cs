@@ -11,7 +11,7 @@ public partial class AboutWindow : GenericWindow, IPlatformSpecificUpdate
     public AboutWindow()
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, AboutView);
+        ThemeManager.ApplyBackdrop(this, AboutView);
     }
 
     public async Task HandlePlatformUpdate(UpdateInfo updateInfo, string tempPath)

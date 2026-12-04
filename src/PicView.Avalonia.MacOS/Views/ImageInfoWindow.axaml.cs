@@ -12,7 +12,7 @@ public partial class ImageInfoWindow : GenericWindow
     {
         DataContext = viewModel;
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, XExifView);
+        ThemeManager.ApplyBackdrop(this, XExifView);
         if (Settings.Theme.GlassTheme)
         {
             WindowBorder.Background = Brushes.Transparent;

@@ -458,7 +458,7 @@ public class SettingsViewModel : IDisposable
             .SubscribeAwait(async (x, _) =>
             {
                 Settings.Theme.UseAcrylic = x;
-                _themeService?.SetAcrylic(x);
+                _themeService?.SetBackdrop(x ? WindowBackdrop.Blur : WindowBackdrop.Transparent);
                 await SaveSettingsAsync().ConfigureAwait(false);
             }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);

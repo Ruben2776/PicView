@@ -8,7 +8,7 @@ public partial class KeybindingsWindow : GenericWindow
     public KeybindingsWindow()
     {
         InitializeComponent();
-        ThemeManager.ApplyAcrylic(this, BackgroundBorder);
+        ThemeManager.ApplyBackdrop(this, BackgroundBorder);
         KeyUp += (_, e) => KeybindingsView.Controller?.HandleKeyPressed(e);
     }
 }
