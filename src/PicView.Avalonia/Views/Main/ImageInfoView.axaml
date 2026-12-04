@@ -405,7 +405,8 @@
         </ContextMenu>
     </UserControl.ContextMenu>
 
-    <Panel>
+    <!--  Pop-ups, such as the date and time picker, open in here, over Image Info only  -->
+    <Panel x:Name="PopUpHost">
         <uc:SpinWaiter
             HorizontalAlignment="Center"
             IsVisible="False"
