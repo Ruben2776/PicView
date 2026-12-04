@@ -58,8 +58,8 @@ public class ToolWindowDockTests
 
         Assert.Equal(400, dock.ReservedWidth.CurrentValue);
         Assert.Equal(new Rect(150, 0, 600, 800), content.Bounds);
-        // The slot the view sits in
-        Assert.Equal(new Rect(0, 0, 150, 800), ((Control)left.Parent!).Bounds);
+        // The slot the view sits in, through the panel that layers the handle over it
+        Assert.Equal(new Rect(0, 0, 150, 800), ((Control)left.Parent!.Parent!).Bounds);
         window.Close();
     }
 
