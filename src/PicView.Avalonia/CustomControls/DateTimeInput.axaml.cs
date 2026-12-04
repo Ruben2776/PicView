@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -10,9 +10,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Controls.Metadata;
 using PicView.Avalonia.UI;
-using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
-using R3;
 
 namespace PicView.Avalonia.CustomControls;
 
@@ -51,7 +49,7 @@ public class DateTimeInput : TemplatedControl
     // Holds the TextBoxes for each part of the DateTime.
     private ValidationTextBox? _yearBox, _monthBox, _dayBox, _hourBox, _minuteBox;
 
-    private DisposableBag _disposables;
+    private readonly List<Control> _shownWhenEnabled = [];
 
     private const string PARTContainer = "PART_Container";
     private DockPanel? _controlsContainer;
@@ -221,13 +219,7 @@ public class DateTimeInput : TemplatedControl
             Margin = new Thickness(2, 0, 0, 0)
         };
         
-        if ( TopLevel.GetTopLevel(this) is MainWindow mainWindow)
-        {
-            Observable.EveryValueChanged(this, x => x.IsEffectivelyEnabled, mainWindow.FrameProvider)
-                .Subscribe(b => _ampmToggle.IsVisible = b,
-                    DebugHelper.LogError(nameof(DateTimeInput), nameof(HideTextBlockWhenNotEnabledSubscription)))
-                .AddTo(ref _disposables);
-        }
+        ShowOnlyWhenEnabled(_ampmToggle);
 
         _ampmToggle.Click += OnAmPmToggleClick;
         container.Children.Add(_ampmToggle);
@@ -289,7 +281,7 @@ public class DateTimeInput : TemplatedControl
             LineHeight = 22
         };
         DockPanel.SetDock(textBlock, Dock.Left);
-        HideTextBlockWhenNotEnabledSubscription(textBlock);
+        ShowOnlyWhenEnabled(textBlock);
         return textBlock;
     }
 
@@ -309,20 +301,32 @@ public class DateTimeInput : TemplatedControl
             Opacity = .6,
             LineHeight = 22
         };
-        HideTextBlockWhenNotEnabledSubscription(textBlock);
+        ShowOnlyWhenEnabled(textBlock);
         return textBlock;
     }
 
-    private void HideTextBlockWhenNotEnabledSubscription(TextBlock textBlock)
+    // Separators and the AM/PM toggle show only while the input is enabled, following it from then on: a disabled
+    // input reads as one run of digits
+    private void ShowOnlyWhenEnabled(Control control)
     {
-        if ( TopLevel.GetTopLevel(this) is MainWindow mainWindow)
+        control.IsVisible = IsEffectivelyEnabled;
+        _shownWhenEnabled.Add(control);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != IsEffectivelyEnabledProperty)
         {
-            Observable.EveryValueChanged(this, x => x.IsEffectivelyEnabled, mainWindow.FrameProvider)
-                .Subscribe(b => textBlock.IsVisible = b, DebugHelper.LogError(nameof(DateTimeInput), nameof(HideTextBlockWhenNotEnabledSubscription)))
-                .AddTo(ref _disposables);
+            return;
+        }
+
+        foreach (var control in _shownWhenEnabled)
+        {
+            control.IsVisible = IsEffectivelyEnabled;
         }
     }
-    
+
     /// <summary>
     /// Handles the KeyDown event for the numeric text boxes to increment/decrement values.
     /// </summary>
@@ -654,7 +658,6 @@ public class DateTimeInput : TemplatedControl
     protected override void OnDetachedFromLogicalTree(LogicalTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromLogicalTree(e);
-        _disposables.Dispose();
         DetachHandlersAndClearState();
     }
 
@@ -672,8 +675,7 @@ public class DateTimeInput : TemplatedControl
             _ampmToggle = null;
         }
 
-        // Dispose prior subscriptions and create a fresh CompositeDisposable
-        _disposables.Dispose();
+        _shownWhenEnabled.Clear();
 
         // Null out controls so we don't hold stale references
         _yearBox = _monthBox = _dayBox = _hourBox = _minuteBox = null;
