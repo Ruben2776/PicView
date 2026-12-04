@@ -268,9 +268,22 @@ public class Theme
     public bool GlassTheme { get; set; } = false;
 
     /// <summary>
-    /// Whether windows blur what is behind them. The glass theme blurs regardless.
+    /// Whether windows blur what is behind them. The glass theme blurs regardless. One of the three window backdrop
+    /// flags; see <see cref="ColorHandling.WindowBackdrops"/>. With all three off, windows are transparent.
     /// </summary>
     public bool UseAcrylic { get; set; } = true;
+
+    /// <summary>
+    /// Whether windows use the Mica backdrop, on Windows 11. Elsewhere they blur instead. A window backdrop flag;
+    /// see <see cref="ColorHandling.WindowBackdrops"/>.
+    /// </summary>
+    public bool UseMica { get; set; } = false;
+
+    /// <summary>
+    /// Whether windows are opaque, with no backdrop at all. Wins over the other window backdrop flags; see
+    /// <see cref="ColorHandling.WindowBackdrops"/>.
+    /// </summary>
+    public bool UseNoTransparency { get; set; } = false;
 }
 
 public class Gallery
