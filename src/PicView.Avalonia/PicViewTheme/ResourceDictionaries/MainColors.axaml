@@ -20,7 +20,7 @@
             <Color x:Key="WindowBorderColor">#FF3A3A3A</Color>
             <Color x:Key="WindowLogoColor">#FF303030</Color>
             <Color x:Key="WindowMainBackgroundColor">#DF252525</Color>
-            <Color x:Key="WindowFallbackColor">#000</Color>
+            <Color x:Key="WindowFallbackColor">#333</Color>
 
             <!--  TOP TITLE BAR  -->
             <Color x:Key="TitleBarBackgroundColor">#FF303030</Color>

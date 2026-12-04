@@ -1,9 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ControlTheme TargetType="Window" x:Key="{x:Type Window}">
-        <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
-        <Setter Property="Background" Value="{DynamicResource ThemeBackgroundBrush}" />
-        <Setter Property="TransparencyBackgroundFallback" Value="{StaticResource SecondaryBackgroundColor}" />
+        <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource WindowFallbackColor}" />
         <Setter Property="Foreground" Value="{StaticResource MainTextColor}" />
         <Setter Property="Template">
             <ControlTemplate>
