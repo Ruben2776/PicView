@@ -1,7 +1,8 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
@@ -148,8 +149,9 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
     }
 
     /// <summary>
-    /// Asks whether a key pressed in the Main Window belongs to a Docked tool instead of the window's Keybinds: Escape
-    /// closes the Docked tool that has focus, and a text box in it keeps the keys it edits with.
+    /// Asks whether a key pressed in the Main Window belongs to a Docked tool instead of the window's Keybinds: a pop-up
+    /// open over the tool keeps every key, Escape closes the Docked tool that has focus, and a text box in it keeps the
+    /// keys it edits with.
     /// </summary>
     /// <returns>Whether the key was the tool's, so the Main Window leaves it alone.</returns>
     public bool KeyDown(Keybind keybind, IInputElement? focused)
@@ -157,6 +159,13 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         if (Dock?.DockedViewContaining(focused as Visual) is not { } view)
         {
             return false;
+        }
+
+        // A pop-up open over the tool, such as Image Info's date and time picker, takes every key: Escape closes the
+        // pop-up, not the tool, and no Keybind of the Main Window fires behind it
+        if ((focused as Visual)?.FindAncestorOfType<AnimatedPopUp>(includeSelf: true) is { IsVisible: true })
+        {
+            return true;
         }
 
         foreach (var (kind, tool) in _open)
