@@ -230,6 +230,9 @@ public class SettingsViewModel : IDisposable
 
     public BindableReactiveProperty<bool> IsRecyclingOnSave { get; } = new(Settings.UIProperties.RecycleOnSave);
 
+    public BindableReactiveProperty<bool> IsAutoRecognizingPanoramas { get; } =
+        new(Settings.UIProperties.AutoRecognizePanorama);
+
 
     public BindableReactiveProperty<bool> IsShowingConfirmationOnEsc { get; } =
         new(Settings.UIProperties.ShowConfirmationOnEsc);
@@ -292,6 +295,7 @@ public class SettingsViewModel : IDisposable
             IsShowingPermanentDeletionDialog,
             IsShowingRecycleDialog,
             IsRecyclingOnSave,
+            IsAutoRecognizingPanoramas,
             IsUsingTouchpad,
             NavSpeed,
             ZoomSpeed,
@@ -363,6 +367,14 @@ public class SettingsViewModel : IDisposable
             .SubscribeAwait(async (x, _) =>
             {
                 Settings.UIProperties.RecycleOnSave = x;
+                await SaveSettingsAsync().ConfigureAwait(false);
+            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
+
+        Observable.EveryValueChanged(this, x => x.IsAutoRecognizingPanoramas.CurrentValue)
+            .SubscribeAwait(async (x, _) =>
+            {
+                Settings.UIProperties.AutoRecognizePanorama = x;
                 await SaveSettingsAsync().ConfigureAwait(false);
             }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);

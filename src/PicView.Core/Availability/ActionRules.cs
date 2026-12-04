@@ -45,6 +45,8 @@ public static class ActionRules
 
             Actions.Crop => ActionRule.CanCrop,
 
+            Actions.Panorama => ActionRule.CanPanorama,
+
             Actions.Print or Actions.SaveAsPDF => ActionRule.CanPrint,
 
             Actions.OptimizeImage => ActionRule.CanOptimize,
@@ -77,6 +79,9 @@ public static class ActionRules
             ActionRule.CanCrop => inputs.ImageType == ImageType.Bitmap && !inputs.IsShowingPair &&
                                   inputs.ViewKind != TabViewKind.Crop && !inputs.IsRenaming &&
                                   !inputs.IsGalleryExpanded,
+            ActionRule.CanPanorama => inputs.ImageType == ImageType.Bitmap && inputs.IsPanorama &&
+                                      !inputs.IsShowingPair && inputs.ViewKind != TabViewKind.Crop &&
+                                      !inputs.IsRenaming && !inputs.IsGalleryExpanded,
             ActionRule.CanPrint => CanCopyImage(inputs) && !inputs.IsSideBySide,
             ActionRule.CanOptimize => CanOptimize(inputs.FilePath),
             ActionRule.ShowsCloseImage => inputs.ViewKind is TabViewKind.ImageViewer or TabViewKind.Comparison,

@@ -50,6 +50,17 @@
                 x:Name="AutoPlayMotionPhotosToggleButton" />
         </Border>
 
+        <!--  Open a 2:1 picture as a sphere by itself  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="AutoRecognizePanorama">
+            <customControls:TextToggleButton
+                Classes="MenuItemHover settingsToggleButton"
+                IsChecked="{CompiledBinding SettingsViewModel.IsAutoRecognizingPanoramas.Value,
+                                            Mode=TwoWay}"
+                Text="{CompiledBinding Translation.AutoRecognizePanorama.Value,
+                                       Mode=OneWay}"
+                x:Name="AutoRecognizePanoramaToggleButton" />
+        </Border>
+
         <!--  Side by side  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="SideBySide">
             <customControls:TextToggleButton

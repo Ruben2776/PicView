@@ -1,4 +1,4 @@
-﻿namespace PicView.Core.WindowsNT;
+namespace PicView.Core.WindowsNT;
 
 public static class WindowsKeybindings
 {
@@ -42,6 +42,7 @@ public static class WindowsKeybindings
                                                "X": "ToggleScroll",
                                                "Scroll": "ToggleScroll",
                                                "C": "Crop",
+                                               "P": "Panorama",
                                                "Ctrl+C": "CopyImage",
                                                "Ctrl+Alt+C": "CopyFilePath",
                                                "Ctrl+Shift+C": "CopyFile",

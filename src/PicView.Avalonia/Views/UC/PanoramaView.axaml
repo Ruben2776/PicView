@@ -1,0 +1,87 @@
+<UserControl
+    x:Class="PicView.Avalonia.Views.UC.PanoramaView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:pa="clr-namespace:PicView.Avalonia.Panorama"
+    xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    x:DataType="vm:TabViewModel"
+    IsVisible="False">
+    <!--  The sphere fills the content area; the bar above it floats over the picture  -->
+    <Panel>
+        <pa:PanoramaControl x:Name="Viewport" Cursor="SizeAll" />
+
+        <Border
+            x:Name="ViewBar"
+            Margin="0,14,0,0"
+            Padding="10,6"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Background="{DynamicResource PopUpBackgroundColor}"
+            BorderBrush="{DynamicResource PopUpMainBorderColor}"
+            BorderThickness="1"
+            CornerRadius="10"
+            ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.PanoramaHint.Value}">
+            <StackPanel Orientation="Horizontal" Spacing="9">
+                <TextBlock
+                    x:Name="HeadingText"
+                    MinWidth="86"
+                    VerticalAlignment="Center"
+                    FontSize="12"
+                    Foreground="{DynamicResource MainTextColor}"
+                    TextAlignment="Center" />
+
+                <Border
+                    Width="1"
+                    Margin="2,2"
+                    Background="{DynamicResource PopUpMainBorderColor}" />
+
+                <Button
+                    x:Name="ResetButton"
+                    Padding="9,3"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Classes="hover"
+                    Click="OnResetClick"
+                    Content="{CompiledBinding ParentWindowContext.Translation.ResetView.Value}"
+                    FontSize="12"
+                    Foreground="{DynamicResource MainTextColor}" />
+
+                <Slider
+                    x:Name="FieldOfViewSlider"
+                    Width="118"
+                    VerticalAlignment="Center"
+                    Maximum="100"
+                    Minimum="15"
+                    ValueChanged="OnFieldOfViewChanged" />
+
+                <Button
+                    x:Name="AutoRotateButton"
+                    Padding="9,3"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Classes="hover"
+                    Click="OnAutoRotateClick"
+                    Content="{CompiledBinding ParentWindowContext.Translation.AutoRotate.Value}"
+                    FontSize="12"
+                    Foreground="{DynamicResource MainTextColor}" />
+
+                <Border
+                    Width="1"
+                    Margin="2,2"
+                    Background="{DynamicResource PopUpMainBorderColor}" />
+
+                <Button
+                    x:Name="ExitButton"
+                    Padding="9,3"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Classes="hover"
+                    Click="OnExitClick"
+                    Content="{CompiledBinding ParentWindowContext.Translation.ExitPanorama.Value}"
+                    FontSize="12"
+                    Foreground="{DynamicResource MainTextColor}" />
+            </StackPanel>
+        </Border>
+    </Panel>
+</UserControl>
+

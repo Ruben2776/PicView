@@ -25,6 +25,11 @@ public static class Keymaps
     /// </summary>
     private const double AnimationKeybindsVersion = 3.3;
 
+    /// <summary>
+    /// The settings version that added the Panorama Action.
+    /// </summary>
+    private const double PanoramaKeybindVersion = 3.4;
+
     private static Keymap _current = Keymap.Empty;
 
     /// <summary>
@@ -59,6 +64,12 @@ public static class Keymaps
         {
             // Keybindings files from before animated images could be stepped and sped up gain the default Keybinds
             keymap = keymap.WithAnimationKeybinds(Defaults(platform));
+        }
+
+        if (bytes is not null && LoadedSettingsVersion < PanoramaKeybindVersion)
+        {
+            // Keybindings files from before a 360 photo could be opened as a sphere gain the default Keybind
+            keymap = keymap.WithPanoramaKeybind(Defaults(platform));
         }
 
         Replace(keymap);

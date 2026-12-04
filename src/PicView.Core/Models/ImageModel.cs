@@ -2,6 +2,7 @@ using System.Diagnostics;
 using PicView.Core.ImageDecoding;
 using PicView.Core.MotionPhoto;
 using PicView.Core.Navigation.Tiff;
+using PicView.Core.Panorama;
 
 namespace PicView.Core.Models;
 
@@ -15,6 +16,12 @@ public class ImageModel : IDisposable
     public ImageType ImageType { get; set; }
     public TiffNavigationInfo? TiffNavigation { get; set; }
     public MotionPhotoInfo? MotionPhoto { get; set; }
+
+    /// <summary>
+    /// The sphere a 360° photo is shown in, or null when the image is not a panorama. Only the geometry is
+    /// recorded here; the pixels are read when the panorama is first shown.
+    /// </summary>
+    public PanoramaInfo? Panorama { get; set; }
 
     /// <summary>
     /// The SVG file a Single Image was drawn from, when the model names no <see cref="FileInfo"/>: the temp file

@@ -157,6 +157,14 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
             return;
         }
 
+        // The sphere turns the wheel into the width of its view, which the Keybinds would take as a zoom of the picture
+        if (Viewer is ImageViewer { IsPanoramaActive: true } panoramaViewer)
+        {
+            panoramaViewer.ZoomPanoramaBy(e.Delta.Y);
+            e.Handled = true;
+            return;
+        }
+
         e.Handled = await mainWindow.KeybindRouter.WheelAsync(Keybind.FromWheel(e.Delta.Y, e.KeyModifiers),
             e.Pointer.Type is PointerType.Touch, viewer.ZoomPointer(e), viewer).ConfigureAwait(true);
     }

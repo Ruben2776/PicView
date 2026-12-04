@@ -52,7 +52,7 @@ public static class KeybindCategoryDefinition
     /// Actions that need a still image, which non-blocking Input Modes such as a playing motion photo disallow.
     /// Tool windows are not among them, since they follow the current image as it changes.
     /// </summary>
-    private static readonly string[] StillImageActionNames = ["Crop"];
+    private static readonly string[] StillImageActionNames = ["Crop", "Panorama"];
 
     /// <summary>
     /// Whether <paramref name="action"/> needs a still image.
@@ -186,6 +186,7 @@ public static class KeybindCategoryDefinition
         (Actions.ZoomToFit, t.ZoomToFit ?? string.Empty),
         (Actions.Flip, t.Flip ?? string.Empty),
         (Actions.Crop, t.Crop ?? string.Empty),
+        (Actions.Panorama, t.Panorama ?? string.Empty),
         (Actions.ChangeBackground, t.ChangeBackground ?? string.Empty),
         (Actions.OptimizeImage, t.OptimizeImage ?? string.Empty),
     ];

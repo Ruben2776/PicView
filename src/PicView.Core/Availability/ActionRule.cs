@@ -30,6 +30,9 @@ public enum ActionRule
     /// <summary>The image can be cropped.</summary>
     CanCrop,
 
+    /// <summary>The image is a 360° panorama that can be shown as a sphere.</summary>
+    CanPanorama,
+
     /// <summary>The image can be printed or saved as a PDF.</summary>
     CanPrint,
 

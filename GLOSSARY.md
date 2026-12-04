@@ -33,7 +33,7 @@ A generic Action, such as `Confirm`, `Cancel`, `PlayPause`, `NextFrame`, `SpeedU
 _Avoid_: Mode action, special key
 
 **Blocking Input Mode**:
-An Input Mode in which only the Actions it handles run; every other Keybind does nothing. Dialog, Renaming and Crop are blocking. Crop handles its Contextual Actions and the zoom Actions, `ZoomIn`, `ZoomOut` and `ResetZoom`, since the crop view zooms. Crop and Dialog also let Window Actions run.
+An Input Mode in which only the Actions it handles run; every other Keybind does nothing. Dialog, Renaming, Crop and Panorama are blocking. Crop handles its Contextual Actions and the zoom Actions, `ZoomIn`, `ZoomOut` and `ResetZoom`, since the crop view zooms. Crop and Dialog also let Window Actions run. Panorama turns the view inside the sphere that the shown 360 photo is drawn as, so it runs only `Panorama` and the Window Actions.
 _Avoid_: Modal mode, exclusive mode
 
 **Default Action**:
@@ -41,7 +41,7 @@ What `Confirm` does in the Dialog Input Mode: the top dialog's main button, such
 _Avoid_: Enter action, OK button
 
 **Non-blocking Input Mode**:
-An Input Mode that overrides specific Actions, disallows Actions that need a still image (such as `Crop`), and lets every other Keybind work as usual. Motion Photo, Animated Image and Gallery are non-blocking.
+An Input Mode that overrides specific Actions, disallows Actions that need a still image (such as `Crop` and `Panorama`), and lets every other Keybind work as usual. Motion Photo, Animated Image and Gallery are non-blocking.
 _Avoid_: Overlay mode, passive mode
 
 **Window Action**:
@@ -170,6 +170,10 @@ _Avoid_: Frame rate, frame delay, animation speed
 **Frame Step**:
 Pausing an animated image and moving it one frame forward or back, `NextFrame` and `PrevFrame`. It wraps from the last frame to the first and back.
 _Avoid_: Frame advance, fast-forward, rewind, seek
+
+**Panorama**:
+A 360 photo, stored as an equirectangular image in which the whole sphere is flattened into a 2:1 picture. A Tab shows one as a sphere the view is turned inside of: dragging turns it, the wheel widens or narrows the view, `PlayPause` starts a slow drift, the arrow keys step it, and `Panorama` or Escape closes it. A Tab opened on another image closes it. The `GPano` XMP packet says a file is one; the 2:1 shape alone is taken as one when no packet does.
+_Avoid_: 360 viewer, VR photo, spherical photo, panorama mode
 
 **AI Metadata**:
 What an AI image generator stored in the image about how it made it: the prompt, the negative prompt, the generation settings and the raw text or JSON they came from. Automatic1111 and its forks, ComfyUI, NovelAI and InvokeAI write it, in a PNG text chunk, the Exif UserComment, the JPEG comment, or hidden in the pixels. Only the Automatic1111 kind in a PNG's `parameters` chunk or a JPEG's or WebP's UserComment can be edited.
