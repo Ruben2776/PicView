@@ -3,9 +3,7 @@ using Avalonia.Controls;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.MacOS.WindowImpl;
-using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
-using R3;
 
 namespace PicView.Avalonia.MacOS.Views;
 
@@ -32,36 +30,6 @@ public partial class MacMainWindow : MainWindow
         SharedTitleBar = Titlebar;
         SharedMainView = MainView;
         UIHelper.Initialize(this);
-
-        Loaded += delegate
-        {
-            if (DataContext is not MainWindowViewModel vm)
-            {
-                return;
-            }
-            
-            // Hide macOS traffic lights buttons when interface is hidden
-            Observable.EveryValueChanged(vm, x => x.IsTopToolbarShown.Value, FrameProvider).Subscribe(shown =>
-            {
-                if (vm.IsFullscreen.Value)
-                {
-                    WindowDecorations = WindowDecorations.Full;
-                }
-                else
-                {
-                    WindowDecorations = shown ? WindowDecorations.Full : WindowDecorations.None;
-                }
-            }, static result =>
-            {
-#if DEBUG
-                if (result is { IsFailure: true, Exception: not null })
-                {
-                    DebugHelper.LogDebug(nameof(MacMainWindow), nameof(vm.IsTopToolbarShown), result.Exception);
-                }
-#endif
-            })
-            .AddTo(Disposables);
-        };
     }
 
     protected override IWindowProvider CreateWindowProvider() => new MacWindowProvider();

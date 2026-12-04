@@ -93,6 +93,19 @@ public abstract class MainWindow : Window, IMainWindow
         Loaded += OnLoaded;
     }
 
+    private IDisposable? _systemDecorations;
+
+    /// <summary>
+    /// The system decorations follow this window's interface from the moment it has its view model, so a window
+    /// whose interface is hidden never shows them.
+    /// </summary>
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        _systemDecorations?.Dispose();
+        _systemDecorations = DataContext is MainWindowViewModel vm ? SystemDecorationsFollower.Follow(this, vm) : null;
+    }
+
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
         Resized += WindowSizeChanged;
@@ -316,6 +329,7 @@ public abstract class MainWindow : Window, IMainWindow
         FrameProvider?.Dispose();
         Resized -= WindowSizeChanged;
         Disposables?.Dispose();
+        _systemDecorations?.Dispose();
         Loaded -= OnLoaded;
         Activated -= OnActivated;
         Deactivated -= OnDeactivated;
