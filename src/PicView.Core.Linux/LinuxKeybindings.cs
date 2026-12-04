@@ -42,6 +42,7 @@ public static class LinuxKeybindings
                                                "X": "ToggleScroll",
                                                "Scroll": "ToggleScroll",
                                                "C": "Crop",
+                                               "P": "Panorama",
                                                "Ctrl+C": "CopyImage",
                                                "Ctrl+Alt+C": "CopyFilePath",
                                                "Ctrl+Shift+C": "CopyFile",

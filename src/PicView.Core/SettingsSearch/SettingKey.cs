@@ -34,6 +34,7 @@ public enum SettingKey
     SideBySide,
     SideBySideOrder,
     AutoPlayMotionPhotos,
+    AutoRecognizePanorama,
     ImageAliasing,
 
     // Window

@@ -31,4 +31,5 @@ public readonly record struct AvailabilityInputs(
     bool IsScrollingEnabled,
     bool IsSideBySide,
     bool IsRenaming,
-    bool IsFollowingSystemSorting);
+    bool IsFollowingSystemSorting,
+    bool IsPanorama = false);

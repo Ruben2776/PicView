@@ -49,6 +49,8 @@ public class TranslationViewModel
         Authors.Value = t.Authors;
         AutoFitWindow.Value = t.AutoFitWindow;
         AutoPlayMotionPhotos.Value = t.AutoPlayMotionPhotos;
+        AutoRecognizePanorama.Value = t.AutoRecognizePanorama;
+        AutoRotate.Value = t.AutoRotate;
         BatchResize.Value = t.BatchResize;
         BitDepth.Value = t.BitDepth;
         BlackAndWhite.Value = t.BlackAndWhite;
@@ -157,6 +159,7 @@ public class TranslationViewModel
         Fnumber.Value = t.FNumber;
         FocalLength.Value = t.FocalLength;
         FocalLength35mm.Value = t.FocalLength35mm;
+        ExitPanorama.Value = t.ExitPanorama;
         Folder.Value = t.Folder;
         FollowSystemSorting.Value = t.FollowSystemSorting;
         Forward.Value = t.Forward;
@@ -273,6 +276,8 @@ public class TranslationViewModel
         Overlay.Value = t.Overlay;
         Pan.Value = t.Pan;
         PaperSize.Value = t.PaperSize;
+        Panorama.Value = t.Panorama;
+        PanoramaHint.Value = t.PanoramaHint;
         Paste.Value = t.FilePaste;
         PencilSketch.Value = t.PencilSketch;
         Percentage.Value = t.Percentage;
@@ -323,6 +328,7 @@ public class TranslationViewModel
         ResetPreset.Value = t.ResetPreset;
         ResetSelection.Value = t.ResetSelection;
         ResetZoom.Value = t.ResetZoom;
+        ResetView.Value = t.ResetView;
         ResetZoomOnChange.Value = t.ResetZoomOnChange;
         Resize.Value = t.Resize;
         ResizeImage.Value = t.ResizeImage;
@@ -501,6 +507,9 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Authors { get; } = new();
     public BindableReactiveProperty<string?> AutoFitWindow { get; } = new();
     public BindableReactiveProperty<string?> AutoPlayMotionPhotos { get; } = new();
+
+    public BindableReactiveProperty<string?> AutoRecognizePanorama { get; } = new();
+    public BindableReactiveProperty<string?> AutoRotate { get; } = new();
     public BindableReactiveProperty<string?> BatchResize { get; } = new();
     public BindableReactiveProperty<string?> BitDepth { get; } = new();
     public BindableReactiveProperty<string?> BlackAndWhite { get; } = new();
@@ -595,6 +604,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> FileManagement { get; } = new();
     public BindableReactiveProperty<string?> FileName { get; } = new();
     public BindableReactiveProperty<string?> FileProperties { get; } = new();
+    public BindableReactiveProperty<string?> ExitPanorama { get; } = new();
     public BindableReactiveProperty<string?> Files { get; } = new();
     public BindableReactiveProperty<string?> FileSize { get; } = new();
     public BindableReactiveProperty<string?> Fill { get; } = new();
@@ -725,6 +735,8 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Overlay { get; } = new();
     public BindableReactiveProperty<string?> Pan { get; } = new();
     public BindableReactiveProperty<string?> PaperSize { get; } = new();
+    public BindableReactiveProperty<string?> Panorama { get; } = new();
+    public BindableReactiveProperty<string?> PanoramaHint { get; } = new();
     public BindableReactiveProperty<string?> Paste { get; } = new();
     public BindableReactiveProperty<string?> PencilSketch { get; } = new();
     public BindableReactiveProperty<string?> Percentage { get; } = new();
@@ -774,6 +786,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> ResetPreset { get; } = new();
     public BindableReactiveProperty<string?> ResetSelection { get; } = new();
     public BindableReactiveProperty<string?> ResetZoom { get; } = new();
+    public BindableReactiveProperty<string?> ResetView { get; } = new();
     public BindableReactiveProperty<string?> ResetZoomOnChange { get; } = new();
     public BindableReactiveProperty<string?> Resize { get; } = new();
     public BindableReactiveProperty<string?> ResizeImage { get; } = new();

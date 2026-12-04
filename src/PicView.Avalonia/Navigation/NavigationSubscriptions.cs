@@ -56,6 +56,7 @@ public sealed class NavigationSubscriptions : ITabHookups
         if (viewer is ImageViewer imageViewer)
         {
             imageViewer.UpdateMotionPhoto(tab);
+            imageViewer.UpdatePanorama(tab);
         }
     }
 }

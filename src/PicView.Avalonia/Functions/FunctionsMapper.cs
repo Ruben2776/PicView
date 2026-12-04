@@ -4,6 +4,7 @@ using PicView.Avalonia.Clipboard;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.Comparison;
 using PicView.Avalonia.Crop;
+using PicView.Avalonia.Panorama;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.ImageHandling;
@@ -209,6 +210,7 @@ public class FunctionsMapper : IActionRunner
             // Image functions
             Actions.ResizeImage => ResizeImage,
             Actions.Crop => Crop,
+            Actions.Panorama => Panorama,
             Actions.Flip => Flip,
             Actions.OptimizeImage => OptimizeImage,
             Actions.ZoomToFit => ZoomToFit,
@@ -834,6 +836,10 @@ public class FunctionsMapper : IActionRunner
     /// <inheritdoc cref="CropManager.StartCropControlAsync(MainWindowViewModel, MainWindow)" />
     private async ValueTask Crop() =>
         await CropManager.StartCropControlAsync(_vm, _mainWindow).ConfigureAwait(false);
+
+    /// <inheritdoc cref="PanoramaManager.ToggleAsync(MainWindowViewModel)" />
+    private async ValueTask Panorama() =>
+        await PanoramaManager.ToggleAsync(_vm).ConfigureAwait(false);
 
     /// <inheritdoc cref="ImageOptimizer.OptimizeImageAsync(MainWindowViewModel)" />
     private async ValueTask OptimizeImage() =>
