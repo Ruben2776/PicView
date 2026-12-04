@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using PicView.Avalonia.ColorManagement;
 using PicView.Core.ColorHandling;
 
@@ -124,6 +125,24 @@ public class ThemeManagerBackdropTests
         Assert.Contains(ThemeManager.BackdropTransparentClass, window.Classes);
         Assert.DoesNotContain(ThemeManager.BackdropMicaClass, window.Classes);
         Assert.DoesNotContain(ThemeManager.BackdropNoneClass, window.Classes);
+    }
+
+    [AvaloniaFact]
+    public void WindowTemplate_HasTheFallbackThatPaintsAnOpaqueWindow()
+    {
+        // Avalonia paints TransparencyBackgroundFallback into this part when the window gets no transparency, as
+        // with the None backdrop; without it, an opaque window shows black where nothing is drawn
+        var window = new Window();
+        window.Show();
+        try
+        {
+            Assert.Contains(window.GetVisualDescendants(),
+                static v => v is Border { Name: "PART_TransparencyFallback" });
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

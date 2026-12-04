@@ -20,6 +20,7 @@
             <Color x:Key="WindowBorderColor">#FF3A3A3A</Color>
             <Color x:Key="WindowLogoColor">#FF303030</Color>
             <Color x:Key="WindowMainBackgroundColor">#DF252525</Color>
+            <Color x:Key="WindowFallbackColor">#000</Color>
 
             <!--  TOP TITLE BAR  -->
             <Color x:Key="TitleBarBackgroundColor">#FF303030</Color>
@@ -185,6 +186,7 @@
             <Color x:Key="WindowButtonBackgroundColor">#fff</Color>
             <Color x:Key="WindowBorderColor">#fff</Color>
             <Color x:Key="WindowLogoColor">#fff</Color>
+            <Color x:Key="WindowFallbackColor">#fff</Color>
             <ConicGradientBrush Center="50%,50%" x:Key="WindowMainBackgroundColor">
                 <GradientStop Color="#fff" Offset="0.0" />
                 <GradientStop Color="#FFF4F3FF" Offset="0.5" />
