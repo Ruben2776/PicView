@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Resizing;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Main;
@@ -104,12 +106,18 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(view).Properties.IsRightButtonPressed)
+        if (!e.GetCurrentPoint(view).Properties.IsRightButtonPressed || IsFromPopUp(e.Source))
         {
             return;
         }
         view.MainContextMenu.Open();
     }
+
+    /// <summary>
+    /// Whether <paramref name="source"/> is in a pop-up open over Image Info, which keeps its clicks to itself.
+    /// </summary>
+    internal static bool IsFromPopUp(object? source) =>
+        source is Visual visual && visual.FindAncestorOfType<AnimatedPopUp>(includeSelf: true) is not null;
 
     // Once the menu has closed, since closing the tool takes the menu's own view away
     private void OnCloseClick(object? sender, RoutedEventArgs e) =>
