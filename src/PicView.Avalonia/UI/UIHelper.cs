@@ -96,26 +96,17 @@ public static class UIHelper
         return textColor is not Color color ? default : color;
     }
 
-    public static SolidColorBrush? GetSolidColorBrush(string resourceName)
+    public static SolidColorBrush GetSolidColorBrush(string resourceName)
     {
-        if (!Application.Current.TryGetResource(resourceName,
-        Application.Current.RequestedThemeVariant, out var textColor))
+        if (Application.Current.TryGetResource(resourceName,
+        Application.Current.RequestedThemeVariant, out var textColor) && textColor is SolidColorBrush brush)
         {
-            return null;
+            return brush;
         }
 
-        return textColor as SolidColorBrush ?? null;
-    }
-
-    public static void SwitchHoverBorderClass(Control control)
-    {
-        control.Classes.Remove("noBorderHover");
-        control.Classes.Add("hover");
+        return new SolidColorBrush(Colors.Transparent);
     }
 
     public static SolidColorBrush GetMenuBackgroundColor() =>
         GetBrush("MenuBackgroundColor");
-    
-    public static SolidColorBrush GetWindowBackgroundColor() =>
-        GetBrush("WindowMainBackgroundColor");
 }

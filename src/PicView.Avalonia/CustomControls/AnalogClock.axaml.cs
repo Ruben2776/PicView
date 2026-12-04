@@ -175,7 +175,7 @@ public partial class AnalogClock : UserControl
             };
             var text = new TextBlock
             {
-                Text = h.ToString(),
+                Text = h.ToString(CultureInfo.CurrentCulture),
                 FontSize = textFontSize,
                 Classes = { "txt" },
                 Background = Brushes.Transparent 
@@ -199,7 +199,16 @@ public partial class AnalogClock : UserControl
     private static Arc GetArc(double startAngle, double sweepAngle, double diameter, bool fill, double opacity,
         string colorResource)
     {
-        var stroke = fill ? UIHelper.GetSolidColorBrush(colorResource) : UIHelper.GetBrush(colorResource);
+        SolidColorBrush stroke;
+        if (fill)
+        {
+            stroke = UIHelper.GetSolidColorBrush(colorResource);
+            stroke.Opacity = 0.4;
+        }
+        else
+        {
+            stroke = UIHelper.GetBrush(colorResource);
+        }
         return new Arc
         {
             Stroke = stroke,
