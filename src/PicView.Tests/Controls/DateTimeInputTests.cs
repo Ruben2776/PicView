@@ -1,6 +1,11 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Interfaces;
+using PicView.Core.Sizing;
+using PicView.Tests.WindowBehavior;
 
 namespace PicView.Tests.Controls;
 
@@ -32,6 +37,40 @@ public class DateTimeInputTests
 
         box.SetError(false);
         Assert.DoesNotContain(ValidationTextBox.Error, box.Classes);
+    }
+
+    [AvaloniaFact]
+    public void DateTimeInput_BuiltDisabledInAMainWindow_ShowsSeparatorsOnceEnabled()
+    {
+        SetDefaults();
+        // Image Info's Date taken is in a panel that is disabled until the image's EXIF has loaded
+        var input = new DateTimeInput { SelectedDateTime = new DateTime(2026, 12, 4, 17, 38, 0) };
+        var panel = new StackPanel { IsEnabled = false, Children = { input } };
+        var window = new TestMainWindow(new NoOpModeAdapter()) { Content = panel, Width = 600, Height = 200 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        panel.IsEnabled = true;
+        for (var i = 0; i < 5; i++)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        var separators = input.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.Text is { } text && text.Trim().Length == 1).ToList();
+        Assert.NotEmpty(separators);
+        Assert.All(separators, s => Assert.True(s.IsVisible, $"'{s.Text}' stays hidden"));
+        window.Close();
+    }
+
+    private sealed class NoOpModeAdapter : IWindowModeAdapter
+    {
+        public bool SkipsInitialNativeState => false;
+
+        public void EnterNativeState(MainWindow window, WindowModeState state)
+        {
+        }
     }
 
     [AvaloniaFact]
