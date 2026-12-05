@@ -280,7 +280,7 @@
             <!--  Copy  -->
             <customControls:StyledMenuItem Header="{CompiledBinding Translation.Copy.Value, Mode=OneWay}">
                 <MenuItem.Icon>
-                    <Path Classes="CopyPath Xl" />
+                    <Path Classes="CopyPath" />
                 </MenuItem.Icon>
 
                 <!--  Copy file  -->
@@ -293,7 +293,7 @@
                                                 FallbackValue=False,
                                                 Mode=OneWay}">
                     <MenuItem.Icon>
-                        <Path Classes="CopyPath Xl" />
+                        <Path Classes="CopyPath" />
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
 
@@ -307,7 +307,7 @@
                                                 FallbackValue=False,
                                                 Mode=OneWay}">
                     <MenuItem.Icon>
-                        <Path Classes="CopyPath Xl" />
+                        <Path Classes="CopyPath" />
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
 
@@ -320,7 +320,7 @@
                                                 FallbackValue=False,
                                                 Mode=OneWay}">
                     <MenuItem.Icon>
-                        <Path Classes="CopyPath Xl" />
+                        <Path Classes="CopyPath" />
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
 
@@ -338,7 +338,7 @@
                         </TextBlock>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Path Classes="CopyPath Xl" />
+                        <Path Classes="CopyPath" />
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
 

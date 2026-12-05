@@ -203,7 +203,7 @@ public partial class AnalogClock : UserControl
         if (fill)
         {
             stroke = UIHelper.GetSolidColorBrush(colorResource);
-            stroke.Opacity = 0.4;
+            stroke.Opacity = 0.6;
         }
         else
         {
