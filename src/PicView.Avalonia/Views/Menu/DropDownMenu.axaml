@@ -277,7 +277,7 @@
                 DockPanel.Dock="Top"
                 Focusable="True"
                 Foreground="{DynamicResource MainTextColor}"
-                Icon="{StaticResource BatchResizeImage}"
+                Icon="{StaticResource UpscaleImage}"
                 IconHeight="14"
                 IconMargin="0,0,7,0"
                 IconWidth="14"
