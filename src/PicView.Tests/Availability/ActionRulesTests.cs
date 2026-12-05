@@ -117,6 +117,34 @@ public class ActionRulesTests
     }
 
     [Fact]
+    public void CanTransform_PanoramaOpen_IsFalse() =>
+        Assert.False(Answer(ActionRule.CanTransform, Shown() with { IsPanoramaOpen = true }));
+
+    [Fact]
+    public void CanCrop_PanoramaOpen_IsFalse() =>
+        Assert.False(Answer(ActionRule.CanCrop, Shown() with { IsPanoramaOpen = true }));
+
+    [Fact]
+    public void CanResetZoom_PanoramaOpen_IsTrue() =>
+        Assert.True(Answer(ActionRule.CanResetZoom, Shown() with { IsPanoramaOpen = true }));
+
+    [Fact]
+    public void CanResetZoom_GalleryExpanded_IsFalse() =>
+        Assert.False(Answer(ActionRule.CanResetZoom, Shown() with { IsGalleryExpanded = true }));
+
+    [Fact]
+    public void CanZoom_ScrollingEnabledPanoramaOpen_IsTrue() =>
+        Assert.True(Answer(ActionRule.CanZoom, Shown() with { IsScrollingEnabled = true, IsPanoramaOpen = true }));
+
+    [Fact]
+    public void CanZoom_ScrollingEnabledPanoramaClosed_IsFalse() =>
+        Assert.False(Answer(ActionRule.CanZoom, Shown() with { IsScrollingEnabled = true }));
+
+    [Fact]
+    public void CanZoom_GalleryExpandedPanoramaOpen_IsFalse() =>
+        Assert.False(Answer(ActionRule.CanZoom, Shown() with { IsGalleryExpanded = true, IsPanoramaOpen = true }));
+
+    [Fact]
     public void CanSort_OffWhileFollowingTheSystemSorting()
     {
         Assert.True(Answer(ActionRule.CanSort, Nothing));
@@ -176,8 +204,8 @@ public class ActionRulesTests
     [InlineData(Actions.ZoomTo100, ActionRule.CanZoom)]
     [InlineData(Actions.ZoomTo150, ActionRule.CanZoom)]
     [InlineData(Actions.ZoomTo200, ActionRule.CanZoom)]
-    [InlineData(Actions.ResetZoom, ActionRule.CanTransform)]
-    [InlineData(Actions.ResetZoomAndRotations, ActionRule.CanTransform)]
+    [InlineData(Actions.ResetZoom, ActionRule.CanResetZoom)]
+    [InlineData(Actions.ResetZoomAndRotations, ActionRule.CanResetZoom)]
     [InlineData(Actions.RotateLeft, ActionRule.CanTransform)]
     [InlineData(Actions.RotateRight, ActionRule.CanTransform)]
     [InlineData(Actions.Rotate0, ActionRule.CanTransform)]

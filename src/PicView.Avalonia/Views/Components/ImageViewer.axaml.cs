@@ -297,6 +297,8 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
         _panoramaLoad?.Cancel();
         var cancellation = new CancellationTokenSource();
         _panoramaLoad = cancellation;
+        _tab.SetPanoramaOpen(true);
+        var opened = false;
         var model = _tab.Model;
         try
         {
@@ -331,12 +333,19 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
 
             Panorama.Show(texture);
             texture.Release();
+            opened = true;
             return true;
         }
         finally
         {
             if (ReferenceEquals(_panoramaLoad, cancellation))
             {
+                // Every way out that did not open the sphere, a throw included. A newer load keeps the flag on
+                if (!opened)
+                {
+                    _tab.SetPanoramaOpen(false);
+                }
+
                 _panoramaLoad = null;
             }
 
@@ -348,6 +357,7 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
     public void HidePanorama()
     {
         _panoramaLoad?.Cancel();
+        _tab.SetPanoramaOpen(false);
         if (!IsPanoramaActive)
         {
             return;
@@ -445,6 +455,7 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
     private void OnPanoramaExitRequested(object? sender, EventArgs e)
     {
         ZoomPanControl.IsEnabled = true;
+        _tab.SetPanoramaOpen(false);
 
         // Closing the sphere is a choice about this picture, which reopening it by itself would undo
         _panoramaAutoOpenDeclined = _tab.Model?.FileInfo?.FullName;

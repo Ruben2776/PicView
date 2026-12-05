@@ -246,6 +246,30 @@ public class TabViewModel : IDisposable
             : TabViewKind.StartUpMenu;
     }
 
+    #region Panorama
+
+    /// <summary>
+    /// Whether the 360° sphere is opening or open on this tab. Only <see cref="SetPanoramaOpen"/> writes it.
+    /// </summary>
+    public IReadOnlyBindableReactiveProperty<bool> IsPanoramaOpen => _isPanoramaOpen;
+
+    private readonly BindableReactiveProperty<bool> _isPanoramaOpen = new(false);
+
+    /// <summary>
+    /// Marks the sphere as opening or open, or as gone. Does nothing once the tab is disposed.
+    /// </summary>
+    public void SetPanoramaOpen(bool open)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _isPanoramaOpen.Value = open;
+    }
+
+    #endregion
+
     #region Comparison
 
     /// <summary>
@@ -1396,6 +1420,7 @@ public class TabViewModel : IDisposable
         }
         _isShowingPair.Dispose();
         _comparing.Dispose();
+        _isPanoramaOpen.Dispose();
         _viewKind.Dispose();
         _shown.Dispose();
         lock (_busyGate)

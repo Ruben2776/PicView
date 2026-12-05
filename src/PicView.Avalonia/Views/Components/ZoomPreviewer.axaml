@@ -38,7 +38,7 @@
                         Icon="{StaticResource RefreshCcwOff}"
                         IconHeight="15"
                         IconWidth="15"
-                        IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanTransform.Value,
+                        IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanResetZoom.Value,
                                                     Mode=OneWay}"
                         MinWidth="25"
                         Padding="1"

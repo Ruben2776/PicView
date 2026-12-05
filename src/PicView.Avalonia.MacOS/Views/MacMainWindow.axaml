@@ -352,7 +352,7 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.ResetZoom}"
                         Header="{Binding Translation.ResetZoom.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                        IsEnabled="{CompiledBinding Availability.CanResetZoom.Value,
                                                     Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />

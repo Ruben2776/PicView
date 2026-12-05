@@ -40,7 +40,9 @@ public static class ActionRules
             Actions.ZoomIn or Actions.ZoomOut or Actions.ZoomTo50 or Actions.ZoomTo100 or Actions.ZoomTo150
                 or Actions.ZoomTo200 => ActionRule.CanZoom,
 
-            Actions.ResetZoom or Actions.ResetZoomAndRotations or Actions.RotateLeft or Actions.RotateRight
+            Actions.ResetZoom or Actions.ResetZoomAndRotations => ActionRule.CanResetZoom,
+
+            Actions.RotateLeft or Actions.RotateRight
                 or Actions.Rotate0 or Actions.Rotate90 or Actions.Rotate180 or Actions.Rotate270 or Actions.Flip
                 => ActionRule.CanTransform,
 
@@ -75,11 +77,13 @@ public static class ActionRules
             ActionRule.HasImage => inputs.HasImage && !(inputs.IsSvgDrawing && inputs.FilePath is null),
             ActionRule.CanCopyImage => CanCopyImage(inputs),
             ActionRule.CanSort => !inputs.IsFollowingSystemSorting,
-            ActionRule.CanZoom => inputs.HasImage && !inputs.IsScrollingEnabled && !inputs.IsGalleryExpanded,
-            ActionRule.CanTransform => inputs.HasImage && !inputs.IsGalleryExpanded,
+            ActionRule.CanZoom => inputs.HasImage && !inputs.IsGalleryExpanded &&
+                                  (!inputs.IsScrollingEnabled || inputs.IsPanoramaOpen),
+            ActionRule.CanResetZoom => inputs.HasImage && !inputs.IsGalleryExpanded,
+            ActionRule.CanTransform => inputs.HasImage && !inputs.IsGalleryExpanded && !inputs.IsPanoramaOpen,
             ActionRule.CanCrop => inputs.ImageType == ImageType.Bitmap && !inputs.IsShowingPair &&
                                   inputs.ViewKind != TabViewKind.Crop && !inputs.IsRenaming &&
-                                  !inputs.IsGalleryExpanded,
+                                  !inputs.IsGalleryExpanded && !inputs.IsPanoramaOpen,
             ActionRule.CanPanorama => inputs.ImageType == ImageType.Bitmap && inputs.IsPanorama &&
                                       !inputs.IsShowingPair && inputs.ViewKind != TabViewKind.Crop &&
                                       !inputs.IsRenaming && !inputs.IsGalleryExpanded,

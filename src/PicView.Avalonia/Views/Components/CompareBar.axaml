@@ -515,7 +515,7 @@
                         Icon="{StaticResource RefreshCcwOff}"
                         IconHeight="16"
                         IconWidth="16"
-                        IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanTransform.Value,
+                        IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanResetZoom.Value,
                                                     Mode=OneWay}"
                         ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ResetZoom.Value}"
                         x:Name="ResetZoomButton" />

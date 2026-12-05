@@ -119,6 +119,27 @@ public class ActionAvailabilityTests
     }
 
     [Fact]
+    public void PanoramaOpen_IsFollowed()
+    {
+        using var vm = NewWindow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+        ShowFile(tab);
+        var availability = vm.Availability;
+
+        tab.SetPanoramaOpen(true);
+        Assert.False(availability.CanCrop.Value);
+        Assert.False(availability.Allows(Actions.Flip));
+        Assert.True(availability.CanResetZoom.Value);
+        Assert.True(availability.Allows(Actions.ResetZoomAndRotations));
+
+        tab.SetPanoramaOpen(false);
+        Assert.True(availability.CanCrop.Value);
+        Assert.True(availability.Allows(Actions.Flip));
+        Assert.True(availability.CanResetZoom.Value);
+        Assert.True(availability.Allows(Actions.ResetZoomAndRotations));
+    }
+
+    [Fact]
     public void WindowAndAppInputs_AreFollowed()
     {
         using var vm = NewWindow();
