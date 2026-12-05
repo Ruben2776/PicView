@@ -124,6 +124,30 @@ public class PanoramaDrawTests
     }
 
     [AvaloniaFact]
+    public void Render_SoftwareMovingAndSettled_DrawDifferentlyButBothFill()
+    {
+        var control = new PanoramaControl();
+        var window = Show(control, Side, Side);
+        var texture = Columns(Info(yaw: 33, pitch: 10));
+        control.SetTexture(texture);
+        texture.Release();
+        window.UpdateLayout();
+        control.Zoom(0.9);
+        Assert.True(control.IsMoving);
+        var moving = Capture(window);
+
+        control.SettleNow();
+        var settled = Capture(window);
+        control.ClearTexture();
+        window.Close();
+
+        Assert.DoesNotContain(moving.Pixels, IsBlack);
+        Assert.DoesNotContain(settled.Pixels, IsBlack);
+        // Only the half-size path blurs the sharp frame, so they differ if, and only if, the moving one took it
+        Assert.NotEqual(settled.Pixels, moving.Pixels);
+    }
+
+    [AvaloniaFact]
     public void DrawOperation_IsMovingDiffers_NotEqual()
     {
         var texture = Columns(Info(yaw: 0, pitch: 0));
@@ -232,6 +256,9 @@ public class PanoramaDrawTests
         // Layout first, so fitting the field of view to the view's shape does not undo the one set here
         window.UpdateLayout();
         control.SetVerticalFieldOfView(verticalFov);
+        // The view just turned, which draws it at half size; the pixel tests look at the sharp frame it settles to
+        control.SettleNow();
+        Assert.False(control.IsMoving);
 
         var frame = Capture(window);
         Assert.Equal(verticalFov, control.VerticalFovDegrees, 6);

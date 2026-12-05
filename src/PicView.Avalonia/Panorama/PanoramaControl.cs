@@ -82,6 +82,16 @@ public sealed class PanoramaControl : Control
     /// <summary>A test hook: whether the view turned lately enough that it is drawn at reduced quality on the software renderer.</summary>
     internal bool IsMoving => _isMoving;
 
+    /// <summary>A test hook: ends the moving state at once, as the settle delay would, so the sharp frame is drawn.</summary>
+    internal void SettleNow()
+    {
+        if (_isMoving)
+        {
+            _isMoving = false;
+            InvalidateVisual();
+        }
+    }
+
     private PanoramaCamera Camera => PanoramaCamera.FromDegrees(_yaw, _pitch, _verticalFov);
 
     /// <summary>Whether the view still turns on its own after the pointer let go of it.</summary>
