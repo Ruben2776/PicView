@@ -301,6 +301,6 @@
             Height="1"
             Width="{Binding Path=Bounds.Width, ElementName=TopWindowBorder}"
             x:Name="BorderRectangle" />
-        <Border Background="{StaticResource WindowMainBackgroundColor}" x:Name="ToolHost" />
+        <Border Background="{DynamicResource WindowMainBackgroundColor}" x:Name="ToolHost" />
     </DockPanel>
 </Window>

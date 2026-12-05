@@ -153,10 +153,7 @@
             </customControls:StyledMenuItem>
         </ContextMenu>
     </customControls:AdaptiveView.ContextMenu>
-    <Panel
-        Background="{DynamicResource WindowMainBackgroundColor}"
-        Focusable="True"
-        x:Name="BgPanel">
+    <Panel Background="Transparent" Focusable="True">
         <uc:SpinWaiter IsVisible="False" x:Name="SpinWaiter" />
 
         <DockPanel x:Name="ParentContainer">
