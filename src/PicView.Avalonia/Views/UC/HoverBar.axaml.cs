@@ -58,7 +58,11 @@ public partial class HoverBar : UserControl, IDisposable
                 return;
             }
 
-            _disposables.Add(new HoverFadeButtonHandler(this, BottomBorder));
+            // The detection area around the bar has no background, so it doesn't take presses (e.g., panning) from
+            // the viewer beneath; the pointer is instead tracked over the parent to show the bar nearby
+            _disposables.Add(Parent is Control parent
+                ? new HoverFadeButtonHandler(this, BottomBorder, parent)
+                : new HoverFadeButtonHandler(this, BottomBorder));
 
             Observable.FromEventHandler<RoutedEventArgs>(h => NextButton.Click += h,
                     h => NextButton.Click -= h)

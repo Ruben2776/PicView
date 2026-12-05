@@ -55,7 +55,8 @@ public class HoverFadeButtonHandler : IDisposable
 
     private void OnTrackingAreaPointerMoved(object? sender, PointerEventArgs e)
     {
-        var isInZone = _mainButton.IsEffectivelyVisible &&
+        // A control that is not hit-testable (e.g., the hover bar with its fade buttons off) isn't shown, as before
+        var isInZone = _mainButton.IsEffectivelyVisible && _mainButton.IsHitTestVisible &&
                        new Rect(_mainButton.Bounds.Size).Contains(e.GetPosition(_mainButton));
         if (isInZone == _isInZone)
         {
