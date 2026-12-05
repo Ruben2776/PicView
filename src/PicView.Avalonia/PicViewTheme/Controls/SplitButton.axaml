@@ -148,12 +148,6 @@
             <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
             <Setter Property="Foreground" Value="{StaticResource SecondaryTextColor}" />
         </Style>
-        <Style Selector="^.accent /template/ Button">
-            <Setter Property="BorderBrush" Value="#FFFFFF" />
-        </Style>
-        <Style Selector="^.accent:focus-visible /template/ Border#PART_Body">
-            <Setter Property="BorderBrush" Value="{StaticResource SecondaryTextColor}" />
-        </Style>
 
         <!--  The chevron part stays pressed while its flyout is open, and the chevron turns to point back up  -->
         <Style Selector="^:flyout-open /template/ Button#PART_SecondaryButton">
