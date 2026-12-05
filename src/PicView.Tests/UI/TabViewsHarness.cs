@@ -82,7 +82,21 @@ internal static class TabViewsHarness
         ImageType = ImageType.Bitmap
     };
 
-
+    /// <summary>
+    /// Waits until <paramref name="condition"/> holds, checking every 10 ms, and fails the test after 5 seconds.
+    /// </summary>
+    public static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = Environment.TickCount64 + 5000;
+        while (!condition())
+        {
+            if (Environment.TickCount64 >= deadline)
+            {
+                Assert.Fail("The condition did not hold within 5 seconds.");
+            }
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+    }
 
     private sealed class NoOpModeAdapter : IWindowModeAdapter
     {
