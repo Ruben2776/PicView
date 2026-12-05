@@ -26,28 +26,6 @@ public class PanoramaGeometryTests
     }
 
     [Fact]
-    public void ScreenToSphere_RightOfView_ReadsPositiveLongitude()
-    {
-        // The right edge of the view shows a larger longitude than its middle, which the image lays to the right
-        var camera = PanoramaCamera.FromDegrees(0, 0, 70);
-        var center = PanoramaGeometry.ScreenToSphere(100, 100, 200, 200, camera);
-        var right = PanoramaGeometry.ScreenToSphere(190, 100, 200, 200, camera);
-
-        Assert.Equal(0, center.Longitude, 5);
-        Assert.True(right.Longitude > 0, "The right of the view reads a positive longitude");
-        Assert.Equal(0, right.Latitude, 5);
-    }
-
-    [Fact]
-    public void ScreenToSphere_TopOfView_ReadsPositiveLatitude()
-    {
-        var camera = PanoramaCamera.FromDegrees(0, 0, 70);
-        var up = PanoramaGeometry.ScreenToSphere(100, 10, 200, 200, camera);
-
-        Assert.True(up.Latitude > 0, "The top of the view looks above the horizon");
-    }
-
-    [Fact]
     public void VerticalFovForHorizontal_WiderView_NarrowsVerticalFov()
     {
         const double vertical = 2 * 29.3577; // 90° across at 16:9

@@ -27,7 +27,6 @@ public class PanoramaDetectorTests
         Assert.Equal(PanoramaSource.AspectRatio, info.Source);
         Assert.Equal(4096u, info.FullWidth);
         Assert.True(info.WrapsHorizontally);
-        Assert.True(info.WrapsVertically);
     }
 
     [Theory]
@@ -53,9 +52,8 @@ public class PanoramaDetectorTests
         Assert.Equal(5, info.PosePitch);
         Assert.Equal(110, info.InitialHorizontalFov);
 
-        // Half of the sphere both ways, so its edges stop instead of joining up
+        // Half of the sphere's longitudes, so its left and right edges stop instead of joining up
         Assert.False(info.WrapsHorizontally);
-        Assert.False(info.WrapsVertically);
     }
 
     [Fact]

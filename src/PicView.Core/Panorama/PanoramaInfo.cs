@@ -54,16 +54,4 @@ public sealed record PanoramaInfo
 
     /// <summary>Whether the image covers the whole sphere horizontally, so its left and right edges join up.</summary>
     public bool WrapsHorizontally => CropLeft == 0 && Width >= FullWidth;
-
-    /// <summary>Whether the image covers the whole sphere vertically, so its top and bottom edges are the poles.</summary>
-    public bool WrapsVertically => CropTop == 0 && Height >= FullHeight;
-
-    /// <summary>The mapping this geometry gives the renderer, with the sphere sizes filled in when they were not told.</summary>
-    public PanoramaMapping ToMapping() => new(
-        (int)Width,
-        (int)Height,
-        (int)(FullWidth is 0 ? Width : FullWidth),
-        (int)(FullHeight is 0 ? Height : FullHeight),
-        (int)CropLeft,
-        (int)CropTop);
 }

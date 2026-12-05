@@ -5,7 +5,6 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using PicView.Avalonia.Panorama;
 using PicView.Core.DebugTools;
-using PicView.Core.Models;
 
 namespace PicView.Avalonia.Views.UC;
 
@@ -15,8 +14,6 @@ namespace PicView.Avalonia.Views.UC;
 /// </summary>
 public partial class PanoramaView : UserControl, IDisposable
 {
-    private PanoramaImageSource? _source;
-    private CancellationTokenSource? _loadCancellation;
     private bool _isUpdatingBar;
     private bool _isDisposed;
 
@@ -29,67 +26,21 @@ public partial class PanoramaView : UserControl, IDisposable
         Viewport.ViewChanged += OnViewChanged;
     }
 
-    /// <summary>Whether the sphere is shown, which also turns the window's input into panorama input.</summary>
-    public bool IsActive { get; private set; }
-
     /// <summary>Raised on the UI thread when the view is closed, so the image can take the input back.</summary>
     public event EventHandler? ExitRequested;
 
-    /// <summary>
-    /// Reads <paramref name="model"/>'s panorama and shows it. Returns false, leaving the flat image in
-    /// place, when the model is not a panorama or its pixels cannot be read.
-    /// </summary>
-    public async Task<bool> ShowAsync(ImageModel? model, CancellationToken cancellationToken = default)
+    /// <summary>Shows <paramref name="texture"/> as the sphere. The viewport takes its own reference to it.</summary>
+    internal void Show(PanoramaTexture texture)
     {
-        var info = model?.Panorama;
-        var file = model?.FileInfo;
-        if (info is null || file is null)
-        {
-            return false;
-        }
-
-        _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
-        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _loadCancellation = cancellation;
-
-        PanoramaImageSource? source;
-        try
-        {
-            // Reading a 360 photo takes long enough to be worth keeping off the UI thread
-            source = await Task.Run(() => PanoramaImageSource.Load(info, file), cancellation.Token)
-                .ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-
-        if (source is null || cancellation.IsCancellationRequested)
-        {
-            source?.Dispose();
-            return false;
-        }
-
-        ReplaceSource(source);
+        Viewport.SetTexture(texture);
         IsVisible = true;
-        IsActive = true;
         UpdateBar();
-        return true;
     }
 
-    /// <summary>Closes the sphere and lets its pixels be collected.</summary>
-    public void Hide()
+    /// <summary>Closes the sphere and lets go of its texture.</summary>
+    internal void Hide()
     {
-        if (!IsActive && !IsVisible)
-        {
-            return;
-        }
-
-        _loadCancellation?.Cancel();
-        Viewport.ClearSource();
-        ReplaceSource(null);
-        IsActive = false;
+        Viewport.ClearTexture();
         IsVisible = false;
     }
 
@@ -106,27 +57,6 @@ public partial class PanoramaView : UserControl, IDisposable
 
     /// <summary>Starts or stops the slow drift around the sphere.</summary>
     public void ToggleAutoRotate() => Viewport.ToggleAutoRotate();
-
-    private void ReplaceSource(PanoramaImageSource? source)
-    {
-        if (ReferenceEquals(_source, source))
-        {
-            return;
-        }
-
-        // The sphere draws what it is given, so the control is handed the pixels before the old ones go
-        if (source is null)
-        {
-            Viewport.ClearSource();
-        }
-        else
-        {
-            Viewport.SetSource(source);
-        }
-
-        _source?.Dispose();
-        _source = source;
-    }
 
     private void OnViewChanged(object? sender, EventArgs e) => UpdateBar();
 
@@ -202,11 +132,7 @@ public partial class PanoramaView : UserControl, IDisposable
 
         _isDisposed = true;
         Viewport.ViewChanged -= OnViewChanged;
-        _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
-        _loadCancellation = null;
-        Viewport.ClearSource();
-        ReplaceSource(null);
+        Viewport.ClearTexture();
         GC.SuppressFinalize(this);
     }
 }

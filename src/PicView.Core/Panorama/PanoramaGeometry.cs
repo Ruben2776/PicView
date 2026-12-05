@@ -3,27 +3,6 @@ using System.Numerics;
 namespace PicView.Core.Panorama;
 
 /// <summary>
-/// Where a point of the sphere is read from in the image, in the image's own pixels.
-/// </summary>
-/// <param name="ImageWidth">The width of the image.</param>
-/// <param name="ImageHeight">The height of the image.</param>
-/// <param name="FullWidth">The width of the full 360° sphere the image was cut from.</param>
-/// <param name="FullHeight">The height of the full 180° sphere the image was cut from.</param>
-/// <param name="CropLeft">How far the image's left edge lies into the full sphere.</param>
-/// <param name="CropTop">How far the image's top edge lies into the full sphere.</param>
-public readonly record struct PanoramaMapping(
-    int ImageWidth,
-    int ImageHeight,
-    int FullWidth,
-    int FullHeight,
-    int CropLeft,
-    int CropTop)
-{
-    /// <summary>Whether the image covers the whole sphere horizontally, so its edges join up.</summary>
-    public bool WrapsHorizontally => CropLeft is 0 && ImageWidth >= FullWidth;
-}
-
-/// <summary>
 /// Where the viewer looks from the inside of the sphere: the direction and how wide the view is.
 /// </summary>
 /// <param name="Yaw">The heading in radians, 0 looking at the middle of the image.</param>
@@ -36,20 +15,12 @@ public readonly record struct PanoramaCamera(double Yaw, double Pitch, double Ve
         new(yawDegrees * PanoramaGeometry.DegreesToRadians,
             pitchDegrees * PanoramaGeometry.DegreesToRadians,
             verticalFovDegrees * PanoramaGeometry.DegreesToRadians);
-
-    /// <summary>The heading in degrees, wrapped to <c>[0, 360)</c>.</summary>
-    public double YawDegrees => PanoramaGeometry.WrapDegrees(Yaw * PanoramaGeometry.RadiansToDegrees);
-
-    /// <summary>The elevation in degrees.</summary>
-    public double PitchDegrees => Pitch * PanoramaGeometry.RadiansToDegrees;
-
-    /// <summary>The vertical field of view in degrees.</summary>
-    public double VerticalFovDegrees => VerticalFieldOfView * PanoramaGeometry.RadiansToDegrees;
 }
 
 /// <summary>
-/// The arithmetic that turns a pixel of the view into a point of the sphere, and back.
-/// Pure and allocation free, so it can be tested and run per pixel (ADR-0054 style, no UI).
+/// The arithmetic of the view of the sphere: where the camera looks, and how wide its view is.
+/// Pure and allocation free, so it can be tested without UI (ADR-0054 style). The shader that draws the sphere
+/// (<c>PanoramaShader</c>) turns each pixel into a point of the sphere with <see cref="Basis"/>.
 /// <para>
 /// The sphere is described the way an equirectangular image lays it out: longitude runs from the
 /// middle of the image at 0 to ±180° at its edges, and latitude runs from +90° at the top edge to
@@ -107,47 +78,6 @@ public static class PanoramaGeometry
 
         return (forward, right, up);
     }
-
-    /// <summary>
-    /// The sphere point a pixel of a view of <paramref name="width"/> by <paramref name="height"/> shows,
-    /// as a longitude and a latitude in radians.
-    /// </summary>
-    public static (double Longitude, double Latitude) ScreenToSphere(
-        double x, double y, int width, int height, in PanoramaCamera camera)
-    {
-        var (forward, right, up) = Basis(camera);
-        var focal = FocalLength(height, camera.VerticalFieldOfView);
-
-        var sx = (float)((x - (width / 2.0)) / focal);
-        var sy = (float)(((height / 2.0) - y) / focal);
-
-        var direction = forward + (right * sx) + (up * sy);
-        var length = direction.Length();
-        if (length <= float.Epsilon)
-        {
-            return (0, 0);
-        }
-
-        var latitude = Math.Asin(Math.Clamp(direction.Y / length, -1f, 1f));
-        var longitude = Math.Atan2(direction.X, direction.Z);
-        return (longitude, latitude);
-    }
-
-    /// <summary>
-    /// The point of the sphere a longitude and a latitude in radians name, as the pixel of the full
-    /// equirectangular sphere it falls on.
-    /// </summary>
-    public static (double X, double Y) SphereToSpherePixels(
-        double longitude, double latitude, in PanoramaMapping mapping)
-    {
-        var u = (longitude / (2 * Math.PI)) + 0.5;
-        var v = 0.5 - (latitude / Math.PI);
-        return (u * mapping.FullWidth, v * mapping.FullHeight);
-    }
-
-    /// <summary>The focal length in pixels of a view <paramref name="height"/> pixels tall.</summary>
-    public static double FocalLength(int height, double verticalFieldOfView) =>
-        (height / 2.0) / Math.Tan(verticalFieldOfView / 2);
 
     /// <summary>
     /// The vertical field of view that keeps a horizontal one of <paramref name="horizontalFovDegrees"/> on a

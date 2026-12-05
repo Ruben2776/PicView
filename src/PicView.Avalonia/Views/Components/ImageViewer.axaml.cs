@@ -11,6 +11,7 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Input;
+using PicView.Avalonia.Panorama;
 using PicView.Avalonia.UI;
 using PicView.Core.Config;
 using PicView.Core.DebugTools;
@@ -37,6 +38,9 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
 
     /// <summary>Whether the sphere of the shown picture is being opened, to not ask for it twice while it loads.</summary>
     private bool _isOpeningPanorama;
+
+    /// <summary>Cancels the copy of the shown picture into the sphere's texture while it runs.</summary>
+    private CancellationTokenSource? _panoramaLoad;
 
     /// <param name="tab">The tab this viewer shows, which is not always the active one: a viewer is also created for a
     /// tab that opens in the background.</param>
@@ -274,7 +278,7 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
     #region Panorama
 
     /// <summary>Whether the shown image is open as a sphere, which turns the window's input into panorama input.</summary>
-    public bool IsPanoramaActive => Panorama.IsActive;
+    public bool IsPanoramaActive => _panoramaLoad is not null || Panorama.IsVisible;
 
     /// <summary>Whether the shown image can be opened as a sphere.</summary>
     public bool CanShowPanorama => _tab.Model?.Panorama is not null;
@@ -285,25 +289,65 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
     /// </summary>
     public async Task<bool> ShowPanoramaAsync()
     {
-        if (IsPanoramaActive)
+        if (Panorama.IsVisible)
         {
             return true;
         }
 
-        // The sphere covers the whole area, so zooming and panning the picture underneath would only fight it
-        ZoomPanControl.IsEnabled = false;
-        if (await Panorama.ShowAsync(_tab.Model).ConfigureAwait(true))
+        _panoramaLoad?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _panoramaLoad = cancellation;
+        var model = _tab.Model;
+        try
         {
+            if (PanoramaShader.Effect is null)
+            {
+                return false;
+            }
+
+            // The sphere covers the whole area, so zooming and panning the picture underneath would only fight it
+            ZoomPanControl.IsEnabled = false;
+            PanoramaTexture? texture = null;
+            try
+            {
+                texture = await PanoramaTextureLoader.LoadAsync(_tab, model, cancellation.Token).ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                // Closed, or the tab moved on, before the copy started
+            }
+
+            if (cancellation.IsCancellationRequested || !ReferenceEquals(_tab.Model, model) || texture is null)
+            {
+                texture?.Release();
+                // A newer load disabled the picture's zooming for itself, and keeps it disabled
+                if (ReferenceEquals(_panoramaLoad, cancellation))
+                {
+                    ZoomPanControl.IsEnabled = true;
+                }
+
+                return false;
+            }
+
+            Panorama.Show(texture);
+            texture.Release();
             return true;
         }
+        finally
+        {
+            if (ReferenceEquals(_panoramaLoad, cancellation))
+            {
+                _panoramaLoad = null;
+            }
 
-        ZoomPanControl.IsEnabled = true;
-        return false;
+            cancellation.Dispose();
+        }
     }
 
-    /// <summary>Closes the sphere and gives the input back to the image.</summary>
+    /// <summary>Closes the sphere, or stops it from opening, and gives the input back to the image.</summary>
     public void HidePanorama()
     {
+        _panoramaLoad?.Cancel();
         if (!IsPanoramaActive)
         {
             return;
@@ -607,6 +651,7 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
     {
         ZoomPanControl.ScaleChanged -= OnScaleChanged;
         Panorama.ExitRequested -= OnPanoramaExitRequested;
+        _panoramaLoad?.Cancel();
         Panorama.Dispose();
         MainPanel.LayoutUpdated -= OnMotionPhotoBadgeAnchorChanged;
         MotionPhotoView.LayoutUpdated -= OnMotionPhotoBadgeAnchorChanged;
