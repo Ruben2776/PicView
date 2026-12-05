@@ -20,8 +20,6 @@ public class UIControlHelper
     public BottomBar? GetBottomBar { get; private set; }
     public DropDownMenu? GetDropDownMenu { get; private set; }
     public ToolTipMessage? GetToolTipMessage { get; private set; }
-    public FileMenu? GetFileMenu { get; private set; }
-    public SettingsMenu? GetSettingsMenu { get; private set; }
 
     public void Initialize(MainWindow mainWindow)
     {
@@ -47,37 +45,5 @@ public class UIControlHelper
         };
         GetMainView.MainPanel.Children.Add(dropDownMenu);
         GetDropDownMenu = dropDownMenu;
-    }
-
-    public void AddFileMenu(MainWindowViewModel vm)
-    {
-        var fileMenu = new FileMenu
-        {
-            Name = "FileMenu",
-            VerticalAlignment = VerticalAlignment.Bottom,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0,0,147,0),
-            IsVisible = false,
-            DataContext = vm,
-            ZIndex = 9
-        };
-        GetMainView.MainPanel.Children.Add(fileMenu);
-        GetFileMenu = fileMenu;
-    }
-    
-    public void AddSettingsMenu(MainWindowViewModel vm)
-    {
-        var settingsMenu = new SettingsMenu
-        {
-            Name = "SettingsMenu",
-            VerticalAlignment = VerticalAlignment.Bottom,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0,0,-102,0),
-            IsVisible = false,
-            DataContext = vm,
-            ZIndex = 9
-        };
-        GetMainView.MainPanel.Children.Add(settingsMenu);
-        GetSettingsMenu = settingsMenu;
     }
 }

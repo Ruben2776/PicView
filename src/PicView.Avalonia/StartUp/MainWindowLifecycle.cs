@@ -509,8 +509,6 @@ public sealed class MainWindowLifecycle
             if (window.UIHelper.GetMainView is not null)
             {
                 window.UIHelper.AddDropDownMenu(window);
-                window.UIHelper.AddFileMenu(vm);
-                window.UIHelper.AddSettingsMenu(vm);
             }
 
             vm.ToolTip ??= new ToolTipViewModel();

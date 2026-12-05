@@ -42,17 +42,6 @@ public partial class BottomBar : UserControl, IDisposable
         PointerPressed += OnPointerPressed;
         PointerExited += OnPointerExited;
 
-        PreviousButton.Click += OnPreviousButtonClick;
-        NextButton.Click += OnNextButtonClick;
-        RotateRightButton.Click += OnRotateRightButtonClick;
-        RotateLeftButton.Click += OnRotateLeftButtonClick;
-        FileMenuButton.Click += OnFileMenuButtonClick;
-        ZoomInButton.Click += OnZoomInButtonClick;
-        ZoomOutButton.Click += OnZoomOutButtonClick;
-        ResetZoomButton.Click += OnResetZoomButtonClick;
-        FlipButton.Click += OnFlipButtonClick;
-        SettingsMenuButton.Click += OnSettingsMenuButtonClick;
-
         if (Settings.Theme.GlassTheme)
         {
             ApplyGlassTheme();
@@ -333,17 +322,6 @@ public partial class BottomBar : UserControl, IDisposable
         Loaded -= OnLoaded;
         PointerPressed -= OnPointerPressed;
         PointerExited -= OnPointerExited;
-
-        PreviousButton.Click -= OnPreviousButtonClick;
-        NextButton.Click -= OnNextButtonClick;
-        RotateRightButton.Click -= OnRotateRightButtonClick;
-        RotateLeftButton.Click -= OnRotateLeftButtonClick;
-        FileMenuButton.Click -= OnFileMenuButtonClick;
-        ZoomInButton.Click -= OnZoomInButtonClick;
-        ZoomOutButton.Click -= OnZoomOutButtonClick;
-        ResetZoomButton.Click -= OnResetZoomButtonClick;
-        FlipButton.Click -= OnFlipButtonClick;
-        SettingsMenuButton.Click -= OnSettingsMenuButtonClick;
         _sizingWhenShown.Dispose();
 
         GC.SuppressFinalize(this);

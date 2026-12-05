@@ -1,20 +1,14 @@
 ﻿<customControls:AnimatedPopUp
+    ClickingOutsideCloses="False"
     x:Class="PicView.Avalonia.Views.UC.PopUps.RenameDialog"
+    x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
-    x:DataType="viewModels:MainWindowViewModel"
-    ClickingOutsideCloses="False">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Panel>
         <customControls:IconButton
-            x:Name="CloseButton"
-            Width="50"
-            Height="50"
-            Margin="0,-15,-10,0"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Top"
             Background="{DynamicResource PopUpBackgroundColor}"
             BorderBrush="{DynamicResource PopUpMainBorderColor}"
             BorderThickness="1"
@@ -24,63 +18,69 @@
             Data="{StaticResource CloseGeometry}"
             Focusable="True"
             Foreground="{DynamicResource MainTextColor}"
+            Height="50"
+            HorizontalAlignment="Right"
             IconHeight="18"
             IconWidth="18"
             IsTabStop="True"
-            ZIndex="1" />
+            Margin="0,-15,-10,0"
+            VerticalAlignment="Top"
+            Width="50"
+            ZIndex="1"
+            x:Name="CloseButton" />
         <StackPanel
-            Width="425"
+            Background="Transparent"
             VerticalAlignment="Center"
-            Background="Transparent">
+            Width="425">
 
             <TextBlock
-                Margin="0,15"
                 Classes="txt bold"
+                Margin="0,15"
                 Text="{Binding Translation.RenameFile.Value}"
                 TextAlignment="Center" />
 
             <customControls:FuncTextBox
-                x:Name="RenameBox"
-                Margin="10,5"
-                Padding="6"
                 Classes="TStyle"
                 Focusable="True"
                 FontFamily="/Assets/Fonts/Roboto-Regular.ttf#Roboto"
                 Foreground="{DynamicResource MainTextColor}"
                 IsReadOnly="False"
                 IsTabStop="True"
+                Margin="10,5"
+                Padding="6"
                 Text="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value.Name}"
-                TextWrapping="Wrap" />
+                TextWrapping="Wrap"
+                x:Name="RenameBox" />
             <StackPanel
-                Margin="0,20,10,20"
                 HorizontalAlignment="Right"
-                VerticalAlignment="Bottom"
-                Orientation="Horizontal">
+                Margin="0,20,10,20"
+                Orientation="Horizontal"
+                VerticalAlignment="Bottom">
                 <Button
-                    x:Name="CancelButton"
-                    Width="NaN"
-                    Margin="0,0,10,0"
-                    Padding="30,0"
                     Classes="ToolWindowBorderStyle ToolButtonHover"
                     Focusable="True"
                     HotKey="Escape"
                     IsCancel="True"
-                    IsTabStop="True">
+                    IsTabStop="True"
+                    Margin="0,0,10,0"
+                    Padding="30,0"
+                    Width="NaN"
+                    x:Name="CancelButton">
                     <TextBlock
                         Classes="txt"
                         Foreground="{DynamicResource MainTextColor}"
                         Text="{CompiledBinding Translation.Cancel.Value}" />
                 </Button>
                 <Button
-                    x:Name="ApplyButton"
-                    Width="NaN"
-                    Padding="30,0"
                     Background="{DynamicResource AccentColor}"
                     Classes="ToolWindowBorderStyle PrimaryBtnHover"
                     Focusable="True"
                     HotKey="Enter"
                     IsDefault="True"
-                    IsTabStop="True">
+                    IsTabStop="True"
+                    Padding="30,0"
+                    Width="NaN"
+                    x:Name="ApplyButton">
                     <TextBlock
                         Classes="txt"
                         Foreground="{StaticResource SecondaryTextColor}"
