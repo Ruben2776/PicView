@@ -104,6 +104,41 @@ public class PanoramaDrawTests
     }
 
     [AvaloniaFact]
+    public void Render_SoftwareWhileMoving_FillsEveryPixel()
+    {
+        // The headless renderer is a software one, so a moving view is shaded at half size and stretched
+        var control = new PanoramaControl();
+        var window = Show(control, Side, Side);
+        var texture = Columns(Info(yaw: 33, pitch: 10));
+        control.SetTexture(texture);
+        texture.Release();
+        window.UpdateLayout();
+        control.Zoom(0.9);
+        Assert.True(control.IsMoving);
+
+        var frame = Capture(window);
+        control.ClearTexture();
+        window.Close();
+
+        Assert.DoesNotContain(frame.Pixels, IsBlack);
+    }
+
+    [AvaloniaFact]
+    public void DrawOperation_IsMovingDiffers_NotEqual()
+    {
+        var texture = Columns(Info(yaw: 0, pitch: 0));
+        var bounds = new global::Avalonia.Rect(0, 0, Side, Side);
+        var camera = PanoramaCamera.FromDegrees(0, 0, 90);
+        using var still = new PanoramaDrawOperation(bounds, texture, camera, isMoving: false);
+        using var moving = new PanoramaDrawOperation(bounds, texture, camera, isMoving: true);
+        using var movingToo = new PanoramaDrawOperation(bounds, texture, camera, isMoving: true);
+        texture.Release();
+
+        Assert.False(still.Equals(moving));
+        Assert.True(moving.Equals(movingToo));
+    }
+
+    [AvaloniaFact]
     public void Compile_InvalidSource_ReturnsNull() =>
         Assert.Null(PanoramaShader.Compile("not sksl"));
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -31,6 +32,9 @@ public sealed class PanoramaControl : Control
     /// <summary>The longest time one animation frame moves the view for, so a stalled frame does not make it jump.</summary>
     private const double MaxFrameSeconds = 0.1;
 
+    /// <summary>How long the view must have held still before it is drawn at full quality again.</summary>
+    private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(140);
+
     private readonly Action<TimeSpan> _onAnimationFrame;
 
     private PanoramaTexture? _texture;
@@ -45,6 +49,9 @@ public sealed class PanoramaControl : Control
     private readonly PanoramaDragVelocity _dragVelocity = new();
     private double _yawVelocity;
     private double _pitchVelocity;
+
+    private bool _isMoving;
+    private long _lastMoveTimestamp;
 
     private bool _frameRequested;
     private TimeSpan? _lastFrameTime;
@@ -71,6 +78,9 @@ public sealed class PanoramaControl : Control
 
     /// <summary>A test hook: the animation frames requested from the top level that have not been called back yet.</summary>
     internal int PendingFrameRequests { get; private set; }
+
+    /// <summary>A test hook: whether the view turned lately enough that it is drawn at reduced quality on the software renderer.</summary>
+    internal bool IsMoving => _isMoving;
 
     private PanoramaCamera Camera => PanoramaCamera.FromDegrees(_yaw, _pitch, _verticalFov);
 
@@ -113,6 +123,7 @@ public sealed class PanoramaControl : Control
 
         IsAutoRotating = false;
         _isDragging = false;
+        _isMoving = false;
         _yawVelocity = 0;
         _pitchVelocity = 0;
         InvalidateVisual();
@@ -149,12 +160,9 @@ public sealed class PanoramaControl : Control
         _pitch = PanoramaGeometry.ClampPitch(_pitch + pitchDegrees);
         _yawVelocity = 0;
         _pitchVelocity = 0;
+        MarkMoving();
         InvalidateVisual();
         ViewChanged?.Invoke(this, EventArgs.Empty);
-        if (IsAutoRotating)
-        {
-            EnsureAnimating();
-        }
     }
 
     /// <summary>
@@ -168,6 +176,7 @@ public sealed class PanoramaControl : Control
         }
 
         _verticalFov = PanoramaGeometry.ClampVerticalFov(_verticalFov * factor);
+        MarkMoving();
         InvalidateVisual();
         ViewChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -181,6 +190,7 @@ public sealed class PanoramaControl : Control
         }
 
         _verticalFov = PanoramaGeometry.ClampVerticalFov(degrees);
+        MarkMoving();
         InvalidateVisual();
         ViewChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -191,7 +201,7 @@ public sealed class PanoramaControl : Control
         IsAutoRotating = !IsAutoRotating;
         if (IsAutoRotating)
         {
-            EnsureAnimating();
+            MarkMoving();
         }
 
         ViewChanged?.Invoke(this, EventArgs.Empty);
@@ -243,6 +253,7 @@ public sealed class PanoramaControl : Control
         // Measure the speed of the drag so the view can coast when the pointer lets go
         _dragVelocity.Add(yawDelta, pitchDelta, e.Timestamp);
 
+        MarkMoving();
         InvalidateVisual();
         ViewChanged?.Invoke(this, EventArgs.Empty);
         e.Handled = true;
@@ -261,8 +272,9 @@ public sealed class PanoramaControl : Control
         e.Handled = true;
 
         (_yawVelocity, _pitchVelocity) = _dragVelocity.Release(e.Timestamp);
-        if (IsCoasting)
+        if (IsCoasting || _isMoving)
         {
+            // Coasting carries on turning, and otherwise the view settles to full quality
             EnsureAnimating();
         }
     }
@@ -279,6 +291,10 @@ public sealed class PanoramaControl : Control
         _isDragging = false;
         _yawVelocity = 0;
         _pitchVelocity = 0;
+        if (_isMoving)
+        {
+            EnsureAnimating();
+        }
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -302,8 +318,19 @@ public sealed class PanoramaControl : Control
     {
         if (_texture is { } texture)
         {
-            context.Custom(new PanoramaDrawOperation(new Rect(Bounds.Size), texture, Camera));
+            context.Custom(new PanoramaDrawOperation(new Rect(Bounds.Size), texture, Camera, _isMoving));
         }
+    }
+
+    /// <summary>
+    /// Notes that the camera just changed, so the view is drawn at reduced quality on the software renderer until it has
+    /// held still for <see cref="SettleDelay"/>, and makes sure a frame is coming to settle it.
+    /// </summary>
+    private void MarkMoving()
+    {
+        _isMoving = true;
+        _lastMoveTimestamp = Stopwatch.GetTimestamp();
+        EnsureAnimating();
     }
 
     /// <summary>Asks the top level for the next animation frame, unless one is already asked for.</summary>
@@ -325,8 +352,27 @@ public sealed class PanoramaControl : Control
     {
         PendingFrameRequests--;
         _frameRequested = false;
-        if (!_isAttached || _texture is null || (!IsAutoRotating && !IsCoasting))
+        if (!_isAttached || _texture is null)
         {
+            return;
+        }
+
+        if (!IsAutoRotating && !IsCoasting)
+        {
+            // Nothing is left to move, but the view stays at reduced quality until it has held still for a moment
+            if (_isMoving)
+            {
+                if (Stopwatch.GetElapsedTime(_lastMoveTimestamp) >= SettleDelay)
+                {
+                    _isMoving = false;
+                    InvalidateVisual();
+                }
+                else
+                {
+                    EnsureAnimating();
+                }
+            }
+
             return;
         }
 
@@ -351,12 +397,12 @@ public sealed class PanoramaControl : Control
             }
         }
 
+        _isMoving = true;
+        _lastMoveTimestamp = Stopwatch.GetTimestamp();
         InvalidateVisual();
         ViewChanged?.Invoke(this, EventArgs.Empty);
-        if (IsAutoRotating || IsCoasting)
-        {
-            EnsureAnimating();
-        }
+        // Keeps asking while it moves, and once it has stopped, to settle it
+        EnsureAnimating();
 
         // After EnsureAnimating, which forgets the clock for a loop that starts anew, as this one does not
         _lastFrameTime = time;
@@ -366,7 +412,7 @@ public sealed class PanoramaControl : Control
     {
         base.OnAttachedToVisualTree(e);
         _isAttached = true;
-        if (IsAutoRotating && _texture is not null)
+        if ((IsAutoRotating || _isMoving) && _texture is not null)
         {
             EnsureAnimating();
         }
@@ -376,6 +422,7 @@ public sealed class PanoramaControl : Control
     {
         _isAttached = false;
         _isDragging = false;
+        _isMoving = false;
         _yawVelocity = 0;
         _pitchVelocity = 0;
         base.OnDetachedFromVisualTree(e);
