@@ -1,4 +1,4 @@
-﻿namespace PicView.Core.MacOS;
+namespace PicView.Core.MacOS;
 
 public static class MacOsKeybindings
 {
@@ -38,6 +38,7 @@ public static class MacOsKeybindings
                                                 "F": "Flip",
                                                 "L": "ToggleLooping",
                                                 "C": "Crop",
+                                                "P": "Panorama",
                                                 "Cmd+I": "ImageInfoWindow",
                                                 "I": "ImageInfoWindow",
                                                 "Cmd+Shift+E": "EffectsWindow",

@@ -3788,6 +3788,39 @@
         </DrawingGroup>
     </DrawingImage>
 
+    <DrawingImage x:Key="PanoramaImage">
+        <DrawingGroup>
+            <GeometryDrawing Geometry="M21 12 A9 9 0 1 1 3 12 A9 9 0 0 1 21 12">
+                <GeometryDrawing.Pen>
+                    <Pen
+                        Brush="{DynamicResource MainTextColor}"
+                        LineCap="Round"
+                        LineJoin="Round"
+                        MiterLimit="4"
+                        Thickness="2" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M12 3 A5 9 0 0 0 12 21 A5 9 0 0 0 12 3">
+                <GeometryDrawing.Pen>
+                    <Pen
+                        Brush="{DynamicResource MainTextColor}"
+                        LineCap="Round"
+                        LineJoin="Round"
+                        MiterLimit="4"
+                        Thickness="1.5" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M3.5 12 L20.5 12">
+                <GeometryDrawing.Pen>
+                    <Pen
+                        Brush="{DynamicResource MainTextColor}"
+                        LineCap="Round"
+                        MiterLimit="4"
+                        Thickness="1.5" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingGroup>
+    </DrawingImage>
     <DrawingImage x:Key="CropImage">
         <DrawingGroup>
             <GeometryDrawing Geometry="F1 M6 2L6 16Q6 16.0983 6.00963 16.196Q6.01926 16.2938 6.03843 16.3902Q6.0576 16.4865 6.08612 16.5806Q6.11464 16.6746 6.15224 16.7654Q6.18984 16.8561 6.23616 16.9428Q6.28247 17.0294 6.33706 17.1111Q6.39165 17.1928 6.45398 17.2688Q6.51631 17.3447 6.58579 17.4142Q6.65526 17.4837 6.73121 17.546Q6.80716 17.6084 6.88886 17.6629Q6.97055 17.7175 7.05721 17.7638Q7.14386 17.8102 7.23463 17.8478Q7.32541 17.8854 7.41943 17.9139Q7.51345 17.9424 7.60982 17.9616Q7.70619 17.9807 7.80397 17.9904Q7.90175 18 8 18L22 18">

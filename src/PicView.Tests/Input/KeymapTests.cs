@@ -303,6 +303,43 @@ public class KeymapTests
         Keymap.FromJson(userJson, DefaultsWithAnimation)
             .WithAnimationKeybinds(Keymap.FromJson(null, DefaultsWithAnimation));
 
+    private const string DefaultsWithPanorama = """
+                                                {
+                                                  "P": "Panorama",
+                                                  "C": "Crop"
+                                                }
+                                                """;
+
+    private static Keymap WithPanorama(string userJson) =>
+        Keymap.FromJson(userJson, DefaultsWithPanorama)
+            .WithPanoramaKeybind(Keymap.FromJson(null, DefaultsWithPanorama));
+
+    [Fact]
+    public void WithPanoramaKeybind_FileFromBefore_GainsTheDefaultKeybind()
+    {
+        var keymap = WithPanorama("""{ "X": "Close", "C": "Crop" }""");
+
+        Assert.Equal(KeymapResolution.Action("Panorama"), keymap.Resolve(new Keybind(Key.P)));
+        Assert.Equal(KeymapResolution.Action("Crop"), keymap.Resolve(new Keybind(Key.C)));
+        Assert.Equal(KeymapResolution.Action("Close"), keymap.Resolve(new Keybind(Key.X)));
+    }
+
+    [Fact]
+    public void WithPanoramaKeybind_KeyAlreadyTaken_KeepsItsAction()
+    {
+        var keymap = WithPanorama("""{ "P": "Print" }""");
+
+        Assert.Equal(KeymapResolution.Action("Print"), keymap.Resolve(new Keybind(Key.P)));
+    }
+
+    [Fact]
+    public void WithPanoramaKeybind_NothingToAdd_ReturnsSameKeymap()
+    {
+        var keymap = Keymap.FromJson(null, DefaultsWithPanorama);
+
+        Assert.Same(keymap, keymap.WithPanoramaKeybind(keymap));
+    }
+
     [Fact]
     public void WithAnimationKeybinds_FileFromBefore_GainsTheDefaultKeybinds()
     {

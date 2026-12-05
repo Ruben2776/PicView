@@ -377,6 +377,26 @@ public sealed class Keymap : IEquatable<Keymap>
     }
 
     /// <summary>
+    /// Migrates a keymap from before the Panorama Action: its Keybinds in <paramref name="defaults"/> are added where
+    /// the ordinary layer leaves them free. A Keybind the user gave another Action keeps it.
+    /// </summary>
+    /// <returns>This keymap when nothing needs adding.</returns>
+    public Keymap WithPanoramaKeybind(Keymap defaults)
+    {
+        Dictionary<Keybind, string>? actions = null;
+        foreach (var (keybind, action) in defaults._actions)
+        {
+            if (string.Equals(action, Actions.Panorama, StringComparison.Ordinal) && !_actions.ContainsKey(keybind))
+            {
+                actions ??= new Dictionary<Keybind, string>(_actions);
+                actions[keybind] = action;
+            }
+        }
+
+        return actions is null ? this : new Keymap(actions.ToFrozenDictionary(), _contextual);
+    }
+
+    /// <summary>
     /// Whether binding the arrow Contextual Action <paramref name="contextualAction"/> to <paramref name="keybind"/>
     /// leaves the key doing what it did: the ordinary layer binds it to nothing, or to the Action the arrow falls
     /// through to. Other Contextual Actions always do.
