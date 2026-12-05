@@ -35,7 +35,11 @@ public partial class ClickArrowRight : UserControl
                 vm.TopTitlebarViewModel.CloseDropDownMenu();
                 UIHelper.SetButtonInterval(PolyButton);
             };
-            _ = new HoverFadeButtonHandler(this, PolyButton);
+            // The empty area around the button has no background, so it doesn't take presses (e.g., panning) from
+            // the viewer beneath; the pointer is instead tracked over the parent to show the button nearby
+            _ = Parent is Control parent
+                ? new HoverFadeButtonHandler(this, PolyButton, parent)
+                : new HoverFadeButtonHandler(this, PolyButton);
         };
     }
     
