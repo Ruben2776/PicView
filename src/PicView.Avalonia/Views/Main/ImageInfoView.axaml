@@ -918,7 +918,7 @@
                     <StackPanel IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value}">
 
                         <StackPanel
-                            Height="20"
+                            Height="{StaticResource ImageInfoSectionIconSize}"
                             HorizontalAlignment="Center"
                             Margin="15,20"
                             Orientation="Horizontal">
@@ -1173,7 +1173,7 @@
                     <!--  Gps  -->
                     <StackPanel IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value}">
                         <StackPanel
-                            Height="20"
+                            Height="{StaticResource ImageInfoSectionIconSize}"
                             HorizontalAlignment="Center"
                             Margin="15,20"
                             Orientation="Horizontal">
@@ -1204,7 +1204,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetLatitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
@@ -1233,7 +1233,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxTextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetLongitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
@@ -1262,7 +1262,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetAltitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
@@ -1318,7 +1318,7 @@
                     <!--  Color  -->
                     <StackPanel IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value}">
                         <StackPanel
-                            Height="20"
+                            Height="{StaticResource ImageInfoSectionIconSize}"
                             HorizontalAlignment="Center"
                             Margin="15,20"
                             Orientation="Horizontal">
@@ -1346,7 +1346,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.ColorRepresentation.Choices}"
@@ -1378,7 +1378,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.ResolutionUnit.Choices}"
@@ -1442,7 +1442,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetCompressedBitsPixelCommand}"
                                     CommandParameter="{Binding $self.Text}"
@@ -1468,7 +1468,7 @@
                     <!--  AI Metadata  -->
                     <StackPanel IsEnabled="{CompiledBinding Exif.IsSdMetadataAvailable.Value}" x:Name="SdMetadataPanel">
                         <StackPanel
-                            Height="20"
+                            Height="{StaticResource ImageInfoSectionIconSize}"
                             HorizontalAlignment="Center"
                             Margin="15,20"
                             Orientation="Horizontal">
@@ -1673,7 +1673,7 @@
                     <!--  Camera info  -->
                     <StackPanel IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value}">
                         <StackPanel
-                            Height="20"
+                            Height="{StaticResource ImageInfoSectionIconSize}"
                             HorizontalAlignment="Center"
                             Margin="15,20"
                             Orientation="Horizontal">
@@ -1868,7 +1868,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.ExposureProgram.Choices}"
@@ -2010,7 +2010,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.MeteringMode.Choices}"
@@ -2043,7 +2043,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.Contrast.Choices}"
@@ -2075,7 +2075,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.Saturation.Choices}"
@@ -2108,7 +2108,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.Sharpness.Choices}"
@@ -2140,7 +2140,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.WhiteBalance.Choices}"
@@ -2200,7 +2200,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.FlashMode.Choices}"
@@ -2232,7 +2232,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.LightSource.Choices}"
@@ -2291,7 +2291,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.PhotometricInterpretation.Choices}"

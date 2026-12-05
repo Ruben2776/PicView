@@ -316,8 +316,8 @@
     </Style>
 
     <Style Selector="Path.Xl">
-        <Setter Property="Height" Value="15" />
-        <Setter Property="Width" Value="15" />
+        <Setter Property="Height" Value="19" />
+        <Setter Property="Width" Value="19" />
         <Setter Property="Stretch" Value="Fill" />
     </Style>
 </Styles>
