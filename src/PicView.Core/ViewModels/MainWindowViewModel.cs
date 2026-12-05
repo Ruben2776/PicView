@@ -23,6 +23,7 @@ public class MainWindowViewModel : IDisposable
     public ImageInfoWindowViewModel? InfoWindow { get; set; } 
     public ExifViewModel? Exif { get; set; }
     public ResizeImageViewModel? ResizeImageViewModel { get; set; }
+    public EffectsViewModel? Effects { get; set; }
 
     #region Window state
     public ClickedButton ClickedButton { get; set; }
@@ -206,6 +207,7 @@ public class MainWindowViewModel : IDisposable
     {
         // Null until the dialog first opens
         ResizeImageViewModel?.Dispose();
+        Effects?.Dispose();
         Availability.Dispose();
         Disposable.Dispose(
             ScrollViewerWidth,

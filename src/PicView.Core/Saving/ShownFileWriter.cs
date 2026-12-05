@@ -17,9 +17,17 @@ namespace PicView.Core.Saving;
 /// Writes the image a tab shows: reads its source, applies the tab's turn and flip and the job's edits, and encodes
 /// the result where the job says. Every writer of the shown image goes through it.
 /// </summary>
-/// <param name="getEffects">The effects view model, if the effects window has been opened.</param>
-public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
+public sealed class ShownFileWriter
 {
+    private readonly Func<TabViewModel, EffectsViewModel?> _getEffects;
+
+    /// <param name="getEffects">The effects view model for the tab, if its Effects tool has been opened.</param>
+    public ShownFileWriter(Func<TabViewModel, EffectsViewModel?> getEffects) => _getEffects = getEffects;
+
+    /// <summary>For callers whose effects view model is not specific to a tab.</summary>
+    public ShownFileWriter(Func<EffectsViewModel?> getEffects) : this(_ => getEffects())
+    {
+    }
     // One write at a time per tab, across writers: a second write must read the turn after the first one's reshow has
     // reset it, or a turned file is turned twice
     private static readonly ConditionalWeakTable<TabViewModel, SemaphoreSlim> WriteGates = new();
@@ -45,7 +53,7 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
             return false;
         }
 
-        using var render = getEffects()?.CloneRender(file);
+        using var render = _getEffects(tab)?.CloneRender(file);
         return render is not null;
     }
 
@@ -111,7 +119,7 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
         }
 
         WriteResult result;
-        if (overItself && IsUnchanged(job, file!, isSvg, orientation))
+        if (overItself && IsUnchanged(tab, job, file!, isSvg, orientation))
         {
             // Encoding the file again would only lose quality and add a Recycle Bin copy; the follow-up forgets the
             // cached image and thumbnail
@@ -181,7 +189,8 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
 
     // Whether a write over the file itself would write the file as it is: no turn or flip, no edits and no Effects
     // Render. The format is the file's own, as the path is
-    private bool IsUnchanged(ShownFileWrite job, FileInfo file, bool isSvg, Orientation orientation)
+    private bool IsUnchanged(TabViewModel tab, ShownFileWrite job, FileInfo file, bool isSvg,
+        Orientation orientation)
     {
         if (job.Edits != default || orientation != Orientation.Upright)
         {
@@ -193,7 +202,7 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
             return true;
         }
 
-        using var render = getEffects()?.CloneRender(file);
+        using var render = _getEffects(tab)?.CloneRender(file);
         return render is null;
     }
 
@@ -223,7 +232,7 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
             await RemoveOriginalAsync(tab.Services?.Platform, original).ConfigureAwait(false);
         }
 
-        await ResetEffectsAsync(result).ConfigureAwait(false);
+        await ResetEffectsAsync(tab, result).ConfigureAwait(false);
     }
 
     // Sends the original to the Recycle Bin when its drive has one and the user keeps Recycle On Save on, and deletes it
@@ -270,7 +279,7 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
                 tab.ForgetRewritten(path);
             }
 
-            await ResetEffectsAsync(result).ConfigureAwait(false);
+            await ResetEffectsAsync(tab, result).ConfigureAwait(false);
         }
         catch (Exception e)
         {
@@ -280,9 +289,9 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
     }
 
     // Resets the effects that were written into the file
-    private async ValueTask ResetEffectsAsync(WriteResult result)
+    private async ValueTask ResetEffectsAsync(TabViewModel tab, WriteResult result)
     {
-        if (!result.EffectsApplied || getEffects() is not { } effects)
+        if (!result.EffectsApplied || _getEffects(tab) is not { } effects)
         {
             return;
         }
@@ -353,7 +362,7 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
             return SingleImagePixels?.Read(tab);
         }
 
-        if (source is WriteSource.SaveSource && !isSvg && getEffects()?.CloneRender(file) is { } render)
+        if (source is WriteSource.SaveSource && !isSvg && _getEffects(tab)?.CloneRender(file) is { } render)
         {
             effectsApplied = true;
             return render;

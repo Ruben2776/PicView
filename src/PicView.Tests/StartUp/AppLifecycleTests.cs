@@ -1834,7 +1834,7 @@ public class AppLifecycleTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
-    public async Task ShowEffectsWindow_FromTwoMainWindows_OpensOneEffectsWindow()
+    public async Task ShowEffectsWindow_FromTwoMainWindows_OpensAnEffectsWindowForEach()
     {
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
@@ -1844,22 +1844,26 @@ public class AppLifecycleTests : IAsyncDisposable
         await first.MainWindowInitializer.ShowEffectsWindow();
         await second.MainWindowInitializer.ShowEffectsWindow();
 
-        Assert.Single(_provider.EffectsWindows);
+        Assert.Equal(2, _provider.EffectsWindows.Count);
     }
 
     [AvaloniaFact]
-    public async Task CloseAsync_MainWindowEffectsWasOpenedFrom_KeepsEffectsOpenForTheOtherMainWindow()
+    public async Task CloseAsync_MainWindow_ClosesItsEffectsAndKeepsTheOtherOpen()
     {
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
         var first = app.MainWindows.Open[0];
-        await app.MainWindows.OpenNewAsync(app.MainWindows.Open[0]);
+        var second = await app.MainWindows.OpenNewAsync(app.MainWindows.Open[0]);
         await first.MainWindowInitializer.ShowEffectsWindow();
-        var effects = Assert.Single(_provider.EffectsWindows);
+        await second.MainWindowInitializer.ShowEffectsWindow();
+        Assert.Equal(2, _provider.EffectsWindows.Count);
+        var firstEffects = _provider.EffectsWindows[0];
+        var secondEffects = _provider.EffectsWindows[1];
 
         await app.MainWindows.CloseAsync(first);
 
-        Assert.True(effects.IsVisible);
+        Assert.False(firstEffects.IsVisible);
+        Assert.True(secondEffects.IsVisible);
     }
 
     [AvaloniaFact]
@@ -4111,9 +4115,9 @@ public class AppLifecycleTests : IAsyncDisposable
         }
         public Window CreateFileAssociationsWindow() => Track(new Window());
 
-        public Window CreateEffectsWindow()
+        public Window CreateEffectsWindow(MainWindowViewModel vm)
         {
-            var window = Track(new Window());
+            var window = Track(new ToolShellWindow());
             EffectsWindows.Add(window);
             return window;
         }

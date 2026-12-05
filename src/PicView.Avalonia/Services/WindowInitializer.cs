@@ -34,8 +34,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     public ToolWindows ToolWindows => field ??= new ToolWindows(mainWindow, _toolWindows);
 
     /// <summary>
-    /// Opens the App Windows, shared by every Main Window, and Effects. A window opened outside the lifecycle, as in
-    /// some tests, opens them as its own.
+    /// Opens the App Windows, shared by every Main Window. A window opened outside the lifecycle, as in some tests,
+    /// opens them as its own.
     /// </summary>
     private SecondaryWindowOpener AppWindows => mainWindow.Lifecycle?.AppWindows ?? _toolWindows;
 
@@ -226,33 +226,55 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
 
     public async Task ShowEffectsWindow()
     {
-        if (CurrentCore() is not { } core)
+        if (mainWindow.ViewModel is not { } vm)
         {
             return;
         }
 
-        core.Effects ??= new EffectsViewModel(
-            core.MainWindows.ActiveWindow
-                .Select(window => window?.WindowTabs.ActiveTab.AsObservable() ?? Observable.Return<TabViewModel>(null!))
-                .Switch()
-                .Select(tab => tab?.FileInfo.AsObservable() ?? Observable.Return<FileInfo?>(null))
-                .Switch(),
+        var effects = vm.Effects ??= new EffectsViewModel(
+            vm.WindowTabs.ActiveTab.Select(tab => tab.FileInfo.AsObservable()).Switch(),
             ImageEffectsHelper.ApplyEffects);
-        if (core.Effects.WindowConfig is null)
+        if (effects.WindowConfig is null)
         {
-            core.Effects.WindowConfig = new EffectsWindowConfig();
-            core.Effects.WindowConfig.Load();
+            effects.WindowConfig = new EffectsWindowConfig();
+            effects.WindowConfig.Load();
         }
 
-        var config = core.Effects.WindowConfig;
-        // Effects works on the Active Main Window, so like the App Windows there is one for the whole app, owned by no
-        // Main Window, and it closes with the last one
-        await AppWindows.OpenAsync(SecondaryWindowKind.Effects, new SecondaryWindowSpec(
-            factory => factory.CreateEffectsWindow())
+        IDisposable? stateRequests = null;
+        var config = effects.WindowConfig;
+        await ToolWindows.OpenAsync(new ToolWindowSpec(
+            SecondaryWindowKind.Effects,
+            () => new EffectsView
+            {
+                CloseRequested = () => _ = ToolWindows.CloseAsync(SecondaryWindowKind.Effects)
+            },
+            factory => factory.CreateEffectsWindow(vm),
+            config.WindowProperties!,
+            config.SaveAsync)
         {
             Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.Effects),
-            Placement = new SecondaryWindowPlacement.Remembered(config.WindowProperties!, config.SaveAsync),
-            Configure = window => window.DataContext = core
+            WindowedOwner = WindowOwner.MainWindowExceptMacOS,
+            CanResize = false,
+            DataContext = vm,
+            OnStateChanged = state => effects.State.Value = state,
+            OnDockableEdgesChanged = (left, right) =>
+            {
+                effects.CanDockLeft.Value = left;
+                effects.CanDockRight.Value = right;
+            },
+            OnOpened = _ =>
+            {
+                stateRequests = ToolWindows.IsOpen(SecondaryWindowKind.Effects)
+                    ? FollowStateRequests(SecondaryWindowKind.Effects, effects.State)
+                    : null;
+                return Task.CompletedTask;
+            },
+            OnClosing = view =>
+            {
+                stateRequests?.Dispose();
+                ((EffectsView)view).Teardown();
+                return Task.CompletedTask;
+            }
         }).ConfigureAwait(false);
     }
 

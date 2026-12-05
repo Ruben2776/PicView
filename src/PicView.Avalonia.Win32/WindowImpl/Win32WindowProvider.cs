@@ -24,7 +24,7 @@ public class Win32WindowProvider : IWindowProvider
     public Window CreateFileAssociationsWindow() => new FileAssociationWindow();
 
 
-    public Window CreateEffectsWindow() => new EffectsWindow();
+    public Window CreateEffectsWindow(MainWindowViewModel vm) => new EffectsWindow(vm);
 
     public Window CreateImageInfoWindow(MainWindowViewModel vm) => new ImageInfoWindow(vm);
 

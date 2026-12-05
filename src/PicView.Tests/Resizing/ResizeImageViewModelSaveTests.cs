@@ -169,7 +169,7 @@ public class ResizeImageViewModelSaveTests : IDisposable
     {
         var path = WriteImage("a.png", 4, 2);
         var (mainVm, resizeVm, tab) = await CreateAsync(path);
-        mainVm.Core.Effects = await RenderBlueAsync(tab);
+        mainVm.Effects = await RenderBlueAsync(tab);
         AskFor(resizeVm, 2, 1);
 
         await resizeVm.SaveImage();
@@ -300,7 +300,6 @@ public class ResizeImageViewModelSaveTests : IDisposable
             using var shown = new MagickImage(file);
             return Task.FromResult<MagickImage?>(new MagickImage(MagickColors.Blue, shown.Width, shown.Height));
         });
-        _disposables.Add(effects);
         var published = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var subscription = effects.Rendered.Subscribe(_ => published.TrySetResult());
 

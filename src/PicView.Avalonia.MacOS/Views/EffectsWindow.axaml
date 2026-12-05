@@ -4,9 +4,8 @@
     ExtendClientAreaToDecorationsHint="True"
     SizeToContent="WidthAndHeight"
     x:Class="PicView.Avalonia.MacOS.Views.EffectsWindow"
-    x:DataType="viewModels:CoreViewModel"
+    x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Border
@@ -28,10 +27,10 @@
                     TextAlignment="Center" />
             </DockPanel>
 
-            <main:EffectsView
+            <Border
+                x:Name="ToolHost"
                 Background="{DynamicResource WindowMainBackgroundColor}"
-                Margin="0,28,0,0"
-                x:Name="XEffectsView" />
+                Margin="0,28,0,0" />
         </Panel>
     </Border>
 </Window>

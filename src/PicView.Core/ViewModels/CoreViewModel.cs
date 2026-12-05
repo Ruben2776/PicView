@@ -27,7 +27,7 @@ public class CoreViewModel
         SharedCache = new SharedImageCache(file => imageLoader(file, this));
         GlobalSettings = globalSettings ?? new GlobalSettingsViewModel();
         GallerySettings = new GallerySharedSettingsViewModel(saveGallerySettings);
-        Writer = new ShownFileWriter(() => Effects);
+        Writer = new ShownFileWriter(tab => tab.ParentWindowContext?.Effects);
     }
 
     /// <summary>For a loader that does not need the view model, as most tests have.</summary>
@@ -89,7 +89,6 @@ public class CoreViewModel
     public KeybindingsViewModel? Keybindings { get; set; }
     public SettingsViewModel? SettingsViewModel { get; set; } // Single settings window
     public AboutViewModel? AboutView { get; set; } // Single about window
-    public EffectsViewModel? Effects { get; set; }
     public BatchResizeViewModel? BatchResize { get; set; }
     public FileAssociationsViewModel? AssociationsViewModel { get; set; }
     

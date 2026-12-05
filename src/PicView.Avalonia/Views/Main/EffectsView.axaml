@@ -2,11 +2,14 @@
     x:Class="PicView.Avalonia.Views.Main.EffectsView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters;assembly=PicView.Avalonia"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
-    x:DataType="viewModels:CoreViewModel">
+    Background="Transparent"
+    Focusable="True"
+    x:DataType="viewModels:MainWindowViewModel">
 
     <UserControl.Styles>
         <Styles>
@@ -63,11 +66,31 @@
     <UserControl.ContextMenu>
         <ContextMenu x:Name="EffectsContextMenu">
             <customControls:StyledMenuItem
-                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                Header="{CompiledBinding Translation.Window.Value, Mode=OneWay}"
+                IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Windowed}"
+                MinWidth="180"
+                ToggleType="Radio" />
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.Floating.Value, Mode=OneWay}"
+                IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Floating}"
+                ToggleType="Radio" />
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.DockedLeft.Value, Mode=OneWay}"
+                IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                IsEnabled="{Binding Effects.CanDockLeft.Value}"
+                ToggleType="Radio" />
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.DockedRight.Value, Mode=OneWay}"
+                IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                IsEnabled="{Binding Effects.CanDockRight.Value}"
+                ToggleType="Radio" />
+            <Separator />
+            <customControls:StyledMenuItem
+                Command="{Binding RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.Save}"
                 Header="{CompiledBinding Translation.Save.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path
                         Width="12"
@@ -78,10 +101,10 @@
                 </MenuItem.Icon>
             </customControls:StyledMenuItem>
             <customControls:StyledMenuItem
-                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                Command="{Binding RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                 Header="{CompiledBinding Translation.SaveAs.Value}"
-                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path
                         Width="12"
@@ -92,11 +115,11 @@
                 </MenuItem.Icon>
             </customControls:StyledMenuItem>
             <customControls:StyledMenuItem
-                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                Command="{Binding RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.CopyImage}"
                 Header="{CompiledBinding Translation.CopyImage.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.CanCopyImage.Value, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.CanCopyImage.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path
                         Width="12"
@@ -108,11 +131,11 @@
             </customControls:StyledMenuItem>
             <Separator />
             <customControls:StyledMenuItem
-                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                Command="{Binding RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.SetAsWallpaper}"
                 Header="{CompiledBinding Translation.SetAsWallpaper.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image Classes="WallpaperImage" />
                 </MenuItem.Icon>
@@ -217,9 +240,9 @@
                     x:Name="SaveButton"
                     Width="195"
                     Classes="accent"
-                    Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    Command="{Binding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.Save}"
-                    IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                     <TextBlock
                         Classes="txt"
                         Foreground="{StaticResource SecondaryTextColor}"
@@ -234,11 +257,11 @@
                             <MenuItem
                                 MinWidth="185"
                                 Classes="rounded"
-                                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                                Command="{Binding RunActionCommand}"
                                 CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                                 Header="{CompiledBinding Translation.SaveAs.Value,
                                                          Mode=OneWay}"
-                                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}" />
+                                IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}" />
                         </MenuFlyout>
                     </SplitButton.Flyout>
                 </SplitButton>
