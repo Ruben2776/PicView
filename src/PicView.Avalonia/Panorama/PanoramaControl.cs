@@ -42,7 +42,7 @@ public sealed class PanoramaControl : Control
 
     private bool _isDragging;
     private Point _lastPointer;
-    private ulong _lastPointerTimestamp;
+    private readonly PanoramaDragVelocity _dragVelocity = new();
     private double _yawVelocity;
     private double _pitchVelocity;
 
@@ -207,7 +207,7 @@ public sealed class PanoramaControl : Control
 
         _isDragging = true;
         _lastPointer = e.GetPosition(this);
-        _lastPointerTimestamp = e.Timestamp;
+        _dragVelocity.Start(e.Timestamp);
         _yawVelocity = 0;
         _pitchVelocity = 0;
         e.Pointer.Capture(this);
@@ -226,8 +226,6 @@ public sealed class PanoramaControl : Control
         var deltaX = position.X - _lastPointer.X;
         var deltaY = position.Y - _lastPointer.Y;
         _lastPointer = position;
-        var milliseconds = e.Timestamp > _lastPointerTimestamp ? e.Timestamp - _lastPointerTimestamp : 0;
-        _lastPointerTimestamp = e.Timestamp;
 
         if (Bounds.Width <= 0 || Bounds.Height <= 0)
         {
@@ -242,10 +240,8 @@ public sealed class PanoramaControl : Control
         _yaw += yawDelta;
         _pitch = PanoramaGeometry.ClampPitch(_pitch + pitchDelta);
 
-        // Remember the speed of the last movement so the view can coast when the pointer lets go
-        var seconds = Math.Max(milliseconds, 1) / 1000.0;
-        _yawVelocity = yawDelta / seconds;
-        _pitchVelocity = pitchDelta / seconds;
+        // Measure the speed of the drag so the view can coast when the pointer lets go
+        _dragVelocity.Add(yawDelta, pitchDelta, e.Timestamp);
 
         InvalidateVisual();
         ViewChanged?.Invoke(this, EventArgs.Empty);
@@ -264,6 +260,7 @@ public sealed class PanoramaControl : Control
         e.Pointer.Capture(null);
         e.Handled = true;
 
+        (_yawVelocity, _pitchVelocity) = _dragVelocity.Release(e.Timestamp);
         if (IsCoasting)
         {
             EnsureAnimating();

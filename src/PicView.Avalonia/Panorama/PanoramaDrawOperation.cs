@@ -66,9 +66,14 @@ internal sealed class PanoramaDrawOperation(Rect bounds, PanoramaTexture texture
         }
 
         var info = _texture.Info;
+        var fullWidth = info.FullWidth is 0 ? info.Width : info.FullWidth;
+        var fullHeight = info.FullHeight is 0 ? info.Height : info.FullHeight;
+        // An image that spans every latitude ends at the poles, where its top and bottom rows are read up to the edge
+        // rather than fading into the black around a crop
+        var spansAllLatitudes = info.CropTop is 0 && info.Height >= fullHeight;
         using var image = _texture.Image.ToShader(
             info.WrapsHorizontally ? SKShaderTileMode.Repeat : SKShaderTileMode.Decal,
-            SKShaderTileMode.Decal,
+            spansAllLatitudes ? SKShaderTileMode.Clamp : SKShaderTileMode.Decal,
             new SKSamplingOptions(SKFilterMode.Linear));
 
         var (forward, right, up) = PanoramaGeometry.Basis(_camera);
@@ -80,9 +85,7 @@ internal sealed class PanoramaDrawOperation(Rect bounds, PanoramaTexture texture
         uniforms["up"] = new SKPoint3(up.X, up.Y, up.Z);
         uniforms["focal"] = (float)focal;
         uniforms["center"] = new SKPoint((float)center.X, (float)center.Y);
-        uniforms["fullSize"] = new SKPoint(
-            info.FullWidth is 0 ? info.Width : info.FullWidth,
-            info.FullHeight is 0 ? info.Height : info.FullHeight);
+        uniforms["fullSize"] = new SKPoint(fullWidth, fullHeight);
         uniforms["crop"] = new SKPoint(info.CropLeft, info.CropTop);
 
         using var children = new SKRuntimeEffectChildren(effect);

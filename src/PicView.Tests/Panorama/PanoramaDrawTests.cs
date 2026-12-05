@@ -72,6 +72,26 @@ public class PanoramaDrawTests
     }
 
     [AvaloniaFact]
+    public void Render_FullHeightLookingUp_PoleIsNotDark()
+    {
+        // A sphere that spans every latitude shows its top row up to the pole, rather than fading it to black
+        var frame = RenderSphere(Info(yaw: 0, pitch: 85), verticalFov: 15);
+
+        Assert.DoesNotContain(frame.Pixels, IsBlack);
+    }
+
+    [AvaloniaFact]
+    public void Render_PartialLatitudesLookingUp_SkyIsBlack()
+    {
+        // The middle half of the sphere's latitudes, 45° either side of the horizon: the sky is not in the image
+        var info = Info(yaw: 0, pitch: 85) with { FullHeight = 8, CropTop = 2 };
+
+        var frame = RenderSphere(info, verticalFov: 15);
+
+        Assert.Equal(((byte)0, (byte)0, (byte)0), frame.At(16, 16));
+    }
+
+    [AvaloniaFact]
     public void Render_NoTexture_DrawsNothing()
     {
         var control = new PanoramaControl();
@@ -163,18 +183,23 @@ public class PanoramaDrawTests
         return new PanoramaTexture(SKImage.FromBitmap(bitmap), info);
     }
 
-    /// <summary>Draws the sphere of <paramref name="info"/> in a 32x32 view, 90° tall, so the focal length is 16.</summary>
-    private static Frame RenderSphere(PanoramaInfo info)
+    /// <summary>
+    /// Draws the sphere of <paramref name="info"/> in a 32x32 view, <paramref name="verticalFov"/> tall. At 90° the
+    /// focal length is 16.
+    /// </summary>
+    private static Frame RenderSphere(PanoramaInfo info, double verticalFov = 90)
     {
         var control = new PanoramaControl();
         var window = Show(control, Side, Side);
         var texture = Columns(info);
         control.SetTexture(texture);
         texture.Release();
-        control.SetVerticalFieldOfView(90);
+        // Layout first, so fitting the field of view to the view's shape does not undo the one set here
+        window.UpdateLayout();
+        control.SetVerticalFieldOfView(verticalFov);
 
         var frame = Capture(window);
-        Assert.Equal(90, control.VerticalFovDegrees, 6);
+        Assert.Equal(verticalFov, control.VerticalFovDegrees, 6);
 
         control.ClearTexture();
         window.Close();
