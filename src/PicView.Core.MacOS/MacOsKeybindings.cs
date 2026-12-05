@@ -1,4 +1,4 @@
-namespace PicView.Core.MacOS;
+﻿namespace PicView.Core.MacOS;
 
 public static class MacOsKeybindings
 {

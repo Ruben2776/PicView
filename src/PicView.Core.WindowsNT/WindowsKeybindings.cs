@@ -1,4 +1,4 @@
-namespace PicView.Core.WindowsNT;
+﻿namespace PicView.Core.WindowsNT;
 
 public static class WindowsKeybindings
 {

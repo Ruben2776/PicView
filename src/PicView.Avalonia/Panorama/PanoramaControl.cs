@@ -145,7 +145,7 @@ public sealed class PanoramaControl : Control
     }
 
     /// <summary>
-    /// Widens or narrows the view, as the wheel does: a factor below one widens it.
+    /// Multiplies the vertical field of view by <paramref name="factor"/>: below one narrows the view (zooms in), above one widens it (zooms out).
     /// </summary>
     public void Zoom(double factor)
     {
