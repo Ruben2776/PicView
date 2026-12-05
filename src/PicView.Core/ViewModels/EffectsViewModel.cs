@@ -3,6 +3,7 @@ using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.ImageEffects;
 using PicView.Core.Localization;
+using PicView.Core.ToolWindows;
 using R3;
 
 namespace PicView.Core.ViewModels;
@@ -30,6 +31,15 @@ public class EffectsViewModel : IDisposable
     /// </summary>
     public Observable<MagickImage> Rendered => _rendered;
     public EffectsWindowConfig? WindowConfig { get; set; }
+
+    /// <summary>Where the tool is shown: in its own window, floating over the Main Window, or docked at a side.</summary>
+    public BindableReactiveProperty<ToolWindowState> State { get; } = new(ToolWindowState.Windowed);
+
+    /// <summary>Whether the tool may dock at the left, as another tool may already hold that side.</summary>
+    public BindableReactiveProperty<bool> CanDockLeft { get; } = new(true);
+
+    /// <inheritdoc cref="CanDockLeft"/>
+    public BindableReactiveProperty<bool> CanDockRight { get; } = new(true);
 
     #region Properties
 
@@ -562,6 +572,9 @@ public class EffectsViewModel : IDisposable
         _rendered.Dispose();
         SelectedPreset.Dispose();
         IsResetVisible.Dispose();
+        State.Dispose();
+        CanDockLeft.Dispose();
+        CanDockRight.Dispose();
         SetEffectsRender(null, null);
     }
 }

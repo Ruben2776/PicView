@@ -23,7 +23,7 @@ internal sealed class TestMainWindow(IWindowModeAdapter adapter, IWindowProvider
         public Window CreateAboutWindow() => throw new NotSupportedException();
         public Window CreateBatchResizeWindow() => throw new NotSupportedException();
         public Window CreateFileAssociationsWindow() => throw new NotSupportedException();
-        public Window CreateEffectsWindow() => throw new NotSupportedException();
+        public Window CreateEffectsWindow(MainWindowViewModel vm) => throw new NotSupportedException();
         public Window CreateImageInfoWindow(MainWindowViewModel vm) => throw new NotSupportedException();
         public Window CreateKeybindingsWindow() => throw new NotSupportedException();
         public Window CreateSettingsWindow(SettingsWindowConfig config) => throw new NotSupportedException();
