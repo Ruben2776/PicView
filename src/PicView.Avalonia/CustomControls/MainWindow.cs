@@ -501,15 +501,9 @@ public abstract class MainWindow : Window, IMainWindow
         {
             switch (width)
             {
-                case < SizeDefaults.FullBtnBp and > SizeDefaults.SearchResetAndRotateBtnBp:
-                    UIHelper.GetFileMenu.Margin = new Thickness(0, 0, 115, 0);
-                    break;
                 case <= SizeDefaults.BottomMenusBp:
                     vm.TopTitlebarViewModel.DropDownMenu.IsFileMenuVisible.Value = false;
                     AddQuickEditingDialog();
-                    break;
-                default:
-                    UIHelper.GetFileMenu.Margin = new Thickness(0, 0, 147, 0);
                     break;
             }
         }
@@ -521,15 +515,9 @@ public abstract class MainWindow : Window, IMainWindow
 
         switch (width)
         {
-            case < SizeDefaults.FullBtnBp and > SizeDefaults.SearchResetAndRotateBtnBp:
-                UIHelper.GetSettingsMenu.Margin = new Thickness(0, 0, -102, 0);
-                break;
             case <= SizeDefaults.BottomMenusBp:
                 vm.TopTitlebarViewModel.DropDownMenu.IsSettingsMenuVisible.Value = false;
                 AddQuickSettingsDialog();
-                break;
-            default:
-                UIHelper.GetSettingsMenu.Margin = new Thickness(0, 0, -40, 0);
                 break;
         }
     }
