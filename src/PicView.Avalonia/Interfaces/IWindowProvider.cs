@@ -22,7 +22,7 @@ public interface IWindowProvider
     Window CreateAboutWindow();
     Window CreateBatchResizeWindow();
     Window CreateFileAssociationsWindow();
-    Window CreateEffectsWindow();
+    Window CreateEffectsWindow(MainWindowViewModel vm);
     Window CreateImageInfoWindow(MainWindowViewModel vm);
     Window CreateKeybindingsWindow();
     Window CreateSettingsWindow(SettingsWindowConfig config);
