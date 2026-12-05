@@ -226,8 +226,8 @@ public class UIProperties
     public bool RecycleOnSave { get; set; } = true;
 
     /// <summary>
-    /// Whether a picture with the 2:1 shape of a spherical panorama (or one whose metadata declares it)
-    /// is opened as a sphere by itself, without the user asking for it.
+    /// Whether a picture whose GPano metadata declares a spherical panorama
+    /// is opened as a sphere by itself, without the user asking for it. A plain 2:1 picture stays flat.
     /// </summary>
     public bool AutoRecognizePanorama { get; set; } = true;
 

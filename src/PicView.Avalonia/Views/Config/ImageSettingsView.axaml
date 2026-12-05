@@ -50,7 +50,7 @@
                 x:Name="AutoPlayMotionPhotosToggleButton" />
         </Border>
 
-        <!--  Open a 2:1 picture as a sphere by itself  -->
+        <!--  Open a GPano 360° panorama as a sphere by itself  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="AutoRecognizePanorama">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"

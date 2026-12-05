@@ -45,7 +45,7 @@ public class LanguageModel
     public string? AutoFitWindow { get; set; }
     public string? AutoPlayMotionPhotos { get; set; }
 
-    /// <summary>Whether a 2:1 picture is opened as a sphere without being asked.</summary>
+    /// <summary>Whether a GPano 360° panorama is opened as a sphere without being asked.</summary>
     public string? AutoRecognizePanorama { get; set; }
     public string? AutoRotate { get; set; }
     public string? BadArchive { get; set; }

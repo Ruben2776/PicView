@@ -32,7 +32,7 @@
   "Auto": "Automatski",
   "AutoFitWindow": "Automatsko uklapanje prozora",
   "AutoPlayMotionPhotos": "Automatsko puštanje fotografija u pokretu",
-  "AutoRecognizePanorama": "Automatski otvori fotografije 2:1 kao panorame",
+  "AutoRecognizePanorama": "Automatski otvori panorame od 360°",
   "AutoRotate": "Automatska šetnja",
   "BadArchive": "Arhiva ne može biti obrađena",
   "Base64Image": "Base64 slika",
