@@ -19,7 +19,7 @@ public class ImageModel : IDisposable
 
     /// <summary>
     /// The sphere a 360° photo is shown in, or null when the image is not a panorama. Only the geometry is
-    /// recorded here; the pixels are read when the panorama is first shown.
+    /// recorded here; the pixels come from the cached bitmap when the sphere opens.
     /// </summary>
     public PanoramaInfo? Panorama { get; set; }
 

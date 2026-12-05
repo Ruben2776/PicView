@@ -47,13 +47,11 @@ public static class PanoramaDetector
     }
 
     /// <summary>
-    /// Whether the metadata declares a panorama of a projection this viewer cannot draw, such as a cylindrical
-    /// or a cubemap one.
+    /// Whether the metadata declares a projection this viewer cannot draw, such as a cylindrical or a cubemap one,
+    /// whatever it says about the viewer flag.
     /// </summary>
     private static bool DeclaresAnotherProjection(string? xmp) =>
         !string.IsNullOrEmpty(xmp) &&
-        TryReadAttribute(xmp, UsePanoramaViewer, out var viewer) &&
-        viewer.Equals("True", StringComparison.OrdinalIgnoreCase) &&
         TryReadAttribute(xmp, ProjectionType, out var projection) &&
         !projection.Equals(Equirectangular, StringComparison.OrdinalIgnoreCase);
 
@@ -68,16 +66,14 @@ public static class PanoramaDetector
             return null;
         }
 
-        var declaresPanorama = TryReadAttribute(xmp, UsePanoramaViewer, out var viewer) &&
-                               viewer.Equals("True", StringComparison.OrdinalIgnoreCase);
+        // An equirectangular projection is a panorama on its own. Without a projection, the viewer flag decides.
+        // Any other projection (cylindrical, cubemap…) is left to the flat viewer
+        var hasProjection = TryReadAttribute(xmp, ProjectionType, out var projection);
+        var declaresPanorama = hasProjection
+            ? projection.Equals(Equirectangular, StringComparison.OrdinalIgnoreCase)
+            : TryReadAttribute(xmp, UsePanoramaViewer, out var viewer) &&
+              viewer.Equals("True", StringComparison.OrdinalIgnoreCase);
         if (!declaresPanorama)
-        {
-            return null;
-        }
-
-        // A panorama that names another projection (cylindrical, cubemap…) is left to the flat viewer
-        if (TryReadAttribute(xmp, ProjectionType, out var projection) &&
-            !projection.Equals(Equirectangular, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }

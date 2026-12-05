@@ -70,6 +70,34 @@ public class PanoramaDetectorTests
     }
 
     [Fact]
+    public void TryDetect_ProjectionTypeEquirectangularOnly_IsXmpMetadata()
+    {
+        const string packet = "<GPano:ProjectionType>equirectangular</GPano:ProjectionType>";
+
+        var info = PanoramaDetector.TryDetect(2000, 1000, packet);
+
+        Assert.Equal(PanoramaSource.XmpMetadata, info?.Source);
+    }
+
+    [Fact]
+    public void TryDetect_UsePanoramaViewerWithoutProjection_IsXmpMetadata()
+    {
+        const string packet = "<GPano:UsePanoramaViewer>True</GPano:UsePanoramaViewer>";
+
+        var info = PanoramaDetector.TryDetect(3000, 1000, packet);
+
+        Assert.Equal(PanoramaSource.XmpMetadata, info?.Source);
+    }
+
+    [Fact]
+    public void TryDetect_CylindricalWithoutUsePanoramaViewer_ReturnsNull()
+    {
+        const string packet = "<GPano:ProjectionType>cylindrical</GPano:ProjectionType>";
+
+        Assert.Null(PanoramaDetector.TryDetect(2000, 1000, packet));
+    }
+
+    [Fact]
     public void TryDetect_MetadataNotAPanorama_ReturnsNull()
     {
         const string notAPanorama = "<GPano:UsePanoramaViewer>False</GPano:UsePanoramaViewer>";
