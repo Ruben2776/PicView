@@ -4,6 +4,7 @@
     x:Class="PicView.Avalonia.Views.UC.BottomBar"
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:buttons="clr-namespace:PicView.Avalonia.Views.UC.Buttons"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
@@ -760,232 +761,73 @@
         <Panel>
             <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
 
-                <customControls:IconButton
+                <buttons:OpenToolbarButton
                     Background="{DynamicResource BottomBarButtonBackgroundColor}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="1,0,1,0"
-                    Classes="BottomBarHover"
+                    BorderThickness="1,0,0,0"
                     ContextMenu="{StaticResource OpenMenu}"
-                    Foreground="{DynamicResource BottomBarForegroundColor}"
-                    Height="{CompiledBinding BottombarHeight.Value}"
-                    Icon="{StaticResource OpenFolderImage}"
-                    IconHeight="17"
-                    IconWidth="20"
-                    IsTabStop="False"
-                    ToolTip.HorizontalOffset="15"
-                    ToolTip.Tip="{CompiledBinding Translation.OpenFileDialog.Value}"
-                    Width="38"
                     x:Name="FileMenuButton" />
 
-                <customControls:IconButton
-                    Background="{DynamicResource BottomBarToolBtnBackground}"
+                <buttons:ZoomOutToolbarButton
+                    Background="{DynamicResource BottomBarNavBtnBackground}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="0,0,1,0"
-                    Classes="BottomBarToolHover"
-                    Command="{CompiledBinding RunActionCommand}"
-                    CommandParameter="{x:Static keybindings:Actions.ZoomOut}"
+                    BorderThickness="1,0,1,0"
                     ContextMenu="{StaticResource RotationContextMenu}"
-                    Foreground="{DynamicResource BottomBarForegroundColor}"
-                    Height="{CompiledBinding BottombarHeight.Value}"
-                    Icon="{StaticResource ZoomOutImage}"
-                    IconHeight="16"
-                    IconWidth="18"
-                    IsEnabled="{CompiledBinding Availability.CanZoom.Value,
-                                                Mode=OneWay}"
-                    IsTabStop="False"
-                    ToolTip.HorizontalOffset="15"
-                    ToolTip.Tip="{CompiledBinding Translation.ZoomOut.Value}"
-                    Width="38"
                     x:Name="ZoomOutButton" />
 
-                <customControls:IconButton
-                    Background="{DynamicResource BottomBarToolBtnBackground}"
+                <buttons:ZoomInToolbarButton
+                    Background="{DynamicResource BottomBarNavBtnBackground}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="0,0,1,0"
-                    Classes="BottomBarToolHover"
-                    Command="{CompiledBinding RunActionCommand}"
-                    CommandParameter="{x:Static keybindings:Actions.ZoomIn}"
+                    BorderThickness="1,0,1,0"
                     ContextMenu="{StaticResource RotationContextMenu}"
-                    Foreground="{DynamicResource BottomBarForegroundColor}"
-                    Height="{CompiledBinding BottombarHeight.Value}"
-                    Icon="{StaticResource ZoomImage}"
-                    IconHeight="16"
-                    IconWidth="18"
-                    IsEnabled="{CompiledBinding Availability.CanZoom.Value,
-                                                Mode=OneWay}"
-                    IsTabStop="False"
-                    ToolTip.HorizontalOffset="15"
-                    ToolTip.Tip="{CompiledBinding Translation.ZoomIn.Value}"
-                    Width="38"
                     x:Name="ZoomInButton" />
 
-                <customControls:IconButton
+                <buttons:ResetZoomToolbarButton
                     Background="{DynamicResource BottomBarToolBtnBackground}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
                     BorderThickness="0,0,1,0"
-                    Classes="BottomBarToolHover"
-                    Command="{CompiledBinding RunActionCommand}"
-                    CommandParameter="{x:Static keybindings:Actions.ResetZoomAndRotations}"
                     ContextMenu="{StaticResource RotationContextMenu}"
-                    Foreground="{DynamicResource BottomBarForegroundColor}"
-                    Height="25"
-                    Icon="{StaticResource RefreshCcwOff}"
-                    IconHeight="17"
-                    IconWidth="17"
-                    IsEnabled="{CompiledBinding Availability.CanTransform.Value,
-                                                Mode=OneWay}"
-                    IsTabStop="False"
-                    ToolTip.HorizontalOffset="15"
-                    ToolTip.Tip="{CompiledBinding Translation.ResetZoom.Value}"
-                    Width="38"
                     x:Name="ResetZoomButton" />
 
-                <customControls:IconButton
+                <buttons:PreviousToolbarButton
                     Background="{DynamicResource BottomBarNavBtnBackground}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
                     BorderThickness="0,0,1,0"
-                    Classes="hover"
-                    Command="{CompiledBinding RunActionCommand}"
-                    CommandParameter="{x:Static keybindings:Actions.Prev}"
                     ContextMenu="{StaticResource MainContextMenu}"
-                    Data="{StaticResource FilledArrowLeftGeometry}"
-                    Focusable="False"
-                    Foreground="{DynamicResource BottomBarForegroundColor}"
-                    Height="{CompiledBinding BottombarHeight.Value}"
-                    IconHeight="20"
-                    IconWidth="17"
-                    IsTabStop="False"
-                    Width="80"
-                    x:Name="PreviousButton">
-                    <!--  The expanded gallery moves its selection, whether or not the file can go back  -->
-                    <customControls:IconButton.IsEnabled>
-                        <MultiBinding Converter="{x:Static BoolConverters.Or}" FallbackValue="False">
-                            <Binding Path="WindowTabs.ActiveTab.Value.Gallery.IsGalleryExpanded.Value" />
-                            <Binding Path="WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value" />
-                        </MultiBinding>
-                    </customControls:IconButton.IsEnabled>
-                </customControls:IconButton>
+                    x:Name="PreviousButton" />
 
-                <customControls:IconButton
+                <buttons:NextToolbarButton
                     Background="{DynamicResource BottomBarNavBtnBackground}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
                     BorderThickness="0,0,1,0"
-                    Classes="hover"
-                    Command="{CompiledBinding RunActionCommand}"
-                    CommandParameter="{x:Static keybindings:Actions.Next}"
                     ContextMenu="{StaticResource MainContextMenu}"
-                    Data="{StaticResource FilledArrowRightGeometry}"
-                    Focusable="False"
-                    Foreground="{DynamicResource BottomBarForegroundColor}"
-                    Height="{CompiledBinding BottombarHeight.Value}"
-                    IconHeight="20"
-                    IconWidth="17"
-                    IsTabStop="False"
-                    Width="80"
-                    x:Name="NextButton">
-                    <!--  The expanded gallery moves its selection, whether or not the file can go forward  -->
-                    <customControls:IconButton.IsEnabled>
-                        <MultiBinding Converter="{x:Static BoolConverters.Or}" FallbackValue="False">
-                            <Binding Path="WindowTabs.ActiveTab.Value.Gallery.IsGalleryExpanded.Value" />
-                            <Binding Path="WindowTabs.ActiveTab.Value.CanNavigateForwards.Value" />
-                        </MultiBinding>
-                    </customControls:IconButton.IsEnabled>
-                </customControls:IconButton>
+                    x:Name="NextButton" />
 
-                <customControls:IconButton
+                <buttons:RotateLeftToolbarButton
                     Background="{DynamicResource BottomBarToolBtnBackground}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
                     BorderThickness="0,0,1,0"
-                    Classes="BottomBarToolHover"
-                    Command="{CompiledBinding RunActionCommand}"
-                    CommandParameter="{x:Static keybindings:Actions.RotateLeft}"
                     ContextMenu="{StaticResource RotationContextMenu}"
-                    DockPanel.Dock="Left"
-                    Foreground="{DynamicResource BottomBarForegroundColor}"
-                    Height="{CompiledBinding BottombarHeight.Value}"
-                    Icon="{StaticResource RotateCcwImage}"
-                    IconHeight="16"
-                    IconWidth="16"
-                    IsEnabled="{CompiledBinding Availability.CanTransform.Value,
-                                                FallbackValue=False,
-                                                Mode=OneWay}"
-                    IsRepeatEnabled="False"
-                    Margin="0"
-                    ToolTip.HorizontalOffset="15"
-                    ToolTip.Tip="{CompiledBinding Translation.RotateLeft.Value,
-                                                  Mode=OneWay}"
-                    Width="38"
                     x:Name="RotateLeftButton" />
 
-                <customControls:IconButton
+                <buttons:RotateRightToolbarButton
                     Background="{DynamicResource BottomBarToolBtnBackground}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    Classes="BottomBarToolHover"
-                    Command="{CompiledBinding RunActionCommand}"
-                    CommandParameter="{x:Static keybindings:Actions.RotateRight}"
                     ContextMenu="{StaticResource RotationContextMenu}"
-                    DockPanel.Dock="Left"
-                    Foreground="{DynamicResource BottomBarForegroundColor}"
-                    Height="{CompiledBinding BottombarHeight.Value}"
-                    Icon="{StaticResource RotateCwImage}"
-                    IconHeight="16"
-                    IconWidth="16"
-                    IsEnabled="{CompiledBinding Availability.CanTransform.Value,
-                                                FallbackValue=False,
-                                                Mode=OneWay}"
-                    IsRepeatEnabled="False"
-                    Margin="0"
-                    ToolTip.HorizontalOffset="15"
-                    ToolTip.Tip="{CompiledBinding Translation.RotateRight.Value,
-                                                  Mode=OneWay}"
-                    Width="38"
                     x:Name="RotateRightButton" />
 
-                <customControls:IconButton
+                <buttons:FlipToolbarButton
                     Background="{DynamicResource BottomBarToolBtnBackground}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
                     BorderThickness="1,0,1,0"
-                    Classes="BottomBarToolHover"
-                    Command="{CompiledBinding RunActionCommand}"
-                    CommandParameter="{x:Static keybindings:Actions.Flip}"
                     ContextMenu="{StaticResource RotationContextMenu}"
-                    DockPanel.Dock="Left"
-                    Foreground="{DynamicResource BottomBarForegroundColor}"
-                    Height="{CompiledBinding BottombarHeight.Value}"
-                    Icon="{StaticResource RepeatImage}"
-                    IconHeight="16"
-                    IconWidth="16"
-                    IsEnabled="{CompiledBinding Availability.CanTransform.Value,
-                                                FallbackValue=False,
-                                                Mode=OneWay}"
-                    IsRepeatEnabled="False"
-                    Margin="0"
-                    ToolTip.HorizontalOffset="15"
-                    ToolTip.Tip="{CompiledBinding WindowTabs.ActiveTab.Value.Orientation.FlipLabel.Value,
-                                                  Mode=OneWay}"
-                    Width="38"
-                    x:Name="FlipButton">
-                    <Button.RenderTransform>
-                        <ScaleTransform ScaleX="{Binding WindowTabs.ActiveTab.Value.Orientation.ScaleX.Value}" />
-                    </Button.RenderTransform>
-                </customControls:IconButton>
+                    x:Name="FlipButton" />
 
-                <customControls:IconButton
+                <buttons:SettingsToolbarButton
                     Background="{DynamicResource BottomBarButtonBackgroundColor}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
                     BorderThickness="0,0,1,0"
-                    Classes="BottomBarHover"
                     ContextMenu="{StaticResource SettingsContextMenu}"
-                    Foreground="{DynamicResource BottomBarForegroundColor}"
-                    Height="{CompiledBinding BottombarHeight.Value}"
-                    Icon="{StaticResource CogImage}"
-                    IconHeight="18"
-                    IconWidth="18"
-                    IsTabStop="False"
-                    ToolTip.HorizontalOffset="15"
-                    ToolTip.Tip="{CompiledBinding Translation.Settings.Value}"
-                    Width="38"
-                    ZIndex="1"
                     x:Name="SettingsMenuButton" />
 
             </StackPanel>

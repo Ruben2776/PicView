@@ -1,0 +1,213 @@
+﻿<customControls:AnimatedPopUp
+    x:Class="PicView.Avalonia.Views.UC.PopUps.ToolbarButtonPickerDialog"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:buttons="clr-namespace:PicView.Avalonia.Views.UC.Buttons"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Panel>
+        <customControls:IconButton
+            Background="{DynamicResource PopUpBackgroundColor}"
+            BorderBrush="{DynamicResource PopUpMainBorderColor}"
+            BorderThickness="1"
+            Classes="hover"
+            Click="CloseMenu"
+            CornerRadius="50"
+            Data="{StaticResource CloseGeometry}"
+            Focusable="True"
+            Foreground="{DynamicResource MainTextColor}"
+            Height="50"
+            HorizontalAlignment="Right"
+            IconHeight="18"
+            IconWidth="18"
+            IsTabStop="True"
+            Margin="0,-15,-10,0"
+            VerticalAlignment="Top"
+            Width="50"
+            ZIndex="1"
+            x:Name="CloseButton" />
+        <StackPanel>
+
+            <TextBlock
+                Classes="txt bold"
+                HorizontalAlignment="Center"
+                Margin="5,15,5,5"
+                Text="[Test replace] Drag buttons to toolbar" />
+
+            <Border
+                Background="{DynamicResource BottomBarBackgroundColor}"
+                BorderBrush="{DynamicResource BottomBarBorderColor}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Margin="10"
+                Padding="20">
+                <WrapPanel
+                    ItemSpacing="20"
+                    LineSpacing="20"
+                    Orientation="Horizontal">
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:OpenToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Open}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:ZoomOutToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ZoomOut}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:ZoomInToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ZoomIn}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:ResetZoomToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ResetZoom}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:PreviousToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.PrevImage}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:NextToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.NextImage}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:RotateLeftToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.RotateLeft}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:RotateRightToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.RotateRight}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:FlipToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Flip}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:SettingsToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            Text="{Binding Translation.Settings}"
+                            ToolTip.Tip="{Binding Translation.ShowAllSettingsWindow}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:GoogleMapsToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="OpenInGoogleMaps [Add to translation model]" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:BingMapsToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="OpenInBingMaps [Add to translation model]" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:PrintToolbarButton
+                            Background="{DynamicResource BottomBarToolBtnBackground}"
+                            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                            BorderThickness="1"
+                            IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Print}" />
+                    </StackPanel>
+
+                </WrapPanel>
+            </Border>
+        </StackPanel>
+    </Panel>
+</customControls:AnimatedPopUp>

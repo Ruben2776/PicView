@@ -1,72 +1,74 @@
 <UserControl
     x:Class="PicView.Avalonia.Views.Config.InterfaceConfigurationView"
+    x:DataType="viewModels:CoreViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:ui="clr-namespace:PicView.Avalonia.UI"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
-    x:DataType="viewModels:CoreViewModel">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
 
         <StackPanel Classes="searchHeader">
             <Image
-                Width="18"
                 Height="18"
-                Source="{StaticResource ColumnsSettingsImage}" />
+                Source="{StaticResource ColumnsSettingsImage}"
+                Width="18" />
             <TextBlock
-                Margin="0,20,0,20"
                 Classes="txt bold"
+                Margin="0,20,0,20"
                 Text="{CompiledBinding Translation.InterfaceConfiguration.Value,
                                        Mode=OneWay}" />
         </StackPanel>
 
-        <Border ui:SearchProperties.Key="BottomToolbar" Classes="searchBorder">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="BottomToolbar">
             <customControls:TextIconButton
-                x:Name="ShowBottomToolbarButton"
                 Classes="MenuItemHover settingsTextIconButton"
-                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
                 Icon="{StaticResource Panel-Bottom}"
                 IconHeight="18"
                 IconMargin="10,0,10,0"
                 IconWidth="18"
                 Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.BottomBarText.Value,
-                                       Mode=OneWay}" />
+                                       Mode=OneWay}"
+                x:Name="ShowBottomToolbarButton" />
         </Border>
 
 
-        <Border ui:SearchProperties.Key="ShowInterface" Classes="searchBorder">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="ShowInterface">
             <StackPanel>
                 <customControls:TextIconButton
-                    x:Name="HideUIButton"
                     Classes="MenuItemHover settingsTextIconButton"
-                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
                     Icon="{StaticResource EyeImage}"
                     IconHeight="18"
                     IconMargin="10,0,10,0"
                     IconWidth="18"
                     IsVisible="{Binding !MainWindows.ActiveWindow.Value.IsUIShown.Value}"
                     Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.InterfaceText.Value,
-                                           Mode=OneWay}" />
+                                           Mode=OneWay}"
+                    x:Name="HideUIButton" />
                 <customControls:TextIconButton
-                    x:Name="ShowUIButton"
                     Classes="MenuItemHover settingsTextIconButton"
-                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
                     Icon="{StaticResource EyeOffImage}"
                     IconHeight="18"
                     IconMargin="10,0,10,0"
                     IconWidth="18"
                     IsVisible="{Binding MainWindows.ActiveWindow.Value.IsUIShown.Value}"
                     Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.InterfaceText.Value,
-                                           Mode=OneWay}" />
+                                           Mode=OneWay}"
+                    x:Name="ShowUIButton" />
             </StackPanel>
         </Border>
 
         <!--  Fade buttons toggle  -->
-        <Border ui:SearchProperties.Key="FadeInButtons" Classes="searchBorder">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="FadeInButtons">
             <customControls:TextIconButton
-                x:Name="ToggleFadeUIButton"
                 Classes="MenuItemHover settingsTextIconButton"
                 Command="{CompiledBinding SettingsViewModel.ToggleFadeButtonsCommand}"
                 Icon="{StaticResource CursorImage}"
@@ -74,21 +76,35 @@
                 IconMargin="10,0,10,0"
                 IconWidth="18"
                 Text="{CompiledBinding Translation.IsShowingFadingUIButtons.Value,
-                                       Mode=OneWay}" />
+                                       Mode=OneWay}"
+                x:Name="ToggleFadeUIButton" />
         </Border>
 
         <!--  Show hover bar  -->
-        <Border ui:SearchProperties.Key="HoverNavigationBar" Classes="searchBorder">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="HoverNavigationBar">
             <customControls:TextIconButton
-                x:Name="ToggleHoverButton"
                 Classes="MenuItemHover settingsTextIconButton"
-                Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleHoverBar}"
+                Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.ToggleHoverBar}"
                 Icon="{StaticResource CursorImage}"
                 IconHeight="18"
                 IconMargin="10,0,10,0"
                 IconWidth="18"
                 Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.HoverBarText.Value,
-                                       Mode=OneWay}" />
+                                       Mode=OneWay}"
+                x:Name="ToggleHoverButton" />
+        </Border>
+
+        <!--  Customize Toolbar buttons: opens the picker in every Main Window, from the code-behind  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="HoverNavigationBar">
+            <customControls:TextIconButton
+                Classes="MenuItemHover settingsTextIconButton"
+                Icon="{StaticResource CursorImage}"
+                IconHeight="18"
+                IconMargin="10,0,10,0"
+                IconWidth="18"
+                Text="[Test replace] Pick toolbar buttons"
+                x:Name="CustomizeToolbarButton" />
         </Border>
 
     </StackPanel>
