@@ -1,5 +1,5 @@
 <Window
-    BorderBrush="{StaticResource MainBorderColor}"
+    BorderBrush="{StaticResource WindowBorderColor}"
     BorderThickness="1"
     ExtendClientAreaTitleBarHeightHint="-1"
     Height="320"
@@ -24,7 +24,7 @@
         x:Name="ParentBorder">
         <DockPanel Background="Transparent">
             <DockPanel
-                Background="{DynamicResource WindowBackgroundColor}"
+                Background="{DynamicResource WindowMainBackgroundColor}"
                 DockPanel.Dock="Top"
                 Height="28"
                 LastChildFill="True"
@@ -40,7 +40,7 @@
 
 
                 <customControls:IconButton
-                    Background="{DynamicResource MainButtonBackgroundColor}"
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
                     Classes="hover"
                     Click="Close"
                     ClickMode="Release"
@@ -55,8 +55,8 @@
                     x:Name="CloseButton" />
 
                 <customControls:IconButton
-                    Background="{DynamicResource MainButtonBackgroundColor}"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="1,0,1,0"
                     Classes="hover"
                     Click="Minimize"
@@ -71,15 +71,15 @@
                     x:Name="MinimizeButton" />
 
                 <buttons:StarOutlineButtons
-                    Background="{DynamicResource SecondaryButtonBackgroundColor}"
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
                     DockPanel.Dock="Right"
                     IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value,
                                                 FallbackValue=False}"
                     x:Name="StarOutlineButtons" />
 
                 <customControls:IconButton
-                    Background="{DynamicResource SecondaryButtonBackgroundColor}"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="noBorderHover"
                     Command="{Binding Exif.SetExifRating0Command}"
@@ -96,13 +96,13 @@
 
                 <Rectangle
                     DockPanel.Dock="Right"
-                    Fill="{DynamicResource MainBorderColor}"
+                    Fill="{DynamicResource TitleBarButtonBorder}"
                     Height="28"
                     IsVisible="{CompiledBinding !InfoWindow.IsExtraButtonsEnabled.Value}"
                     Width="1" />
 
                 <customControls:TextIconButton
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="errorHover"
                     ClickMode="Release"
@@ -126,7 +126,7 @@
                     x:Name="RecycleButton" />
 
                 <customControls:TextIconButton
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="errorHover"
                     ClickMode="Release"
@@ -151,7 +151,7 @@
                     x:Name="RemoveImageDataButton" />
 
                 <customControls:TextIconButton
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="noBorderHover"
                     Command="{Binding RunActionCommand}"
@@ -174,7 +174,7 @@
                     x:Name="OptimizeButton" />
 
                 <customControls:TextIconButton
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="noBorderHover"
                     Command="{CompiledBinding RunActionCommand}"
@@ -197,7 +197,7 @@
                     x:Name="OpenWithButton" />
 
                 <customControls:TextIconButton
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="noBorderHover"
                     Command="{CompiledBinding RunActionCommand}"
@@ -220,7 +220,7 @@
                     x:Name="DuplicateButton" />
 
                 <customControls:TextIconButton
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="1,0,1,0"
                     Classes="noBorderHover"
                     Command="{CompiledBinding RunActionCommand}"
@@ -252,7 +252,7 @@
             </DockPanel>
             <Rectangle
                 DockPanel.Dock="Top"
-                Fill="{DynamicResource MainBorderColor}"
+                Fill="{DynamicResource TitleBarButtonBorder}"
                 Height="1"
                 Width="{Binding Path=Bounds.Width, ElementName=ParentBorder}"
                 x:Name="BorderRectangle" />
