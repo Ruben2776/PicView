@@ -207,7 +207,10 @@
                     </Button>
 
                     <SplitButton
+                        BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
+                        BorderThickness="1"
                         Classes="accent"
+                        CornerRadius="4"
                         Height="35"
                         HorizontalAlignment="Stretch"
                         x:Name="SaveButton">

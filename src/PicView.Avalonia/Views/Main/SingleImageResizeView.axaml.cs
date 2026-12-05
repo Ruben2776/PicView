@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using PicView.Avalonia.Animations;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
@@ -36,6 +37,9 @@ public partial class SingleImageResizeView : AdaptiveView
     {
         PreferredWidth = 460;
         InitializeComponent();
+        var accentBrush = UIHelper.GetSolidColorBrush("AccentColor");
+        accentBrush.Opacity = 0.7;
+        SaveButton.Background = accentBrush;
         Loaded += OnLoaded;
     }
 
@@ -70,11 +74,11 @@ public partial class SingleImageResizeView : AdaptiveView
     /// </summary>
     public void PulseConversion()
     {
-        global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        Dispatcher.UIThread.Post(() =>
         {
             ConversionPanel.BringIntoView();
             _conversionPulse.Pulse(ConversionPulse);
-        }, global::Avalonia.Threading.DispatcherPriority.Loaded);
+        }, DispatcherPriority.Loaded);
     }
 
     // Loaded again each time the view moves to another state, so set up once
