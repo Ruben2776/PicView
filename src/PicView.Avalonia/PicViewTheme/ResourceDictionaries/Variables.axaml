@@ -9,4 +9,5 @@
     <sys:Double x:Key="ScrollBarThickness">60</sys:Double>
     <sys:Double x:Key="HorizontalScrollbarSize">22</sys:Double>
     <sys:Double x:Key="VerticalScrollbarSize">30</sys:Double>
+    <sys:Double x:Key="ImageInfoSectionIconSize">22</sys:Double>
 </ResourceDictionary>

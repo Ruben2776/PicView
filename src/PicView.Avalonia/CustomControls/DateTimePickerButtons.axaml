@@ -12,14 +12,14 @@
             Background="Transparent"
             Classes="MenuItemHover"
             Foreground="{DynamicResource MainTextColor}"
-            Height="35"
+            Height="36"
             HorizontalAlignment="Right"
-            Icon="{StaticResource ClockImage}"
-            IconHeight="16"
-            IconWidth="16"
+            Icon="{StaticResource CalendarClockImage}"
+            IconHeight="20"
+            IconWidth="20"
             IsVisible="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                         Converter={x:Static ObjectConverters.IsNotNull}}"
-            Width="35"
+            Width="36"
             ZIndex="1"
             x:Name="PickerButton" />
     </Panel>
