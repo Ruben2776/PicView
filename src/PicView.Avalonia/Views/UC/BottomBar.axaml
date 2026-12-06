@@ -801,8 +801,6 @@
                     x:Name="PreviousButton" />
 
                 <buttons:NextToolbarButton
-                    Background="{DynamicResource BottomBarNavBtnBackground}"
-                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
                     BorderThickness="0,0,1,0"
                     ContextMenu="{StaticResource MainContextMenu}"
                     x:Name="NextButton" />

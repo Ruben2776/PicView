@@ -1,4 +1,7 @@
 ﻿<customControls:IconButton
+    Background="{DynamicResource BottomBarToolBtnBackground}"
+    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+    BorderThickness="1"
     Classes="BottomBarHover"
     Command="{CompiledBinding RunActionCommand}"
     CommandParameter="{x:Static keybindings:Actions.RotateRight}"
