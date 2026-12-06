@@ -216,6 +216,42 @@
           <DependentUpon>PrintToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\UC\Buttons\LastToolbarButton.axaml.cs">
+          <DependentUpon>LastToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\FirstToolbarButton.axaml.cs">
+          <DependentUpon>FirstToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\GalleryToolbarButton.axaml.cs">
+          <DependentUpon>GalleryToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ImageInfoToolbarButton.axaml.cs">
+          <DependentUpon>ImageInfoToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\BatchToolbarButton.axaml.cs">
+          <DependentUpon>BatchToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ResizeToolbarButton.axaml.cs">
+          <DependentUpon>ResizeToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\CropToolbarButton.axaml.cs">
+          <DependentUpon>CropToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\CompareToolbarButton.axaml.cs">
+          <DependentUpon>CompareToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\EffectsToolbarButton.axaml.cs">
+          <DependentUpon>EffectsToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
     </ItemGroup>
 
 
