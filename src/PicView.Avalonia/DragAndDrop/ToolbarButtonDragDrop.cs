@@ -28,9 +28,6 @@ public static class ToolbarButtonDragDrop
         }
 
         ghost.IsHitTestVisible = false;
-        ghost.Opacity = 0.7;
-        // Offset from the cursor so the popup window never becomes the drop target
-        const double cursorOffset = 30;
         var popup = new Popup
         {
             Child = ghost,
@@ -64,8 +61,8 @@ public static class ToolbarButtonDragDrop
 
         void MoveGhost(Point p)
         {
-            popup.HorizontalOffset = p.X - cursorOffset;
-            popup.VerticalOffset = p.Y - cursorOffset;
+            popup.HorizontalOffset = p.X - 20;
+            popup.VerticalOffset = p.Y + 15;
         }
 
         void OnDragOver(object? sender, DragEventArgs e) => MoveGhost(e.GetPosition(topLevel));
@@ -86,6 +83,14 @@ public static class ToolbarButtonDragDrop
         nameof(GoogleMapsToolbarButton) => new GoogleMapsToolbarButton(),
         nameof(BingMapsToolbarButton) => new BingMapsToolbarButton(),
         nameof(PrintToolbarButton) => new PrintToolbarButton(),
+        nameof(FirstToolbarButton) => new FirstToolbarButton(),
+        nameof(LastToolbarButton) => new LastToolbarButton(),
+        nameof(GalleryToolbarButton) => new GalleryToolbarButton(),
+        nameof(ImageInfoToolbarButton) => new ImageInfoToolbarButton(),
+        nameof(BatchToolbarButton) => new BatchToolbarButton(),
+        nameof(ResizeToolbarButton) => new ResizeToolbarButton(),
+        nameof(CompareToolbarButton) => new CompareToolbarButton(),
+        nameof(EffectsToolbarButton) => new EffectsToolbarButton(),
         _ => null
     };
 }
