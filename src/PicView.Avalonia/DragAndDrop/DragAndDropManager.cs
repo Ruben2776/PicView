@@ -30,6 +30,11 @@ public static class DragAndDropManager
 
     public static async ValueTask Drop(DragEventArgs e, MainWindow mainWindow)
     {
+        if (ToolbarButtonDragDrop.IsToolbarButtonDrag(e))
+        {
+            return;
+        }
+
         RemoveDragDropView(mainWindow);
 
         var files = e.DataTransfer.TryGetFiles();
@@ -85,6 +90,11 @@ public static class DragAndDropManager
 
     public static async ValueTask DragEnter(DragEventArgs e, MainWindow mainWindow)
     {
+        if (ToolbarButtonDragDrop.IsToolbarButtonDrag(e))
+        {
+            return;
+        }
+
         var files = e.DataTransfer.TryGetFiles();
         if (files is not null)
         {
