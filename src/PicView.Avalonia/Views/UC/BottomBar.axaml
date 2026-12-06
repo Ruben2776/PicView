@@ -759,7 +759,11 @@
                                  Mode=OneWay}"
         x:Name="MainBottomBorder">
         <Panel>
-            <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
+            <StackPanel
+                DragDrop.AllowDrop="True"
+                HorizontalAlignment="Center"
+                Orientation="Horizontal"
+                x:Name="ButtonsPanel">
 
                 <buttons:OpenToolbarButton
                     Background="{DynamicResource BottomBarButtonBackgroundColor}"

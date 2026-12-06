@@ -45,7 +45,8 @@
                 <WrapPanel
                     ItemSpacing="20"
                     LineSpacing="20"
-                    Orientation="Horizontal">
+                    Orientation="Horizontal"
+                    x:Name="ButtonPickerPanel">
 
                     <StackPanel
                         Background="Transparent"
