@@ -91,6 +91,10 @@ public static class ToolbarButtonDragDrop
         nameof(ResizeToolbarButton) => new ResizeToolbarButton(),
         nameof(CompareToolbarButton) => new CompareToolbarButton(),
         nameof(EffectsToolbarButton) => new EffectsToolbarButton(),
+        nameof(CopyImageToolbarButton) => new CopyImageToolbarButton(),
+        nameof(DuplicateFileToolbarButton) => new DuplicateFileToolbarButton(),
+        nameof(CopyFileToolbarButton) => new CopyFileToolbarButton(),
+        nameof(ShowInFolderToolbarButton) => new ShowInFolderToolbarButton(),
         _ => null
     };
 }
