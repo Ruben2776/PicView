@@ -252,6 +252,22 @@
           <DependentUpon>EffectsToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\UC\Buttons\CopyFileToolbarButton.axaml.cs">
+          <DependentUpon>CopyToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\CopyImageToolbarButton.axaml.cs">
+          <DependentUpon>CopyImageToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\DuplicateFileToolbarButton.axaml.cs">
+          <DependentUpon>DuplicateFileToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ShowInFolderToolbarButton.axaml.cs">
+          <DependentUpon>ShowInFolderToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
     </ItemGroup>
 
 

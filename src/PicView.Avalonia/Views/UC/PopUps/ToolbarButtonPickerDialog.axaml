@@ -227,6 +227,38 @@
                         <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Effects}" />
                     </StackPanel>
 
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:CopyFileToolbarButton IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.CopyFile}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:CopyImageToolbarButton IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.CopyImage}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:DuplicateFileToolbarButton IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.DuplicateFile}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Background="Transparent"
+                        Cursor="Hand"
+                        Spacing="5">
+                        <buttons:ShowInFolderToolbarButton IsHitTestVisible="False" />
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ShowInFolder}" />
+                    </StackPanel>
+
                 </WrapPanel>
             </Border>
         </StackPanel>
