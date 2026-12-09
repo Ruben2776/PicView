@@ -1,0 +1,225 @@
+<!--  The bottom bar's menu for file related toolbar buttons. Every toolbar button that uses it shares the one menu  -->
+<ContextMenu
+    x:Class="PicView.Avalonia.Views.UC.Menus.OpenContextMenu"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--  Open  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Open}"
+        Header="{CompiledBinding Translation.Open.Value,
+                                 Mode=OneWay}"
+        MinWidth="180">
+        <MenuItem.Icon>
+            <Image Classes="OpenImage" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Save  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Save}"
+        Header="{CompiledBinding Translation.Save.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="SavePath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Save as  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.SaveAs}"
+        Header="{CompiledBinding Translation.SaveAs.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="SavePath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Print  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Print}"
+        Header="{CompiledBinding Translation.Print.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.CanPrint.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}"
+        x:Name="PrintMenuItem">
+        <MenuItem.Icon>
+            <Path Classes="PrintPath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Open with  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.OpenWith}"
+        Header="{CompiledBinding Translation.OpenWith.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}"
+        x:Name="OpenWithMenuItem">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource OpenExternalImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Locate on disk  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.OpenInExplorer}"
+        Header="{CompiledBinding Translation.ShowInFolder.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="ShowInFolderPath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Delete file  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
+        Header="{CompiledBinding Translation.DeleteFile.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}"
+        x:Name="DeleteFileMenuItem">
+        <MenuItem.Icon>
+            <Path Classes="RecyclePath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Paste  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Paste}"
+        Header="{CompiledBinding Translation.Paste.Value,
+                                 Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="PastePath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Copy  -->
+    <customControls:StyledMenuItem Header="{CompiledBinding Translation.Copy.Value, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="CopyPath" />
+        </MenuItem.Icon>
+
+        <!--  Copy image  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.CopyImage}"
+            Header="{CompiledBinding Translation.CopyImage.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.CanCopyImage.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Path Classes="CopyPath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Copy file path  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.CopyFilePath}"
+            Header="{Binding Translation.FileCopyPath.Value, Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Path Classes="CopyPath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Copy base64  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.CopyBase64}"
+            IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Header>
+                <TextBlock>
+                    <Run Text="{CompiledBinding Translation.Copy.Value, Mode=OneWay}" />
+                    <Run Text=" base64" />
+                </TextBlock>
+            </MenuItem.Header>
+            <MenuItem.Icon>
+                <Path Classes="CopyPath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <Separator />
+
+        <!--  Duplicate file  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.DuplicateFile}"
+            Header="{CompiledBinding Translation.DuplicateFile.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Path Classes="DuplicatePath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+    </customControls:StyledMenuItem>
+
+    <!--  Copy file  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.CopyFile}"
+        Header="{CompiledBinding Translation.CopyFile.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="CopyPath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Hide bottom bar  -->
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+        Header="{CompiledBinding Translation.HideBottomToolbar.Value,
+                                 Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource Panel-Bottom}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+</ContextMenu>
