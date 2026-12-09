@@ -92,6 +92,22 @@ public class ToolbarButtonPickerDialogTests
     });
 
     [AvaloniaFact]
+    public void ResetToDefault_RestoresBarAndRelists() => WithWindow((window, _, _) =>
+    {
+        var bar = BarOf(window);
+        var (picker, _) = Open(window);
+        bar.RemoveToolbarButton(ToolbarButtonIds.Flip);
+        picker.AddListedButton(ToolbarButtonIds.Flip);
+        picker.RemoveListedButton(ToolbarButtonIds.Print);
+
+        picker.ResetToDefault();
+
+        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), picker.ListedButtonIds);
+        Assert.True(bar.IsEditingButtons);
+    });
+
+    [AvaloniaFact]
     public void IsDropTarget_OnlyInsideTheDialogBox() => WithWindow((window, _, _) =>
     {
         BarOf(window);

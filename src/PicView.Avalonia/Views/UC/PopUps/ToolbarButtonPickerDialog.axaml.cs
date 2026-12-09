@@ -57,15 +57,33 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
     {
         base.OnAttachedToVisualTree(e);
         _bottomBar = (TopLevel.GetTopLevel(this) as MainWindow)?.SharedBottomBar;
+        ListNotShownButtons();
+        _bottomBar?.IsEditingButtons = true;
+    }
+
+    /// <summary>
+    /// Lists every button the bottom bar does not show, and nothing else.
+    /// </summary>
+    private void ListNotShownButtons()
+    {
         ButtonPickerPanel.Children.Clear();
         var shown = _bottomBar?.ShownButtonIds ?? [];
         foreach (var id in ToolbarButtonIds.NotShown(shown))
         {
             AddListedButton(id);
         }
-
-        _bottomBar?.IsEditingButtons = true;
     }
+
+    /// <summary>
+    /// Puts the bottom bar back to its default buttons and order, and lists the buttons that leaves out.
+    /// </summary>
+    internal void ResetToDefault()
+    {
+        _bottomBar?.ResetToolbarLayout();
+        ListNotShownButtons();
+    }
+
+    private void OnResetClick(object? sender, RoutedEventArgs e) => ResetToDefault();
 
     /// <summary>
     /// Every way the picker closes takes it out of its panel, which ends editing the bar.

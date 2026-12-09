@@ -258,6 +258,15 @@ public partial class BottomBar : UserControl, IDisposable
     }
 
     /// <summary>
+    /// Shows <see cref="ToolbarButtonIds.Default"/> in its order, and saves it as the layout.
+    /// </summary>
+    public void ResetToolbarLayout()
+    {
+        Settings.UIProperties.ToolbarButtons = null;
+        ApplyToolbarLayout();
+    }
+
+    /// <summary>
     /// Gives every button in <see cref="ButtonsPanel"/> a 1px border on the left, and the last one also on the right,
     /// so each button is separated by 1px.
     /// </summary>
