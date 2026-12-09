@@ -3433,6 +3433,58 @@
         </DrawingGroup>
     </DrawingImage>
 
+    <DrawingImage x:Key="ToolboxImage">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Geometry="F1 M16,12 v4">
+                    <GeometryDrawing.Pen>
+                        <Pen
+                            Brush="{DynamicResource MainTextColor}"
+                            LineCap="Round"
+                            LineJoin="Round"
+                            Thickness="2" />
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="F1 M16,6 a2,2,0,0,1,1.414,.586 l4,4 A2,2,0,0,1,22,12 v7 a2,2,0,0,1,-2,2 H4 a2,2,0,0,1,-2,-2 v-7 a2,2,0,0,1,.586,-1.414 l4,-4 A2,2,0,0,1,8,6 z">
+                    <GeometryDrawing.Pen>
+                        <Pen
+                            Brush="{DynamicResource MainTextColor}"
+                            LineCap="Round"
+                            LineJoin="Round"
+                            Thickness="2" />
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="F1 M16,6 V4 a2,2,0,0,0,-2,-2 h-4 a2,2,0,0,0,-2,2 v2">
+                    <GeometryDrawing.Pen>
+                        <Pen
+                            Brush="{DynamicResource MainTextColor}"
+                            LineCap="Round"
+                            LineJoin="Round"
+                            Thickness="2" />
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="F1 M2,14 h20">
+                    <GeometryDrawing.Pen>
+                        <Pen
+                            Brush="{DynamicResource MainTextColor}"
+                            LineCap="Round"
+                            LineJoin="Round"
+                            Thickness="2" />
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="F1 M8,12 v4">
+                    <GeometryDrawing.Pen>
+                        <Pen
+                            Brush="{DynamicResource MainTextColor}"
+                            LineCap="Round"
+                            LineJoin="Round"
+                            Thickness="2" />
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
     <DrawingImage x:Key="CursorImage">
         <DrawingGroup>
             <GeometryDrawing Geometry="F1 M12.034 12.681Q12.007 12.6132 12.0005 12.5404Q11.9941 12.4677 12.0088 12.3962Q12.0236 12.3247 12.0582 12.2604Q12.0928 12.1961 12.1445 12.1445Q12.1961 12.0928 12.2604 12.0582Q12.3247 12.0236 12.3962 12.0088Q12.4677 11.9941 12.5404 12.0005Q12.6132 12.007 12.681 12.034L21.681 15.534Q21.7534 15.5623 21.8137 15.6112Q21.8741 15.6601 21.9168 15.725Q21.9595 15.7899 21.9805 15.8647Q22.0014 15.9395 21.9987 16.0172Q21.996 16.0948 21.9698 16.168Q21.9437 16.2412 21.8966 16.3029Q21.8495 16.3647 21.7858 16.4093Q21.7222 16.4538 21.648 16.477L18.204 17.545Q18.0875 17.581 17.983 17.644Q17.8785 17.707 17.7923 17.7933Q17.706 17.8795 17.643 17.984Q17.58 18.0885 17.544 18.205L16.477 21.648Q16.4538 21.7222 16.4093 21.7858Q16.3647 21.8495 16.3029 21.8966Q16.2412 21.9437 16.168 21.9699Q16.0948 21.996 16.0172 21.9987Q15.9395 22.0014 15.8647 21.9805Q15.7899 21.9595 15.725 21.9168Q15.6601 21.8741 15.6112 21.8137Q15.5623 21.7534 15.534 21.681L12.034 12.681Z">

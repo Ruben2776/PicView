@@ -95,14 +95,13 @@
                 x:Name="ToggleHoverButton" />
         </Border>
 
-        <!--  Customize Toolbar buttons: opens the picker in every Main Window, from the code-behind  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="HoverNavigationBar">
             <customControls:TextIconButton
                 Classes="MenuItemHover settingsTextIconButton"
-                Icon="{StaticResource CursorImage}"
-                IconHeight="18"
+                Icon="{StaticResource ToolboxImage}"
+                IconHeight="19"
                 IconMargin="10,0,10,0"
-                IconWidth="18"
+                IconWidth="19"
                 Text="{CompiledBinding Translation.CustomizeToolbarButtons.Value,
                                        Mode=OneWay}"
                 x:Name="CustomizeToolbarButton" />
