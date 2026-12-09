@@ -14,7 +14,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
 
     private IPointer? _pressedPointer;
     private Point _pressedPosition;
-    private string? _pressedButtonTypeName;
+    private string? _pressedButtonId;
 
     public ToolbarButtonPickerDialog()
     {
@@ -31,22 +31,22 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
             return;
         }
 
-        var typeName = GetButtonTypeName(e.Source);
-        if (typeName is null)
+        var id = GetButtonId(e.Source);
+        if (id is null)
         {
             return;
         }
 
         _pressedPointer = e.Pointer;
         _pressedPosition = e.GetPosition(panel);
-        _pressedButtonTypeName = typeName;
+        _pressedButtonId = id;
         e.Pointer.Capture(panel);
     }
 
     private async Task OnPickerPointerMoved(object? sender, PointerEventArgs e)
     {
         if (sender is not WrapPanel panel || e.Pointer != _pressedPointer ||
-            _pressedButtonTypeName is not { } typeName)
+            _pressedButtonId is not { } id)
         {
             return;
         }
@@ -67,10 +67,10 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
 
         ClearPressedPointer(e.Pointer);
 
-        var drop = await ToolbarButtonDragDrop.DragWithGhostAsync(panel, e, typeName).ConfigureAwait(true);
+        var drop = await ToolbarButtonDragDrop.DragWithGhostAsync(panel, e, id).ConfigureAwait(true);
         if (drop is { Target: Visual target } && target.FindAncestorOfType<BottomBar>(includeSelf: true) is { } bottomBar)
         {
-            bottomBar.TryAddToolbarButton(typeName, drop.Value.Position);
+            bottomBar.TryAddToolbarButton(id, drop.Value.Position);
         }
     }
 
@@ -79,7 +79,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
         ClearPressedPointer(e.Pointer);
     }
 
-    private string? GetButtonTypeName(object? source)
+    private string? GetButtonId(object? source)
     {
         for (var visual = source as Visual;
              visual is not null && !ReferenceEquals(visual, ButtonPickerPanel);
@@ -87,7 +87,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
         {
             if (visual is StackPanel item && ReferenceEquals(item.GetVisualParent(), ButtonPickerPanel))
             {
-                return item.Children.OfType<IconButton>().FirstOrDefault()?.GetType().Name;
+                return ToolbarButtonDragDrop.GetId(item.Children.OfType<IconButton>().FirstOrDefault());
             }
         }
 
@@ -102,7 +102,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
         }
 
         _pressedPointer = null;
-        _pressedButtonTypeName = null;
+        _pressedButtonId = null;
     }
 
     private void CloseMenu(object? sender, RoutedEventArgs e)

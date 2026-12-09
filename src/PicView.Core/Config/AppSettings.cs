@@ -153,6 +153,13 @@ public class UIProperties
     /// </remarks>
     public bool ShowBottomNavBar { get; set; } = true;
 
+    /// <summary>
+    /// The bottom bar's buttons, in order, by their <see cref="ToolbarButtonIds"/>. Null is the default layout,
+    /// <see cref="ToolbarButtonIds.Default"/>. Ids that are not known are skipped.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? ToolbarButtons { get; set; }
+
     public bool ShowHoverNavigationBar { get; set; } = true;
 
     /// <summary>
