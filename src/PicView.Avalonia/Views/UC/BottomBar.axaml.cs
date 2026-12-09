@@ -1,7 +1,10 @@
 ﻿using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
@@ -21,6 +24,11 @@ public partial class BottomBar : UserControl, IDisposable
     /// </summary>
     private const double EditingMinWidth = 60;
 
+    /// <summary>
+    /// How long a button takes to slide to its new place when the buttons are reordered.
+    /// </summary>
+    private static readonly TimeSpan ReorderDuration = TimeSpan.FromMilliseconds(200);
+
     private bool _isEditingButtons;
     private IPointer? _pressedPointer;
     private Point _pressedPosition;
@@ -37,6 +45,11 @@ public partial class BottomBar : UserControl, IDisposable
     /// The shown button that is dragged, hidden while its preview stands in for it.
     /// </summary>
     private IconButton? _hiddenForDropPreview;
+
+    /// <summary>
+    /// Where each visible child of <see cref="ButtonsPanel"/> was drawn before a reorder, reused between reorders.
+    /// </summary>
+    private readonly Dictionary<Control, double> _reorderStartX = [];
 
     public BottomBar()
     {
@@ -494,19 +507,28 @@ public partial class BottomBar : UserControl, IDisposable
             return;
         }
 
+        CaptureButtonPositions();
         if (current >= 0)
         {
             children.RemoveAt(current);
         }
 
         children.Insert(index, _dropPreview);
+        AnimateToNewPositions();
     }
 
     /// <summary>
     /// Takes away the drop preview, and shows the button it stood in for again.
     /// </summary>
-    internal void HideDropPreview()
+    /// <param name="animate">Whether the other buttons slide together to close the gap, rather than jump.</param>
+    internal void HideDropPreview(bool animate = false)
     {
+        animate &= _dropPreview is not null;
+        if (animate)
+        {
+            CaptureButtonPositions();
+        }
+
         if (_dropPreview is not null)
         {
             ButtonsPanel.Children.Remove(_dropPreview);
@@ -516,6 +538,89 @@ public partial class BottomBar : UserControl, IDisposable
         _dropPreviewId = null;
         _hiddenForDropPreview?.IsVisible = true;
         _hiddenForDropPreview = null;
+
+        if (animate)
+        {
+            AnimateToNewPositions();
+        }
+    }
+
+    /// <summary>
+    /// Records where each visible child of <see cref="ButtonsPanel"/> is drawn, mid-slide included, for
+    /// <see cref="AnimateToNewPositions"/>. Call it before changing the children.
+    /// </summary>
+    private void CaptureButtonPositions()
+    {
+        _reorderStartX.Clear();
+        var panelX = ButtonsPanel.Bounds.X;
+        foreach (var child in ButtonsPanel.Children)
+        {
+            if (child.IsVisible)
+            {
+                var offset = child.RenderTransform is TranslateTransform slide ? slide.X : 0;
+                _reorderStartX[child] = panelX + child.Bounds.X + offset;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Lays out <see cref="ButtonsPanel"/>, then moves every child recorded by <see cref="CaptureButtonPositions"/>
+    /// back to where it was drawn and slides it, easing out, to its new place. Children added since jump there.
+    /// </summary>
+    private void AnimateToNewPositions()
+    {
+        ButtonsPanel.UpdateLayout();
+        var panelX = ButtonsPanel.Bounds.X;
+        foreach (var child in ButtonsPanel.Children)
+        {
+            if (!child.IsVisible || !_reorderStartX.TryGetValue(child, out var startX))
+            {
+                continue;
+            }
+
+            var delta = startX - (panelX + child.Bounds.X);
+            if (Math.Abs(delta) < 0.5)
+            {
+                continue;
+            }
+
+            var slide = GetSlideTransform(child);
+            // Without its transition, so it jumps back to where it was drawn before sliding to its new place
+            var transitions = slide.Transitions;
+            slide.Transitions = null;
+            slide.X = delta;
+            slide.Transitions = transitions;
+            slide.X = 0;
+        }
+
+        _reorderStartX.Clear();
+    }
+
+    /// <summary>
+    /// The transform that slides <paramref name="child"/> sideways, easing out over <see cref="ReorderDuration"/>,
+    /// made the first time it is needed.
+    /// </summary>
+    private static TranslateTransform GetSlideTransform(Control child)
+    {
+        if (child.RenderTransform is TranslateTransform existing)
+        {
+            return existing;
+        }
+
+        var slide = new TranslateTransform
+        {
+            Transitions =
+            [
+                new DoubleTransition
+                {
+                    Property = TranslateTransform.XProperty,
+                    Duration = ReorderDuration,
+                    Easing = new CubicEaseOut()
+                }
+            ]
+        };
+        child.RenderTransform = slide;
+        return slide;
     }
 
     /// <summary>
