@@ -35,6 +35,8 @@ public partial class BottomBar : UserControl, IDisposable
         AddHandler(PointerPressedEvent, OnButtonsPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnButtonsPointerMoved, RoutingStrategies.Bubble, true);
         AddHandler(PointerReleasedEvent, OnButtonsPointerReleased, RoutingStrategies.Bubble, true);
+        // A handled click does not run the button's command
+        AddHandler(Button.ClickEvent, OnButtonClick, RoutingStrategies.Bubble);
 
         Loaded += OnLoaded;
 
@@ -118,6 +120,18 @@ public partial class BottomBar : UserControl, IDisposable
         _pressedPointer = e.Pointer;
         _pressedPosition = e.GetPosition(ButtonsPanel);
         _pressedButtonId =  ToolbarButtonDragDrop.GetId(button);
+    }
+
+    /// <summary>
+    /// Keeps the buttons from running their commands while they are being edited, whether clicked, pressed with the
+    /// keyboard or repeated.
+    /// </summary>
+    private void OnButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (_isEditingButtons)
+        {
+            e.Handled = true;
+        }
     }
 
     private void OnButtonsPointerMoved(object? sender, PointerEventArgs e)
@@ -400,6 +414,7 @@ public partial class BottomBar : UserControl, IDisposable
         RemoveHandler(PointerPressedEvent, OnButtonsPointerPressed);
         RemoveHandler(PointerMovedEvent, OnButtonsPointerMoved);
         RemoveHandler(PointerReleasedEvent, OnButtonsPointerReleased);
+        RemoveHandler(Button.ClickEvent, OnButtonClick);
 
         GC.SuppressFinalize(this);
     }
