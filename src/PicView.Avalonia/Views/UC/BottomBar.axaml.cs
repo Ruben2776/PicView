@@ -299,6 +299,38 @@ public partial class BottomBar : UserControl, IDisposable
         }
     }
 
+    /// <summary>
+    /// Adds the toolbar button <paramref name="typeName"/> to <see cref="ButtonsPanel"/> where it was dropped:
+    /// before the first shown button whose middle is right of the drop point, else at the end.
+    /// </summary>
+    /// <param name="topLevelPosition">The drop point, relative to the top level.</param>
+    /// <returns>False when the point is outside the panel or the type has no toolbar button.</returns>
+    public bool TryAddToolbarButton(string typeName, Point topLevelPosition)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel ||
+            topLevel.TranslatePoint(topLevelPosition, ButtonsPanel) is not { } position ||
+            !new Rect(ButtonsPanel.Bounds.Size).Contains(position) ||
+            ToolbarButtonDragDrop.CreateButton(typeName) is not { } button)
+        {
+            return false;
+        }
+
+        var children = ButtonsPanel.Children;
+        var index = children.Count;
+        for (var i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            if (child.IsVisible && position.X < child.Bounds.Center.X)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        children.Insert(index, button);
+        return true;
+    }
+
     public void ResponsiveNavigationBtnSize(double width)
     {
         // Every button is set from the width alone, so the layout does not depend on the width it came from
