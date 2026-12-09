@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -16,8 +17,8 @@ public static class ToolbarButtonDragDrop
     /// This is not an OS drag and drop: nothing goes on the pasteboard and no other app sees it.
     /// The pointer stays captured by <paramref name="source"/> until it is released, the capture is lost or Escape is pressed.
     /// </summary>
-    /// <returns>The element under the pointer when it was released, or null when the drag was cancelled.</returns>
-    public static async Task<IInputElement?> DragWithGhostAsync(InputElement source, PointerEventArgs triggerEvent,
+    /// <returns>Where the pointer was released, or null when the drag was cancelled.</returns>
+    public static async Task<ToolbarButtonDrop?> DragWithGhostAsync(InputElement source, PointerEventArgs triggerEvent,
         string typeName)
     {
         var topLevel = TopLevel.GetTopLevel(source);
@@ -42,7 +43,7 @@ public static class ToolbarButtonDragDrop
         ((ISetLogicalParent)popup).SetParent(topLevel);
 
         var pointer = triggerEvent.Pointer;
-        var completion = new TaskCompletionSource<IInputElement?>();
+        var completion = new TaskCompletionSource<ToolbarButtonDrop?>();
 
         MoveGhost(triggerEvent.GetPosition(topLevel));
         popup.IsOpen = true;
@@ -94,7 +95,8 @@ public static class ToolbarButtonDragDrop
             }
 
             e.Handled = true;
-            completion.TrySetResult(topLevel.InputHitTest(e.GetPosition(topLevel)));
+            var position = e.GetPosition(topLevel);
+            completion.TrySetResult(new ToolbarButtonDrop(topLevel.InputHitTest(position), position));
         }
 
         void OnCaptureLost(object? sender, PointerCaptureLostEventArgs e)
@@ -147,3 +149,8 @@ public static class ToolbarButtonDragDrop
         _ => null
     };
 }
+
+/// <param name="Target">The element under the pointer when it was released.</param>
+/// <param name="Position">The release point, relative to the top level.</param>
+[StructLayout(LayoutKind.Auto)]
+public readonly record struct ToolbarButtonDrop(IInputElement? Target, Point Position);

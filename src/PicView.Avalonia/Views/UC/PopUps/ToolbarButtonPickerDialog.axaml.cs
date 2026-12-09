@@ -67,8 +67,11 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
 
         ClearPressedPointer(e.Pointer);
 
-        // TODO: add the button to the toolbar when the drop target is the toolbar
-        _ = await ToolbarButtonDragDrop.DragWithGhostAsync(panel, e, typeName).ConfigureAwait(true);
+        var drop = await ToolbarButtonDragDrop.DragWithGhostAsync(panel, e, typeName).ConfigureAwait(true);
+        if (drop is { Target: Visual target } && target.FindAncestorOfType<BottomBar>(includeSelf: true) is { } bottomBar)
+        {
+            bottomBar.TryAddToolbarButton(typeName, drop.Value.Position);
+        }
     }
 
     private void OnPickerPointerReleased(object? sender, PointerReleasedEventArgs e)
