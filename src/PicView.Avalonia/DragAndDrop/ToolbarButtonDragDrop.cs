@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -19,9 +19,11 @@ public static class ToolbarButtonDragDrop
     /// This is not an OS drag and drop: nothing goes on the pasteboard and no other app sees it.
     /// The pointer stays captured by <paramref name="source"/> until it is released, the capture is lost or Escape is pressed.
     /// </summary>
+    /// <param name="onMoved">Called on every pointer move with the element under the pointer and the pointer,
+    /// relative to the top level.</param>
     /// <returns>Where the pointer was released, or null when the drag was cancelled.</returns>
     public static async Task<ToolbarButtonDrop?> DragWithGhostAsync(InputElement source, PointerEventArgs triggerEvent,
-        string id)
+        string id, Action<IInputElement?, Point>? onMoved = null)
     {
         var topLevel = TopLevel.GetTopLevel(source);
         var ghost = CreateButton(id);
@@ -91,10 +93,14 @@ public static class ToolbarButtonDragDrop
 
         void OnPointerMoved(object? sender, PointerEventArgs e)
         {
-            if (e.Pointer == pointer)
+            if (e.Pointer != pointer)
             {
-                MoveGhost(e.GetPosition(topLevel));
+                return;
             }
+
+            var position = e.GetPosition(topLevel);
+            MoveGhost(position);
+            onMoved?.Invoke(topLevel.InputHitTest(position), position);
         }
 
         void OnPointerReleased(object? sender, PointerReleasedEventArgs e)

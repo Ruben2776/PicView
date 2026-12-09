@@ -24,6 +24,21 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
     /// </summary>
     private BottomBar? _bottomBar;
 
+    /// <summary>
+    /// The invisible stand-in for the listed button that is dragged, while one is.
+    /// </summary>
+    private Control? _dragPlaceholder;
+
+    /// <summary>
+    /// The see-through copy of a dragged button, at the place it would be listed, while one is shown.
+    /// </summary>
+    private Control? _dropPreview;
+
+    /// <summary>
+    /// Whether <see cref="_dropPreview"/> took the place of <see cref="_dragPlaceholder"/>.
+    /// </summary>
+    private bool _dropPreviewReplacesPlaceholder;
+
     public ToolbarButtonPickerDialog()
     {
         InitializeComponent();
@@ -114,6 +129,18 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
     /// </summary>
     public void AddListedButton(string id)
     {
+        if (ListIndex(id) is var index and >= 0 && CreateItem(id) is { } item)
+        {
+            ButtonPickerPanel.Children.Insert(index, item);
+        }
+    }
+
+    /// <summary>
+    /// The index in the list the button <paramref name="id"/> goes at, in <see cref="ToolbarButtonIds.All"/> order.
+    /// </summary>
+    /// <returns>-1 when it is already listed.</returns>
+    private int ListIndex(string id)
+    {
         var allIndex = Array.IndexOf(ToolbarButtonIds.All, id);
         var children = ButtonPickerPanel.Children;
         var index = children.Count;
@@ -122,7 +149,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
             var other = GetItemId(children[i]);
             if (string.Equals(other, id, StringComparison.Ordinal))
             {
-                return;
+                return -1;
             }
 
             if (index == children.Count && Array.IndexOf(ToolbarButtonIds.All, other) > allIndex)
@@ -131,9 +158,17 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
             }
         }
 
+        return index;
+    }
+
+    /// <summary>
+    /// A list item of the button <paramref name="id"/> over its label, or null when it has no toolbar button.
+    /// </summary>
+    private static StackPanel? CreateItem(string id)
+    {
         if (ToolbarButtonDragDrop.CreateButton(id) is not { } button)
         {
-            return;
+            return null;
         }
 
         button.IsHitTestVisible = false;
@@ -144,14 +179,67 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
             ToolTip.SetTip(text, toolTip);
         }
 
-        var item = new StackPanel
+        return new StackPanel
         {
             Background = Brushes.Transparent,
             Cursor = new Cursor(StandardCursorType.Hand),
             Spacing = 5,
             Children = { button, text }
         };
-        children.Insert(index, item);
+    }
+
+    /// <summary>
+    /// Shows a see-through copy of the button <paramref name="id"/> where it would be listed: in place of the
+    /// invisible stand-in when it is a listed button being dragged, else at its <see cref="ToolbarButtonIds.All"/>
+    /// order place.
+    /// </summary>
+    internal void ShowDropPreview(string id)
+    {
+        HideDropPreview();
+        var children = ButtonPickerPanel.Children;
+        var placeholderIndex = _dragPlaceholder is null ? -1 : children.IndexOf(_dragPlaceholder);
+        var index = placeholderIndex >= 0 ? placeholderIndex : ListIndex(id);
+        if (index < 0 || CreateItem(id) is not { } item)
+        {
+            return;
+        }
+
+        // Not a StackPanel itself, so it is never taken for a listed button
+        var preview = new Border { Child = item, Opacity = 0.5, IsHitTestVisible = false };
+        if (placeholderIndex >= 0)
+        {
+            children[placeholderIndex] = preview;
+            _dropPreviewReplacesPlaceholder = true;
+        }
+        else
+        {
+            children.Insert(index, preview);
+        }
+
+        _dropPreview = preview;
+    }
+
+    /// <summary>
+    /// Takes away the drop preview, putting back the invisible stand-in it replaced.
+    /// </summary>
+    internal void HideDropPreview()
+    {
+        if (_dropPreview is not null)
+        {
+            var children = ButtonPickerPanel.Children;
+            var index = children.IndexOf(_dropPreview);
+            if (index >= 0 && _dropPreviewReplacesPlaceholder && _dragPlaceholder is not null)
+            {
+                children[index] = _dragPlaceholder;
+            }
+            else if (index >= 0)
+            {
+                children.RemoveAt(index);
+            }
+        }
+
+        _dropPreview = null;
+        _dropPreviewReplacesPlaceholder = false;
     }
 
     /// <summary>
@@ -228,7 +316,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
 
     /// <summary>
     /// Drags the listed button <paramref name="id"/>: while dragged, an invisible placeholder of the same size holds
-    /// its place in the list. The placeholder is removed when the bar takes the button, and otherwise swapped back
+    /// its place in the list, and a see-through preview shows where it would land. The placeholder is removed when the bar takes the button, and otherwise swapped back
     /// for the button.
     /// </summary>
     private async Task DragListedButtonAsync(WrapPanel panel, PointerEventArgs e, string id)
@@ -240,12 +328,24 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
         {
             placeholder = CreatePlaceholder(item);
             children[children.IndexOf(item)] = placeholder;
+            _dragPlaceholder = placeholder;
         }
 
-        var drop = await ToolbarButtonDragDrop.DragWithGhostAsync(panel, e, id).ConfigureAwait(true);
-        var added = drop is { Target: Visual target } &&
+        var preview = new ToolbarButtonDropPreview(id);
+        bool added;
+        try
+        {
+            var drop = await ToolbarButtonDragDrop.DragWithGhostAsync(panel, e, id, preview.Update)
+                .ConfigureAwait(true);
+            added = drop is { Target: Visual target } &&
                     target.FindAncestorOfType<BottomBar>(includeSelf: true) is { } bottomBar &&
                     bottomBar.TryAddToolbarButton(id, drop.Value.Position);
+        }
+        finally
+        {
+            preview.Clear();
+            _dragPlaceholder = null;
+        }
 
         var placeholderIndex = placeholder is null ? -1 : children.IndexOf(placeholder);
         if (added)
