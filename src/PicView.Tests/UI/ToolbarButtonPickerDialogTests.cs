@@ -39,8 +39,8 @@ public class ToolbarButtonPickerDialogTests
 
         var (picker, _) = Open(window);
 
-        Assert.Equal(ToolbarButtonIds.NotShown(bar.Controller.ShownButtonIds), picker.ListedButtonIds);
-        Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), picker.ListedButtonIds);
+        Assert.Equal(ToolbarButtonIds.NotShown(bar.Controller.ShownButtonIds), picker.Controller.ListedButtonIds);
+        Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), picker.Controller.ListedButtonIds);
     });
 
     [AvaloniaFact]
@@ -60,13 +60,13 @@ public class ToolbarButtonPickerDialogTests
     {
         BarOf(window);
         var (picker, _) = Open(window);
-        var listed = picker.ListedButtonIds;
+        var listed = picker.Controller.ListedButtonIds;
 
-        picker.RemoveListedButton(ToolbarButtonIds.SmallPrevious);
-        Assert.DoesNotContain(ToolbarButtonIds.SmallPrevious, picker.ListedButtonIds);
-        picker.AddListedButton(ToolbarButtonIds.SmallPrevious);
+        picker.Controller.RemoveListedButton(ToolbarButtonIds.SmallPrevious);
+        Assert.DoesNotContain(ToolbarButtonIds.SmallPrevious, picker.Controller.ListedButtonIds);
+        picker.Controller.AddListedButton(ToolbarButtonIds.SmallPrevious);
 
-        Assert.Equal(listed, picker.ListedButtonIds);
+        Assert.Equal(listed, picker.Controller.ListedButtonIds);
     });
 
     [AvaloniaFact]
@@ -74,11 +74,11 @@ public class ToolbarButtonPickerDialogTests
     {
         BarOf(window);
         var (picker, _) = Open(window);
-        var listed = picker.ListedButtonIds;
+        var listed = picker.Controller.ListedButtonIds;
 
-        picker.AddListedButton(ToolbarButtonIds.Crop);
+        picker.Controller.AddListedButton(ToolbarButtonIds.Crop);
 
-        Assert.Equal(listed, picker.ListedButtonIds);
+        Assert.Equal(listed, picker.Controller.ListedButtonIds);
     });
 
     [AvaloniaFact]
@@ -86,18 +86,18 @@ public class ToolbarButtonPickerDialogTests
     {
         BarOf(window);
         var (picker, _) = Open(window);
-        var listed = picker.ListedButtonIds;
+        var listed = picker.Controller.ListedButtonIds;
         var count = picker.ButtonPickerPanel.Children.Count;
 
-        picker.ShowDropPreview(ToolbarButtonIds.Settings);
+        picker.Controller.ShowDropPreview(ToolbarButtonIds.Settings);
 
         Assert.Equal(count + 1, picker.ButtonPickerPanel.Children.Count);
-        Assert.Equal(listed, picker.ListedButtonIds);
+        Assert.Equal(listed, picker.Controller.ListedButtonIds);
 
-        picker.HideDropPreview();
+        picker.Controller.HideDropPreview();
 
         Assert.Equal(count, picker.ButtonPickerPanel.Children.Count);
-        Assert.Equal(listed, picker.ListedButtonIds);
+        Assert.Equal(listed, picker.Controller.ListedButtonIds);
     });
 
     [AvaloniaFact]
@@ -107,7 +107,7 @@ public class ToolbarButtonPickerDialogTests
 
         var (picker, _) = Open(window);
 
-        Assert.Contains(ToolbarButtonIds.Flip, picker.ListedButtonIds);
+        Assert.Contains(ToolbarButtonIds.Flip, picker.Controller.ListedButtonIds);
     });
 
     [AvaloniaFact]
@@ -116,13 +116,13 @@ public class ToolbarButtonPickerDialogTests
         var bar = BarOf(window);
         var (picker, _) = Open(window);
         bar.Controller.RemoveToolbarButton(ToolbarButtonIds.Flip);
-        picker.AddListedButton(ToolbarButtonIds.Flip);
-        picker.RemoveListedButton(ToolbarButtonIds.Print);
+        picker.Controller.AddListedButton(ToolbarButtonIds.Flip);
+        picker.Controller.RemoveListedButton(ToolbarButtonIds.Print);
 
-        picker.ResetToDefault();
+        picker.Controller.ResetToDefault();
 
         Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
-        Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), picker.ListedButtonIds);
+        Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), picker.Controller.ListedButtonIds);
         Assert.True(bar.Controller.IsEditingButtons);
     });
 
@@ -133,8 +133,8 @@ public class ToolbarButtonPickerDialogTests
         var (picker, _) = Open(window);
         var overlay = picker.GetVisualDescendants().OfType<Panel>().First(p => p.Name == "PART_Overlay");
 
-        Assert.True(picker.IsDropTarget(picker.ButtonPickerPanel));
-        Assert.False(picker.IsDropTarget(overlay));
+        Assert.True(picker.Controller.IsDropTarget(picker.ButtonPickerPanel));
+        Assert.False(picker.Controller.IsDropTarget(overlay));
     });
 
     private sealed class MockFrameProvider : FrameProvider

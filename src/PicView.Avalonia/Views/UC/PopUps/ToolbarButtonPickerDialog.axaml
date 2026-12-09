@@ -11,7 +11,6 @@
             BorderBrush="{DynamicResource BottomBarBorderColor}"
             BorderThickness="1"
             Classes="hover"
-            Click="CloseMenu"
             CornerRadius="50"
             Data="{StaticResource CloseGeometry}"
             Focusable="True"
@@ -47,12 +46,12 @@
                 BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
                 BorderThickness="1"
                 Classes="ToolButtonHover"
-                Click="OnResetClick"
                 CornerRadius="4"
                 HorizontalAlignment="Center"
                 Margin="5,10"
                 Padding="10"
-                VerticalAlignment="Center">
+                VerticalAlignment="Center"
+                x:Name="ResetButton">
                 <TextBlock Classes="txt" Text="{Binding Translation.ResetButtonText.Value}" />
             </Button>
         </StackPanel>
