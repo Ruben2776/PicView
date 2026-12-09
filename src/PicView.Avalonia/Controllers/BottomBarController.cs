@@ -210,12 +210,12 @@ public class BottomBarController(BottomBar view) : IDisposable
             }
 
             if (target.FindAncestorOfType<ToolbarButtonPickerDialog>(includeSelf: true) is { } picker &&
-                picker.IsDropTarget(target))
+                picker.Controller.IsDropTarget(target))
             {
                 HideDropPreview();
                 if (RemoveToolbarButton(id))
                 {
-                    picker.AddListedButton(id);
+                    picker.Controller.AddListedButton(id);
                 }
             }
             else if (ReferenceEquals(target.FindAncestorOfType<BottomBar>(includeSelf: true), view))

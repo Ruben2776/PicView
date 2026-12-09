@@ -34,7 +34,7 @@ internal sealed class ToolbarButtonDropPreview(string id)
         bar?.Controller.ShowDropPreview(id, position);
 
         var picker = visual?.FindAncestorOfType<ToolbarButtonPickerDialog>(includeSelf: true) is { } found &&
-                     found.IsDropTarget(visual)
+                     found.Controller.IsDropTarget(visual)
             ? found
             : null;
         if (ReferenceEquals(picker, _picker))
@@ -42,9 +42,9 @@ internal sealed class ToolbarButtonDropPreview(string id)
             return;
         }
 
-        _picker?.HideDropPreview();
+        _picker?.Controller.HideDropPreview();
         _picker = picker;
-        picker?.ShowDropPreview(id);
+        picker?.Controller.ShowDropPreview(id);
     }
 
     /// <summary>
@@ -54,7 +54,7 @@ internal sealed class ToolbarButtonDropPreview(string id)
     {
         // Animated: a drag that ends off the bar lets its buttons slide together again
         _bar?.Controller.HideDropPreview(animate: true);
-        _picker?.HideDropPreview();
+        _picker?.Controller.HideDropPreview();
         _bar = null;
         _picker = null;
     }
