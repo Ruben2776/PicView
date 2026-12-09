@@ -7,22 +7,23 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.UC.Buttons;
+using PicView.Core.Config;
 
 namespace PicView.Avalonia.DragAndDrop;
 
 public static class ToolbarButtonDragDrop
 {
     /// <summary>
-    /// Drags a ghost of the toolbar button <paramref name="typeName"/> with the pointer, inside the window only.
+    /// Drags a ghost of the toolbar button <paramref name="id"/> with the pointer, inside the window only.
     /// This is not an OS drag and drop: nothing goes on the pasteboard and no other app sees it.
     /// The pointer stays captured by <paramref name="source"/> until it is released, the capture is lost or Escape is pressed.
     /// </summary>
     /// <returns>Where the pointer was released, or null when the drag was cancelled.</returns>
     public static async Task<ToolbarButtonDrop?> DragWithGhostAsync(InputElement source, PointerEventArgs triggerEvent,
-        string typeName)
+        string id)
     {
         var topLevel = TopLevel.GetTopLevel(source);
-        var ghost = CreateButton(typeName);
+        var ghost = CreateButton(id);
         if (topLevel is null || ghost is null)
         {
             return null;
@@ -119,37 +120,81 @@ public static class ToolbarButtonDragDrop
         }
     }
 
-    public static IconButton? CreateButton(string typeName) => typeName switch
+    /// <summary>
+    /// Creates the toolbar button saved as <paramref name="id"/>, one of <see cref="ToolbarButtonIds"/>.
+    /// </summary>
+    /// <returns>Null when the id is not known, such as one of a button that was removed.</returns>
+    public static IconButton? CreateButton(string id) => id switch
     {
-        nameof(OpenToolbarButton) => new OpenToolbarButton(),
-        nameof(ZoomOutToolbarButton) => new ZoomOutToolbarButton(),
-        nameof(ZoomInToolbarButton) => new ZoomInToolbarButton(),
-        nameof(ResetZoomToolbarButton) => new ResetZoomToolbarButton(),
-        nameof(PreviousToolbarButton) => new PreviousToolbarButton(),
-        nameof(NextToolbarButton) => new NextToolbarButton(),
-        nameof(RotateLeftToolbarButton) => new RotateLeftToolbarButton(),
-        nameof(RotateRightToolbarButton) => new RotateRightToolbarButton(),
-        nameof(FlipToolbarButton) => new FlipToolbarButton(),
-        nameof(SettingsToolbarButton) => new SettingsToolbarButton(),
-        nameof(GoogleMapsToolbarButton) => new GoogleMapsToolbarButton(),
-        nameof(BingMapsToolbarButton) => new BingMapsToolbarButton(),
-        nameof(PrintToolbarButton) => new PrintToolbarButton(),
-        nameof(FirstToolbarButton) => new FirstToolbarButton(),
-        nameof(LastToolbarButton) => new LastToolbarButton(),
-        nameof(GalleryToolbarButton) => new GalleryToolbarButton(),
-        nameof(ImageInfoToolbarButton) => new ImageInfoToolbarButton(),
-        nameof(BatchToolbarButton) => new BatchToolbarButton(),
-        nameof(ResizeToolbarButton) => new ResizeToolbarButton(),
-        nameof(CompareToolbarButton) => new CompareToolbarButton(),
-        nameof(EffectsToolbarButton) => new EffectsToolbarButton(),
-        nameof(CopyImageToolbarButton) => new CopyImageToolbarButton(),
-        nameof(DuplicateFileToolbarButton) => new DuplicateFileToolbarButton(),
-        nameof(CopyFileToolbarButton) => new CopyFileToolbarButton(),
-        nameof(ShowInFolderToolbarButton) => new ShowInFolderToolbarButton(),
-        nameof(SmallPreviousToolbarButton) => new SmallPreviousToolbarButton(),
-        nameof(SmallNextToolbarButton) => new SmallNextToolbarButton(),
-        nameof(SmallLastToolbarButton) => new SmallLastToolbarButton(),
-        nameof(SmallFirstToolbarButton) => new SmallFirstToolbarButton(),
+        ToolbarButtonIds.Open => new OpenToolbarButton(),
+        ToolbarButtonIds.ZoomOut => new ZoomOutToolbarButton(),
+        ToolbarButtonIds.ZoomIn => new ZoomInToolbarButton(),
+        ToolbarButtonIds.ResetZoom => new ResetZoomToolbarButton(),
+        ToolbarButtonIds.Previous => new PreviousToolbarButton(),
+        ToolbarButtonIds.Next => new NextToolbarButton(),
+        ToolbarButtonIds.SmallPrevious => new SmallPreviousToolbarButton(),
+        ToolbarButtonIds.SmallNext => new SmallNextToolbarButton(),
+        ToolbarButtonIds.First => new FirstToolbarButton(),
+        ToolbarButtonIds.Last => new LastToolbarButton(),
+        ToolbarButtonIds.SmallFirst => new SmallFirstToolbarButton(),
+        ToolbarButtonIds.SmallLast => new SmallLastToolbarButton(),
+        ToolbarButtonIds.RotateLeft => new RotateLeftToolbarButton(),
+        ToolbarButtonIds.RotateRight => new RotateRightToolbarButton(),
+        ToolbarButtonIds.Flip => new FlipToolbarButton(),
+        ToolbarButtonIds.Settings => new SettingsToolbarButton(),
+        ToolbarButtonIds.GoogleMaps => new GoogleMapsToolbarButton(),
+        ToolbarButtonIds.BingMaps => new BingMapsToolbarButton(),
+        ToolbarButtonIds.Print => new PrintToolbarButton(),
+        ToolbarButtonIds.Gallery => new GalleryToolbarButton(),
+        ToolbarButtonIds.ImageInfo => new ImageInfoToolbarButton(),
+        ToolbarButtonIds.Resize => new ResizeToolbarButton(),
+        ToolbarButtonIds.Batch => new BatchToolbarButton(),
+        ToolbarButtonIds.Crop => new CropToolbarButton(),
+        ToolbarButtonIds.Compare => new CompareToolbarButton(),
+        ToolbarButtonIds.Effects => new EffectsToolbarButton(),
+        ToolbarButtonIds.CopyFile => new CopyFileToolbarButton(),
+        ToolbarButtonIds.CopyImage => new CopyImageToolbarButton(),
+        ToolbarButtonIds.DuplicateFile => new DuplicateFileToolbarButton(),
+        ToolbarButtonIds.ShowInFolder => new ShowInFolderToolbarButton(),
+        _ => null
+    };
+
+    /// <summary>
+    /// The <see cref="ToolbarButtonIds"/> id that <paramref name="button"/> is saved by.
+    /// </summary>
+    /// <returns>Null when the control is not a toolbar button.</returns>
+    public static string? GetId(Control? button) => button switch
+    {
+        OpenToolbarButton => ToolbarButtonIds.Open,
+        ZoomOutToolbarButton => ToolbarButtonIds.ZoomOut,
+        ZoomInToolbarButton => ToolbarButtonIds.ZoomIn,
+        ResetZoomToolbarButton => ToolbarButtonIds.ResetZoom,
+        PreviousToolbarButton => ToolbarButtonIds.Previous,
+        NextToolbarButton => ToolbarButtonIds.Next,
+        SmallPreviousToolbarButton => ToolbarButtonIds.SmallPrevious,
+        SmallNextToolbarButton => ToolbarButtonIds.SmallNext,
+        FirstToolbarButton => ToolbarButtonIds.First,
+        LastToolbarButton => ToolbarButtonIds.Last,
+        SmallFirstToolbarButton => ToolbarButtonIds.SmallFirst,
+        SmallLastToolbarButton => ToolbarButtonIds.SmallLast,
+        RotateLeftToolbarButton => ToolbarButtonIds.RotateLeft,
+        RotateRightToolbarButton => ToolbarButtonIds.RotateRight,
+        FlipToolbarButton => ToolbarButtonIds.Flip,
+        SettingsToolbarButton => ToolbarButtonIds.Settings,
+        GoogleMapsToolbarButton => ToolbarButtonIds.GoogleMaps,
+        BingMapsToolbarButton => ToolbarButtonIds.BingMaps,
+        PrintToolbarButton => ToolbarButtonIds.Print,
+        GalleryToolbarButton => ToolbarButtonIds.Gallery,
+        ImageInfoToolbarButton => ToolbarButtonIds.ImageInfo,
+        ResizeToolbarButton => ToolbarButtonIds.Resize,
+        BatchToolbarButton => ToolbarButtonIds.Batch,
+        CropToolbarButton => ToolbarButtonIds.Crop,
+        CompareToolbarButton => ToolbarButtonIds.Compare,
+        EffectsToolbarButton => ToolbarButtonIds.Effects,
+        CopyFileToolbarButton => ToolbarButtonIds.CopyFile,
+        CopyImageToolbarButton => ToolbarButtonIds.CopyImage,
+        DuplicateFileToolbarButton => ToolbarButtonIds.DuplicateFile,
+        ShowInFolderToolbarButton => ToolbarButtonIds.ShowInFolder,
         _ => null
     };
 }
