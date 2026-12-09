@@ -39,7 +39,7 @@ public class ToolbarButtonPickerDialogTests
 
         var (picker, _) = Open(window);
 
-        Assert.Equal(ToolbarButtonIds.NotShown(bar.ShownButtonIds), picker.ListedButtonIds);
+        Assert.Equal(ToolbarButtonIds.NotShown(bar.Controller.ShownButtonIds), picker.ListedButtonIds);
         Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), picker.ListedButtonIds);
     });
 
@@ -49,10 +49,10 @@ public class ToolbarButtonPickerDialogTests
         var bar = BarOf(window);
 
         var (picker, host) = Open(window);
-        Assert.True(bar.IsEditingButtons);
+        Assert.True(bar.Controller.IsEditingButtons);
 
         host.Children.Remove(picker);
-        Assert.False(bar.IsEditingButtons);
+        Assert.False(bar.Controller.IsEditingButtons);
     });
 
     [AvaloniaFact]
@@ -103,7 +103,7 @@ public class ToolbarButtonPickerDialogTests
     [AvaloniaFact]
     public void Attach_AfterBarRemovedButton_ListsIt() => WithWindow((window, _, _) =>
     {
-        BarOf(window).RemoveToolbarButton(ToolbarButtonIds.Flip);
+        BarOf(window).Controller.RemoveToolbarButton(ToolbarButtonIds.Flip);
 
         var (picker, _) = Open(window);
 
@@ -115,15 +115,15 @@ public class ToolbarButtonPickerDialogTests
     {
         var bar = BarOf(window);
         var (picker, _) = Open(window);
-        bar.RemoveToolbarButton(ToolbarButtonIds.Flip);
+        bar.Controller.RemoveToolbarButton(ToolbarButtonIds.Flip);
         picker.AddListedButton(ToolbarButtonIds.Flip);
         picker.RemoveListedButton(ToolbarButtonIds.Print);
 
         picker.ResetToDefault();
 
-        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
         Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), picker.ListedButtonIds);
-        Assert.True(bar.IsEditingButtons);
+        Assert.True(bar.Controller.IsEditingButtons);
     });
 
     [AvaloniaFact]
