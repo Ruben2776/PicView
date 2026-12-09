@@ -146,6 +146,10 @@ public static class ToolbarButtonDragDrop
         nameof(DuplicateFileToolbarButton) => new DuplicateFileToolbarButton(),
         nameof(CopyFileToolbarButton) => new CopyFileToolbarButton(),
         nameof(ShowInFolderToolbarButton) => new ShowInFolderToolbarButton(),
+        nameof(SmallPreviousToolbarButton) => new SmallPreviousToolbarButton(),
+        nameof(SmallNextToolbarButton) => new SmallNextToolbarButton(),
+        nameof(SmallLastToolbarButton) => new SmallLastToolbarButton(),
+        nameof(SmallFirstToolbarButton) => new SmallFirstToolbarButton(),
         _ => null
     };
 }
