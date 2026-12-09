@@ -28,8 +28,8 @@ public class MainWindowResizeTests
     [AvaloniaFact]
     public void Resize_AnotherMainWindowNarrow_LeavesThisWindowsButtonsAlone()
     {
-        var (window, titleBar, bottomBar) = CreateShownWindow();
-        var (other, otherTitleBar, otherBottomBar) = CreateShownWindow();
+        var (window, titleBar, _) = CreateShownWindow();
+        var (other, otherTitleBar, _) = CreateShownWindow();
         // A window skips the first size change it hears; this one is too wide to change any buttons
         other.Width = 700;
         Dispatcher.UIThread.RunJobs();
@@ -38,9 +38,7 @@ public class MainWindowResizeTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(otherTitleBar.SharedDropDownMenuButton!.IsVisible, "The narrowed window hides its own buttons");
-        Assert.False(otherBottomBar.ResetZoomButton.IsVisible);
         Assert.True(titleBar.SharedDropDownMenuButton!.IsVisible);
-        Assert.True(bottomBar.ResetZoomButton.IsVisible);
         other.Close();
         window.Close();
     }

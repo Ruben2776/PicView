@@ -1,35 +1,23 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Media;
 using Avalonia.Interactivity;
-using R3;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
-using PicView.Avalonia.UI;
 using PicView.Avalonia.WindowBehavior;
-using PicView.Core.Sizing;
+using PicView.Core.Config;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Views.UC;
 
 public partial class BottomBar : UserControl, IDisposable
 {
-    private readonly IDisposable _sizingWhenShown;
-
     public BottomBar()
     {
         InitializeComponent();
+        ApplyToolbarLayout();
 
         Loaded += OnLoaded;
-        // Shown again, the bar sizes its buttons for the width the window has now (ADR-0021); a resize does the rest
-        _sizingWhenShown = this.GetObservable(IsVisibleProperty).ToObservable().Subscribe(shown =>
-        {
-            if (shown && TopLevel.GetTopLevel(this) is { } top)
-            {
-                ResponsiveNavigationBtnSize(top.Bounds.Width);
-            }
-        });
 
         if (OperatingSystem.IsMacOS())
         {
@@ -37,262 +25,37 @@ public partial class BottomBar : UserControl, IDisposable
         }
     }
 
+    internal IconButton? PreviousButton => FindButton(ToolbarButtonIds.Previous);
+    internal IconButton? NextButton => FindButton(ToolbarButtonIds.Next);
+    internal IconButton? RotateLeftButton => FindButton(ToolbarButtonIds.RotateLeft);
+    internal IconButton? RotateRightButton => FindButton(ToolbarButtonIds.RotateRight);
+
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
         PointerPressed += OnPointerPressed;
         PointerExited += OnPointerExited;
-
-        if (Settings.Theme.GlassTheme)
-        {
-            ApplyGlassTheme();
-        }
-        else if (!Settings.Theme.Dark)
-        {
-            ApplyLightTheme();
-        }
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e) => MoveWindow(e);
 
     private void OnPointerExited(object? sender, PointerEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
+        if (TopLevel.GetTopLevel(this) is MainWindow mainWindow)
         {
-            return;
+            DragAndDropManager.RemoveDragDropView(mainWindow);
         }
-        DragAndDropManager.RemoveDragDropView(mainWindow);
-    }
-
-    private void OnPreviousButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        vm.ClickedButton = ClickedButton.BottomBarPrevious;
-        vm.TopTitlebarViewModel.CloseDropDownMenu();
-        UIHelper.SetButtonInterval((IconButton?)PreviousButton);
-    }
-
-    private void OnNextButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        vm.ClickedButton = ClickedButton.BottomBarNext;
-        vm.TopTitlebarViewModel.CloseDropDownMenu();
-        UIHelper.SetButtonInterval((IconButton?)NextButton);
-    }
-
-    private void OnRotateRightButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        vm.TopTitlebarViewModel.CloseDropDownMenu();
-        vm.ClickedButton = ClickedButton.BottomBarRotateRight;
-    }
-
-    private void OnRotateLeftButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        vm.TopTitlebarViewModel.CloseDropDownMenu();
-        vm.ClickedButton = ClickedButton.BottomBarRotateLeft;
-    }
-
-    private void OnFileMenuButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        if (Bounds.Width <= SizeDefaults.BottomMenusBp)
-        {
-            if (TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
-            {
-                return;
-            }
-
-            mainWindow.AddQuickEditingDialog();
-        }
-        else
-        {
-            vm.TopTitlebarViewModel.DropDownMenu.ToggleFileMenu();
-        }
-    }
-
-    private void OnZoomInButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            vm.TopTitlebarViewModel.CloseDropDownMenu();
-        }
-    }
-
-    private void OnZoomOutButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            vm.TopTitlebarViewModel.CloseDropDownMenu();
-        }
-    }
-
-    private void OnResetZoomButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            vm.TopTitlebarViewModel.CloseDropDownMenu();
-        }
-    }
-
-    private void OnFlipButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            vm.TopTitlebarViewModel.CloseDropDownMenu();
-        }
-    }
-
-    private void OnSettingsMenuButtonClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        if (Bounds.Width <= SizeDefaults.BottomMenusBp)
-        {
-            if (TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
-            {
-                return;
-            }
-
-            mainWindow.AddQuickSettingsDialog();
-        }
-        else
-        {
-            vm.TopTitlebarViewModel.DropDownMenu.ToggleSettingsMenu();
-        }
-    }
-    
-    private void ApplyGlassTheme()
-    {
-        if (!Application.Current.TryGetResource("SecondaryTextColor",
-                Application.Current.RequestedThemeVariant, out var textColor))
-        {
-            return;
-        }
-        
-        if (textColor is not Color color)
-        {
-            return;
-        }
-        var alphaBrush = new SolidColorBrush(Color.FromArgb(15, 100, 100, 100));
-                
-        MainBottomBorder.Background = Brushes.Transparent;
-        MainBottomBorder.BorderThickness = new Thickness(0);
-
-        FileMenuButton.Background = Brushes.Transparent;
-        FileMenuButton.Classes.Remove("noBorderHover");
-        FileMenuButton.Classes.Add("hover");
-
-        ResetZoomButton.Background = Brushes.Transparent;
-        ResetZoomButton.Classes.Remove("noBorderHover");
-        ResetZoomButton.Classes.Add("hover");
-
-        SettingsMenuButton.Background = Brushes.Transparent;
-        SettingsMenuButton.Classes.Remove("noBorderHover");
-        SettingsMenuButton.Classes.Add("hover");
-
-        ZoomInButton.Background = alphaBrush;
-        ZoomInButton.Classes.Remove("noBorderHover");
-        ZoomInButton.Classes.Add("hover");
-
-        ZoomOutButton.Background = alphaBrush;
-        ZoomOutButton.Classes.Remove("noBorderHover");
-        ZoomOutButton.Classes.Add("hover");
-
-        NextButton.Background = alphaBrush;
-
-        PreviousButton.Background = alphaBrush;
-
-        RotateRightButton.Background = alphaBrush;
-        RotateRightButton.Classes.Remove("noBorderHover");
-        RotateRightButton.Classes.Add("hover");
-                
-        RotateLeftButton.Background = Brushes.Transparent;
-        RotateLeftButton.Classes.Remove("noBorderHover");
-        RotateLeftButton.Classes.Add("hover");
-
-        FlipButton.Background = alphaBrush;
-        FlipButton.Classes.Remove("noBorderHover");
-        FlipButton.Classes.Add("hover");
-
-        FileMenuButton.Foreground = new SolidColorBrush(color);
-        RotateLeftButton.Foreground = new SolidColorBrush(color);
-        ResetZoomButton.Foreground = new SolidColorBrush(color);
-        SettingsMenuButton.Foreground = new SolidColorBrush(color);
-
-        NextButton.Foreground = new SolidColorBrush(color);
-        PreviousButton.Foreground = new SolidColorBrush(color);
-    }
-
-    private void ApplyLightTheme()
-    {
-        FileMenuButton.Classes.Remove("BottomBarHover");
-        FileMenuButton.Classes.Add("AltHover");
-
-        RotateLeftButton.Classes.Remove("BottomBarToolHover");
-        RotateLeftButton.Classes.Add("AltHover");
-
-        ResetZoomButton.Classes.Remove("BottomBarToolHover");
-        ResetZoomButton.Classes.Add("AltHover");
-
-        ZoomOutButton.Classes.Remove("BottomBarToolHover");
-        ZoomOutButton.Classes.Add("AltHover");
-        
-        ZoomInButton.Classes.Remove("BottomBarToolHover");
-        ZoomInButton.Classes.Add("AltHover");
-
-        RotateRightButton.Classes.Remove("BottomBarToolHover");
-        RotateRightButton.Classes.Add("AltHover");
-        
-        FlipButton.Classes.Remove("BottomBarToolHover");
-        FlipButton.Classes.Add("AltHover");
-        
-        SettingsMenuButton.Classes.Remove("BottomBarHover");
-        SettingsMenuButton.Classes.Add("AltHover");
     }
 
     private void MoveWindow(PointerPressedEventArgs e)
     {
-        if (VisualRoot is null)
+        if (VisualRoot is null || e.GetCurrentPoint(this).Properties.IsRightButtonPressed ||
+            DataContext is not MainWindowViewModel vm)
         {
             return;
         }
 
-        if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
-        {
-            return;
-        }
-
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-        
         vm.TopTitlebarViewModel.CloseDropDownMenu();
-        
+
         if (TopLevel.GetTopLevel(this) is MainWindow mainWindow)
         {
             WindowFunctions.WindowDragAndDoubleClickBehavior(mainWindow, e);
@@ -300,17 +63,72 @@ public partial class BottomBar : UserControl, IDisposable
     }
 
     /// <summary>
-    /// Adds the toolbar button <paramref name="typeName"/> to <see cref="ButtonsPanel"/> where it was dropped:
-    /// before the first shown button whose middle is right of the drop point, else at the end.
+    /// Fills <see cref="ButtonsPanel"/> with the buttons of <see cref="UIProperties.ToolbarButtons"/>, in order, or
+    /// with <see cref="ToolbarButtonIds.Default"/> when it is null. Ids that are not known are skipped.
+    /// </summary>
+    private void ApplyToolbarLayout()
+    {
+        var children = ButtonsPanel.Children;
+        children.Clear();
+        foreach (var id in Settings.UIProperties.ToolbarButtons ?? ToolbarButtonIds.Default)
+        {
+            if (ToolbarButtonDragDrop.CreateButton(id) is { } button)
+            {
+                children.Add(button);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Saves the ids of <see cref="ButtonsPanel"/>'s buttons, in order, to <see cref="UIProperties.ToolbarButtons"/>;
+    /// the default layout is saved as null.
+    /// </summary>
+    private void SaveToolbarLayout()
+    {
+        var children = ButtonsPanel.Children;
+        var ids = new string[children.Count];
+        var count = 0;
+        foreach (var child in children)
+        {
+            if (ToolbarButtonDragDrop.GetId(child) is { } id)
+            {
+                ids[count++] = id;
+            }
+        }
+
+        var layout = ids.AsSpan(0, count);
+        Settings.UIProperties.ToolbarButtons = ToolbarButtonIds.IsDefault(layout) ? null : layout.ToArray();
+    }
+
+    /// <summary>
+    /// The first button in <see cref="ButtonsPanel"/> saved as <paramref name="id"/>, or null when the layout has none.
+    /// </summary>
+    private IconButton? FindButton(string id)
+    {
+        var children = ButtonsPanel.Children;
+        for (var i = 0; i < children.Count; i++)
+        {
+            if (children[i] is IconButton button && ToolbarButtonDragDrop.GetId(button) == id)
+            {
+                return button;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Adds the toolbar button <paramref name="id"/> to <see cref="ButtonsPanel"/> where it was dropped:
+    /// before the first shown button whose middle is right of the drop point, else at the end. The new layout is saved.
     /// </summary>
     /// <param name="topLevelPosition">The drop point, relative to the top level.</param>
-    /// <returns>False when the point is outside the panel or the type has no toolbar button.</returns>
-    public bool TryAddToolbarButton(string typeName, Point topLevelPosition)
+    /// <returns>False when the point is outside the panel or the id has no toolbar button.</returns>
+    public bool TryAddToolbarButton(string id, Point topLevelPosition)
     {
         if (TopLevel.GetTopLevel(this) is not { } topLevel ||
             topLevel.TranslatePoint(topLevelPosition, ButtonsPanel) is not { } position ||
             !new Rect(ButtonsPanel.Bounds.Size).Contains(position) ||
-            ToolbarButtonDragDrop.CreateButton(typeName) is not { } button)
+            ToolbarButtonDragDrop.CreateButton(id) is not { } button)
         {
             return false;
         }
@@ -328,33 +146,20 @@ public partial class BottomBar : UserControl, IDisposable
         }
 
         children.Insert(index, button);
+        SaveToolbarLayout();
         return true;
     }
 
     public void ResponsiveNavigationBtnSize(double width)
     {
-        // Every button is set from the width alone, so the layout does not depend on the width it came from
-        var showsResetAndRotate = width >= SizeDefaults.SearchResetAndRotateBtnBp;
-        ResetZoomButton.IsVisible = RotateLeftButton.IsVisible = showsResetAndRotate;
-
-        PreviousButton.Width = NextButton.Width = width switch
-        {
-            >= SizeDefaults.FullBtnBp => 80,
-            >= SizeDefaults.SearchResetAndRotateBtnBp => 65,
-            > SizeDefaults.SmallNavBtnBp => 60,
-            _ => 50
-        };
-
-        ZoomInButton.Width = ZoomOutButton.Width = FlipButton.Width = RotateRightButton.Width =
-            width > SizeDefaults.SmallNavBtnBp ? 38 : 33;
+        // TODO: Size the toolbar buttons for the window width, now that the layout is customizable
     }
-    
+
     public void Dispose()
     {
         Loaded -= OnLoaded;
         PointerPressed -= OnPointerPressed;
         PointerExited -= OnPointerExited;
-        _sizingWhenShown.Dispose();
 
         GC.SuppressFinalize(this);
     }
