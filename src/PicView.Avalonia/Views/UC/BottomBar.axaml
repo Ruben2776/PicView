@@ -4,7 +4,6 @@
     x:Class="PicView.Avalonia.Views.UC.BottomBar"
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:buttons="clr-namespace:PicView.Avalonia.Views.UC.Buttons"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
@@ -763,76 +762,7 @@
                 DragDrop.AllowDrop="True"
                 HorizontalAlignment="Center"
                 Orientation="Horizontal"
-                x:Name="ButtonsPanel">
-
-                <buttons:OpenToolbarButton
-                    Background="{DynamicResource BottomBarButtonBackgroundColor}"
-                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="1,0,0,0"
-                    ContextMenu="{StaticResource OpenMenu}"
-                    x:Name="FileMenuButton" />
-
-                <buttons:ZoomOutToolbarButton
-                    Background="{DynamicResource BottomBarNavBtnBackground}"
-                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="1,0,1,0"
-                    ContextMenu="{StaticResource RotationContextMenu}"
-                    x:Name="ZoomOutButton" />
-
-                <buttons:ZoomInToolbarButton
-                    Background="{DynamicResource BottomBarNavBtnBackground}"
-                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="1,0,1,0"
-                    ContextMenu="{StaticResource RotationContextMenu}"
-                    x:Name="ZoomInButton" />
-
-                <buttons:ResetZoomToolbarButton
-                    Background="{DynamicResource BottomBarToolBtnBackground}"
-                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="0,0,1,0"
-                    ContextMenu="{StaticResource RotationContextMenu}"
-                    x:Name="ResetZoomButton" />
-
-                <buttons:PreviousToolbarButton
-                    Background="{DynamicResource BottomBarNavBtnBackground}"
-                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="0,0,1,0"
-                    ContextMenu="{StaticResource MainContextMenu}"
-                    x:Name="PreviousButton" />
-
-                <buttons:NextToolbarButton
-                    BorderThickness="0,0,1,0"
-                    ContextMenu="{StaticResource MainContextMenu}"
-                    x:Name="NextButton" />
-
-                <buttons:RotateLeftToolbarButton
-                    Background="{DynamicResource BottomBarToolBtnBackground}"
-                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="0,0,1,0"
-                    ContextMenu="{StaticResource RotationContextMenu}"
-                    x:Name="RotateLeftButton" />
-
-                <buttons:RotateRightToolbarButton
-                    Background="{DynamicResource BottomBarToolBtnBackground}"
-                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    ContextMenu="{StaticResource RotationContextMenu}"
-                    x:Name="RotateRightButton" />
-
-                <buttons:FlipToolbarButton
-                    Background="{DynamicResource BottomBarToolBtnBackground}"
-                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="1,0,1,0"
-                    ContextMenu="{StaticResource RotationContextMenu}"
-                    x:Name="FlipButton" />
-
-                <buttons:SettingsToolbarButton
-                    Background="{DynamicResource BottomBarButtonBackgroundColor}"
-                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
-                    BorderThickness="0,0,1,0"
-                    ContextMenu="{StaticResource SettingsContextMenu}"
-                    x:Name="SettingsMenuButton" />
-
-            </StackPanel>
+                x:Name="ButtonsPanel" />
 
             <Path
                 Data="{StaticResource GripGeometry}"

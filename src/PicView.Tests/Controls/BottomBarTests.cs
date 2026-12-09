@@ -1,6 +1,6 @@
-using Avalonia.Controls;
-using Avalonia.Threading;
+using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Views.UC;
+using PicView.Core.Config;
 
 namespace PicView.Tests.Controls;
 
@@ -13,20 +13,40 @@ public class BottomBarTests
     }
 
     [AvaloniaFact]
-    public void IsVisible_TurnedOnInANarrowWindow_SizesItsButtons()
+    public void ButtonsPanel_NoSavedLayout_IsTheDefaultLayout()
     {
-        // The window's own resize hook never runs here, so only the bar's observer can size it
-        var bar = new BottomBar { IsVisible = false };
-        var window = new Window { Width = 400, Height = 300, Content = bar };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal(80, bar.PreviousButton.Width);
+        var bar = new BottomBar();
 
-        bar.IsVisible = true;
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(60, bar.PreviousButton.Width);
-        Assert.False(bar.ResetZoomButton.IsVisible);
-        window.Close();
+        Assert.Equal(ToolbarButtonIds.Default, Ids(bar));
     }
+
+    [AvaloniaFact]
+    public void ButtonsPanel_SavedLayout_IsInItsOrderAndSkipsUnknownIds()
+    {
+        Settings.UIProperties.ToolbarButtons =
+            [ToolbarButtonIds.Next, "RemovedButton", ToolbarButtonIds.Print, ToolbarButtonIds.Open];
+        try
+        {
+            var bar = new BottomBar();
+
+            Assert.Equal([ToolbarButtonIds.Next, ToolbarButtonIds.Print, ToolbarButtonIds.Open], Ids(bar));
+        }
+        finally
+        {
+            Settings.UIProperties.ToolbarButtons = null;
+        }
+    }
+
+    [AvaloniaFact]
+    public void CreateButton_EveryId_IsTheButtonSavedByThatId()
+    {
+        var ids = typeof(ToolbarButtonIds).GetFields()
+            .Where(field => field.IsLiteral)
+            .Select(field => (string)field.GetRawConstantValue()!);
+
+        Assert.All(ids, id => Assert.Equal(id, ToolbarButtonDragDrop.GetId(ToolbarButtonDragDrop.CreateButton(id))));
+    }
+
+    private static string?[] Ids(BottomBar bar) =>
+        bar.ButtonsPanel.Children.Select(ToolbarButtonDragDrop.GetId).ToArray();
 }
