@@ -6,10 +6,10 @@
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Panel>
+    <Panel Background="{DynamicResource BottomBarBackgroundColor}">
         <customControls:IconButton
-            Background="{DynamicResource PopUpBackgroundColor}"
-            BorderBrush="{DynamicResource PopUpMainBorderColor}"
+            Background="{DynamicResource BottomBarBackgroundColor}"
+            BorderBrush="{DynamicResource BottomBarBorderColor}"
             BorderThickness="1"
             Classes="hover"
             Click="CloseMenu"
@@ -35,232 +35,225 @@
                 Margin="5,15,5,5"
                 Text="[Test replace] Drag buttons to toolbar" />
 
-            <Border
-                Background="{DynamicResource BottomBarBackgroundColor}"
-                BorderBrush="{DynamicResource BottomBarBorderColor}"
-                BorderThickness="1"
-                CornerRadius="6"
+            <WrapPanel
+                ItemSpacing="20"
+                LineSpacing="20"
                 Margin="10"
-                Padding="20">
-                <WrapPanel
-                    ItemSpacing="20"
-                    LineSpacing="20"
-                    Orientation="Horizontal"
-                    x:Name="ButtonPickerPanel">
+                Orientation="Horizontal"
+                x:Name="ButtonPickerPanel">
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:OpenToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Open}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:OpenToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Open}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:ZoomOutToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ZoomOut}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:ZoomOutToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ZoomOut}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:ZoomInToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ZoomIn}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:ZoomInToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ZoomIn}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:ResetZoomToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ResetZoom}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:ResetZoomToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ResetZoom}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:PreviousToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.PrevImage}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:PreviousToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.PrevImage}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:NextToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.NextImage}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:NextToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.NextImage}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:FirstToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.FirstImage}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:FirstToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.FirstImage}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:LastToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.LastImage}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:LastToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.LastImage}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:RotateLeftToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.RotateLeft}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:RotateLeftToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.RotateLeft}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:RotateRightToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.RotateRight}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:RotateRightToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.RotateRight}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:FlipToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Flip}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:FlipToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Flip}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:SettingsToolbarButton IsHitTestVisible="False" />
-                        <TextBlock
-                            HorizontalAlignment="Center"
-                            Text="{Binding Translation.Settings}"
-                            ToolTip.Tip="{Binding Translation.ShowAllSettingsWindow}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:SettingsToolbarButton IsHitTestVisible="False" />
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        Text="{Binding Translation.Settings}"
+                        ToolTip.Tip="{Binding Translation.ShowAllSettingsWindow}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:GoogleMapsToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="OpenInGoogleMaps [Add to translation model]" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:GoogleMapsToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="OpenInGoogleMaps [Add to translation model]" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:BingMapsToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="OpenInBingMaps [Add to translation model]" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:BingMapsToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="OpenInBingMaps [Add to translation model]" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:PrintToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Print}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:PrintToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Print}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:GalleryToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ShowImageGallery}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:GalleryToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ShowImageGallery}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:ImageInfoToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ImageInfo}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:ImageInfoToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ImageInfo}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:ResizeToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ResizeImage}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:ResizeToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ResizeImage}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:BatchToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.BatchResize}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:BatchToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.BatchResize}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:CropToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Crop}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:CropToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Crop}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:CompareToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Comparison}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:CompareToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Comparison}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:EffectsToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Effects}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:EffectsToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.Effects}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:CopyFileToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.CopyFile}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:CopyFileToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.CopyFile}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:CopyImageToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.CopyImage}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:CopyImageToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.CopyImage}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:DuplicateFileToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.DuplicateFile}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:DuplicateFileToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.DuplicateFile}" />
+                </StackPanel>
 
-                    <StackPanel
-                        Background="Transparent"
-                        Cursor="Hand"
-                        Spacing="5">
-                        <buttons:ShowInFolderToolbarButton IsHitTestVisible="False" />
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ShowInFolder}" />
-                    </StackPanel>
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:ShowInFolderToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.ShowInFolder}" />
+                </StackPanel>
 
-                </WrapPanel>
-            </Border>
+            </WrapPanel>
         </StackPanel>
     </Panel>
 </customControls:AnimatedPopUp>
