@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Core.Config;
+using PicView.Core.Localization;
 
 namespace PicView.Avalonia.DragAndDrop;
 
@@ -47,7 +48,15 @@ public static class ToolbarButtonDragDrop
         var completion = new TaskCompletionSource<ToolbarButtonDrop?>();
 
         MoveGhost(triggerEvent.GetPosition(topLevel));
-        popup.IsOpen = true;
+        try
+        {
+            popup.IsOpen = true;
+        }
+        catch (InvalidOperationException)
+        {
+            // No popup window and no overlay layer to show the ghost in, as in a headless window: drag without it
+        }
+
         pointer.Capture(source);
 
         source.AddHandler(InputElement.PointerMovedEvent, OnPointerMoved, RoutingStrategies.Bubble, true);
@@ -158,6 +167,49 @@ public static class ToolbarButtonDragDrop
         ToolbarButtonIds.ShowInFolder => new ShowInFolderToolbarButton(),
         _ => null
     };
+
+    /// <summary>
+    /// The label the toolbar button picker shows under the button saved as <paramref name="id"/>, and its tooltip,
+    /// in the current language.
+    /// </summary>
+    public static (string Label, string? ToolTip) GetLabel(string id)
+    {
+        var t = TranslationManager.Translation;
+        var label = id switch
+        {
+            ToolbarButtonIds.Open => t.Open,
+            ToolbarButtonIds.ZoomOut => t.ZoomOut,
+            ToolbarButtonIds.ZoomIn => t.ZoomIn,
+            ToolbarButtonIds.ResetZoom => t.ResetZoom,
+            ToolbarButtonIds.Previous or ToolbarButtonIds.SmallPrevious => t.PrevImage,
+            ToolbarButtonIds.Next or ToolbarButtonIds.SmallNext => t.NextImage,
+            ToolbarButtonIds.First or ToolbarButtonIds.SmallFirst => t.FirstImage,
+            ToolbarButtonIds.Last or ToolbarButtonIds.SmallLast => t.LastImage,
+            ToolbarButtonIds.RotateLeft => t.RotateLeft,
+            ToolbarButtonIds.RotateRight => t.RotateRight,
+            ToolbarButtonIds.Flip => t.Flip,
+            ToolbarButtonIds.Settings => t.Settings,
+            // TODO: Add OpenInGoogleMaps and OpenInBingMaps to the translation model
+            ToolbarButtonIds.GoogleMaps => "OpenInGoogleMaps [Add to translation model]",
+            ToolbarButtonIds.BingMaps => "OpenInBingMaps [Add to translation model]",
+            ToolbarButtonIds.Print => t.Print,
+            ToolbarButtonIds.Gallery => t.ShowImageGallery,
+            ToolbarButtonIds.ImageInfo => t.ImageInfo,
+            ToolbarButtonIds.Resize => t.ResizeImage,
+            ToolbarButtonIds.Batch => t.BatchResize,
+            ToolbarButtonIds.Crop => t.Crop,
+            ToolbarButtonIds.Compare => t.Comparison,
+            ToolbarButtonIds.Effects => t.Effects,
+            ToolbarButtonIds.CopyFile => t.CopyFile,
+            ToolbarButtonIds.CopyImage => t.CopyImage,
+            ToolbarButtonIds.DuplicateFile => t.DuplicateFile,
+            ToolbarButtonIds.ShowInFolder => t.ShowInFolder,
+            _ => null
+        };
+        var toolTip = string.Equals(id, ToolbarButtonIds.Settings, StringComparison.Ordinal)
+            ? t.ShowAllSettingsWindow : null;
+        return (label ?? string.Empty, toolTip);
+    }
 
     /// <summary>
     /// The <see cref="ToolbarButtonIds"/> id that <paramref name="button"/> is saved by.

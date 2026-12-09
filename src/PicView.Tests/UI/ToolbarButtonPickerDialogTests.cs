@@ -1,0 +1,110 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Views.UC.PopUps;
+using PicView.Core.Config;
+using PicView.Tests.WindowBehavior;
+using R3;
+using static PicView.Tests.UI.TabViewsHarness;
+
+namespace PicView.Tests.UI;
+
+/// <summary>
+/// The toolbar button picker lists the buttons its window's bottom bar does not show, and edits the bar while open.
+/// </summary>
+[Collection("Sequential")]
+public class ToolbarButtonPickerDialogTests
+{
+    public ToolbarButtonPickerDialogTests()
+    {
+        ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
+        SetDefaults();
+    }
+
+    private static BottomBar BarOf(TestMainWindow window) => window.SharedBottomBar ??= new BottomBar();
+
+    private static (ToolbarButtonPickerDialog Picker, Panel Host) Open(TestMainWindow window)
+    {
+        var host = window.UIHelper.GetMainView?.MainPanel ?? window.GetVisualDescendants().OfType<Panel>().First();
+        var picker = new ToolbarButtonPickerDialog();
+        host.Children.Add(picker);
+        Settle(window);
+        return (picker, host);
+    }
+
+    [AvaloniaFact]
+    public void Attach_ListsOnlyButtonsNotOnBar() => WithWindow((window, _, _) =>
+    {
+        var bar = BarOf(window);
+
+        var (picker, _) = Open(window);
+
+        Assert.Equal(ToolbarButtonIds.NotShown(bar.ShownButtonIds), picker.ListedButtonIds);
+        Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), picker.ListedButtonIds);
+    });
+
+    [AvaloniaFact]
+    public void Attach_TurnsOnEditing_DetachTurnsItOff() => WithWindow((window, _, _) =>
+    {
+        var bar = BarOf(window);
+
+        var (picker, host) = Open(window);
+        Assert.True(bar.IsEditingButtons);
+
+        host.Children.Remove(picker);
+        Assert.False(bar.IsEditingButtons);
+    });
+
+    [AvaloniaFact]
+    public void AddListedButton_GoesBackToItsAllOrderPlace() => WithWindow((window, _, _) =>
+    {
+        BarOf(window);
+        var (picker, _) = Open(window);
+        var listed = picker.ListedButtonIds;
+
+        picker.RemoveListedButton(ToolbarButtonIds.SmallPrevious);
+        Assert.DoesNotContain(ToolbarButtonIds.SmallPrevious, picker.ListedButtonIds);
+        picker.AddListedButton(ToolbarButtonIds.SmallPrevious);
+
+        Assert.Equal(listed, picker.ListedButtonIds);
+    });
+
+    [AvaloniaFact]
+    public void AddListedButton_AlreadyListed_NoDuplicate() => WithWindow((window, _, _) =>
+    {
+        BarOf(window);
+        var (picker, _) = Open(window);
+        var listed = picker.ListedButtonIds;
+
+        picker.AddListedButton(ToolbarButtonIds.Crop);
+
+        Assert.Equal(listed, picker.ListedButtonIds);
+    });
+
+    [AvaloniaFact]
+    public void Attach_AfterBarRemovedButton_ListsIt() => WithWindow((window, _, _) =>
+    {
+        BarOf(window).RemoveToolbarButton(ToolbarButtonIds.Flip);
+
+        var (picker, _) = Open(window);
+
+        Assert.Contains(ToolbarButtonIds.Flip, picker.ListedButtonIds);
+    });
+
+    [AvaloniaFact]
+    public void IsDropTarget_OnlyInsideTheDialogBox() => WithWindow((window, _, _) =>
+    {
+        BarOf(window);
+        var (picker, _) = Open(window);
+        var overlay = picker.GetVisualDescendants().OfType<Panel>().First(p => p.Name == "PART_Overlay");
+
+        Assert.True(picker.IsDropTarget(picker.ButtonPickerPanel));
+        Assert.False(picker.IsDropTarget(overlay));
+    });
+
+    private sealed class MockFrameProvider : FrameProvider
+    {
+        public override long GetFrameCount() => 0;
+        public override void Register(IFrameRunnerWorkItem callback) => callback.MoveNext(0);
+    }
+}

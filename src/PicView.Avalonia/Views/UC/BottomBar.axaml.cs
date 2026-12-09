@@ -2,8 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
+using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Config;
 using PicView.Core.ViewModels;
@@ -12,10 +14,27 @@ namespace PicView.Avalonia.Views.UC;
 
 public partial class BottomBar : UserControl, IDisposable
 {
+    private const double DragThreshold = 5;
+
+    /// <summary>
+    /// The width <see cref="ButtonsPanel"/> keeps while editing, so an empty bar can still take a drop.
+    /// </summary>
+    private const double EditingMinWidth = 60;
+
+    private bool _isEditingButtons;
+    private IPointer? _pressedPointer;
+    private Point _pressedPosition;
+    private string? _pressedButtonId;
+
     public BottomBar()
     {
         InitializeComponent();
         ApplyToolbarLayout();
+        // On the bar, not the buttons panel: a disabled button is not hit tested, so its press comes from the bar.
+        // Typed void handlers, since Avalonia calls an untyped Delegate through reflection on every event
+        AddHandler(PointerPressedEvent, OnButtonsPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, OnButtonsPointerMoved, RoutingStrategies.Bubble, true);
+        AddHandler(PointerReleasedEvent, OnButtonsPointerReleased, RoutingStrategies.Bubble, true);
 
         Loaded += OnLoaded;
 
@@ -46,8 +65,151 @@ public partial class BottomBar : UserControl, IDisposable
         }
     }
 
+    /// <summary>
+    /// Whether the bar's buttons can be dragged: to a new place on the bar, or off it into the toolbar button picker.
+    /// The picker turns this on while it is open. While editing, the buttons panel keeps a minimum width.
+    /// </summary>
+    public bool IsEditingButtons
+    {
+        get => _isEditingButtons;
+        set
+        {
+            _isEditingButtons = value;
+            ButtonsPanel.MinWidth = value ? EditingMinWidth : 0;
+            _pressedPointer = null;
+            _pressedButtonId = null;
+        }
+    }
+
+    /// <summary>
+    /// The ids of the buttons shown in <see cref="ButtonsPanel"/>, in order.
+    /// </summary>
+    internal string[] ShownButtonIds
+    {
+        get
+        {
+            var children = ButtonsPanel.Children;
+            var ids = new string[children.Count];
+            var count = 0;
+            foreach (var child in children)
+            {
+                if (ToolbarButtonDragDrop.GetId(child) is { } id)
+                {
+                    ids[count++] = id;
+                }
+            }
+
+            return count == ids.Length ? ids : ids.AsSpan(0, count).ToArray();
+        }
+    }
+
+    private void OnButtonsPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!_isEditingButtons)
+        {
+            return;
+        }
+        if (!e.GetCurrentPoint(ButtonsPanel).Properties.IsLeftButtonPressed ||
+            ButtonIdAt(e.GetPosition(ButtonsPanel)) is not { } button)
+        {
+            return;
+        }
+        
+        _pressedPointer = e.Pointer;
+        _pressedPosition = e.GetPosition(ButtonsPanel);
+        _pressedButtonId =  ToolbarButtonDragDrop.GetId(button);
+    }
+
+    private void OnButtonsPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_isEditingButtons || e.Pointer != _pressedPointer || _pressedButtonId is not { } id)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(ButtonsPanel).Properties.IsLeftButtonPressed)
+        {
+            ClearPressedPointer(e.Pointer);
+            return;
+        }
+
+        var position = e.GetPosition(ButtonsPanel);
+        var deltaX = position.X - _pressedPosition.X;
+        var deltaY = position.Y - _pressedPosition.Y;
+        if (Math.Sqrt(deltaX * deltaX + deltaY * deltaY) < DragThreshold)
+        {
+            return;
+        }
+
+        ClearPressedPointer(e.Pointer);
+        _ = DragButtonAsync(e, id);
+    }
+
+    /// <summary>
+    /// Drags the shown button <paramref name="id"/>: dropped in the toolbar button picker's box it leaves the bar,
+    /// dropped on the bar it moves there, and dropped anywhere else nothing changes.
+    /// </summary>
+    private async Task DragButtonAsync(PointerEventArgs e, string id)
+    {
+        // Capturing the pointer for the drag takes it from the button, which then does not click
+        var drop = await ToolbarButtonDragDrop.DragWithGhostAsync(ButtonsPanel, e, id).ConfigureAwait(true);
+        if (drop is not { Target: Visual target })
+        {
+            return;
+        }
+
+        if (target.FindAncestorOfType<ToolbarButtonPickerDialog>(includeSelf: true) is { } picker &&
+            picker.IsDropTarget(target))
+        {
+            if (RemoveToolbarButton(id))
+            {
+                picker.AddListedButton(id);
+            }
+        }
+        else if (ReferenceEquals(target.FindAncestorOfType<BottomBar>(includeSelf: true), this))
+        {
+            TryMoveToolbarButton(id, drop.Value.Position);
+        }
+    }
+
+    private void OnButtonsPointerReleased(object? sender, PointerReleasedEventArgs e) => ClearPressedPointer(e.Pointer);
+
+    private void ClearPressedPointer(IPointer pointer)
+    {
+        if (_pressedPointer != pointer)
+        {
+            return;
+        }
+
+        _pressedPointer = null;
+        _pressedButtonId = null;
+    }
+
+    /// <summary>
+    /// The id of the visible button in <see cref="ButtonsPanel"/> at <paramref name="panelPosition"/>, enabled or not.
+    /// </summary>
+    private IconButton? ButtonIdAt(Point panelPosition)
+    {
+        foreach (var child in ButtonsPanel.Children.OfType<IconButton>())
+        {
+            if (child.IsVisible && child.Bounds.Contains(panelPosition))
+            {
+                return child;
+            }
+        }
+
+        return null;
+    }
+    
+
     private void MoveWindow(PointerPressedEventArgs e)
     {
+        // While editing, a press on a button may start a drag of that button
+        if (_isEditingButtons && ButtonIdAt(e.GetPosition(ButtonsPanel)) is not null)
+        {
+            return;
+        }
+
         if (VisualRoot is null || e.GetCurrentPoint(this).Properties.IsRightButtonPressed ||
             DataContext is not MainWindowViewModel vm)
         {
@@ -122,12 +284,12 @@ public partial class BottomBar : UserControl, IDisposable
     /// <summary>
     /// The first button in <see cref="ButtonsPanel"/> saved as <paramref name="id"/>, or null when the layout has none.
     /// </summary>
-    private IconButton? FindButton(string id)
+    internal IconButton? FindButton(string id)
     {
         var children = ButtonsPanel.Children;
         for (var i = 0; i < children.Count; i++)
         {
-            if (children[i] is IconButton button && ToolbarButtonDragDrop.GetId(button) == id)
+            if (children[i] is IconButton button && string.Equals(ToolbarButtonDragDrop.GetId(button), id, StringComparison.Ordinal))
             {
                 return button;
             }
@@ -152,22 +314,77 @@ public partial class BottomBar : UserControl, IDisposable
             return false;
         }
 
-        var children = ButtonsPanel.Children;
-        var index = children.Count;
-        for (var i = 0; i < children.Count; i++)
+        ButtonsPanel.Children.Insert(DropIndex(position, null), button);
+        UpdateButtonBorders();
+        SaveToolbarLayout();
+        return true;
+    }
+
+    /// <summary>
+    /// Moves the shown toolbar button <paramref name="id"/> to where it was dropped, by the same rule as
+    /// <see cref="TryAddToolbarButton"/>. The new layout is saved.
+    /// </summary>
+    /// <param name="topLevelPosition">The drop point, relative to the top level.</param>
+    /// <returns>False when the point is outside the panel or the button is not shown.</returns>
+    public bool TryMoveToolbarButton(string id, Point topLevelPosition)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel ||
+            topLevel.TranslatePoint(topLevelPosition, ButtonsPanel) is not { } position ||
+            !new Rect(ButtonsPanel.Bounds.Size).Contains(position) ||
+            FindButton(id) is not { } button)
         {
-            var child = children[i];
-            if (child.IsVisible && position.X < child.Bounds.Center.X)
-            {
-                index = i;
-                break;
-            }
+            return false;
         }
 
+        var children = ButtonsPanel.Children;
+        var index = DropIndex(position, button);
+        // The index counts the button itself when it is before the drop point
+        if (children.IndexOf(button) < index)
+        {
+            index--;
+        }
+
+        children.Remove(button);
         children.Insert(index, button);
         UpdateButtonBorders();
         SaveToolbarLayout();
         return true;
+    }
+
+    /// <summary>
+    /// Removes the first shown toolbar button <paramref name="id"/>. The new layout is saved.
+    /// </summary>
+    /// <returns>False when the button is not shown.</returns>
+    public bool RemoveToolbarButton(string id)
+    {
+        if (FindButton(id) is not { } button)
+        {
+            return false;
+        }
+
+        ButtonsPanel.Children.Remove(button);
+        UpdateButtonBorders();
+        SaveToolbarLayout();
+        return true;
+    }
+
+    /// <summary>
+    /// The index in <see cref="ButtonsPanel"/> before the first visible button, other than <paramref name="skip"/>,
+    /// whose middle is right of <paramref name="panelPosition"/>; else the end.
+    /// </summary>
+    private int DropIndex(Point panelPosition, Control? skip)
+    {
+        var children = ButtonsPanel.Children;
+        for (var i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            if (!ReferenceEquals(child, skip) && child.IsVisible && panelPosition.X < child.Bounds.Center.X)
+            {
+                return i;
+            }
+        }
+
+        return children.Count;
     }
 
     public void ResponsiveNavigationBtnSize(double width)
@@ -180,6 +397,9 @@ public partial class BottomBar : UserControl, IDisposable
         Loaded -= OnLoaded;
         PointerPressed -= OnPointerPressed;
         PointerExited -= OnPointerExited;
+        RemoveHandler(PointerPressedEvent, OnButtonsPointerPressed);
+        RemoveHandler(PointerMovedEvent, OnButtonsPointerMoved);
+        RemoveHandler(PointerReleasedEvent, OnButtonsPointerReleased);
 
         GC.SuppressFinalize(this);
     }

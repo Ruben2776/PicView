@@ -44,6 +44,48 @@ public static class ToolbarButtonIds
         [Open, ZoomOut, ZoomIn, ResetZoom, Previous, Next, RotateLeft, RotateRight, Flip, Settings];
 
     /// <summary>
+    /// Every button the bottom bar can show, in the order the toolbar button picker lists them.
+    /// </summary>
+    public static readonly string[] All =
+    [
+        Open, ZoomOut, ZoomIn, ResetZoom, SmallPrevious, Previous, Next, SmallNext, SmallFirst, First, SmallLast, Last,
+        RotateLeft, RotateRight, Flip, Settings, GoogleMaps, BingMaps, Print, Gallery, ImageInfo, Resize, Batch, Crop,
+        Compare, Effects, CopyFile, CopyImage, DuplicateFile, ShowInFolder
+    ];
+
+    /// <summary>
+    /// The ids of <see cref="All"/> that are not in <paramref name="shown"/>, in <see cref="All"/> order.
+    /// Ids in <paramref name="shown"/> that are not known are ignored.
+    /// </summary>
+    public static string[] NotShown(ReadOnlySpan<string> shown)
+    {
+        var result = new string[All.Length];
+        var count = 0;
+        foreach (var id in All)
+        {
+            if (!Contains(shown, id))
+            {
+                result[count++] = id;
+            }
+        }
+
+        return count == result.Length ? result : result.AsSpan(0, count).ToArray();
+    }
+
+    private static bool Contains(ReadOnlySpan<string> ids, string id)
+    {
+        foreach (var other in ids)
+        {
+            if (string.Equals(other, id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Whether <paramref name="ids"/> is the default layout, so it can be saved as null.
     /// </summary>
     public static bool IsDefault(ReadOnlySpan<string> ids) => ids.SequenceEqual(Default);
