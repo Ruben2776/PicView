@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Input;
 using System.Reflection;
 using Avalonia.Controls;
@@ -41,6 +42,15 @@ public class BottomBarTests
         {
             Settings.UIProperties.ToolbarButtons = null;
         }
+    }
+
+    [AvaloniaFact]
+    public void ButtonsPanel_Buttons_HaveALeftBorder_AndTheLastAlsoARightBorder()
+    {
+        var buttons = new BottomBar().ButtonsPanel.Children.Cast<TemplatedControl>().ToArray();
+
+        Assert.All(buttons[..^1], button => Assert.Equal(new Thickness(1, 0, 0, 0), button.BorderThickness));
+        Assert.Equal(new Thickness(1, 0, 1, 0), buttons[^1].BorderThickness);
     }
 
     [AvaloniaFact]
