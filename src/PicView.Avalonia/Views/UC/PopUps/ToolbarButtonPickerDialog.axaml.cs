@@ -33,17 +33,30 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
     }
     
     /// <summary>
-    /// The ids of the listed buttons, in order.
+    /// The ids of the listed buttons, in order. A dragged button's placeholder is not one.
     /// </summary>
     internal string[] ListedButtonIds
     {
         get
         {
             var children = ButtonPickerPanel.Children;
-            var ids = new string[children.Count];
-            for (var i = 0; i < ids.Length; i++)
+            var count = 0;
+            foreach (var child in children)
             {
-                ids[i] = GetItemId(children[i])!;
+                if (GetItemId(child) is not null)
+                {
+                    count++;
+                }
+            }
+
+            var ids = new string[count];
+            var index = 0;
+            foreach (var child in children)
+            {
+                if (GetItemId(child) is { } id)
+                {
+                    ids[index++] = id;
+                }
             }
 
             return ids;
@@ -214,19 +227,73 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
     }
 
     /// <summary>
-    /// Drags the listed button <paramref name="id"/>: it leaves the list while dragged, and comes back unless the
-    /// bar takes it.
+    /// Drags the listed button <paramref name="id"/>: while dragged, an invisible placeholder of the same size holds
+    /// its place in the list. The placeholder is removed when the bar takes the button, and otherwise swapped back
+    /// for the button.
     /// </summary>
     private async Task DragListedButtonAsync(WrapPanel panel, PointerEventArgs e, string id)
     {
-        RemoveListedButton(id);
-        var drop = await ToolbarButtonDragDrop.DragWithGhostAsync(panel, e, id).ConfigureAwait(true);
-        if (drop is not { Target: Visual target } ||
-            target.FindAncestorOfType<BottomBar>(includeSelf: true) is not { } bottomBar ||
-            !bottomBar.TryAddToolbarButton(id, drop.Value.Position))
+        var children = panel.Children;
+        var item = FindListedItem(id);
+        Control? placeholder = null;
+        if (item is not null)
         {
+            placeholder = CreatePlaceholder(item);
+            children[children.IndexOf(item)] = placeholder;
+        }
+
+        var drop = await ToolbarButtonDragDrop.DragWithGhostAsync(panel, e, id).ConfigureAwait(true);
+        var added = drop is { Target: Visual target } &&
+                    target.FindAncestorOfType<BottomBar>(includeSelf: true) is { } bottomBar &&
+                    bottomBar.TryAddToolbarButton(id, drop.Value.Position);
+
+        var placeholderIndex = placeholder is null ? -1 : children.IndexOf(placeholder);
+        if (added)
+        {
+            if (placeholderIndex >= 0)
+            {
+                children.RemoveAt(placeholderIndex);
+            }
+        }
+        else if (placeholderIndex >= 0 && FindListedItem(id) is null)
+        {
+            children[placeholderIndex] = item!;
+        }
+        else
+        {
+            if (placeholderIndex >= 0)
+            {
+                children.RemoveAt(placeholderIndex);
+            }
+
             AddListedButton(id);
         }
+    }
+
+    /// <summary>
+    /// An invisible stand-in with blank text, the size of <paramref name="item"/>.
+    /// </summary>
+    private static TextBlock CreatePlaceholder(Control item) =>
+        new()
+        {
+            Text = string.Empty,
+            Width = item.Bounds.Width,
+            Height = item.Bounds.Height,
+            Opacity = 0,
+            IsHitTestVisible = false
+        };
+
+    private Control? FindListedItem(string id)
+    {
+        foreach (var child in ButtonPickerPanel.Children)
+        {
+            if (string.Equals(GetItemId(child), id, StringComparison.Ordinal))
+            {
+                return child;
+            }
+        }
+
+        return null;
     }
 
     private void OnPickerPointerReleased(object? sender, PointerReleasedEventArgs e)
