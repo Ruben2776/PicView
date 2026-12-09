@@ -86,7 +86,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
         base.OnAttachedToVisualTree(e);
         _bottomBar = (TopLevel.GetTopLevel(this) as MainWindow)?.SharedBottomBar;
         ListNotShownButtons();
-        _bottomBar?.IsEditingButtons = true;
+        _bottomBar?.Controller.IsEditingButtons = true;
     }
 
     /// <summary>
@@ -95,7 +95,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
     private void ListNotShownButtons()
     {
         ButtonPickerPanel.Children.Clear();
-        var shown = _bottomBar?.ShownButtonIds ?? [];
+        var shown = _bottomBar?.Controller.ShownButtonIds ?? [];
         foreach (var id in ToolbarButtonIds.NotShown(shown))
         {
             AddListedButton(id);
@@ -107,7 +107,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
     /// </summary>
     internal void ResetToDefault()
     {
-        _bottomBar?.ResetToolbarLayout();
+        _bottomBar?.Controller.ResetToolbarLayout();
         ListNotShownButtons();
     }
 
@@ -119,7 +119,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        _bottomBar?.IsEditingButtons = false;
+        _bottomBar?.Controller.IsEditingButtons = false;
         _bottomBar = null;
     }
 
@@ -339,7 +339,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
                 .ConfigureAwait(true);
             added = drop is { Target: Visual target } &&
                     target.FindAncestorOfType<BottomBar>(includeSelf: true) is { } bottomBar &&
-                    bottomBar.TryAddToolbarButton(id, drop.Value.Position);
+                    bottomBar.Controller.TryAddToolbarButton(id, drop.Value.Position);
         }
         finally
         {

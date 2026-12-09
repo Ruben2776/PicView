@@ -42,13 +42,13 @@ public class BottomBarEditingTests
     [AvaloniaFact]
     public void ShownButtonIds_Default_IsDefaultLayout()
     {
-        Assert.Equal(ToolbarButtonIds.Default, new BottomBar().ShownButtonIds);
+        Assert.Equal(ToolbarButtonIds.Default, new BottomBar().Controller.ShownButtonIds);
     }
 
     [AvaloniaFact]
     public void IsEditingButtons_Default_False()
     {
-        Assert.False(new BottomBar().IsEditingButtons);
+        Assert.False(new BottomBar().Controller.IsEditingButtons);
     }
 
     [AvaloniaFact]
@@ -56,10 +56,10 @@ public class BottomBarEditingTests
     {
         var bar = new BottomBar();
 
-        Assert.True(bar.RemoveToolbarButton(ToolbarButtonIds.Flip));
+        Assert.True(bar.Controller.RemoveToolbarButton(ToolbarButtonIds.Flip));
 
         string[] expected = [.. ToolbarButtonIds.Default.Where(id => id != ToolbarButtonIds.Flip)];
-        Assert.Equal(expected, bar.ShownButtonIds);
+        Assert.Equal(expected, bar.Controller.ShownButtonIds);
         Assert.Equal(expected, Settings.UIProperties.ToolbarButtons);
     }
 
@@ -67,12 +67,12 @@ public class BottomBarEditingTests
     public void ResetToolbarLayout_AfterEdits_ShowsDefaultAndSavesNull()
     {
         var bar = new BottomBar();
-        bar.RemoveToolbarButton(ToolbarButtonIds.Flip);
-        bar.RemoveToolbarButton(ToolbarButtonIds.Open);
+        bar.Controller.RemoveToolbarButton(ToolbarButtonIds.Flip);
+        bar.Controller.RemoveToolbarButton(ToolbarButtonIds.Open);
 
-        bar.ResetToolbarLayout();
+        bar.Controller.ResetToolbarLayout();
 
-        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
         Assert.Null(Settings.UIProperties.ToolbarButtons);
     }
 
@@ -81,7 +81,7 @@ public class BottomBarEditingTests
     {
         var bar = new BottomBar();
 
-        Assert.False(bar.RemoveToolbarButton(ToolbarButtonIds.Crop));
+        Assert.False(bar.Controller.RemoveToolbarButton(ToolbarButtonIds.Crop));
         Assert.Null(Settings.UIProperties.ToolbarButtons);
     }
 
@@ -92,11 +92,11 @@ public class BottomBarEditingTests
         var first = bar.ButtonsPanel.Children[0];
         var point = first.TranslatePoint(new Point(1, first.Bounds.Height / 2), TopLevel.GetTopLevel(bar)!)!.Value;
 
-        Assert.True(bar.TryMoveToolbarButton(ToolbarButtonIds.Settings, point));
+        Assert.True(bar.Controller.TryMoveToolbarButton(ToolbarButtonIds.Settings, point));
 
-        Assert.Equal(ToolbarButtonIds.Settings, bar.ShownButtonIds[0]);
-        Assert.Equal(ToolbarButtonIds.Default.Length, bar.ShownButtonIds.Length);
-        Assert.Equal(bar.ShownButtonIds, Settings.UIProperties.ToolbarButtons);
+        Assert.Equal(ToolbarButtonIds.Settings, bar.Controller.ShownButtonIds[0]);
+        Assert.Equal(ToolbarButtonIds.Default.Length, bar.Controller.ShownButtonIds.Length);
+        Assert.Equal(bar.Controller.ShownButtonIds, Settings.UIProperties.ToolbarButtons);
     }
 
     [AvaloniaFact]
@@ -106,23 +106,23 @@ public class BottomBarEditingTests
         var first = bar.ButtonsPanel.Children[0];
         var point = first.TranslatePoint(new Point(1, 1), TopLevel.GetTopLevel(bar)!)!.Value;
 
-        Assert.False(bar.TryMoveToolbarButton(ToolbarButtonIds.Crop, point));
-        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.False(bar.Controller.TryMoveToolbarButton(ToolbarButtonIds.Crop, point));
+        Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
     }
 
     [AvaloniaFact]
     public void IsEditingButtons_EmptyBar_KeepsDropWidth()
     {
         var bar = ShowBar();
-        bar.IsEditingButtons = true;
+        bar.Controller.IsEditingButtons = true;
         foreach (var id in ToolbarButtonIds.Default)
         {
-            bar.RemoveToolbarButton(id);
+            bar.Controller.RemoveToolbarButton(id);
         }
 
         bar.UpdateLayout();
 
-        Assert.Empty(bar.ShownButtonIds);
+        Assert.Empty(bar.Controller.ShownButtonIds);
         Assert.True(bar.ButtonsPanel.Bounds.Width >= 60);
     }
 
@@ -134,18 +134,18 @@ public class BottomBarEditingTests
         var firstLeft = first.Bounds.X;
         var point = first.TranslatePoint(new Point(1, first.Bounds.Height / 2), TopLevel.GetTopLevel(bar)!)!.Value;
 
-        bar.ShowDropPreview(ToolbarButtonIds.Crop, point);
+        bar.Controller.ShowDropPreview(ToolbarButtonIds.Crop, point);
         bar.UpdateLayout();
 
         Assert.IsNotType<IconButton>(bar.ButtonsPanel.Children[0]);
         Assert.True(first.Bounds.X > firstLeft);
-        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
         Assert.Null(Settings.UIProperties.ToolbarButtons);
 
-        bar.HideDropPreview();
+        bar.Controller.HideDropPreview();
 
         Assert.Equal(ToolbarButtonIds.Default.Length, bar.ButtonsPanel.Children.Count);
-        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
     }
 
     [AvaloniaFact]
@@ -154,12 +154,12 @@ public class BottomBarEditingTests
         var bar = ShowBar();
         var first = bar.ButtonsPanel.Children[0];
         var point = first.TranslatePoint(new Point(1, first.Bounds.Height / 2), TopLevel.GetTopLevel(bar)!)!.Value;
-        bar.ShowDropPreview(ToolbarButtonIds.Crop, point);
+        bar.Controller.ShowDropPreview(ToolbarButtonIds.Crop, point);
 
         // Anywhere on the bar: the preview decides the place
-        Assert.True(bar.TryAddToolbarButton(ToolbarButtonIds.Crop, new Point(-100, -100)));
+        Assert.True(bar.Controller.TryAddToolbarButton(ToolbarButtonIds.Crop, new Point(-100, -100)));
 
-        Assert.Equal([ToolbarButtonIds.Crop, .. ToolbarButtonIds.Default], bar.ShownButtonIds);
+        Assert.Equal([ToolbarButtonIds.Crop, .. ToolbarButtonIds.Default], bar.Controller.ShownButtonIds);
         Assert.Equal(ToolbarButtonIds.Default.Length + 1, bar.ButtonsPanel.Children.Count);
     }
 
@@ -167,21 +167,21 @@ public class BottomBarEditingTests
     public void ShowDropPreview_OfShownButton_HidesItUntilHidden()
     {
         var bar = ShowBar();
-        var settings = bar.FindButton(ToolbarButtonIds.Settings)!;
+        var settings = bar.Controller.FindButton(ToolbarButtonIds.Settings)!;
         var first = bar.ButtonsPanel.Children[0];
         var point = first.TranslatePoint(new Point(1, first.Bounds.Height / 2), TopLevel.GetTopLevel(bar)!)!.Value;
 
-        bar.ShowDropPreview(ToolbarButtonIds.Settings, point);
+        bar.Controller.ShowDropPreview(ToolbarButtonIds.Settings, point);
         Assert.False(settings.IsVisible);
 
-        bar.HideDropPreview();
+        bar.Controller.HideDropPreview();
         Assert.True(settings.IsVisible);
-        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
     }
 
     private static Point CenterOf(BottomBar bar, string id)
     {
-        var button = bar.ButtonsPanel.Children[Array.IndexOf(bar.ShownButtonIds, id)];
+        var button = bar.ButtonsPanel.Children[Array.IndexOf(bar.Controller.ShownButtonIds, id)];
         return button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), TopLevel.GetTopLevel(bar)!)!.Value;
     }
 
@@ -204,27 +204,27 @@ public class BottomBarEditingTests
     public void Drag_WhileEditing_RightOfLast_MovesToEnd() => WithWindow((_, vm, _) =>
     {
         var bar = ShowBar(vm);
-        bar.IsEditingButtons = true;
+        bar.Controller.IsEditingButtons = true;
         var last = CenterOf(bar, ToolbarButtonIds.Settings);
 
         Drag(bar, CenterOf(bar, ToolbarButtonIds.Open), new Point(last.X + 10, last.Y));
 
-        Assert.Equal(ToolbarButtonIds.Open, bar.ShownButtonIds[^1]);
-        Assert.Equal(ToolbarButtonIds.ZoomOut, bar.ShownButtonIds[0]);
-        Assert.Equal(bar.ShownButtonIds, Settings.UIProperties.ToolbarButtons);
+        Assert.Equal(ToolbarButtonIds.Open, bar.Controller.ShownButtonIds[^1]);
+        Assert.Equal(ToolbarButtonIds.ZoomOut, bar.Controller.ShownButtonIds[0]);
+        Assert.Equal(bar.Controller.ShownButtonIds, Settings.UIProperties.ToolbarButtons);
     });
 
     [AvaloniaFact]
     public void Drag_WhileEditing_DisabledButton_MovesIt() => WithWindow((_, vm, _) =>
     {
         var bar = ShowBar(vm);
-        bar.IsEditingButtons = true;
-        bar.PreviousButton!.IsEnabled = false;
+        bar.Controller.IsEditingButtons = true;
+        bar.Controller.PreviousButton!.IsEnabled = false;
         var first = CenterOf(bar, ToolbarButtonIds.Open);
 
         Drag(bar, CenterOf(bar, ToolbarButtonIds.Previous), new Point(first.X - 10, first.Y));
 
-        Assert.Equal(ToolbarButtonIds.Previous, bar.ShownButtonIds[0]);
+        Assert.Equal(ToolbarButtonIds.Previous, bar.Controller.ShownButtonIds[0]);
     });
 
     [AvaloniaFact]
@@ -235,7 +235,7 @@ public class BottomBarEditingTests
 
         Drag(bar, CenterOf(bar, ToolbarButtonIds.Open), new Point(last.X + 10, last.Y));
 
-        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
         Assert.Null(Settings.UIProperties.ToolbarButtons);
     });
 
@@ -243,24 +243,24 @@ public class BottomBarEditingTests
     public void Click_WhileEditing_DoesNotRunCommand() => WithWindow((_, vm, _) =>
     {
         var bar = ShowBar(vm);
-        bar.IsEditingButtons = true;
+        bar.Controller.IsEditingButtons = true;
         var command = new CountingCommand();
-        bar.FindButton(ToolbarButtonIds.Flip)!.Command = command;
+        bar.Controller.FindButton(ToolbarButtonIds.Flip)!.Command = command;
 
         ClickAt(bar, CenterOf(bar, ToolbarButtonIds.Flip));
 
         Assert.Equal(0, command.Runs);
-        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
     });
 
     [AvaloniaFact]
     public void Click_AfterEditingEnds_RunsCommand() => WithWindow((_, vm, _) =>
     {
         var bar = ShowBar(vm);
-        bar.IsEditingButtons = true;
-        bar.IsEditingButtons = false;
+        bar.Controller.IsEditingButtons = true;
+        bar.Controller.IsEditingButtons = false;
         var command = new CountingCommand();
-        bar.FindButton(ToolbarButtonIds.Flip)!.Command = command;
+        bar.Controller.FindButton(ToolbarButtonIds.Flip)!.Command = command;
 
         ClickAt(bar, CenterOf(bar, ToolbarButtonIds.Flip));
 

@@ -27,11 +27,11 @@ internal sealed class ToolbarButtonDropPreview(string id)
         var bar = visual?.FindAncestorOfType<BottomBar>(includeSelf: true);
         if (!ReferenceEquals(bar, _bar))
         {
-            _bar?.HideDropPreview(animate: true);
+            _bar?.Controller.HideDropPreview(animate: true);
             _bar = bar;
         }
 
-        bar?.ShowDropPreview(id, position);
+        bar?.Controller.ShowDropPreview(id, position);
 
         var picker = visual?.FindAncestorOfType<ToolbarButtonPickerDialog>(includeSelf: true) is { } found &&
                      found.IsDropTarget(visual)
@@ -53,7 +53,7 @@ internal sealed class ToolbarButtonDropPreview(string id)
     public void Clear()
     {
         // Animated: a drag that ends off the bar lets its buttons slide together again
-        _bar?.HideDropPreview(animate: true);
+        _bar?.Controller.HideDropPreview(animate: true);
         _picker?.HideDropPreview();
         _bar = null;
         _picker = null;

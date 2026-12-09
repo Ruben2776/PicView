@@ -46,11 +46,11 @@ public static class SetCursorOnButton
         clicked switch
         {
             ClickedButton.BottomBarPrevious =>
-                (window.UIHelper.GetBottomBar.PreviousButton, NavigationButtonOffset(windowWidth)),
+                (window.UIHelper.GetBottomBar.Controller.PreviousButton, NavigationButtonOffset(windowWidth)),
             ClickedButton.BottomBarNext =>
-                (window.UIHelper.GetBottomBar.NextButton, NavigationButtonOffset(windowWidth)),
-            ClickedButton.BottomBarRotateRight => (window.UIHelper.GetBottomBar.RotateRightButton, new Point(20, 10)),
-            ClickedButton.BottomBarRotateLeft => (window.UIHelper.GetBottomBar.RotateLeftButton, new Point(20, 10)),
+                (window.UIHelper.GetBottomBar.Controller.NextButton, NavigationButtonOffset(windowWidth)),
+            ClickedButton.BottomBarRotateRight => (window.UIHelper.GetBottomBar.Controller.RotateRightButton, new Point(20, 10)),
+            ClickedButton.BottomBarRotateLeft => (window.UIHelper.GetBottomBar.Controller.RotateLeftButton, new Point(20, 10)),
             ClickedButton.HoverbarNext => (UIHelper.GetHoverBar(vm)?.NextButton, new Point(50, 10)),
             ClickedButton.HoverbarPrevious => (UIHelper.GetHoverBar(vm)?.PreviousButton, new Point(50, 10)),
             ClickedButton.HoverbarRotateRight => (UIHelper.GetHoverBar(vm)?.RotateRightButton, new Point(11, 7)),
