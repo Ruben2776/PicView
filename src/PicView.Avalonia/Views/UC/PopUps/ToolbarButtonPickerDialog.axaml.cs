@@ -13,7 +13,6 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
     private const double DragThreshold = 5;
 
     private IPointer? _pressedPointer;
-    private PointerPressedEventArgs? _pressedEventArgs;
     private Point _pressedPosition;
     private string? _pressedButtonTypeName;
 
@@ -23,13 +22,6 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
         ButtonPickerPanel.AddHandler(PointerMovedEvent, OnPickerPointerMoved);
         ButtonPickerPanel.AddHandler(PointerPressedEvent, OnPickerPointerPressed);
         ButtonPickerPanel.AddHandler(PointerReleasedEvent, OnPickerPointerReleased);
-        
-        DragDrop.AddDragOverHandler(this, OnDragOver);
-    }
-    
-    private static void OnDragOver(object? sender, DragEventArgs e)
-    {
-        e.DragEffects = DragDropEffects.Move;
     }
     
     private void OnPickerPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -46,7 +38,6 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
         }
 
         _pressedPointer = e.Pointer;
-        _pressedEventArgs = e;
         _pressedPosition = e.GetPosition(panel);
         _pressedButtonTypeName = typeName;
         e.Pointer.Capture(panel);
@@ -55,7 +46,7 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
     private async Task OnPickerPointerMoved(object? sender, PointerEventArgs e)
     {
         if (sender is not WrapPanel panel || e.Pointer != _pressedPointer ||
-            _pressedButtonTypeName is not { } typeName || _pressedEventArgs is not { } pressedEventArgs)
+            _pressedButtonTypeName is not { } typeName)
         {
             return;
         }
@@ -75,12 +66,9 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
         }
 
         ClearPressedPointer(e.Pointer);
-        e.Pointer.Capture(null);
 
-        var dataTransfer = new DataTransfer();
-        dataTransfer.Add(DataTransferItem.Create(ToolbarButtonDragDrop.ButtonTypeFormat, typeName));
-        await ToolbarButtonDragDrop.DoDragDropWithGhostAsync(panel, e, pressedEventArgs, typeName, dataTransfer)
-            .ConfigureAwait(true);
+        // TODO: add the button to the toolbar when the drop target is the toolbar
+        _ = await ToolbarButtonDragDrop.DragWithGhostAsync(panel, e, typeName).ConfigureAwait(true);
     }
 
     private void OnPickerPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -111,7 +99,6 @@ public partial class ToolbarButtonPickerDialog : AnimatedPopUp
         }
 
         _pressedPointer = null;
-        _pressedEventArgs = null;
         _pressedButtonTypeName = null;
     }
 

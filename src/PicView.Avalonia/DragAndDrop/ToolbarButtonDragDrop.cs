@@ -11,20 +11,20 @@ namespace PicView.Avalonia.DragAndDrop;
 
 public static class ToolbarButtonDragDrop
 {
-    public static readonly DataFormat<string> ButtonTypeFormat =
-        DataFormat.CreateInProcessFormat<string>("picview-toolbar-button");
-
-    public static bool IsToolbarButtonDrag(DragEventArgs e) => e.DataTransfer.Formats.Contains(ButtonTypeFormat);
-
-    public static async Task DoDragDropWithGhostAsync(Visual source, PointerEventArgs triggerEvent,
-        PointerPressedEventArgs pressedEventArgs, string typeName, IDataTransfer dataTransfer)
+    /// <summary>
+    /// Drags a ghost of the toolbar button <paramref name="typeName"/> with the pointer, inside the window only.
+    /// This is not an OS drag and drop: nothing goes on the pasteboard and no other app sees it.
+    /// The pointer stays captured by <paramref name="source"/> until it is released, the capture is lost or Escape is pressed.
+    /// </summary>
+    /// <returns>The element under the pointer when it was released, or null when the drag was cancelled.</returns>
+    public static async Task<IInputElement?> DragWithGhostAsync(InputElement source, PointerEventArgs triggerEvent,
+        string typeName)
     {
         var topLevel = TopLevel.GetTopLevel(source);
         var ghost = CreateButton(typeName);
         if (topLevel is null || ghost is null)
         {
-            await DragDrop.DoDragDropAsync(pressedEventArgs, dataTransfer, DragDropEffects.Move).ConfigureAwait(true);
-            return;
+            return null;
         }
 
         ghost.IsHitTestVisible = false;
@@ -41,23 +41,36 @@ public static class ToolbarButtonDragDrop
         };
         ((ISetLogicalParent)popup).SetParent(topLevel);
 
+        var pointer = triggerEvent.Pointer;
+        var completion = new TaskCompletionSource<IInputElement?>();
+
         MoveGhost(triggerEvent.GetPosition(topLevel));
         popup.IsOpen = true;
+        pointer.Capture(source);
 
-        topLevel.AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
+        source.AddHandler(InputElement.PointerMovedEvent, OnPointerMoved, RoutingStrategies.Bubble, true);
+        source.AddHandler(InputElement.PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, true);
+        source.AddHandler(InputElement.PointerCaptureLostEvent, OnCaptureLost, RoutingStrategies.Direct, true);
+        topLevel.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel, true);
         try
         {
-            await DragDrop.DoDragDropAsync(pressedEventArgs, dataTransfer, DragDropEffects.Move).ConfigureAwait(true);
+            return await completion.Task.ConfigureAwait(true);
         }
         finally
         {
-            topLevel.RemoveHandler(DragDrop.DragOverEvent, OnDragOver);
+            source.RemoveHandler(InputElement.PointerMovedEvent, OnPointerMoved);
+            source.RemoveHandler(InputElement.PointerReleasedEvent, OnPointerReleased);
+            source.RemoveHandler(InputElement.PointerCaptureLostEvent, OnCaptureLost);
+            topLevel.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
+            if (Equals(pointer.Captured, source))
+            {
+                pointer.Capture(null);
+            }
+
             popup.IsOpen = false;
             popup.Child = null;
             ((ISetLogicalParent)popup).SetParent(null);
         }
-
-        return;
 
         void MoveGhost(Point p)
         {
@@ -65,7 +78,43 @@ public static class ToolbarButtonDragDrop
             popup.VerticalOffset = p.Y + 15;
         }
 
-        void OnDragOver(object? sender, DragEventArgs e) => MoveGhost(e.GetPosition(topLevel));
+        void OnPointerMoved(object? sender, PointerEventArgs e)
+        {
+            if (e.Pointer == pointer)
+            {
+                MoveGhost(e.GetPosition(topLevel));
+            }
+        }
+
+        void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (e.Pointer != pointer)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            completion.TrySetResult(topLevel.InputHitTest(e.GetPosition(topLevel)));
+        }
+
+        void OnCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+        {
+            if (e.Pointer == pointer)
+            {
+                completion.TrySetResult(null);
+            }
+        }
+
+        void OnKeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            completion.TrySetResult(null);
+        }
     }
 
     public static IconButton? CreateButton(string typeName) => typeName switch
