@@ -1,0 +1,220 @@
+<!--  The bottom bar's menu for navigation toolbar buttons. Every toolbar button that uses it shares the one menu  -->
+<ContextMenu
+    x:Class="PicView.Avalonia.Views.UC.Menus.NavigationContextMenu"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+
+    <!--  Next  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding WindowTabs.NextFile}"
+        Header="{CompiledBinding Translation.NextImage.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value,
+                                    FallbackValue=False}"
+        StaysOpenOnClick="True">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource NextImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Prev  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding WindowTabs.PrevFile}"
+        Header="{CompiledBinding Translation.PrevImage.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value,
+                                    FallbackValue=False}"
+        StaysOpenOnClick="True">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource PrevImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+
+    <!--  Next 10  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding WindowTabs.Next10}"
+        Header="{CompiledBinding Translation.AdvanceBy10Images.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value}"
+        StaysOpenOnClick="True">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource NextImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Next 100  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding WindowTabs.Next100}"
+        Header="{CompiledBinding Translation.AdvanceBy100Images.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value}"
+        StaysOpenOnClick="True">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource NextImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Prev 10  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding WindowTabs.Prev10}"
+        Header="{CompiledBinding Translation.GoBackBy10Images.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value}"
+        StaysOpenOnClick="True">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource PrevImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Prev 100  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding WindowTabs.Prev100}"
+        Header="{CompiledBinding Translation.GoBackBy100Images.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value}"
+        StaysOpenOnClick="True">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource PrevImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  First Image  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding WindowTabs.FirstFile}"
+        Header="{CompiledBinding Translation.FirstImage.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value}">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource FirstImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Last Image  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding WindowTabs.LastFile}"
+        Header="{CompiledBinding Translation.LastImage.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value}">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource LastImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Next folder  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.NextFolder}"
+        Header="{CompiledBinding Translation.NextFolder.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="14"
+                Source="{StaticResource NextFolderImage}"
+                Width="14" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Prev folder  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.PrevFolder}"
+        Header="{CompiledBinding Translation.PrevFolder.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="14"
+                Source="{StaticResource PrevFolderImage}"
+                Width="14" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Next archive  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.NextArchive}"
+        Header="{CompiledBinding Translation.NextArchive.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{Binding Availability.HasFile.Value, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="14"
+                Source="{StaticResource ArchiveFile}"
+                Width="14" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Prev archive  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.PrevArchive}"
+        Header="{CompiledBinding Translation.PrevArchive.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{Binding Availability.HasFile.Value, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="14"
+                Source="{StaticResource ArchiveFile}"
+                Width="14" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Hide bottom bar  -->
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+        Header="{CompiledBinding Translation.HideBottomToolbar.Value,
+                                 Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource Panel-Bottom}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+</ContextMenu>

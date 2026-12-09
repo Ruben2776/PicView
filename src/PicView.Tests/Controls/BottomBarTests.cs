@@ -1,5 +1,11 @@
+using Avalonia.Input;
+using System.Reflection;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Views.UC.Buttons;
+using PicView.Avalonia.Views.UC.Menus;
 using PicView.Core.Config;
 
 namespace PicView.Tests.Controls;
@@ -45,6 +51,57 @@ public class BottomBarTests
             .Select(field => (string)field.GetRawConstantValue()!);
 
         Assert.All(ids, id => Assert.Equal(id, ToolbarButtonDragDrop.GetId(ToolbarButtonDragDrop.CreateButton(id))));
+    }
+
+    [AvaloniaFact]
+    public void ToolbarButtons_RightClicked_ShareTheMenuOfTheirKind_AndDropItWhenRemoved()
+    {
+        var zoomIn = new ZoomInToolbarButton();
+        var flip = new FlipToolbarButton();
+        var open = new OpenToolbarButton();
+        var settings = new SettingsToolbarButton();
+        var next = new NextToolbarButton();
+        var panel = new StackPanel { Children = { zoomIn, flip, open, settings, next } };
+        // Headless has no popup windows, so the menus open in a popup overlay layer, as in SettingsSearchViewTests
+        var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = panel };
+        typeof(VisualLayerManager)
+            .GetProperty("EnablePopupOverlayLayer", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(layers, true);
+        var window = new Window { Content = layers };
+        window.Show();
+        try
+        {
+            Assert.Null(zoomIn.ContextMenu);
+
+            RightClick(zoomIn);
+
+            var menu = Assert.IsType<RotationContextMenu>(zoomIn.ContextMenu);
+            Assert.True(menu.IsOpen);
+            menu.Close();
+            RightClick(zoomIn);
+            Assert.True(menu.IsOpen, "A button that has its menu opens it again");
+            menu.Close();
+
+            RightClick(flip);
+            RightClick(open);
+            RightClick(settings);
+            RightClick(next);
+            Assert.Same(menu, flip.ContextMenu);
+            Assert.IsType<OpenContextMenu>(open.ContextMenu);
+            Assert.IsType<SettingsContextMenu>(settings.ContextMenu);
+            Assert.IsType<NavigationContextMenu>(next.ContextMenu);
+            next.ContextMenu!.Close();
+
+            panel.Children.Remove(zoomIn);
+
+            Assert.Null(zoomIn.ContextMenu);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        static void RightClick(Control button) => button.RaiseEvent(new ContextRequestedEventArgs());
     }
 
     private static string?[] Ids(BottomBar bar) =>

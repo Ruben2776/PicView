@@ -1,0 +1,87 @@
+<!--  The bottom bar's menu for zoom and rotation toolbar buttons. Every toolbar button that uses it shares the one menu  -->
+<ContextMenu
+    x:Class="PicView.Avalonia.Views.UC.Menus.RotationContextMenu"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Rotate0}"
+        GroupName="RotationGroup"
+        Header="0°"
+        IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated0.Value, Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                    Mode=OneWay}"
+        ToggleType="Radio"
+        x:Name="Rotation0Item" />
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Rotate90}"
+        GroupName="RotationGroup"
+        Header="90°"
+        IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated90.Value, Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                    Mode=OneWay}"
+        ToggleType="Radio"
+        x:Name="Rotation90Item" />
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Rotate180}"
+        GroupName="RotationGroup"
+        Header="180°"
+        IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated180.Value, Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                    Mode=OneWay}"
+        ToggleType="Radio"
+        x:Name="Rotation180Item" />
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Rotate270}"
+        GroupName="RotationGroup"
+        Header="270°"
+        IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated270.Value, Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                    Mode=OneWay}"
+        ToggleType="Radio"
+        x:Name="Rotation270Item" />
+    <Separator />
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Flip}"
+        Header="{CompiledBinding WindowTabs.ActiveTab.Value.Orientation.FlipLabel.Value}"
+        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path
+                Data="{StaticResource FlipGeometry}"
+                Fill="{DynamicResource MainTextColor}"
+                Height="12"
+                Stretch="Fill"
+                Width="12">
+                <Path.RenderTransform>
+                    <ScaleTransform ScaleX="{CompiledBinding WindowTabs.ActiveTab.Value.Orientation.ScaleX.Value}" />
+                </Path.RenderTransform>
+            </Path>
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Hide bottom bar  -->
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+        Header="{CompiledBinding Translation.HideBottomToolbar.Value,
+                                 Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource Panel-Bottom}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+</ContextMenu>
