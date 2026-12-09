@@ -71,7 +71,8 @@ public class BottomBarController(BottomBar view) : IDisposable
         // A handled click does not run the button's command
         view.AddHandler(Button.ClickEvent, OnButtonClick, RoutingStrategies.Bubble);
 
-        view.Loaded += OnLoaded;
+        view.PointerPressed += OnPointerPressed;
+        view.PointerExited += OnPointerExited;
 
         if (OperatingSystem.IsMacOS())
         {
@@ -83,12 +84,6 @@ public class BottomBarController(BottomBar view) : IDisposable
     internal IconButton? NextButton => FindButton(ToolbarButtonIds.Next);
     internal IconButton? RotateLeftButton => FindButton(ToolbarButtonIds.RotateLeft);
     internal IconButton? RotateRightButton => FindButton(ToolbarButtonIds.RotateRight);
-
-    private void OnLoaded(object? sender, RoutedEventArgs e)
-    {
-        view.PointerPressed += OnPointerPressed;
-        view.PointerExited += OnPointerExited;
-    }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e) => MoveWindow(e);
 
@@ -681,7 +676,6 @@ public class BottomBarController(BottomBar view) : IDisposable
         }
         _isDisposed = true;
 
-        view.Loaded -= OnLoaded;
         view.PointerPressed -= OnPointerPressed;
         view.PointerExited -= OnPointerExited;
         view.RemoveHandler(InputElement.PointerPressedEvent, OnButtonsPointerPressed);

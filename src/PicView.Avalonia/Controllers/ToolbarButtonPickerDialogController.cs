@@ -243,13 +243,14 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
         {
             var children = ButtonPickerPanel.Children;
             var index = children.IndexOf(_dropPreview);
-            if (index >= 0 && _dropPreviewReplacesPlaceholder && _dragPlaceholder is not null)
+            switch (index)
             {
-                children[index] = _dragPlaceholder;
-            }
-            else if (index >= 0)
-            {
-                children.RemoveAt(index);
+                case >= 0 when _dropPreviewReplacesPlaceholder && _dragPlaceholder is not null:
+                    children[index] = _dragPlaceholder;
+                    break;
+                case >= 0:
+                    children.RemoveAt(index);
+                    break;
             }
         }
 
@@ -411,7 +412,8 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
         return null;
     }
 
-    private void OnPickerPointerReleased(object? sender, PointerReleasedEventArgs e) => ClearPressedPointer(e.Pointer);
+    private void OnPickerPointerReleased(object? sender, PointerReleasedEventArgs e) =>
+        ClearPressedPointer(e.Pointer);
 
     private string? GetButtonId(object? source)
     {
