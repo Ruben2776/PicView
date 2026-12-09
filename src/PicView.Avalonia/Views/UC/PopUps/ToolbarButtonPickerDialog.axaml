@@ -78,6 +78,14 @@
                     Background="Transparent"
                     Cursor="Hand"
                     Spacing="5">
+                    <buttons:SmallPreviousToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.PrevImage}" />
+                </StackPanel>
+
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
                     <buttons:PreviousToolbarButton IsHitTestVisible="False" />
                     <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.PrevImage}" />
                 </StackPanel>
@@ -94,8 +102,32 @@
                     Background="Transparent"
                     Cursor="Hand"
                     Spacing="5">
+                    <buttons:SmallNextToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.NextImage}" />
+                </StackPanel>
+
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:SmallFirstToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.FirstImage}" />
+                </StackPanel>
+
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
                     <buttons:FirstToolbarButton IsHitTestVisible="False" />
                     <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.FirstImage}" />
+                </StackPanel>
+
+                <StackPanel
+                    Background="Transparent"
+                    Cursor="Hand"
+                    Spacing="5">
+                    <buttons:SmallLastToolbarButton IsHitTestVisible="False" />
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Translation.LastImage}" />
                 </StackPanel>
 
                 <StackPanel

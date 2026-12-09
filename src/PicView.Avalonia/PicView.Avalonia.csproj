@@ -268,6 +268,22 @@
           <DependentUpon>ShowInFolderToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\UC\Buttons\SmallPreviousToolbarButton.axaml.cs">
+          <DependentUpon>SmallPreviousToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SmallNextToolbarButton.axaml.cs">
+          <DependentUpon>SmallNextToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SmallLastToolbarButton.axaml.cs">
+          <DependentUpon>SmallLastToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SmallFirstToolbarButton.axaml.cs">
+          <DependentUpon>SmallFirstToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
     </ItemGroup>
 
 

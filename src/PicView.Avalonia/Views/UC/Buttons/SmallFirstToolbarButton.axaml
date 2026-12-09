@@ -1,0 +1,31 @@
+﻿<customControls:IconButton
+    Background="{DynamicResource BottomBarNavBtnBackground}"
+    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+    BorderThickness="1"
+    Classes="BottomBarHover"
+    Command="{CompiledBinding RunActionCommand}"
+    CommandParameter="{x:Static keybindings:Actions.First}"
+    Foreground="{DynamicResource BottomBarForegroundColor}"
+    Height="{CompiledBinding BottombarHeight.Value}"
+    Icon="{StaticResource FirstImage}"
+    IconHeight="14"
+    IconWidth="14"
+    IsTabStop="False"
+    ToolTip.HorizontalOffset="15"
+    ToolTip.Tip="{CompiledBinding Translation.FirstImage.Value}"
+    Width="38"
+    x:Class="PicView.Avalonia.Views.UC.Buttons.SmallFirstToolbarButton"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="clr-namespace:PicView.Core.Keybindings;assembly=PicView.Core"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--  The expanded gallery moves its selection, whether or not the file can go forward  -->
+    <customControls:IconButton.IsEnabled>
+        <MultiBinding Converter="{x:Static BoolConverters.Or}" FallbackValue="False">
+            <Binding Path="WindowTabs.ActiveTab.Value.Gallery.IsGalleryExpanded.Value" />
+            <Binding Path="WindowTabs.ActiveTab.Value.CanNavigateForwards.Value" />
+        </MultiBinding>
+    </customControls:IconButton.IsEnabled>
+</customControls:IconButton>
