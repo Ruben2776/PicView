@@ -63,6 +63,19 @@ public class BottomBarEditingTests
     }
 
     [AvaloniaFact]
+    public void ResetToolbarLayout_AfterEdits_ShowsDefaultAndSavesNull()
+    {
+        var bar = new BottomBar();
+        bar.RemoveToolbarButton(ToolbarButtonIds.Flip);
+        bar.RemoveToolbarButton(ToolbarButtonIds.Open);
+
+        bar.ResetToolbarLayout();
+
+        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.Null(Settings.UIProperties.ToolbarButtons);
+    }
+
+    [AvaloniaFact]
     public void RemoveToolbarButton_NotShown_ReturnsFalse()
     {
         var bar = new BottomBar();

@@ -40,6 +40,21 @@
                 Margin="10"
                 Orientation="Horizontal"
                 x:Name="ButtonPickerPanel" />
+
+            <!--  Reset to default  -->
+            <Button
+                Background="{DynamicResource ToolWindowButtonBackground}"
+                BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
+                BorderThickness="1"
+                Classes="ToolButtonHover"
+                Click="OnResetClick"
+                CornerRadius="4"
+                HorizontalAlignment="Center"
+                Margin="5,10"
+                Padding="10"
+                VerticalAlignment="Center">
+                <TextBlock Classes="txt" Text="{Binding Translation.ResetButtonText.Value}" />
+            </Button>
         </StackPanel>
     </Panel>
 </customControls:AnimatedPopUp>
