@@ -77,6 +77,25 @@ public partial class BottomBar : UserControl, IDisposable
                 children.Add(button);
             }
         }
+
+        UpdateButtonBorders();
+    }
+
+    /// <summary>
+    /// Gives every button in <see cref="ButtonsPanel"/> a 1px border on the left, and the last one also on the right,
+    /// so each button is separated by 1px.
+    /// </summary>
+    private void UpdateButtonBorders()
+    {
+        var children = ButtonsPanel.Children;
+        var last = children.Count - 1;
+        for (var i = 0; i <= last; i++)
+        {
+            if (children[i] is IconButton button)
+            {
+                button.BorderThickness = i == last ? new Thickness(1, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+            }
+        }
     }
 
     /// <summary>
@@ -146,6 +165,7 @@ public partial class BottomBar : UserControl, IDisposable
         }
 
         children.Insert(index, button);
+        UpdateButtonBorders();
         SaveToolbarLayout();
         return true;
     }
