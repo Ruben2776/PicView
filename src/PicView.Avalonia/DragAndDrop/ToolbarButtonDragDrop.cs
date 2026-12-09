@@ -195,9 +195,8 @@ public static class ToolbarButtonDragDrop
             ToolbarButtonIds.RotateRight => t.RotateRight,
             ToolbarButtonIds.Flip => t.Flip,
             ToolbarButtonIds.Settings => t.Settings,
-            // TODO: Add OpenInGoogleMaps and OpenInBingMaps to the translation model
-            ToolbarButtonIds.GoogleMaps => "OpenInGoogleMaps [Add to translation model]",
-            ToolbarButtonIds.BingMaps => "OpenInBingMaps [Add to translation model]",
+            ToolbarButtonIds.GoogleMaps => t.OpenInGoogleMaps,
+            ToolbarButtonIds.BingMaps => t.OpenInBingMaps,
             ToolbarButtonIds.Print => t.Print,
             ToolbarButtonIds.Gallery => t.ShowImageGallery,
             ToolbarButtonIds.ImageInfo => t.ImageInfo,

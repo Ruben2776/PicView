@@ -103,7 +103,8 @@
                 IconHeight="18"
                 IconMargin="10,0,10,0"
                 IconWidth="18"
-                Text="[Test replace] Pick toolbar buttons"
+                Text="{CompiledBinding Translation.CustomizeToolbarButtons.Value,
+                                       Mode=OneWay}"
                 x:Name="CustomizeToolbarButton" />
         </Border>
 

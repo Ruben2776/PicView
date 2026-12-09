@@ -57,6 +57,7 @@ public class TranslationViewModel
         Blur.Value = t.Blur;
         Bottom.Value = t.Bottom;
         Custom.Value = t.Custom;
+        CustomizeToolbarButtons.Value = t.CustomizeToolbarButtons;
         Difference.Value = t.Difference;
         DockedGalleryItemSize.Value = t.DockedGalleryItemSize;
         DockedGalleryThumbnailStretch.Value = t.DockedGalleryThumbnailStretch;
@@ -422,6 +423,7 @@ public class TranslationViewModel
         ToggleTaskbarProgress.Value = t.ToggleTaskbarProgress;
         Tonal.Value = t.Tonal;
         ToolWindows.Value = t.ToolWindows;
+        ToolbarButtonPickerHint.Value = t.ToolbarButtonPickerHint;
         Top.Value = t.Top;
         Transparent.Value = t.Transparent;
         TwoPointAlign.Value = t.TwoPointAlign;
@@ -501,6 +503,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Blur { get; } = new();
     public BindableReactiveProperty<string?> Bottom { get; } = new();
     public BindableReactiveProperty<string?> Custom { get; } = new();
+    public BindableReactiveProperty<string?> CustomizeToolbarButtons { get; } = new();
     public BindableReactiveProperty<string?> Difference { get; } = new();
     public BindableReactiveProperty<string?> DockedGalleryItemSize { get; } = new();
     public BindableReactiveProperty<string?> DockedGalleryThumbnailStretch { get; } = new();
@@ -865,6 +868,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> ToggleTaskbarProgress { get; } = new();
     public BindableReactiveProperty<string?> Tonal { get; } = new();
     public BindableReactiveProperty<string?> ToolWindows { get; } = new();
+    public BindableReactiveProperty<string?> ToolbarButtonPickerHint { get; } = new();
     public BindableReactiveProperty<string?> Top { get; } = new();
     public BindableReactiveProperty<string?> Transparent { get; } = new();
     public BindableReactiveProperty<string?> TwoPointAlign { get; } = new();
@@ -908,4 +912,4 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> IsUsingTouchpad { get; } = new();
 
     #endregion
-}
+}

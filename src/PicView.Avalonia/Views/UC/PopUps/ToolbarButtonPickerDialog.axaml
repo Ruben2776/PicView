@@ -30,8 +30,9 @@
             <TextBlock
                 Classes="txt bold"
                 HorizontalAlignment="Center"
-                Margin="5,15,5,5"
-                Text="[Test replace] Drag buttons to toolbar" />
+                Margin="65,15,65,5"
+                Text="{CompiledBinding Translation.ToolbarButtonPickerHint.Value,
+                                       Mode=OneWay}" />
 
             <WrapPanel
                 ItemSpacing="20"
