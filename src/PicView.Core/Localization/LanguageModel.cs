@@ -115,6 +115,7 @@ public class LanguageModel
     public string? Ctrl { get; set; }
     public string? CtrlToZoom { get; set; }
     public string? Custom { get; set; }
+    public string? CustomizeToolbarButtons { get; set; }
     public string? Cut { get; set; }
     public string? DarkTheme { get; set; }
     public string? Date { get; set; }
@@ -332,6 +333,8 @@ public class LanguageModel
     public string? OpenLastFile { get; set; }
     public string? ContinueWhereYouLeftOff { get; set; }
     public string? OpenInNewWindow { get; set; }
+    public string? OpenInGoogleMaps { get; set; }
+    public string? OpenInBingMaps { get; set; }
     public string? OpenInNewTab { get; set; }
     public string? OpenWith { get; set; }
     public string? OptimizeImage { get; set; }
@@ -521,6 +524,7 @@ public class LanguageModel
     public string? ToggleTaskbarProgress { get; set; }
     public string? Tonal { get; set; }
     public string? ToolWindows { get; set; }
+    public string? ToolbarButtonPickerHint { get; set; }
     public string? Top { get; set; }
     public string? Transparent { get; set; }
     public string? TurnedSvgNotSaved { get; set; }
