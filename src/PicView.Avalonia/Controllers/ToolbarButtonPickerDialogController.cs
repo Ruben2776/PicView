@@ -184,7 +184,11 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
 
         button.IsHitTestVisible = false;
         var (label, toolTip) = ToolbarButtonDragDrop.GetLabel(id);
-        var text = new TextBlock { Text = label, HorizontalAlignment = HorizontalAlignment.Center };
+        var text = new TextBlock
+        {
+            Text = label,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
         if (toolTip is not null)
         {
             ToolTip.SetTip(text, toolTip);
@@ -194,7 +198,7 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
         {
             Background = Brushes.Transparent,
             Cursor = new Cursor(StandardCursorType.Hand),
-            Spacing = 5,
+            Spacing = 10,
             Children = { button, text }
         };
     }

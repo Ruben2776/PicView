@@ -30,13 +30,21 @@
             <TextBlock
                 Classes="txt bold"
                 HorizontalAlignment="Center"
-                Margin="65,15,65,5"
+                Margin="65,15,65,15"
+                Text="{CompiledBinding Translation.CustomizeToolbarButtons.Value,
+                                       Mode=OneWay}" />
+
+            <TextBlock
+                Classes="txt"
+                HorizontalAlignment="Center"
+                Margin="65,0,65,10"
                 Text="{CompiledBinding Translation.ToolbarButtonPickerHint.Value,
                                        Mode=OneWay}" />
 
             <WrapPanel
-                ItemSpacing="20"
-                LineSpacing="20"
+                ItemSpacing="30"
+                ItemsAlignment="Center"
+                LineSpacing="30"
                 Margin="10"
                 Orientation="Horizontal"
                 x:Name="ButtonPickerPanel" />
@@ -49,7 +57,7 @@
                 Classes="ToolButtonHover"
                 CornerRadius="4"
                 HorizontalAlignment="Center"
-                Margin="5,10"
+                Margin="5,15"
                 Padding="10"
                 VerticalAlignment="Center"
                 x:Name="ResetButton">
