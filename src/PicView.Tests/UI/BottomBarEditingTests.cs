@@ -173,20 +173,49 @@ public class BottomBarEditingTests
     });
 
     [AvaloniaFact]
-    public void Press_WhileEditing_WithoutMoving_StillClicks() => WithWindow((_, vm, _) =>
+    public void Click_WhileEditing_DoesNotRunCommand() => WithWindow((_, vm, _) =>
     {
         var bar = ShowBar(vm);
         bar.IsEditingButtons = true;
-        var clicks = 0;
-        bar.FindButton(ToolbarButtonIds.Flip)!.Click += (_, _) => clicks++;
-        var window = (Window)TopLevel.GetTopLevel(bar)!;
-        var center = CenterOf(bar, ToolbarButtonIds.Flip);
+        var command = new CountingCommand();
+        bar.FindButton(ToolbarButtonIds.Flip)!.Command = command;
 
-        window.MouseDown(center, MouseButton.Left);
-        window.MouseUp(center, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
+        ClickAt(bar, CenterOf(bar, ToolbarButtonIds.Flip));
 
-        Assert.Equal(1, clicks);
+        Assert.Equal(0, command.Runs);
         Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
     });
+
+    [AvaloniaFact]
+    public void Click_AfterEditingEnds_RunsCommand() => WithWindow((_, vm, _) =>
+    {
+        var bar = ShowBar(vm);
+        bar.IsEditingButtons = true;
+        bar.IsEditingButtons = false;
+        var command = new CountingCommand();
+        bar.FindButton(ToolbarButtonIds.Flip)!.Command = command;
+
+        ClickAt(bar, CenterOf(bar, ToolbarButtonIds.Flip));
+
+        Assert.Equal(1, command.Runs);
+    });
+
+    private static void ClickAt(BottomBar bar, Point point)
+    {
+        var window = (Window)TopLevel.GetTopLevel(bar)!;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private sealed class CountingCommand : System.Windows.Input.ICommand
+    {
+        public int Runs { get; private set; }
+
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+
+        public bool CanExecute(object? parameter) => true;
+
+        public void Execute(object? parameter) => Runs++;
+    }
 }
