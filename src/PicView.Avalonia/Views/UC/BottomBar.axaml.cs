@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -25,6 +25,18 @@ public partial class BottomBar : UserControl, IDisposable
     private IPointer? _pressedPointer;
     private Point _pressedPosition;
     private string? _pressedButtonId;
+
+    /// <summary>
+    /// The see-through copy of a dragged button, at the place it would be dropped, while one is shown.
+    /// </summary>
+    private Border? _dropPreview;
+
+    private string? _dropPreviewId;
+
+    /// <summary>
+    /// The shown button that is dragged, hidden while its preview stands in for it.
+    /// </summary>
+    private IconButton? _hiddenForDropPreview;
 
     public BottomBar()
     {
@@ -165,24 +177,34 @@ public partial class BottomBar : UserControl, IDisposable
     /// </summary>
     private async Task DragButtonAsync(PointerEventArgs e, string id)
     {
-        // Capturing the pointer for the drag takes it from the button, which then does not click
-        var drop = await ToolbarButtonDragDrop.DragWithGhostAsync(ButtonsPanel, e, id).ConfigureAwait(true);
-        if (drop is not { Target: Visual target })
+        var preview = new ToolbarButtonDropPreview(id);
+        try
         {
-            return;
-        }
-
-        if (target.FindAncestorOfType<ToolbarButtonPickerDialog>(includeSelf: true) is { } picker &&
-            picker.IsDropTarget(target))
-        {
-            if (RemoveToolbarButton(id))
+            // Capturing the pointer for the drag takes it from the button, which then does not click
+            var drop = await ToolbarButtonDragDrop.DragWithGhostAsync(ButtonsPanel, e, id, preview.Update)
+                .ConfigureAwait(true);
+            if (drop is not { Target: Visual target })
             {
-                picker.AddListedButton(id);
+                return;
+            }
+
+            if (target.FindAncestorOfType<ToolbarButtonPickerDialog>(includeSelf: true) is { } picker &&
+                picker.IsDropTarget(target))
+            {
+                HideDropPreview();
+                if (RemoveToolbarButton(id))
+                {
+                    picker.AddListedButton(id);
+                }
+            }
+            else if (ReferenceEquals(target.FindAncestorOfType<BottomBar>(includeSelf: true), this))
+            {
+                TryMoveToolbarButton(id, drop.Value.Position);
             }
         }
-        else if (ReferenceEquals(target.FindAncestorOfType<BottomBar>(includeSelf: true), this))
+        finally
         {
-            TryMoveToolbarButton(id, drop.Value.Position);
+            preview.Clear();
         }
     }
 
@@ -329,6 +351,19 @@ public partial class BottomBar : UserControl, IDisposable
     /// <returns>False when the point is outside the panel or the id has no toolbar button.</returns>
     public bool TryAddToolbarButton(string id, Point topLevelPosition)
     {
+        if (TakeDropPreview(id) is var previewIndex and >= 0)
+        {
+            if (ToolbarButtonDragDrop.CreateButton(id) is not { } added)
+            {
+                return false;
+            }
+
+            ButtonsPanel.Children.Insert(previewIndex, added);
+            UpdateButtonBorders();
+            SaveToolbarLayout();
+            return true;
+        }
+
         if (TopLevel.GetTopLevel(this) is not { } topLevel ||
             topLevel.TranslatePoint(topLevelPosition, ButtonsPanel) is not { } position ||
             !new Rect(ButtonsPanel.Bounds.Size).Contains(position) ||
@@ -351,6 +386,22 @@ public partial class BottomBar : UserControl, IDisposable
     /// <returns>False when the point is outside the panel or the button is not shown.</returns>
     public bool TryMoveToolbarButton(string id, Point topLevelPosition)
     {
+        if (TakeDropPreview(id) is var previewIndex and >= 0)
+        {
+            if (FindButton(id) is not { } moved)
+            {
+                return false;
+            }
+
+            var buttons = ButtonsPanel.Children;
+            var movedIndex = buttons.IndexOf(moved);
+            buttons.RemoveAt(movedIndex);
+            buttons.Insert(movedIndex < previewIndex ? previewIndex - 1 : previewIndex, moved);
+            UpdateButtonBorders();
+            SaveToolbarLayout();
+            return true;
+        }
+
         if (TopLevel.GetTopLevel(this) is not { } topLevel ||
             topLevel.TranslatePoint(topLevelPosition, ButtonsPanel) is not { } position ||
             !new Rect(ButtonsPanel.Bounds.Size).Contains(position) ||
@@ -389,6 +440,95 @@ public partial class BottomBar : UserControl, IDisposable
         UpdateButtonBorders();
         SaveToolbarLayout();
         return true;
+    }
+
+    /// <summary>
+    /// Shows a see-through copy of the toolbar button <paramref name="id"/> where it would be dropped at
+    /// <paramref name="topLevelPosition"/>, by the same rule as <see cref="TryAddToolbarButton"/>, pushing the other
+    /// buttons aside. A shown button <paramref name="id"/> is hidden meanwhile. Nothing is saved.
+    /// </summary>
+    /// <param name="topLevelPosition">The pointer, relative to the top level.</param>
+    internal void ShowDropPreview(string id, Point topLevelPosition)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel ||
+            topLevel.TranslatePoint(topLevelPosition, ButtonsPanel) is not { } position)
+        {
+            return;
+        }
+
+        if (!string.Equals(_dropPreviewId, id, StringComparison.Ordinal))
+        {
+            HideDropPreview();
+        }
+
+        if (_dropPreview is null)
+        {
+            if (ToolbarButtonDragDrop.CreateButton(id) is not { } button)
+            {
+                return;
+            }
+
+            button.IsHitTestVisible = false;
+            button.BorderThickness = new Thickness(1, 0, 1, 0);
+            // Not an IconButton itself, so it is never taken for a shown button
+            _dropPreview = new Border { Child = button, Opacity = 0.5, IsHitTestVisible = false };
+            _dropPreviewId = id;
+            if (FindButton(id) is { } shown)
+            {
+                shown.IsVisible = false;
+                _hiddenForDropPreview = shown;
+            }
+        }
+
+        var children = ButtonsPanel.Children;
+        var index = DropIndex(position, _dropPreview);
+        var current = children.IndexOf(_dropPreview);
+        // The index counts the preview itself when it is before the pointer
+        if (current >= 0 && current < index)
+        {
+            index--;
+        }
+
+        if (current == index)
+        {
+            return;
+        }
+
+        if (current >= 0)
+        {
+            children.RemoveAt(current);
+        }
+
+        children.Insert(index, _dropPreview);
+    }
+
+    /// <summary>
+    /// Takes away the drop preview, and shows the button it stood in for again.
+    /// </summary>
+    internal void HideDropPreview()
+    {
+        if (_dropPreview is not null)
+        {
+            ButtonsPanel.Children.Remove(_dropPreview);
+        }
+
+        _dropPreview = null;
+        _dropPreviewId = null;
+        _hiddenForDropPreview?.IsVisible = true;
+        _hiddenForDropPreview = null;
+    }
+
+    /// <summary>
+    /// Takes away the drop preview of <paramref name="id"/>, like <see cref="HideDropPreview"/>.
+    /// </summary>
+    /// <returns>The index it was at in <see cref="ButtonsPanel"/>, or -1 when no preview of the id was shown.</returns>
+    private int TakeDropPreview(string id)
+    {
+        var index = _dropPreview is not null && string.Equals(_dropPreviewId, id, StringComparison.Ordinal)
+            ? ButtonsPanel.Children.IndexOf(_dropPreview)
+            : -1;
+        HideDropPreview();
+        return index;
     }
 
     /// <summary>

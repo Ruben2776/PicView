@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.VisualTree;
 using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.PopUps;
@@ -78,6 +78,25 @@ public class ToolbarButtonPickerDialogTests
 
         picker.AddListedButton(ToolbarButtonIds.Crop);
 
+        Assert.Equal(listed, picker.ListedButtonIds);
+    });
+
+    [AvaloniaFact]
+    public void ShowDropPreview_ShownButton_AddsPreviewThatIsNotListed() => WithWindow((window, _, _) =>
+    {
+        BarOf(window);
+        var (picker, _) = Open(window);
+        var listed = picker.ListedButtonIds;
+        var count = picker.ButtonPickerPanel.Children.Count;
+
+        picker.ShowDropPreview(ToolbarButtonIds.Settings);
+
+        Assert.Equal(count + 1, picker.ButtonPickerPanel.Children.Count);
+        Assert.Equal(listed, picker.ListedButtonIds);
+
+        picker.HideDropPreview();
+
+        Assert.Equal(count, picker.ButtonPickerPanel.Children.Count);
         Assert.Equal(listed, picker.ListedButtonIds);
     });
 

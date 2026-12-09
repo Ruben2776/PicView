@@ -1,9 +1,10 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.UC;
 using PicView.Core.Config;
 
@@ -123,6 +124,59 @@ public class BottomBarEditingTests
 
         Assert.Empty(bar.ShownButtonIds);
         Assert.True(bar.ButtonsPanel.Bounds.Width >= 60);
+    }
+
+    [AvaloniaFact]
+    public void ShowDropPreview_LeftOfFirst_PushesButtonsAsideWithoutSaving()
+    {
+        var bar = ShowBar();
+        var first = bar.ButtonsPanel.Children[0];
+        var firstLeft = first.Bounds.X;
+        var point = first.TranslatePoint(new Point(1, first.Bounds.Height / 2), TopLevel.GetTopLevel(bar)!)!.Value;
+
+        bar.ShowDropPreview(ToolbarButtonIds.Crop, point);
+        bar.UpdateLayout();
+
+        Assert.IsNotType<IconButton>(bar.ButtonsPanel.Children[0]);
+        Assert.True(first.Bounds.X > firstLeft);
+        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+        Assert.Null(Settings.UIProperties.ToolbarButtons);
+
+        bar.HideDropPreview();
+
+        Assert.Equal(ToolbarButtonIds.Default.Length, bar.ButtonsPanel.Children.Count);
+        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
+    }
+
+    [AvaloniaFact]
+    public void TryAddToolbarButton_WithDropPreview_TakesItsPlace()
+    {
+        var bar = ShowBar();
+        var first = bar.ButtonsPanel.Children[0];
+        var point = first.TranslatePoint(new Point(1, first.Bounds.Height / 2), TopLevel.GetTopLevel(bar)!)!.Value;
+        bar.ShowDropPreview(ToolbarButtonIds.Crop, point);
+
+        // Anywhere on the bar: the preview decides the place
+        Assert.True(bar.TryAddToolbarButton(ToolbarButtonIds.Crop, new Point(-100, -100)));
+
+        Assert.Equal([ToolbarButtonIds.Crop, .. ToolbarButtonIds.Default], bar.ShownButtonIds);
+        Assert.Equal(ToolbarButtonIds.Default.Length + 1, bar.ButtonsPanel.Children.Count);
+    }
+
+    [AvaloniaFact]
+    public void ShowDropPreview_OfShownButton_HidesItUntilHidden()
+    {
+        var bar = ShowBar();
+        var settings = bar.FindButton(ToolbarButtonIds.Settings)!;
+        var first = bar.ButtonsPanel.Children[0];
+        var point = first.TranslatePoint(new Point(1, first.Bounds.Height / 2), TopLevel.GetTopLevel(bar)!)!.Value;
+
+        bar.ShowDropPreview(ToolbarButtonIds.Settings, point);
+        Assert.False(settings.IsVisible);
+
+        bar.HideDropPreview();
+        Assert.True(settings.IsVisible);
+        Assert.Equal(ToolbarButtonIds.Default, bar.ShownButtonIds);
     }
 
     private static Point CenterOf(BottomBar bar, string id)
