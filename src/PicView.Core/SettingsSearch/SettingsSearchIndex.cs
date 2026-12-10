@@ -58,6 +58,8 @@ public static class SettingsSearchIndex
             t.DisableFadeInButtonsOnHover, "Interface UI Buttons Fade");
         Add(SettingKey.HoverNavigationBar, t.ShowHoverNavigationBar,
             "Interface UI Hover Navigation");
+        Add(SettingKey.CustomizeToolbar, t.CustomizeToolbarButtons,
+            "Interface UI Toolbar Buttons Customize Customise Add Rearrange Reorder Toolbox", t.Edit, t.Remove);
 
         // Image
         StartCategory(SettingsCategory.Image, t.Image);

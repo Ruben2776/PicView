@@ -95,7 +95,7 @@
                 x:Name="ToggleHoverButton" />
         </Border>
 
-        <Border Classes="searchBorder" ui:SearchProperties.Key="HoverNavigationBar">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="CustomizeToolbar">
             <customControls:TextIconButton
                 Classes="MenuItemHover settingsTextIconButton"
                 Icon="{StaticResource ToolboxImage}"
