@@ -49,6 +49,7 @@ public class ContextualActionHandlerTests
         public void ScrollToEnd() { }
         public void ZoomIn() { }
         public void ZoomOut() { }
+        public void ZoomToFactor(double factor) { }
         public void ZoomAt(bool zoomIn, global::Avalonia.Point pointer) { }
     }
 

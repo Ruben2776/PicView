@@ -467,6 +467,10 @@ public class KeybindRouterTests
         {
         }
 
+        public void ZoomToFactor(double factor)
+        {
+        }
+
         public void ZoomAt(bool zoomIn, Point pointer) =>
             Calls.Add($"ZoomAt({(zoomIn ? "in" : "out")}, {pointer.X}, {pointer.Y})");
     }

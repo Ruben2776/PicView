@@ -124,6 +124,10 @@ public class FunctionsMapper : IActionRunner
             Actions.ZoomIn => ZoomIn,
             Actions.ZoomOut => ZoomOut,
             Actions.ResetZoom => ResetZoom,
+            Actions.ZoomTo50 => ZoomTo50,
+            Actions.ZoomTo100 => ZoomTo100,
+            Actions.ZoomTo150 => ZoomTo150,
+            Actions.ZoomTo200 => ZoomTo200,
             Actions.ResetZoomAndRotations => ResetZoomAndRotations,
 
             // Toggles
@@ -395,6 +399,14 @@ public class FunctionsMapper : IActionRunner
     private ValueTask ZoomIn() => ViewerActions.ZoomIn(_vm);
 
     private ValueTask ZoomOut() => ViewerActions.ZoomOut(_vm);
+
+    private ValueTask ZoomTo50() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo50, 50);
+
+    private ValueTask ZoomTo100() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo100, 100);
+
+    private ValueTask ZoomTo150() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo150, 150);
+
+    private ValueTask ZoomTo200() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo200, 200);
 
     private ValueTask ResetZoomAndRotations()
     {

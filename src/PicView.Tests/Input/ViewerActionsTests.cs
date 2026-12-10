@@ -1,7 +1,9 @@
+using System.Globalization;
 using Avalonia;
 using PicView.Avalonia.Input;
 using PicView.Core.ImageDecoding;
 using PicView.Core.IPlatform;
+using PicView.Core.Keybindings;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
 using R3;
@@ -83,6 +85,7 @@ public class ViewerActionsTests
         ViewerActions.ScrollToBottom(none);
         ViewerActions.ZoomIn(none);
         ViewerActions.ZoomOut(none);
+        ViewerActions.ZoomToFactor(none, 2);
     }
 
     [AvaloniaTheory]
@@ -106,6 +109,28 @@ public class ViewerActionsTests
         vm.WindowSettings.IsScrollingEnabled.Value = true;
 
         await (zoomIn ? ViewerActions.ZoomIn(vm) : ViewerActions.ZoomOut(vm));
+
+        Assert.Empty(viewer.Calls);
+    }
+
+    [AvaloniaFact]
+    public async Task ZoomToLevel_WithoutScrolling_ZoomsTheViewerToTheLevelsFactor()
+    {
+        var (vm, viewer) = WindowShowing();
+        vm.WindowTabs.ActiveTab.CurrentValue.Zoom.SetFitScale(0.25);
+
+        await ViewerActions.ZoomToLevel(vm, Actions.ZoomTo100, 100);
+
+        Assert.Equal(["ZoomToFactor(4)"], viewer.Calls);
+    }
+
+    [AvaloniaFact]
+    public async Task ZoomToLevel_WhileScrolling_DoesNothing()
+    {
+        var (vm, viewer) = WindowShowing();
+        vm.WindowSettings.IsScrollingEnabled.Value = true;
+
+        await ViewerActions.ZoomToLevel(vm, Actions.ZoomTo100, 100);
 
         Assert.Empty(viewer.Calls);
     }
@@ -153,5 +178,8 @@ public class ViewerActionsTests
         public void ZoomAt(bool zoomIn, Point pointer)
         {
         }
+
+        public void ZoomToFactor(double factor) =>
+            Calls.Add($"ZoomToFactor({factor.ToString(CultureInfo.InvariantCulture)})");
     }
 }
