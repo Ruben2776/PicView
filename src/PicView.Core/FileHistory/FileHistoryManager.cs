@@ -235,13 +235,7 @@ public static class FileHistoryManager
     // Callers hold InitLock
     private static void Load(string? configPath)
     {
-        ReplaceEntries(LoadFromFile(configPath, out var migrated));
-        if (migrated)
-        {
-            // The record is emptied by the next settings save, so the history file must hold them before it. Started
-            // here, it takes the config gate ahead of any save made after the load
-            _ = SaveToFileAsync();
-        }
+        ReplaceEntries(LoadFromFile(configPath));
     }
 
     /// <summary>
@@ -675,19 +669,14 @@ public static class FileHistoryManager
     }
 
     /// <summary>
-    ///     Loads the history from the specified history file path. The Last File and start-up directory the settings
-    ///     used to hold are migrated here: where the file has none, the record's is taken, and the record is emptied.
+    ///     Loads the history from the specified history file path.
     /// </summary>
-    /// <param name="migrated">Whether a value was taken from the record, which the history file does not hold yet.</param>
     /// <returns>What the file holds, or null when there is nothing to load.</returns>
-    private static FileHistoryEntries? LoadFromFile(string? configPath, out bool migrated)
+    private static FileHistoryEntries? LoadFromFile(string? configPath)
     {
-        migrated = false;
         if (!Settings.Navigation.IsFileHistoryEnabled)
         {
-            // Nothing is taken while history is off, but the record still drops them; the file is left alone
-            Settings.StartUp.LastFile = null;
-            Settings.StartUp.StartUpDirectory = null;
+            // Nothing is read while history is off; the file is left alone
             return null;
         }
 
@@ -716,25 +705,6 @@ public static class FileHistoryManager
             IsSortingDescending = entries.IsSortingDescending;
         }
 
-        // Settings 3.1 kept these in the settings record. Take them once, then leave them out of the next settings save
-        var legacyLastFile = Settings.StartUp.LastFile;
-        var legacyDirectory = Settings.StartUp.StartUpDirectory;
-        if (!string.IsNullOrWhiteSpace(legacyLastFile) && string.IsNullOrWhiteSpace(entries?.LastFile))
-        {
-            entries ??= new FileHistoryEntries();
-            entries.LastFile = legacyLastFile;
-            migrated = true;
-        }
-
-        if (!string.IsNullOrWhiteSpace(legacyDirectory) && string.IsNullOrWhiteSpace(entries?.StartUpDirectory))
-        {
-            entries ??= new FileHistoryEntries();
-            entries.StartUpDirectory = legacyDirectory;
-            migrated = true;
-        }
-
-        Settings.StartUp.LastFile = null;
-        Settings.StartUp.StartUpDirectory = null;
         return entries;
     }
 }

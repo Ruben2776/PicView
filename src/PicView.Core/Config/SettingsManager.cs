@@ -472,13 +472,7 @@ public static class SettingsManager
         existingSettings.StartUp ??= new StartUp();
         if (existingSettings.Version < 3.2)
         {
-            // The two booleans of 3.1 became a startup behavior and an Opening Mode
-            if (existingSettings.StartUp.OpenLastFile is { } openLastFile)
-            {
-                existingSettings.StartUp.Behavior = openLastFile ? StartUpBehavior.OpenLastFile : StartUpBehavior.None;
-                existingSettings.StartUp.OpenLastFile = null;
-            }
-
+            // The boolean of 3.1 became an Opening Mode
             if (existingSettings.UIProperties.OpenInSameWindow is { } openInSameWindow)
             {
                 existingSettings.UIProperties.OpeningMode =

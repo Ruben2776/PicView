@@ -4,13 +4,12 @@ namespace PicView.Tests.Config;
 
 public class SettingsMigrationTests
 {
-    private static AppSettings Version31(bool? openLastFile = null, bool? openInSameWindow = null)
+    private static AppSettings Version31(bool? openInSameWindow = null)
     {
         var settings = new AppSettings
         {
             Version = 3.1,
-            UIProperties = new UIProperties { OpenInSameWindow = openInSameWindow },
-            StartUp = new PicView.Core.Config.StartUp { OpenLastFile = openLastFile }
+            UIProperties = new UIProperties { OpenInSameWindow = openInSameWindow }
         };
         return settings;
     }
@@ -37,24 +36,6 @@ public class SettingsMigrationTests
         settings = SettingsManager.EnsureSettings(settings);
 
         Assert.Equal(StartUpBehavior.None, settings.StartUp!.Behavior);
-    }
-
-    [Fact]
-    public void EnsureSettings_FromVersion31_MapsOpenLastFileTrue_ToOpenLastFileBehavior()
-    {
-        var settings = SettingsManager.EnsureSettings(Version31(openLastFile: true));
-
-        Assert.Equal(StartUpBehavior.OpenLastFile, settings.StartUp!.Behavior);
-        Assert.Null(settings.StartUp.OpenLastFile);
-    }
-
-    [Fact]
-    public void EnsureSettings_FromVersion31_MapsOpenLastFileFalse_ToNone()
-    {
-        var settings = SettingsManager.EnsureSettings(Version31(openLastFile: false));
-
-        Assert.Equal(StartUpBehavior.None, settings.StartUp!.Behavior);
-        Assert.Null(settings.StartUp.OpenLastFile);
     }
 
     [Fact]
