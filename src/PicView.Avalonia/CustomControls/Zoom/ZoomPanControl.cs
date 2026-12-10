@@ -373,6 +373,30 @@ public class ZoomPanControl : Decorator
     }
 
     /// <summary>
+    /// Zooms around the center to exactly <paramref name="factor"/>, as a zoom preset does: past the deadzone that
+    /// snaps a nearby scale back to 1, but never below 1 while zooming out is avoided.
+    /// </summary>
+    public void ZoomToFactor(double factor)
+    {
+        if (Child == null || double.IsNaN(factor) || double.IsInfinity(factor) || factor <= 0)
+        {
+            return;
+        }
+
+        if (Settings.Zoom.AvoidZoomingOut && factor < 1)
+        {
+            factor = 1.0;
+        }
+
+        if (factor is 1.0)
+        {
+            ZoomPreviewer?.IsVisible = false;
+        }
+
+        SetTransitionsAndScale(factor, CenterPoint(), Settings.Zoom.IsZoomAnimated);
+    }
+
+    /// <summary>
     /// Resets the zoom level to its default state. Optionally allows enabling animations during the reset process.
     /// </summary>
     /// <param name="animated">Determines whether the reset should be animated.</param>
