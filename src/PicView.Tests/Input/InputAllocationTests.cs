@@ -286,6 +286,10 @@ public class InputAllocationTests
         {
         }
 
+        public void ZoomToFactor(double factor)
+        {
+        }
+
         public void ZoomAt(bool zoomIn, Point pointer) => Zooms++;
     }
 

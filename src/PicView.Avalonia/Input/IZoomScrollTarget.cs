@@ -28,6 +28,11 @@ public interface IZoomScrollTarget
     void ZoomOut();
 
     /// <summary>
+    /// Zooms to exactly <paramref name="factor"/>, a Zoom Factor, as a zoom preset does.
+    /// </summary>
+    void ZoomToFactor(double factor);
+
+    /// <summary>
     /// Zooms in or out towards <paramref name="pointer"/>, in the viewer's zoom control's coordinates.
     /// </summary>
     void ZoomAt(bool zoomIn, Point pointer);

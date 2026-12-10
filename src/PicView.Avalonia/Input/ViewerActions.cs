@@ -26,6 +26,15 @@ public static class ViewerActions
     public static ValueTask ZoomOut(MainWindowViewModel vm) =>
         CannotZoom(vm, Actions.ZoomOut) ? ValueTask.CompletedTask : OnUiThread(vm, ZoomOutOf);
 
+    /// <summary>
+    /// Zooms the active tab's viewer to the Zoom Level <paramref name="percent"/>, for the zoom preset
+    /// <paramref name="action"/>.
+    /// </summary>
+    public static ValueTask ZoomToLevel(MainWindowViewModel vm, string action, int percent) =>
+        CannotZoom(vm, action)
+            ? ValueTask.CompletedTask
+            : OnUiThread(vm, ZoomToFactorOf, vm.WindowTabs.ActiveTab.CurrentValue.Zoom.FactorForLevel(percent));
+
     private static bool CannotZoom(MainWindowViewModel vm, string action) =>
         !vm.Availability.Allows(action);
 
@@ -39,6 +48,8 @@ public static class ViewerActions
 
     internal static void ZoomOut(IZoomScrollTarget? target) => target?.ZoomOut();
 
+    internal static void ZoomToFactor(IZoomScrollTarget? target, double factor) => target?.ZoomToFactor(factor);
+
     // Cached once, so running an Action on the UI thread allocates nothing
     private static readonly Action<IZoomScrollTarget> ScrollLineDown = target => ScrollLine(target, true);
     private static readonly Action<IZoomScrollTarget> ScrollLineUp = target => ScrollLine(target, false);
@@ -46,6 +57,7 @@ public static class ViewerActions
     private static readonly Action<IZoomScrollTarget> ScrollToBottomOf = ScrollToBottom;
     private static readonly Action<IZoomScrollTarget> ZoomInOf = ZoomIn;
     private static readonly Action<IZoomScrollTarget> ZoomOutOf = ZoomOut;
+    private static readonly Action<IZoomScrollTarget, double> ZoomToFactorOf = ZoomToFactor;
 
     private static ValueTask OnUiThread(MainWindowViewModel vm, Action<IZoomScrollTarget> action)
     {
@@ -60,6 +72,22 @@ public static class ViewerActions
         }
 
         action(target);
+        return ValueTask.CompletedTask;
+    }
+
+    private static ValueTask OnUiThread(MainWindowViewModel vm, Action<IZoomScrollTarget, double> action, double value)
+    {
+        if (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.Value is not IZoomScrollTarget target)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            return new ValueTask(Dispatcher.UIThread.InvokeAsync(() => action(target, value)).GetTask());
+        }
+
+        action(target, value);
         return ValueTask.CompletedTask;
     }
 }
