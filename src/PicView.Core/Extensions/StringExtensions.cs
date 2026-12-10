@@ -87,7 +87,7 @@ public static partial class StringExtensions
 
         return string.Create(zoomLength + 1, (zoomValue, zoomLength), static (destination, state) =>
         {
-            state.zoomValue.TryFormat(destination[..state.zoomLength], out _, provider: CultureInfo.InvariantCulture);
+            state.zoomValue.TryFormat(destination[..state.zoomLength], out _, provider: CultureInfo.CurrentCulture);
             destination[state.zoomLength] = '%';
         });
     }
