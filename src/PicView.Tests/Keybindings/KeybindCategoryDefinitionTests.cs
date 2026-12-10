@@ -6,6 +6,18 @@ namespace PicView.Tests.Keybindings;
 
 public class KeybindCategoryDefinitionTests
 {
+    [Theory]
+    [InlineData(Actions.ZoomTo50)]
+    [InlineData(Actions.ZoomTo100)]
+    [InlineData(Actions.ZoomTo150)]
+    [InlineData(Actions.ZoomTo200)]
+    public void ZoomPresets_TransformTheImageAndAreListedUnderZoom(string action)
+    {
+        Assert.True(KeybindCategoryDefinition.TransformsImage(action));
+        Assert.Contains(KeybindCategoryDefinition.GetZoomEntries(new LanguageModel { Zoom = "Zoom" }),
+            e => e.FunctionName == action && e.DisplayName == $"Zoom {action[6..]}%");
+    }
+
     [Fact]
     public void GetNavigationEntries_ContainsExpectedFunctionNames()
     {
