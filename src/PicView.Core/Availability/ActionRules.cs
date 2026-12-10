@@ -37,7 +37,8 @@ public static class ActionRules
                 or Actions.SortFilesAscending or Actions.SortFilesDescending
                 => ActionRule.CanSort,
 
-            Actions.ZoomIn or Actions.ZoomOut => ActionRule.CanZoom,
+            Actions.ZoomIn or Actions.ZoomOut or Actions.ZoomTo50 or Actions.ZoomTo100 or Actions.ZoomTo150
+                or Actions.ZoomTo200 => ActionRule.CanZoom,
 
             Actions.ResetZoom or Actions.ResetZoomAndRotations or Actions.RotateLeft or Actions.RotateRight
                 or Actions.Rotate0 or Actions.Rotate90 or Actions.Rotate180 or Actions.Rotate270 or Actions.Flip

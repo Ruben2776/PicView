@@ -54,6 +54,8 @@ public class InputModeTests
     [InlineData(InputMode.Crop, "ZoomIn", true)]
     [InlineData(InputMode.Crop, "ZoomOut", true)]
     [InlineData(InputMode.Crop, "ResetZoom", true)]
+    [InlineData(InputMode.Crop, "ZoomTo100", true)]
+    [InlineData(InputMode.Dialog, "ZoomTo100", false)]
     [InlineData(InputMode.Crop, "RotateLeft", true)]
     [InlineData(InputMode.Crop, "RotateRight", true)]
     [InlineData(InputMode.Crop, "Rotate0", true)]

@@ -43,6 +43,10 @@ public static class Actions
     public const string ResetZoom = nameof(ResetZoom);
     public const string ResetZoomAndRotations = nameof(ResetZoomAndRotations);
     public const string ZoomToFit = nameof(ZoomToFit);
+    public const string ZoomTo50 = nameof(ZoomTo50);
+    public const string ZoomTo100 = nameof(ZoomTo100);
+    public const string ZoomTo150 = nameof(ZoomTo150);
+    public const string ZoomTo200 = nameof(ZoomTo200);
 
     // Image control
     public const string SideBySide = nameof(SideBySide);

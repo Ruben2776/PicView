@@ -90,6 +90,8 @@ public static class InputModeExtensions
             mode switch
             {
                 InputMode.Crop => action is Actions.ZoomIn or Actions.ZoomOut or Actions.ResetZoom
+                                      or Actions.ZoomTo50 or Actions.ZoomTo100 or Actions.ZoomTo150
+                                      or Actions.ZoomTo200
                                       or Actions.RotateLeft or Actions.RotateRight or Actions.Rotate0
                                       or Actions.Rotate90 or Actions.Rotate180 or Actions.Rotate270 or Actions.Flip ||
                                   KeybindCategoryDefinition.IsWindowAction(action),
