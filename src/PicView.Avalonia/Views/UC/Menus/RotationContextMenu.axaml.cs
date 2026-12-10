@@ -1,5 +1,5 @@
-using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 
@@ -13,10 +13,11 @@ public partial class RotationContextMenu : ContextMenu
     public RotationContextMenu()
     {
         InitializeComponent();
-        Opening += OnOpening;
+        // Opened, not Opening: a toolbar button opens the menu by hand on its first right-click, which skips Opening
+        Opened += OnOpened;
     }
 
-    private void OnOpening(object? sender, CancelEventArgs e)
+    private void OnOpened(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm)
         {
