@@ -401,30 +401,6 @@ public class TabOverviewViewModel
     public async ValueTask PrevFile() =>
         await NavigateDirectionalAsync(false, NavigateTo.Previous).ConfigureAwait(false);
 
-    /// <summary>
-    /// Moves the selection one item right while the active tab's gallery is expanded, else goes to the next file.
-    /// </summary>
-    public async ValueTask NextFileOrGalleryItem() =>
-        await FileOrGalleryItemCore(NavigateTo.Next).ConfigureAwait(false);
-
-    /// <summary>
-    /// Moves the selection one item left while the active tab's gallery is expanded, else goes to the previous file.
-    /// </summary>
-    public async ValueTask PrevFileOrGalleryItem() =>
-        await FileOrGalleryItemCore(NavigateTo.Previous).ConfigureAwait(false);
-
-    private async ValueTask FileOrGalleryItemCore(NavigateTo direction)
-    {
-        var gallery = ActiveTab.Value.Gallery;
-        if (gallery.IsGalleryExpanded.CurrentValue)
-        {
-            gallery.Navigate(direction);
-            return;
-        }
-
-        await NavigateDirectionalAsync(false, direction).ConfigureAwait(false);
-    }
-
     public async ValueTask NextFolder()
     {
         var tab = ActiveTab.Value;
@@ -474,6 +450,13 @@ public class TabOverviewViewModel
         var tab = ActiveTab.Value;
         if (SharedNavigation is null || tab.ImageIterator is null)
         {
+            return;
+        }
+        var gallery = tab.Gallery;
+
+        if (gallery.IsGalleryExpanded.CurrentValue)
+        {
+            gallery.Navigate(direction);
             return;
         }
 
