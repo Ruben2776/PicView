@@ -55,6 +55,43 @@ public class TabZoomTests
     }
 
     [Fact]
+    public void FactorForLevel_DividesByTheFitScale()
+    {
+        _tab.Zoom.SetFitScale(0.25);
+        Assert.Equal(4.0, _tab.Zoom.FactorForLevel(100), 9);
+        Assert.Equal(2.0, _tab.Zoom.FactorForLevel(50), 9);
+        Assert.Equal(8.0, _tab.Zoom.FactorForLevel(200), 9);
+    }
+
+    [Fact]
+    public void FactorForLevel_ThenSetFactor_GivesThatLevel()
+    {
+        _tab.Zoom.SetFitScale(0.49);
+        _tab.Zoom.SetFactor(_tab.Zoom.FactorForLevel(150));
+        Assert.Equal(150, _tab.Zoom.Level.CurrentValue);
+    }
+
+    [Fact]
+    public void FitLevel_IsTheLevelAtFactorOne_WhateverTheFactor()
+    {
+        _tab.Zoom.SetFitScale(0.494);
+        _tab.Zoom.SetFactor(3);
+        Assert.Equal(49, _tab.Zoom.FitLevel);
+    }
+
+    [Fact]
+    public void IsAtLevel_AtTheFit_IsFalseEvenWhenTheLevelMatches()
+    {
+        _tab.Zoom.SetFitScale(1);
+        Assert.True(_tab.Zoom.IsAtFit);
+        Assert.False(_tab.Zoom.IsAtLevel(100));
+
+        _tab.Zoom.SetFactor(2);
+        Assert.False(_tab.Zoom.IsAtFit);
+        Assert.True(_tab.Zoom.IsAtLevel(200));
+    }
+
+    [Fact]
     public void Level_Rounds_AsConvertToInt32()
     {
         _tab.Zoom.SetFitScale(0.3333);

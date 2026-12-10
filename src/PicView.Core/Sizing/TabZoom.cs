@@ -33,6 +33,21 @@ public sealed class TabZoom : IDisposable
     /// <summary>The Zoom Factor expressed as an integer percentage (100 when fitted).</summary>
     public ReadOnlyReactiveProperty<int> FactorPercent => _factorPercent;
 
+    /// <summary>The Zoom Level the image is shown at when fitted: the Fit Scale in percent, rounded as the Level is.</summary>
+    public int FitLevel => Convert.ToInt32(FitScale * 100);
+
+    /// <summary>Whether the image is shown fitted: a Zoom Factor of 1.</summary>
+    public bool IsAtFit => Factor == 1;
+
+    /// <summary>The Zoom Factor that shows the image at the Zoom Level <paramref name="percent"/>.</summary>
+    public double FactorForLevel(int percent) => percent / 100.0 / FitScale;
+
+    /// <summary>
+    /// Whether the image is shown zoomed to the Zoom Level <paramref name="percent"/>; never while fitted, so the
+    /// fit alone counts as chosen when it happens to have that level.
+    /// </summary>
+    public bool IsAtLevel(int percent) => !IsAtFit && _level.Value == percent;
+
     /// <summary>The Fit wrote a new Fit Scale.</summary>
     public void SetFitScale(double fitScale)
     {
