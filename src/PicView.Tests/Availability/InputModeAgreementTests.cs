@@ -27,7 +27,7 @@ public class InputModeAgreementTests
         var transforms = new[]
         {
             "ZoomIn", "ZoomOut", "ResetZoom", "ResetZoomAndRotations", "RotateLeft", "RotateRight", "Rotate0",
-            "Rotate90", "Rotate180", "Rotate270", "Flip"
+            "Rotate90", "Rotate180", "Rotate270", "Flip", "ZoomTo50", "ZoomTo100", "ZoomTo150", "ZoomTo200"
         };
         string[] expected = mode == InputMode.Gallery ? ["Crop", .. transforms] : ["Crop"];
 
