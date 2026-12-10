@@ -27,6 +27,7 @@ public enum SettingKey
     ShowInterface,
     FadeInButtons,
     HoverNavigationBar,
+    CustomizeToolbar,
 
     // Image
     Scrolling,
