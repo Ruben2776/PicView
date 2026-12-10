@@ -14,3 +14,4 @@ File History stays one concept and one module (ADR-0001): the Last Session is no
 - Everything PicView remembers of what was viewed is in one file, which file history off and clearing the history cover whole.
 - The settings record loses two properties; a settings file from before the move still loads, and its two values are migrated once.
 - Renaming a file or folder renames it in the File History entries, the Last File and the Last Session, through `FileRenames` as before.
+- Updated: the one-time migration is gone. `LastFile` and `StartUpDirectory` are no longer properties of the settings record, so a settings file from before the move still loads, but its two values are ignored instead of being moved to `FileHistory.json`.

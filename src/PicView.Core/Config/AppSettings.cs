@@ -518,36 +518,6 @@ public class StartUp
     public StartUpBehavior Behavior { get; set; } = StartUpBehavior.None;
 
     /// <summary>
-    /// Read only to migrate it; see <see cref="Behavior"/>.
-    /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? OpenLastFile { get; set; }
-    // Not used yet...
-    public bool OpenSpecificFile { get; set; } = false;
-    // Not used yet...
-    public string OpenSpecificString { get; set; } = "";
-
-    /// <summary>
-    /// Represents the path to the last file accessed or opened.
-    /// </summary>
-    /// <remarks>
-    /// Used to load the file when <see cref="Behavior"/> is <see cref="StartUpBehavior.OpenLastFile"/>.
-    /// Read only to migrate it; see ADR 0042.
-    /// </remarks>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? LastFile { get; set; } = "";
-
-    /// <summary>
-    /// Specifies the initial directory path used by the application at startup.
-    /// </summary>
-    /// <remarks>
-    /// Used to remember directory structure upon startup, when <see cref="Behavior"/> is <see cref="StartUpBehavior.OpenLastFile"/> and <see cref="Sorting.IncludeSubDirectories"/> is <c>true</c>.
-    /// Read only to migrate it; see ADR 0042.
-    /// </remarks>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? StartUpDirectory { get; set; } = "";
-
-    /// <summary>
     /// Where the configuration files are stored. Stored as a number.
     /// </summary>
     public ConfigLocation ConfigLocation { get; set; } = ConfigLocation.Auto;
