@@ -8,6 +8,53 @@
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <!--  Zoom presets; the fit item's header and every check are set when the menu opens  -->
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.ResetZoom}"
+        GroupName="ZoomGroup"
+        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                    Mode=OneWay}"
+        ToggleType="Radio"
+        x:Name="ZoomFitItem" />
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.ZoomTo50}"
+        GroupName="ZoomGroup"
+        Header="50%"
+        IsEnabled="{CompiledBinding Availability.CanZoom.Value,
+                                    Mode=OneWay}"
+        ToggleType="Radio"
+        x:Name="Zoom50Item" />
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.ZoomTo100}"
+        GroupName="ZoomGroup"
+        Header="100%"
+        IsEnabled="{CompiledBinding Availability.CanZoom.Value,
+                                    Mode=OneWay}"
+        ToggleType="Radio"
+        x:Name="Zoom100Item" />
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.ZoomTo150}"
+        GroupName="ZoomGroup"
+        Header="150%"
+        IsEnabled="{CompiledBinding Availability.CanZoom.Value,
+                                    Mode=OneWay}"
+        ToggleType="Radio"
+        x:Name="Zoom150Item" />
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.ZoomTo200}"
+        GroupName="ZoomGroup"
+        Header="200%"
+        IsEnabled="{CompiledBinding Availability.CanZoom.Value,
+                                    Mode=OneWay}"
+        ToggleType="Radio"
+        x:Name="Zoom200Item" />
+    <Separator />
+
     <customControls:StyledMenuItem
         Command="{Binding RunActionCommand}"
         CommandParameter="{x:Static keybindings:Actions.Rotate0}"
