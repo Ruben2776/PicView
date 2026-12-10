@@ -53,6 +53,8 @@ namespace PicView.Tests.StartUp;
 [Collection("Sequential")]
 public class AppLifecycleTests : IAsyncDisposable
 {
+    private const string MacOSTakesNoHandOvers = "macOS opens a second start in the running PicView without a hand-over";
+
     private readonly FileHistoryFileBackup _fileHistoryBackup = new();
     private readonly ConfigFileBackup _batchResizeConfigBackup = new(new BatchResizeWindowConfig());
     private readonly ConfigFileBackup _effectsConfigBackup = new(new EffectsWindowConfig());
@@ -2603,6 +2605,7 @@ public class AppLifecycleTests : IAsyncDisposable
     [AvaloniaFact]
     public async Task ShutdownAsync_AHandOverHeldForAnAppStartThatNeverTookIt_StartsANewPicViewWithIt()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), MacOSTakesNoHandOvers);
         var pipe = "PicViewTests-" + Guid.NewGuid().ToString("N");
         var listener = new HandOverListener(pipe);
         Assert.True(listener.TryStart());
@@ -2685,6 +2688,7 @@ public class AppLifecycleTests : IAsyncDisposable
     [AvaloniaFact]
     public async Task StartAsync_WithAListener_OpensWhatAnotherPicViewHandsOver()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), MacOSTakesNoHandOvers);
         Settings.UIProperties.OpeningMode = OpeningMode.NewWindow;
         var pipe = "PicViewTests-" + Guid.NewGuid().ToString("N");
         var listener = new HandOverListener(pipe);
@@ -2710,6 +2714,7 @@ public class AppLifecycleTests : IAsyncDisposable
     [AvaloniaFact]
     public async Task RestartAsync_WithAListener_TakesNoHandOverFromThePicViewItStarts()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), MacOSTakesNoHandOvers);
         var pipe = "PicViewTests-" + Guid.NewGuid().ToString("N");
         var listener = new HandOverListener(pipe);
         Assert.True(listener.TryStart());

@@ -6,6 +6,14 @@ namespace PicView.Tests.FileTests;
 
 public class PlatformActionsTests
 {
+    // Rooted on every platform, as the paths PicView passes are
+    private static readonly string Folder = Path.Combine(Path.GetTempPath(), "pictures");
+    private static readonly string Jpg = Path.Combine(Folder, "a.jpg");
+    private static readonly string Png = Path.Combine(Folder, "a.png");
+    private static readonly string SettingsFile = Path.Combine(Folder, "settings.json");
+    private static readonly string Shown = Path.Combine(Folder, "a.heic");
+    private static readonly string Other = Path.Combine(Folder, "b.heic");
+
     private readonly RecordingPlatform _platform = new();
     private readonly List<string> _reports = [];
     private readonly TabViewModel _tab;
@@ -19,9 +27,9 @@ public class PlatformActionsTests
     [Fact]
     public async Task OpenWith_Path_PassesPathToPlatform()
     {
-        await PlatformActions.OpenWith(_platform, "C:\\a.jpg");
+        await PlatformActions.OpenWith(_platform, Jpg);
 
-        Assert.Equal(["OpenWith C:\\a.jpg"], _platform.Calls);
+        Assert.Equal([$"OpenWith {Jpg}"], _platform.Calls);
     }
 
     [Fact]
@@ -35,7 +43,7 @@ public class PlatformActionsTests
     [Fact]
     public async Task OpenWith_NoPlatform_DoesNothing()
     {
-        await PlatformActions.OpenWith(null, "C:\\a.jpg");
+        await PlatformActions.OpenWith(null, Jpg);
 
         Assert.Empty(_platform.Calls);
     }
@@ -43,17 +51,17 @@ public class PlatformActionsTests
     [Fact]
     public async Task OpenInExplorer_Path_CallsLocateOnDisk()
     {
-        await PlatformActions.OpenInExplorer(_platform, "C:\\a.jpg");
+        await PlatformActions.OpenInExplorer(_platform, Jpg);
 
-        Assert.Equal(["LocateOnDisk C:\\a.jpg"], _platform.Calls);
+        Assert.Equal([$"LocateOnDisk {Jpg}"], _platform.Calls);
     }
 
     [Fact]
     public async Task ShowFile_Path_OpensItWithThePlatform()
     {
-        await PlatformActions.ShowFile(_platform, "C:\\settings.json");
+        await PlatformActions.ShowFile(_platform, SettingsFile);
 
-        Assert.Equal(["OpenWith C:\\settings.json"], _platform.Calls);
+        Assert.Equal([$"OpenWith {SettingsFile}"], _platform.Calls);
     }
 
     [Fact]
@@ -61,20 +69,20 @@ public class PlatformActionsTests
     {
         _platform.LockScreenResult = true;
 
-        await PlatformActions.SetExportedImage(_tab, _platform, () => new ValueTask<string?>("C:\\temp\\a.png"),
+        await PlatformActions.SetExportedImage(_tab, _platform, () => new ValueTask<string?>(Png),
             LockScreen, _reports.Add);
 
-        Assert.Equal(["SetAsLockScreen C:\\temp\\a.png"], _platform.Calls);
+        Assert.Equal([$"SetAsLockScreen {Png}"], _platform.Calls);
         Assert.Empty(_reports);
     }
 
     [Fact]
     public async Task SetExportedImage_Wallpaper_PassesTheStyle()
     {
-        await PlatformActions.SetExportedImage(_tab, _platform, () => new ValueTask<string?>("C:\\a.jpg"),
+        await PlatformActions.SetExportedImage(_tab, _platform, () => new ValueTask<string?>(Jpg),
             PlatformActions.Wallpaper(WallpaperStyle.Fit), _reports.Add);
 
-        Assert.Equal(["SetAsWallpaper C:\\a.jpg Fit"], _platform.Calls);
+        Assert.Equal([$"SetAsWallpaper {Jpg} Fit"], _platform.Calls);
         Assert.Empty(_reports);
     }
 
@@ -83,7 +91,7 @@ public class PlatformActionsTests
     {
         _platform.LockScreenResult = false;
 
-        await PlatformActions.SetExportedImage(_tab, _platform, () => new ValueTask<string?>("C:\\a.jpg"),
+        await PlatformActions.SetExportedImage(_tab, _platform, () => new ValueTask<string?>(Jpg),
             LockScreen, _reports.Add);
 
         Assert.Single(_reports);
@@ -116,7 +124,7 @@ public class PlatformActionsTests
     {
         _platform.WallpaperError = new NotImplementedException("no wallpaper here");
 
-        await PlatformActions.SetExportedImage(_tab, _platform, () => new ValueTask<string?>("C:\\a.jpg"),
+        await PlatformActions.SetExportedImage(_tab, _platform, () => new ValueTask<string?>(Jpg),
             PlatformActions.Wallpaper(WallpaperStyle.Fill), _reports.Add);
 
         Assert.Equal(["no wallpaper here"], _reports);
@@ -130,7 +138,7 @@ public class PlatformActionsTests
         await PlatformActions.SetExportedImage(_tab, null, () =>
         {
             isExported = true;
-            return new ValueTask<string?>("C:\\a.jpg");
+            return new ValueTask<string?>(Jpg);
         }, LockScreen, _reports.Add);
 
         Assert.False(isExported);
@@ -145,7 +153,7 @@ public class PlatformActionsTests
         await PlatformActions.SetExportedImage(_tab, _platform, () =>
         {
             wasBusy = _tab.IsBusy.Value;
-            return new ValueTask<string?>("C:\\a.jpg");
+            return new ValueTask<string?>(Jpg);
         }, LockScreen, _reports.Add);
 
         Assert.True(wasBusy);
@@ -155,9 +163,9 @@ public class PlatformActionsTests
     [Fact]
     public async Task ExportFor_PathOfTheShownFile_ExportsItAsShown()
     {
-        _tab.FileInfo.Value = new FileInfo("C:\\pictures\\a.heic");
+        _tab.FileInfo.Value = new FileInfo(Shown);
 
-        var export = PlatformActions.ExportFor(_tab, "C:\\pictures\\a.heic",
+        var export = PlatformActions.ExportFor(_tab, Shown,
             () => new ValueTask<string?>("shown"), path => new ValueTask<string?>("disk " + path));
 
         Assert.Equal("shown", await export());
@@ -166,21 +174,21 @@ public class PlatformActionsTests
     [Fact]
     public async Task ExportFor_PathOfAnotherFile_ExportsTheFileOnDisk()
     {
-        _tab.FileInfo.Value = new FileInfo("C:\\pictures\\a.heic");
+        _tab.FileInfo.Value = new FileInfo(Shown);
 
-        var export = PlatformActions.ExportFor(_tab, "C:\\pictures\\b.heic",
+        var export = PlatformActions.ExportFor(_tab, Other,
             () => new ValueTask<string?>("shown"), path => new ValueTask<string?>("disk " + path));
 
-        Assert.Equal("disk C:\\pictures\\b.heic", await export());
+        Assert.Equal($"disk {Other}", await export());
     }
 
     [Fact]
     public async Task ExportFor_NoShownFile_ExportsTheFileOnDisk()
     {
-        var export = PlatformActions.ExportFor(_tab, "C:\\pictures\\b.heic",
+        var export = PlatformActions.ExportFor(_tab, Other,
             () => new ValueTask<string?>("shown"), path => new ValueTask<string?>("disk " + path));
 
-        Assert.Equal("disk C:\\pictures\\b.heic", await export());
+        Assert.Equal($"disk {Other}", await export());
     }
 
     private static Task<bool> LockScreen(IPlatformSpecificService platform, string file) =>

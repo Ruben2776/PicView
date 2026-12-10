@@ -100,19 +100,22 @@ public class GlobalSettingsViewModelTests
         var settings = Unstarted();
         settings.InitializeActionSettings();
 
+        var stored = Settings.UIProperties.OpeningMode;
+
         settings.OpeningModeIndex.Value = -1;
 
-        Assert.Equal(OpeningMode.NewWindow, Settings.UIProperties.OpeningMode);
+        Assert.Equal(stored, Settings.UIProperties.OpeningMode);
     }
 
     [Fact]
     public void OpeningModeIndex_ChangedBeforeInitialize_WritesAndSavesNothing()
     {
         var settings = Unstarted();
+        var stored = Settings.UIProperties.OpeningMode;
 
         settings.OpeningModeIndex.Value = 2;
 
-        Assert.Equal(OpeningMode.NewWindow, Settings.UIProperties.OpeningMode);
+        Assert.Equal(stored, Settings.UIProperties.OpeningMode);
         Assert.Equal(0, _saves);
     }
 
