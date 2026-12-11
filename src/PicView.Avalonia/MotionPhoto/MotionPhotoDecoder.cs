@@ -26,6 +26,10 @@ public sealed class MotionPhotoDecoder : IDisposable
     /// <summary>Extra slot decoded into when every display buffer is pending; its frame is dropped.</summary>
     private const int OverflowBufferIndex = FrameBufferCount;
 
+    // FFmpeg retains these callbacks for the lifetime of each native session.
+    private static readonly FFmpegService.PvReadCallback ReadCallback = OnNativeRead;
+    private static readonly FFmpegService.PvSeekCallback SeekCallback = OnNativeSeek;
+
     private readonly Stream _stream;
     private GCHandle _callbackHandle;
     private readonly ConcurrentQueue<int> _freeBuffers = new();
@@ -87,12 +91,10 @@ public sealed class MotionPhotoDecoder : IDisposable
     private MotionPhotoDecoder(Stream stream)
     {
         _stream = stream;
-        FFmpegService.PvReadCallback readCallback = OnNativeRead;
-        FFmpegService.PvSeekCallback seekCallback = OnNativeSeek;
         _callbackHandle = GCHandle.Alloc(this);
         var opaque = GCHandle.ToIntPtr(_callbackHandle);
 
-        _session = FFmpegService.PvOpen(opaque, readCallback, seekCallback, out var info);
+        _session = FFmpegService.PvOpen(opaque, ReadCallback, SeekCallback, out var info);
         if (_session == IntPtr.Zero)
         {
             return;
@@ -251,7 +253,7 @@ public sealed class MotionPhotoDecoder : IDisposable
         }
     }
 
-    private unsafe int OnNativeRead(IntPtr opaque, IntPtr buffer, int size)
+    private static unsafe int OnNativeRead(IntPtr opaque, IntPtr buffer, int size)
     {
         try
         {
@@ -269,7 +271,7 @@ public sealed class MotionPhotoDecoder : IDisposable
         }
     }
 
-    private long OnNativeSeek(IntPtr opaque, long offset, int whence)
+    private static long OnNativeSeek(IntPtr opaque, long offset, int whence)
     {
         try
         {
