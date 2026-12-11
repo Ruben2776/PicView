@@ -139,12 +139,14 @@ public static class ToolbarButtonDragDrop
     /// Creates the toolbar button saved as <paramref name="id"/>, one of <see cref="ToolbarButtonIds"/>.
     /// </summary>
     /// <returns>Null when the id is not known, such as one of a button that was removed.</returns>
-    public static IconButton? CreateButton(string id) => id switch
+    public static Button? CreateButton(string id) => id switch
     {
         ToolbarButtonIds.Open => new OpenToolbarButton(),
         ToolbarButtonIds.ZoomOut => new ZoomOutToolbarButton(),
         ToolbarButtonIds.ZoomIn => new ZoomInToolbarButton(),
         ToolbarButtonIds.ResetZoom => new ResetZoomToolbarButton(),
+        ToolbarButtonIds.OneToOne => new OneToOneToolbarButton(),
+        ToolbarButtonIds.Zoom => new ZoomToolbarButton(),
         ToolbarButtonIds.Previous => new PreviousToolbarButton(),
         ToolbarButtonIds.Next => new NextToolbarButton(),
         ToolbarButtonIds.SmallPrevious => new SmallPreviousToolbarButton(),
@@ -187,6 +189,8 @@ public static class ToolbarButtonDragDrop
             ToolbarButtonIds.ZoomOut => t.ZoomOut,
             ToolbarButtonIds.ZoomIn => t.ZoomIn,
             ToolbarButtonIds.ResetZoom => t.ResetZoom,
+            ToolbarButtonIds.OneToOne => $"{t.Zoom ?? "Zoom"} 100%",
+            ToolbarButtonIds.Zoom => t.Zoom,
             ToolbarButtonIds.Previous or ToolbarButtonIds.SmallPrevious => t.PrevImage,
             ToolbarButtonIds.Next or ToolbarButtonIds.SmallNext => t.NextImage,
             ToolbarButtonIds.First or ToolbarButtonIds.SmallFirst => t.FirstImage,
@@ -226,6 +230,8 @@ public static class ToolbarButtonDragDrop
         ZoomOutToolbarButton => ToolbarButtonIds.ZoomOut,
         ZoomInToolbarButton => ToolbarButtonIds.ZoomIn,
         ResetZoomToolbarButton => ToolbarButtonIds.ResetZoom,
+        OneToOneToolbarButton => ToolbarButtonIds.OneToOne,
+        ZoomToolbarButton => ToolbarButtonIds.Zoom,
         PreviousToolbarButton => ToolbarButtonIds.Previous,
         NextToolbarButton => ToolbarButtonIds.Next,
         SmallPreviousToolbarButton => ToolbarButtonIds.SmallPrevious,

@@ -1,0 +1,77 @@
+﻿<Button
+    Background="{DynamicResource BottomBarToolBtnBackground}"
+    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+    BorderThickness="1"
+    Classes="BottomBarHover"
+    Foreground="{DynamicResource BottomBarForegroundColor}"
+    Height="{CompiledBinding BottombarHeight.Value}"
+    IsTabStop="False"
+    x:Class="PicView.Avalonia.Views.UC.Buttons.ZoomToolbarButton"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="clr-namespace:PicView.Core.Keybindings;assembly=PicView.Core"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Orientation="Horizontal">
+        <TextBox
+            Classes="txt"
+            Padding="5,2"
+            VerticalAlignment="Center"
+            x:Name="ZoomPercentBox" />
+        <customControls:IconButton
+            BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+            BorderThickness="0,0,1,0"
+            Classes="AltHover"
+            Command="{CompiledBinding TopTitlebarViewModel.OpenMenuCommand}"
+            Data="{StaticResource ChevronUpGeometry}"
+            Foreground="{DynamicResource TitleBarForeground}"
+            IconHeight="12"
+            IconWidth="12"
+            IsRepeatEnabled="False"
+            Margin="0"
+            Width="30"
+            x:Name="MenuButton">
+            <customControls:IconButton.Flyout>
+                <MenuFlyout Placement="Top">
+                    <customControls:StyledMenuItem
+                        Command="{Binding RunActionCommand}"
+                        CommandParameter="{x:Static keybindings:Actions.ZoomTo50}"
+                        GroupName="ZoomGroup"
+                        Header="50%"
+                        IsEnabled="{CompiledBinding Availability.CanZoom.Value,
+                                                    Mode=OneWay}"
+                        ToggleType="Radio"
+                        x:Name="Zoom50Item" />
+                    <customControls:StyledMenuItem
+                        Command="{Binding RunActionCommand}"
+                        CommandParameter="{x:Static keybindings:Actions.ZoomTo100}"
+                        GroupName="ZoomGroup"
+                        Header="100%"
+                        IsEnabled="{CompiledBinding Availability.CanZoom.Value,
+                                                    Mode=OneWay}"
+                        ToggleType="Radio"
+                        x:Name="Zoom100Item" />
+                    <customControls:StyledMenuItem
+                        Command="{Binding RunActionCommand}"
+                        CommandParameter="{x:Static keybindings:Actions.ZoomTo150}"
+                        GroupName="ZoomGroup"
+                        Header="150%"
+                        IsEnabled="{CompiledBinding Availability.CanZoom.Value,
+                                                    Mode=OneWay}"
+                        ToggleType="Radio"
+                        x:Name="Zoom150Item" />
+                    <customControls:StyledMenuItem
+                        Command="{Binding RunActionCommand}"
+                        CommandParameter="{x:Static keybindings:Actions.ZoomTo200}"
+                        GroupName="ZoomGroup"
+                        Header="200%"
+                        IsEnabled="{CompiledBinding Availability.CanZoom.Value,
+                                                    Mode=OneWay}"
+                        ToggleType="Radio"
+                        x:Name="Zoom200Item" />
+                </MenuFlyout>
+            </customControls:IconButton.Flyout>
+        </customControls:IconButton>
+    </StackPanel>
+</Button>

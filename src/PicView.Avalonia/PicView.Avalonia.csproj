@@ -284,6 +284,14 @@
           <DependentUpon>SmallFirstToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\UC\Buttons\OneToOneToolbarButton.axaml.cs">
+          <DependentUpon>OneToOneToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ZoomToolbarButton.axaml.cs">
+          <DependentUpon>ZoomToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
     </ItemGroup>
 
 

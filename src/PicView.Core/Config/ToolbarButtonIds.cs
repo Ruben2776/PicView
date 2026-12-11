@@ -10,6 +10,8 @@ public static class ToolbarButtonIds
     public const string ZoomOut = "ZoomOut";
     public const string ZoomIn = "ZoomIn";
     public const string ResetZoom = "ResetZoom";
+    public const string OneToOne = "OneToOne";
+    public const string Zoom = "Zoom";
     public const string Previous = "Previous";
     public const string Next = "Next";
     public const string SmallPrevious = "SmallPrevious";
@@ -48,7 +50,7 @@ public static class ToolbarButtonIds
     /// </summary>
     public static readonly string[] All =
     [
-        Open, ZoomOut, ZoomIn, ResetZoom, SmallPrevious, Previous, Next, SmallNext, SmallFirst, First, SmallLast, Last,
+        Open, ZoomOut, ZoomIn, ResetZoom, OneToOne, Zoom, SmallPrevious, Previous, Next, SmallNext, SmallFirst, First, SmallLast, Last,
         RotateLeft, RotateRight, Flip, Settings, GoogleMaps, BingMaps, Print, Gallery, ImageInfo, Resize, Batch, Crop,
         Compare, Effects, CopyFile, CopyImage, DuplicateFile, ShowInFolder
     ];
