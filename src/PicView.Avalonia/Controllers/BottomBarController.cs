@@ -50,7 +50,7 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// <summary>
     /// The shown button that is dragged, hidden while its preview stands in for it.
     /// </summary>
-    private IconButton? _hiddenForDropPreview;
+    private Button? _hiddenForDropPreview;
 
     /// <summary>
     /// Where each visible child of <see cref="BottomBar.ButtonsPanel"/> was drawn before a reorder, reused between
@@ -80,10 +80,10 @@ public class BottomBarController(BottomBar view) : IDisposable
         }
     }
 
-    internal IconButton? PreviousButton => FindButton(ToolbarButtonIds.Previous);
-    internal IconButton? NextButton => FindButton(ToolbarButtonIds.Next);
-    internal IconButton? RotateLeftButton => FindButton(ToolbarButtonIds.RotateLeft);
-    internal IconButton? RotateRightButton => FindButton(ToolbarButtonIds.RotateRight);
+    internal Button? PreviousButton => FindButton(ToolbarButtonIds.Previous);
+    internal Button? NextButton => FindButton(ToolbarButtonIds.Next);
+    internal Button? RotateLeftButton => FindButton(ToolbarButtonIds.RotateLeft);
+    internal Button? RotateRightButton => FindButton(ToolbarButtonIds.RotateRight);
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e) => MoveWindow(e);
 
@@ -240,9 +240,9 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// <summary>
     /// The visible button in <see cref="BottomBar.ButtonsPanel"/> at <paramref name="panelPosition"/>, enabled or not.
     /// </summary>
-    private IconButton? ButtonIdAt(Point panelPosition)
+    private Button? ButtonIdAt(Point panelPosition)
     {
-        foreach (var child in ButtonsPanel.Children.OfType<IconButton>())
+        foreach (var child in ButtonsPanel.Children.OfType<Button>())
         {
             if (child.IsVisible && child.Bounds.Contains(panelPosition))
             {
@@ -315,7 +315,7 @@ public class BottomBarController(BottomBar view) : IDisposable
         var last = children.Count - 1;
         for (var i = 0; i <= last; i++)
         {
-            if (children[i] is IconButton button)
+            if (children[i] is Button button)
             {
                 button.BorderThickness = i == last ? new Thickness(1, 0, 1, 0) : new Thickness(1, 0, 0, 0);
             }
@@ -347,12 +347,12 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// The first button in <see cref="BottomBar.ButtonsPanel"/> saved as <paramref name="id"/>, or null when the layout
     /// has none.
     /// </summary>
-    internal IconButton? FindButton(string id)
+    internal Button? FindButton(string id)
     {
         var children = ButtonsPanel.Children;
         for (var i = 0; i < children.Count; i++)
         {
-            if (children[i] is IconButton button && string.Equals(ToolbarButtonDragDrop.GetId(button), id, StringComparison.Ordinal))
+            if (children[i] is Button button && string.Equals(ToolbarButtonDragDrop.GetId(button), id, StringComparison.Ordinal))
             {
                 return button;
             }
@@ -488,7 +488,7 @@ public class BottomBarController(BottomBar view) : IDisposable
 
             button.IsHitTestVisible = false;
             button.BorderThickness = new Thickness(1, 0, 1, 0);
-            // Not an IconButton itself, so it is never taken for a shown button
+            // Not a Button itself, so it is never taken for a shown button
             _dropPreview = new Border { Child = button, Opacity = 0.5, IsHitTestVisible = false };
             _dropPreviewId = id;
             if (FindButton(id) is { } shown)

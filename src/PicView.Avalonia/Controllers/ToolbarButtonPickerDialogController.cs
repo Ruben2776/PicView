@@ -282,7 +282,7 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
         view.Content is Visual box && (ReferenceEquals(box, target) || box.IsVisualAncestorOf(target));
 
     private static string? GetItemId(Control item) =>
-        item is StackPanel { Children: [IconButton button, ..] } ? ToolbarButtonDragDrop.GetId(button) : null;
+        item is StackPanel { Children: [Button button, ..] } ? ToolbarButtonDragDrop.GetId(button) : null;
 
     private void OnPickerPointerPressed(object? sender, PointerPressedEventArgs e)
     {
