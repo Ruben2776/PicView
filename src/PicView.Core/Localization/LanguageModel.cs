@@ -44,6 +44,10 @@ public class LanguageModel
     public string? Auto { get; set; }
     public string? AutoFitWindow { get; set; }
     public string? AutoPlayMotionPhotos { get; set; }
+
+    /// <summary>Whether a 2:1 picture is opened as a sphere without being asked.</summary>
+    public string? AutoRecognizePanorama { get; set; }
+    public string? AutoRotate { get; set; }
     public string? BadArchive { get; set; }
     public string? Base64Image { get; set; }
     public string? BatchResize { get; set; }
@@ -153,6 +157,7 @@ public class LanguageModel
     public string? EscLeavesFullscreen { get; set; }
     public string? ExifVersion { get; set; }
     public string? ExpandedGalleryItemSize { get; set; }
+    public string? ExitPanorama { get; set; }
     public string? ExposureBias { get; set; }
     public string? ExposureProgram { get; set; }
     public string? ExposureTime { get; set; }
@@ -337,6 +342,8 @@ public class LanguageModel
     public string? OutputSize { get; set; }
     public string? Overlay { get; set; }
     public string? Pan { get; set; }
+    public string? Panorama { get; set; }
+    public string? PanoramaHint { get; set; }
     public string? PaperSize { get; set; }
     public string? PasswordArchive { get; set; }
     public string? PasteImageFromClipholder { get; set; }
@@ -389,6 +396,7 @@ public class LanguageModel
     public string? Reset { get; set; }
     public string? ResetButtonText { get; set; }
     public string? ResetPreset { get; set; }
+    public string? ResetView { get; set; }
     public string? ResetZoom { get; set; }
     public string? ResetZoomOnChange { get; set; }
     public string? Resize { get; set; }

@@ -139,6 +139,7 @@ public sealed class TabViews(MainWindow window) : ITabViewFactory
                 if (viewer is ImageViewer imageViewer)
                 {
                     imageViewer.UpdateMotionPhoto(_tab);
+                    imageViewer.UpdatePanorama(_tab);
                 }
             }
 
