@@ -54,39 +54,11 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
         ButtonPickerPanel.AddHandler(InputElement.PointerReleasedEvent, OnPickerPointerReleased);
         view.CloseButton.Click += OnCloseClick;
         view.ResetButton.Click += OnResetClick;
+        view.FilterBox.TextChanged += OnFilterTextChanged;
+        view.ClearButton.Click += OnClearFilterClick;
+        view.ClearButton.IsVisible = false;
         view.AttachedToVisualTree += OnAttachedToVisualTree;
         view.DetachedFromVisualTree += OnDetachedFromVisualTree;
-    }
-
-    /// <summary>
-    /// The ids of the listed buttons, in order. A dragged button's placeholder is not one.
-    /// </summary>
-    internal string[] ListedButtonIds
-    {
-        get
-        {
-            var children = ButtonPickerPanel.Children;
-            var count = 0;
-            foreach (var child in children)
-            {
-                if (GetItemId(child) is not null)
-                {
-                    count++;
-                }
-            }
-
-            var ids = new string[count];
-            var index = 0;
-            foreach (var child in children)
-            {
-                if (GetItemId(child) is { } id)
-                {
-                    ids[index++] = id;
-                }
-            }
-
-            return ids;
-        }
     }
 
     /// <summary>
@@ -130,21 +102,151 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
         ListNotShownButtons();
     }
 
-    private void OnResetClick(object? sender, RoutedEventArgs e) => ResetToDefault();
+    private void OnResetClick(object? sender, RoutedEventArgs e) =>
+        ResetToDefault();
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => _ = view.AnimatedClosing();
+    private void OnCloseClick(object? sender, RoutedEventArgs e) =>
+        _ = view.AnimatedClosing();
 
+    /// <summary>
+    /// The text the listed buttons' labels are filtered by; empty shows them all.
+    /// </summary>
+    private string Filter =>
+        view.FilterBox.Text ?? string.Empty;
+
+    /// <summary>
+    /// Empties the filter box, which shows every listed button again.
+    /// </summary>
+    internal void ClearFilter() =>
+        view.FilterBox.Text = string.Empty;
+
+    private void OnClearFilterClick(object? sender, RoutedEventArgs e) =>
+        ClearFilter();
+
+    private void OnFilterTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        view.ClearButton.IsVisible = Filter.Length > 0;
+        ApplyFilter();
+    }
+
+    /// <summary>
+    /// Shows only the listed buttons whose label contains <see cref="Filter"/>, ignoring case.
+    /// </summary>
+    private void ApplyFilter()
+    {
+        var filter = Filter;
+        foreach (var child in ButtonPickerPanel.Children)
+        {
+            if (GetItemId(child) is not null)
+            {
+                child.IsVisible = MatchesFilter(child, filter);
+            }
+        }
+    }
+
+    private static bool MatchesFilter(Control item, string filter) =>
+        filter.Length == 0 ||
+        item is StackPanel { Children: [_, TextBlock { Text: { } label }, ..] } &&
+        label.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
+
+    // Only used in unit tests
+#if DEBUG
+    /// <summary>
+    /// The ids of the listed buttons the filter shows, in order.
+    /// </summary>
+    internal string[] VisibleButtonIds
+    {
+        get
+        {
+            var children = ButtonPickerPanel.Children;
+            var count = 0;
+            foreach (var child in children)
+            {
+                if (child.IsVisible && GetItemId(child) is not null)
+                {
+                    count++;
+                }
+            }
+
+            var ids = new string[count];
+            var index = 0;
+            foreach (var child in children)
+            {
+                if (child.IsVisible && GetItemId(child) is { } id)
+                {
+                    ids[index++] = id;
+                }
+            }
+
+            return ids;
+        }
+    }
+    
+    /// <summary>
+    /// The ids of the listed buttons, in order. A dragged button's placeholder is not one.
+    /// </summary>
+    internal string[] ListedButtonIds
+    {
+        get
+        {
+            var children = ButtonPickerPanel.Children;
+            var count = 0;
+            foreach (var child in children)
+            {
+                if (GetItemId(child) is not null)
+                {
+                    count++;
+                }
+            }
+
+            var ids = new string[count];
+            var index = 0;
+            foreach (var child in children)
+            {
+                if (GetItemId(child) is { } id)
+                {
+                    ids[index++] = id;
+                }
+            }
+
+            return ids;
+        }
+    }
+    
+    /// <summary>
+    /// Takes the button <paramref name="id"/> off the list, when it is listed.
+    /// </summary>
+    internal void RemoveListedButton(string id)
+    {
+        var children = ButtonPickerPanel.Children;
+        for (var i = 0; i < children.Count; i++)
+        {
+            if (!string.Equals(GetItemId(children[i]), id, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            children.RemoveAt(i);
+            return;
+        }
+    }
+#endif
+    
     /// <summary>
     /// Lists the button <paramref name="id"/> at its place in <see cref="ToolbarButtonIds.All"/> order.
     /// Nothing happens when it is already listed or has no toolbar button.
     /// </summary>
     public void AddListedButton(string id)
     {
-        if (ListIndex(id) is var index and >= 0 && CreateItem(id) is { } item)
+        if (ListIndex(id) is not (var index and >= 0) || CreateItem(id) is not { } item)
         {
-            ButtonPickerPanel.Children.Insert(index, item);
+            return;
         }
+
+        item.IsVisible = MatchesFilter(item, Filter);
+        ButtonPickerPanel.Children.Insert(index, item);
     }
+    
 
     /// <summary>
     /// The index in the list the button <paramref name="id"/> goes at, in <see cref="ToolbarButtonIds.All"/> order.
@@ -256,22 +358,6 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
 
         _dropPreview = null;
         _dropPreviewReplacesPlaceholder = false;
-    }
-
-    /// <summary>
-    /// Takes the button <paramref name="id"/> off the list, when it is listed.
-    /// </summary>
-    internal void RemoveListedButton(string id)
-    {
-        var children = ButtonPickerPanel.Children;
-        for (var i = 0; i < children.Count; i++)
-        {
-            if (string.Equals(GetItemId(children[i]), id, StringComparison.Ordinal))
-            {
-                children.RemoveAt(i);
-                return;
-            }
-        }
     }
 
     /// <summary>
