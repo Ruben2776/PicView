@@ -177,6 +177,11 @@ public static class ToolbarButtonDragDrop
         ToolbarButtonIds.CopyImage => new CopyImageToolbarButton(),
         ToolbarButtonIds.DuplicateFile => new DuplicateFileToolbarButton(),
         ToolbarButtonIds.ShowInFolder => new ShowInFolderToolbarButton(),
+        ToolbarButtonIds.Recycle => new RecycleToolbarButton(),
+        ToolbarButtonIds.DeletePermanently => new DeletePermanentlyToolbarButton(),
+        ToolbarButtonIds.Save => new SaveToolbarButton(),
+        ToolbarButtonIds.SaveAs => new SaveAsToolbarButton(),
+        ToolbarButtonIds.SaveAsPdf => new SaveAsPdfToolbarButton(),
         _ => null
     };
 
@@ -221,6 +226,11 @@ public static class ToolbarButtonDragDrop
             ToolbarButtonIds.CopyImage => t.CopyImage,
             ToolbarButtonIds.DuplicateFile => t.DuplicateFile,
             ToolbarButtonIds.ShowInFolder => t.ShowInFolder,
+            ToolbarButtonIds.Recycle => t.DeleteFile,
+            ToolbarButtonIds.DeletePermanently => t.PermanentlyDelete,
+            ToolbarButtonIds.Save => t.Save,
+            ToolbarButtonIds.SaveAs => t.SaveAs,
+            ToolbarButtonIds.SaveAsPdf => t.SaveAsPdf,
             _ => null
         };
         var toolTip = string.Equals(id, ToolbarButtonIds.Settings, StringComparison.Ordinal)
@@ -270,6 +280,11 @@ public static class ToolbarButtonDragDrop
         CopyImageToolbarButton => ToolbarButtonIds.CopyImage,
         DuplicateFileToolbarButton => ToolbarButtonIds.DuplicateFile,
         ShowInFolderToolbarButton => ToolbarButtonIds.ShowInFolder,
+        RecycleToolbarButton => ToolbarButtonIds.Recycle,
+        DeletePermanentlyToolbarButton => ToolbarButtonIds.DeletePermanently,
+        SaveToolbarButton => ToolbarButtonIds.Save,
+        SaveAsToolbarButton => ToolbarButtonIds.SaveAs,
+        SaveAsPdfToolbarButton => ToolbarButtonIds.SaveAsPdf,
         _ => null
     };
 }

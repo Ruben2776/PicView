@@ -42,6 +42,11 @@ public static class ToolbarButtonIds
     public const string CopyImage = "CopyImage";
     public const string DuplicateFile = "DuplicateFile";
     public const string ShowInFolder = "ShowInFolder";
+    public const string Recycle = "Recycle";
+    public const string DeletePermanently = "DeletePermanently";
+    public const string Save = "Save";
+    public const string SaveAs = "SaveAs";
+    public const string SaveAsPdf = "SaveAsPdf";
 
     /// <summary>
     /// The bottom bar's buttons when <see cref="UIProperties.ToolbarButtons"/> is null.
@@ -57,7 +62,8 @@ public static class ToolbarButtonIds
         Open, ZoomOut, ZoomIn, ResetZoom, OneToOne, Zoom, SmallPrevious, Previous, Next, SmallNext, Previous10, Next10,
         Previous100, Next100, SmallFirst, First, SmallLast, Last,
         RotateLeft, RotateRight, Flip, Settings, GoogleMaps, BingMaps, Print, Gallery, ImageInfo, Resize, Batch, Crop,
-        Compare, Effects, CopyFile, CopyImage, DuplicateFile, ShowInFolder
+        Compare, Effects, CopyFile, CopyImage, DuplicateFile, ShowInFolder, Save, SaveAs, SaveAsPdf, Recycle,
+        DeletePermanently
     ];
 
     /// <summary>
