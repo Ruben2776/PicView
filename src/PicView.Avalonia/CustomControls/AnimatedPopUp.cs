@@ -30,6 +30,11 @@ public class AnimatedPopUp : ContentControl
         set => SetValue(ClickingOutsideClosesProperty, value);
     }
 
+    /// <summary>
+    /// Raised on the UI thread once <see cref="AnimatedOpening"/> has finished showing the pop-up.
+    /// </summary>
+    public event EventHandler? Opened;
+
     protected override Type StyleKeyOverride => typeof(AnimatedPopUp);
 
     /// <summary>
@@ -93,7 +98,9 @@ public class AnimatedPopUp : ContentControl
             fadeIn.RunAsync(_partOverlay),
             fadeIn.RunAsync(_partBorder),
             centering.RunAsync(_partBorder)
-        ).ConfigureAwait(false);
+        ).ConfigureAwait(true);
+
+        Opened?.Invoke(this, EventArgs.Empty);
     }
 
     public async Task AnimatedClosing(bool remove = true)

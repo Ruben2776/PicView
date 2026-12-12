@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -59,7 +59,14 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
         view.ClearButton.IsVisible = false;
         view.AttachedToVisualTree += OnAttachedToVisualTree;
         view.DetachedFromVisualTree += OnDetachedFromVisualTree;
+        view.Opened += OnOpened;
     }
+
+    /// <summary>
+    /// Points to the bar the buttons are dragged onto, once the picker has finished opening.
+    /// </summary>
+    private void OnOpened(object? sender, EventArgs e) =>
+        _bottomBar?.Controller.Pulse();
 
     /// <summary>
     /// Lists every button the window's bottom bar does not show, and lets the bar's buttons be dragged while open.
