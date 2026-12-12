@@ -117,11 +117,8 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
     /// <summary>
     /// Empties the filter box, which shows every listed button again.
     /// </summary>
-    internal void ClearFilter() =>
-        view.FilterBox.Text = string.Empty;
-
     private void OnClearFilterClick(object? sender, RoutedEventArgs e) =>
-        ClearFilter();
+        view.FilterBox.Text = string.Empty;
 
     private void OnFilterTextChanged(object? sender, TextChangedEventArgs e)
     {
@@ -130,24 +127,79 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
     }
 
     /// <summary>
-    /// Shows only the listed buttons whose label contains <see cref="Filter"/>, ignoring case.
+    /// Shows only the listed buttons whose label contains <see cref="Filter"/>, ignoring case, first in the list. The
+    /// others turn into invisible placeholders after them, so the list keeps its size. An empty filter shows every
+    /// button in <see cref="ToolbarButtonIds.All"/> order again.
     /// </summary>
     private void ApplyFilter()
     {
         var filter = Filter;
+        var onlyListedButtons = true;
         foreach (var child in ButtonPickerPanel.Children)
         {
             if (GetItemId(child) is not null)
             {
-                child.IsVisible = MatchesFilter(child, filter);
+                SetFilteredOut(child, !MatchesFilter(GetItemLabel(child), filter));
+            }
+            else
+            {
+                onlyListedButtons = false;
+            }
+        }
+
+        // A dragged button's placeholder or a drop preview holds a place that sorting would lose
+        if (onlyListedButtons)
+        {
+            SortListedButtons(filter);
+        }
+    }
+
+    /// <summary>
+    /// Puts the listed buttons in <see cref="SortKey(string, string, string)"/> order, moving as few as it can.
+    /// </summary>
+    private void SortListedButtons(string filter)
+    {
+        var children = ButtonPickerPanel.Children;
+        for (var i = 1; i < children.Count; i++)
+        {
+            var key = SortKey(children[i], filter);
+            var target = i;
+            while (target > 0 && SortKey(children[target - 1], filter) > key)
+            {
+                target--;
+            }
+
+            if (target != i)
+            {
+                children.Move(i, target);
             }
         }
     }
 
-    private static bool MatchesFilter(Control item, string filter) =>
-        filter.Length == 0 ||
-        item is StackPanel { Children: [_, TextBlock { Text: { } label }, ..] } &&
-        label.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
+    /// <summary>
+    /// Where the button <paramref name="id"/> goes in the list: the buttons <paramref name="filter"/> matches first,
+    /// then the filtered-out ones, each in <see cref="ToolbarButtonIds.All"/> order.
+    /// </summary>
+    private static int SortKey(string id, string label, string filter) =>
+        (MatchesFilter(label, filter) ? 0 : ToolbarButtonIds.All.Length) + Array.IndexOf(ToolbarButtonIds.All, id);
+
+    private static int SortKey(Control item, string filter) =>
+        SortKey(GetItemId(item)!, GetItemLabel(item), filter);
+
+    /// <summary>
+    /// Makes a listed button an invisible placeholder of its own size, like a dragged button's, or shows it again.
+    /// </summary>
+    private static void SetFilteredOut(Control item, bool filteredOut)
+    {
+        item.Opacity = filteredOut ? 0 : 1;
+        item.IsHitTestVisible = !filteredOut;
+    }
+
+    private static bool MatchesFilter(string label, string filter) =>
+        filter.Length == 0 || label.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
+
+    private static string GetItemLabel(Control item) =>
+        item is StackPanel { Children: [_, TextBlock { Text: { } label }, ..] } ? label : string.Empty;
 
     // Only used in unit tests
 #if DEBUG
@@ -162,7 +214,7 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
             var count = 0;
             foreach (var child in children)
             {
-                if (child.IsVisible && GetItemId(child) is not null)
+                if (child.IsHitTestVisible && GetItemId(child) is not null)
                 {
                     count++;
                 }
@@ -172,7 +224,7 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
             var index = 0;
             foreach (var child in children)
             {
-                if (child.IsVisible && GetItemId(child) is { } id)
+                if (child.IsHitTestVisible && GetItemId(child) is { } id)
                 {
                     ids[index++] = id;
                 }
@@ -233,7 +285,8 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
 #endif
     
     /// <summary>
-    /// Lists the button <paramref name="id"/> at its place in <see cref="ToolbarButtonIds.All"/> order.
+    /// Lists the button <paramref name="id"/> at its place in <see cref="ToolbarButtonIds.All"/> order, among the
+    /// buttons the filter shows or after them when it filters it out.
     /// Nothing happens when it is already listed or has no toolbar button.
     /// </summary>
     public void AddListedButton(string id)
@@ -243,29 +296,32 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
             return;
         }
 
-        item.IsVisible = MatchesFilter(item, Filter);
+        SetFilteredOut(item, !MatchesFilter(GetItemLabel(item), Filter));
         ButtonPickerPanel.Children.Insert(index, item);
     }
     
 
     /// <summary>
-    /// The index in the list the button <paramref name="id"/> goes at, in <see cref="ToolbarButtonIds.All"/> order.
+    /// The index in the list the button <paramref name="id"/> goes at, in <see cref="SortKey(string, string, string)"/>
+    /// order.
     /// </summary>
     /// <returns>-1 when it is already listed.</returns>
     private int ListIndex(string id)
     {
-        var allIndex = Array.IndexOf(ToolbarButtonIds.All, id);
+        var filter = Filter;
+        var key = SortKey(id, ToolbarButtonDragDrop.GetLabel(id).Label, filter);
         var children = ButtonPickerPanel.Children;
         var index = children.Count;
         for (var i = 0; i < children.Count; i++)
         {
-            var other = GetItemId(children[i]);
+            var child = children[i];
+            var other = GetItemId(child);
             if (string.Equals(other, id, StringComparison.Ordinal))
             {
                 return -1;
             }
 
-            if (index == children.Count && Array.IndexOf(ToolbarButtonIds.All, other) > allIndex)
+            if (index == children.Count && other is not null && SortKey(child, filter) > key)
             {
                 index = i;
             }

@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Views.UC;
@@ -167,7 +168,7 @@ public class ToolbarButtonPickerDialogTests
         Assert.True(picker.ClearButton.IsVisible);
         Assert.Contains(ToolbarButtonIds.Print, picker.Controller.VisibleButtonIds);
         Assert.True(picker.Controller.VisibleButtonIds.Length < listed.Length);
-        Assert.Equal(listed, picker.Controller.ListedButtonIds);
+        Assert.Equal(listed.Order(StringComparer.Ordinal), picker.Controller.ListedButtonIds.Order(StringComparer.Ordinal));
     });
 
     [AvaloniaFact]
@@ -187,14 +188,14 @@ public class ToolbarButtonPickerDialogTests
     });
 
     [AvaloniaFact]
-    public void ClearFilter_EmptiesTextAndShowsAll() => WithWindow((window, _, _) =>
+    public void ClearButton_EmptiesTextAndShowsAll() => WithWindow((window, _, _) =>
     {
         BarOf(window);
         var (picker, _) = Open(window);
         picker.FilterBox.Text = "Print";
         Settle(window);
 
-        picker.Controller.ClearFilter();
+        picker.ClearButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         Settle(window);
 
@@ -202,6 +203,76 @@ public class ToolbarButtonPickerDialogTests
         Assert.False(picker.ClearButton.IsVisible);
         Assert.Equal(picker.Controller.ListedButtonIds, picker.Controller.VisibleButtonIds);
     });
+
+    [AvaloniaFact]
+    public void Filter_KeepsFilteredOutButtonsPlaces_SoTheListKeepsItsSize() => WithWindow((window, _, _) =>
+    {
+        BarOf(window);
+        var (picker, _) = Open(window);
+        var size = picker.ButtonPickerPanel.Bounds.Size;
+        var count = picker.ButtonPickerPanel.Children.Count;
+
+        picker.FilterBox.Text = "zzz-no-match";
+        Settle(window);
+
+        Assert.Empty(picker.Controller.VisibleButtonIds);
+        Assert.Equal(count, picker.ButtonPickerPanel.Children.Count);
+        Assert.Equal(size, picker.ButtonPickerPanel.Bounds.Size);
+    });
+
+    [AvaloniaFact]
+    public void Filter_ListsMatchesFirst_EmptyTextRestoresOrder() => WithWindow((window, _, _) =>
+    {
+        Assert.True(TranslationManager.LoadLanguage("en"));
+        BarOf(window);
+        var (picker, _) = Open(window);
+        var listed = picker.Controller.ListedButtonIds;
+        Assert.NotEqual(ToolbarButtonIds.Print, listed[0]);
+
+        picker.FilterBox.Text = ToolbarButtonDragDrop.GetLabel(ToolbarButtonIds.Print).Label;
+        Settle(window);
+
+        var visible = picker.Controller.VisibleButtonIds;
+        Assert.Contains(ToolbarButtonIds.Print, visible);
+        Assert.Equal(MatchesFirst(listed, visible), picker.Controller.ListedButtonIds);
+
+        picker.FilterBox.Text = string.Empty;
+        Settle(window);
+
+        Assert.Equal(listed, picker.Controller.ListedButtonIds);
+    });
+
+    [AvaloniaFact]
+    public void Filter_AddListedButton_GoesAmongMatchesOrAfterThem() => WithWindow((window, _, _) =>
+    {
+        Assert.True(TranslationManager.LoadLanguage("en"));
+        BarOf(window);
+        var (picker, _) = Open(window);
+        var listed = picker.Controller.ListedButtonIds;
+        picker.Controller.RemoveListedButton(ToolbarButtonIds.Print);
+        picker.Controller.RemoveListedButton(ToolbarButtonIds.Crop);
+        picker.FilterBox.Text = ToolbarButtonDragDrop.GetLabel(ToolbarButtonIds.Print).Label;
+        Settle(window);
+
+        picker.Controller.AddListedButton(ToolbarButtonIds.Print);
+        picker.Controller.AddListedButton(ToolbarButtonIds.Crop);
+
+        var visible = picker.Controller.VisibleButtonIds;
+        Assert.Contains(ToolbarButtonIds.Print, visible);
+        Assert.DoesNotContain(ToolbarButtonIds.Crop, visible);
+        Assert.Equal(MatchesFirst(listed, visible), picker.Controller.ListedButtonIds);
+
+        picker.FilterBox.Text = string.Empty;
+        Settle(window);
+
+        Assert.Equal(listed, picker.Controller.ListedButtonIds);
+    });
+
+    /// <summary>
+    /// <paramref name="listed"/> with the <paramref name="matches"/> first, both parts keeping their order.
+    /// </summary>
+    private static string[] MatchesFirst(string[] listed, string[] matches) =>
+        [.. listed.Where(matches.Contains), .. listed.Where(id => !matches.Contains(id))];
 
     [AvaloniaFact]
     public void Filter_AppliesToButtonsListedLater() => WithWindow((window, _, _) =>
