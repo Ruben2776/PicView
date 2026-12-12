@@ -93,7 +93,7 @@
 
                 <customControls:AutoScrollViewer
                     DockPanel.Dock="Top"
-                    Margin="5,0"
+                    Margin="5,0,5,5"
                     Theme="{StaticResource Inline}">
 
                     <!--  Buttons  -->
