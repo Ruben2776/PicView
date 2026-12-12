@@ -34,7 +34,7 @@ public class ToolbarButtonsSettingsTests
     [Fact]
     public void All_HasEveryIdOnce()
     {
-        Assert.Equal(32, ToolbarButtonIds.All.Length);
+        Assert.Equal(36, ToolbarButtonIds.All.Length);
         Assert.Equal(ToolbarButtonIds.All.Length, ToolbarButtonIds.All.Distinct(StringComparer.Ordinal).Count());
         Assert.All(ToolbarButtonIds.Default, id => Assert.Contains(id, ToolbarButtonIds.All));
     }

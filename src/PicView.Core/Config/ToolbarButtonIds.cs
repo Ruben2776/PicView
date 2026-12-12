@@ -16,6 +16,10 @@ public static class ToolbarButtonIds
     public const string Next = "Next";
     public const string SmallPrevious = "SmallPrevious";
     public const string SmallNext = "SmallNext";
+    public const string Previous10 = "Previous10";
+    public const string Next10 = "Next10";
+    public const string Previous100 = "Previous100";
+    public const string Next100 = "Next100";
     public const string First = "First";
     public const string Last = "Last";
     public const string SmallFirst = "SmallFirst";
@@ -50,7 +54,8 @@ public static class ToolbarButtonIds
     /// </summary>
     public static readonly string[] All =
     [
-        Open, ZoomOut, ZoomIn, ResetZoom, OneToOne, Zoom, SmallPrevious, Previous, Next, SmallNext, SmallFirst, First, SmallLast, Last,
+        Open, ZoomOut, ZoomIn, ResetZoom, OneToOne, Zoom, SmallPrevious, Previous, Next, SmallNext, Previous10, Next10,
+        Previous100, Next100, SmallFirst, First, SmallLast, Last,
         RotateLeft, RotateRight, Flip, Settings, GoogleMaps, BingMaps, Print, Gallery, ImageInfo, Resize, Batch, Crop,
         Compare, Effects, CopyFile, CopyImage, DuplicateFile, ShowInFolder
     ];
