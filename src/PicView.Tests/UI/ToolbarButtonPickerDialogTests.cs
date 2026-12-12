@@ -1,8 +1,10 @@
 ﻿using Avalonia.Controls;
 using Avalonia.VisualTree;
+using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Core.Config;
+using PicView.Core.Localization;
 using PicView.Tests.WindowBehavior;
 using R3;
 using static PicView.Tests.UI.TabViewsHarness;
@@ -135,6 +137,85 @@ public class ToolbarButtonPickerDialogTests
 
         Assert.True(picker.Controller.IsDropTarget(picker.ButtonPickerPanel));
         Assert.False(picker.Controller.IsDropTarget(overlay));
+    });
+
+    [AvaloniaFact]
+    public void Filter_EmptyByDefault_ClearButtonHidden() => WithWindow((window, _, _) =>
+    {
+        BarOf(window);
+        var (picker, _) = Open(window);
+
+        Assert.False(picker.ClearButton.IsVisible);
+        Assert.Equal(picker.Controller.ListedButtonIds, picker.Controller.VisibleButtonIds);
+    });
+
+    [AvaloniaFact]
+    public void Filter_ShowsOnlyMatchingLabels_AndShowsClearButton() => WithWindow((window, _, _) =>
+    {
+        Assert.True(TranslationManager.LoadLanguage("en"));
+        BarOf(window);
+        var (picker, _) = Open(window);
+        var listed = picker.Controller.ListedButtonIds;
+
+        var label = ToolbarButtonDragDrop.GetLabel(ToolbarButtonIds.Print).Label;
+        Assert.False(string.IsNullOrEmpty(label));
+
+        picker.FilterBox.Text = label.ToUpperInvariant();
+
+        Settle(window);
+
+        Assert.True(picker.ClearButton.IsVisible);
+        Assert.Contains(ToolbarButtonIds.Print, picker.Controller.VisibleButtonIds);
+        Assert.True(picker.Controller.VisibleButtonIds.Length < listed.Length);
+        Assert.Equal(listed, picker.Controller.ListedButtonIds);
+    });
+
+    [AvaloniaFact]
+    public void Filter_EmptyText_ShowsAllAndHidesClearButton() => WithWindow((window, _, _) =>
+    {
+        BarOf(window);
+        var (picker, _) = Open(window);
+        picker.FilterBox.Text = "Print";
+        Settle(window);
+
+        picker.FilterBox.Text = string.Empty;
+
+        Settle(window);
+
+        Assert.False(picker.ClearButton.IsVisible);
+        Assert.Equal(picker.Controller.ListedButtonIds, picker.Controller.VisibleButtonIds);
+    });
+
+    [AvaloniaFact]
+    public void ClearFilter_EmptiesTextAndShowsAll() => WithWindow((window, _, _) =>
+    {
+        BarOf(window);
+        var (picker, _) = Open(window);
+        picker.FilterBox.Text = "Print";
+        Settle(window);
+
+        picker.Controller.ClearFilter();
+
+        Settle(window);
+
+        Assert.True(string.IsNullOrEmpty(picker.FilterBox.Text));
+        Assert.False(picker.ClearButton.IsVisible);
+        Assert.Equal(picker.Controller.ListedButtonIds, picker.Controller.VisibleButtonIds);
+    });
+
+    [AvaloniaFact]
+    public void Filter_AppliesToButtonsListedLater() => WithWindow((window, _, _) =>
+    {
+        BarOf(window);
+        var (picker, _) = Open(window);
+        picker.Controller.RemoveListedButton(ToolbarButtonIds.Print);
+        picker.FilterBox.Text = "zzz-no-match";
+        Settle(window);
+
+        picker.Controller.AddListedButton(ToolbarButtonIds.Print);
+
+        Assert.Contains(ToolbarButtonIds.Print, picker.Controller.ListedButtonIds);
+        Assert.Empty(picker.Controller.VisibleButtonIds);
     });
 
     private sealed class MockFrameProvider : FrameProvider
