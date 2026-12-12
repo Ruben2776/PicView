@@ -17,18 +17,26 @@ public partial class InterfaceConfigurationView : UserControl
     
     private static void CustomizeToolbarButton_OnClick(object? sender, RoutedEventArgs e)
     {
-        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime 
+        if (!Settings.UIProperties.ShowBottomNavBar || 
+            Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime 
                 { MainWindow: MainWindow window })
         {
             return;
         }
-
-        if (window.UIHelper.GetMainView?.MainPanel is not { } mainPanel ||
-            mainPanel.Children.OfType<ToolbarButtonPickerDialog>().Any())
+        
+        if (window.UIHelper.GetMainView?.MainPanel is not { } mainPanel)
         {
             return;
         }
-        mainPanel.Children.Add(new ToolbarButtonPickerDialog());
+
         window.Activate();
+        
+        if (mainPanel.Children.OfType<ToolbarButtonPickerDialog>().Any())
+        {
+            window.SharedBottomBar.Controller.Pulse();
+            return;
+        }
+        
+        mainPanel.Children.Add(new ToolbarButtonPickerDialog());
     }
 }
