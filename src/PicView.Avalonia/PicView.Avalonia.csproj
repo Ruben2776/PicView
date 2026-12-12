@@ -292,6 +292,22 @@
           <DependentUpon>ZoomToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\UC\Buttons\Next10ToolbarButton.axaml.cs">
+          <DependentUpon>Next10ToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\Next100ToolbarButton.axaml.cs">
+          <DependentUpon>Next100ToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\Previous10ToolbarButton.axaml.cs">
+          <DependentUpon>Previous10ToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\Previous100ToolbarButton.axaml.cs">
+          <DependentUpon>Previous100ToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
     </ItemGroup>
 
 

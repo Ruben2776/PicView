@@ -1,0 +1,34 @@
+﻿<customControls:TextIconButton
+    Background="{DynamicResource BottomBarNavBtnBackground}"
+    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+    BorderThickness="1"
+    Classes="BottomBarHover"
+    Command="{CompiledBinding RunActionCommand}"
+    CommandParameter="{x:Static keybindings:Actions.Next100}"
+    Data="{StaticResource FilledArrowRightGeometry}"
+    Foreground="{DynamicResource BottomBarForegroundColor}"
+    Height="{CompiledBinding BottombarHeight.Value}"
+    IconHeight="17"
+    IconMargin="10,0,5,0"
+    IconWidth="14.45"
+    IsTabStop="False"
+    Text="+100"
+    TextMargin="5,0"
+    ToolTip.HorizontalOffset="15"
+    ToolTip.Tip="{CompiledBinding Translation.AdvanceBy100Images.Value}"
+    Width="75"
+    x:Class="PicView.Avalonia.Views.UC.Buttons.Next100ToolbarButton"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="clr-namespace:PicView.Core.Keybindings;assembly=PicView.Core"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--  The expanded gallery moves its selection, whether or not the file can go back  -->
+    <customControls:TextIconButton.IsEnabled>
+        <MultiBinding Converter="{x:Static BoolConverters.Or}" FallbackValue="False">
+            <Binding Path="WindowTabs.ActiveTab.Value.Gallery.IsGalleryExpanded.Value" />
+            <Binding Path="WindowTabs.ActiveTab.Value.CanNavigateForwards.Value" />
+        </MultiBinding>
+    </customControls:TextIconButton.IsEnabled>
+</customControls:TextIconButton>
