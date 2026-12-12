@@ -29,10 +29,30 @@
 
     </UserControl.Resources>
 
+    <UserControl.Styles>
+        <!--
+            Brushes in a style rather than set on the border, so BorderPulse can tint them and they fade back.
+            The border edges every side in the background color, so the pulse outlines the whole bar without resizing it
+        -->
+        <Style Selector="Border#MainBottomBorder">
+            <Setter Property="Background" Value="{DynamicResource BottomBarBackgroundColor}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BottomBarBackgroundColor}" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Duration="0:0:0.4" Property="BorderBrush" />
+                    <BrushTransition Duration="0:0:0.4" Property="Background" />
+                </Transitions>
+            </Setter>
+        </Style>
+
+        <!--  The toolbar button picker has opened. BottomBarController adds the tinted background and takes both away again  -->
+        <Style Selector="Border#MainBottomBorder.searchPulse">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
+        </Style>
+    </UserControl.Styles>
+
     <Border
-        Background="{DynamicResource BottomBarBackgroundColor}"
-        BorderBrush="{DynamicResource BottomBarBorderColor}"
-        BorderThickness="0,1,0,0"
+        BorderThickness="1"
         ContextMenu="{StaticResource BottomMenu}"
         Height="{CompiledBinding BottombarHeight.Value,
                                  Mode=OneWay}"
@@ -58,6 +78,13 @@
                 Width="12"
                 WindowDecorationProperties.ElementRole="ResizeSE"
                 x:Name="ResizeGrip" />
+
+            <Rectangle
+                Fill="{DynamicResource BottomBarBorderColor}"
+                Height="1"
+                HorizontalAlignment="Stretch"
+                IsHitTestVisible="False"
+                VerticalAlignment="Top" />
         </Panel>
     </Border>
 </UserControl>

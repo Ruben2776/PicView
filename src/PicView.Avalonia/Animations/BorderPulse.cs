@@ -1,13 +1,14 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 
 namespace PicView.Avalonia.Animations;
 
 /// <summary>
-/// Draws the eye to one <see cref="Border"/> with the <c>searchBorder</c> class: its border takes the accent color and
-/// its background a tint of it, then both fade back; another control only gets the class. The class's brush transitions
-/// do the fading. Pulsing another control, or the same one again, ends the pulse before it.
+/// Draws the eye to one <see cref="Border"/> with a <c>searchPulse</c> style, such as the <c>searchBorder</c> class's:
+/// its border takes the accent color and its background a tint of it, then both fade back; another control only gets
+/// the class. The style's brush transitions do the fading, and its <see cref="Border.Background"/> is the one tinted, so
+/// the border must not set its own. Pulsing another control, or the same one again, ends the pulse before it.
 /// </summary>
 public sealed class BorderPulse : IDisposable
 {
@@ -32,7 +33,7 @@ public sealed class BorderPulse : IDisposable
             border.TryFindResource(AccentColorKey, border.ActualThemeVariant, out var resource) &&
             resource is Color accent)
         {
-            border.Background = new SolidColorBrush(accent, PulseBackgroundOpacity);
+            border.Background = new SolidColorBrush(Tint(accent, BaseBackground(border)));
         }
 
         _timer = DispatcherTimer.RunOnce(End, PulseHold);
@@ -57,4 +58,32 @@ public sealed class BorderPulse : IDisposable
     }
 
     public void Dispose() => End();
+
+    /// <summary>
+    /// The background <paramref name="border"/> fades back to, without a fade it is in the middle of.
+    /// </summary>
+    private static Color BaseBackground(Border border) =>
+        border.GetBaseValue(Border.BackgroundProperty) is { HasValue: true, Value: ISolidColorBrush brush }
+            ? Color.FromArgb((byte)Math.Round(brush.Color.A * brush.Opacity), brush.Color.R, brush.Color.G,
+                brush.Color.B)
+            : Colors.Transparent;
+
+    /// <summary>
+    /// <paramref name="accent"/> at <see cref="PulseBackgroundOpacity"/> laid over <paramref name="background"/>, so an
+    /// opaque background stays opaque and a transparent one only gets the tint.
+    /// </summary>
+    private static Color Tint(Color accent, Color background)
+    {
+        const double top = PulseBackgroundOpacity;
+        var under = background.A / 255.0 * (1 - top);
+        var alpha = top + under;
+
+        return Color.FromArgb(
+            (byte)Math.Round(alpha * 255),
+            Mix(accent.R, background.R),
+            Mix(accent.G, background.G),
+            Mix(accent.B, background.B));
+
+        byte Mix(byte over, byte below) => (byte)Math.Round((over * top + below * under) / alpha);
+    }
 }

@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using PicView.Avalonia.Animations;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Views.UC;
@@ -33,6 +34,8 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// How long a button takes to slide to its new place when the buttons are reordered.
     /// </summary>
     private static readonly TimeSpan ReorderDuration = TimeSpan.FromMilliseconds(200);
+
+    private readonly BorderPulse _pulse = new();
 
     private bool _isDisposed;
     private bool _isEditingButtons;
@@ -663,6 +666,12 @@ public class BottomBarController(BottomBar view) : IDisposable
         return children.Count;
     }
 
+    /// <summary>
+    /// Draws the eye to the bar, as the toolbar button picker does once it has opened.
+    /// </summary>
+    public void Pulse() =>
+        _pulse.Pulse(view.MainBottomBorder);
+
     public void ResponsiveNavigationBtnSize(double width)
     {
         // TODO: Size the toolbar buttons for the window width, now that the layout is customizable
@@ -676,6 +685,7 @@ public class BottomBarController(BottomBar view) : IDisposable
         }
         _isDisposed = true;
 
+        _pulse.Dispose();
         view.PointerPressed -= OnPointerPressed;
         view.PointerExited -= OnPointerExited;
         view.RemoveHandler(InputElement.PointerPressedEvent, OnButtonsPointerPressed);

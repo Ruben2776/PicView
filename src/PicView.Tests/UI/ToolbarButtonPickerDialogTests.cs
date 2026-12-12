@@ -1,5 +1,7 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Views.UC;
@@ -56,6 +58,27 @@ public class ToolbarButtonPickerDialogTests
 
         host.Children.Remove(picker);
         Assert.False(bar.Controller.IsEditingButtons);
+    });
+
+    [AvaloniaFact]
+    public void Opened_PulsesTheBottomBar_OnlyOnceTheAnimationEnds() => WithWindow((window, _, _) =>
+    {
+        var bar = BarOf(window);
+        var opened = false;
+
+        var (picker, _) = Open(window);
+        picker.Opened += (_, _) => opened = true;
+        Assert.DoesNotContain("searchPulse", (IEnumerable<string>)bar.MainBottomBorder.Classes);
+
+        // The opening animation runs on the render timer's clock
+        for (var i = 0; i < 100 && !opened; i++)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(opened);
+        Assert.Contains("searchPulse", (IEnumerable<string>)bar.MainBottomBorder.Classes);
     });
 
     [AvaloniaFact]
