@@ -308,6 +308,26 @@
           <DependentUpon>Previous100ToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\UC\Buttons\RecycleToolbarButton.axaml.cs">
+          <DependentUpon>RecycleToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\DeletePermanentlyToolbarButton.axaml.cs">
+          <DependentUpon>DeletePermanentlyToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SaveToolbarButton.axaml.cs">
+          <DependentUpon>SaveToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SaveAsToolbarButton.axaml.cs">
+          <DependentUpon>SaveAsToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SaveAsPdfToolbarButton.axaml.cs">
+          <DependentUpon>SaveAsPdfToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
     </ItemGroup>
 
 
