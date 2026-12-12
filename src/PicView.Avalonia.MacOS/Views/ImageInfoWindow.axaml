@@ -10,32 +10,36 @@
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:buttons="clr-namespace:PicView.Avalonia.Views.UC.Buttons;assembly=PicView.Avalonia"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters;assembly=PicView.Avalonia"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:keybindings="using:PicView.Core.Keybindings">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel PointerPressed="MoveWindow">
         <DockPanel
             Background="{DynamicResource TitleBarBackgroundColor}"
             DockPanel.Dock="Top"
-            Height="28"
+            Height="{StaticResource TopBorderHeight}"
             LastChildFill="True"
             x:Name="WindowBorder">
             <Rectangle DockPanel.Dock="Left" Width="70" />
 
             <customControls:IconButton
+                Background="Transparent"
                 BorderBrush="{DynamicResource WindowBorderColor}"
                 BorderThickness="0,0,1,0"
                 Classes="errorHover"
                 ClickMode="Release"
-                Command="{CompiledBinding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
+                Command="{CompiledBinding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
                 Data="{StaticResource RecycleGeometry}"
                 DockPanel.Dock="Right"
                 Foreground="{DynamicResource MainTextColor}"
                 Height="28"
                 IconHeight="17"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 ToolTip.Tip="{CompiledBinding Translation.DeleteFile.Value,
                                               Mode=OneWay}"
@@ -43,6 +47,7 @@
                 x:Name="RecycleButton" />
 
             <customControls:TextIconButton
+                Background="Transparent"
                 BorderBrush="{DynamicResource WindowBorderColor}"
                 BorderThickness="0,0,1,0"
                 Classes="errorHover"
@@ -63,19 +68,21 @@
                 x:Name="RemoveImageDataButton" />
 
             <customControls:TextIconButton
+                Background="Transparent"
                 BorderBrush="{DynamicResource WindowBorderColor}"
                 BorderThickness="0,0,1,0"
                 Classes="WindowToolButtonHover"
-                Command="{Binding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
+                Command="{Binding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
                 DockPanel.Dock="Right"
                 Foreground="{DynamicResource MainTextColor}"
                 Height="28"
                 Icon="{StaticResource PortalImage}"
                 IconHeight="17"
-                IconMargin="10,0,5,0"
                 IconWidth="17"
                 IsEnabled="{Binding Availability.CanOptimize.Value, Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
+                Padding="10,0,0,0"
                 Text="{CompiledBinding Translation.OptimizeImage.Value,
                                        Mode=OneWay}"
                 TextMargin="5,0,5,0"
@@ -85,19 +92,22 @@
                 x:Name="OptimizeButton" />
 
             <customControls:TextIconButton
+                Background="Transparent"
                 BorderBrush="{DynamicResource WindowBorderColor}"
                 BorderThickness="0,0,1,0"
                 Classes="WindowToolButtonHover"
-                Command="{CompiledBinding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.OpenWith}"
+                Command="{CompiledBinding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.OpenWith}"
                 DockPanel.Dock="Right"
                 Foreground="{DynamicResource MainTextColor}"
                 Height="28"
                 Icon="{StaticResource OpenExternalImage}"
                 IconHeight="17"
-                IconMargin="10,0,5,0"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
+                Padding="10,0,0,0"
                 Text="{CompiledBinding Translation.OpenWith.Value,
                                        Mode=OneWay}"
                 TextMargin="5,0,5,0"
@@ -108,17 +118,20 @@
 
 
             <customControls:IconButton
+                Background="Transparent"
                 BorderBrush="{DynamicResource WindowBorderColor}"
                 BorderThickness="0,0,1,0"
                 Classes="WindowToolButtonHover"
-                Command="{CompiledBinding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.DuplicateFile}"
+                Command="{CompiledBinding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.DuplicateFile}"
                 Data="{StaticResource DuplicateGeometry}"
                 DockPanel.Dock="Right"
                 Foreground="{DynamicResource MainTextColor}"
                 Height="28"
                 IconHeight="17"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 ToolTip.Tip="{CompiledBinding Translation.DuplicateFile.Value,
                                               Mode=OneWay}"
@@ -126,17 +139,20 @@
                 x:Name="DuplicateButton" />
 
             <customControls:IconButton
+                Background="Transparent"
                 BorderBrush="{DynamicResource WindowBorderColor}"
                 BorderThickness="1,0,1,0"
                 Classes="WindowToolButtonHover"
-                Command="{CompiledBinding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.OpenInExplorer}"
+                Command="{CompiledBinding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.OpenInExplorer}"
                 Data="{StaticResource ShowInFolderGeometry}"
                 DockPanel.Dock="Right"
                 Foreground="{DynamicResource MainTextColor}"
                 Height="28"
                 IconHeight="17"
                 IconWidth="17"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            Mode=OneWay}"
                 IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                 ToolTip.Tip="{CompiledBinding Translation.ShowInFolder.Value,
                                               Mode=OneWay}"
@@ -150,6 +166,7 @@
                 x:Name="StarOutlineButtons" />
 
             <customControls:IconButton
+                Background="Transparent"
                 BorderBrush="{DynamicResource WindowBorderColor}"
                 BorderThickness="0,0,1,0"
                 Classes="WindowToolButtonHover"
@@ -166,6 +183,54 @@
                                               Mode=OneWay}"
                 Width="35"
                 x:Name="RemoveRatingButton" />
+
+            <customControls:IconButton
+                Background="{DynamicResource TitleBarBackgroundColor}"
+                BorderBrush="{DynamicResource TitleBarButtonBorder}"
+                BorderThickness="1,0,1,0"
+                Classes="hover"
+                ClickMode="Press"
+                DockPanel.Dock="Right"
+                Foreground="{DynamicResource MainTextColor}"
+                Icon="{StaticResource GeneralSettingsImage}"
+                IconHeight="16"
+                IconWidth="16"
+                Width="35">
+                <customControls:IconButton.Flyout>
+                    <MenuFlyout Placement="Bottom">
+                        <!--  Window  -->
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.Window.Value,
+                                                     Mode=OneWay}"
+                            IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Windowed}"
+                            MinWidth="180"
+                            ToggleType="Radio" />
+
+                        <!--  Floating  -->
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.Floating.Value,
+                                                     Mode=OneWay}"
+                            IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Floating}"
+                            ToggleType="Radio" />
+
+                        <!--  Docked  Left  -->
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.DockedLeft.Value,
+                                                     Mode=OneWay}"
+                            IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                            IsEnabled="{Binding InfoWindow.CanDockLeft.Value}"
+                            ToggleType="Radio" />
+
+                        <!--  Docked  Right  -->
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.DockedRight.Value,
+                                                     Mode=OneWay}"
+                            IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                            IsEnabled="{Binding InfoWindow.CanDockRight.Value}"
+                            ToggleType="Radio" />
+                    </MenuFlyout>
+                </customControls:IconButton.Flyout>
+            </customControls:IconButton>
 
             <TextBlock
                 Classes="txt"
