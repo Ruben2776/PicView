@@ -102,6 +102,7 @@
                 IconHeight="19"
                 IconMargin="10,0,10,0"
                 IconWidth="19"
+                IsEnabled="{Binding MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value}"
                 Text="{CompiledBinding Translation.CustomizeToolbarButtons.Value,
                                        Mode=OneWay}"
                 x:Name="CustomizeToolbarButton" />
