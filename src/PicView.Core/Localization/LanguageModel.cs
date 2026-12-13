@@ -308,6 +308,7 @@ public class LanguageModel
     public string? NewTab { get; set; }
     public string? NewWindow { get; set; }
     public string? NextArchive { get; set; }
+    public string? NextComparisonMode { get; set; }
     public string? NextFileInHistory { get; set; }
     public string? NextFolder { get; set; }
     public string? NextFrame { get; set; }
@@ -371,6 +372,7 @@ public class LanguageModel
     public string? Presets { get; set; }
     public string? PressKey { get; set; }
     public string? PrevArchive { get; set; }
+    public string? PrevComparisonMode { get; set; }
     public string? PrevFolder { get; set; }
     public string? PrevFrame { get; set; }
     public string? PrevImage { get; set; }

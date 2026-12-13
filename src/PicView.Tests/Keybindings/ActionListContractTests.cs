@@ -29,6 +29,8 @@ public class ActionListContractTests
 
     [Theory]
     [InlineData("ComparisonModeSynced")]
+    [InlineData("ComparisonModeNext")]
+    [InlineData("ComparisonModePrev")]
     [InlineData("ComparisonPickA")]
     [InlineData("ComparisonPickB")]
     public void ComparisonActions_AreActionNamesThatResolve(string action)
