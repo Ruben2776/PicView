@@ -239,7 +239,7 @@ public class UIProperties
 
     /// <summary>
     /// Determines whether the motion photo button is shown over a motion photo. It is also hidden while the UI is
-    /// hidden. When false, playback is still started with the play/pause key.
+    /// hidden. When false, playback can still be started with the play/pause key.
     /// </summary>
     public bool ShowMotionPhotoButton { get; set; } = true;
 

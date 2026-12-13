@@ -51,6 +51,8 @@ public class GlobalSettingsViewModelTests
             }
             all.Add("FadeButtons", s => s.ShowFadeButtons, () => Settings.UIProperties.ShowAltInterfaceButtons);
             all.Add("SideBySideRightToLeft", s => s.IsSideBySideRightToLeft, () => Settings.ImageScaling.IsSideBySideRightToLeft);
+            all.Add("MotionPhotoButton", s => s.ShowMotionPhotoButton, () => Settings.UIProperties.ShowMotionPhotoButton);
+            all.Add("MotionPhotoButtonInFullscreen", s => s.ShowMotionPhotoButtonInFullscreen, () => Settings.UIProperties.ShowMotionPhotoButtonInFullscreen);
             return all;
         }
     }
