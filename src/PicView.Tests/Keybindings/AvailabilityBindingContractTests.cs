@@ -57,7 +57,8 @@ public partial class AvailabilityBindingContractTests
                     _ => $"Availability.{rule}.Value"
                 };
 
-                if (!BindsPath(element.Value, property, expected))
+                if (!BindsPath(element.Value, property, expected) &&
+                    !BindsPathInPropertyElement(text, element, property, expected))
                 {
                     var line = LineOf(text, element.Index);
                     offenders.Add($"{relative}:{line} Actions.{action} → {property} ending in {expected}");
@@ -163,6 +164,21 @@ public partial class AvailabilityBindingContractTests
         Assert.Equal(bound, BindsPath(element, "IsEnabled", "Availability.CanCrop.Value"));
     }
 
+    [Theory]
+    [InlineData("<Button.IsEnabled><Binding Path=\"Availability.CanCrop.Value\" /></Button.IsEnabled></Button>", true)]
+    [InlineData("<Button.IsEnabled><MultiBinding Converter=\"{x:Static BoolConverters.Or}\"><Binding Path=\"IsGalleryExpanded.Value\" /><Binding Path=\"Availability.CanCrop.Value\" /></MultiBinding></Button.IsEnabled></Button>", true)]
+    [InlineData("<Button.IsEnabled><Binding Path=\"Availability.CanCrop.Value\" Converter=\"{x:Static ObjectConverters.IsNotNull}\" /></Button.IsEnabled></Button>", false)]
+    [InlineData("<Button.IsEnabled><Binding Path=\"!Availability.CanCrop.Value\" /></Button.IsEnabled></Button>", false)]
+    [InlineData("<Button.IsEnabled><Binding Path=\"Availability.CanPrint.Value\" /></Button.IsEnabled></Button>", false)]
+    [InlineData("<Button.IsVisible><Binding Path=\"Availability.CanCrop.Value\" /></Button.IsVisible></Button>", false)]
+    [InlineData("</Button><Button.IsEnabled><Binding Path=\"Availability.CanCrop.Value\" /></Button.IsEnabled>", false)]
+    public void BindsPathInPropertyElement_IsSeenOnlyForTheRulesPath(string body, bool bound)
+    {
+        var text = "<Button CommandParameter=\"x\">" + body;
+        var element = StartTagRegex().Match(text);
+        Assert.Equal(bound, BindsPathInPropertyElement(text, element, "IsEnabled", "Availability.CanCrop.Value"));
+    }
+
     private static bool BindsPath(string element, string property, string expected)
     {
         var attribute = Regex.Match(element, $"\\s{property}=\"(?<value>[^\"]*)\"");
@@ -190,6 +206,47 @@ public partial class AvailabilityBindingContractTests
         }
 
         return !path.StartsWith('!') && path.EndsWith(expected, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Whether the item binds <paramref name="expected"/> in a property element, <c>&lt;Tag.IsEnabled&gt;</c>, between
+    /// its start tag and its end tag: alone, or as one of a <c>MultiBinding</c>'s bindings, which combines the rule's
+    /// answer with another condition, such as the expanded gallery that moves its selection either way.
+    /// </summary>
+    private static bool BindsPathInPropertyElement(string text, Match element, string property, string expected)
+    {
+        if (element.Value.EndsWith("/>", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var tag = TagNameRegex().Match(element.Value).Value;
+        var bodyStart = element.Index + element.Length;
+        var end = text.IndexOf($"</{tag}>", bodyStart, StringComparison.Ordinal);
+        if (end < 0)
+        {
+            return false;
+        }
+
+        var body = text[bodyStart..end];
+        var open = body.IndexOf($"<{tag}.{property}>", StringComparison.Ordinal);
+        var close = open < 0 ? -1 : body.IndexOf($"</{tag}.{property}>", open, StringComparison.Ordinal);
+        if (close < 0)
+        {
+            return false;
+        }
+
+        foreach (Match binding in PropertyElementBindingRegex().Matches(body[open..close]))
+        {
+            var path = binding.Groups["path"].Value.Trim();
+            if (!binding.Value.Contains("Converter=", StringComparison.Ordinal) && !path.StartsWith('!') &&
+                path.EndsWith(expected, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -269,6 +326,14 @@ public partial class AvailabilityBindingContractTests
 
     [GeneratedRegex(@"^\{(?:Compiled)?Binding\s+(?<args>.*)\}$", RegexOptions.Singleline)]
     private static partial Regex BindingRegex();
+
+    // The element name of a start tag, after its '<'
+    [GeneratedRegex(@"(?<=^<)[\w:.]+")]
+    private static partial Regex TagNameRegex();
+
+    // A Binding element in a property element, with its path; the whole tag is kept to see a converter on it
+    [GeneratedRegex(@"<(?:Compiled)?Binding\s[^>]*?\bPath=""(?<path>[^""]*)""[^>]*>")]
+    private static partial Regex PropertyElementBindingRegex();
 
     [GeneratedRegex(@"\sIsEnabled=""\{[^""]*\}""")]
     private static partial Regex IsEnabledBindingRegex();
