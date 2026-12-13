@@ -58,6 +58,10 @@ public static class SettingsSearchIndex
             t.DisableFadeInButtonsOnHover, "Interface UI Buttons Fade");
         Add(SettingKey.HoverNavigationBar, t.ShowHoverNavigationBar,
             "Interface UI Hover Navigation");
+        Add(SettingKey.MotionPhotoButton, t.ShowMotionPhotoButton,
+            t.MotionPhoto, "Interface UI Badge Live Photo Video Play Hide");
+        Add(SettingKey.MotionPhotoButtonInFullscreen, t.ShowMotionPhotoButtonInFullscreen,
+            t.MotionPhoto, t.Fullscreen, "Interface UI Badge Live Photo Video Play Hide");
 
         // Image
         StartCategory(SettingsCategory.Image, t.Image);

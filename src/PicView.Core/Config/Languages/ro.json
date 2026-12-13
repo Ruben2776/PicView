@@ -454,6 +454,8 @@
   "ShowInFolder": "Arată în dosar",
   "ShowInfoWindow": "Arată fereastra cu informații",
   "ShowMotionPhotoBadges": "Afișați insignele fotografiilor în mișcare în galerie",
+  "ShowMotionPhotoButton": "Afișați butonul fotografiei în mișcare",
+  "ShowMotionPhotoButtonInFullscreen": "Afișați butonul fotografiei în mișcare pe ecran complet",
   "ShowResizeWindow": "Arată fereastra de redimensionare",
   "ShowUI": "Afișează interfața",
   "ShowZoomPercentagePopup": "Afișează fereastra pop-up cu procentul de zoom",

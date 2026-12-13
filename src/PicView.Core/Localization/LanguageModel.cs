@@ -466,6 +466,8 @@ public class LanguageModel
     public string? ShowInFolder { get; set; }
     public string? ShowInfoWindow { get; set; }
     public string? ShowMotionPhotoBadges { get; set; }
+    public string? ShowMotionPhotoButton { get; set; }
+    public string? ShowMotionPhotoButtonInFullscreen { get; set; }
     public string? ShowResizeWindow { get; set; }
     public string? ShowUI { get; set; }
     public string? ShowZoomPercentagePopup { get; set; }

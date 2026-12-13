@@ -454,6 +454,8 @@
   "ShowInFolder": "إظهار في المجلد",
   "ShowInfoWindow": "إظهار نافذة المعلومات",
   "ShowMotionPhotoBadges": "إظهار شارات الصور المتحركة في المعرض",
+  "ShowMotionPhotoButton": "إظهار زر الصورة المتحركة",
+  "ShowMotionPhotoButtonInFullscreen": "إظهار زر الصورة المتحركة في وضع ملء الشاشة",
   "ShowResizeWindow": "إظهار نافذة تغيير الحجم",
   "ShowUI": "إظهار الواجهة",
   "ShowZoomPercentagePopup": "إظهار نافذة منبثقة لنسبة التكبير",

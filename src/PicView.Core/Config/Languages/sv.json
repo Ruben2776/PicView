@@ -454,6 +454,8 @@
   "ShowInFolder": "Visa i mapp",
   "ShowInfoWindow": "Visa informationsfönster",
   "ShowMotionPhotoBadges": "Visa märken för rörliga foton i galleriet",
+  "ShowMotionPhotoButton": "Visa knapp för rörliga foton",
+  "ShowMotionPhotoButtonInFullscreen": "Visa knapp för rörliga foton i fullskärm",
   "ShowResizeWindow": "Visa ändra storlek-fönstret",
   "ShowUI": "Visa användargränssnitt",
   "ShowZoomPercentagePopup": "Visa popup med zoomprocent",

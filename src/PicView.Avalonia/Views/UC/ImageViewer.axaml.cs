@@ -75,6 +75,22 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
         {
             return;
         }
+
+        if (mainWindow.ViewModel is { } windowViewModel)
+        {
+            // The button can be hidden everywhere, or only while this window is fullscreen, and it hides with the UI.
+            // Playback still follows the play/pause key, since the motion photo itself stays active
+            var globalSettings = windowViewModel.GlobalSettings;
+            globalSettings.ShowMotionPhotoButton
+                .CombineLatest(globalSettings.ShowMotionPhotoButtonInFullscreen,
+                    windowViewModel.IsFullscreen.AsObservable(), windowViewModel.IsUIShown.AsObservable(),
+                    static (show, showInFullscreen, isFullscreen, isUIShown) =>
+                        show && isUIShown && (showInFullscreen || !isFullscreen))
+                .DistinctUntilChanged()
+                .Subscribe(isVisible => MotionPhotoBadgeHost.IsVisible = isVisible,
+                    DebugHelper.LogError(nameof(ImageViewer), nameof(InitializeMotionPhoto)))
+                .AddTo(ref _disposables);
+        }
         // Zooming and panning move the images through render transforms without
         // triggering layout, so observe the transform values while they change. The
         // child's render transform is read because animated zooms interpolate it

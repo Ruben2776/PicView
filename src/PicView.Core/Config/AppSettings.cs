@@ -236,6 +236,18 @@ public class UIProperties
     /// when the image is shown. When false, playback starts via the motion photo badge.
     /// </summary>
     public bool AutoPlayMotionPhotos { get; set; } = false;
+
+    /// <summary>
+    /// Determines whether the motion photo button is shown over a motion photo. It is also hidden while the UI is
+    /// hidden. When false, playback is still started with the play/pause key.
+    /// </summary>
+    public bool ShowMotionPhotoButton { get; set; } = true;
+
+    /// <summary>
+    /// Determines whether the motion photo button is shown while the window is in fullscreen.
+    /// Only applies when <see cref="ShowMotionPhotoButton"/> is <c>true</c>.
+    /// </summary>
+    public bool ShowMotionPhotoButtonInFullscreen { get; set; } = true;
 }
 
 public class Theme

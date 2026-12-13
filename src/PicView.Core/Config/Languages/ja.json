@@ -454,6 +454,8 @@
   "ShowInFolder": "フォルダーを表示",
   "ShowInfoWindow": "情報ウィンドウを表示",
   "ShowMotionPhotoBadges": "ギャラリーにモーションフォトバッジを表示する",
+  "ShowMotionPhotoButton": "モーションフォトボタンを表示する",
+  "ShowMotionPhotoButtonInFullscreen": "全画面でモーションフォトボタンを表示する",
   "ShowResizeWindow": "サイズ変更ウィンドウを表示",
   "ShowUI": "UI を表示",
   "ShowZoomPercentagePopup": "ズーム率ポップアップを表示",

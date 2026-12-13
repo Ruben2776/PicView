@@ -27,6 +27,8 @@ public enum SettingKey
     ShowInterface,
     FadeInButtons,
     HoverNavigationBar,
+    MotionPhotoButton,
+    MotionPhotoButtonInFullscreen,
 
     // Image
     Scrolling,

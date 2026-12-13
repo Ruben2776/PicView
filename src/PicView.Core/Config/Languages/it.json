@@ -454,6 +454,8 @@
   "ShowInFolder": "Mostra nella cartella",
   "ShowInfoWindow": "Mostra finestra informativa",
   "ShowMotionPhotoBadges": "Mostra i badge delle foto in movimento nella galleria",
+  "ShowMotionPhotoButton": "Mostra il pulsante delle foto in movimento",
+  "ShowMotionPhotoButtonInFullscreen": "Mostra il pulsante delle foto in movimento a schermo intero",
   "ShowResizeWindow": "Mostra la finestra Ridimensiona",
   "ShowUI": "Mostra interfaccia",
   "ShowZoomPercentagePopup": "Mostra popup con la percentuale di zoom",

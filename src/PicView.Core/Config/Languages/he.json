@@ -454,6 +454,8 @@
   "ShowInFolder": "הצג בתיקייה",
   "ShowInfoWindow": "הצג חלון מידע",
   "ShowMotionPhotoBadges": "הצג תגי תמונה בתנועה בגלריה",
+  "ShowMotionPhotoButton": "הצג את לחצן התמונה בתנועה",
+  "ShowMotionPhotoButtonInFullscreen": "הצג את לחצן התמונה בתנועה במסך מלא",
   "ShowResizeWindow": "הצג את חלון שינוי הגודל",
   "ShowUI": "הצג ממשק",
   "ShowZoomPercentagePopup": "הצג חלונית קופצת עם אחוזי הזום",

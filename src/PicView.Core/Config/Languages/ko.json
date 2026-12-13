@@ -454,6 +454,8 @@
   "ShowInFolder": "폴더에서 표시",
   "ShowInfoWindow": "정보 창 표시",
   "ShowMotionPhotoBadges": "갤러리에 모션 포토 배지 표시",
+  "ShowMotionPhotoButton": "모션 포토 버튼 표시",
+  "ShowMotionPhotoButtonInFullscreen": "전체 화면에서 모션 포토 버튼 표시",
   "ShowResizeWindow": "크기 조정 창 표시",
   "ShowUI": "UI 표시",
   "ShowZoomPercentagePopup": "확대 비율 팝업 표시",

@@ -454,6 +454,8 @@
   "ShowInFolder": "Prikaži u folderu",
   "ShowInfoWindow": "Prikaži informacioni prozor",
   "ShowMotionPhotoBadges": "Prikaži značke fotografija u pokretu u galeriji",
+  "ShowMotionPhotoButton": "Prikaži dugme fotografije u pokretu",
+  "ShowMotionPhotoButtonInFullscreen": "Prikaži dugme fotografije u pokretu preko celog ekrana",
   "ShowResizeWindow": "Prikaži prozor za promenu veličine",
   "ShowUI": "Prikaži interfejs",
   "ShowZoomPercentagePopup": "Prikaži iskačući prozor za procenat zumiranja",

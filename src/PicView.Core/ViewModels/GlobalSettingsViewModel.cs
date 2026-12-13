@@ -59,6 +59,18 @@ public class GlobalSettingsViewModel
     public BindableReactiveProperty<bool> IsSideBySideRightToLeft { get; }
 
     /// <summary>
+    /// Whether every viewer shows the motion photo button over a motion photo. Playback still follows the play/pause key
+    /// when it is hidden.
+    /// </summary>
+    public BindableReactiveProperty<bool> ShowMotionPhotoButton { get; }
+
+    /// <summary>
+    /// Whether a fullscreen window shows the motion photo button; only applies while <see cref="ShowMotionPhotoButton"/>
+    /// is on.
+    /// </summary>
+    public BindableReactiveProperty<bool> ShowMotionPhotoButtonInFullscreen { get; }
+
+    /// <summary>
     /// The margin a negative stored Screen Margin is replaced with, as the first window does before it is sized.
     /// </summary>
     public const double NegativeMarginReplacement = 45;
@@ -109,6 +121,8 @@ public class GlobalSettingsViewModel
         OpeningModeIndex = new BindableReactiveProperty<int>((int)Settings.UIProperties.OpeningMode);
         ShowFadeButtons = new BindableReactiveProperty<bool>(Settings.UIProperties.ShowAltInterfaceButtons);
         IsSideBySideRightToLeft = new BindableReactiveProperty<bool>(Settings.ImageScaling.IsSideBySideRightToLeft);
+        ShowMotionPhotoButton = new BindableReactiveProperty<bool>(Settings.UIProperties.ShowMotionPhotoButton);
+        ShowMotionPhotoButtonInFullscreen = new BindableReactiveProperty<bool>(Settings.UIProperties.ShowMotionPhotoButtonInFullscreen);
         // Built before the first window rewrites a negative stored margin, so it gives the same margin that window does
         WindowMargin = new BindableReactiveProperty<double>(Settings.WindowProperties.Margin < 0 ? NegativeMarginReplacement : Settings.WindowProperties.Margin);
 
@@ -178,6 +192,8 @@ public class GlobalSettingsViewModel
             Follow(ShowFadeButtons, value => Settings.UIProperties.ShowAltInterfaceButtons = value);
             Follow(WindowMargin, value => Settings.WindowProperties.Margin = value);
             Follow(IsSideBySideRightToLeft, value => Settings.ImageScaling.IsSideBySideRightToLeft = value);
+            Follow(ShowMotionPhotoButton, value => Settings.UIProperties.ShowMotionPhotoButton = value);
+            Follow(ShowMotionPhotoButtonInFullscreen, value => Settings.UIProperties.ShowMotionPhotoButtonInFullscreen = value);
             // Through Follow like the others, so a change is saved; an index outside the enum falls back to Scroll
             Follow(GalleryMouseWheelBehavior, value => Settings.Gallery.GalleryMouseWheelBehavior =
                 Enum.IsDefined((GalleryMouseWheel)value) ? (GalleryMouseWheel)value : GalleryMouseWheel.Scroll);

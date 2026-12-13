@@ -454,6 +454,8 @@
   "ShowInFolder": "Mostrar a la carpeta",
   "ShowInfoWindow": "Mostrar finestra d'informació",
   "ShowMotionPhotoBadges": "Mostra els distintius de foto en moviment a la galeria",
+  "ShowMotionPhotoButton": "Mostra el botó de foto en moviment",
+  "ShowMotionPhotoButtonInFullscreen": "Mostra el botó de foto en moviment a pantalla completa",
   "ShowResizeWindow": "Mostrar finestra de redimensionament",
   "ShowUI": "Mostrar interfície",
   "ShowZoomPercentagePopup": "Mostrar finestra emergent de percentatge de zoom",

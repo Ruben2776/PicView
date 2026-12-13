@@ -378,6 +378,8 @@ public class TranslationViewModel
         ShowImageGallery.Value = t.ShowImageGallery;
         ShowInFolder.Value = t.ShowInFolder;
         ShowMotionPhotoBadges.Value = t.ShowMotionPhotoBadges;
+        ShowMotionPhotoButton.Value = t.ShowMotionPhotoButton;
+        ShowMotionPhotoButtonInFullscreen.Value = t.ShowMotionPhotoButtonInFullscreen;
         ShowUI.Value = t.ShowUI;
         ShowZoomPercentagePopup.Value = t.ShowZoomPercentagePopup;
         ShowZoomPreviewer.Value = t.ShowZoomPreviewer;
@@ -817,6 +819,8 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> ShowImageGallery { get; } = new();
     public BindableReactiveProperty<string?> ShowInFolder { get; } = new();
     public BindableReactiveProperty<string?> ShowMotionPhotoBadges { get; } = new();
+    public BindableReactiveProperty<string?> ShowMotionPhotoButton { get; } = new();
+    public BindableReactiveProperty<string?> ShowMotionPhotoButtonInFullscreen { get; } = new();
     public BindableReactiveProperty<string?> ShowUI { get; } = new();
     public BindableReactiveProperty<string?> ShowZoomPercentagePopup { get; } = new();
     public BindableReactiveProperty<string?> ShowZoomPreviewer { get; } = new();

@@ -454,6 +454,8 @@
   "ShowInFolder": "在資料夾中顯示",
   "ShowInfoWindow": "顯示應用程式資訊視窗",
   "ShowMotionPhotoBadges": "在圖庫中顯示實況照片徽章",
+  "ShowMotionPhotoButton": "顯示實況照片按鈕",
+  "ShowMotionPhotoButtonInFullscreen": "全螢幕時顯示實況照片按鈕",
   "ShowResizeWindow": "顯示調整大小視窗",
   "ShowUI": "顯示介面",
   "ShowZoomPercentagePopup": "顯示縮放百分比快顯視窗",

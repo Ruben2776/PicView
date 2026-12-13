@@ -454,6 +454,8 @@
   "ShowInFolder": "Показать в папке",
   "ShowInfoWindow": "Показать информационное окно",
   "ShowMotionPhotoBadges": "Показывать значки движущихся фото в галерее",
+  "ShowMotionPhotoButton": "Показывать кнопку движущегося фото",
+  "ShowMotionPhotoButtonInFullscreen": "Показывать кнопку движущегося фото в полноэкранном режиме",
   "ShowResizeWindow": "Показать окно изменения размера",
   "ShowUI": "Показать интерфейс",
   "ShowZoomPercentagePopup": "Показывать всплывающее окно с процентом масштабирования",

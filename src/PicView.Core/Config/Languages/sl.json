@@ -454,6 +454,8 @@
   "ShowInFolder": "Pokaži v mapi",
   "ShowInfoWindow": "Pokaži okno informacij",
   "ShowMotionPhotoBadges": "Pokaži značke gibljivih fotografij v galeriji",
+  "ShowMotionPhotoButton": "Pokaži gumb za gibljive fotografije",
+  "ShowMotionPhotoButtonInFullscreen": "Pokaži gumb za gibljive fotografije v celozaslonskem načinu",
   "ShowResizeWindow": "Pokaži okno za spreminjanje velikosti",
   "ShowUI": "Pokaži UI",
   "ShowZoomPercentagePopup": "Pokaži pojavno okno odstotka povečave",

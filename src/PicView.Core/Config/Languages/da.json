@@ -454,6 +454,8 @@
   "ShowInFolder": "Vis i mappe",
   "ShowInfoWindow": "Åbn vindue for info og genveje",
   "ShowMotionPhotoBadges": "Vis ikoner for angigning af live-billeder i galleriet",
+  "ShowMotionPhotoButton": "Vis knap til live-billeder",
+  "ShowMotionPhotoButtonInFullscreen": "Vis knap til live-billeder i fuldskærm",
   "ShowResizeWindow": "Vis vinduet til ændring af billedstørrelse",
   "ShowUI": "Vis brugergrænsefladen",
   "ShowZoomPercentagePopup": "Vis zoomprocent-pop op",

@@ -454,6 +454,8 @@
   "ShowInFolder": "Afficher dans le dossier",
   "ShowInfoWindow": "Afficher la fenêtre d'infos",
   "ShowMotionPhotoBadges": "Afficher les badges de photo animée dans la galerie",
+  "ShowMotionPhotoButton": "Afficher le bouton de photo animée",
+  "ShowMotionPhotoButtonInFullscreen": "Afficher le bouton de photo animée en plein écran",
   "ShowResizeWindow": "Afficher la fenêtre de redimensionnement",
   "ShowUI": "Afficher l'interface",
   "ShowZoomPercentagePopup": "Afficher la fenêtre contextuelle du pourcentage de zoom",
