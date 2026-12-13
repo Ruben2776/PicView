@@ -175,7 +175,8 @@ public static class KeybindCategoryDefinition
         (Actions.Comparison, t.Comparison ?? string.Empty),
         (Actions.ComparisonSwap, t.SwapAB ?? "Swap A/B"),
         (Actions.ComparisonPin, t.PinA ?? "Pin A"),
-        (Actions.ComparisonModeNext, "Next comparison mode"),
+        (Actions.ComparisonModeNext, t.NextComparisonMode ?? "Next comparison mode"),
+        (Actions.ComparisonModePrev, t.PrevComparisonMode ?? "Previous comparison mode"),
         (Actions.ComparisonModeOverlay, t.Overlay ?? "Overlay"),
         (Actions.ComparisonModeSplit, t.Split ?? "Split"),
         (Actions.ComparisonModeBlink, t.Blink ?? "Blink"),
@@ -214,7 +215,7 @@ public static class KeybindCategoryDefinition
 
     public static List<(string FunctionName, string DisplayName)> GetSortFilesEntries(LanguageModel t)
     {
-        List<(string FunctionName, string DisplayName)> entries = GetSortEntries(t);
+        var entries = GetSortEntries(t);
         // Only Windows and macOS have a file manager that is asked, as the menu item is only shown there
         if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
         {

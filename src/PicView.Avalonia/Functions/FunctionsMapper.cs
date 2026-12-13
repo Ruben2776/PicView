@@ -238,6 +238,7 @@ public class FunctionsMapper : IActionRunner
             Actions.ComparisonSwap => ComparisonSwap,
             Actions.ComparisonPin => ComparisonPin,
             Actions.ComparisonModeNext => ComparisonModeNext,
+            Actions.ComparisonModePrev => ComparisonModePrev,
             Actions.ComparisonModeOverlay => ComparisonModeOverlay,
             Actions.ComparisonModeSplit => ComparisonModeSplit,
             Actions.ComparisonModeBlink => ComparisonModeBlink,
@@ -785,6 +786,10 @@ public class FunctionsMapper : IActionRunner
 
     private ValueTask ComparisonModeNext() =>
         SetComparisonMode(ComparisonViewModel.Next(
+            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? Settings.Comparison!.Mode));
+
+    private ValueTask ComparisonModePrev() =>
+        SetComparisonMode(ComparisonViewModel.Previous(
             _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? Settings.Comparison!.Mode));
 
     private ValueTask ComparisonModeOverlay() => SetComparisonMode(ComparisonMode.Overlay);

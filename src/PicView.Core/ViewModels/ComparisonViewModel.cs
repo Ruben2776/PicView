@@ -167,6 +167,15 @@ public sealed class ComparisonViewModel : IDisposable
     public static ComparisonMode Next(ComparisonMode mode) =>
         mode is ComparisonMode.PixelInfo ? ComparisonMode.Overlay : (ComparisonMode)(((int)mode + 1) % CycledModes);
 
+    /// <summary>
+    /// The mode before <paramref name="mode"/>, wrapping from the first mode to the synced mode. Pixel Info is not in
+    /// the cycle, and the mode before it is the last.
+    /// </summary>
+    public static ComparisonMode Previous(ComparisonMode mode) =>
+        mode is ComparisonMode.PixelInfo
+            ? (ComparisonMode)(CycledModes - 1)
+            : (ComparisonMode)(((int)mode + CycledModes - 1) % CycledModes);
+
     public void SetMode(ComparisonMode mode) => Mode.Value = mode;
 
     public void NextMode() => Mode.Value = Next(Mode.Value);

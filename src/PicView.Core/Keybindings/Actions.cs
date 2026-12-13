@@ -50,6 +50,7 @@ public static class Actions
     public const string ComparisonSwap = nameof(ComparisonSwap);
     public const string ComparisonPin = nameof(ComparisonPin);
     public const string ComparisonModeNext = nameof(ComparisonModeNext);
+    public const string ComparisonModePrev = nameof(ComparisonModePrev);
     public const string ComparisonModeOverlay = nameof(ComparisonModeOverlay);
     public const string ComparisonModeSplit = nameof(ComparisonModeSplit);
     public const string ComparisonModeBlink = nameof(ComparisonModeBlink);

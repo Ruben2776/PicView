@@ -359,6 +359,17 @@ public class ComparisonViewModelTests
     public void Next_FromPixelInfo_IsTheFirstMode()
         => Assert.Equal(ComparisonMode.Overlay, ComparisonViewModel.Next(ComparisonMode.PixelInfo));
 
+    [Theory]
+    [InlineData(ComparisonMode.Split, ComparisonMode.Overlay)]
+    [InlineData(ComparisonMode.Synced, ComparisonMode.Difference)]
+    [InlineData(ComparisonMode.Overlay, ComparisonMode.Synced)]
+    public void Previous_CyclesAllFiveBackwards(ComparisonMode from, ComparisonMode to)
+        => Assert.Equal(to, ComparisonViewModel.Previous(from));
+
+    [Fact]
+    public void Previous_FromPixelInfo_IsTheLastMode()
+        => Assert.Equal(ComparisonMode.Synced, ComparisonViewModel.Previous(ComparisonMode.PixelInfo));
+
     [Fact]
     public void TogglePixelInfo_FromAnotherMode_TurnsPixelInfoOnAndSavesIt()
     {
