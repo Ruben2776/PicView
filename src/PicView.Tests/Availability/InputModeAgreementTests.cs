@@ -29,7 +29,9 @@ public class InputModeAgreementTests
             "ZoomIn", "ZoomOut", "ResetZoom", "ResetZoomAndRotations", "RotateLeft", "RotateRight", "Rotate0",
             "Rotate90", "Rotate180", "Rotate270", "Flip"
         };
-        string[] expected = mode == InputMode.Gallery ? ["Crop", .. transforms] : ["Crop"];
+        string[] expected = mode == InputMode.Gallery
+            ? ["Crop", "Panorama", .. transforms]
+            : ["Crop", "Panorama"];
 
         var disallowed = KeybindCategoryDefinition.ActionNames.Where(a => mode.Disallows(a)).ToArray();
         Assert.Equal(expected.Order(StringComparer.Ordinal), disallowed.Order(StringComparer.Ordinal));

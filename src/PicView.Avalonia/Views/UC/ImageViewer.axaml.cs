@@ -12,8 +12,11 @@ using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
+using PicView.Core.Models;
+using PicView.Core.Panorama;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -28,6 +31,12 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
     private bool _animatesNextFlip;
     private readonly TabViewModel _tab;
 
+    /// <summary>The picture whose sphere the user closed, so it is not opened again by itself while it is shown.</summary>
+    private string? _panoramaAutoOpenDeclined;
+
+    /// <summary>Whether the sphere of the shown picture is being opened, to not ask for it twice while it loads.</summary>
+    private bool _isOpeningPanorama;
+
     /// <param name="tab">The tab this viewer shows, which is not always the active one: a viewer is also created for a
     /// tab that opens in the background.</param>
     public ImageViewer(TabViewModel tab)
@@ -36,6 +45,7 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
         DataContext = tab;
         InitializeComponent();
         ZoomPanControl.ScaleChanged += OnScaleChanged;
+        Panorama.ExitRequested += OnPanoramaExitRequested;
         ImageControlHelper.TriggerScalingModeUpdate(MainImage, true);
         Loaded += OnLoaded;
     }
@@ -257,6 +267,143 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
     public void TriggerScalingModeUpdate(bool invalidate) =>
         ImageControlHelper.TriggerScalingModeUpdate(MainImage, invalidate);
 
+    #region Panorama
+
+    /// <summary>Whether the shown image is open as a sphere, which turns the window's input into panorama input.</summary>
+    public bool IsPanoramaActive => Panorama.IsActive;
+
+    /// <summary>Whether the shown image can be opened as a sphere.</summary>
+    public bool CanShowPanorama => _tab.Model?.Panorama is not null;
+
+    /// <summary>
+    /// Opens the shown image as a sphere the view is turned inside of. Returns false, leaving the flat image
+    /// in place, when the image is not a panorama or its pixels cannot be read.
+    /// </summary>
+    public async Task<bool> ShowPanoramaAsync()
+    {
+        if (IsPanoramaActive)
+        {
+            return true;
+        }
+
+        // The sphere covers the whole area, so zooming and panning the picture underneath would only fight it
+        ZoomPanControl.IsEnabled = false;
+        if (await Panorama.ShowAsync(_tab.Model).ConfigureAwait(true))
+        {
+            return true;
+        }
+
+        ZoomPanControl.IsEnabled = true;
+        return false;
+    }
+
+    /// <summary>Closes the sphere and gives the input back to the image.</summary>
+    public void HidePanorama()
+    {
+        if (!IsPanoramaActive)
+        {
+            return;
+        }
+
+        Panorama.Hide();
+        ZoomPanControl.IsEnabled = true;
+    }
+
+    /// <summary>Turns the view a step, as the arrow keys do.</summary>
+    public void RotatePanorama(double yawDegrees, double pitchDegrees) =>
+        Panorama.RotateStep(yawDegrees, pitchDegrees);
+
+    /// <summary>Widens or narrows the view, as the wheel does.</summary>
+    public void ZoomPanoramaBy(double wheelDelta) => Panorama.ZoomBy(wheelDelta);
+
+    /// <summary>Looks straight ahead again.</summary>
+    public void ResetPanoramaView() => Panorama.ResetView();
+
+    /// <summary>Starts or stops the slow drift around the sphere.</summary>
+    public void TogglePanoramaAutoRotate() => Panorama.ToggleAutoRotate();
+
+    /// <summary>
+    /// Closes the sphere when the tab shows another image, which is rarely a panorama too.
+    /// May be called from any thread; UI work is marshalled to the UI thread.
+    /// </summary>
+    public void UpdatePanorama(TabViewModel tabViewModel)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            UpdatePanoramaOverlay(tabViewModel);
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => UpdatePanoramaOverlay(tabViewModel));
+        }
+    }
+
+    private void UpdatePanoramaOverlay(TabViewModel tabViewModel)
+    {
+        // Comparing blends a pair into one picture, which is not the sphere of either of them
+        if (IsPanoramaActive && (tabViewModel.IsComparing.Value || tabViewModel.Model?.Panorama is null))
+        {
+            HidePanorama();
+        }
+
+        TryOpeningPanoramaByItself(tabViewModel);
+    }
+
+    /// <summary>
+    /// Opens the shown picture as a sphere without being asked, when the setting that does that is on and the
+    /// picture has the 2:1 shape of a panorama. Asked once per picture, so closing the sphere keeps it closed.
+    /// </summary>
+    private void TryOpeningPanoramaByItself(TabViewModel tabViewModel)
+    {
+        if (IsPanoramaActive || _isOpeningPanorama || tabViewModel.IsComparing.Value)
+        {
+            return;
+        }
+
+        var model = tabViewModel.Model;
+        if (model?.Panorama is null ||
+            !PanoramaAutoOpen.ShouldOpen(model.Panorama, Settings.UIProperties.AutoRecognizePanorama))
+        {
+            return;
+        }
+
+        var path = model.FileInfo?.FullName;
+        if (path is not null && string.Equals(path, _panoramaAutoOpenDeclined, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        // Not awaited: the caller is the tab that just showed the picture, which must not wait for the pixels to load
+        _ = OpenPanoramaByItselfAsync();
+    }
+
+    private async Task OpenPanoramaByItselfAsync()
+    {
+        _isOpeningPanorama = true;
+        try
+        {
+            await ShowPanoramaAsync().ConfigureAwait(true);
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(ImageViewer), nameof(OpenPanoramaByItselfAsync), e);
+        }
+        finally
+        {
+            _isOpeningPanorama = false;
+        }
+    }
+
+    private void OnPanoramaExitRequested(object? sender, EventArgs e)
+    {
+        ZoomPanControl.IsEnabled = true;
+
+        // Closing the sphere is a choice about this picture, which reopening it by itself would undo
+        _panoramaAutoOpenDeclined = _tab.Model?.FileInfo?.FullName;
+    }
+
+    #endregion
+
     void INavigableContent.Magnify(PointerDeltaEventArgs e) =>
         ZoomPanControl.ZoomWithPointerWheelCore(e.Delta.Y > 0, e.GetPosition(this));
 
@@ -451,6 +598,8 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
     public void Dispose()
     {
         ZoomPanControl.ScaleChanged -= OnScaleChanged;
+        Panorama.ExitRequested -= OnPanoramaExitRequested;
+        Panorama.Dispose();
         MainPanel.LayoutUpdated -= OnMotionPhotoBadgeAnchorChanged;
         MotionPhotoView.LayoutUpdated -= OnMotionPhotoBadgeAnchorChanged;
         SecondaryMotionPhotoView.LayoutUpdated -= OnMotionPhotoBadgeAnchorChanged;

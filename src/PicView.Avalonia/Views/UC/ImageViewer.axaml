@@ -74,6 +74,11 @@
                 </customControls:AutoScrollViewer>
             </zoom:ZoomPanControl>
         </LayoutTransformControl>
+        <!--  A 360 photo is shown here, above the flat image, as a sphere the view is turned inside of  -->
+        <uc:PanoramaView
+            x:Name="Panorama"
+            IsVisible="False"
+            ZIndex="3" />
         <!--  Moved into the NavigableView's overlay host while this viewer is shown, above its chrome  -->
         <uc:ZoomPreviewer
             x:Name="ZoomPreview"

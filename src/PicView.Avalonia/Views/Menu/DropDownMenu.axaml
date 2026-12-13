@@ -347,6 +347,27 @@
                 Padding="15,7,15,7"
                 Text="{Binding Translation.Crop.Value}"
                 x:Name="CropButton" />
+            <!--  Panorama  -->
+            <customControls:TextIconButton
+                Background="Transparent"
+                Classes="hover"
+                Click="Close_OnClick"
+                Command="{Binding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.Panorama}"
+                DockPanel.Dock="Top"
+                Focusable="True"
+                Foreground="{DynamicResource MainTextColor}"
+                Icon="{StaticResource PanoramaImage}"
+                IconHeight="14"
+                IconMargin="0,0,7,0"
+                IconWidth="14"
+                IsEnabled="{Binding Availability.CanPanorama.Value}"
+                IsTabStop="True"
+                IsVisible="{Binding TopTitlebarViewModel.DropDownMenu.IsExtraButtonsVisible.Value}"
+                Padding="15,7,15,7"
+                Text="{Binding Translation.Panorama.Value}"
+                ToolTip.Tip="{Binding Translation.PanoramaHint.Value}"
+                x:Name="PanoramaButton" />
 
             <!--  Comparison  -->
             <customControls:TextIconButton

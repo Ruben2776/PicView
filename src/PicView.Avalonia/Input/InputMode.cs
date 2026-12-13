@@ -16,6 +16,9 @@ public enum InputMode
 
     // The expanded gallery covers the image, so it ranks above what the image is doing
     Gallery,
+
+    // A 360 photo fills the view and takes the turning, zooming and Escape itself
+    Panorama,
     Crop,
     Renaming,
     Dialog
@@ -33,7 +36,8 @@ public readonly record struct InputModeState(
     bool IsCropping = false,
     bool IsMotionPhotoActive = false,
     bool IsAnimatedImageActive = false,
-    bool IsGalleryExpanded = false)
+    bool IsGalleryExpanded = false,
+    bool IsPanoramaActive = false)
 {
     /// <summary>
     /// Returns the highest-ranked Input Mode that applies.
@@ -60,6 +64,11 @@ public readonly record struct InputModeState(
             return InputMode.Gallery;
         }
 
+        if (IsPanoramaActive)
+        {
+            return InputMode.Panorama;
+        }
+
         if (IsMotionPhotoActive)
         {
             return InputMode.MotionPhoto;
@@ -78,7 +87,7 @@ public static class InputModeExtensions
         /// doing nothing.
         /// </summary>
         public bool IsBlocking() =>
-            mode is InputMode.Dialog or InputMode.Renaming or InputMode.Crop;
+            mode is InputMode.Dialog or InputMode.Renaming or InputMode.Crop or InputMode.Panorama;
 
         /// <summary>
         /// Whether the blocking <paramref name="mode"/> lets the ordinary <paramref name="action"/> run there.
@@ -94,6 +103,10 @@ public static class InputModeExtensions
                                       or Actions.Rotate90 or Actions.Rotate180 or Actions.Rotate270 or Actions.Flip ||
                                   KeybindCategoryDefinition.IsWindowAction(action),
                 InputMode.Dialog => KeybindCategoryDefinition.IsWindowAction(action),
+                // The sphere takes the turning and zooming itself; only the Action that closes it and the Window
+                // Actions still run
+                InputMode.Panorama => action is Actions.Panorama ||
+                                      KeybindCategoryDefinition.IsWindowAction(action),
                 _ => false
             };
 

@@ -24,6 +24,7 @@ public static class InputModes
             IsRenaming: vm.IsEditableTitlebarOpen.CurrentValue,
             IsCropping: activeTab?.CropService?.IsCropping ?? false,
             IsMotionPhotoActive: activeTab?.CurrentView.Value is NavigableView { Viewer: ImageViewer { IsMotionPhotoActive: true } },
+            IsPanoramaActive: activeTab?.CurrentView.Value is NavigableView { Viewer: ImageViewer { IsPanoramaActive: true } },
             IsAnimatedImageActive: IsAnimated(activeTab?.Model?.ImageType) ||
                                    IsAnimated(activeTab?.SecondaryImageType.CurrentValue),
             IsGalleryExpanded: activeTab?.Gallery.IsGalleryExpanded.CurrentValue ?? false);

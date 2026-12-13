@@ -215,6 +215,12 @@ public class UIProperties
     public bool RecycleOnSave { get; set; } = true;
 
     /// <summary>
+    /// Whether a picture with the 2:1 shape of a spherical panorama (or one whose metadata declares it)
+    /// is opened as a sphere by itself, without the user asking for it.
+    /// </summary>
+    public bool AutoRecognizePanorama { get; set; } = true;
+
+    /// <summary>
     /// Indicates whether the application limits the background color to just behind the picture.
     /// </summary>
     public bool IsConstrainBackgroundColorEnabled { get; set; } = false;
