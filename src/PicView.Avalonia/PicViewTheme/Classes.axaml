@@ -103,10 +103,10 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
         <Setter Property="BorderThickness" Value="2" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GalleryItemBorderColor}" />
 
         <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="BorderBrush" Value="{DynamicResource MainBorderColor}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxHoverBorderColor}" />
         </Style>
 
         <Style Selector="^.current:disabled">
