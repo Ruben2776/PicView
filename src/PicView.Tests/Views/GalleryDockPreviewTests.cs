@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.Gallery;
@@ -46,6 +47,37 @@ public class GalleryDockPreviewTests
         {
             window.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public void Icon_ReplacesTheLogo_AndNullBringsItBack()
+    {
+        var preview = new GalleryDockPreview();
+        var logo = preview.FindControl<Image>("Logo")!;
+        var startUpLogo = logo.Source;
+        var icon = new DrawingImage();
+
+        preview.Icon = icon;
+        Assert.Same(icon, logo.Source);
+
+        preview.Icon = null;
+        Assert.Same(startUpLogo, logo.Source);
+    }
+
+    [AvaloniaFact]
+    public void IconSize_SizesThePicture_AndByDefaultItFillsTheWindowContent()
+    {
+        var preview = new GalleryDockPreview();
+        var box = preview.FindControl<Viewbox>("IconBox")!;
+        Assert.True(double.IsNaN(box.Width));
+        Assert.True(double.IsNaN(box.Height));
+
+        preview.IconSize = 26;
+        Assert.Equal(26, box.Width);
+        Assert.Equal(26, box.Height);
+
+        preview.IconSize = double.NaN;
+        Assert.True(double.IsNaN(box.Width));
     }
 
     [AvaloniaFact]

@@ -23,7 +23,7 @@
                 x:Name="Strip">
                 <customControls:GalleryDockDots x:Name="Dots" />
             </Border>
-            <Viewbox Margin="14">
+            <Viewbox Margin="14" x:Name="IconBox">
                 <Image Source="{StaticResource LogoImage}" x:Name="Logo" />
             </Viewbox>
         </DockPanel>
