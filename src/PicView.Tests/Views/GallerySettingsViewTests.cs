@@ -44,7 +44,8 @@ public class GallerySettingsViewTests
 
         public ComboBox DockedStretch => View.FindControl<ComboBox>("DockedGalleryComboBox")!;
         public ComboBox ExpandedStretch => View.FindControl<ComboBox>("FullGalleryComboBox")!;
-        public ComboBox DisplayMode => View.FindControl<ComboBox>("DisplayModeComboBox")!;
+        public Button DisplayModeButton(GalleryDisplayMode mode) =>
+            View.FindControl<Button>($"DisplayMode{mode}Button")!;
         public CustomSlider DockedSize => View.FindControl<CustomSlider>("DockedGallerySlider")!;
         public CustomSlider ExpandedSize => View.FindControl<CustomSlider>("ExpandedGallerySlider")!;
         public Button DockButton(string side) => View.FindControl<Button>($"Show{side}DockedGalleryButton")!;
@@ -139,12 +140,30 @@ public class GallerySettingsViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    private static readonly GalleryDisplayMode[] DisplayModes =
+        [GalleryDisplayMode.Grid, GalleryDisplayMode.Masonry, GalleryDisplayMode.Rows];
+
+    // The display mode buttons marked current
+    private static GalleryDisplayMode[] CurrentDisplayModes(Page page) =>
+        DisplayModes.Where(mode => page.DisplayModeButton(mode).Classes.Contains("current")).ToArray();
+
+    // As a click does: the button's command runs only while the button is enabled
+    private static void Click(Button button)
+    {
+        if (button.IsEffectivelyEnabled && button.Command is { } command && command.CanExecute(button.CommandParameter))
+        {
+            command.Execute(button.CommandParameter);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private static void AssertShows(Page page, MainWindowViewModel window)
     {
         var (docked, expanded, displayMode, dockedSize, expandedSize) = LookOf(window);
         Assert.Equal(docked, Selected<GalleryStretchMode>(page.DockedStretch));
         Assert.Equal(expanded, Selected<GalleryStretchMode>(page.ExpandedStretch));
-        Assert.Equal(displayMode, Selected<GalleryDisplayMode>(page.DisplayMode));
+        Assert.Equal([displayMode], CurrentDisplayModes(page));
         Assert.Equal(dockedSize, page.DockedSize.Value);
         Assert.Equal(expandedSize, page.ExpandedSize.Value);
     }
@@ -242,7 +261,7 @@ public class GallerySettingsViewTests
             // The first window's values, which the page must not still be showing
             Select(page.DockedStretch, GalleryStretchMode.Uniform);
             Select(page.ExpandedStretch, GalleryStretchMode.Square);
-            Select(page.DisplayMode, GalleryDisplayMode.Grid);
+            Click(page.DisplayModeButton(GalleryDisplayMode.Grid));
 
             Assert.Equal(GalleryStretchMode.Uniform, page.B.WindowSettings.Gallery.DockedGalleryStretchMode.Value);
             Assert.Equal(GalleryStretchMode.Square, page.B.WindowSettings.Gallery.ExpandedGalleryStretchMode.Value);
@@ -301,7 +320,7 @@ public class GallerySettingsViewTests
             {
                 Select(page.DockedStretch, GalleryStretchMode.Square);
                 Select(page.ExpandedStretch, GalleryStretchMode.FillSquare);
-                Select(page.DisplayMode, GalleryDisplayMode.Masonry);
+                Click(page.DisplayModeButton(GalleryDisplayMode.Masonry));
                 page.DockedSize.Value = 140;
                 page.ExpandedSize.Value = 240;
                 Dispatcher.UIThread.RunJobs();
@@ -380,7 +399,7 @@ public class GallerySettingsViewTests
             Assert.Equal(0, page.Commands());
             Assert.Equal(b, LookOf(page.B));
 
-            Select(page.DisplayMode, GalleryDisplayMode.Masonry);
+            Click(page.DisplayModeButton(GalleryDisplayMode.Masonry));
             Assert.Equal(GalleryDisplayMode.Masonry, page.B.WindowSettings.Gallery.ExpandedGalleryDisplayMode.Value);
             Assert.Equal(1, page.Commands());
             Assert.Equal(record, RecordLook());
@@ -508,6 +527,65 @@ public class GallerySettingsViewTests
 
             // Every button is disabled, as their command has nothing to run, yet none is the current one
             Assert.Empty(CurrentSides(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void DisplayModeButtons_EachShowAPreviewOfTheirMode()
+    {
+        var page = Show();
+        try
+        {
+            Assert.Single(page.DisplayModeButton(GalleryDisplayMode.Grid).GetVisualDescendants()
+                .OfType<GalleryGridPreview>());
+            Assert.Single(page.DisplayModeButton(GalleryDisplayMode.Masonry).GetVisualDescendants()
+                .OfType<GalleryMasonryPreview>());
+            Assert.Single(page.DisplayModeButton(GalleryDisplayMode.Rows).GetVisualDescendants()
+                .OfType<GalleryRowsPreview>());
+            Assert.All(DisplayModes, mode => Assert.NotNull(page.DisplayModeButton(mode).GetVisualDescendants()
+                .OfType<GalleryLayoutPreview>().Single().Icon));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CurrentDisplayMode_IsTheOnlyOneMarkedCurrent_AndDisabled()
+    {
+        var page = Show();
+        try
+        {
+            Assert.Equal([GalleryDisplayMode.Grid], CurrentDisplayModes(page));
+            Assert.Equal([GalleryDisplayMode.Grid],
+                DisplayModes.Where(mode => !page.DisplayModeButton(mode).IsEnabled).ToArray());
+
+            page.Activate(page.B);
+
+            Assert.Equal([GalleryDisplayMode.Rows], CurrentDisplayModes(page));
+            Assert.Equal([GalleryDisplayMode.Rows],
+                DisplayModes.Where(mode => !page.DisplayModeButton(mode).IsEnabled).ToArray());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ClickingTheCurrentDisplayMode_RunsNoCommand()
+    {
+        var page = Show();
+        try
+        {
+            Click(page.DisplayModeButton(GalleryDisplayMode.Grid));
+
+            Assert.Equal(0, page.Commands());
         }
         finally
         {

@@ -160,13 +160,13 @@ public class GalleryDisplayModeSwitchingTests
 
     // A context menu takes its DataContext from its control as it opens; the tests give it directly, so no popup opens
     [AvaloniaTheory]
-    [InlineData("DisplayModeMasonryItem", GalleryDisplayMode.Masonry)]
-    [InlineData("DisplayModeRowsItem", GalleryDisplayMode.Rows)]
-    public void SettingsComboBox_PickingAnItem_SetsThatDisplayMode(string itemName, GalleryDisplayMode expected)
+    [InlineData(GalleryDisplayMode.Masonry)]
+    [InlineData(GalleryDisplayMode.Rows)]
+    public void SettingsButton_Clicked_SetsThatDisplayMode(GalleryDisplayMode expected)
     {
         WithGallerySettings((gallery, view) =>
         {
-            view.FindControl<ComboBox>("DisplayModeComboBox")!.SelectedItem = view.FindControl<ComboBoxItem>(itemName);
+            Click(DisplayModeButton(view, expected));
 
             Assert.Equal(expected, gallery.ExpandedGalleryDisplayMode.Value);
             Assert.Equal(expected is GalleryDisplayMode.Rows, gallery.RowsWasLastUsedDisplayMode);
@@ -175,14 +175,13 @@ public class GalleryDisplayModeSwitchingTests
     }
 
     [AvaloniaFact]
-    public void SettingsComboBox_PickingGridAfterRows_SetsGridAndStillRemembersRows()
+    public void SettingsButton_GridAfterRows_SetsGridAndStillRemembersRows()
     {
         WithGallerySettings((gallery, view) =>
         {
-            var comboBox = view.FindControl<ComboBox>("DisplayModeComboBox")!;
-            comboBox.SelectedItem = view.FindControl<ComboBoxItem>("DisplayModeRowsItem");
+            Click(DisplayModeButton(view, GalleryDisplayMode.Rows));
 
-            comboBox.SelectedItem = view.FindControl<ComboBoxItem>("DisplayModeGridItem");
+            Click(DisplayModeButton(view, GalleryDisplayMode.Grid));
 
             Assert.Equal(GalleryDisplayMode.Grid, gallery.ExpandedGalleryDisplayMode.Value);
             Assert.True(gallery.RowsWasLastUsedDisplayMode);
@@ -191,48 +190,47 @@ public class GalleryDisplayModeSwitchingTests
     }
 
     [AvaloniaTheory]
-    [InlineData("DisplayModeGridItem", GalleryDisplayMode.Grid)]
-    [InlineData("DisplayModeMasonryItem", GalleryDisplayMode.Masonry)]
-    [InlineData("DisplayModeRowsItem", GalleryDisplayMode.Rows)]
-    public void SettingsComboBox_CommandSetsDisplayMode_ShowsIt(string itemName, GalleryDisplayMode mode)
+    [InlineData(GalleryDisplayMode.Grid)]
+    [InlineData(GalleryDisplayMode.Masonry)]
+    [InlineData(GalleryDisplayMode.Rows)]
+    public void SettingsButtons_CommandSetsDisplayMode_MarksItsButtonCurrent(GalleryDisplayMode mode)
     {
         WithGallerySettings((gallery, view) =>
         {
-            var comboBox = view.FindControl<ComboBox>("DisplayModeComboBox")!;
-
-            // Pick something else in the combo box first, so it has to follow the command rather than keep its selection
-            comboBox.SelectedIndex = mode is GalleryDisplayMode.Grid ? 1 : 0;
+            // Another mode first, so the buttons have to follow the command
+            gallery.SetExpandedDisplayModeCommand.Execute(mode is GalleryDisplayMode.Grid
+                ? GalleryDisplayMode.Masonry
+                : GalleryDisplayMode.Grid);
             gallery.SetExpandedDisplayModeCommand.Execute(mode);
+            Dispatcher.UIThread.RunJobs();
 
-            Assert.Same(view.FindControl<ComboBoxItem>(itemName), comboBox.SelectedItem);
+            Assert.Equal([mode], CurrentDisplayModes(view));
         });
     }
 
     [AvaloniaFact]
-    public void SettingsComboBox_ToggleCommandFromGrid_ShowsMasonry()
+    public void SettingsButtons_ToggleCommandFromGrid_MarksMasonryCurrent()
     {
         WithGallerySettings((gallery, view) =>
         {
             gallery.ToggleExpandedDisplayModeCommand.Execute(Unit.Default);
+            Dispatcher.UIThread.RunJobs();
 
-            Assert.Same(view.FindControl<ComboBoxItem>("DisplayModeMasonryItem"),
-                view.FindControl<ComboBox>("DisplayModeComboBox")!.SelectedItem);
+            Assert.Equal([GalleryDisplayMode.Masonry], CurrentDisplayModes(view));
         });
     }
 
-    // Review Focus 4. Showing the settings selects the saved mode in the combo box, which raises SelectionChanged and so
-    // runs the command. In every saved state that must write nothing: no new value, no change to which of Masonry and
-    // Rows was used last, no save
+    // Showing the settings marks the saved mode's button current. In every saved state that must write nothing: no new
+    // value, no change to which of Masonry and Rows was used last, no save
     [AvaloniaTheory]
-    [InlineData(GalleryDisplayMode.Grid, true, "DisplayModeGridItem")]
-    [InlineData(GalleryDisplayMode.Grid, false, "DisplayModeGridItem")]
-    [InlineData(GalleryDisplayMode.Masonry, false, "DisplayModeMasonryItem")]
-    [InlineData(GalleryDisplayMode.Rows, true, "DisplayModeRowsItem")]
+    [InlineData(GalleryDisplayMode.Grid, true)]
+    [InlineData(GalleryDisplayMode.Grid, false)]
+    [InlineData(GalleryDisplayMode.Masonry, false)]
+    [InlineData(GalleryDisplayMode.Rows, true)]
     // A file edited by hand, where the last used mode disagrees with the saved one, is left as it is too
-    [InlineData(GalleryDisplayMode.Masonry, true, "DisplayModeMasonryItem")]
-    [InlineData(GalleryDisplayMode.Rows, false, "DisplayModeRowsItem")]
-    public void SettingsComboBox_Shown_ShowsTheSavedModeAndWritesNothing(GalleryDisplayMode saved, bool rowsWasLastUsed,
-        string itemName)
+    [InlineData(GalleryDisplayMode.Masonry, true)]
+    [InlineData(GalleryDisplayMode.Rows, false)]
+    public void SettingsButtons_Shown_MarkTheSavedModeAndWriteNothing(GalleryDisplayMode saved, bool rowsWasLastUsed)
     {
         Settings.Gallery.ExpandedGalleryDisplayMode = saved;
         Settings.Gallery.RowsWasLastUsedDisplayMode = rowsWasLastUsed;
@@ -256,8 +254,7 @@ public class GalleryDisplayModeSwitchingTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Same(view.FindControl<ComboBoxItem>(itemName),
-                view.FindControl<ComboBox>("DisplayModeComboBox")!.SelectedItem);
+            Assert.Equal([saved], CurrentDisplayModes(view));
             // The setting publishes no new value, and nothing writes the record or saves
             Assert.Equal(0, published);
             // The save was not called. It ends at once here, which can leave the idle task in place even after a
@@ -294,6 +291,24 @@ public class GalleryDisplayModeSwitchingTests
             saveGallerySettings: save ?? (static () => ValueTask.FromResult(true)));
 
     // The Settings window edits the Active Main Window, here the only one, whose gallery settings are given
+    private static Button DisplayModeButton(GallerySettingsView view, GalleryDisplayMode mode) =>
+        view.FindControl<Button>($"DisplayMode{mode}Button")!;
+
+    private static GalleryDisplayMode[] CurrentDisplayModes(GallerySettingsView view) =>
+        new[] { GalleryDisplayMode.Grid, GalleryDisplayMode.Masonry, GalleryDisplayMode.Rows }
+            .Where(mode => DisplayModeButton(view, mode).Classes.Contains("current")).ToArray();
+
+    // As a click does: the button's command runs only while the button is enabled
+    private static void Click(Button button)
+    {
+        if (button.IsEffectivelyEnabled && button.Command is { } command && command.CanExecute(button.CommandParameter))
+        {
+            command.Execute(button.CommandParameter);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private static void WithGallerySettings(Action<WindowGallerySettings, GallerySettingsView> test)
     {
         var core = NewCore();
@@ -302,6 +317,7 @@ public class GalleryDisplayModeSwitchingTests
         var view = new GallerySettingsView();
         var window = new Window { DataContext = core, Content = view };
         window.Show();
+        Dispatcher.UIThread.RunJobs();
         try
         {
             test(gallery, view);

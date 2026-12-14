@@ -75,7 +75,6 @@ public partial class GallerySettingsView : UserControl
         {
             Select(DockedGalleryComboBox, look.DockedStretch);
             Select(FullGalleryComboBox, look.ExpandedStretch);
-            Select(DisplayModeComboBox, look.ExpandedDisplayMode);
         }
         finally
         {
@@ -119,19 +118,6 @@ public partial class GallerySettingsView : UserControl
         }
 
         comboBox.SelectedItem = null;
-    }
-
-    private void DisplayModeComboBox_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_isShowingLook ||
-            DisplayModeComboBox.SelectedItem is not ComboBoxItem { Tag: GalleryDisplayMode mode } ||
-            ActiveGallerySettings() is not { } settings)
-        {
-            return;
-        }
-
-        // The same command as the gallery's own display mode menus
-        Execute(settings.SetExpandedDisplayModeCommand, mode);
     }
 
     private void StretchComboBox_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
