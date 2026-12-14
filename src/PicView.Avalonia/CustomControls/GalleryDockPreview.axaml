@@ -1,6 +1,7 @@
 <UserControl
     x:Class="PicView.Avalonia.CustomControls.GalleryDockPreview"
     xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Border
@@ -19,31 +20,11 @@
                 MinHeight="25"
                 MinWidth="25"
                 x:Name="Strip">
-                <StackPanel
-                    HorizontalAlignment="Center"
-                    Orientation="Horizontal"
-                    Spacing="4"
-                    VerticalAlignment="Center"
-                    x:Name="Dots">
-                    <Ellipse Classes="galleryDockDot" />
-                    <Ellipse Classes="galleryDockDot" />
-                    <Ellipse Classes="galleryDockDot" />
-                    <Ellipse Classes="galleryDockDot" />
-                    <Ellipse Classes="galleryDockDot" />
-                    <Ellipse Classes="galleryDockDot" />
-                </StackPanel>
+                <customControls:GalleryDockDots Fill="{DynamicResource StartUpMenuForeground}" x:Name="Dots" />
             </Border>
             <Viewbox Margin="14">
                 <Image Source="{StaticResource LogoImage}" x:Name="Logo" />
             </Viewbox>
         </DockPanel>
     </Border>
-
-    <UserControl.Styles>
-        <Style Selector="Ellipse.galleryDockDot">
-            <Setter Property="Width" Value="5" />
-            <Setter Property="Height" Value="5" />
-            <Setter Property="Fill" Value="{DynamicResource StartUpMenuForeground}" />
-        </Style>
-    </UserControl.Styles>
 </UserControl>
