@@ -25,7 +25,7 @@ public class GalleryDockPreviewTests
         {
             var preview = new GalleryDockPreview { Position = position };
             Assert.Equal(dock, DockPanel.GetDock(preview.FindControl<Border>("Strip")!));
-            Assert.Equal(orientation, preview.FindControl<StackPanel>("Dots")!.Orientation);
+            Assert.Equal(orientation, preview.FindControl<GalleryDockDots>("Dots")!.Orientation);
         }
     }
 
