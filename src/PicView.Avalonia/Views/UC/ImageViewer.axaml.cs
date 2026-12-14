@@ -24,6 +24,7 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
 {
     private bool _isInitialized;
     private bool _isLoadedOnce;
+    private bool _isFollowingMotionPhotoButton;
     private DisposableBag _disposables;
     private ScaleTransform? _flipTransform;
     private bool _animatesNextFlip;
@@ -53,9 +54,6 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
 
         _isLoadedOnce = true;
 
-        // Made now, not with the rest of the motion photo setup, so a hidden button is never drawn first
-        FollowMotionPhotoButtonVisibility();
-
         Dispatcher.UIThread.Post(InitializeImageTransformer, DispatcherPriority.Background);
 
         Dispatcher.UIThread.Post(InitializeMotionPhoto, DispatcherPriority.ApplicationIdle);
@@ -63,15 +61,19 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
 
     /// <summary>
     /// Shows the motion photo button only as <see cref="MotionPhotoButton.IsShown"/> allows: it can be hidden
-    /// everywhere, or only while this window is fullscreen, and it hides with the UI.
+    /// everywhere, or only while this window is fullscreen, and it hides with the UI. The button host starts hidden
+    /// and this runs once, when the first motion photo is shown, so a viewer that never shows one never reads the
+    /// settings.
     /// </summary>
     private void FollowMotionPhotoButtonVisibility()
     {
-        if (TopLevel.GetTopLevel(this) is not MainWindow { ViewModel: { } windowViewModel })
+        if (_isFollowingMotionPhotoButton ||
+            TopLevel.GetTopLevel(this) is not MainWindow { ViewModel: { } windowViewModel })
         {
             return;
         }
 
+        _isFollowingMotionPhotoButton = true;
         var globalSettings = windowViewModel.GlobalSettings;
         globalSettings.ShowMotionPhotoButton
             .CombineLatest(globalSettings.ShowMotionPhotoButtonInFullscreen,
@@ -215,6 +217,12 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
         var comparing = tabViewModel.IsComparing.Value;
         MotionPhotoView.OnImageChanged(comparing ? null : tabViewModel.Model);
         SecondaryMotionPhotoView.OnImageChanged(comparing ? null : tabViewModel.SecondaryModel);
+        if (IsMotionPhotoActive)
+        {
+            // In the same pass that shows the badge, so a hidden button is never drawn
+            FollowMotionPhotoButtonVisibility();
+        }
+
         UpdateMotionPhotoBadgePositions();
     }
 
