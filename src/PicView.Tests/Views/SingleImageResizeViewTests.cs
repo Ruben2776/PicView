@@ -73,6 +73,45 @@ public class SingleImageResizeViewTests
     }
 
     [AvaloniaTheory]
+    [InlineData(220)]
+    [InlineData(300)]
+    public void Compact_PutsTheLinkAtTheRightOfWidthAndHeight_MidwayBetweenThem(double width)
+    {
+        var (view, window) = Show(width, 900, Presenter.DockedLeftPseudoClass);
+        // In pixels, as the view model would show it
+        view.FindControl<Control>("PercentWidthTextBox")!.IsVisible = false;
+        view.FindControl<Control>("PercentHeightTextBox")!.IsVisible = false;
+        window.UpdateLayout();
+        Assert.True(view.IsCompact);
+
+        var widthBox = view.FindControl<Control>("PixelWidthTextBox")!;
+        var link = view.FindControl<Control>("LinkChainButton")!;
+        var linkAt = At(view, "LinkChainButton");
+        var widthMiddle = At(view, "PixelWidthTextBox").Y + widthBox.Bounds.Height / 2;
+        var heightMiddle = At(view, "PixelHeightTextBox").Y + widthBox.Bounds.Height / 2;
+
+        // Beside the boxes, not between them
+        Assert.True(linkAt.X >= At(view, "PixelWidthTextBox").X + widthBox.Bounds.Width);
+        Assert.True(linkAt.X + link.Bounds.Width <= width + 0.5);
+        Assert.Equal((widthMiddle + heightMiddle) / 2, linkAt.Y + link.Bounds.Height / 2, 0);
+        // Height follows Width with no row left for the link
+        Assert.True(At(view, "HeightPanel").Y - (At(view, "WidthPanel").Y + view.FindControl<Control>("WidthPanel")!.Bounds.Height) <= 14.5);
+        Assert.True(view.FindControl<LinkBracket>("LinkBracket")!.IsEffectivelyVisible);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TwoColumns_HidesTheBracket()
+    {
+        var (view, window) = Show(900, 900, Presenter.DockedLeftPseudoClass);
+
+        Assert.False(view.IsCompact);
+        Assert.False(view.FindControl<LinkBracket>("LinkBracket")!.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
     [InlineData(Presenter.WindowedPseudoClass)]
     [InlineData(Presenter.FloatingPseudoClass)]
     [InlineData(Presenter.DockedLeftPseudoClass)]

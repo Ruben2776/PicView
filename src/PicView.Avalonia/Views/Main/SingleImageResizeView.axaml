@@ -12,7 +12,7 @@
         Two layouts: compact when the two columns do not fit the width the view has (see AdaptiveView).
         - Two columns: Width | link | Height, then Quality | Convert to, with the buttons side by side.
         The info rows show their values beside their label.
-        - Compact (:compact): a single column, with the buttons stacked and the info values under their label.
+        - Compact (:compact): a single column, with Width and Height bracketed to the link at their right, the buttons stacked and the info values under their label.
         The options stack on their own (:stacked) where their label needs more width than the form's two columns.
         The controls stretch to the room they have, up to a width that keeps them readable on a wide edge.
     -->
@@ -33,6 +33,10 @@
         </Style>
         <Style Selector="StackPanel#HeightPanel">
             <Setter Property="Grid.Column" Value="2" />
+        </Style>
+        <!--  Only the single column brackets Width and Height to the link  -->
+        <Style Selector="customControls|LinkBracket#LinkBracket">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="StackPanel#QualityPanel">
             <Setter Property="Grid.Row" Value="1" />
@@ -56,19 +60,34 @@
             <Setter Property="Grid.Column" Value="0" />
             <Setter Property="Grid.ColumnSpan" Value="3" />
         </Style>
+        <!--  Width and Height leave room at their right for the link, which a bracket joins them to  -->
+        <Style Selector="main|SingleImageResizeView:compact StackPanel#WidthPanel, main|SingleImageResizeView:compact StackPanel#HeightPanel">
+            <Setter Property="Margin" Value="0,0,44,14" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:compact :is(Control)#LinkChainButton, main|SingleImageResizeView:compact customControls|LinkBracket#LinkBracket">
+            <Setter Property="Grid.RowSpan" Value="2" />
+        </Style>
+        <!--  Midway between the two boxes: their labels above, and Height's margin below  -->
         <Style Selector="main|SingleImageResizeView:compact :is(Control)#LinkChainButton">
-            <Setter Property="Grid.Row" Value="1" />
-            <Setter Property="Margin" Value="0,-8,0,6" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,20,0,14" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:compact customControls|LinkBracket#LinkBracket">
+            <Setter Property="IsVisible" Value="True" />
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+        <Style Selector="main|SingleImageResizeView:compact customControls|LinkBracket#LinkBracket:disabled">
+            <Setter Property="Opacity" Value="0.25" />
         </Style>
         <Style Selector="main|SingleImageResizeView:compact StackPanel#HeightPanel">
-            <Setter Property="Grid.Row" Value="2" />
+            <Setter Property="Grid.Row" Value="1" />
         </Style>
         <Style Selector="main|SingleImageResizeView:compact StackPanel#QualityPanel">
-            <Setter Property="Grid.Row" Value="3" />
+            <Setter Property="Grid.Row" Value="2" />
         </Style>
         <Style Selector="main|SingleImageResizeView:compact Panel#ConversionPanel">
-            <Setter Property="Grid.Row" Value="4" />
+            <Setter Property="Grid.Row" Value="3" />
         </Style>
         <Style Selector="main|SingleImageResizeView:compact Grid.infoValues">
             <Setter Property="Grid.Row" Value="1" />
@@ -326,6 +345,15 @@
                                     IsEnabled="{Binding !ResizeImageViewModel.IsNoResize.Value}"
                                     Width="38"
                                     x:Name="LinkChainButton" />
+
+                                <!--  Compact: joins Width and Height to the link at their right  -->
+                                <customControls:LinkBracket
+                                    IsEnabled="{Binding !ResizeImageViewModel.IsNoResize.Value}"
+                                    Link="{Binding #LinkChainButton}"
+                                    Lower="{Binding #HeightPanel}"
+                                    Stroke="{DynamicResource MainTextColor}"
+                                    Upper="{Binding #WidthPanel}"
+                                    x:Name="LinkBracket" />
 
                                 <StackPanel
                                     Classes="field"
