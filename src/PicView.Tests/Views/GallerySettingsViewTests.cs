@@ -1,4 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Config;
@@ -41,6 +47,7 @@ public class GallerySettingsViewTests
         public ComboBox DisplayMode => View.FindControl<ComboBox>("DisplayModeComboBox")!;
         public CustomSlider DockedSize => View.FindControl<CustomSlider>("DockedGallerySlider")!;
         public CustomSlider ExpandedSize => View.FindControl<CustomSlider>("ExpandedGallerySlider")!;
+        public Button DockButton(string side) => View.FindControl<Button>($"Show{side}DockedGalleryButton")!;
 
         public void Activate(MainWindowViewModel? window)
         {
@@ -384,4 +391,143 @@ public class GallerySettingsViewTests
             page.Window.Close();
         }
     }
-}
+
+    private static readonly string[] Sides = ["Bottom", "Top", "Right", "Left"];
+
+    // As the gallery view model does once the docked gallery shows at that edge of the active tab
+    private static void ShowDockedAt(MainWindowViewModel window, GalleryDockPosition position)
+    {
+        var gallery = window.WindowTabs.ActiveTab.Value.Gallery;
+        gallery.IsBottomDocked.Value = position == GalleryDockPosition.Bottom;
+        gallery.IsTopDocked.Value = position == GalleryDockPosition.Top;
+        gallery.IsLeftDocked.Value = position == GalleryDockPosition.Left;
+        gallery.IsRightDocked.Value = position == GalleryDockPosition.Right;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // The current dock position's button: the accent border around it, at full opacity
+    private static bool IsMarkedCurrent(Button button)
+    {
+        var presenter = button.GetVisualDescendants().OfType<ContentPresenter>()
+            .First(static p => p.Name == "PART_ContentPresenter");
+        return button.Opacity == 1 &&
+               presenter.BorderBrush is ISolidColorBrush { Color: var color } &&
+               color == ResourceColor("AccentColor");
+    }
+
+    private static string[] MarkedSides(Page page) =>
+        Sides.Where(side => IsMarkedCurrent(page.DockButton(side))).ToArray();
+
+    // The accent resources start as colors and become brushes once the color theme is applied
+    private static Color ResourceColor(string key)
+    {
+        var application = Application.Current!;
+        Assert.True(application.TryGetResource(key, application.ActualThemeVariant, out var value));
+        return value switch
+        {
+            Color color => color,
+            ISolidColorBrush brush => brush.Color,
+            _ => throw new InvalidOperationException($"{key} is {value}")
+        };
+    }
+
+    [AvaloniaFact]
+    public void DockButtons_EachShowAPreviewOfTheirPosition()
+    {
+        var page = Show();
+        try
+        {
+            foreach (var (side, position) in new[]
+                     {
+                         ("Bottom", GalleryDockPosition.Bottom), ("Top", GalleryDockPosition.Top),
+                         ("Right", GalleryDockPosition.Right), ("Left", GalleryDockPosition.Left)
+                     })
+            {
+                var preview = page.DockButton(side).GetVisualDescendants().OfType<GalleryDockPreview>().Single();
+                Assert.Equal(position, preview.Position);
+            }
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CurrentDockPosition_IsMarkedWithAccentAtFullOpacity()
+    {
+        var page = Show();
+        try
+        {
+            ShowDockedAt(page.A, GalleryDockPosition.Bottom);
+            Assert.Equal(["Bottom"], MarkedSides(page));
+            Assert.False(page.DockButton("Bottom").IsEnabled);
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ClickingLeftPreview_DocksLeft()
+    {
+        var page = Show();
+        try
+        {
+            ShowDockedAt(page.A, GalleryDockPosition.Bottom);
+            var gallery = page.A.WindowTabs.ActiveTab.Value.Gallery;
+            GalleryDockPosition? docked = null;
+            gallery.DockAtCommand.Subscribe(position => docked = position);
+
+            // On the preview in the middle of the button, which must not take the click from it
+            var left = page.DockButton("Left");
+            var center = left.TranslatePoint(new Point(left.Bounds.Width / 2, left.Bounds.Height / 2), page.Window)!.Value;
+            page.Window.MouseDown(center, MouseButton.Left);
+            page.Window.MouseUp(center, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(GalleryDockPosition.Left, docked);
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ActiveWindowChange_MovesCurrentMarker()
+    {
+        var page = Show();
+        try
+        {
+            ShowDockedAt(page.A, GalleryDockPosition.Bottom);
+            ShowDockedAt(page.B, GalleryDockPosition.Top);
+
+            page.Activate(page.B);
+
+            Assert.Equal(["Top"], MarkedSides(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void NoActiveWindow_NoButtonIsMarkedCurrent()
+    {
+        var page = Show();
+        try
+        {
+            ShowDockedAt(page.A, GalleryDockPosition.Bottom);
+
+            page.Activate(null);
+
+            Assert.Empty(MarkedSides(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }}

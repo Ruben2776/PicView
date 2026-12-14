@@ -92,6 +92,33 @@
         <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
     </Style>
 
+    <!--  A gallery dock position with its preview. The current one is disabled, yet shows as chosen, not faded; with no
+          Main Window open, every one is disabled and none is current  -->
+    <Style Selector="Button.galleryDockButton">
+        <Setter Property="Width" Value="300" />
+        <Setter Property="Padding" Value="10" />
+        <Setter Property="Margin" Value="0,0,0,10" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource MainBorderColor}" />
+        </Style>
+
+        <Style Selector="^.current:disabled">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+
+        <Style Selector="^.current /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+    </Style>
+
     <Style Selector="Button.btn, RepeatButton.btn">
         <Setter Property="Canvas.Top" Value="-1" />
         <Setter Property="Width" Value="52" />
