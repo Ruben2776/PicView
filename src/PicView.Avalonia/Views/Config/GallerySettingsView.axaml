@@ -34,7 +34,7 @@
                     <StackPanel Spacing="8">
                         <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Bottom}" />
                         <TextBlock
-                            Classes="txt"
+                            Classes="txt medium"
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.ShowDockedGalleryAtBottom.Value,
                                                    Mode=OneWay}"
@@ -53,7 +53,7 @@
                     <StackPanel Spacing="8">
                         <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Top}" />
                         <TextBlock
-                            Classes="txt"
+                            Classes="txt medium"
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.ShowDockedGalleryAtTop.Value,
                                                    Mode=OneWay}"
@@ -72,7 +72,7 @@
                     <StackPanel Spacing="8">
                         <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Right}" />
                         <TextBlock
-                            Classes="txt"
+                            Classes="txt medium"
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.ShowDockedGalleryToTheRight.Value,
                                                    Mode=OneWay}"
@@ -91,7 +91,7 @@
                     <StackPanel Spacing="8">
                         <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Left}" />
                         <TextBlock
-                            Classes="txt"
+                            Classes="txt medium"
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.ShowDockedGalleryToTheLeft.Value,
                                                    Mode=OneWay}"

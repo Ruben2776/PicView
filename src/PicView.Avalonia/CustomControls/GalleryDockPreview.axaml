@@ -9,15 +9,15 @@
         BorderThickness="1"
         ClipToBounds="True"
         CornerRadius="4"
-        Height="100"
-        Width="160"
+        Height="85"
+        Width="290"
         x:Name="Frame">
         <DockPanel>
             <Border
                 Background="#66000000"
                 DockPanel.Dock="Bottom"
-                MinHeight="14"
-                MinWidth="14"
+                MinHeight="25"
+                MinWidth="25"
                 x:Name="Strip">
                 <StackPanel
                     HorizontalAlignment="Center"
