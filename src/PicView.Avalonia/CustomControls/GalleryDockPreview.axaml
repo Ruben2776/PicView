@@ -20,11 +20,33 @@
                 MinHeight="25"
                 MinWidth="25"
                 x:Name="Strip">
-                <customControls:GalleryDockDots Fill="{DynamicResource StartUpMenuForeground}" x:Name="Dots" />
+                <customControls:GalleryDockDots x:Name="Dots" />
             </Border>
             <Viewbox Margin="14">
                 <Image Source="{StaticResource LogoImage}" x:Name="Logo" />
             </Viewbox>
         </DockPanel>
     </Border>
+
+    <!--
+        The dots standing in for the docked gallery: as many dots of DotSize as fit along the strip, at least MinGap apart
+        and Inset in from each end, with the leftover length shared out between the gaps
+    -->
+    <UserControl.Styles>
+        <!--  Docked at the top or the bottom  -->
+        <Style Selector="customControls|GalleryDockDots[Orientation=Horizontal]">
+            <Setter Property="DotSize" Value="5" />
+            <Setter Property="MinGap" Value="4" />
+            <Setter Property="Inset" Value="12" />
+            <Setter Property="Fill" Value="{DynamicResource StartUpMenuForeground}" />
+        </Style>
+
+        <!--  Docked at the left or the right  -->
+        <Style Selector="customControls|GalleryDockDots[Orientation=Vertical]">
+            <Setter Property="DotSize" Value="5" />
+            <Setter Property="MinGap" Value="4" />
+            <Setter Property="Inset" Value="12" />
+            <Setter Property="Fill" Value="{DynamicResource StartUpMenuForeground}" />
+        </Style>
+    </UserControl.Styles>
 </UserControl>
