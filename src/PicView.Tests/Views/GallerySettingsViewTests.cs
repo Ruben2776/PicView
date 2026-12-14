@@ -405,31 +405,12 @@ public class GallerySettingsViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    // The current dock position's button: the accent border around it, at full opacity
-    private static bool IsMarkedCurrent(Button button)
-    {
-        var presenter = button.GetVisualDescendants().OfType<ContentPresenter>()
-            .First(static p => p.Name == "PART_ContentPresenter");
-        return button.Opacity == 1 &&
-               presenter.BorderBrush is ISolidColorBrush { Color: var color } &&
-               color == ResourceColor("AccentColor");
-    }
+    // The buttons of the current dock position: marked current, and disabled, as docking there again does nothing
+    private static string[] CurrentSides(Page page) =>
+        Sides.Where(side => page.DockButton(side).Classes.Contains("current")).ToArray();
 
-    private static string[] MarkedSides(Page page) =>
-        Sides.Where(side => IsMarkedCurrent(page.DockButton(side))).ToArray();
-
-    // The accent resources start as colors and become brushes once the color theme is applied
-    private static Color ResourceColor(string key)
-    {
-        var application = Application.Current!;
-        Assert.True(application.TryGetResource(key, application.ActualThemeVariant, out var value));
-        return value switch
-        {
-            Color color => color,
-            ISolidColorBrush brush => brush.Color,
-            _ => throw new InvalidOperationException($"{key} is {value}")
-        };
-    }
+    private static string[] DisabledSides(Page page) =>
+        Sides.Where(side => !page.DockButton(side).IsEnabled).ToArray();
 
     [AvaloniaFact]
     public void DockButtons_EachShowAPreviewOfTheirPosition()
@@ -454,14 +435,14 @@ public class GallerySettingsViewTests
     }
 
     [AvaloniaFact]
-    public void CurrentDockPosition_IsMarkedWithAccentAtFullOpacity()
+    public void CurrentDockPosition_IsTheOnlyOneMarkedCurrent_AndDisabled()
     {
         var page = Show();
         try
         {
             ShowDockedAt(page.A, GalleryDockPosition.Bottom);
-            Assert.Equal(["Bottom"], MarkedSides(page));
-            Assert.False(page.DockButton("Bottom").IsEnabled);
+            Assert.Equal(["Bottom"], CurrentSides(page));
+            Assert.Equal(["Bottom"], DisabledSides(page));
         }
         finally
         {
@@ -496,7 +477,7 @@ public class GallerySettingsViewTests
     }
 
     [AvaloniaFact]
-    public void ActiveWindowChange_MovesCurrentMarker()
+    public void ActiveWindowChange_MovesTheCurrentPosition()
     {
         var page = Show();
         try
@@ -506,7 +487,8 @@ public class GallerySettingsViewTests
 
             page.Activate(page.B);
 
-            Assert.Equal(["Top"], MarkedSides(page));
+            Assert.Equal(["Top"], CurrentSides(page));
+            Assert.Equal(["Top"], DisabledSides(page));
         }
         finally
         {
@@ -524,7 +506,8 @@ public class GallerySettingsViewTests
 
             page.Activate(null);
 
-            Assert.Empty(MarkedSides(page));
+            // Every button is disabled, as their command has nothing to run, yet none is the current one
+            Assert.Empty(CurrentSides(page));
         }
         finally
         {
@@ -536,7 +519,7 @@ public class GallerySettingsViewTests
     private static bool IsVisible(IBrush? brush) => brush is ISolidColorBrush { Color.A: > 0 };
 
     [AvaloniaFact]
-    public void HoveringAnEnabledDockButton_ShowsItsBorder_AndPreviewsHaveAFrame()
+    public void HoveringAnEnabledDockButton_ShowsItsHoverBackground_AndPreviewsHaveAFrame()
     {
         var page = Show();
         try
@@ -545,15 +528,13 @@ public class GallerySettingsViewTests
             var left = page.DockButton("Left");
             var presenter = left.GetVisualDescendants().OfType<ContentPresenter>()
                 .First(static p => p.Name == "PART_ContentPresenter");
-            var resting = presenter.BorderBrush;
+            Assert.False(IsVisible(presenter.Background));
 
             var center = left.TranslatePoint(new Point(left.Bounds.Width / 2, left.Bounds.Height / 2), page.Window)!.Value;
             page.Window.MouseMove(center);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.True(IsVisible(presenter.BorderBrush));
-            Assert.NotEqual(ColorOf(resting), ColorOf(presenter.BorderBrush));
-            Assert.False(IsMarkedCurrent(left));
+            Assert.True(IsVisible(presenter.Background));
             var frame = left.GetVisualDescendants().OfType<GalleryDockPreview>().Single().FindControl<Border>("Frame")!;
             Assert.True(IsVisible(frame.BorderBrush));
         }
@@ -562,6 +543,4 @@ public class GallerySettingsViewTests
             page.Window.Close();
         }
     }
-
-    private static Color? ColorOf(IBrush? brush) => (brush as ISolidColorBrush)?.Color;
 }
