@@ -1,13 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using PicView.Core.Gallery;
 
 namespace PicView.Avalonia.CustomControls;
 
 /// <summary>
-/// A mini main window, the start-up logo on its background, with a strip of dots standing in for the docked gallery
-/// along the edge that <see cref="Position"/> names.
+/// A mini main window, the start-up logo (or <see cref="Icon"/>) on its background, with a strip of dots standing in
+/// for the docked gallery along the edge that <see cref="Position"/> names.
 /// </summary>
 public partial class GalleryDockPreview : UserControl
 {
@@ -15,10 +16,36 @@ public partial class GalleryDockPreview : UserControl
         AvaloniaProperty.Register<GalleryDockPreview, GalleryDockPosition>(nameof(Position),
             GalleryDockPosition.Bottom);
 
+    /// <summary>The picture in the window content; null shows the start-up logo.</summary>
+    public static readonly StyledProperty<IImage?> IconProperty =
+        AvaloniaProperty.Register<GalleryDockPreview, IImage?>(nameof(Icon));
+
+    /// <summary>
+    /// The width and height the picture in the window content is drawn at; NaN, the default, fills the window content.
+    /// </summary>
+    public static readonly StyledProperty<double> IconSizeProperty =
+        AvaloniaProperty.Register<GalleryDockPreview, double>(nameof(IconSize), double.NaN);
+
+    // The start-up logo the markup puts in the window content
+    private readonly IImage? _logo;
+
     public GalleryDockPreview()
     {
         InitializeComponent();
+        _logo = Logo.Source;
         ShowPosition(Position);
+    }
+
+    public IImage? Icon
+    {
+        get => GetValue(IconProperty);
+        set => SetValue(IconProperty, value);
+    }
+
+    public double IconSize
+    {
+        get => GetValue(IconSizeProperty);
+        set => SetValue(IconSizeProperty, value);
     }
 
     public GalleryDockPosition Position
@@ -33,6 +60,16 @@ public partial class GalleryDockPreview : UserControl
         if (change.Property == PositionProperty)
         {
             ShowPosition(change.GetNewValue<GalleryDockPosition>());
+        }
+        else if (change.Property == IconProperty)
+        {
+            Logo.Source = change.GetNewValue<IImage?>() ?? _logo;
+        }
+        else if (change.Property == IconSizeProperty)
+        {
+            var size = change.GetNewValue<double>();
+            IconBox.Width = size;
+            IconBox.Height = size;
         }
     }
 
