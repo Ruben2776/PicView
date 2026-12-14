@@ -1,12 +1,12 @@
 <UserControl
-    x:Class="PicView.Avalonia.CustomControls.GalleryExpandedPreview"
+    x:Class="PicView.Avalonia.CustomControls.GalleryGridPreview"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-        The expanded gallery in masonry mode: a slice from the middle of three columns of items of differing heights,
-        taken from a screenshot at a fifth of its size, with the icon in a pop-up in front. The items are fixed,
-        so nothing is measured or laid out again when the page is shown
+        The expanded gallery in grid mode: a slice from the middle of rows of items all of one size, taken from a
+        screenshot at a fifth of its size, with the icon in a pop-up in front. The items are fixed, so nothing is
+        measured or laid out again when the page is shown
     -->
     <Border
         Background="{DynamicResource GalleryBackgroundColor}"
@@ -17,17 +17,19 @@
         Width="300"
         x:Name="Frame">
         <Grid>
-            <!--  Columns at 6, 103 and 200, each 92 wide; items 3 apart down a column  -->
+            <!--  Columns at 6, 104 and 202; rows 8 apart, the middle one centred  -->
             <Canvas x:Name="Tiles">
-                <Border Canvas.Left="6" Canvas.Top="-51" Height="93" />
-                <Border Canvas.Left="6" Canvas.Top="45" Height="120" />
+                <Border Canvas.Left="6" Canvas.Top="-57" />
+                <Border Canvas.Left="104" Canvas.Top="-57" />
+                <Border Canvas.Left="202" Canvas.Top="-57" />
 
-                <Border Canvas.Left="103" Canvas.Top="-30" Height="97" />
-                <Border Canvas.Left="103" Canvas.Top="70" Height="134" />
+                <Border Canvas.Left="6" Canvas.Top="33" />
+                <Border Canvas.Left="104" Canvas.Top="33" />
+                <Border Canvas.Left="202" Canvas.Top="33" />
 
-                <Border Canvas.Left="200" Canvas.Top="-20" Height="52" />
-                <Border Canvas.Left="200" Canvas.Top="35" Height="101" />
-                <Border Canvas.Left="200" Canvas.Top="139" Height="60" />
+                <Border Canvas.Left="6" Canvas.Top="123" />
+                <Border Canvas.Left="104" Canvas.Top="123" />
+                <Border Canvas.Left="202" Canvas.Top="123" />
             </Canvas>
 
             <Border
@@ -50,7 +52,8 @@
     <UserControl.Styles>
         <!--  An item: blank, on the gallery's background and border  -->
         <Style Selector="Canvas#Tiles > Border">
-            <Setter Property="Width" Value="92" />
+            <Setter Property="Width" Value="90" />
+            <Setter Property="Height" Value="82" />
             <Setter Property="Background" Value="{DynamicResource GalleryBackgroundColor}" />
             <Setter Property="BorderBrush" Value="{DynamicResource GalleryBorderColor}" />
             <Setter Property="BorderThickness" Value="1" />

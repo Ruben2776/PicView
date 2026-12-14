@@ -7,16 +7,27 @@ using PicView.Avalonia.CustomControls;
 namespace PicView.Tests.Views;
 
 /// <summary>
-/// The box that stands in for the expanded gallery: blank masonry items with its icon in a pop-up in front.
+/// The boxes that stand in for the expanded gallery's display modes: blank items with an icon in a pop-up in front.
 /// </summary>
 [Collection("Sequential")]
-public class GalleryExpandedPreviewTests
+public class GalleryLayoutPreviewTests
 {
-    [AvaloniaFact]
-    public void Preview_ItemsAndPopUpResolveTheirColours()
+    private static GalleryLayoutPreview New(string kind) => kind switch
+    {
+        "Grid" => new GalleryGridPreview(),
+        "Masonry" => new GalleryMasonryPreview(),
+        _ => new GalleryRowsPreview()
+    };
+
+    [AvaloniaTheory]
+    [InlineData("Grid")]
+    [InlineData("Masonry")]
+    [InlineData("Rows")]
+    public void Preview_ItemsAndPopUpResolveTheirColours(string kind)
     {
         var icon = (IImage)Application.Current!.FindResource("ScalingImage")!;
-        var preview = new GalleryExpandedPreview { Icon = icon };
+        var preview = New(kind);
+        preview.Icon = icon;
         var window = new Window { Content = preview };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -29,6 +40,7 @@ public class GalleryExpandedPreviewTests
                 Assert.NotNull(tile.Background);
                 Assert.NotNull(tile.BorderBrush);
                 Assert.Equal(new Thickness(1), tile.BorderThickness);
+                Assert.True(tile.Bounds.Width > 0 && tile.Bounds.Height > 0);
             }
 
             var popUp = preview.FindControl<Border>("IconPopUp")!;
@@ -43,10 +55,13 @@ public class GalleryExpandedPreviewTests
         }
     }
 
-    [AvaloniaFact]
-    public void Icon_ChangesThePicture_AndNullClearsIt()
+    [AvaloniaTheory]
+    [InlineData("Grid")]
+    [InlineData("Masonry")]
+    [InlineData("Rows")]
+    public void Icon_ChangesThePicture_AndNullClearsIt(string kind)
     {
-        var preview = new GalleryExpandedPreview();
+        var preview = New(kind);
         var image = preview.FindControl<Image>("IconImage")!;
         Assert.Null(image.Source);
 
