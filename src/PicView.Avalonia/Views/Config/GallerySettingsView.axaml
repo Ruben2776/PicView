@@ -178,17 +178,23 @@
         <Border Classes="searchBorder" ui:SearchProperties.Key="ExpandedGalleryItemSize">
             <StackPanel>
                 <TextBlock
-                    Classes="txt"
-                    FontFamily="/Assets/Fonts/Roboto-Bold.ttf#Roboto"
+                    Classes="txt bold"
+                    FontSize="12"
                     Margin="0,10,0,10"
                     MaxWidth="300"
                     Text="{CompiledBinding Translation.ExpandedGalleryItemSize.Value,
                                            Mode=OneWay}" />
+
+                <customControls:GalleryExpandedPreview
+                    HorizontalAlignment="Center"
+                    Icon="{StaticResource ScalingImage}"
+                    x:Name="ExpandedGallerySizePreview" />
+
                 <customControls:CustomSlider
                     Height="30"
                     HorizontalAlignment="Center"
                     IsSnapToTickEnabled="True"
-                    Margin="0,1,0,1"
+                    Margin="0,5,0,1"
                     Maximum="{CompiledBinding GallerySettings.ExpandedGalleryMaxItemSize.Value}"
                     Minimum="{CompiledBinding GallerySettings.ExpandedGalleryMinItemSize.Value}"
                     TickFrequency="1"
@@ -208,16 +214,23 @@
         <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryItemSpacing">
             <StackPanel>
                 <TextBlock
-                    Classes="txt"
+                    Classes="txt bold"
+                    FontSize="12"
                     Margin="0,10,0,10"
                     MaxWidth="300"
                     Text="{CompiledBinding Translation.ItemSpacing.Value,
                                            Mode=OneWay}" />
+
+                <customControls:GalleryExpandedPreview
+                    HorizontalAlignment="Center"
+                    Icon="{StaticResource AlignHorizontalSpaceAroundImage}"
+                    x:Name="ItemSpacingPreview" />
+
                 <customControls:CustomSlider
                     Height="30"
                     HorizontalAlignment="Center"
                     IsSnapToTickEnabled="True"
-                    Margin="0,1,0,1"
+                    Margin="0,5,0,1"
                     Maximum="{x:Static gallery:GalleryDefaults.MaxItemSpacing}"
                     Minimum="{x:Static gallery:GalleryDefaults.MinItemSpacing}"
                     TickFrequency="1"
@@ -237,16 +250,23 @@
         <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryLineSpacing">
             <StackPanel>
                 <TextBlock
-                    Classes="txt"
+                    Classes="txt bold"
+                    FontSize="12"
                     Margin="0,10,0,10"
                     MaxWidth="300"
                     Text="{CompiledBinding Translation.LineSpacing.Value,
                                            Mode=OneWay}" />
+
+                <customControls:GalleryExpandedPreview
+                    HorizontalAlignment="Center"
+                    Icon="{StaticResource AlignVerticalSpaceAroundImage}"
+                    x:Name="LineSpacingPreview" />
+
                 <customControls:CustomSlider
                     Height="30"
                     HorizontalAlignment="Center"
                     IsSnapToTickEnabled="True"
-                    Margin="0,1,0,1"
+                    Margin="0,5,0,1"
                     Maximum="{x:Static gallery:GalleryDefaults.MaxLineSpacing}"
                     Minimum="{x:Static gallery:GalleryDefaults.MinLineSpacing}"
                     TickFrequency="1"
