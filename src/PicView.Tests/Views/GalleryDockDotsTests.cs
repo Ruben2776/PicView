@@ -55,6 +55,31 @@ public class GalleryDockDotsTests
         Assert.Equal(0, GalleryDockDots.Fit(83, 0, MinGap, Inset).Count);
     }
 
+    [Fact]
+    public void Fit_GapThatCancelsTheDot_DrawsNoMoreThanOnePerPixel()
+    {
+        // A gap of minus the dot's size would divide by zero
+        var (count, gap) = GalleryDockDots.Fit(83, DotSize, -DotSize, Inset);
+
+        Assert.InRange(count, 0, 83);
+        Assert.True(gap >= 0);
+    }
+
+    [Fact]
+    public void Fit_TinyDotsWithNoGap_DrawNoMoreThanOnePerPixel()
+    {
+        Assert.InRange(GalleryDockDots.Fit(288, 0.001, 0, Inset).Count, 0, 288);
+    }
+
+    [Fact]
+    public void Fit_NotANumber_DrawsNothing()
+    {
+        Assert.Equal(0, GalleryDockDots.Fit(double.NaN, DotSize, MinGap, Inset).Count);
+        Assert.Equal(0, GalleryDockDots.Fit(83, double.NaN, MinGap, Inset).Count);
+        Assert.Equal(0, GalleryDockDots.Fit(83, DotSize, double.NaN, Inset).Count);
+        Assert.Equal(0, GalleryDockDots.Fit(83, DotSize, MinGap, double.NaN).Count);
+    }
+
     [AvaloniaFact]
     public void Preview_SidesAndTopOrBottom_TakeTheirOwnStyle()
     {

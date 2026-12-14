@@ -70,17 +70,23 @@ public sealed class GalleryDockDots : Control
     /// <summary>
     /// How many dots of <paramref name="dotSize"/> fit along <paramref name="length"/>, <paramref name="inset"/> in
     /// from each end and at least <paramref name="minGap"/> apart, and the gap between them that makes the row end at
-    /// the inset; the gap is <paramref name="minGap"/> when fewer than two fit.
+    /// the inset; the gap is <paramref name="minGap"/> when fewer than two fit. A negative gap counts as none, and
+    /// a value that is not a number draws nothing.
     /// </summary>
     internal static (int Count, double Gap) Fit(double length, double dotSize, double minGap, double inset)
     {
+        // A gap below none would let the dots overlap, and one that cancels the dot would divide by zero
+        minGap = Math.Max(minGap, 0);
         var available = length - 2 * inset;
-        if (dotSize <= 0 || available < dotSize)
+        if (!double.IsFinite(available) || !double.IsFinite(dotSize) || !double.IsFinite(minGap) || dotSize <= 0 ||
+            available < dotSize)
         {
             return (0, minGap);
         }
 
-        var count = (int)Math.Floor((available + minGap) / (dotSize + minGap));
+        // At most one dot per pixel, so a tiny dot with no gap cannot ask for many thousands
+        var pitch = Math.Max(dotSize + minGap, 1);
+        var count = (int)Math.Floor((available + minGap) / pitch);
         return count < 2 ? (count, minGap) : (count, (available - count * dotSize) / (count - 1));
     }
 
