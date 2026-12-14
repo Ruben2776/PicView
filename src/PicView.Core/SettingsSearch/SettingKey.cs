@@ -49,6 +49,7 @@ public enum SettingKey
     // Gallery
     GalleryDockPosition,
     ShowDockedGallery,
+    HideDockedGallery,
     MotionPhotoBadges,
     DockedGalleryItemSize,
     ExpandedGalleryItemSize,
