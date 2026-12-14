@@ -530,4 +530,38 @@ public class GallerySettingsViewTests
         {
             page.Window.Close();
         }
-    }}
+    }
+
+    // A brush that shows: a solid color that is not fully transparent
+    private static bool IsVisible(IBrush? brush) => brush is ISolidColorBrush { Color.A: > 0 };
+
+    [AvaloniaFact]
+    public void HoveringAnEnabledDockButton_ShowsItsBorder_AndPreviewsHaveAFrame()
+    {
+        var page = Show();
+        try
+        {
+            ShowDockedAt(page.A, GalleryDockPosition.Bottom);
+            var left = page.DockButton("Left");
+            var presenter = left.GetVisualDescendants().OfType<ContentPresenter>()
+                .First(static p => p.Name == "PART_ContentPresenter");
+            var resting = presenter.BorderBrush;
+
+            var center = left.TranslatePoint(new Point(left.Bounds.Width / 2, left.Bounds.Height / 2), page.Window)!.Value;
+            page.Window.MouseMove(center);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(IsVisible(presenter.BorderBrush));
+            Assert.NotEqual(ColorOf(resting), ColorOf(presenter.BorderBrush));
+            Assert.False(IsMarkedCurrent(left));
+            var frame = left.GetVisualDescendants().OfType<GalleryDockPreview>().Single().FindControl<Border>("Frame")!;
+            Assert.True(IsVisible(frame.BorderBrush));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    private static Color? ColorOf(IBrush? brush) => (brush as ISolidColorBrush)?.Color;
+}

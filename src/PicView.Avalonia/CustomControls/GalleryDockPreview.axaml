@@ -5,7 +5,7 @@
 
     <Border
         Background="{DynamicResource StartUpMenuBackground}"
-        BorderBrush="{DynamicResource MainBorderColor}"
+        BorderBrush="{DynamicResource GalleryItemBorderColor}"
         BorderThickness="1"
         ClipToBounds="True"
         CornerRadius="4"
