@@ -97,7 +97,13 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
         MotionPhotoView.LayoutUpdated += OnMotionPhotoBadgeAnchorChanged;
         SecondaryMotionPhotoView.LayoutUpdated += OnMotionPhotoBadgeAnchorChanged;
         ImageScrollViewer.ScrollChanged += OnMotionPhotoBadgeScrollChanged;
-        UpdateMotionPhotoBadgePositions();
+        
+        if (Settings.UIProperties.ShowMotionPhotoButton ||
+            Settings.UIProperties.ShowMotionPhotoButtonInFullscreen && Settings.WindowProperties.Fullscreen)
+        {
+            FollowMotionPhotoButtonVisibility();
+            UpdateMotionPhotoBadgePositions();
+        }
 
         if (TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
         {
