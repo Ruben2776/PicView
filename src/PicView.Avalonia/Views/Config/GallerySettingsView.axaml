@@ -22,8 +22,42 @@
                                        Mode=OneWay}" />
         </StackPanel>
 
+        <Border Classes="searchBorder" ui:SearchProperties.Key="HideDockedGallery">
+            <customControls:TextIconButton
+                Classes="MenuItemHover settingsTextIconButton"
+                Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.ToggleDockedCommand}"
+                Data="{StaticResource CloseGeometry}"
+                IconHeight="12"
+                IconMargin="7,0,7,0"
+                IconWidth="12"
+                IsEnabled="{Binding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsDocked.Value}"
+                Margin="6"
+                Text="{CompiledBinding Translation.HideDockedGallery.Value,
+                                       Mode=OneWay}"
+                TextMargin="5,0,5,0"
+                TextMaxWidth="240"
+                x:Name="HideDockedGalleryButton" />
+        </Border>
+
+        <Border Classes="searchBorder" ui:SearchProperties.Key="ShowDockedGallery">
+            <customControls:TextIconButton
+                Classes="MenuItemHover settingsTextIconButton"
+                Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.ToggleDockedCommand}"
+                Icon="{StaticResource GalleryImage}"
+                IconHeight="16"
+                IconMargin="7,0,7,0"
+                IconWidth="16"
+                IsEnabled="{Binding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsDocked.Value}"
+                Margin="6"
+                Text="{CompiledBinding Translation.ShowDockedGallery.Value,
+                                       Mode=OneWay}"
+                TextMargin="5,0,5,0"
+                TextMaxWidth="240"
+                x:Name="ShowDockedGalleryButton" />
+        </Border>
+
         <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryDockPosition">
-            <StackPanel>
+            <StackPanel IsEnabled="{Binding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsDocked.Value}">
                 <Button
                     Classes="galleryDockButton"
                     Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsBottomDocked.Value}"
@@ -99,36 +133,6 @@
                             TextWrapping="Wrap" />
                     </StackPanel>
                 </Button>
-            </StackPanel>
-        </Border>
-
-        <Border Classes="searchBorder" ui:SearchProperties.Key="ShowDockedGallery">
-            <StackPanel>
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
-                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.ToggleDockedCommand}"
-                    Icon="{StaticResource GalleryImage}"
-                    IconHeight="16"
-                    IconMargin="7,0,7,0"
-                    IconWidth="16"
-                    Margin="6"
-                    Text="{CompiledBinding MainWindows.ActiveWindow.Value.DockedGalleryToggleHeader.Value,
-                                           Mode=OneWay}"
-                    TextMargin="5,0,5,0"
-                    TextMaxWidth="240"
-                    x:Name="ToggleDockedGalleryButton" />
-            </StackPanel>
-        </Border>
-
-        <Border Classes="searchBorder" ui:SearchProperties.Key="MotionPhotoBadges">
-            <StackPanel>
-                <customControls:TextToggleButton
-                    Classes="MenuItemHover settingsToggleButton"
-                    IsChecked="{CompiledBinding GallerySettings.ShowMotionPhotoBadges.Value,
-                                                Mode=TwoWay}"
-                    Text="{CompiledBinding Translation.ShowMotionPhotoBadges.Value,
-                                           Mode=OneWay}"
-                    x:Name="MotionPhotoBadgesToggleButton" />
             </StackPanel>
         </Border>
 
@@ -404,6 +408,18 @@
                     <ComboBoxItem Content="{CompiledBinding Translation.Scroll.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
                     <ComboBoxItem Content="{CompiledBinding Translation.Navigate.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
                 </ComboBox>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="searchBorder" ui:SearchProperties.Key="MotionPhotoBadges">
+            <StackPanel>
+                <customControls:TextToggleButton
+                    Classes="MenuItemHover settingsToggleButton"
+                    IsChecked="{CompiledBinding GallerySettings.ShowMotionPhotoBadges.Value,
+                                                Mode=TwoWay}"
+                    Text="{CompiledBinding Translation.ShowMotionPhotoBadges.Value,
+                                           Mode=OneWay}"
+                    x:Name="MotionPhotoBadgesToggleButton" />
             </StackPanel>
         </Border>
     </StackPanel>
