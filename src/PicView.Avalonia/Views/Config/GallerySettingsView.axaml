@@ -24,69 +24,81 @@
 
         <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryDockPosition">
             <StackPanel>
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsBottomDocked.Value}"
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.DockAtCommand}"
                     CommandParameter="{x:Static gallery:GalleryDockPosition.Bottom}"
-                    Icon="{StaticResource GalleryImage}"
-                    IconHeight="16"
-                    IconMargin="0,0,7,0"
-                    IconWidth="16"
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsBottomDocked.Value}"
-                    Padding="9,8,8,8"
-                    Text="{CompiledBinding Translation.ShowDockedGalleryAtBottom.Value,
-                                           Mode=OneWay}"
-                    TextMargin="5,0,5,0"
-                    TextMaxWidth="240"
-                    x:Name="ShowBottomDockedGalleryButton" />
+                    x:Name="ShowBottomDockedGalleryButton">
+                    <StackPanel Spacing="8">
+                        <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Bottom}" />
+                        <TextBlock
+                            Classes="txt"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.ShowDockedGalleryAtBottom.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
 
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsTopDocked.Value}"
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.DockAtCommand}"
                     CommandParameter="{x:Static gallery:GalleryDockPosition.Top}"
-                    Icon="{StaticResource GalleryImage}"
-                    IconHeight="16"
-                    IconMargin="0,0,7,0"
-                    IconWidth="16"
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsTopDocked.Value}"
-                    Padding="9,8,8,8"
-                    Text="{CompiledBinding Translation.ShowDockedGalleryAtTop.Value,
-                                           Mode=OneWay}"
-                    TextMargin="5,0,5,0"
-                    TextMaxWidth="240"
-                    x:Name="ShowTopDockedGalleryButton" />
+                    x:Name="ShowTopDockedGalleryButton">
+                    <StackPanel Spacing="8">
+                        <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Top}" />
+                        <TextBlock
+                            Classes="txt"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.ShowDockedGalleryAtTop.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
 
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsRightDocked.Value}"
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.DockAtCommand}"
                     CommandParameter="{x:Static gallery:GalleryDockPosition.Right}"
-                    Icon="{StaticResource GalleryImage}"
-                    IconHeight="16"
-                    IconMargin="0,0,7,0"
-                    IconWidth="16"
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsRightDocked.Value}"
-                    Padding="9,8,8,8"
-                    Text="{CompiledBinding Translation.ShowDockedGalleryToTheRight.Value,
-                                           Mode=OneWay}"
-                    TextMargin="5,0,5,0"
-                    TextMaxWidth="240"
-                    x:Name="ShowRightDockedGalleryButton" />
+                    x:Name="ShowRightDockedGalleryButton">
+                    <StackPanel Spacing="8">
+                        <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Right}" />
+                        <TextBlock
+                            Classes="txt"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.ShowDockedGalleryToTheRight.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
 
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsLeftDocked.Value}"
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.DockAtCommand}"
                     CommandParameter="{x:Static gallery:GalleryDockPosition.Left}"
-                    Icon="{StaticResource GalleryImage}"
-                    IconHeight="16"
-                    IconMargin="0,0,7,0"
-                    IconWidth="16"
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsLeftDocked.Value}"
-                    Padding="9,8,8,8"
-                    Text="{CompiledBinding Translation.ShowDockedGalleryToTheLeft.Value,
-                                           Mode=OneWay}"
-                    TextMargin="5,0,5,0"
-                    TextMaxWidth="240"
-                    x:Name="ShowLeftDockedGalleryButton" />
+                    x:Name="ShowLeftDockedGalleryButton">
+                    <StackPanel Spacing="8">
+                        <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Left}" />
+                        <TextBlock
+                            Classes="txt"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.ShowDockedGalleryToTheLeft.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </Border>
 
