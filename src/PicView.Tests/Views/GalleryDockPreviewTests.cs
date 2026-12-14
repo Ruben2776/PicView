@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
@@ -40,6 +41,52 @@ public class GalleryDockPreviewTests
         {
             Assert.NotNull(preview.FindControl<Border>("Frame")!.Background);
             Assert.NotNull(preview.FindControl<Image>("Logo")!.Source);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Strip_LineIsOnTheEdgeFacingTheWindowContent()
+    {
+        foreach (var (position, line) in new[]
+                 {
+                     (GalleryDockPosition.Bottom, new Thickness(0, 1, 0, 0)),
+                     (GalleryDockPosition.Top, new Thickness(0, 0, 0, 1)),
+                     (GalleryDockPosition.Left, new Thickness(0, 0, 1, 0)),
+                     (GalleryDockPosition.Right, new Thickness(1, 0, 0, 0))
+                 })
+        {
+            var preview = new GalleryDockPreview { Position = position };
+            var window = new Window { Content = preview };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                Assert.Equal(line, preview.FindControl<Border>("Strip")!.BorderThickness);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void Strip_ChangingThePosition_MovesTheLine()
+    {
+        var preview = new GalleryDockPreview { Position = GalleryDockPosition.Bottom };
+        var window = new Window { Content = preview };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            preview.Position = GalleryDockPosition.Left;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(new Thickness(0, 0, 1, 0), preview.FindControl<Border>("Strip")!.BorderThickness);
         }
         finally
         {
