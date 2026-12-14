@@ -93,8 +93,8 @@
     </Style>
 
     <!--
-        A gallery dock position with its preview. The current one is disabled, yet shows as chosen, not faded; with no
-        Main Window open, every one is disabled and none is current
+        A gallery dock position with its preview. The current one is disabled, as docking there again does nothing, and
+        fades like any disabled button; with no Main Window open, every one is disabled and none is current
     -->
     <Style Selector="Button.galleryDockButton">
         <Setter Property="Padding" Value="0,10" />

@@ -95,13 +95,17 @@ public sealed class GalleryDockDots : Control
         var size = Bounds.Size;
         var (dotSize, inset) = (DotSize, Inset);
         var (count, gap) = Fit(horizontal ? size.Width : size.Height, dotSize, MinGap, inset);
-        var across = (horizontal ? size.Height : size.Width) / 2;
-        var radius = dotSize / 2;
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        // Each dot starts on a whole device pixel, so its edges are as sharp as the next one's; the shared-out gap then
+        // differs by at most a pixel between dots
+        var across = Snap(((horizontal ? size.Height : size.Width) - dotSize) / 2, scale);
         for (var i = 0; i < count; i++)
         {
-            var along = inset + radius + i * (dotSize + gap);
-            context.DrawEllipse(fill, null, horizontal ? new Point(along, across) : new Point(across, along), radius,
-                radius);
+            var along = Snap(inset + i * (dotSize + gap), scale);
+            context.DrawEllipse(fill, null,
+                horizontal ? new Rect(along, across, dotSize, dotSize) : new Rect(across, along, dotSize, dotSize));
         }
     }
+
+    private static double Snap(double value, double scale) => Math.Round(value * scale) / scale;
 }
