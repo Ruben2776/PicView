@@ -45,6 +45,12 @@ public partial class GalleryDockPreview : UserControl
             GalleryDockPosition.Right => Dock.Right,
             _ => Dock.Bottom
         });
+        // The class the strip's styles pick its line by
+        Strip.Classes.Set("bottom", position is not (GalleryDockPosition.Top or GalleryDockPosition.Left
+            or GalleryDockPosition.Right));
+        Strip.Classes.Set("top", position == GalleryDockPosition.Top);
+        Strip.Classes.Set("left", position == GalleryDockPosition.Left);
+        Strip.Classes.Set("right", position == GalleryDockPosition.Right);
         Dots.Orientation = position is GalleryDockPosition.Left or GalleryDockPosition.Right
             ? Orientation.Vertical
             : Orientation.Horizontal;
