@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using PicView.Avalonia.Views.UC.Buttons;
-using PicView.Avalonia.Views.UC.Menus;
+using PicView.Avalonia.Views.Menu;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 

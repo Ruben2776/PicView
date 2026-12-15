@@ -4,7 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC.Menus;
+using PicView.Avalonia.Views.Menu;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
 using PicView.Core.Keybindings;

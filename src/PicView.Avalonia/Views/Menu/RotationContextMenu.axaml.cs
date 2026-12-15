@@ -3,7 +3,7 @@ using Avalonia.Interactivity;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 
-namespace PicView.Avalonia.Views.UC.Menus;
+namespace PicView.Avalonia.Views.Menu;
 
 /// <summary>
 /// The bottom bar's menu for zoom and rotation toolbar buttons; see <see cref="ToolbarContextMenu"/>.

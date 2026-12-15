@@ -1,5 +1,5 @@
 ﻿using Avalonia.Controls;
-using PicView.Avalonia.Views.UC.Menus;
+using PicView.Avalonia.Views.Menu;
 
 namespace PicView.Avalonia.Views.UC.Buttons;
 

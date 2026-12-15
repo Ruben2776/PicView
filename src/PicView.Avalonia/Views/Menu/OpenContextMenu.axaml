@@ -1,6 +1,6 @@
 <!--  The bottom bar's menu for file related toolbar buttons. Every toolbar button that uses it shares the one menu  -->
 <ContextMenu
-    x:Class="PicView.Avalonia.Views.UC.Menus.OpenContextMenu"
+    x:Class="PicView.Avalonia.Views.Menu.OpenContextMenu"
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"

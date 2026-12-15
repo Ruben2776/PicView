@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace PicView.Avalonia.Views.UC.Menus;
+namespace PicView.Avalonia.Views.Menu;
 
 /// <summary>
 /// The bottom bar's menu for tool and settings toolbar buttons; see <see cref="ToolbarContextMenu"/>.

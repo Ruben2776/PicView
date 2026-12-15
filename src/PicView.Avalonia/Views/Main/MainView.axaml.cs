@@ -10,6 +10,7 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
+using PicView.Avalonia.Views.Menu;
 using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Sizing;
@@ -21,14 +22,17 @@ namespace PicView.Avalonia.Views.Main;
 
 public partial class MainView : UserControl
 {
+    /// <summary>
+    /// Made the first time the view is right-clicked.
+    /// </summary>
+    private MainContextMenu? _mainContextMenu;
+
     public MainView()
     {
         InitializeComponent();
 
         if (OperatingSystem.IsMacOS())
         {
-            LockScreenItem.IsVisible = false;
-            
             // Move alt hover to left side on macOS and switch button order
             DockPanel.SetDock(AltClose, Dock.Left);
             DockPanel.SetDock(AltMinimize, Dock.Left);
@@ -71,18 +75,6 @@ public partial class MainView : UserControl
                     shown ? new Thickness(0, SizeDefaults.TabHeight, 0, 0) : new Thickness(0))));
         };
     }
-    
-    /// <summary>
-    /// Runs the Contextual Action an item of the Animation menu names in its <c>Tag</c>, as its Keybind would on an
-    /// animated image.
-    /// </summary>
-    private void AnimationMenuItem_OnClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm && sender is MenuItem { Tag: string contextualAction })
-        {
-            AnimatedImageActions.TryRun(TopLevel.GetTopLevel(this) as MainWindow, vm, contextualAction);
-        }
-    }
 
     private void MainTabControlOnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
@@ -123,13 +115,7 @@ public partial class MainView : UserControl
                 return;
             }
 
-
-            if (!Resources.TryGetResource("MainContextMenu", Application.Current.ActualThemeVariant, out var value))
-            {
-                return;
-            }
-
-            if (value is not ContextMenu mainContextMenu || DataContext is not MainWindowViewModel vm)
+            if (DataContext is not MainWindowViewModel vm)
             {
                 return;
             }
@@ -154,7 +140,8 @@ public partial class MainView : UserControl
                     break;
                 }
             }
-            mainContextMenu.Open(this);
+            _mainContextMenu ??= new MainContextMenu();
+            _mainContextMenu.Open(this);
         }
     }
     

@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace PicView.Avalonia.Views.UC.Menus;
+namespace PicView.Avalonia.Views.Menu;
 
 /// <summary>
 /// Gives toolbar buttons their context menu. The app has one menu of each kind, made the first time a button that uses
