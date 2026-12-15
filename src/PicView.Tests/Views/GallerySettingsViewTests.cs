@@ -43,7 +43,8 @@ public class GallerySettingsViewTests
         public required Func<int> Commands { get; init; }
 
         public ComboBox DockedStretch => View.FindControl<ComboBox>("DockedGalleryComboBox")!;
-        public ComboBox ExpandedStretch => View.FindControl<ComboBox>("FullGalleryComboBox")!;
+        public Button GridStretchButton(GalleryStretchMode stretch) =>
+            View.FindControl<Button>($"GridStretch{stretch}Button")!;
         public Button DisplayModeButton(GalleryDisplayMode mode) =>
             View.FindControl<Button>($"DisplayMode{mode}Button")!;
         public CustomSlider DockedSize => View.FindControl<CustomSlider>("DockedGallerySlider")!;
@@ -143,6 +144,16 @@ public class GallerySettingsViewTests
     private static readonly GalleryDisplayMode[] DisplayModes =
         [GalleryDisplayMode.Grid, GalleryDisplayMode.Masonry, GalleryDisplayMode.Rows];
 
+    private static readonly GalleryStretchMode[] GridStretches =
+    [
+        GalleryStretchMode.Uniform, GalleryStretchMode.UniformToFill, GalleryStretchMode.Square,
+        GalleryStretchMode.FillSquare
+    ];
+
+    // The Grid thumbnail stretch buttons marked current
+    private static GalleryStretchMode[] CurrentGridStretches(Page page) =>
+        GridStretches.Where(stretch => page.GridStretchButton(stretch).Classes.Contains("current")).ToArray();
+
     // The display mode buttons marked current
     private static GalleryDisplayMode[] CurrentDisplayModes(Page page) =>
         DisplayModes.Where(mode => page.DisplayModeButton(mode).Classes.Contains("current")).ToArray();
@@ -162,7 +173,7 @@ public class GallerySettingsViewTests
     {
         var (docked, expanded, displayMode, dockedSize, expandedSize) = LookOf(window);
         Assert.Equal(docked, Selected<GalleryStretchMode>(page.DockedStretch));
-        Assert.Equal(expanded, Selected<GalleryStretchMode>(page.ExpandedStretch));
+        Assert.Equal([expanded], CurrentGridStretches(page));
         Assert.Equal([displayMode], CurrentDisplayModes(page));
         Assert.Equal(dockedSize, page.DockedSize.Value);
         Assert.Equal(expandedSize, page.ExpandedSize.Value);
@@ -260,8 +271,9 @@ public class GallerySettingsViewTests
 
             // The first window's values, which the page must not still be showing
             Select(page.DockedStretch, GalleryStretchMode.Uniform);
-            Select(page.ExpandedStretch, GalleryStretchMode.Square);
+            // Grid first: the Grid thumbnail stretch is disabled in the other display modes
             Click(page.DisplayModeButton(GalleryDisplayMode.Grid));
+            Click(page.GridStretchButton(GalleryStretchMode.Square));
 
             Assert.Equal(GalleryStretchMode.Uniform, page.B.WindowSettings.Gallery.DockedGalleryStretchMode.Value);
             Assert.Equal(GalleryStretchMode.Square, page.B.WindowSettings.Gallery.ExpandedGalleryStretchMode.Value);
@@ -319,7 +331,7 @@ public class GallerySettingsViewTests
             var exception = Record.Exception(() =>
             {
                 Select(page.DockedStretch, GalleryStretchMode.Square);
-                Select(page.ExpandedStretch, GalleryStretchMode.FillSquare);
+                Click(page.GridStretchButton(GalleryStretchMode.FillSquare));
                 Click(page.DisplayModeButton(GalleryDisplayMode.Masonry));
                 page.DockedSize.Value = 140;
                 page.ExpandedSize.Value = 240;
@@ -586,6 +598,88 @@ public class GallerySettingsViewTests
             Click(page.DisplayModeButton(GalleryDisplayMode.Grid));
 
             Assert.Equal(0, page.Commands());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void GridStretchButtons_EachShowAPreviewOfTheirStretch()
+    {
+        var page = Show();
+        try
+        {
+            Assert.All(GridStretches, stretch => Assert.Equal(stretch,
+                page.GridStretchButton(stretch).GetVisualDescendants().OfType<GalleryStretchPreview>().Single().StretchMode));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CurrentGridStretch_IsTheOnlyOneMarkedCurrent_AndDisabled()
+    {
+        var page = Show();
+        try
+        {
+            Assert.Equal([GalleryStretchMode.Square], CurrentGridStretches(page));
+            Assert.Equal([GalleryStretchMode.Square],
+                GridStretches.Where(stretch => !page.GridStretchButton(stretch).IsEffectivelyEnabled).ToArray());
+
+            page.A.WindowSettings.Gallery.SetExpandedStretchModeCommand.Execute(GalleryStretchMode.Uniform);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal([GalleryStretchMode.Uniform], CurrentGridStretches(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void GridStretchButtons_OutsideGrid_AreAllDisabled_AndStillMarkTheCurrentOne()
+    {
+        var page = Show();
+        try
+        {
+            // The second window shows Rows, where the Grid thumbnail stretch does nothing
+            page.Activate(page.B);
+
+            Assert.Equal([GalleryStretchMode.UniformToFill], CurrentGridStretches(page));
+            Assert.All(GridStretches, stretch => Assert.False(page.GridStretchButton(stretch).IsEffectivelyEnabled));
+
+            Click(page.GridStretchButton(GalleryStretchMode.Uniform));
+            Assert.Equal(0, page.Commands());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(GalleryStretchMode.Uniform)]
+    [InlineData(GalleryStretchMode.UniformToFill)]
+    [InlineData(GalleryStretchMode.FillSquare)]
+    public void ClickingAGridStretchButton_SetsThatStretchOnTheActiveWindow(GalleryStretchMode stretch)
+    {
+        var page = Show();
+        try
+        {
+            var record = RecordLook();
+
+            Click(page.GridStretchButton(stretch));
+
+            Assert.Equal(stretch, page.A.WindowSettings.Gallery.ExpandedGalleryStretchMode.Value);
+            Assert.Equal([stretch], CurrentGridStretches(page));
+            Assert.Equal(1, page.Commands());
+            // The Active Main Window's, which it stores only when it closes
+            Assert.Equal(record, RecordLook());
         }
         finally
         {

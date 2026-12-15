@@ -1,0 +1,80 @@
+<UserControl
+    x:Class="PicView.Avalonia.CustomControls.GalleryStretchPreview"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        The expanded gallery in grid mode with one thumbnail stretch: a slice from the middle of its rows, with a
+        picture in every item. Uniform and Uniform to fill span columns, as the grid does for them; Square and Fill
+        square are all one square size. The items are fixed, so nothing is measured or laid out again when the page is
+        shown
+    -->
+    <Border
+        Background="{DynamicResource GalleryBackgroundColor}"
+        BorderBrush="{DynamicResource GalleryBorderColor}"
+        BorderThickness="1"
+        ClipToBounds="True"
+        Height="150"
+        Width="300"
+        x:Name="Frame">
+        <Panel>
+            <!--
+                Columns at 6, 104 and 202, each 90 wide, so an item spans 90, 188 or 286; rows 8 apart, the middle one
+                centred. The item before one that does not fit stretches to the end of its row
+            -->
+            <Canvas x:Name="SpanningTiles">
+                <Border Canvas.Left="6" Canvas.Top="-57" Width="188"><Image /></Border>
+                <Border Canvas.Left="202" Canvas.Top="-57" Width="90"><Image /></Border>
+
+                <Border Canvas.Left="6" Canvas.Top="33" Width="90"><Image /></Border>
+                <Border Canvas.Left="104" Canvas.Top="33" Width="188"><Image /></Border>
+
+                <Border Canvas.Left="6" Canvas.Top="123" Width="286"><Image /></Border>
+            </Canvas>
+
+            <!--  Columns at 6, 96 and 186, each 82 wide, as high as the rows  -->
+            <Canvas x:Name="SquareTiles">
+                <Border Canvas.Left="6" Canvas.Top="-57"><Image /></Border>
+                <Border Canvas.Left="96" Canvas.Top="-57"><Image /></Border>
+                <Border Canvas.Left="186" Canvas.Top="-57"><Image /></Border>
+
+                <Border Canvas.Left="6" Canvas.Top="33"><Image /></Border>
+                <Border Canvas.Left="96" Canvas.Top="33"><Image /></Border>
+                <Border Canvas.Left="186" Canvas.Top="33"><Image /></Border>
+
+                <Border Canvas.Left="6" Canvas.Top="123"><Image /></Border>
+                <Border Canvas.Left="96" Canvas.Top="123"><Image /></Border>
+                <Border Canvas.Left="186" Canvas.Top="123"><Image /></Border>
+            </Canvas>
+        </Panel>
+    </Border>
+
+    <UserControl.Styles>
+        <!--  An item: on the gallery's background and border, cutting off what its picture spills  -->
+        <Style Selector="Canvas > Border">
+            <Setter Property="Height" Value="82" />
+            <Setter Property="Background" Value="{DynamicResource GalleryBackgroundColor}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GalleryBorderColor}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+
+        <Style Selector="Canvas#SquareTiles > Border">
+            <Setter Property="Width" Value="82" />
+        </Style>
+
+        <!--  Its picture, fitted inside it  -->
+        <Style Selector="Canvas > Border > Image">
+            <Setter Property="Source" Value="{StaticResource ImageOutLine}" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Margin" Value="8" />
+        </Style>
+
+        <!--  Or filling it, cut off where it spills  -->
+        <Style Selector="Border#Frame.fill Canvas > Border > Image">
+            <Setter Property="Stretch" Value="UniformToFill" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

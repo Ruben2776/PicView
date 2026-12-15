@@ -56,7 +56,7 @@ public enum SettingKey
     GalleryItemSpacing,
     GalleryLineSpacing,
     GalleryDisplayMode,
-    GalleryThumbnailStretch,
+    GridThumbnailStretch,
     DockedGalleryThumbnailStretch,
     GalleryMouseWheel,
 

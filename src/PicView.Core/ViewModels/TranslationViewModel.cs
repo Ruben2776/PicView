@@ -168,7 +168,7 @@ public class TranslationViewModel
         Gamma.Value = t.Gamma;
         Grid.Value = t.Grid;
         Green.Value = t.Green;
-        GalleryThumbnailStretch.Value = t.GalleryThumbnailStretch;
+        GridThumbnailStretch.Value = t.GridThumbnailStretch;
         GeneralSettings.Value = t.GeneralSettings;
         GeneratedWith.Value = t.GeneratedWith;
         GenerateThumbnails.Value = t.GenerateThumbnails;
@@ -611,7 +611,6 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> GalleryDisplayMode { get; } = new();
     public BindableReactiveProperty<string?> GalleryMouseWheel { get; } = new();
     public BindableReactiveProperty<string?> GallerySettings { get; } = new();
-    public BindableReactiveProperty<string?> GalleryThumbnailStretch { get; } = new();
     public BindableReactiveProperty<string?> Gamma { get; } = new();
     public BindableReactiveProperty<string?> GeneralSettings { get; } = new();
     public BindableReactiveProperty<string?> GeneratedWith { get; } = new();
@@ -622,6 +621,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> GoBackBy10Images { get; } = new();
     public BindableReactiveProperty<string?> Grid { get; } = new();
     public BindableReactiveProperty<string?> Green { get; } = new();
+    public BindableReactiveProperty<string?> GridThumbnailStretch { get; } = new();
     public BindableReactiveProperty<string?> Height { get; } = new();
     public BindableReactiveProperty<string?> Help { get; } = new();
     public BindableReactiveProperty<string?> HideDockedGallery { get; } = new();
