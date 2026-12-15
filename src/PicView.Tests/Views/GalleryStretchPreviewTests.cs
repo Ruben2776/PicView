@@ -8,15 +8,20 @@ using PicView.Core.Gallery;
 namespace PicView.Tests.Views;
 
 /// <summary>
-/// The box that stands in for the Expanded Gallery's grid in one thumbnail stretch: items spanning columns or all
-/// square, each with a picture fitted in it or filling it.
+/// The boxes that stand in for a gallery in one thumbnail stretch: the Expanded Gallery's grid, with items spanning
+/// columns or all square, and the Docked Gallery's single row, with items as wide as their picture or all square. Each
+/// item has a picture fitted in it or filling it.
 /// </summary>
 [Collection("Sequential")]
 public class GalleryStretchPreviewTests
 {
+    private static GalleryStretchPreview New(string kind, GalleryStretchMode mode) => kind == "Grid"
+        ? new GalleryGridStretchPreview { StretchMode = mode }
+        : new GalleryDockedStretchPreview { StretchMode = mode };
+
     // The items shown, with the preview in a window so that their styles apply and they are laid out
     private static Border[] ShownTiles(GalleryStretchPreview preview) =>
-        new[] { "SpanningTiles", "SquareTiles" }
+        new[] { "ShapedTiles", "SquareTiles" }
             .Select(name => preview.FindControl<Canvas>(name)!)
             .Where(static canvas => canvas.IsVisible)
             .SelectMany(static canvas => canvas.Children.Cast<Border>())
@@ -38,14 +43,18 @@ public class GalleryStretchPreviewTests
     }
 
     [AvaloniaTheory]
-    [InlineData(GalleryStretchMode.Uniform, true, Stretch.Uniform)]
-    [InlineData(GalleryStretchMode.UniformToFill, true, Stretch.UniformToFill)]
-    [InlineData(GalleryStretchMode.Square, false, Stretch.Uniform)]
-    [InlineData(GalleryStretchMode.FillSquare, false, Stretch.UniformToFill)]
-    public void Preview_ShowsItsStretch(GalleryStretchMode mode, bool spans, Stretch stretch)
+    [InlineData("Grid", GalleryStretchMode.Uniform, true, Stretch.Uniform)]
+    [InlineData("Grid", GalleryStretchMode.UniformToFill, true, Stretch.UniformToFill)]
+    [InlineData("Grid", GalleryStretchMode.Square, false, Stretch.Uniform)]
+    [InlineData("Grid", GalleryStretchMode.FillSquare, false, Stretch.UniformToFill)]
+    [InlineData("Docked", GalleryStretchMode.Uniform, true, Stretch.Uniform)]
+    [InlineData("Docked", GalleryStretchMode.UniformToFill, true, Stretch.UniformToFill)]
+    [InlineData("Docked", GalleryStretchMode.Square, false, Stretch.Uniform)]
+    [InlineData("Docked", GalleryStretchMode.FillSquare, false, Stretch.UniformToFill)]
+    public void Preview_ShowsItsStretch(string kind, GalleryStretchMode mode, bool shaped, Stretch stretch)
     {
         var outline = (IImage)Application.Current!.FindResource("ImageOutLine")!;
-        var preview = new GalleryStretchPreview { StretchMode = mode };
+        var preview = New(kind, mode);
 
         WithShown(preview, () =>
         {
@@ -61,17 +70,34 @@ public class GalleryStretchPreviewTests
                 Assert.Equal(stretch, image.Stretch);
             }
 
-            // Spanning items are as wide as one, two or three columns; square ones are as wide as they are high
+            // Shaped items differ in width; square ones are as wide as they are high
             var widths = tiles.Select(static tile => tile.Bounds.Width).Distinct().Count();
-            Assert.Equal(spans, widths > 1);
-            Assert.Equal(!spans, tiles.All(static tile => tile.Bounds.Width == tile.Bounds.Height));
+            Assert.Equal(shaped, widths > 1);
+            Assert.Equal(!shaped, tiles.All(static tile => tile.Bounds.Width == tile.Bounds.Height));
         });
     }
 
-    [AvaloniaFact]
-    public void StretchMode_Changed_ShowsTheNewStretch()
+    [AvaloniaTheory]
+    [InlineData(GalleryStretchMode.Uniform)]
+    [InlineData(GalleryStretchMode.Square)]
+    public void DockedPreview_ShowsOneRow(GalleryStretchMode mode)
     {
-        var preview = new GalleryStretchPreview { StretchMode = GalleryStretchMode.Square };
+        var preview = New("Docked", mode);
+
+        WithShown(preview, () =>
+        {
+            var tiles = ShownTiles(preview);
+            Assert.True(tiles.Length > 1);
+            Assert.Single(tiles.Select(static tile => tile.Bounds.Y).Distinct());
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Grid")]
+    [InlineData("Docked")]
+    public void StretchMode_Changed_ShowsTheNewStretch(string kind)
+    {
+        var preview = New(kind, GalleryStretchMode.Square);
 
         WithShown(preview, () =>
         {

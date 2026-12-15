@@ -1,5 +1,5 @@
 <UserControl
-    x:Class="PicView.Avalonia.CustomControls.GalleryStretchPreview"
+    x:Class="PicView.Avalonia.CustomControls.GalleryGridStretchPreview"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
@@ -22,7 +22,7 @@
                 Columns at 6, 104 and 202, each 90 wide, so an item spans 90, 188 or 286; rows 8 apart, the middle one
                 centred. The item before one that does not fit stretches to the end of its row
             -->
-            <Canvas x:Name="SpanningTiles">
+            <Canvas x:Name="ShapedTiles">
                 <Border Canvas.Left="6" Canvas.Top="-57" Width="188"><Image /></Border>
                 <Border Canvas.Left="202" Canvas.Top="-57" Width="90"><Image /></Border>
 
