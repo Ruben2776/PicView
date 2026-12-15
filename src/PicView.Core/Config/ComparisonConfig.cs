@@ -79,6 +79,7 @@ public sealed class ComparisonConfig : ConfigFile
         }
     }
 
+#if DEBUG
     /// <summary>
     /// Uses the defaults without reading the file. For tests.
     /// </summary>
@@ -88,6 +89,8 @@ public sealed class ComparisonConfig : ConfigFile
     /// Forgets what was read, so the next read of <see cref="Settings" /> reads the file again. For tests.
     /// </summary>
     internal static void Unload() => _settings = null;
+#endif
+
 
     /// <summary>
     /// Reads the preferences from <paramref name="path" />. A missing, empty or unreadable file gives the defaults, and
