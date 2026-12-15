@@ -14,8 +14,8 @@ public static class SettingsSearchIndex
     {
         var t = TranslationManager.Translation;
         var list = new List<SettingsSearchItem>(80);
-        string? categoryName = null;
-        var category = SettingsCategory.General;
+        string? categoryName;
+        SettingsCategory category;
 
         // General
         StartCategory(SettingsCategory.General, t.GeneralSettings);
@@ -115,11 +115,11 @@ public static class SettingsSearchIndex
         Add(SettingKey.GalleryDisplayMode, t.GalleryDisplayMode,
             t.Grid, t.Masonry, t.Rows, "Justified Waterfall Mosaic Tiles Layout");
         Add(SettingKey.GalleryThumbnailStretch, t.GalleryThumbnailStretch,
-            t.Uniform, t.UniformToFill, t.Square, t.FillSquare, "Crop");
+            t.Uniform, t.UniformToFill, t.Square, t.FillSquare);
         Add(SettingKey.DockedGalleryThumbnailStretch, t.DockedGalleryThumbnailStretch,
-            t.Uniform, t.UniformToFill, t.Square, t.FillSquare, "Crop");
+            t.Uniform, t.UniformToFill, t.Square, t.FillSquare);
         Add(SettingKey.GalleryMouseWheel, t.GalleryMouseWheel,
-            t.Mouse, t.MouseWheel, "Scroll");
+            t.Mouse, t.MouseWheel, t.Scroll);
 
         // Navigation
         StartCategory(SettingsCategory.Navigation, t.Navigation);
