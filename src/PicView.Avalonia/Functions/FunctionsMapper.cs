@@ -15,6 +15,7 @@ using PicView.Avalonia.SettingsManagement;
 using PicView.Avalonia.StartUp;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.WindowBehavior;
+using PicView.Core.Comparison;
 using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.Favorites;

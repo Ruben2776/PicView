@@ -5,7 +5,7 @@ using Avalonia.Interactivity;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
-using PicView.Core.Config;
+using PicView.Core.Comparison;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
 using R3;

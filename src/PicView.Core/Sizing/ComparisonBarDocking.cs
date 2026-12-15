@@ -1,4 +1,4 @@
-using PicView.Core.Config;
+using PicView.Core.Comparison;
 
 namespace PicView.Core.Sizing;
 

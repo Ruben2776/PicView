@@ -11,7 +11,7 @@ using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Views.Menu;
 using PicView.Avalonia.Views.UC;
-using PicView.Core.Config;
+using PicView.Core.Comparison;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Keybindings;
 using PicView.Core.Models;

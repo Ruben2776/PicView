@@ -11,6 +11,7 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Functions;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Views.UC;
+using PicView.Core.Comparison;
 using PicView.Core.Config;
 using PicView.Core.Gallery;
 using PicView.Core.Localization;
