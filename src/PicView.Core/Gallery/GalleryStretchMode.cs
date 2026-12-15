@@ -7,11 +7,13 @@ namespace PicView.Core.Gallery;
 public enum GalleryStretchMode
 {
     /// <summary>
-    /// All borders are stretched to fill the available space, while the image inside maintains the aspect ratio.
+    /// All borders are stretched to fill the available space, while the image inside maintains the aspect ratio. In the
+    /// Expanded Grid an item spans as many whole columns as its aspect ratio asks for, and rows are filled to the edge.
     /// </summary>
     Uniform = 0,
     /// <summary>
     /// All borders are stretched to fill the available space, while stretching the image inside to fill the available space.
+    /// In the Expanded Grid items span columns as for <see cref="Uniform"/>.
     /// </summary>
     UniformToFill = 1,
     /// <summary>

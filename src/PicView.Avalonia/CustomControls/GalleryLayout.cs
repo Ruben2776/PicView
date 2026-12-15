@@ -134,7 +134,8 @@ public sealed class GalleryLayout
     ///     <see cref="GalleryItemViewModel" /> that has its details takes its width from their aspect ratio, and any
     ///     other item is a square. Each width is rounded to whole device pixels. The Expanded Gallery's Masonry and Rows
     ///     ignore <see cref="GalleryLayoutOptions.ItemWidth" /> and clamp the aspect ratio from 1/3 to 4. Its Grid
-    ///     gives every item a cell of the same size, whatever its details.
+    ///     gives every item a cell of the same size, whatever its details, when the item width is set; otherwise each
+    ///     item spans whole columns by its clamped aspect ratio (see <see cref="GridSpanPlacement" />).
     /// </param>
     /// <param name="options">The panel's layout properties.</param>
     /// <param name="availableSize">The size the panel was given.</param>
@@ -146,7 +147,7 @@ public sealed class GalleryLayout
         var wrapWidth = double.IsNaN(options.WrapWidthOverride) || options.WrapWidthOverride <= 0
             ? availableSize.Width
             : options.WrapWidthOverride;
-        if (options.IsExpanded && GalleryDisplayModes.ShowsTiles(options.DisplayMode))
+        if (options.IsExpanded && (GalleryDisplayModes.ShowsTiles(options.DisplayMode) || SpansColumns(options)))
         {
             var placement = new GalleryPlacementOptions(wrapWidth, options.ItemHeight, options.ItemSpacing,
                 options.LineSpacing, _scale);
@@ -168,6 +169,11 @@ public sealed class GalleryLayout
             {
                 _bounds.Clear();
                 Extent = RowsPlacement.Place(items, placement, _bounds);
+            }
+            else if (options.DisplayMode is GalleryDisplayMode.Grid)
+            {
+                _bounds.Clear();
+                Extent = GridSpanPlacement.Place(items, placement, _bounds);
             }
             else
             {
@@ -218,13 +224,12 @@ public sealed class GalleryLayout
     }
 
     /// <summary>
-    ///     Places the Expanded Gallery's Grid: cells of one size in even columns, filled row by row, whatever the items'
-    ///     details. <see cref="GalleryLayoutOptions.ItemSpacing" /> is between the columns and
-    ///     <see cref="GalleryLayoutOptions.LineSpacing" /> between the rows. A cell is
-    ///     <see cref="GalleryLayoutOptions.ItemWidth" /> wide when that is set, as for a square. Otherwise as many
-    ///     columns as fit at <see cref="GalleryDefaults.GridCellWidthFactor" /> times the item height share the whole
-    ///     wrap width. All maths is in whole device pixels and divided by the scale only when a <see cref="Rect" /> is
-    ///     made, so every edge is on a device pixel.
+    ///     Places the Expanded Gallery's Grid when the item width is set (Square and Fill square): cells of
+    ///     <see cref="GalleryLayoutOptions.ItemWidth" /> by the item height in even columns, filled row by row, whatever
+    ///     the items' details; what is left of the width stays free at the right.
+    ///     <see cref="GalleryLayoutOptions.ItemSpacing" /> is between the columns and
+    ///     <see cref="GalleryLayoutOptions.LineSpacing" /> between the rows. All maths is in whole device pixels and
+    ///     divided by the scale only when a <see cref="Rect" /> is made, so every edge is on a device pixel.
     /// </summary>
     /// <returns>The extent: the wrap width, or the one row without a usable one, by the bottom of the last row.</returns>
     private Size PlaceGrid(IReadOnlyList<object?> items, GalleryLayoutOptions options, double wrapWidth)
@@ -237,9 +242,7 @@ public sealed class GalleryLayout
         var columnGap = Math.Round(options.ItemSpacing * _scale);
         var rowGap = Math.Round(options.LineSpacing * _scale);
         var rowHeight = Math.Max(1, Math.Round(options.ItemHeight * _scale));
-        var hasFixedWidth = !double.IsNaN(options.ItemWidth);
-        var cellWidth = Math.Max(1, Math.Round(
-            (hasFixedWidth ? options.ItemWidth : options.ItemHeight * GalleryDefaults.GridCellWidthFactor) * _scale));
+        var cellWidth = Math.Max(1, Math.Round(options.ItemWidth * _scale));
 
         // Without a usable width nothing is ever wider than it: one row
         var wraps = double.IsFinite(wrapWidth) && wrapWidth > 0;
@@ -248,11 +251,6 @@ public sealed class GalleryLayout
         {
             var width = Math.Floor(wrapWidth * _scale + GalleryPlacementOptions.PixelTolerance);
             columns = Math.Max(1, (int)Math.Floor((width + columnGap) / (cellWidth + columnGap)));
-            if (!hasFixedWidth)
-            {
-                // The columns share the width; a part of a pixel a column is left over at the right
-                cellWidth = Math.Max(1, Math.Floor((width - (columns - 1) * columnGap) / columns));
-            }
         }
 
         for (var i = 0; i < items.Count; i++)
@@ -267,6 +265,13 @@ public sealed class GalleryLayout
         return new Size(wraps ? wrapWidth : (columns * cellWidth + (columns - 1) * columnGap) / _scale,
             (rows * rowHeight + (rows - 1) * rowGap) / _scale);
     }
+
+    /// <summary>
+    ///     Whether the Expanded Grid spans items across columns: its item width is not set, as for Uniform and
+    ///     Uniform to fill.
+    /// </summary>
+    private static bool SpansColumns(GalleryLayoutOptions options) =>
+        options.DisplayMode is GalleryDisplayMode.Grid && double.IsNaN(options.ItemWidth);
 
     /// <summary>
     ///     The item's width in whole device pixels: <see cref="GalleryLayoutOptions.ItemWidth" /> when that is set,
