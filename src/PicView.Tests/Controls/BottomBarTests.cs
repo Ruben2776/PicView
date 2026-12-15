@@ -6,7 +6,7 @@ using Avalonia.Controls.Primitives;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.Buttons;
-using PicView.Avalonia.Views.UC.Menus;
+using PicView.Avalonia.Views.Menu;
 using PicView.Core.Config;
 
 namespace PicView.Tests.Controls;
