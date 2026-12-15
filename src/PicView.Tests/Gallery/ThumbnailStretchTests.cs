@@ -49,14 +49,16 @@ public class ThumbnailStretchTests
     }
 
     [AvaloniaTheory]
-    [InlineData("DockedGallerySquareItem", GalleryStretchMode.Square)]
-    [InlineData("DockedGalleryFillSquareItem", GalleryStretchMode.FillSquare)]
-    public void DockedComboBox_PickingAnItem_SetsThatThumbnailStretch(string itemName, GalleryStretchMode expected)
+    [InlineData(GalleryStretchMode.Square)]
+    [InlineData(GalleryStretchMode.FillSquare)]
+    public void DockedStretchButton_Clicked_SetsThatThumbnailStretch(GalleryStretchMode expected)
     {
         var (gallerySettings, view) = ShowGallerySettings();
         var stored = (Settings.Gallery.DockedGalleryStretchMode, Settings.Gallery.ExpandedGalleryStretchMode);
+        var button = view.FindControl<Button>($"DockedStretch{expected}Button")!;
 
-        view.FindControl<ComboBox>("DockedGalleryComboBox")!.SelectedItem = view.FindControl<ComboBoxItem>(itemName);
+        button.Command!.Execute(button.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
 
         // The Active Main Window's, which it stores only when it closes
         Assert.Equal(stored, (Settings.Gallery.DockedGalleryStretchMode, Settings.Gallery.ExpandedGalleryStretchMode));
@@ -66,19 +68,21 @@ public class ThumbnailStretchTests
     }
 
     [AvaloniaTheory]
-    [InlineData("DockedGallerySquareItem", GalleryStretchMode.Square)]
-    [InlineData("DockedGalleryFillSquareItem", GalleryStretchMode.FillSquare)]
-    [InlineData("DockedGalleryUniformItem", GalleryStretchMode.Uniform)]
-    public void DockedComboBox_GalleryMenuSetsStretch_ShowsIt(string itemName, GalleryStretchMode mode)
+    [InlineData(GalleryStretchMode.Square)]
+    [InlineData(GalleryStretchMode.FillSquare)]
+    [InlineData(GalleryStretchMode.Uniform)]
+    public void DockedStretchButton_GalleryMenuSetsStretch_MarksItCurrent(GalleryStretchMode mode)
     {
         var (gallerySettings, view) = ShowGallerySettings();
-        var comboBox = view.FindControl<ComboBox>("DockedGalleryComboBox")!;
 
-        // Pick something else in the combo box first, so it has to follow the menu rather than keep its selection
-        comboBox.SelectedIndex = mode is GalleryStretchMode.Uniform ? 1 : 0;
+        // Another stretch first, so the buttons have to follow the menu
+        gallerySettings.SetDockedStretchModeCommand.Execute(mode is GalleryStretchMode.Uniform
+            ? GalleryStretchMode.Square
+            : GalleryStretchMode.Uniform);
         gallerySettings.SetDockedStretchModeCommand.Execute(mode);
+        Dispatcher.UIThread.RunJobs();
 
-        Assert.Same(view.FindControl<ComboBoxItem>(itemName), comboBox.SelectedItem);
+        Assert.True(view.FindControl<Button>($"DockedStretch{mode}Button")!.Classes.Contains("current"));
     }
 
     [AvaloniaTheory]

@@ -42,7 +42,8 @@ public class GallerySettingsViewTests
         // Executions of either window's look commands
         public required Func<int> Commands { get; init; }
 
-        public ComboBox DockedStretch => View.FindControl<ComboBox>("DockedGalleryComboBox")!;
+        public Button DockedStretchButton(GalleryStretchMode stretch) =>
+            View.FindControl<Button>($"DockedStretch{stretch}Button")!;
         public Button GridStretchButton(GalleryStretchMode stretch) =>
             View.FindControl<Button>($"GridStretch{stretch}Button")!;
         public Button DisplayModeButton(GalleryDisplayMode mode) =>
@@ -132,15 +133,6 @@ public class GallerySettingsViewTests
             record.DockedGalleryItemSize, record.ExpandedGalleryItemSize);
     }
 
-    private static object? Selected<T>(ComboBox comboBox) =>
-        comboBox.SelectedItem is ComboBoxItem { Tag: T tag } ? tag : null;
-
-    private static void Select<T>(ComboBox comboBox, T value)
-    {
-        comboBox.SelectedItem = comboBox.Items.OfType<ComboBoxItem>().Single(x => Equals(x.Tag, value));
-        Dispatcher.UIThread.RunJobs();
-    }
-
     private static readonly GalleryDisplayMode[] DisplayModes =
         [GalleryDisplayMode.Grid, GalleryDisplayMode.Masonry, GalleryDisplayMode.Rows];
 
@@ -153,6 +145,10 @@ public class GallerySettingsViewTests
     // The Grid thumbnail stretch buttons marked current
     private static GalleryStretchMode[] CurrentGridStretches(Page page) =>
         GridStretches.Where(stretch => page.GridStretchButton(stretch).Classes.Contains("current")).ToArray();
+
+    // The docked thumbnail stretch buttons marked current
+    private static GalleryStretchMode[] CurrentDockedStretches(Page page) =>
+        GridStretches.Where(stretch => page.DockedStretchButton(stretch).Classes.Contains("current")).ToArray();
 
     // The display mode buttons marked current
     private static GalleryDisplayMode[] CurrentDisplayModes(Page page) =>
@@ -172,7 +168,7 @@ public class GallerySettingsViewTests
     private static void AssertShows(Page page, MainWindowViewModel window)
     {
         var (docked, expanded, displayMode, dockedSize, expandedSize) = LookOf(window);
-        Assert.Equal(docked, Selected<GalleryStretchMode>(page.DockedStretch));
+        Assert.Equal([docked], CurrentDockedStretches(page));
         Assert.Equal([expanded], CurrentGridStretches(page));
         Assert.Equal([displayMode], CurrentDisplayModes(page));
         Assert.Equal(dockedSize, page.DockedSize.Value);
@@ -205,7 +201,7 @@ public class GallerySettingsViewTests
     }
 
     [AvaloniaFact]
-    public void Page_ActiveMainWindowsStretchHasNoItem_SelectsNothing_AndIssuesNoCommand()
+    public void Page_ActiveMainWindowsStretchHasNoButton_MarksNothing_AndIssuesNoCommand()
     {
         var page = Show();
         try
@@ -216,7 +212,7 @@ public class GallerySettingsViewTests
 
             page.Activate(page.B);
 
-            Assert.Null(page.DockedStretch.SelectedItem);
+            Assert.Empty(CurrentDockedStretches(page));
             Assert.Equal(0, page.Commands());
             Assert.Equal(removed, page.B.WindowSettings.Gallery.DockedGalleryStretchMode.Value);
         }
@@ -270,7 +266,7 @@ public class GallerySettingsViewTests
             page.Activate(page.B);
 
             // The first window's values, which the page must not still be showing
-            Select(page.DockedStretch, GalleryStretchMode.Uniform);
+            Click(page.DockedStretchButton(GalleryStretchMode.Uniform));
             // Grid first: the Grid thumbnail stretch is disabled in the other display modes
             Click(page.DisplayModeButton(GalleryDisplayMode.Grid));
             Click(page.GridStretchButton(GalleryStretchMode.Square));
@@ -330,7 +326,7 @@ public class GallerySettingsViewTests
 
             var exception = Record.Exception(() =>
             {
-                Select(page.DockedStretch, GalleryStretchMode.Square);
+                Click(page.DockedStretchButton(GalleryStretchMode.Square));
                 Click(page.GridStretchButton(GalleryStretchMode.FillSquare));
                 Click(page.DisplayModeButton(GalleryDisplayMode.Masonry));
                 page.DockedSize.Value = 140;
@@ -606,13 +602,74 @@ public class GallerySettingsViewTests
     }
 
     [AvaloniaFact]
+    public void DockedStretchButtons_EachShowAOneRowPreviewOfTheirStretch()
+    {
+        var page = Show();
+        try
+        {
+            Assert.All(GridStretches, stretch => Assert.Equal(stretch,
+                page.DockedStretchButton(stretch).GetVisualDescendants().OfType<GalleryDockedStretchPreview>().Single()
+                    .StretchMode));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CurrentDockedStretch_IsTheOnlyOneMarkedCurrent_AndDisabled_AndFollowsTheWindow()
+    {
+        var page = Show();
+        try
+        {
+            Assert.Equal([GalleryStretchMode.Uniform], CurrentDockedStretches(page));
+            Assert.Equal([GalleryStretchMode.Uniform],
+                GridStretches.Where(stretch => !page.DockedStretchButton(stretch).IsEffectivelyEnabled).ToArray());
+
+            page.Activate(page.B);
+
+            Assert.Equal([GalleryStretchMode.FillSquare], CurrentDockedStretches(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(GalleryStretchMode.UniformToFill)]
+    [InlineData(GalleryStretchMode.Square)]
+    [InlineData(GalleryStretchMode.FillSquare)]
+    public void ClickingADockedStretchButton_SetsThatStretchOnTheActiveWindow(GalleryStretchMode stretch)
+    {
+        var page = Show();
+        try
+        {
+            var record = RecordLook();
+
+            Click(page.DockedStretchButton(stretch));
+
+            Assert.Equal(stretch, page.A.WindowSettings.Gallery.DockedGalleryStretchMode.Value);
+            Assert.Equal([stretch], CurrentDockedStretches(page));
+            Assert.Equal(1, page.Commands());
+            // The Active Main Window's, which it stores only when it closes
+            Assert.Equal(record, RecordLook());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void GridStretchButtons_EachShowAPreviewOfTheirStretch()
     {
         var page = Show();
         try
         {
             Assert.All(GridStretches, stretch => Assert.Equal(stretch,
-                page.GridStretchButton(stretch).GetVisualDescendants().OfType<GalleryStretchPreview>().Single().StretchMode));
+                page.GridStretchButton(stretch).GetVisualDescendants().OfType<GalleryGridStretchPreview>().Single().StretchMode));
         }
         finally
         {
