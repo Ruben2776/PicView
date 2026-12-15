@@ -36,7 +36,8 @@ public static class ConfigFolders
         "EffectsWindow.json",
         "ResizeWindow.json",
         "BatchResizeWindow.json",
-        "PrintWindow.json"
+        "PrintWindow.json",
+        "Comparison.json"
     ];
 
     /// <summary>The folder next to the executable.</summary>

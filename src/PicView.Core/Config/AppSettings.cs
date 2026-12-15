@@ -20,7 +20,6 @@ public class AppSettings
     public Zoom? Zoom { get; set; }
     public StartUp? StartUp { get; set; }
     public Navigation? Navigation { get; set; }
-    public ComparisonSettings? Comparison { get; set; }
 }
 
 public class WindowProperties
@@ -391,6 +390,9 @@ public enum ComparisonBarPosition
     Right = 3
 }
 
+/// <summary>
+/// The comparison preferences, kept in Comparison.json by <see cref="ComparisonConfig" />.
+/// </summary>
 public class ComparisonSettings
 {
     public ComparisonMode Mode { get; set; } = ComparisonMode.Difference;

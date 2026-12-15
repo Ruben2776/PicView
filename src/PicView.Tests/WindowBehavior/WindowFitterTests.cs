@@ -910,7 +910,7 @@ public class WindowFitterTests
     [AvaloniaFact]
     public void GetReservedSpace_ComparingWithBarAtBottom_AddsItsThickness()
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         var (_, vm, window) = CreateWindow();
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Display(Model("a.jpg", 400, 300), Model("b.jpg", 400, 300));
@@ -927,7 +927,7 @@ public class WindowFitterTests
     [AvaloniaFact]
     public void GetReservedSpace_NotComparing_ReservesNoBar()
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         var (_, vm, window) = CreateWindow();
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Display(Model("a.jpg", 400, 300), Model("b.jpg", 400, 300));
@@ -945,7 +945,7 @@ public class WindowFitterTests
     [AvaloniaFact]
     public void Follow_BarExtentChanges_Fits()
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         var (fitter, vm, window) = CreateShownWindow(800, 600);
         using var following = fitter.Follow();
         var tab = vm.WindowTabs.ActiveTab.Value;

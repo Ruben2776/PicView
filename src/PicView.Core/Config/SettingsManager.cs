@@ -304,6 +304,7 @@ public static class SettingsManager
     {
         Settings = GetDefaults();
         _settingsFileLoaded = false;
+        ComparisonConfig.UseDefaultsIfLoaded();
     }
 
     /// <summary>
@@ -319,7 +320,6 @@ public static class SettingsManager
             UIProperties = GetDefaultUIProperties(),
             Gallery = new Gallery(),
             ImageScaling = new ImageScaling(),
-            Comparison = new ComparisonSettings(),
             Sorting = new Sorting(),
             Theme = new Theme(),
             WindowProperties = new WindowProperties(),
@@ -397,6 +397,7 @@ public static class SettingsManager
     {
         var mode = Settings?.StartUp?.ConfigLocation ?? ConfigLocation.Auto;
         SetDefaults();
+        ComparisonConfig.ResetDefaults();
         // A deleted file makes the next start a first run, which matches it too
         Settings!.Theme!.UseSystemAccent = true;
 
@@ -507,13 +508,6 @@ public static class SettingsManager
         existingSettings.Theme ??= new Theme();
         existingSettings.Sorting ??= new Sorting();
         existingSettings.ImageScaling ??= new ImageScaling();
-        existingSettings.Comparison ??= new ComparisonSettings();
-        if (existingSettings.Comparison.BarPosition is not (ComparisonBarPosition.Bottom or ComparisonBarPosition.Top
-            or ComparisonBarPosition.Left or ComparisonBarPosition.Right))
-        {
-            existingSettings.Comparison.BarPosition = ComparisonBarPosition.Bottom;
-        }
-
         existingSettings.WindowProperties ??= new WindowProperties();
         existingSettings.Zoom ??= GetDefaultZoom();
         existingSettings.Navigation ??= new Navigation();
