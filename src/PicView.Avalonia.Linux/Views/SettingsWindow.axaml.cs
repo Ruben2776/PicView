@@ -23,7 +23,8 @@ public partial class SettingsWindow : GenericWindow
                 return;
             }
             
-            core.SettingsViewModel.RestoreLastTab(config.WindowProperties.LastTab);
+            core.SettingsViewModel.RestoreLastTab(config.WindowProperties.LastTab, config.WindowProperties.ScrollOffset);
+            SettingsView.ScrollToPendingOffset();
 
             GoForwardButton.Command = core.SettingsViewModel?.GoForwardCommand;
             GoBackButton.Command = core.SettingsViewModel?.GoBackCommand;

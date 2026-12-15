@@ -187,6 +187,32 @@ public class SettingsViewModel : IDisposable
 
     public SettingsWindowConfig? SettingsWindowConfig { get; set; }
 
+    /// <summary>
+    /// How far the settings page is scrolled down. The view keeps it current, and it is saved when the window closes.
+    /// </summary>
+    public double ScrollOffset { get; set; }
+
+    /// <summary>
+    /// Where the page was scrolled when the window last closed, until the view scrolls there. The view scrolls to it
+    /// in place of the restored category's top, so opening the window scrolls once.
+    /// </summary>
+    public double? PendingScrollOffset { get; private set; }
+
+    /// <summary>
+    /// Gives the remembered scroll offset to the view, once. False when there is none.
+    /// </summary>
+    public bool TryTakePendingScrollOffset(out double offset)
+    {
+        offset = PendingScrollOffset ?? 0;
+        if (PendingScrollOffset is null)
+        {
+            return false;
+        }
+
+        PendingScrollOffset = null;
+        return true;
+    }
+
     private static int StartUpIndexFor(bool isFileHistoryEnabled) =>
         isFileHistoryEnabled ? (int)Settings.StartUp.Behavior : (int)StartUpBehavior.None;
 
@@ -535,11 +561,17 @@ public class SettingsViewModel : IDisposable
     public ReactiveCommand GoForwardCommand { get; }
     public ReactiveCommand GoBackCommand { get; }
 
-    public void RestoreLastTab(int lastTab)
+    /// <param name="lastTab">The tab id from <see cref="GetLastTabId" />.</param>
+    /// <param name="scrollOffset">Where the page was scrolled. When the tab is a category and this is above zero, the view
+    /// scrolls here instead of to the category's top.</param>
+    public void RestoreLastTab(int lastTab, double scrollOffset = 0)
     {
         _isNavigatingHistory = true;
         try
         {
+            // Set before the category, whose change makes the view scroll
+            PendingScrollOffset = lastTab > 0 && scrollOffset > 0 ? scrollOffset : null;
+
             if (lastTab <= 0)
             {
                 IsOverviewVisible.Value = true;
@@ -554,6 +586,7 @@ public class SettingsViewModel : IDisposable
                 }
                 else
                 {
+                    PendingScrollOffset = null;
                     IsOverviewVisible.Value = true;
                 }
             }

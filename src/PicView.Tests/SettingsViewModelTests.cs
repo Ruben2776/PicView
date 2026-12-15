@@ -39,6 +39,26 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void RestoreLastTab_CategoryWithScrollOffset_LeavesTheOffsetForTheViewOnce()
+    {
+        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+        vm.RestoreLastTab(4, 820);
+
+        Assert.True(vm.TryTakePendingScrollOffset(out var offset));
+        Assert.Equal(820, offset);
+        Assert.False(vm.TryTakePendingScrollOffset(out _));
+    }
+
+    [Fact]
+    public void RestoreLastTab_Overview_LeavesNoScrollOffset()
+    {
+        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+        vm.RestoreLastTab(0, 820);
+
+        Assert.False(vm.TryTakePendingScrollOffset(out _));
+    }
+
+    [Fact]
     public void Navigation_History_Works()
     {
         using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
