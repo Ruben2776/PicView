@@ -17,9 +17,8 @@ public partial class InterfaceConfigurationView : UserControl
     
     private static void CustomizeToolbarButton_OnClick(object? sender, RoutedEventArgs e)
     {
-        if (!Settings.UIProperties.ShowBottomNavBar || 
-            Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime 
-                { MainWindow: MainWindow window })
+        if (Application.Current.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime 
+                { MainWindow: MainWindow window } || !window.ViewModel.WindowSettings.ShowBottomBar.Value)
         {
             return;
         }
