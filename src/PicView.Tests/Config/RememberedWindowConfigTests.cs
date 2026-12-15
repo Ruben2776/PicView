@@ -85,15 +85,17 @@ public sealed class RememberedWindowConfigTests : IDisposable
     }
 
     [Fact]
-    public async Task SettingsWindowConfig_SaveThenLoad_KeepsLastTab()
+    public async Task SettingsWindowConfig_SaveThenLoad_KeepsLastTabAndScrollOffset()
     {
         var config = Prepare(new SettingsWindowConfig());
         config.Load();
         config.WindowProperties!.LastTab = 3;
+        config.WindowProperties.ScrollOffset = 1234.5;
         await config.SaveAsync();
 
         var loaded = Reload(config, new SettingsWindowConfig());
         Assert.Equal(3, loaded.WindowProperties!.LastTab);
+        Assert.Equal(1234.5, loaded.WindowProperties.ScrollOffset);
     }
 
     [Fact]

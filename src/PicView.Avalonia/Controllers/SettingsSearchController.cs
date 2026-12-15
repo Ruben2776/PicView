@@ -100,10 +100,32 @@ public class SettingsSearchController(SettingsView view) : IDisposable
         }
 
         // 2. Scroll to section (unless we are just following the user's scroll)
-        if (!_isUpdatingFromSpy)
+        if (_isUpdatingFromSpy)
+        {
+            return;
+        }
+
+        // On opening, the remembered spot replaces the category's top
+        if (!TryScrollToPendingOffset())
         {
             ScrollToCategory(category);
         }
+    }
+
+    /// <summary>
+    /// Scrolls to where the page was when the window last closed, if that is still waiting. Restoring a category the
+    /// page already shows raises no change, so the window also calls this after restoring.
+    /// </summary>
+    public bool TryScrollToPendingOffset()
+    {
+        if (view.DataContext is not CoreViewModel { SettingsViewModel: { } settings }
+            || !settings.TryTakePendingScrollOffset(out var offset))
+        {
+            return false;
+        }
+
+        PerformProgrammaticScroll(offset);
+        return true;
     }
 
     public void HandleScrollChanged(double offset, double panelSpacing)

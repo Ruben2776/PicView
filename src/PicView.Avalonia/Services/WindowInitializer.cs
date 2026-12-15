@@ -219,6 +219,7 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             {
                 window.Hide();
                 config.WindowProperties!.LastTab = core.SettingsViewModel.GetLastTabId();
+                config.WindowProperties.ScrollOffset = core.SettingsViewModel.ScrollOffset;
                 await SaveSettingsAsync().ConfigureAwait(false);
             }
         }).ConfigureAwait(false);
