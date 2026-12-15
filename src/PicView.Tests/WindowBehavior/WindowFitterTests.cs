@@ -6,6 +6,7 @@ using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
+using PicView.Core.Comparison;
 using PicView.Core.Config;
 using PicView.Core.Gallery;
 using PicView.Core.Localization;

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using PicView.Core.Comparison;
 using PicView.Core.Config.ConfigFileManagement;
 using PicView.Core.DebugTools;
 

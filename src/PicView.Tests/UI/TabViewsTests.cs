@@ -14,6 +14,7 @@ using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Views.Menu;
 using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
+using PicView.Core.Comparison;
 using PicView.Core.Config;
 using PicView.Core.Keybindings;
 using PicView.Core.Localization;

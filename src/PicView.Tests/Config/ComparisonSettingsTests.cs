@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PicView.Core.Comparison;
 using PicView.Core.Config;
 
 namespace PicView.Tests.Config;

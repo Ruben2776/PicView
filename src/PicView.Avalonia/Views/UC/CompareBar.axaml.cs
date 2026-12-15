@@ -7,7 +7,7 @@ using Avalonia.Layout;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.UI;
-using PicView.Core.Config;
+using PicView.Core.Comparison;
 using PicView.Core.DebugTools;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;

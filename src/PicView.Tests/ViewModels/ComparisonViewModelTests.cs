@@ -1,3 +1,4 @@
+using PicView.Core.Comparison;
 using PicView.Core.Config;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
