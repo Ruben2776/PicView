@@ -194,4 +194,18 @@ public class GalleryNavigatorTests
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
+
+    // The spanning Grid of GalleryLayoutTests: a 2-span and a 1-span, a 1-span and a widened one, then a 2-span
+    [Fact]
+    public void Neighbor_SpanningGrid_UpAndDownLandOnTheOverlappingTileNearestTheCentre()
+    {
+        Rect[] bounds =
+        [
+            new(0, 0, 210, 100), new(220, 0, 100, 100), new(0, 105, 100, 100), new(110, 105, 210, 100),
+            new(0, 210, 210, 100)
+        ];
+        Assert.Equal(3, GalleryNavigator.Neighbor(bounds, 1, NavigationDirection.Down, GalleryDisplayMode.Grid));
+        Assert.Equal(2, GalleryNavigator.Neighbor(bounds, 4, NavigationDirection.Up, GalleryDisplayMode.Grid));
+        Assert.Equal(0, GalleryNavigator.Neighbor(bounds, 2, NavigationDirection.Up, GalleryDisplayMode.Grid));
+    }
 }
