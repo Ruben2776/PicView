@@ -22,10 +22,21 @@ internal static class GridSpanPlacement
     ///     The wrap width, item size and scale. <see cref="GalleryPlacementOptions.ItemSpacing" /> is between the
     ///     columns and <see cref="GalleryPlacementOptions.LineSpacing" /> between the rows.
     /// </param>
-    /// <param name="bounds">Receives the bounds in item order. It is empty on entry.</param>
+    /// <param name="bounds">
+    ///     Receives the bounds in item order. It is empty on entry, or holds what an earlier call with the same
+    ///     <paramref name="options" /> and items left when <paramref name="lockedCount" /> is above 0.
+    /// </param>
+    /// <param name="lockedCount">
+    ///     How many items from the start keep their bounds whatever their details say now, so tiles already shown stay
+    ///     where they are while details arrive. The rest of the row the last of them is in is kept too, since widening
+    ///     or moving a tile beside a shown one would move what is shown. Placing starts on the row after.
+    /// </param>
     /// <returns>The extent: the wrap width, or the one row without a usable one, by the bottom of the last row.</returns>
-    internal static Size Place(IReadOnlyList<object?> items, GalleryPlacementOptions options, List<Rect> bounds)
+    internal static Size Place(IReadOnlyList<object?> items, GalleryPlacementOptions options, List<Rect> bounds,
+        int lockedCount = 0)
     {
+        var kept = KeptCount(items, bounds, lockedCount);
+        bounds.RemoveRange(kept, bounds.Count - kept);
         if (items.Count is 0)
         {
             return default;
@@ -52,8 +63,26 @@ internal static class GridSpanPlacement
         double top = 0;
         var column = 0;
         double right = 0;
+        if (kept > 0)
+        {
+            // Bounds are whole device pixels divided by the scale, so rounding gives the pixels back exactly
+            top = Math.Round(bounds[kept - 1].Bottom * scale) + rowGap;
+            if (!options.HasUsableWidth)
+            {
+                // One row, all of it kept so far: it goes on from the last kept item
+                top = Math.Round(bounds[kept - 1].Y * scale);
+                right = Math.Round(bounds[kept - 1].Right * scale);
+                column = (int)Math.Round((right + columnGap) / pitch);
+            }
 
-        for (var i = 0; i < items.Count; i++)
+            if (kept == items.Count)
+            {
+                return new Size(options.HasUsableWidth ? options.Width : right / scale,
+                    Math.Round(bounds[kept - 1].Bottom * scale) / scale);
+            }
+        }
+
+        for (var i = kept; i < items.Count; i++)
         {
             var span = SpanOf(items[i], rowHeight, columnWidth, columns);
             if (column > 0 && column + span > columns)
@@ -82,6 +111,28 @@ internal static class GridSpanPlacement
         }
 
         return new Size(options.HasUsableWidth ? options.Width : right / scale, (top + rowHeight) / scale);
+    }
+
+    /// <summary>
+    ///     How many items from the start keep their bounds: the first <paramref name="lockedCount" /> and the rest of
+    ///     the row the last of them is in, as far as <paramref name="bounds" /> and <paramref name="items" /> reach.
+    /// </summary>
+    private static int KeptCount(IReadOnlyList<object?> items, List<Rect> bounds, int lockedCount)
+    {
+        var placed = Math.Min(items.Count, bounds.Count);
+        var kept = Math.Clamp(lockedCount, 0, placed);
+        if (kept is 0)
+        {
+            return 0;
+        }
+
+        var rowTop = bounds[kept - 1].Y;
+        while (kept < placed && bounds[kept].Y == rowTop)
+        {
+            kept++;
+        }
+
+        return kept;
     }
 
     /// <summary>
