@@ -69,7 +69,7 @@ public sealed class GalleryLayout
     private bool _searchesByTop;
 
     /// <summary>
-    ///     Whether the bounds are a Masonry or Rows placement that the next <see cref="Calculate" /> can keep. Scrolling
+    ///     Whether the bounds are a Masonry, Rows or spanning Grid placement that the next <see cref="Calculate" /> can keep. Scrolling
     ///     measures the panel at every step and moves no tile, so such a placement is kept for as long as what it was
     ///     made from stays the same: <see cref="_placedItems" />, <see cref="_placedOptions" />,
     ///     <see cref="_placedMode" /> and <see cref="_placedDetailsVersion" />.
@@ -296,7 +296,7 @@ public sealed class GalleryLayout
     ///     placement of the same list with as many items. Details given to an item need no call.
     /// </summary>
     /// <param name="firstChangedIndex">
-    ///     The first index the change touched. The Masonry items before it stay locked; the lock ends there.
+    ///     The first index the change touched. The Masonry or spanning Grid items before it stay locked; the lock ends there.
     /// </param>
     public void InvalidateItems(int firstChangedIndex = 0)
     {
@@ -313,7 +313,18 @@ public sealed class GalleryLayout
     {
         if (_hasPlacement && _placedMode is (GalleryDisplayMode.Masonry or GalleryDisplayMode.Grid) && lastIndex >= 0)
         {
-            _lockedCount = Math.Max(_lockedCount, Math.Min(lastIndex + 1, _bounds.Count));
+            var locked = Math.Min(lastIndex + 1, _bounds.Count);
+            if (_placedMode is GalleryDisplayMode.Grid && locked > 0)
+            {
+                // The rest of a shown row is shown too: widening or moving a tile beside a shown one would move it
+                var rowTop = _bounds[locked - 1].Y;
+                while (locked < _bounds.Count && _bounds[locked].Y == rowTop)
+                {
+                    locked++;
+                }
+            }
+
+            _lockedCount = Math.Max(_lockedCount, locked);
         }
     }
 

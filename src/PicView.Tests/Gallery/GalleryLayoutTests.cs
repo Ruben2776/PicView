@@ -216,6 +216,48 @@ public class GalleryLayoutTests
     }
 
     [Fact]
+    public void Calculate_SpanGridItemAppendedAfterAShownLastRow_GoesOnInThatRow()
+    {
+        var items = new List<object?>(Squares(4)); // three, then one on the last row
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        layout.KeepPlacedThrough(3);
+        items.Add(Item(100, 100));
+        layout.InvalidateItems(4);
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        Assert.Equal(new Rect(110, 105, 100, 100), layout.Bounds[4]);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridItemRemovedInAShownRow_PlacesTheItemsAfterItByTheirOwnAspect()
+    {
+        var items = new List<object?>(Squares(3)) { Item(300, 100) }; // three squares, then a 3:1 across the row
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        layout.KeepPlacedThrough(3);
+        items.RemoveAt(1);
+        layout.InvalidateItems(1);
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        // The square that moved up does not leave room for the 3:1, so it ends the row
+        Assert.Equal([new Rect(0, 0, 100, 100), new Rect(110, 0, 210, 100), new Rect(0, 105, 320, 100)],
+            layout.Bounds);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridItemInsertedInAShownRow_SpansByItsOwnAspect()
+    {
+        var items = new List<object?>(Squares(3));
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        layout.KeepPlacedThrough(2);
+        items.Insert(1, Item(300, 100));
+        layout.InvalidateItems(1);
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        Assert.Equal(new Rect(0, 105, 320, 100), layout.Bounds[1]);
+        Assert.Equal(new Rect(0, 210, 100, 100), layout.Bounds[2]);
+    }
+
+    [Fact]
     public void Calculate_SpanGridOtherWidth_PlacesEveryItemAgainWhateverWasLocked()
     {
         var items = Squares(6);
