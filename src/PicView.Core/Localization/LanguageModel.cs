@@ -210,7 +210,6 @@ public class LanguageModel
     public string? GalleryDisplayMode { get; set; }
     public string? GalleryMouseWheel { get; set; }
     public string? GallerySettings { get; set; }
-    public string? GalleryThumbnailStretch { get; set; }
     public string? Gamma { get; set; }
     public string? GeneralSettings { get; set; }
     public string? GeneratedWith { get; set; }
@@ -222,6 +221,7 @@ public class LanguageModel
     public string? Graphics { get; set; }
     public string? Grid { get; set; }
     public string? Green { get; set; }
+    public string? GridThumbnailStretch { get; set; }
     public string? Hard { get; set; }
     public string? Height { get; set; }
     public string? Help { get; set; }

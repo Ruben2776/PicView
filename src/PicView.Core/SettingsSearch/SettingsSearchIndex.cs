@@ -114,8 +114,8 @@ public static class SettingsSearchIndex
             "Margin Padding Gap");
         Add(SettingKey.GalleryDisplayMode, t.GalleryDisplayMode,
             t.Grid, t.Masonry, t.Rows, "Justified Waterfall Mosaic Tiles Layout");
-        Add(SettingKey.GalleryThumbnailStretch, t.GalleryThumbnailStretch,
-            t.Uniform, t.UniformToFill, t.Square, t.FillSquare);
+        Add(SettingKey.GridThumbnailStretch, t.GridThumbnailStretch,
+            t.Grid, t.Uniform, t.UniformToFill, t.Square, t.FillSquare);
         Add(SettingKey.DockedGalleryThumbnailStretch, t.DockedGalleryThumbnailStretch,
             t.Uniform, t.UniformToFill, t.Square, t.FillSquare);
         Add(SettingKey.GalleryMouseWheel, t.GalleryMouseWheel,

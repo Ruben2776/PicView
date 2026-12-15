@@ -354,49 +354,97 @@
             </StackPanel>
         </Border>
 
-        <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryThumbnailStretch">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="GridThumbnailStretch">
             <StackPanel>
                 <TextBlock
-                    Classes="txt"
-                    FontFamily="/Assets/Fonts/Roboto-Bold.ttf#Roboto"
+                    Classes="txt bold"
                     Margin="0,10,0,15"
                     MaxWidth="300"
-                    Text="{CompiledBinding Translation.GalleryThumbnailStretch.Value,
+                    Text="{CompiledBinding Translation.GridThumbnailStretch.Value,
                                            Mode=OneWay}" />
-                <ComboBox
-                    BorderThickness="1"
-                    FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
-                    Foreground="{DynamicResource MainTextColor}"
-                    Margin="0,5,0,15"
-                    Padding="5,7,0,7"
-                    SelectionChanged="StretchComboBox_OnSelectionChanged"
-                    Width="300"
-                    x:Name="FullGalleryComboBox">
-                    <ComboBoxItem
-                        Content="{CompiledBinding Translation.Uniform.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.Uniform}"
-                        x:Name="FullGalleryUniformItem" />
-                    <ComboBoxItem
-                        Content="{CompiledBinding Translation.UniformToFill.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.UniformToFill}"
-                        x:Name="FullGalleryUniformToFillItem" />
-                    <ComboBoxItem
-                        Content="{CompiledBinding Translation.Square.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.Square}"
-                        x:Name="FullGallerySquareItem" />
-                    <ComboBoxItem
-                        Content="{CompiledBinding Translation.FillSquare.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.FillSquare}"
-                        x:Name="FullGalleryFillSquareItem" />
-                </ComboBox>
+
+                <!--  Only the Grid display mode stretches its thumbnails, so in the others every one is disabled  -->
+                <StackPanel IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeGrid.Value}">
+                    <!--  Uniform  -->
+                    <Button
+                        Classes="galleryDockButton"
+                        Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchUniform.Value}"
+                        Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedStretchModeCommand}"
+                        CommandParameter="{x:Static gallery:GalleryStretchMode.Uniform}"
+                        IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchUniform.Value}"
+                        x:Name="GridStretchUniformButton">
+                        <StackPanel Spacing="8">
+                            <customControls:GalleryStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Uniform}" />
+                            <TextBlock
+                                Classes="txt medium"
+                                MaxWidth="260"
+                                Text="{CompiledBinding Translation.Uniform.Value,
+                                                       Mode=OneWay}"
+                                TextAlignment="Center"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+
+                    <!--  Uniform to fill  -->
+                    <Button
+                        Classes="galleryDockButton"
+                        Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchUniformToFill.Value}"
+                        Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedStretchModeCommand}"
+                        CommandParameter="{x:Static gallery:GalleryStretchMode.UniformToFill}"
+                        IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchUniformToFill.Value}"
+                        x:Name="GridStretchUniformToFillButton">
+                        <StackPanel Spacing="8">
+                            <customControls:GalleryStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.UniformToFill}" />
+                            <TextBlock
+                                Classes="txt medium"
+                                MaxWidth="260"
+                                Text="{CompiledBinding Translation.UniformToFill.Value,
+                                                       Mode=OneWay}"
+                                TextAlignment="Center"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+
+                    <!--  Square  -->
+                    <Button
+                        Classes="galleryDockButton"
+                        Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchSquare.Value}"
+                        Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedStretchModeCommand}"
+                        CommandParameter="{x:Static gallery:GalleryStretchMode.Square}"
+                        IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchSquare.Value}"
+                        x:Name="GridStretchSquareButton">
+                        <StackPanel Spacing="8">
+                            <customControls:GalleryStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Square}" />
+                            <TextBlock
+                                Classes="txt medium"
+                                MaxWidth="260"
+                                Text="{CompiledBinding Translation.Square.Value,
+                                                       Mode=OneWay}"
+                                TextAlignment="Center"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+
+                    <!--  Fill square  -->
+                    <Button
+                        Classes="galleryDockButton"
+                        Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchSquareFill.Value}"
+                        Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedStretchModeCommand}"
+                        CommandParameter="{x:Static gallery:GalleryStretchMode.FillSquare}"
+                        IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchSquareFill.Value}"
+                        x:Name="GridStretchFillSquareButton">
+                        <StackPanel Spacing="8">
+                            <customControls:GalleryStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.FillSquare}" />
+                            <TextBlock
+                                Classes="txt medium"
+                                MaxWidth="260"
+                                Text="{CompiledBinding Translation.FillSquare.Value,
+                                                       Mode=OneWay}"
+                                TextAlignment="Center"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </StackPanel>
         </Border>
 
@@ -416,7 +464,7 @@
                     Foreground="{DynamicResource MainTextColor}"
                     Margin="0,5,0,15"
                     Padding="5,7,0,7"
-                    SelectionChanged="StretchComboBox_OnSelectionChanged"
+                    SelectionChanged="DockedStretchComboBox_OnSelectionChanged"
                     Width="300"
                     x:Name="DockedGalleryComboBox">
                     <ComboBoxItem

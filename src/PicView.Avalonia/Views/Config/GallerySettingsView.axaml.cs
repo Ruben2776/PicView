@@ -8,7 +8,7 @@ using R3;
 namespace PicView.Avalonia.Views.Config;
 
 /// <summary>
-/// The Settings window's gallery page. Its Thumbnail Stretch, Gallery Display Mode and item sizes show and change the
+/// The Settings window's gallery page. Its thumbnail stretches, Gallery Display Mode and item sizes show and change the
 /// Active Main Window's, and follow when another Main Window becomes active; its spacing, line spacing and motion photo
 /// badges are shared by every window.
 /// </summary>
@@ -17,7 +17,7 @@ public partial class GallerySettingsView : UserControl
     private DisposableBag _disposables;
     private bool _isAttached;
 
-    // Set while the page shows a window's values in its combo boxes, so that selection issues no command
+    // Set while the page shows a window's value in the docked stretch combo box, so that selection issues no command
     private bool _isShowingLook;
 
     public GallerySettingsView()
@@ -73,8 +73,8 @@ public partial class GallerySettingsView : UserControl
         _isShowingLook = true;
         try
         {
+            // The Grid stretch buttons bind to the window's settings themselves
             Select(DockedGalleryComboBox, look.DockedStretch);
-            Select(FullGalleryComboBox, look.ExpandedStretch);
         }
         finally
         {
@@ -120,19 +120,16 @@ public partial class GallerySettingsView : UserControl
         comboBox.SelectedItem = null;
     }
 
-    private void StretchComboBox_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void DockedStretchComboBox_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_isShowingLook ||
-            sender is not ComboBox { SelectedItem: ComboBoxItem { Tag: GalleryStretchMode mode } } comboBox ||
+            sender is not ComboBox { SelectedItem: ComboBoxItem { Tag: GalleryStretchMode mode } } ||
             ActiveGallerySettings() is not { } settings)
         {
             return;
         }
 
-        // The same commands as the gallery's own Stretch menus
-        var command = comboBox == DockedGalleryComboBox
-            ? settings.SetDockedStretchModeCommand
-            : settings.SetExpandedStretchModeCommand;
-        Execute(command, mode);
+        // The same command as the gallery's own Stretch menu
+        Execute(settings.SetDockedStretchModeCommand, mode);
     }
 }

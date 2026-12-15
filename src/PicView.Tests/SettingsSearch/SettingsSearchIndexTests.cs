@@ -124,13 +124,13 @@ public class SettingsSearchIndexTests
     {
         List<SettingsSearchItem> items =
         [
-            Setting(SettingKey.GalleryThumbnailStretch, "Gallery thumbnails", "stretch fill"),
+            Setting(SettingKey.GridThumbnailStretch, "Gallery thumbnails", "stretch fill"),
             Setting(SettingKey.ZoomToFit, "Stretch")
         ];
 
         var found = SettingsSearchIndex.Search(items, "stretch");
 
-        Assert.Equal([SettingKey.ZoomToFit, SettingKey.GalleryThumbnailStretch], found.Select(x => x.Key));
+        Assert.Equal([SettingKey.ZoomToFit, SettingKey.GridThumbnailStretch], found.Select(x => x.Key));
     }
 
     [Fact]
