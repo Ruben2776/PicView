@@ -44,6 +44,6 @@ internal sealed class SharedFiles(IPlatformSpecificService? platform) : ISharedF
         await FileHistoryManager.SaveToFileAsync().ConfigureAwait(true);
         await SaveSettingsAsync().ConfigureAwait(true);
         await Keymaps.SaveAsync().ConfigureAwait(true);
-        await ComparisonConfig.SaveIfLoadedAsync().ConfigureAwait(true);
+        await ComparisonConfig.SaveAsync().ConfigureAwait(true);
     }
 }

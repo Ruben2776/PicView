@@ -14,8 +14,6 @@ namespace PicView.Tests.ViewModels;
 [Collection("Sequential")]
 public class ComparisonViewModelTests
 {
-    private int _saves;
-
     public ComparisonViewModelTests()
     {
         SetDefaults();
@@ -36,7 +34,7 @@ public class ComparisonViewModelTests
         PixelHeight = 1
     };
 
-    private ComparisonViewModel New(ImageModel primary, ImageModel? secondary) => new(primary, secondary, () => _saves++);
+    private ComparisonViewModel New(ImageModel primary, ImageModel? secondary) => new(primary, secondary);
 
     private static bool IsDisposed(ImageModel model) => ((DisposeProbe)model.Image!).IsDisposed;
 
@@ -267,7 +265,7 @@ public class ComparisonViewModelTests
     private const uint TabId = 1;
 
     private ComparisonViewModel New(ImageModel primary, ImageModel? secondary, SharedImageCache cache) =>
-        new(primary, secondary, () => _saves++, cache.Hold);
+        new(primary, secondary, cache.Hold);
 
     // A cache over a tab's files, with the first one loaded for the tab and shown as its primary
     private static async Task<(SharedImageCache Cache, ImageModel Primary, FileInfo[] Files)> CachedPrimary()
@@ -523,14 +521,13 @@ public class ComparisonViewModelTests
     }
 
     [Fact]
-    public void Mode_Changed_WritesTheSettingAndSaves()
+    public void Mode_Changed_WritesTheSetting()
     {
         using var vm = New(Model("a.jpg"), Model("b.jpg"));
 
         vm.SetMode(ComparisonMode.Split);
 
         Assert.Equal(ComparisonMode.Split, ComparisonConfig.Settings.Mode);
-        Assert.Equal(1, _saves);
     }
 
     [Fact]
@@ -554,7 +551,6 @@ public class ComparisonViewModelTests
         Assert.Equal(2, saved.BlinkInterval);
         Assert.False(saved.IsStretchFill);
         Assert.Equal(ComparisonBarPosition.Right, saved.BarPosition);
-        Assert.Equal(7, _saves);
     }
 
     [Fact]
@@ -563,7 +559,6 @@ public class ComparisonViewModelTests
         ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Top;
         using var vm = New(Model("a.jpg"), Model("b.jpg"));
         Assert.Equal(ComparisonBarPosition.Top, vm.BarPosition.Value);
-        Assert.Equal(0, _saves);
     }
 
     [Fact]
@@ -574,6 +569,5 @@ public class ComparisonViewModelTests
         using var vm = New(Model("a.jpg"), Model("b.jpg"));
 
         Assert.True(vm.IsBlink.Value);
-        Assert.Equal(0, _saves);
     }
 }

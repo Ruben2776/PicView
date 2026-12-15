@@ -12,7 +12,7 @@ internal partial class ComparisonGenerationContext : JsonSerializerContext;
 
 /// <summary>
 /// The comparison preferences, in their own file so App Start never reads them: Comparison.json is read the first time
-/// <see cref="Settings" /> is, which is when a comparison starts.
+/// <see cref="Settings" /> is, which is when a comparison starts. It is written when a comparison ends and at exit.
 /// </summary>
 public sealed class ComparisonConfig : ConfigFile
 {
@@ -21,69 +21,36 @@ public sealed class ComparisonConfig : ConfigFile
     }
 
     private static readonly ComparisonConfig Instance = new();
-    private static readonly Lock LoadLock = new();
-    private static readonly CoalescedSave Saver = new(SaveAsync, nameof(ComparisonConfig));
-    private static volatile ComparisonSettings? _settings;
+    private static ComparisonSettings? _settings;
 
     /// <summary>
     /// The comparison preferences. The first read loads Comparison.json; a missing, empty or unreadable file gives the
     /// defaults.
     /// </summary>
-    public static ComparisonSettings Settings
-    {
-        get
-        {
-            var settings = _settings;
-            if (settings is not null)
-            {
-                return settings;
-            }
-
-            lock (LoadLock)
-            {
-                return _settings ??= Load(Instance.FilePath);
-            }
-        }
-    }
+    public static ComparisonSettings Settings => _settings ??= Load(Instance.FilePath);
 
     /// <summary>Whether <see cref="Settings" /> has been read since start.</summary>
     internal static bool IsLoaded => _settings is not null;
 
-    /// <summary>The save in flight, completed when idle.</summary>
-    internal static Task Saving => Saver.Saving;
-
     /// <summary>
-    /// Saves the preferences soon. Safe from any thread. Never throws.
+    /// Saves the preferences when they were read. Never reads the file. Never throws.
     /// </summary>
-    public static void SaveSoon() => Saver.Soon();
+    public static Task SaveAsync() =>
+        _settings is { } settings
+            ? ConfigFileManager.SaveAsync(Instance, settings, typeof(ComparisonSettings),
+                ComparisonGenerationContext.Default)
+            : Task.CompletedTask;
 
     /// <summary>
-    /// Saves the preferences when they were read, so a change is never lost at exit. Never reads the file.
-    /// </summary>
-    public static async Task SaveIfLoadedAsync()
-    {
-        if (!IsLoaded)
-        {
-            return;
-        }
-
-        await SaveAsync().ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Resets the preferences with the other settings. When they were read, the defaults are kept and saved; otherwise
-    /// the file is deleted, so they still are not read.
+    /// Resets the preferences with the other settings. When they were read, the defaults are kept, to be saved at exit;
+    /// otherwise the file is deleted, so they still are not read.
     /// </summary>
     internal static void ResetDefaults()
     {
-        lock (LoadLock)
+        if (_settings is not null)
         {
-            if (_settings is not null)
-            {
-                _settings = new ComparisonSettings();
-                SaveSoon();
-                return;
-            }
+            _settings = new ComparisonSettings();
+            return;
         }
 
         try
@@ -106,12 +73,9 @@ public sealed class ComparisonConfig : ConfigFile
     /// </summary>
     internal static void UseDefaultsIfLoaded()
     {
-        lock (LoadLock)
+        if (_settings is not null)
         {
-            if (_settings is not null)
-            {
-                _settings = new ComparisonSettings();
-            }
+            _settings = new ComparisonSettings();
         }
     }
 
@@ -162,16 +126,5 @@ public sealed class ComparisonConfig : ConfigFile
         }
 
         return settings;
-    }
-
-    private static async ValueTask<bool> SaveAsync()
-    {
-        if (_settings is not { } settings)
-        {
-            return false;
-        }
-
-        return await ConfigFileManager.SaveAsync(Instance, settings, typeof(ComparisonSettings),
-            ComparisonGenerationContext.Default).ConfigureAwait(false);
     }
 }
