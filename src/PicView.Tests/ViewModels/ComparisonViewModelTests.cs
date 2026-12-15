@@ -8,7 +8,7 @@ namespace PicView.Tests.ViewModels;
 
 /// <summary>
 /// A tab's comparison: which two images show as A and B, the per-tab swap, pin, overrides and alignment, and the
-/// comparison preferences, which write through to <see cref="AppSettings.Comparison"/>.
+/// comparison preferences, which write through to <see cref="ComparisonConfig.Settings"/>.
 /// </summary>
 [Collection("Sequential")]
 public class ComparisonViewModelTests
@@ -381,7 +381,7 @@ public class ComparisonViewModelTests
         Assert.True(vm.IsPixelInfo.Value);
         Assert.False(vm.IsSplit.Value);
         Assert.False(vm.IsStacked.Value);
-        Assert.Equal(ComparisonMode.PixelInfo, Settings.Comparison!.Mode);
+        Assert.Equal(ComparisonMode.PixelInfo, ComparisonConfig.Settings.Mode);
     }
 
     [Fact]
@@ -401,7 +401,7 @@ public class ComparisonViewModelTests
     [Fact]
     public void TogglePixelInfo_StartedInPixelInfo_GoesToTheDefaultMode()
     {
-        Settings.Comparison!.Mode = ComparisonMode.PixelInfo;
+        ComparisonConfig.Settings.Mode = ComparisonMode.PixelInfo;
         using var vm = New(Model("a.jpg"), Model("b.jpg"));
         Assert.True(vm.IsPixelInfo.Value);
 
@@ -528,7 +528,7 @@ public class ComparisonViewModelTests
 
         vm.SetMode(ComparisonMode.Split);
 
-        Assert.Equal(ComparisonMode.Split, Settings.Comparison!.Mode);
+        Assert.Equal(ComparisonMode.Split, ComparisonConfig.Settings.Mode);
         Assert.Equal(1, _saves);
     }
 
@@ -545,7 +545,7 @@ public class ComparisonViewModelTests
         vm.IsStretchFill.Value = false;
         vm.BarPosition.Value = ComparisonBarPosition.Right;
 
-        var saved = Settings.Comparison!;
+        var saved = ComparisonConfig.Settings;
         Assert.Equal(0.3, saved.OverlayOpacity);
         Assert.Equal(0.7, saved.SplitRatio);
         Assert.True(saved.IsSplitHorizontal);
@@ -559,7 +559,7 @@ public class ComparisonViewModelTests
     [Fact]
     public void New_StartsFromTheSavedBarPosition()
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Top;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Top;
         using var vm = New(Model("a.jpg"), Model("b.jpg"));
         Assert.Equal(ComparisonBarPosition.Top, vm.BarPosition.Value);
         Assert.Equal(0, _saves);
@@ -568,7 +568,7 @@ public class ComparisonViewModelTests
     [Fact]
     public void New_StartsFromTheSavedPreferences()
     {
-        Settings.Comparison!.Mode = ComparisonMode.Blink;
+        ComparisonConfig.Settings.Mode = ComparisonMode.Blink;
 
         using var vm = New(Model("a.jpg"), Model("b.jpg"));
 

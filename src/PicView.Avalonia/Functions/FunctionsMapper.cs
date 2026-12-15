@@ -798,11 +798,11 @@ public class FunctionsMapper : IActionRunner
 
     private ValueTask ComparisonModeNext() =>
         SetComparisonMode(ComparisonViewModel.Next(
-            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? Settings.Comparison!.Mode));
+            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? ComparisonConfig.Settings.Mode));
 
     private ValueTask ComparisonModePrev() =>
         SetComparisonMode(ComparisonViewModel.Previous(
-            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? Settings.Comparison!.Mode));
+            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? ComparisonConfig.Settings.Mode));
 
     private ValueTask ComparisonModeOverlay() => SetComparisonMode(ComparisonMode.Overlay);
     private ValueTask ComparisonModeSplit() => SetComparisonMode(ComparisonMode.Split);
@@ -817,7 +817,7 @@ public class FunctionsMapper : IActionRunner
     private ValueTask SetComparisonMode(ComparisonMode mode)
     {
         var tab = _vm.WindowTabs.ActiveTab.CurrentValue;
-        Settings.Comparison!.Mode = mode;
+        ComparisonConfig.Settings.Mode = mode;
         tab.Comparison?.SetMode(mode);
         tab.SetComparing(true);
         return ValueTask.CompletedTask;

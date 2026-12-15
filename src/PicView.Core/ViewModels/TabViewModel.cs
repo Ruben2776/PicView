@@ -1,5 +1,6 @@
 using PicView.Core.Animation;
 using PicView.Core.ArchiveHandling;
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.FileHistory;
 using PicView.Core.FileSorting;
@@ -301,7 +302,7 @@ public class TabViewModel : IDisposable
             if (wanted && _comparison is null)
             {
                 _comparison = new ComparisonViewModel(Model, SecondaryModel,
-                    Services?.GlobalSettings is { } gs ? gs.SaveSoon : static () => { },
+                    Services is not null ? ComparisonConfig.SaveSoon : static () => { },
                     Services?.Cache is { } cache ? cache.Hold : null);
                 DeriveViewKind();
             }
