@@ -302,7 +302,6 @@ public class TabViewModel : IDisposable
             if (wanted && _comparison is null)
             {
                 _comparison = new ComparisonViewModel(Model, SecondaryModel,
-                    Services is not null ? ComparisonConfig.SaveSoon : static () => { },
                     Services?.Cache is { } cache ? cache.Hold : null);
                 DeriveViewKind();
             }
@@ -310,12 +309,23 @@ public class TabViewModel : IDisposable
             {
                 _comparison = null;
                 DeriveViewKind();
-                old.Dispose();
+                EndComparison(old);
             }
             else if (pairChanged && _comparison is { } comparison)
             {
                 comparison.OnPairChanged(Model, SecondaryModel);
             }
+        }
+    }
+
+    // The preferences the comparison changed are written as it ends, not on every change, as a drag changes them on
+    // every pointer move
+    private void EndComparison(ComparisonViewModel comparison)
+    {
+        comparison.Dispose();
+        if (Services is not null)
+        {
+            _ = ComparisonConfig.SaveAsync();
         }
     }
 
@@ -1364,8 +1374,11 @@ public class TabViewModel : IDisposable
         _titles?.Dispose();
         lock (_comparisonGate)
         {
-            _comparison?.Dispose();
-            _comparison = null;
+            if (_comparison is { } comparison)
+            {
+                _comparison = null;
+                EndComparison(comparison);
+            }
         }
         _isShowingPair.Dispose();
         _comparing.Dispose();

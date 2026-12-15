@@ -760,7 +760,7 @@ public class ComparisonViewerTests
         vm.ImageWidth.Value = 400;
         vm.ImageHeight.Value = 300;
         tab.Display(BitmapModel("a.jpg"), BitmapModel("b.jpg"));
-        var comparison = new ComparisonViewModel(tab.Model, tab.SecondaryModel, static () => { });
+        var comparison = new ComparisonViewModel(tab.Model, tab.SecondaryModel);
         configure?.Invoke(comparison);
         var viewer = new ComparisonViewer(tab, comparison);
         var nav = Assert.IsType<NavigableView>(ViewOf(tab));
@@ -795,7 +795,7 @@ public class ComparisonViewerTests
         window.Width = 800;
         window.Height = 600;
         tab.Display(a ?? BitmapModel("a.jpg"), b ?? BitmapModel("b.jpg"));
-        var comparison = new ComparisonViewModel(tab.Model, tab.SecondaryModel, static () => { });
+        var comparison = new ComparisonViewModel(tab.Model, tab.SecondaryModel);
         configure?.Invoke(comparison);
         var viewer = new ComparisonViewer(tab, comparison);
         beforeHost?.Invoke(viewer);

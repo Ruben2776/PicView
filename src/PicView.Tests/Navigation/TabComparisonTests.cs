@@ -27,7 +27,8 @@ public class TabComparisonTests : IDisposable
     // A test that unloads the preferences or saves them must not hand its file or its choices to the next test
     public void Dispose()
     {
-        ComparisonConfig.Saving.Wait();
+        ConfigFolders.Gate.Wait();
+        ConfigFolders.Gate.Release();
         ComparisonConfig.UseDefaults();
         File.Delete(Path.Combine(ConfigFolders.Current, "Comparison.json"));
     }
@@ -233,7 +234,7 @@ public class TabComparisonTests : IDisposable
     }
 
     [Fact]
-    public async Task Mode_ChangedThroughATabsComparison_SavesComparisonJsonAndNotTheSettings()
+    public async Task Mode_ChangedThroughATabsComparison_IsSavedToComparisonJsonOnlyWhenTheComparisonEnds()
     {
         var saves = 0;
         var settings = new GlobalSettingsViewModel(() =>
@@ -241,18 +242,23 @@ public class TabComparisonTests : IDisposable
             saves++;
             return ValueTask.FromResult(true);
         });
+        var path = Path.Combine(ConfigFolders.Current, "Comparison.json");
+        File.Delete(path);
         var tab = NewTab(TestTabServices.For(Cache(), globalSettings: settings));
         tab.Display(Model("a.jpg"), Model("b.jpg"));
         tab.SetComparing(true);
         var mode = ComparisonViewModel.Next(tab.Comparison!.Mode.Value);
 
         tab.Comparison.SetMode(mode);
-        await ComparisonConfig.Saving;
+        Assert.False(File.Exists(path));
+
+        tab.SetComparing(false);
+        // The save took the gate as the comparison ended, so the gate is free once it has written
+        await ConfigFolders.Gate.WaitAsync();
+        ConfigFolders.Gate.Release();
         await settings.Saving;
 
         Assert.Equal(0, saves);
-        Assert.Equal(mode, ComparisonConfig.Settings.Mode);
-        var path = Path.Combine(ConfigFolders.Current, "Comparison.json");
         Assert.Equal(mode, ComparisonConfig.Load(path).Mode);
     }
 

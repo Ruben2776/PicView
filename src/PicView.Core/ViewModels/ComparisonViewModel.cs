@@ -10,11 +10,11 @@ namespace PicView.Core.ViewModels;
 /// <summary>
 /// A tab's comparison: which two images show as A and B, and the per-tab swap, pin, overrides and alignment.
 /// A is the override for A or else the primary, B the override for B or else the secondary; a swap exchanges them.
-/// The comparison preferences write through to <see cref="ComparisonConfig.Settings"/>, each followed by a save.
+/// The comparison preferences write through to <see cref="ComparisonConfig.Settings"/>, which the tab saves as the
+/// comparison ends.
 /// </summary>
 public sealed class ComparisonViewModel : IDisposable
 {
-    private readonly Action _save;
     private readonly Func<ImageModel, IDisposable?>? _hold;
 
     private ImageModel _primary;
@@ -107,12 +107,11 @@ public sealed class ComparisonViewModel : IDisposable
     /// when the image is not cached: the tab's <see cref="Navigation.SharedImageCache.Hold"/>. A pinned primary is
     /// held, since the tab browses away from it.
     /// </param>
-    public ComparisonViewModel(ImageModel primary, ImageModel? secondary, Action save,
+    public ComparisonViewModel(ImageModel primary, ImageModel? secondary,
         Func<ImageModel, IDisposable?>? hold = null)
     {
         _primary = primary;
         _secondary = secondary;
-        _save = save;
         _hold = hold;
 
         var saved = ComparisonConfig.Settings;
@@ -366,11 +365,7 @@ public sealed class ComparisonViewModel : IDisposable
 
     private void Follow<T>(BindableReactiveProperty<T> preference, Action<T> write)
     {
-        preference.Skip(1).Subscribe(value =>
-        {
-            write(value);
-            _save();
-        }, DebugHelper.LogError(nameof(ComparisonViewModel), nameof(Follow)));
+        preference.Skip(1).Subscribe(write, DebugHelper.LogError(nameof(ComparisonViewModel), nameof(Follow)));
     }
 
     private void ReleaseOverrides()
