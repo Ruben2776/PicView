@@ -3,22 +3,34 @@ using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Views.Menu;
 using PicView.Core.DebugTools;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
 
-namespace PicView.Avalonia.Views.Menu;
+namespace PicView.Avalonia.Views.Components;
 
 public partial class CustomTitleBar : MainTitleBar
 {
+    private static readonly Thickness TruncatedItemPadding = new(2, 0, 2, 0);
+    private static readonly Thickness RegularItemPadding = new(8);
+
+    /// <summary>
+    /// The main menu, created the first time it is opened.
+    /// </summary>
+    private MainMenu? _mainMenu;
+
     public CustomTitleBar()
     {
         InitializeComponent();
         SharedDropDownMenuButton = DropDownMenuButton;
         SharedSearchButton = SearchButton;
         SharedEditableTitlebar = EditableTitlebar;
-        
+
+        // Click is raised before the button's command opens the menu, so the menu exists by then
+        MenuButton.Click += (_, _) => EnsureMainMenu();
+
         Loaded += (_, _) =>
         {
             InitializeEventHandlers();
@@ -30,16 +42,14 @@ public partial class CustomTitleBar : MainTitleBar
             WindowDecorationProperties.SetElementRole(FullscreenButton, WindowDecorationsElementRole.MaximizeButton);
         }
     }
-    
+
     private void InitializeEventHandlers()
     {
         if (DataContext is not MainWindowViewModel vm || TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
         {
             return;
         }
-        
-        MainMenu.Closed += (_, _) => { CloseMenu(); };
-        
+
         Observable.EveryValueChanged(vm.TopTitlebarViewModel.IsMainMenuVisible, x => x.Value,
                 mainWindow.FrameProvider)
             .Skip(1)
@@ -65,53 +75,50 @@ public partial class CustomTitleBar : MainTitleBar
             .AddTo(mainWindow.Disposables);
     }
 
+    /// <summary>
+    /// Creates the main menu in its place beside the menu button, unless it exists already.
+    /// </summary>
+    private MainMenu EnsureMainMenu()
+    {
+        if (_mainMenu is not null)
+        {
+            return _mainMenu;
+        }
+
+        _mainMenu = new MainMenu();
+        _mainMenu.Closed += (_, _) => CloseMenu();
+        TitleBarPanel.Children.Insert(TitleBarPanel.Children.IndexOf(MenuButton), _mainMenu);
+        return _mainMenu;
+    }
+
     private void OpenTruncatedMenu(MainWindowViewModel vm)
     {
-        OpenMenu();
+        // The menu is also opened without the menu button, as from the zoom button
+        var mainMenu = EnsureMainMenu();
+        mainMenu.OpenFirst();
         vm.TopTitlebarViewModel.IsBtnPanelVisible.Value = false;
         LogoBorder.IsVisible = false;
         CreateTabButton.IsVisible = false;
-        
-        const int menuItemsCount = 7;
-        vm.TopTitlebarViewModel.MaxItemWidth.Value = Bounds.Width / menuItemsCount;
-        
-        var truncatedPadding = new Thickness(2,0,2,0);
-        FileMenuItem.Padding = truncatedPadding;
-        EditMenuItem.Padding = truncatedPadding;
-        ViewMenuItem.Padding = truncatedPadding;
-        ImageMenuItem.Padding = truncatedPadding;
-        NavigateMenuItem.Padding = truncatedPadding;
-        SettingsMenuItem.Padding = truncatedPadding;
-        HelpMenuItem.Padding = truncatedPadding;
+
+        vm.TopTitlebarViewModel.MaxItemWidth.Value = Bounds.Width / mainMenu.TopItemCount;
+        mainMenu.SetTopItemPadding(TruncatedItemPadding);
     }
-    
+
     private void OpenRegularSizedMenu(MainWindowViewModel vm)
     {
-        OpenMenu();
+        var mainMenu = EnsureMainMenu();
+        mainMenu.OpenFirst();
         vm.TopTitlebarViewModel.IsBtnPanelVisible.Value = true;
         LogoBorder.IsVisible = true;
         vm.TopTitlebarViewModel.MaxItemWidth.Value = double.NaN;
         CreateTabButton.IsVisible = false;
-                
-        var regularPadding = new Thickness(8);
-        FileMenuItem.Padding = regularPadding;
-        EditMenuItem.Padding = regularPadding;
-        ViewMenuItem.Padding = regularPadding;
-        ImageMenuItem.Padding = regularPadding;
-        NavigateMenuItem.Padding = regularPadding;
-        SettingsMenuItem.Padding = regularPadding;
-        HelpMenuItem.Padding = regularPadding;
+
+        mainMenu.SetTopItemPadding(RegularItemPadding);
     }
-    
-    private void OpenMenu()
-    {
-        MainMenu.Open();
-        FileMenuItem.Open();
-    }
-    
+
     private void ClosedMenu(MainWindowViewModel vm)
     {
-        MainMenu.Close();
+        _mainMenu?.Close();
         vm.TopTitlebarViewModel.IsBtnPanelVisible.Value = true;
         LogoBorder.IsVisible = true;
         vm.TopTitlebarViewModel.MaxItemWidth.Value = double.NaN;
@@ -121,7 +128,7 @@ public partial class CustomTitleBar : MainTitleBar
 
     private void CloseMenu()
     {
-        MainMenu.Close();
+        _mainMenu?.Close();
 
         if (DataContext is not MainWindowViewModel vm)
         {

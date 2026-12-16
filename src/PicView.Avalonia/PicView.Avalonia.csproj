@@ -147,7 +147,7 @@
           <DependentUpon>FavoriteDialog.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\Menu\CustomTitleBar.axaml.cs">
+        <Compile Update="Views\Components\CustomTitleBar.axaml.cs">
           <DependentUpon>CustomTitleBar.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>

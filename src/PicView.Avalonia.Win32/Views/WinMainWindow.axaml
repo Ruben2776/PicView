@@ -11,12 +11,11 @@
     xmlns:components="clr-namespace:PicView.Avalonia.Views.Components;assembly=PicView.Avalonia"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
-    xmlns:menu="clr-namespace:PicView.Avalonia.Views.Menu;assembly=PicView.Avalonia"
     xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC;assembly=PicView.Avalonia"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel LastChildFill="True">
-        <menu:CustomTitleBar DockPanel.Dock="Top" x:Name="Titlebar" />
+        <components:CustomTitleBar DockPanel.Dock="Top" x:Name="Titlebar" />
         <components:BottomBar DockPanel.Dock="Bottom" x:Name="BottomBar" />
         <customControls:ToolWindowDock x:Name="ToolDock">
             <main:MainView x:Name="MainView" />

@@ -2,7 +2,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.Views.Menu;
+using PicView.Avalonia.Views.Components;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Localization;
 using PicView.Core.Models;

@@ -113,10 +113,10 @@ Each `.axaml` view goes under `Views/` and each style under `PicViewTheme/`; the
 | Folder                  | Holds                                                                                                                                                          |
 |-------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `Views/Main`            | Top-level views: `MainView` (the main window's content) and the views each platform's tool windows host (`SettingsView`, `AboutView`, `EffectsView`, ...).    |
-| `Views/Components`      | The main components `MainView` is built from: `ImageViewer`, `NavigableView`, `BottomBar`, `HoverBar`, `ComparisonViewer`, `CompareBar`, `StartUpMenu`, ...    |
+| `Views/Components`      | The main components the main window is built from: `CustomTitleBar`, `ImageViewer`, `NavigableView`, `BottomBar`, `HoverBar`, `ComparisonViewer`, ... |
 | `Views/Config`          | The settings pages inside `SettingsView`.                                                                                                                      |
 | `Views/Gallery`         | `GalleryView` and its item views.                                                                                                                              |
-| `Views/Menu`            | Drop-down and context menus, and `CustomTitleBar`.                                                                                                             |
+| `Views/Menu`            | Menus such as the `MainMenu` and the `DropDownMenu` as well as the context menus. |
 | `Views/UC/Interactable` | Smaller interactive pieces: list items, date/time pickers, `CropControl`, `TitleTextBox`, `EditableTitlebar`.                                                  |
 | `Views/UC/Decorations`  | Visuals with no input of their own: icons, `SpinWaiter`, tooltips, the drag-and-drop overlay.                                                                  |
 | `Views/UC/Buttons`      | Toolbar buttons and window caption buttons.                                                                                                                    |
