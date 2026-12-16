@@ -8,7 +8,6 @@ using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Navigation;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -16,6 +15,10 @@ using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using PicView.Tests.WindowBehavior;
 using R3;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using MotionPhotoView = PicView.Avalonia.Views.Components.MotionPhotoView;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Tests.Navigation;
 

@@ -12,7 +12,6 @@ using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Comparison;
 using PicView.Core.Config;
@@ -25,6 +24,12 @@ using PicView.Tests.Input;
 using PicView.Tests.WindowBehavior;
 using MouseButton = Avalonia.Input.MouseButton;
 using static PicView.Tests.UI.TabViewsHarness;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
+using ComparisonViewer = PicView.Avalonia.Views.Components.ComparisonViewer;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Tests.UI;
 

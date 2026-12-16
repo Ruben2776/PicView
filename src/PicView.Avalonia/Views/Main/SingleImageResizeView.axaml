@@ -4,8 +4,8 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main"
-    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
@@ -173,7 +173,7 @@
         </ContextMenu>
     </customControls:AdaptiveView.ContextMenu>
     <Panel Background="Transparent" Focusable="True">
-        <uc:SpinWaiter IsVisible="False" x:Name="SpinWaiter" />
+        <decorations:SpinWaiter IsVisible="False" x:Name="SpinWaiter" />
 
         <DockPanel x:Name="ParentContainer">
 

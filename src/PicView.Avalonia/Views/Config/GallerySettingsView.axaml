@@ -4,6 +4,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:gallery="clr-namespace:PicView.Core.Gallery;assembly=PicView.Core"
+    xmlns:previews="clr-namespace:PicView.Avalonia.Views.UC.Previews"
     xmlns:ui="clr-namespace:PicView.Avalonia.UI"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -66,7 +67,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsBottomDocked.Value}"
                     x:Name="ShowBottomDockedGalleryButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Bottom}" />
+                        <previews:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Bottom}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"
@@ -85,7 +86,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsTopDocked.Value}"
                     x:Name="ShowTopDockedGalleryButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Top}" />
+                        <previews:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Top}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"
@@ -104,7 +105,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsRightDocked.Value}"
                     x:Name="ShowRightDockedGalleryButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Right}" />
+                        <previews:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Right}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"
@@ -123,7 +124,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsLeftDocked.Value}"
                     x:Name="ShowLeftDockedGalleryButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Left}" />
+                        <previews:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Left}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"
@@ -147,7 +148,7 @@
                     Text="{CompiledBinding Translation.DockedGalleryItemSize.Value,
                                            Mode=OneWay}" />
 
-                <customControls:GalleryDockPreview
+                <previews:GalleryDockPreview
                     HorizontalAlignment="Center"
                     Icon="{StaticResource ScalingImage}"
                     IconSize="22"
@@ -185,7 +186,7 @@
                     Text="{CompiledBinding Translation.ExpandedGalleryItemSize.Value,
                                            Mode=OneWay}" />
 
-                <customControls:GalleryMasonryPreview
+                <previews:GalleryMasonryPreview
                     HorizontalAlignment="Center"
                     Icon="{StaticResource ScalingImage}"
                     x:Name="ExpandedGallerySizePreview" />
@@ -221,7 +222,7 @@
                     Text="{CompiledBinding Translation.ItemSpacing.Value,
                                            Mode=OneWay}" />
 
-                <customControls:GalleryMasonryPreview
+                <previews:GalleryMasonryPreview
                     HorizontalAlignment="Center"
                     Icon="{StaticResource AlignHorizontalSpaceAroundImage}"
                     x:Name="ItemSpacingPreview" />
@@ -257,7 +258,7 @@
                     Text="{CompiledBinding Translation.LineSpacing.Value,
                                            Mode=OneWay}" />
 
-                <customControls:GalleryMasonryPreview
+                <previews:GalleryMasonryPreview
                     HorizontalAlignment="Center"
                     Icon="{StaticResource AlignVerticalSpaceAroundImage}"
                     x:Name="LineSpacingPreview" />
@@ -301,7 +302,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeGrid.Value}"
                     x:Name="DisplayModeGridButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryGridPreview Icon="{StaticResource LayoutGridImage}" />
+                        <previews:GalleryGridPreview Icon="{StaticResource LayoutGridImage}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"
@@ -320,7 +321,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeMasonry.Value}"
                     x:Name="DisplayModeMasonryButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryMasonryPreview Icon="{StaticResource LayoutPanelLeftImage}" />
+                        <previews:GalleryMasonryPreview Icon="{StaticResource LayoutPanelLeftImage}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"
@@ -339,7 +340,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeRows.Value}"
                     x:Name="DisplayModeRowsButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryRowsPreview Icon="{StaticResource LayoutPanelTopImage}" />
+                        <previews:GalleryRowsPreview Icon="{StaticResource LayoutPanelTopImage}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"
@@ -371,7 +372,7 @@
                         IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchUniform.Value}"
                         x:Name="GridStretchUniformButton">
                         <StackPanel Spacing="8">
-                            <customControls:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Uniform}" />
+                            <previews:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Uniform}" />
                             <TextBlock
                                 Classes="txt medium"
                                 MaxWidth="260"
@@ -390,7 +391,7 @@
                         IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchUniformToFill.Value}"
                         x:Name="GridStretchUniformToFillButton">
                         <StackPanel Spacing="8">
-                            <customControls:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.UniformToFill}" />
+                            <previews:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.UniformToFill}" />
                             <TextBlock
                                 Classes="txt medium"
                                 MaxWidth="260"
@@ -409,7 +410,7 @@
                         IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchSquare.Value}"
                         x:Name="GridStretchSquareButton">
                         <StackPanel Spacing="8">
-                            <customControls:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Square}" />
+                            <previews:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Square}" />
                             <TextBlock
                                 Classes="txt medium"
                                 MaxWidth="260"
@@ -428,7 +429,7 @@
                         IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchSquareFill.Value}"
                         x:Name="GridStretchFillSquareButton">
                         <StackPanel Spacing="8">
-                            <customControls:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.FillSquare}" />
+                            <previews:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.FillSquare}" />
                             <TextBlock
                                 Classes="txt medium"
                                 MaxWidth="260"
@@ -459,7 +460,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchUniform.Value}"
                     x:Name="DockedStretchUniformButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Uniform}" />
+                        <previews:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Uniform}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"
@@ -478,7 +479,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchUniformToFill.Value}"
                     x:Name="DockedStretchUniformToFillButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.UniformToFill}" />
+                        <previews:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.UniformToFill}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"
@@ -497,7 +498,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchSquare.Value}"
                     x:Name="DockedStretchSquareButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Square}" />
+                        <previews:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Square}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"
@@ -516,7 +517,7 @@
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchSquareFill.Value}"
                     x:Name="DockedStretchFillSquareButton">
                     <StackPanel Spacing="8">
-                        <customControls:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.FillSquare}" />
+                        <previews:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.FillSquare}" />
                         <TextBlock
                             Classes="txt medium"
                             MaxWidth="260"

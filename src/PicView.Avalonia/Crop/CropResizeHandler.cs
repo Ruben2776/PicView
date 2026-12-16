@@ -1,8 +1,8 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ViewModels;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
 
 namespace PicView.Avalonia.Crop;
 

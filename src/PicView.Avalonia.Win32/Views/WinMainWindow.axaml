@@ -8,6 +8,7 @@
     x:Class="PicView.Avalonia.Win32.Views.WinMainWindow"
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:components="clr-namespace:PicView.Avalonia.Views.Components;assembly=PicView.Avalonia"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
     xmlns:menu="clr-namespace:PicView.Avalonia.Views.Menu;assembly=PicView.Avalonia"
@@ -16,7 +17,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel LastChildFill="True">
         <menu:CustomTitleBar DockPanel.Dock="Top" x:Name="Titlebar" />
-        <uc:BottomBar DockPanel.Dock="Bottom" x:Name="BottomBar" />
+        <components:BottomBar DockPanel.Dock="Bottom" x:Name="BottomBar" />
         <customControls:ToolWindowDock x:Name="ToolDock">
             <main:MainView x:Name="MainView" />
         </customControls:ToolWindowDock>

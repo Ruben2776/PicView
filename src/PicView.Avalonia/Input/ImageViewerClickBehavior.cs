@@ -1,8 +1,9 @@
 using Avalonia.Input;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ViewModels;
 using PicView.Core.Keybindings;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Avalonia.Input;
 

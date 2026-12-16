@@ -5,7 +5,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Views.Components;
+using ZoomPreviewer = PicView.Avalonia.Views.Components.ZoomPreviewer;
 
 namespace PicView.Avalonia.CustomControls.Zoom;
 
@@ -465,7 +466,7 @@ public class ZoomPanControl : Decorator
 
     /// <summary>
     /// Sets translation values and ensures they are constrained to bounds.
-    /// This method should be used by external controls (like <see cref="Views.UC.ZoomPreviewer"/>) to ensure consistent behavior.
+    /// This method should be used by external controls (like <see cref="Views.Components.ZoomPreviewer"/>) to ensure consistent behavior.
     /// </summary>
     public void SetConstrainedTranslation(double translateX, double translateY)
     {

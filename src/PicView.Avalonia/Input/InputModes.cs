@@ -1,7 +1,8 @@
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ImageDecoding;
 using PicView.Core.ViewModels;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.Input;
 

@@ -5,8 +5,8 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:gallery="clr-namespace:PicView.Core.Gallery;assembly=PicView.Core"
+    xmlns:interactable="clr-namespace:PicView.Avalonia.Views.UC.Interactable"
     xmlns:keybindings="using:PicView.Core.Keybindings"
-    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
@@ -686,7 +686,7 @@
                     <ItemsControl x:Name="FavoritesCollection">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="viewModels:FavoritesEntryViewModel">
-                                <uc:FavoriteItem />
+                                <interactable:FavoriteItem />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -788,7 +788,7 @@
                             </ListBox.Styles>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <uc:FileHistoryItem Focusable="True" IsTabStop="True" />
+                                    <interactable:FileHistoryItem Focusable="True" IsTabStop="True" />
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
@@ -809,7 +809,7 @@
                             </ListBox.Styles>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <uc:FileHistoryItem />
+                                    <interactable:FileHistoryItem />
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>

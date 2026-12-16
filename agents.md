@@ -106,7 +106,30 @@ For coding conventions and best practices or code-reviews, refer to `docs/CodeSt
 | `PicView.Benchmarks`      | BenchmarkDotNet performance benchmarks.                                                                                        |
 | `PicView.Tests`           | xUnit.v3 test project.                                                                                                         |
 
-__PicView uses custom made theme located in the `PicViewTheme` directory.__
+### Where things live in `PicView.Avalonia`
+
+Each `.axaml` view goes under `Views/` and each style under `PicViewTheme/`; the namespace follows the folder.
+
+| Folder                  | Holds                                                                                                                                                          |
+|-------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `Views/Main`            | Top-level views: `MainView` (the main window's content) and the views each platform's tool windows host (`SettingsView`, `AboutView`, `EffectsView`, ...).    |
+| `Views/Components`      | The main components `MainView` is built from: `ImageViewer`, `NavigableView`, `BottomBar`, `HoverBar`, `ComparisonViewer`, `CompareBar`, `StartUpMenu`, ...    |
+| `Views/Config`          | The settings pages inside `SettingsView`.                                                                                                                      |
+| `Views/Gallery`         | `GalleryView` and its item views.                                                                                                                              |
+| `Views/Menu`            | Drop-down and context menus, and `CustomTitleBar`.                                                                                                             |
+| `Views/UC/Interactable` | Smaller interactive pieces: list items, date/time pickers, `CropControl`, `TitleTextBox`, `EditableTitlebar`.                                                  |
+| `Views/UC/Decorations`  | Visuals with no input of their own: icons, `SpinWaiter`, tooltips, the drag-and-drop overlay.                                                                  |
+| `Views/UC/Buttons`      | Toolbar buttons and window caption buttons.                                                                                                                    |
+| `Views/UC/PopUps`       | Dialogs built on `AnimatedPopUp`.                                                                                                                              |
+| `Views/UC/Previews`     | Preview buttons that show what a setting's option looks like, grouped by category (the gallery's so far). |
+| `CustomControls`        | C#-only controls (`Control`, `Panel` and templated-control subclasses) and the types that only serve them (event args, gallery placement). A templated control's look is its `ControlTheme` in `PicViewTheme/Controls`. |
+| `PicViewTheme`          | The custom theme: `Controls/` holds one `ControlTheme` per control, built-in or custom, merged in `AllControls.axaml`; `ResourceDictionaries/` holds colors and sizes. |
+
+The other folders are named by feature (`Crop`, `Gallery`, `Input`, `Navigation`, ...) and hold that feature's logic. `Controllers` holds logic split out of one view, named after it (`BottomBarController`).
+
+In the platform projects (`PicView.Avalonia.Win32`, `.MacOS`, `.Linux`), `Views/` holds the platform's main window, one `<Name>Window` per view in `Views/Main` and the platform's own views; `WindowImpl/` holds the `IWindowProvider` and `IWindowModeAdapter` implementations.
+
+Moving a view changes its namespace, its `x:Class` and every `xmlns` that points at it, together. Theme files are included by path from `PicViewTheme/AllControls.axaml`, so moving one changes its include too. The `DependentUpon` entries in the `.csproj` only nest files in the IDE, so the build never needs them.
 
 ## Agent skills
 

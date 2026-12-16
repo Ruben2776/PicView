@@ -6,7 +6,6 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Views.Gallery;
 using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Gallery;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -14,6 +13,7 @@ using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using PicView.Tests.WindowBehavior;
 using R3;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Tests.Gallery;
 

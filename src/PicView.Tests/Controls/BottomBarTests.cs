@@ -4,10 +4,10 @@ using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using PicView.Avalonia.DragAndDrop;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.Menu;
 using PicView.Core.Config;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Tests.Controls;
 

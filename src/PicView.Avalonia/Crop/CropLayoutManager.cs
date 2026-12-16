@@ -2,10 +2,10 @@
 using Avalonia.Controls;
 using Avalonia.Media;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
 
 namespace PicView.Avalonia.Crop;
 

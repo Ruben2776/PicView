@@ -11,7 +11,6 @@ using PicView.Avalonia.Gallery;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Gallery;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Gallery;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -21,6 +20,7 @@ using PicView.Core.ViewModels;
 using PicView.Tests.Navigation;
 using PicView.Tests.WindowBehavior;
 using R3;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 using Orientation = Avalonia.Layout.Orientation;
 
 namespace PicView.Tests.Gallery;

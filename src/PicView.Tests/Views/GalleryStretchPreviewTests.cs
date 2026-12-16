@@ -4,6 +4,8 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.Gallery;
+using GalleryDockedStretchPreview = PicView.Avalonia.Views.UC.Previews.GalleryDockedStretchPreview;
+using GalleryGridStretchPreview = PicView.Avalonia.Views.UC.Previews.GalleryGridStretchPreview;
 
 namespace PicView.Tests.Views;
 

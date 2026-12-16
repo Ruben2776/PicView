@@ -1,12 +1,13 @@
 ﻿using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.DebugTools;
 using PicView.Core.IPlatform;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using PicView.Core.Gallery;
 using R3;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.Navigation;
 

@@ -4,14 +4,19 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Views.Gallery;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Core.Localization;
 using PicView.Core.ViewModels;
 using PicView.Tests.WindowBehavior;
 using static PicView.Tests.UI.TabViewsHarness;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
+using HoverBar = PicView.Avalonia.Views.Components.HoverBar;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
+using ZoomPreviewer = PicView.Avalonia.Views.Components.ZoomPreviewer;
 
 namespace PicView.Tests.UI;
 

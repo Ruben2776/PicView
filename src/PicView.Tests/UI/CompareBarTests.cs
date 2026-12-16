@@ -10,7 +10,6 @@ using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Functions;
 using PicView.Avalonia.Input;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Comparison;
 using PicView.Core.Config;
 using PicView.Core.Gallery;
@@ -19,6 +18,10 @@ using PicView.Core.ViewModels;
 using PicView.Tests.WindowBehavior;
 using R3;
 using static PicView.Tests.UI.TabViewsHarness;
+using CompareBar = PicView.Avalonia.Views.Components.CompareBar;
+using ComparisonViewer = PicView.Avalonia.Views.Components.ComparisonViewer;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Tests.UI;
 

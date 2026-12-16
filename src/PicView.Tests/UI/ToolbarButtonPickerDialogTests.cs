@@ -4,13 +4,13 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.DragAndDrop;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Core.Config;
 using PicView.Core.Localization;
 using PicView.Tests.WindowBehavior;
 using R3;
 using static PicView.Tests.UI.TabViewsHarness;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Tests.UI;
 

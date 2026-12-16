@@ -8,7 +8,6 @@ using Avalonia.Threading;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Input;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ImageTransformations;
 using PicView.Core.Localization;
 using PicView.Core.ViewModels;
@@ -16,6 +15,7 @@ using R3;
 using Orientation = PicView.Core.ImageTransformations.Orientation;
 using PicView.Tests.WindowBehavior;
 using static PicView.Tests.UI.TabViewsHarness;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
 
 namespace PicView.Tests.Crop;
 

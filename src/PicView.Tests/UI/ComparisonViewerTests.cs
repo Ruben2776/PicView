@@ -10,7 +10,6 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Comparison;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Keybindings;
@@ -20,7 +19,12 @@ using PicView.Core.ViewModels;
 using PicView.Tests.Input;
 using PicView.Tests.WindowBehavior;
 using static PicView.Tests.UI.TabViewsHarness;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
+using CompareBar = PicView.Avalonia.Views.Components.CompareBar;
+using ComparisonViewer = PicView.Avalonia.Views.Components.ComparisonViewer;
 using MouseButton = Avalonia.Input.MouseButton;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
+using ZoomPreviewer = PicView.Avalonia.Views.Components.ZoomPreviewer;
 
 namespace PicView.Tests.UI;
 

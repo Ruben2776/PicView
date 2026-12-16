@@ -8,6 +8,7 @@
     x:Class="PicView.Avalonia.MacOS.Views.MacMainWindow"
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:components="clr-namespace:PicView.Avalonia.Views.Components;assembly=PicView.Avalonia"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
     xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
@@ -40,7 +41,9 @@
                         CommandParameter="{x:Static keybindings:Actions.Save}"
                         Header="{CompiledBinding Translation.Save.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                    FallbackValue=False,
+                                                    Mode=OneWay}" />
 
                     <!--  Save as  -->
                     <NativeMenuItem
@@ -48,7 +51,9 @@
                         CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                         Header="{CompiledBinding Translation.SaveAs.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                    FallbackValue=False,
+                                                    Mode=OneWay}" />
 
                     <!--  Print  -->
                     <NativeMenuItem
@@ -56,14 +61,18 @@
                         CommandParameter="{x:Static keybindings:Actions.Print}"
                         Header="{CompiledBinding Translation.Print.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.CanPrint.Value, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanPrint.Value,
+                                                    FallbackValue=False,
+                                                    Mode=OneWay}" />
 
                     <!--  Save as PDF  -->
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.SaveAsPDF}"
                         Header="{Binding Translation.SaveAsPdf.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanPrint.Value, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanPrint.Value,
+                                                    FallbackValue=False,
+                                                    Mode=OneWay}" />
 
                     <!--  Locate on disk  -->
                     <NativeMenuItem
@@ -71,7 +80,9 @@
                         CommandParameter="{x:Static keybindings:Actions.OpenInExplorer}"
                         Header="{CompiledBinding Translation.ShowInFolder.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                    FallbackValue=False,
+                                                    Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -81,7 +92,9 @@
                         CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
                         Header="{CompiledBinding Translation.DeleteFile.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                    FallbackValue=False,
+                                                    Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -91,7 +104,9 @@
                         CommandParameter="{x:Static keybindings:Actions.Reload}"
                         Header="{CompiledBinding Translation.Reload.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                    FallbackValue=False,
+                                                    Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
                     <!--  New window  -->
@@ -119,7 +134,9 @@
                         CommandParameter="{x:Static keybindings:Actions.Rename}"
                         Header="{CompiledBinding Translation.RenameFile.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                    FallbackValue=False,
+                                                    Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -164,7 +181,8 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Crop}"
                         Header="{Binding Translation.Crop.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanCrop.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanCrop.Value,
+                                                    Mode=OneWay}" />
 
                 </NativeMenu>
             </NativeMenuItem>
@@ -252,21 +270,24 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Flip}"
                         Header="{Binding WindowTabs.ActiveTab.Value.Orientation.FlipLabel.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                    Mode=OneWay}" />
 
                     <!--  Rotate left  -->
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.RotateLeft}"
                         Header="{Binding Translation.RotateLeft.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                    Mode=OneWay}" />
 
                     <!--  Rotate right  -->
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.RotateRight}"
                         Header="{Binding Translation.RotateRight.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                    Mode=OneWay}" />
 
                     <!--  Rotate 0  -->
                     <NativeMenuItem
@@ -274,7 +295,8 @@
                         CommandParameter="{x:Static keybindings:Actions.Rotate0}"
                         Header="0°"
                         IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated0.Value, Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                    Mode=OneWay}"
                         ToggleType="Radio" />
 
                     <!--  Rotate 90  -->
@@ -283,7 +305,8 @@
                         CommandParameter="{x:Static keybindings:Actions.Rotate90}"
                         Header="90°"
                         IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated90.Value, Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                    Mode=OneWay}"
                         ToggleType="Radio" />
 
                     <!--  Rotate 180  -->
@@ -292,7 +315,8 @@
                         CommandParameter="{x:Static keybindings:Actions.Rotate180}"
                         Header="180°"
                         IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated180.Value, Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                    Mode=OneWay}"
                         ToggleType="Radio" />
 
                     <!--  Rotate 270  -->
@@ -301,7 +325,8 @@
                         CommandParameter="{x:Static keybindings:Actions.Rotate270}"
                         Header="270°"
                         IsChecked="{Binding WindowTabs.ActiveTab.Value.Orientation.IsRotated270.Value, Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}"
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                    Mode=OneWay}"
                         ToggleType="Radio" />
 
                     <NativeMenuItemSeparator />
@@ -311,21 +336,24 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.ZoomIn}"
                         Header="{Binding Translation.ZoomIn.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanZoom.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanZoom.Value,
+                                                    Mode=OneWay}" />
 
                     <!--  Zoom out  -->
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.ZoomOut}"
                         Header="{Binding Translation.ZoomOut.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanZoom.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanZoom.Value,
+                                                    Mode=OneWay}" />
 
                     <!--  Reset Zoom  -->
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.ResetZoom}"
                         Header="{Binding Translation.ResetZoom.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanTransform.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                                    Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -334,7 +362,8 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Crop}"
                         Header="{Binding Translation.Crop.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanCrop.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanCrop.Value,
+                                                    Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -343,7 +372,8 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.SetAsWallpaper}"
                         Header="{Binding Translation.SetAsWallpaper.Value}"
-                        IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                    Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -352,7 +382,8 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
                         Header="{Binding Translation.OptimizeImage.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanOptimize.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanOptimize.Value,
+                                                    Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -725,7 +756,7 @@
     </NativeMenu.Menu>
     <DockPanel LastChildFill="True">
         <views:MacOSTitlebar DockPanel.Dock="Top" x:Name="Titlebar" />
-        <uc:BottomBar DockPanel.Dock="Bottom" x:Name="BottomBar" />
+        <components:BottomBar DockPanel.Dock="Bottom" x:Name="BottomBar" />
         <customControls:ToolWindowDock x:Name="ToolDock">
             <main:MainView x:Name="MainView" />
         </customControls:ToolWindowDock>

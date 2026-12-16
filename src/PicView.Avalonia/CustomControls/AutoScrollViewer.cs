@@ -36,7 +36,7 @@ internal enum CanScrollDirection
 /// <summary>
 /// A custom ScrollViewer that supports auto-scrolling when the middle mouse button is pressed.
 /// </summary>
-[TemplatePart("PART_AutoScrollSign", typeof(AutoScrollSign))]
+[TemplatePart("PART_AutoScrollSign", typeof(Views.UC.Decorations.AutoScrollSign))]
 [PseudoClasses(ScrollingPseudoClass)]
 public class AutoScrollViewer : ScrollViewer
 {
@@ -207,7 +207,7 @@ public class AutoScrollViewer : ScrollViewer
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        var autoScrollSign = e.NameScope.Find<AutoScrollSign>("PART_AutoScrollSign");
+        var autoScrollSign = e.NameScope.Find<Views.UC.Decorations.AutoScrollSign>("PART_AutoScrollSign");
 
         _autoScrollingSubject
             .Subscribe(isAutoScrolling =>

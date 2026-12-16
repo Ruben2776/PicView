@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
+using DateTimePopup = PicView.Avalonia.Views.UC.Interactable.DateTimePopup;
 
 namespace PicView.Tests.Controls;
 
