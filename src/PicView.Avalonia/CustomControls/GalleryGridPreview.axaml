@@ -4,32 +4,35 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-        The expanded gallery in grid mode: a slice from the middle of rows of items all of one size, taken from a
-        screenshot at a fifth of its size, with the icon in a pop-up in front. The items are fixed, so nothing is
-        measured or laid out again when the page is shown
+        The expanded gallery in grid mode: a slice from the middle of rows of items all of one size at the size of the
+        dock previews, with the icon in a pop-up in front. The items are fixed, so nothing is measured or laid out
+        again when the page is shown
     -->
     <Border
         Background="{DynamicResource GalleryBackgroundColor}"
         BorderBrush="{DynamicResource GalleryBorderColor}"
         BorderThickness="1"
         ClipToBounds="True"
-        Height="150"
-        Width="300"
+        Height="85"
+        Width="290"
         x:Name="Frame">
         <Grid>
-            <!--  Columns at 6, 104 and 202; rows 8 apart, the middle one centred  -->
+            <!--  Columns at 7, 77, 147 and 217; rows 6 apart, the middle one centred  -->
             <Canvas x:Name="Tiles">
-                <Border Canvas.Left="6" Canvas.Top="-57" />
-                <Border Canvas.Left="104" Canvas.Top="-57" />
-                <Border Canvas.Left="202" Canvas.Top="-57" />
+                <Border Canvas.Left="7" Canvas.Top="-39" />
+                <Border Canvas.Left="77" Canvas.Top="-39" />
+                <Border Canvas.Left="147" Canvas.Top="-39" />
+                <Border Canvas.Left="217" Canvas.Top="-39" />
 
-                <Border Canvas.Left="6" Canvas.Top="33" />
-                <Border Canvas.Left="104" Canvas.Top="33" />
-                <Border Canvas.Left="202" Canvas.Top="33" />
+                <Border Canvas.Left="7" Canvas.Top="17" />
+                <Border Canvas.Left="77" Canvas.Top="17" />
+                <Border Canvas.Left="147" Canvas.Top="17" />
+                <Border Canvas.Left="217" Canvas.Top="17" />
 
-                <Border Canvas.Left="6" Canvas.Top="123" />
-                <Border Canvas.Left="104" Canvas.Top="123" />
-                <Border Canvas.Left="202" Canvas.Top="123" />
+                <Border Canvas.Left="7" Canvas.Top="73" />
+                <Border Canvas.Left="77" Canvas.Top="73" />
+                <Border Canvas.Left="147" Canvas.Top="73" />
+                <Border Canvas.Left="217" Canvas.Top="73" />
             </Canvas>
 
             <Border
@@ -38,7 +41,7 @@
                 BorderThickness="1"
                 CornerRadius="6"
                 HorizontalAlignment="Center"
-                Padding="10"
+                Padding="8"
                 VerticalAlignment="Center"
                 x:Name="IconPopUp">
                 <Image
@@ -52,8 +55,8 @@
     <UserControl.Styles>
         <!--  An item: blank, on the gallery's background and border  -->
         <Style Selector="Canvas#Tiles > Border">
-            <Setter Property="Width" Value="90" />
-            <Setter Property="Height" Value="82" />
+            <Setter Property="Width" Value="64" />
+            <Setter Property="Height" Value="50" />
             <Setter Property="Background" Value="{DynamicResource GalleryBackgroundColor}" />
             <Setter Property="BorderBrush" Value="{DynamicResource GalleryBorderColor}" />
             <Setter Property="BorderThickness" Value="1" />
