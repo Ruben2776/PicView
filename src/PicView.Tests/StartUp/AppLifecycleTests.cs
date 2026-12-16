@@ -18,7 +18,7 @@ using PicView.Avalonia.Printing;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.StartUp;
 using PicView.Avalonia.Views.Gallery;
-using PicView.Avalonia.Views.Menu;
+using PicView.Avalonia.Views.Components;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.ColorHandling;

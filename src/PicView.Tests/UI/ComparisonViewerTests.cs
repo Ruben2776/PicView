@@ -9,7 +9,7 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.Input;
-using PicView.Avalonia.Views.Menu;
+using PicView.Avalonia.Views.Components;
 using PicView.Core.Comparison;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Keybindings;
