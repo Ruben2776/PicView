@@ -8,6 +8,7 @@
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations;assembly=PicView.Avalonia"
     xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC;assembly=PicView.Avalonia"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -16,7 +17,7 @@
         Height="400"
         Width="300"
         x:Name="MainPanel">
-        <uc:SpinWaiter x:Name="SpinWaiter" />
+        <decorations:SpinWaiter x:Name="SpinWaiter" />
         <TextBlock
             Classes="txt"
             FontFamily="avares://PicView.Avalonia/Assets/Fonts/Roboto-Medium.ttf#Roboto"

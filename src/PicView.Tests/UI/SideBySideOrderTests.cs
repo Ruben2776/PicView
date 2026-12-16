@@ -2,9 +2,9 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Data;
 using PicView.Avalonia.Converters;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Localization;
 using static PicView.Tests.UI.TabViewsHarness;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
 
 namespace PicView.Tests.UI;
 

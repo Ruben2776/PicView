@@ -24,6 +24,8 @@
                 <ResourceInclude Source="Controls/ComboBox.axaml" />
                 <ResourceInclude Source="Controls/ComboBoxItem.axaml" />
                 <ResourceInclude Source="Controls/ContextMenu.axaml" />
+                <ResourceInclude Source="Controls/DateTimeInput.axaml" />
+                <ResourceInclude Source="Controls/DraggableProgressBar.axaml" />
                 <ResourceInclude Source="Controls/DraggableTabControl.axaml" />
                 <ResourceInclude Source="Controls/DraggableTabItem.axaml" />
                 <ResourceInclude Source="Controls/Expander.axaml" />
@@ -63,7 +65,5 @@
     </Styles.Resources>
 
     <StyleInclude Source="Classes.axaml" />
-    <StyleInclude Source="../CustomControls/DateTimeInput.axaml" />
-    <StyleInclude Source="../CustomControls/DraggableProgressBar.axaml" />
 
 </Styles>

@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.Gallery;
+using GalleryDockPreview = PicView.Avalonia.Views.UC.Previews.GalleryDockPreview;
 
 namespace PicView.Tests.Views;
 

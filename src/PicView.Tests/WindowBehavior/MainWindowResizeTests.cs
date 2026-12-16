@@ -3,12 +3,12 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Tests.WindowBehavior;
 

@@ -4,9 +4,11 @@ using Avalonia.Layout;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Main;
 using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ViewModels;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 using DropDownMenu = PicView.Avalonia.Views.Menu.DropDownMenu;
+using EditableTitlebar = PicView.Avalonia.Views.UC.Interactable.EditableTitlebar;
+using ToolTipMessage = PicView.Avalonia.Views.UC.Decorations.ToolTipMessage;
 
 namespace PicView.Avalonia.UI;
 

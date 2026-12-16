@@ -7,9 +7,9 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Core.Config;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Avalonia.Controllers;
 

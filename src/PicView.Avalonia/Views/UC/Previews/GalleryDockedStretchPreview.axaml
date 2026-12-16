@@ -1,0 +1,90 @@
+<UserControl
+    x:Class="PicView.Avalonia.Views.UC.Previews.GalleryDockedStretchPreview"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        The docked gallery with one thumbnail stretch: a slice from the middle of its single row, with a picture in
+        every item, cut off at both ends. Uniform and Uniform to fill make each item as wide as its picture; Square and
+        Fill square are all one square size. The items are fixed, so nothing is measured or laid out again when the
+        page is shown
+    -->
+    <Border
+        Background="{DynamicResource GalleryBackgroundColor}"
+        BorderBrush="{DynamicResource GalleryBorderColor}"
+        BorderThickness="1"
+        ClipToBounds="True"
+        Height="85"
+        Width="290"
+        x:Name="Frame">
+        <Panel>
+            <!--  Items 4 apart, as wide as pictures of differing shapes  -->
+            <Canvas x:Name="ShapedTiles">
+                <Border Canvas.Left="-25" Width="51">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="30" Width="48">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="82" Width="71">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="157" Width="40">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="201" Width="92">
+                    <Image />
+                </Border>
+            </Canvas>
+
+            <!--  Items 4 apart, as wide as they are high  -->
+            <Canvas x:Name="SquareTiles">
+                <Border Canvas.Left="-30">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="45">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="120">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="195">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="270">
+                    <Image />
+                </Border>
+            </Canvas>
+        </Panel>
+    </Border>
+
+    <UserControl.Styles>
+        <!--  An item, centred in the row: on the gallery's background and border, cutting off what its picture spills  -->
+        <Style Selector="Canvas &gt; Border">
+            <Setter Property="Canvas.Top" Value="6" />
+            <Setter Property="Height" Value="71" />
+            <Setter Property="Background" Value="{DynamicResource GalleryBackgroundColor}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GalleryBorderColor}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+
+        <Style Selector="Canvas#SquareTiles &gt; Border">
+            <Setter Property="Width" Value="71" />
+        </Style>
+
+        <!--  Its picture, fitted inside it  -->
+        <Style Selector="Canvas &gt; Border &gt; Image">
+            <Setter Property="Source" Value="{StaticResource ImageOutLine}" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Margin" Value="6" />
+        </Style>
+
+        <!--  Or filling it, cut off where it spills  -->
+        <Style Selector="Border#Frame.fill Canvas &gt; Border &gt; Image">
+            <Setter Property="Stretch" Value="UniformToFill" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

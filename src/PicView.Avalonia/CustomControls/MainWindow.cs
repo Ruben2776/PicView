@@ -16,7 +16,6 @@ using PicView.Avalonia.StartUp;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Gallery;
 using PicView.Avalonia.Views.Main;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.DebugTools;
@@ -25,6 +24,7 @@ using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
 using R3.Avalonia;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Avalonia.CustomControls;
 

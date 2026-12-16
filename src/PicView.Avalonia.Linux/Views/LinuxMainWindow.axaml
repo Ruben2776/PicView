@@ -1,24 +1,25 @@
 <customControls:MainWindow
+    MaxHeight="{Binding WindowMaxHeight.Value}"
+    MaxWidth="{Binding WindowMaxWidth.Value}"
+    MinHeight="{Binding WindowMinHeight}"
+    MinWidth="{Binding WindowMinWidth}"
+    Title="{Binding WindowTabs.ActiveTab.Value.Titles.WindowTitle, FallbackValue=''}"
+    WindowDecorations="None"
     x:Class="PicView.Avalonia.Linux.Views.LinuxMainWindow"
+    x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:components="clr-namespace:PicView.Avalonia.Views.Components;assembly=PicView.Avalonia"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
     xmlns:menu="clr-namespace:PicView.Avalonia.Views.Menu;assembly=PicView.Avalonia"
     xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC;assembly=PicView.Avalonia"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:views="clr-namespace:PicView.Avalonia.Linux.Views"
-    Title="{Binding WindowTabs.ActiveTab.Value.Titles.WindowTitle, FallbackValue=''}"
-    MinWidth="{Binding WindowMinWidth}"
-    MinHeight="{Binding WindowMinHeight}"
-    MaxWidth="{Binding WindowMaxWidth.Value}"
-    MaxHeight="{Binding WindowMaxHeight.Value}"
-    x:DataType="viewModels:MainWindowViewModel"
-    WindowDecorations="None">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Border BorderBrush="{DynamicResource WindowBorderColor}" BorderThickness="1">
         <DockPanel LastChildFill="True">
-            <menu:CustomTitleBar x:Name="Titlebar" DockPanel.Dock="Top" />
-            <uc:BottomBar x:Name="BottomBar" DockPanel.Dock="Bottom" />
+            <menu:CustomTitleBar DockPanel.Dock="Top" x:Name="Titlebar" />
+            <components:BottomBar DockPanel.Dock="Bottom" x:Name="BottomBar" />
             <customControls:ToolWindowDock x:Name="ToolDock">
                 <main:MainView x:Name="MainView" />
             </customControls:ToolWindowDock>

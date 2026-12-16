@@ -4,10 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.Gallery;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Avalonia.WindowBehavior;
 

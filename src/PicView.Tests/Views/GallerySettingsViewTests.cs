@@ -13,6 +13,12 @@ using PicView.Core.Models;
 using PicView.Core.ViewModels;
 using PicView.Tests.Config;
 using R3;
+using GalleryDockedStretchPreview = PicView.Avalonia.Views.UC.Previews.GalleryDockedStretchPreview;
+using GalleryDockPreview = PicView.Avalonia.Views.UC.Previews.GalleryDockPreview;
+using GalleryGridPreview = PicView.Avalonia.Views.UC.Previews.GalleryGridPreview;
+using GalleryGridStretchPreview = PicView.Avalonia.Views.UC.Previews.GalleryGridStretchPreview;
+using GalleryMasonryPreview = PicView.Avalonia.Views.UC.Previews.GalleryMasonryPreview;
+using GalleryRowsPreview = PicView.Avalonia.Views.UC.Previews.GalleryRowsPreview;
 
 namespace PicView.Tests.Views;
 

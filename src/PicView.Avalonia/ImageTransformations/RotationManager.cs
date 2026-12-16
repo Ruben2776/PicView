@@ -1,10 +1,11 @@
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.ImageTransformations;
 using PicView.Core.Keybindings;
 using PicView.Core.ViewModels;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.ImageTransformations;
 

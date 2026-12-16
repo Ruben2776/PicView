@@ -2,6 +2,7 @@
     x:ClassModifier="internal"
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ControlTheme TargetType="customControls:AutoScrollViewer" x:Key="{x:Type customControls:AutoScrollViewer}">
         <Setter Property="Background" Value="Transparent" />
@@ -35,7 +36,7 @@
                         Name="PART_VerticalScrollBar"
                         Orientation="Vertical" />
                     <Canvas Grid.Column="0" Grid.Row="0">
-                        <customControls:AutoScrollSign
+                        <decorations:AutoScrollSign
                             HorizontalAlignment="Center"
                             IsVisible="False"
                             Name="PART_AutoScrollSign"
@@ -78,7 +79,7 @@
                         Orientation="Vertical"
                         Theme="{StaticResource Floating}" />
                     <Canvas>
-                        <customControls:AutoScrollSign
+                        <decorations:AutoScrollSign
                             HorizontalAlignment="Center"
                             IsVisible="False"
                             Name="PART_AutoScrollSign"
@@ -164,7 +165,7 @@
                         Visibility="Hidden" />
 
                     <Canvas>
-                        <customControls:AutoScrollSign
+                        <decorations:AutoScrollSign
                             HorizontalAlignment="Center"
                             IsVisible="False"
                             Name="PART_AutoScrollSign"
@@ -232,7 +233,7 @@
                         </ScrollContentPresenter>
 
                         <Canvas>
-                            <customControls:AutoScrollSign
+                            <decorations:AutoScrollSign
                                 HorizontalAlignment="Center"
                                 IsVisible="False"
                                 Name="PART_AutoScrollSign"

@@ -1,0 +1,75 @@
+﻿<UserControl
+    x:Class="PicView.Avalonia.Views.UC.Interactable.AnalogClock"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border
+        Background="{DynamicResource MenuBackgroundColor}"
+        BorderBrush="{DynamicResource MenuBorderColor}"
+        BorderThickness="0,1,1,0"
+        CornerRadius="0,4,0,0"
+        Padding="15,20,15,15"
+        x:Name="OuterBorder">
+
+        <Panel
+            Height="300"
+            Width="300"
+            x:Name="ClockContainer">
+            <Ellipse
+                Fill="{DynamicResource PopUpBackgroundColor}"
+                Stroke="{DynamicResource PopUpMainBorderColor}"
+                StrokeThickness="1"
+                x:Name="CircularBorder" />
+            <Panel
+                Height="300"
+                Width="300"
+                x:Name="MainPanel">
+                <Ellipse
+                    Fill="{DynamicResource MainTextColorFaded}"
+                    Height="20"
+                    StrokeThickness="2"
+                    Width="20" />
+
+                <TextBlock
+                    Classes="txt"
+                    FontSize="14"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Bottom"
+                    ZIndex="1"
+                    x:Name="DigitalTime" />
+
+                <Canvas x:Name="MainCanvas" />
+
+                <StackPanel
+                    HorizontalAlignment="Right"
+                    Margin="0,0,-22,-10"
+                    Orientation="Horizontal"
+                    VerticalAlignment="Bottom">
+                    <Button
+                        Background="Transparent"
+                        BorderBrush="{DynamicResource PopUpMainBorderColor}"
+                        BorderThickness="1"
+                        Classes="MenuItemHover"
+                        CornerRadius="4"
+                        Padding="10,5"
+                        ZIndex="1"
+                        x:Name="AmBtn">
+                        <TextBlock Classes="txt" Text="AM" />
+                    </Button>
+                    <Button
+                        Background="Transparent"
+                        BorderBrush="{DynamicResource PopUpMainBorderColor}"
+                        BorderThickness="1"
+                        Classes="MenuItemHover"
+                        CornerRadius="4"
+                        Padding="10,5"
+                        ZIndex="1"
+                        x:Name="PmBtn">
+                        <TextBlock Classes="txt" Text="PM" />
+                    </Button>
+                </StackPanel>
+            </Panel>
+        </Panel>
+    </Border>
+
+</UserControl>

@@ -11,12 +11,13 @@ using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
 using MainWindowViewModel = PicView.Core.ViewModels.MainWindowViewModel;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.Views.Main;
 

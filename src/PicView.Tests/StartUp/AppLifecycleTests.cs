@@ -19,7 +19,6 @@ using PicView.Avalonia.Services;
 using PicView.Avalonia.StartUp;
 using PicView.Avalonia.Views.Gallery;
 using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.ColorHandling;
@@ -47,6 +46,10 @@ using PicView.Tests.FileHistory;
 using PicView.Tests.Navigation;
 using PicView.Tests.WindowBehavior;
 using R3;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Tests.StartUp;
 

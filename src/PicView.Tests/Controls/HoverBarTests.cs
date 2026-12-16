@@ -1,11 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
 using PicView.Tests.Config;
 using R3;
+using HoverBar = PicView.Avalonia.Views.Components.HoverBar;
 
 namespace PicView.Tests.Controls;
 

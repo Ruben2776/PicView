@@ -10,6 +10,8 @@ using Avalonia.VisualTree;
 using PicView.Avalonia.Controllers;
 using PicView.Avalonia.CustomControls;
 using R3;
+using DateTimePickerButtons = PicView.Avalonia.Views.UC.Interactable.DateTimePickerButtons;
+using DateTimePopup = PicView.Avalonia.Views.UC.Interactable.DateTimePopup;
 
 namespace PicView.Tests.Controls;
 

@@ -6,12 +6,13 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using PicView.Avalonia.AnimatedImage;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Animation;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using static PicView.Tests.UI.TabViewsHarness;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using ZoomPreviewer = PicView.Avalonia.Views.Components.ZoomPreviewer;
 
 namespace PicView.Tests.AnimatedImage;
 

@@ -8,7 +8,7 @@
     xmlns:buttons="clr-namespace:PicView.Avalonia.Views.UC.Buttons"
     xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
-    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
@@ -118,7 +118,7 @@
 
         </customControls:DraggableTabControl>
 
-        <uc:SpinWaiter
+        <decorations:SpinWaiter
             HorizontalAlignment="Center"
             IsVisible="{Binding IsLoadingIndicatorShown.Value, Mode=OneWay}"
             VerticalAlignment="Center"
@@ -172,7 +172,7 @@
             </DockPanel>
         </Panel>
 
-        <uc:ToolTipMessage
+        <decorations:ToolTipMessage
             HorizontalAlignment="Center"
             Opacity="0"
             VerticalAlignment="Center"
@@ -200,7 +200,7 @@
                     Height="14"
                     VerticalAlignment="Center"
                     Width="14">
-                    <uc:SpinWaiter />
+                    <decorations:SpinWaiter />
                 </Viewbox>
                 <TextBlock
                     Classes="txt"

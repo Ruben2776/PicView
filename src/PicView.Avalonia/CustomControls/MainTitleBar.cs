@@ -3,9 +3,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.ViewModels;
+using EditableTitlebar = PicView.Avalonia.Views.UC.Interactable.EditableTitlebar;
 
 namespace PicView.Avalonia.CustomControls;
 

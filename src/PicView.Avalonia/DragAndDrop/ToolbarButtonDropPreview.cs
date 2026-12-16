@@ -1,8 +1,8 @@
 using Avalonia;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.PopUps;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Avalonia.DragAndDrop;
 

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using PicView.Avalonia.Views.UC.Previews;
 
 namespace PicView.Avalonia.CustomControls;
 

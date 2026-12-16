@@ -3,6 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
+using GalleryGridPreview = PicView.Avalonia.Views.UC.Previews.GalleryGridPreview;
+using GalleryMasonryPreview = PicView.Avalonia.Views.UC.Previews.GalleryMasonryPreview;
+using GalleryRowsPreview = PicView.Avalonia.Views.UC.Previews.GalleryRowsPreview;
 
 namespace PicView.Tests.Views;
 

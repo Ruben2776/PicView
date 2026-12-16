@@ -4,7 +4,6 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Comparison;
 using PicView.Core.Config;
@@ -18,6 +17,7 @@ using PicView.Core.ViewModels;
 using PicView.Tests.Config;
 using PicView.Tests.Navigation;
 using R3;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Tests.WindowBehavior;
 

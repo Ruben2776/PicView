@@ -7,8 +7,9 @@
     xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
     xmlns:coreVm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations"
+    xmlns:interactable="clr-namespace:PicView.Avalonia.Views.UC.Interactable"
     xmlns:keybindings="using:PicView.Core.Keybindings"
-    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Styles>
         <Styles>
@@ -407,7 +408,7 @@
 
     <!--  Pop-ups, such as the date and time picker, open in here, over Image Info only  -->
     <Panel x:Name="PopUpHost">
-        <uc:SpinWaiter
+        <decorations:SpinWaiter
             HorizontalAlignment="Center"
             IsVisible="False"
             VerticalAlignment="Center"
@@ -831,7 +832,7 @@
                                                        Mode=OneWay}"
                                 Width="{CompiledBinding InfoWindow.TextWidth,
                                                         FallbackValue=0}" />
-                            <customControls:DateTimePickerButtons
+                            <interactable:DateTimePickerButtons
                                 Background="{DynamicResource ToolWindowButtonBackground}"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -861,7 +862,7 @@
                                 Text="{CompiledBinding Translation.Modified.Value,
                                                        Mode=OneWay}"
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
-                            <customControls:DateTimePickerButtons
+                            <interactable:DateTimePickerButtons
                                 Background="{DynamicResource ToolWindowButtonBackground}"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -890,7 +891,7 @@
                                 Text="{CompiledBinding Translation.LastAccessTime.Value,
                                                        Mode=OneWay}"
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
-                            <customControls:DateTimePickerButtons
+                            <interactable:DateTimePickerButtons
                                 Background="{DynamicResource ToolWindowButtonBackground}"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -951,7 +952,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth,
                                                             FallbackValue=0}" />
-                                <customControls:DateTimePickerButtons
+                                <interactable:DateTimePickerButtons
                                     Background="{DynamicResource ToolWindowButtonBackground}"
                                     Command="{CompiledBinding Exif.SetDateTakenCommand}"
                                     CommandParameter="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value}"

@@ -1,0 +1,52 @@
+<UserControl
+    IsVisible="False"
+    x:Class="PicView.Avalonia.Views.Components.MotionPhotoView"
+    x:DataType="vm:TabViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:mp="clr-namespace:PicView.Avalonia.MotionPhoto"
+    xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Panel>
+        <mp:MotionPhotoVideoSurface IsVisible="False" x:Name="VideoSurface" />
+        <!--
+            The badge is re-hosted into a floating overlay by FloatBadge() and positioned
+            by UpdateBadgePosition(), so it stays upright while anchored to the image's
+            on-screen top-right corner regardless of rotation, flipping or zooming.
+        -->
+        <Button
+            Background="{DynamicResource PopUpBackgroundColor}"
+            BorderBrush="{DynamicResource PopUpMainBorderColor}"
+            BorderThickness="1"
+            CornerRadius="15"
+            Cursor="Hand"
+            HorizontalAlignment="Left"
+            IsVisible="False"
+            Padding="10,7"
+            ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.MotionPhoto.Value}"
+            VerticalAlignment="Top"
+            x:Name="PlayBadge">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+                <Grid Height="13" Width="13">
+                    <Path
+                        Data="{StaticResource LivePhotoRingGeometry}"
+                        Height="7.9"
+                        Stretch="Uniform"
+                        Stroke="{DynamicResource MainTextColor}"
+                        StrokeThickness="1.5"
+                        Width="7.9" />
+                    <Path
+                        Data="{StaticResource LivePhotoGlyphGeometry}"
+                        Stretch="Uniform"
+                        Stroke="{DynamicResource MainTextColor}"
+                        StrokeLineCap="Round"
+                        StrokeThickness="1.8" />
+                </Grid>
+                <TextBlock
+                    FontSize="12"
+                    Foreground="{DynamicResource MainTextColor}"
+                    Text="{CompiledBinding ParentWindowContext.Translation.MotionPhoto.Value}"
+                    VerticalAlignment="Center" />
+            </StackPanel>
+        </Button>
+    </Panel>
+</UserControl>

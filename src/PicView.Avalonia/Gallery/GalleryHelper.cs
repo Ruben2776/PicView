@@ -1,6 +1,7 @@
 ﻿using PicView.Avalonia.Views.UC;
 using PicView.Core.Gallery;
 using PicView.Core.ViewModels;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.Gallery;
 
