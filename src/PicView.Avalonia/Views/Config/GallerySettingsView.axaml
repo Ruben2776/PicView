@@ -307,8 +307,7 @@
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.Grid.Value,
                                                    Mode=OneWay}"
-                            TextAlignment="Center"
-                            TextWrapping="Wrap" />
+                            TextAlignment="Center" />
                     </StackPanel>
                 </Button>
 
@@ -327,8 +326,7 @@
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.Masonry.Value,
                                                    Mode=OneWay}"
-                            TextAlignment="Center"
-                            TextWrapping="Wrap" />
+                            TextAlignment="Center" />
                     </StackPanel>
                 </Button>
 
@@ -347,8 +345,7 @@
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.Rows.Value,
                                                    Mode=OneWay}"
-                            TextAlignment="Center"
-                            TextWrapping="Wrap" />
+                            TextAlignment="Center" />
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -380,8 +377,7 @@
                                 MaxWidth="260"
                                 Text="{CompiledBinding Translation.Uniform.Value,
                                                        Mode=OneWay}"
-                                TextAlignment="Center"
-                                TextWrapping="Wrap" />
+                                TextAlignment="Center" />
                         </StackPanel>
                     </Button>
 
@@ -400,8 +396,7 @@
                                 MaxWidth="260"
                                 Text="{CompiledBinding Translation.UniformToFill.Value,
                                                        Mode=OneWay}"
-                                TextAlignment="Center"
-                                TextWrapping="Wrap" />
+                                TextAlignment="Center" />
                         </StackPanel>
                     </Button>
 
@@ -420,8 +415,7 @@
                                 MaxWidth="260"
                                 Text="{CompiledBinding Translation.Square.Value,
                                                        Mode=OneWay}"
-                                TextAlignment="Center"
-                                TextWrapping="Wrap" />
+                                TextAlignment="Center" />
                         </StackPanel>
                     </Button>
 
@@ -440,8 +434,7 @@
                                 MaxWidth="260"
                                 Text="{CompiledBinding Translation.FillSquare.Value,
                                                        Mode=OneWay}"
-                                TextAlignment="Center"
-                                TextWrapping="Wrap" />
+                                TextAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -472,8 +465,7 @@
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.Uniform.Value,
                                                    Mode=OneWay}"
-                            TextAlignment="Center"
-                            TextWrapping="Wrap" />
+                            TextAlignment="Center" />
                     </StackPanel>
                 </Button>
 
@@ -492,8 +484,7 @@
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.UniformToFill.Value,
                                                    Mode=OneWay}"
-                            TextAlignment="Center"
-                            TextWrapping="Wrap" />
+                            TextAlignment="Center" />
                     </StackPanel>
                 </Button>
 
@@ -512,8 +503,7 @@
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.Square.Value,
                                                    Mode=OneWay}"
-                            TextAlignment="Center"
-                            TextWrapping="Wrap" />
+                            TextAlignment="Center" />
                     </StackPanel>
                 </Button>
 
@@ -532,8 +522,7 @@
                             MaxWidth="260"
                             Text="{CompiledBinding Translation.FillSquare.Value,
                                                    Mode=OneWay}"
-                            TextAlignment="Center"
-                            TextWrapping="Wrap" />
+                            TextAlignment="Center" />
                     </StackPanel>
                 </Button>
             </StackPanel>

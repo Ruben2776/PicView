@@ -14,25 +14,26 @@
         BorderBrush="{DynamicResource GalleryBorderColor}"
         BorderThickness="1"
         ClipToBounds="True"
-        Height="100"
-        Width="300"
+        Height="85"
+        Width="290"
         x:Name="Frame">
         <Panel>
             <!--  Items 4 apart, as wide as pictures of differing shapes  -->
             <Canvas x:Name="ShapedTiles">
-                <Border Canvas.Left="-30" Width="62"><Image /></Border>
-                <Border Canvas.Left="36" Width="58"><Image /></Border>
-                <Border Canvas.Left="98" Width="86"><Image /></Border>
-                <Border Canvas.Left="188" Width="48"><Image /></Border>
-                <Border Canvas.Left="240" Width="112"><Image /></Border>
+                <Border Canvas.Left="-25" Width="51"><Image /></Border>
+                <Border Canvas.Left="30" Width="48"><Image /></Border>
+                <Border Canvas.Left="82" Width="71"><Image /></Border>
+                <Border Canvas.Left="157" Width="40"><Image /></Border>
+                <Border Canvas.Left="201" Width="92"><Image /></Border>
             </Canvas>
 
             <!--  Items 4 apart, as wide as they are high  -->
             <Canvas x:Name="SquareTiles">
-                <Border Canvas.Left="-40"><Image /></Border>
-                <Border Canvas.Left="50"><Image /></Border>
-                <Border Canvas.Left="140"><Image /></Border>
-                <Border Canvas.Left="230"><Image /></Border>
+                <Border Canvas.Left="-30"><Image /></Border>
+                <Border Canvas.Left="45"><Image /></Border>
+                <Border Canvas.Left="120"><Image /></Border>
+                <Border Canvas.Left="195"><Image /></Border>
+                <Border Canvas.Left="270"><Image /></Border>
             </Canvas>
         </Panel>
     </Border>
@@ -41,7 +42,7 @@
         <!--  An item, centred in the row: on the gallery's background and border, cutting off what its picture spills  -->
         <Style Selector="Canvas > Border">
             <Setter Property="Canvas.Top" Value="6" />
-            <Setter Property="Height" Value="86" />
+            <Setter Property="Height" Value="71" />
             <Setter Property="Background" Value="{DynamicResource GalleryBackgroundColor}" />
             <Setter Property="BorderBrush" Value="{DynamicResource GalleryBorderColor}" />
             <Setter Property="BorderThickness" Value="1" />
@@ -50,14 +51,14 @@
         </Style>
 
         <Style Selector="Canvas#SquareTiles > Border">
-            <Setter Property="Width" Value="86" />
+            <Setter Property="Width" Value="71" />
         </Style>
 
         <!--  Its picture, fitted inside it  -->
         <Style Selector="Canvas > Border > Image">
             <Setter Property="Source" Value="{StaticResource ImageOutLine}" />
             <Setter Property="Stretch" Value="Uniform" />
-            <Setter Property="Margin" Value="8" />
+            <Setter Property="Margin" Value="6" />
         </Style>
 
         <!--  Or filling it, cut off where it spills  -->
