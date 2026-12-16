@@ -30,7 +30,7 @@ public class TranslationMirrorTests
     private static readonly HashSet<string> CaseChanged = ["File", "Files"];
 
     // Derived from a setting, written by LanguageUpdater.
-    private static readonly HashSet<string> Exempt = ["IsShowingFadingUIButtons", "IsUsingTouchpad"];
+    private static readonly HashSet<string> Exempt = ["IsShowingFadingUIButtons"];
 
     [Fact]
     public void UpdateLanguage_EveryBindable_ShowsItsOwnKeyOrItsListedAlias()

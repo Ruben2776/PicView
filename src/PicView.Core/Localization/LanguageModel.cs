@@ -430,6 +430,8 @@ public class LanguageModel
     public string? ScrollingDisabled { get; set; }
     public string? ScrollingEnabled { get; set; }
     public string? ScrollToBottom { get; set; }
+    public string? ScrollToChangeImages { get; set; }
+    public string? ScrollToChangeImagesInfo { get; set; }
     public string? ScrollToTop { get; set; }
     public string? ScrollToZoom { get; set; }
     public string? ScrollUp { get; set; }
@@ -547,8 +549,6 @@ public class LanguageModel
     public string? UnsupportedFile { get; set; }
     public string? Up { get; set; }
     public string? UseAnimatedZoom { get; set; }
-    public string? UsingMouse { get; set; }
-    public string? UsingTouchpad { get; set; }
     public string? Version { get; set; }
     public string? VerticalSplit { get; set; }
     public string? Vibrance { get; set; }

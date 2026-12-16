@@ -101,4 +101,10 @@ public class SettingsMigrationTests
 
         Assert.Equal(expected, SettingsManager.GetDefaultUIProperties().OpeningMode);
     }
+
+    [Fact]
+    public void DefaultZoom_IsUsingTouchPad_IsOnlyOnMacOs()
+    {
+        Assert.Equal(OperatingSystem.IsMacOS(), SettingsManager.GetDefaultZoom().IsUsingTouchPad);
+    }
 }

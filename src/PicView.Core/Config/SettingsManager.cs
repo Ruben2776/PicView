@@ -370,9 +370,11 @@ public static class SettingsManager
         Zoom zoom;
         if (OperatingSystem.IsMacOS())
         {
+            // A Mac is most likely a MacBook, whose touchpad scrolls at a touch, so scrolling does not change the image
             zoom = new Zoom
             {
-                ZoomSpeed = 0.15
+                ZoomSpeed = 0.15,
+                IsUsingTouchPad = true
             };
         }
         else
