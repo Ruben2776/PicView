@@ -493,6 +493,12 @@ public static class SettingsManager
             existingSettings.StartUp.Behavior = StartUpBehavior.None;
         }
 
+        // A hand-edited number that is not a double-click behavior loads as Reset zoom
+        if (existingSettings.UIProperties.DoubleClickBehavior is < 0 or > 3)
+        {
+            existingSettings.UIProperties.DoubleClickBehavior = 1;
+        }
+
         // The dock position once had a Closed value (0) that doubled as "not docked"; whether the gallery starts
         // docked is IsGalleryDocked alone now
         if (existingSettings.Gallery.DockPosition is not (GalleryDockPosition.Bottom or GalleryDockPosition.Top

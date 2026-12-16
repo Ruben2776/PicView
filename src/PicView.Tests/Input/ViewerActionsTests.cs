@@ -179,7 +179,7 @@ public class ViewerActionsTests
         {
         }
 
-        public void ZoomToFactor(double factor) =>
+        public void ZoomToFactor(double factor, bool showsPreview = true) =>
             Calls.Add($"ZoomToFactor({factor.ToString(CultureInfo.InvariantCulture)})");
     }
 }

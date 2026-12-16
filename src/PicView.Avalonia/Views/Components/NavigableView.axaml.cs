@@ -179,7 +179,8 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
 
     void IZoomScrollTarget.ZoomOut() => Viewer?.ZoomOut();
 
-    void IZoomScrollTarget.ZoomToFactor(double factor) => Viewer?.ZoomToFactor(factor);
+    void IZoomScrollTarget.ZoomToFactor(double factor, bool showsPreview) =>
+        Viewer?.ZoomToFactor(factor, showsPreview);
 
     void IZoomScrollTarget.ZoomAt(bool zoomIn, Point pointer) => Viewer?.ZoomAt(zoomIn, pointer);
 

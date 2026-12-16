@@ -4,5 +4,6 @@ public enum DoubleClickAction
 {
     None,
     ResetZoom,
-    ToggleFullscreen
+    ToggleFullscreen,
+    ZoomTo100
 }

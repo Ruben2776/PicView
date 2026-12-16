@@ -22,7 +22,8 @@ public class MouseViewTests
         Files = "files",
         None = "None-" + suffix,
         ResetZoom = "ResetZoom-" + suffix,
-        ToggleFullscreen = "ToggleFullscreen-" + suffix
+        ToggleFullscreen = "ToggleFullscreen-" + suffix,
+        ToggleZoomTo100 = "ToggleZoomTo100-" + suffix
     };
 
     [AvaloniaFact]
@@ -48,7 +49,7 @@ public class MouseViewTests
             core.Translation.UpdateLanguage();
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(["None-b", "ResetZoom-b", "ToggleFullscreen-b"],
+            Assert.Equal(["None-b", "ResetZoom-b", "ToggleFullscreen-b", "ToggleZoomTo100-b"],
                 box.Items.Cast<ComboBoxItem>().Select(item => item.Content));
             Assert.Equal(2, box.SelectedIndex);
             Assert.Equal(2, settings.MouseDoubleClickBehaviorIndex.Value);

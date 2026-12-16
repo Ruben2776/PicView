@@ -231,7 +231,7 @@ public class UIProperties
     public bool ShowPrintPreview { get; set; } = true;
 
     /// <summary>
-    /// 0 => None, 1 => Reset zoom, 2 => Toggle fullscreen
+    /// 0 => None, 1 => Reset zoom, 2 => Toggle fullscreen, 3 => Toggle between 100% zoom and the fit
     /// </summary>
     public int DoubleClickBehavior { get; set; } = 1;
     

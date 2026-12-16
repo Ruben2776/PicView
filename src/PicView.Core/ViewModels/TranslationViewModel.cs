@@ -421,6 +421,7 @@ public class TranslationViewModel
         ToggleLooping.Value = t.ToggleLooping;
         ToggleScroll.Value = t.ToggleScroll;
         ToggleTaskbarProgress.Value = t.ToggleTaskbarProgress;
+        ToggleZoomTo100.Value = t.ToggleZoomTo100;
         Tonal.Value = t.Tonal;
         ToolWindows.Value = t.ToolWindows;
         ToolbarButtonPickerHint.Value = t.ToolbarButtonPickerHint;
@@ -866,6 +867,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> ToggleLooping { get; } = new();
     public BindableReactiveProperty<string?> ToggleScroll { get; } = new();
     public BindableReactiveProperty<string?> ToggleTaskbarProgress { get; } = new();
+    public BindableReactiveProperty<string?> ToggleZoomTo100 { get; } = new();
     public BindableReactiveProperty<string?> Tonal { get; } = new();
     public BindableReactiveProperty<string?> ToolWindows { get; } = new();
     public BindableReactiveProperty<string?> ToolbarButtonPickerHint { get; } = new();

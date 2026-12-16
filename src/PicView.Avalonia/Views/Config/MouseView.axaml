@@ -42,6 +42,7 @@
                     <ComboBoxItem Content="{CompiledBinding Translation.None.Value, Mode=OneWay}" />
                     <ComboBoxItem Content="{CompiledBinding Translation.ResetZoom.Value, Mode=OneWay}" />
                     <ComboBoxItem Content="{CompiledBinding Translation.ToggleFullscreen.Value, Mode=OneWay}" />
+                    <ComboBoxItem Content="{CompiledBinding Translation.ToggleZoomTo100.Value, Mode=OneWay}" />
                 </ComboBox>
             </StackPanel>
         </Border>

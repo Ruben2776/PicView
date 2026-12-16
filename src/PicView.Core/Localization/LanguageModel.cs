@@ -524,6 +524,7 @@ public class LanguageModel
     public string? ToggleLooping { get; set; }
     public string? ToggleScroll { get; set; }
     public string? ToggleTaskbarProgress { get; set; }
+    public string? ToggleZoomTo100 { get; set; }
     public string? Tonal { get; set; }
     public string? ToolWindows { get; set; }
     public string? ToolbarButtonPickerHint { get; set; }
