@@ -32,9 +32,11 @@
                 VerticalAlignment="Center"
                 ZIndex="2"
                 x:Name="ClickArrowLeft" />
+            <!--  Above the gallery shortcut, whose transparent box reaches over the end of the bar sitting just above it;
+                  the bar's own room around it has no background, so the shortcut still takes presses there  -->
             <components:HoverBar
                 VerticalAlignment="Bottom"
-                ZIndex="2"
+                ZIndex="3"
                 x:Name="HoverBar" />
             <buttons:GalleryShortcut
                 HorizontalAlignment="Right"

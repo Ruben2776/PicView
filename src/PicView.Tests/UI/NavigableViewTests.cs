@@ -169,6 +169,45 @@ public class NavigableViewTests
             Assert.NotNull(hit?.FindAncestorOfType<ZoomPreviewer>(includeSelf: true));
         });
 
+    [AvaloniaFact]
+    public void HoverBar_FollowsWhetherTheGalleryShortcutShows()
+        => WithWindow((window, _, tab) =>
+        {
+            var (nav, _) = ShowIn(window, tab);
+            Assert.True(nav.GalleryShortcut.IsVisible);
+            Assert.Equal(nav.GalleryShortcut.InnerButton.Height, nav.HoverBar.ShortcutBelow);
+
+            tab.ParentWindowContext.WindowSettings.ShowBottomBar.Value = true;
+            Settle(window);
+            Assert.False(nav.GalleryShortcut.IsVisible);
+            Assert.Equal(0, nav.HoverBar.ShortcutBelow);
+        });
+
+    [AvaloniaFact]
+    public void HoverBar_WhereTheGalleryShortcutOverlapsIt_TakesThePress()
+        => WithWindow((window, _, tab) =>
+        {
+            var (nav, _) = ShowIn(window, tab);
+            nav.HoverBar.SetShortcutBelow(nav.GalleryShortcut.InnerButton.Height);
+            nav.HoverBar.ApplyDetectionArea(isDockedGalleryShown: true);
+            Settle(window);
+
+            var shared = BoundsIn(nav, nav.GalleryShortcut).Intersect(BoundsIn(nav, nav.HoverBar.BottomBorder));
+            Assert.True(shared is { Width: > 0, Height: > 0 });
+            // Hit testing reads the rendered scene, so the moved bar is rendered first
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            var hit = nav.InputHitTest(shared.Center) as Visual;
+            Assert.NotNull(hit?.FindAncestorOfType<HoverBar>(includeSelf: true));
+
+            // The bar's room around it has no background, so the shortcut's button below it still takes the press
+            var button = BoundsIn(nav, nav.GalleryShortcut.InnerButton);
+            Assert.True(button.Intersects(BoundsIn(nav, nav.HoverBar)));
+            var buttonHit = nav.InputHitTest(button.Center) as Visual;
+            Assert.NotNull(buttonHit?.FindAncestorOfType<GalleryShortcut>(includeSelf: true));
+        });
+
     // The window hosts the tab's view, so the view is in a Main Window that shows the active tab
     private static (NavigableView Nav, ImageViewer Viewer) ShowIn(TestMainWindow window, TabViewModel tab)
     {

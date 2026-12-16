@@ -95,6 +95,42 @@ public class HoverBarTests
         Assert.Equal(61.5, bar.BottomBorder.Margin.Bottom);
     }
 
+    [AvaloniaFact]
+    public void ApplyDetectionArea_ShortcutOverADockedGallery_SitsJustAboveTheShortcut()
+    {
+        var bar = new HoverBar();
+        bar.SetShortcutBelow(47);
+
+        bar.ApplyDetectionArea(isDockedGalleryShown: true);
+
+        Assert.Equal(47 + 6, bar.BottomBorder.Margin.Bottom);
+        Assert.Equal(45, bar.Height - bar.BottomBorder.Height - bar.BottomBorder.Margin.Bottom);
+    }
+
+    [AvaloniaFact]
+    public void ApplyDetectionArea_ShortcutWithoutADockedGallery_KeepsTheBarWhereItWas()
+    {
+        var bar = new HoverBar();
+        bar.SetShortcutBelow(47);
+
+        bar.ApplyDetectionArea(isDockedGalleryShown: false);
+
+        Assert.Equal(160, bar.Height);
+        Assert.Equal(61.5, bar.BottomBorder.Margin.Bottom);
+    }
+
+    [AvaloniaFact]
+    public void ApplyDetectionArea_ShortcutHidden_ComesBackDown()
+    {
+        var bar = new HoverBar();
+        bar.SetShortcutBelow(47);
+        bar.SetShortcutBelow(0);
+
+        bar.ApplyDetectionArea(isDockedGalleryShown: true);
+
+        Assert.Equal(6, bar.BottomBorder.Margin.Bottom);
+    }
+
     private sealed class MockFrameProvider : FrameProvider
     {
         public override long GetFrameCount() => 0;
