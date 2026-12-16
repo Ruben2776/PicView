@@ -22,8 +22,29 @@ public partial class HoverBar : UserControl, IDisposable
     private const double DockedGap = 6;
     /// <summary>Room above and below the bar without a docked gallery; 160 px in all.</summary>
     private const double UndockedMargin = 61.5;
+    /// <summary>Gap between the bar and the gallery shortcut below it.</summary>
+    private const double ShortcutGap = 6;
 
     private DisposableBag _disposables;
+
+    /// <summary>
+    /// Height of the gallery shortcut at the bottom of the view, which the bar keeps above, or 0 while it is hidden.
+    /// </summary>
+    internal double ShortcutBelow { get; private set; }
+
+    /// <summary>
+    /// Keeps the bar just above a gallery shortcut <paramref name="height"/> tall, or lets it down with 0.
+    /// </summary>
+    internal void SetShortcutBelow(double height)
+    {
+        if (ShortcutBelow.Equals(height))
+        {
+            return;
+        }
+
+        ShortcutBelow = height;
+        ApplyPlacement();
+    }
     public HoverBar()
     {
         InitializeComponent();
@@ -221,7 +242,14 @@ public partial class HoverBar : UserControl, IDisposable
                     ZoomOutMenuButton.IsVisible = showAdvancedButtons;
 
         BottomBorder.IsVisible = true;
+        ApplyPlacement();
+    }
 
+    /// <summary>
+    ///     Places the bar above a docked gallery and the gallery shortcut, by the main view's height.
+    /// </summary>
+    private void ApplyPlacement()
+    {
         // A window without its main view, as in a headless test, has no size to place the bar by
         if (TopLevel.GetTopLevel(this) is not MainWindow { UIHelper.GetMainView: { } mainView } mainWindow)
         {
@@ -237,7 +265,7 @@ public partial class HoverBar : UserControl, IDisposable
         }
         else
         {
-            BottomBorder.Margin = new Thickness(0);
+            BottomBorder.Margin = new Thickness(0, 0, 0, AboveShortcut(0));
             Height = double.NaN;
         }
     }
@@ -249,10 +277,16 @@ public partial class HoverBar : UserControl, IDisposable
     internal void ApplyDetectionArea(bool isDockedGalleryShown)
     {
         var above = isDockedGalleryShown ? DockedDetectionMargin : UndockedMargin;
-        var below = isDockedGalleryShown ? DockedGap : UndockedMargin;
+        var below = AboveShortcut(isDockedGalleryShown ? DockedGap : UndockedMargin);
         BottomBorder.Margin = new Thickness(0, 0, 0, below);
         Height = above + BottomBorder.Height + below;
     }
+
+    /// <summary>
+    ///     The gap below the bar: <paramref name="gap"/>, raised so the bar sits just above a shown gallery shortcut.
+    /// </summary>
+    private double AboveShortcut(double gap) =>
+        ShortcutBelow > 0 ? Math.Max(gap, ShortcutBelow + ShortcutGap) : gap;
 
 
     private async Task ManagePointerPressed(object? sender, PointerPressedEventArgs e)

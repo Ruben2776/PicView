@@ -80,7 +80,7 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
             BarHost.Children.Add(bar);
 
             // Follows the comparison the bar belongs to, which changes on the thread that shows the tab's next pair
-            if (viewer is Components.ComparisonViewer { Comparison: var comparison })
+            if (viewer is ComparisonViewer { Comparison: var comparison })
             {
                 var position = comparison.BarPosition;
                 _barPosition = position.SubscribeOnUIThread(
@@ -142,6 +142,12 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
             .AddTo(ref _disposables);
 
         _disposables.Add(new HoverFadeButtonHandler(GalleryShortcut, GalleryShortcut.InnerButton));
+
+        // Both sit at the bottom of the content panel, so the hover bar keeps just above the shortcut while it shows
+        GalleryShortcut.GetObservable(IsVisibleProperty).ToObservable()
+            .Subscribe(isVisible => HoverBar.SetShortcutBelow(isVisible ? GalleryShortcut.InnerButton.Height : 0),
+                DebugHelper.LogError(nameof(NavigableView), nameof(OnLoaded)))
+            .AddTo(ref _disposables);
     }
 
     private async ValueTask OnContentWheelChanged(object? sender, PointerWheelEventArgs e)
