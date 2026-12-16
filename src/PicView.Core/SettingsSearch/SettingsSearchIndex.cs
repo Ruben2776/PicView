@@ -159,8 +159,8 @@ public static class SettingsSearchIndex
         StartCategory(SettingsCategory.Mouse, t.Mouse);
         Add(SettingKey.DoubleClick, t.DoubleClick,
             t.ResetZoom, t.ToggleFullscreen, t.ToggleZoomTo100, t.None, "Click 100% 1:1 Actual size");
-        Add(SettingKey.Touchpad, t.UsingTouchpad,
-            t.UsingMouse, "Trackpad");
+        Add(SettingKey.Touchpad, t.ScrollToChangeImages,
+            t.ScrollToChangeImagesInfo, "Touchpad Trackpad Mouse Wheel Navigate");
 
         // A category that is one row has no setting of its own: the category leads to it
         StartCategory(SettingsCategory.Language, t.Language, "Translate Translation Locale");

@@ -348,6 +348,8 @@ public class TranslationViewModel
         ScrollDown.Value = t.ScrollDown;
         ScrollEnabled.Value = t.ScrollingEnabled;
         ScrollToBottom.Value = t.ScrollToBottom;
+        ScrollToChangeImages.Value = t.ScrollToChangeImages;
+        ScrollToChangeImagesInfo.Value = t.ScrollToChangeImagesInfo;
         ScrollToTop.Value = t.ScrollToTop;
         ScrollToZoom.Value = t.ScrollToZoom;
         ScrollUp.Value = t.ScrollUp;
@@ -436,8 +438,6 @@ public class TranslationViewModel
         UnrestrictedPanning.Value = t.UnrestrictedPanning;
         UnselectAll.Value = t.UnselectAll;
         UseAnimatedZoom.Value = t.UseAnimatedZoom;
-        UsingMouse.Value = t.UsingMouse;
-        UsingTouchpad.Value = t.UsingTouchpad;
         Version.Value = t.Version;
         VerticalSplit.Value = t.VerticalSplit;
         Vibrance.Value = t.Vibrance;
@@ -794,6 +794,8 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> ScrollDown { get; } = new();
     public BindableReactiveProperty<string?> ScrollEnabled { get; } = new();
     public BindableReactiveProperty<string?> ScrollToBottom { get; } = new();
+    public BindableReactiveProperty<string?> ScrollToChangeImages { get; } = new();
+    public BindableReactiveProperty<string?> ScrollToChangeImagesInfo { get; } = new();
     public BindableReactiveProperty<string?> ScrollToTop { get; } = new();
     public BindableReactiveProperty<string?> ScrollToZoom { get; } = new();
     public BindableReactiveProperty<string?> ScrollUp { get; } = new();
@@ -882,8 +884,6 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> UnrestrictedPanning { get; } = new();
     public BindableReactiveProperty<string?> UnselectAll { get; } = new();
     public BindableReactiveProperty<string?> UseAnimatedZoom { get; } = new();
-    public BindableReactiveProperty<string?> UsingMouse { get; } = new();
-    public BindableReactiveProperty<string?> UsingTouchpad { get; } = new();
     public BindableReactiveProperty<string?> Version { get; } = new();
     public BindableReactiveProperty<string?> VerticalSplit { get; } = new();
     public BindableReactiveProperty<string?> Vibrance { get; } = new();
@@ -910,8 +910,6 @@ public class TranslationViewModel
     #region Dynamic Translation strings
 
     public BindableReactiveProperty<string?> IsShowingFadingUIButtons { get; } = new();
-
-    public BindableReactiveProperty<string?> IsUsingTouchpad { get; } = new();
 
     #endregion
 }

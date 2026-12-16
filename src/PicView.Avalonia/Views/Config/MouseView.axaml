@@ -49,32 +49,22 @@
 
         <Border Classes="searchBorder" ui:SearchProperties.Key="Touchpad">
             <StackPanel>
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
-                    Command="{CompiledBinding SettingsViewModel.ToggleUsingTouchpadCommand}"
-                    Icon="{StaticResource TouchPadImage}"
-                    IconHeight="18"
-                    IconMargin="10,0,10,0"
-                    IconWidth="18"
-                    IsVisible="{CompiledBinding SettingsViewModel.IsUsingTouchpad.Value}"
-                    Text="{CompiledBinding Translation.IsUsingTouchpad.Value,
+                <customControls:TextToggleButton
+                    Classes="MenuItemHover settingsToggleButton"
+                    IsChecked="{CompiledBinding SettingsViewModel.IsScrollChangingImages.Value,
+                                                Mode=TwoWay}"
+                    Text="{CompiledBinding Translation.ScrollToChangeImages.Value,
                                            Mode=OneWay}"
-                    TextMargin="0,1,5,0"
-                    TextMaxWidth="240"
-                    x:Name="TouchPadButton" />
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
-                    Command="{CompiledBinding SettingsViewModel.ToggleUsingTouchpadCommand}"
-                    Icon="{StaticResource MouseWheelIcon}"
-                    IconHeight="18"
-                    IconMargin="10,0,10,0"
-                    IconWidth="18"
-                    IsVisible="{CompiledBinding !SettingsViewModel.IsUsingTouchpad.Value}"
-                    Text="{CompiledBinding Translation.IsUsingTouchpad.Value,
+                    x:Name="ScrollChangesImagesToggleButton" />
+                <!--  Says when to turn it off, since a touchpad's scrolling is easily taken for a wheel step  -->
+                <TextBlock
+                    Classes="txt"
+                    Margin="12,0,12,15"
+                    Opacity="0.7"
+                    Text="{CompiledBinding Translation.ScrollToChangeImagesInfo.Value,
                                            Mode=OneWay}"
-                    TextMargin="0,1,5,0"
-                    TextMaxWidth="240"
-                    x:Name="MouseButton" />
+                    TextTrimming="None"
+                    Width="276" />
             </StackPanel>
         </Border>
 

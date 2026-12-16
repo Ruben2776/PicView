@@ -21,10 +21,6 @@ public static class LanguageUpdater
         translationViewModel.IsShowingFadingUIButtons.Value = Settings.UIProperties.ShowAltInterfaceButtons
             ? TranslationManager.Translation.DisableFadeInButtonsOnHover
             : TranslationManager.Translation.ShowFadeInButtonsOnHover;
-
-        translationViewModel.IsUsingTouchpad.Value = Settings.Zoom.IsUsingTouchPad
-            ? TranslationManager.Translation.UsingTouchpad
-            : TranslationManager.Translation.UsingMouse;
     }
 
     public static async Task UpdateLanguageAsync(TranslationViewModel translationViewModel, bool settingsExists)

@@ -71,26 +71,15 @@ public class SettingsViewModel : IDisposable
         // Navigation Properties
         IsRespectingArchiveStructure.Subscribe(x => Settings.Navigation.IsRespectingArchiveStructure = x).AddTo(ref _disposables);
         
-        ToggleUsingTouchpadCommand = new ReactiveCommand(_ =>
-        {
-            if (IsUsingTouchpad.Value)
+        // Stored the other way round, as whether a touchpad is in use, so existing settings files keep their meaning.
+        // The first value is the stored one and saves nothing
+        IsScrollChangingImages.Skip(1)
+            .SubscribeAwait(async (x, _) =>
             {
-                IsUsingTouchpad.Value = false;
-                translation.IsUsingTouchpad.Value = TranslationManager.Translation.UsingMouse;
-            }
-            else
-            {
-                IsUsingTouchpad.Value = true;
-                translation.IsUsingTouchpad.Value = TranslationManager.Translation.UsingTouchpad;
-            }
-
-            // The save below runs before the per-frame poll would write the record, so it is written here first
-            Settings.Zoom.IsUsingTouchPad = IsUsingTouchpad.Value;
-        }).AddTo(ref _disposables);
-        ToggleUsingTouchpadCommand.SubscribeAwait(async (_, _) =>
-        {
-            await SaveSettingsAsync().ConfigureAwait(false);
-        });
+                Settings.Zoom.IsUsingTouchPad = !x;
+                await SaveSettingsAsync().ConfigureAwait(false);
+            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(IsScrollChangingImages)))
+            .AddTo(ref _disposables);
         
         // The published setting writes the record and saves (ADR-0020); only the text is this window's
         ToggleFadeButtonsCommand = new ReactiveCommand(_ =>
@@ -268,7 +257,11 @@ public class SettingsViewModel : IDisposable
     public BindableReactiveProperty<bool> IsEscLeavingFullscreen { get; } =
         new(Settings.WindowProperties.EscLeavesFullscreen);
 
-    public BindableReactiveProperty<bool> IsUsingTouchpad { get; } = new(Settings.Zoom.IsUsingTouchPad);
+    /// <summary>
+    /// Whether scrolling may change the image. Off, scrolling only zooms, so a touchpad does not change the image by
+    /// accident, and sliders ignore it too.
+    /// </summary>
+    public BindableReactiveProperty<bool> IsScrollChangingImages { get; } = new(!Settings.Zoom.IsUsingTouchPad);
 
     public BindableReactiveProperty<bool> IsAvoidingZoomingOut { get; } = new(Settings.Zoom.AvoidZoomingOut);
     public BindableReactiveProperty<bool> IsPanningUnrestricted { get; } = new(Settings.Zoom.IsPanningUnrestricted);
@@ -293,7 +286,6 @@ public class SettingsViewModel : IDisposable
     // Commands for simple toggles or actions
     public ReactiveCommand<ColorOptions> SetColorThemeCommand { get; } = new();
     public ReactiveCommand<BackgroundType> SetBackgroundCommand { get; } = new();
-    public ReactiveCommand ToggleUsingTouchpadCommand { get; }
     public ReactiveCommand ToggleFadeButtonsCommand { get; }
 
     
@@ -323,7 +315,7 @@ public class SettingsViewModel : IDisposable
             IsShowingPermanentDeletionDialog,
             IsShowingRecycleDialog,
             IsRecyclingOnSave,
-            IsUsingTouchpad,
+            IsScrollChangingImages,
             NavSpeed,
             ZoomSpeed,
             MouseDoubleClickBehaviorIndex,
@@ -343,7 +335,6 @@ public class SettingsViewModel : IDisposable
             IsRespectingArchiveStructure,
             SetColorThemeCommand,
             SetBackgroundCommand,
-            ToggleUsingTouchpadCommand,
             SearchQuery,
             IsSearchVisible,
             ClearSearchCommand,
@@ -429,9 +420,6 @@ public class SettingsViewModel : IDisposable
 
         Observable.EveryValueChanged(this, x => x.IsShowingZoomPreviewer.CurrentValue)
             .Subscribe(x => Settings.Zoom.IsShowingZoomPreviewer = x).AddTo(ref _disposables);
-
-        Observable.EveryValueChanged(this, x => x.IsUsingTouchpad.CurrentValue)
-            .Subscribe(x => Settings.Zoom.IsUsingTouchPad = x).AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsShowingConfirmationOnEsc.CurrentValue)
             .Subscribe(x => Settings.UIProperties.ShowConfirmationOnEsc = x).AddTo(ref _disposables);
