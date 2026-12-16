@@ -38,6 +38,28 @@ public class SettingsMigrationTests
         Assert.Equal(StartUpBehavior.None, settings.StartUp!.Behavior);
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(4)]
+    public void EnsureSettings_DoubleClickBehaviorOutOfRange_FallsBackToResetZoom(int behavior)
+    {
+        var settings = new AppSettings { UIProperties = new UIProperties { DoubleClickBehavior = behavior } };
+
+        settings = SettingsManager.EnsureSettings(settings);
+
+        Assert.Equal(1, settings.UIProperties.DoubleClickBehavior);
+    }
+
+    [Fact]
+    public void EnsureSettings_DoubleClickBehaviorToggleZoomTo100_IsKept()
+    {
+        var settings = new AppSettings { UIProperties = new UIProperties { DoubleClickBehavior = 3 } };
+
+        settings = SettingsManager.EnsureSettings(settings);
+
+        Assert.Equal(3, settings.UIProperties.DoubleClickBehavior);
+    }
+
     [Fact]
     public void EnsureSettings_FromVersion31_MapsOpenInSameWindowTrue_ToSameWindow()
     {

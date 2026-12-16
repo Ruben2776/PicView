@@ -338,8 +338,8 @@ public partial class ComparisonViewer : UserControl, INavigableContent, IDisposa
 
     void IZoomScrollTarget.ZoomOut() => (Comparison.IsSynced.Value ? SyncedLeftZoom : ZoomPanControl).ZoomOut();
 
-    void IZoomScrollTarget.ZoomToFactor(double factor) =>
-        (Comparison.IsSynced.Value ? SyncedLeftZoom : ZoomPanControl).ZoomToFactor(factor);
+    void IZoomScrollTarget.ZoomToFactor(double factor, bool showsPreview) =>
+        (Comparison.IsSynced.Value ? SyncedLeftZoom : ZoomPanControl).ZoomToFactor(factor, showsPreview);
 
     void IZoomScrollTarget.ZoomAt(bool zoomIn, Point pointer) =>
         ZoomTarget().ZoomWithPointerWheelCore(zoomIn, pointer);

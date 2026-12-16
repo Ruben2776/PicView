@@ -634,6 +634,80 @@ public class ComparisonViewerTests
     });
 
     [AvaloniaFact]
+    public void DoubleClick_FittedWithToggleZoomTo100_ZoomsTo100WithoutThePreview() => WithWindow((window, vm, tab) =>
+    {
+        Settings.UIProperties.DoubleClickBehavior = 3;
+        var (viewer, actions) = HostInNavigableView(window, vm, tab);
+        tab.Zoom.SetFitScale(0.5);
+        var zoom = Part<ZoomPanControl>(viewer, "ZoomPanControl");
+
+        DoubleClickAt(window, CenterOf(Part<Grid>(viewer, "StackHost"), window), default);
+
+        Assert.Equal(2.0, zoom.Scale, 3);
+        Assert.True(tab.Zoom.IsAtLevel(100));
+        Assert.False(Part<ZoomPreviewer>(viewer, "ZoomPreview").IsVisible);
+        Assert.Empty(actions.Calls);
+    });
+
+    [AvaloniaFact]
+    public void DoubleClick_At100WithToggleZoomTo100_ResetsTheZoom() => WithWindow((window, vm, tab) =>
+    {
+        Settings.UIProperties.DoubleClickBehavior = 3;
+        var (viewer, actions) = HostInNavigableView(window, vm, tab);
+        tab.Zoom.SetFitScale(0.5);
+        var at = CenterOf(Part<Grid>(viewer, "StackHost"), window);
+
+        // Right after the first, so Avalonia counts these clicks as 3 and 4
+        DoubleClickAt(window, at, default);
+        DoubleClickAt(window, at, default);
+
+        Assert.Equal([Actions.ResetZoom], actions.Calls);
+    });
+
+    [AvaloniaFact]
+    public void DoubleClick_TwiceInARow_RunsTheDoubleClickActionTwice() => WithWindow((window, vm, tab) =>
+    {
+        // Avalonia counts the clicks of the second double-click on as 3 and 4 when it follows the first quickly
+        Settings.UIProperties.DoubleClickBehavior = 2;
+        var (viewer, actions) = HostInNavigableView(window, vm, tab);
+        var at = CenterOf(Part<Grid>(viewer, "StackHost"), window);
+
+        DoubleClickAt(window, at, default);
+        DoubleClickAt(window, at, default);
+
+        Assert.Equal(2, actions.Calls.Count(call => call == Actions.ToggleFullscreen));
+    });
+
+    [AvaloniaFact]
+    public void ResetZoomSlim_WhileThePreviewShows_HidesIt() => WithWindow((window, vm, tab) =>
+    {
+        // As Reset Zoom And Rotations resets the zoom
+        var (viewer, _) = HostInNavigableView(window, vm, tab);
+        var zoom = Part<ZoomPanControl>(viewer, "ZoomPanControl");
+        var preview = Part<ZoomPreviewer>(viewer, "ZoomPreview");
+        zoom.ZoomIn();
+        Assert.True(preview.IsVisible);
+
+        zoom.ResetZoomSlim();
+
+        Assert.False(preview.IsVisible);
+    });
+
+    [AvaloniaFact]
+    public void ZoomIn_AfterTheDoubleClickTo100_ShowsThePreviewAgain() => WithWindow((window, vm, tab) =>
+    {
+        Settings.UIProperties.DoubleClickBehavior = 3;
+        var (viewer, _) = HostInNavigableView(window, vm, tab);
+        tab.Zoom.SetFitScale(0.5);
+        var zoom = Part<ZoomPanControl>(viewer, "ZoomPanControl");
+        DoubleClickAt(window, CenterOf(Part<Grid>(viewer, "StackHost"), window), default);
+
+        zoom.ZoomIn();
+
+        Assert.True(Part<ZoomPreviewer>(viewer, "ZoomPreview").IsVisible);
+    });
+
+    [AvaloniaFact]
     public void DoubleClick_WhileAligning_DoesNotToggleFullscreen() => WithWindow((window, vm, tab) =>
     {
         Settings.UIProperties.DoubleClickBehavior = 2;

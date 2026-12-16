@@ -467,7 +467,7 @@ public class KeybindRouterTests
         {
         }
 
-        public void ZoomToFactor(double factor)
+        public void ZoomToFactor(double factor, bool showsPreview = true)
         {
         }
 

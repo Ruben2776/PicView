@@ -471,7 +471,8 @@ public partial class CropControl : UserControl, IZoomScrollTarget
 
     void IZoomScrollTarget.ZoomOut() => ZoomPanControl.ZoomOut();
 
-    void IZoomScrollTarget.ZoomToFactor(double factor) => ZoomPanControl.ZoomToFactor(factor);
+    void IZoomScrollTarget.ZoomToFactor(double factor, bool showsPreview) =>
+        ZoomPanControl.ZoomToFactor(factor, showsPreview);
 
     void IZoomScrollTarget.ZoomAt(bool zoomIn, Point pointer) =>
         ZoomPanControl.ZoomWithPointerWheelCore(zoomIn, pointer);

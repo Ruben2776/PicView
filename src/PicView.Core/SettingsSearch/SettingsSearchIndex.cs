@@ -158,7 +158,7 @@ public static class SettingsSearchIndex
         // Mouse
         StartCategory(SettingsCategory.Mouse, t.Mouse);
         Add(SettingKey.DoubleClick, t.DoubleClick,
-            t.ResetZoom, t.ToggleFullscreen, t.None, "Click");
+            t.ResetZoom, t.ToggleFullscreen, t.ToggleZoomTo100, t.None, "Click 100% 1:1 Actual size");
         Add(SettingKey.Touchpad, t.UsingTouchpad,
             t.UsingMouse, "Trackpad");
 

@@ -388,8 +388,8 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
         ZoomPanControl.ZoomOut();
 
     /// <inheritdoc cref="ZoomPanControl.ZoomToFactor"/>
-    public void ZoomToFactor(double factor) =>
-        ZoomPanControl.ZoomToFactor(factor);
+    public void ZoomToFactor(double factor, bool showsPreview = true) =>
+        ZoomPanControl.ZoomToFactor(factor, showsPreview);
 
     /// <inheritdoc cref="ZoomPanControl.ResetZoom(bool)"/>
     public void ResetZoom(bool enableAnimations = true) =>
