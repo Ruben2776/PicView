@@ -294,6 +294,104 @@ public class CropViewModelTests
         Assert.Equal(0, raised);
     }
 
+    private const int SixteenByNine = 5;
+    private const int NineBySixteen = 8;
+
+    [Fact]
+    public void ChoosePreset_EnablesTheLock()
+    {
+        using var zoom = new TabZoom();
+        using var crop = Crop(zoom, 1, 400, 300);
+        crop.ToggleRatioLock();
+        Assert.False(crop.IsRatioLocked.Value);
+        Assert.False(crop.CanLockRatio.Value);
+        Assert.Equal(-1, crop.ChosenPreset.Value);
+
+        crop.ChoosePreset(SixteenByNine);
+
+        Assert.True(crop.CanLockRatio.Value);
+        Assert.Equal(SixteenByNine, crop.ChosenPreset.Value);
+    }
+
+    [Fact]
+    public void ToggleRatioLock_AfterAFreeReshape_SnapsBackToThePreset()
+    {
+        using var zoom = new TabZoom();
+        using var crop = Crop(zoom, 1, 400, 300);
+        crop.SetSelection(0, 0, 400, 300);
+        crop.ChoosePreset(SixteenByNine);
+        crop.SetSelection(0, 0, 300, 300);
+
+        crop.ToggleRatioLock();
+        Assert.Equal(new PixelArea(6, 69, 288, 162), crop.SourceSelection);
+        Assert.True(crop.IsRatioLocked.Value);
+        Assert.Equal(SixteenByNine, crop.LockedPreset.Value);
+
+        crop.ToggleRatioLock();
+        Assert.False(crop.IsRatioLocked.Value);
+        Assert.Equal(-1, crop.LockedPreset.Value);
+        Assert.Equal(SixteenByNine, crop.ChosenPreset.Value);
+    }
+
+    [Fact]
+    public void ChoosePreset_WhileLocked_MovesTheLock()
+    {
+        using var zoom = new TabZoom();
+        using var crop = Crop(zoom, 1, 400, 300);
+        crop.SetSelection(0, 0, 400, 300);
+        crop.ChoosePreset(SixteenByNine);
+        crop.ToggleRatioLock();
+
+        crop.ChoosePreset(0);
+
+        Assert.True(crop.IsRatioLocked.Value);
+        Assert.Equal(0, crop.LockedPreset.Value);
+    }
+
+    [Fact]
+    public void ResizeLocked_KeepsTheRatioInExactPixels()
+    {
+        using var zoom = new TabZoom();
+        using var crop = Crop(zoom, 0.5, 1000, 1000);
+        crop.SetSelection(50, 50, 80, 45);
+        crop.ChoosePreset(SixteenByNine);
+        crop.ToggleRatioLock();
+
+        crop.ResizeLocked(CropHandle.Right | CropHandle.Bottom, (50, 50, 80, 45), (50, 50, 160, 50), (0, 0, 500, 500));
+
+        Assert.Equal(new PixelArea(100, 100, 320, 180), crop.SourceSelection);
+    }
+
+    [Fact]
+    public void Turned_WhileLocked_LocksTheSwappedPreset()
+    {
+        using var zoom = new TabZoom();
+        using var orientation = new TabOrientation(null);
+        using var crop = Turnable(zoom, orientation);
+        crop.ChoosePreset(SixteenByNine);
+        crop.ToggleRatioLock();
+
+        orientation.TurnRight();
+        Assert.Equal(NineBySixteen, crop.LockedPreset.Value);
+
+        orientation.Flip();
+        Assert.Equal(NineBySixteen, crop.LockedPreset.Value);
+    }
+
+    [Fact]
+    public void KeepLockedRatio_AfterACut_RecentersTheRatio()
+    {
+        using var zoom = new TabZoom();
+        using var crop = Crop(zoom, 1, 400, 300);
+        crop.ChoosePreset(SixteenByNine);
+        crop.ToggleRatioLock();
+        crop.SetSelection(0, 0, 100, 100);
+
+        crop.KeepLockedRatio();
+
+        Assert.Equal(new PixelArea(2, 23, 96, 54), crop.SourceSelection);
+    }
+
     private static CropViewModel Turnable(TabZoom zoom, TabOrientation orientation)
     {
         zoom.SetFitScale(1);

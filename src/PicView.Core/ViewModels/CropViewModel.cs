@@ -38,6 +38,10 @@ public class CropViewModel : IDisposable
     private readonly BindableReactiveProperty<double> _selectionY = new();
     private readonly BindableReactiveProperty<double> _selectionWidth = new();
     private readonly BindableReactiveProperty<double> _selectionHeight = new();
+    private readonly BindableReactiveProperty<int> _chosenPreset = new(-1);
+    private readonly BindableReactiveProperty<bool> _canLockRatio = new();
+    private readonly BindableReactiveProperty<bool> _isRatioLocked = new();
+    private readonly BindableReactiveProperty<int> _lockedPreset = new(-1);
 
     /// <param name="zoom">The tab's zoom, whose Fit Scale the crop area is drawn at.</param>
     /// <param name="imagePixelWidth">The width of the unturned source image, in pixels.</param>
@@ -108,6 +112,18 @@ public class CropViewModel : IDisposable
     public IReadOnlyBindableReactiveProperty<double> SelectionWidth => _selectionWidth;
     public IReadOnlyBindableReactiveProperty<double> SelectionHeight => _selectionHeight;
 
+    /// <summary>The index in <see cref="AspectRatios"/> of the preset last chosen, or -1 before one is.</summary>
+    public IReadOnlyBindableReactiveProperty<int> ChosenPreset => _chosenPreset;
+
+    /// <summary>Whether there is a chosen preset to lock the ratio to.</summary>
+    public IReadOnlyBindableReactiveProperty<bool> CanLockRatio => _canLockRatio;
+
+    /// <summary>Whether resizing keeps the chosen preset's ratio.</summary>
+    public IReadOnlyBindableReactiveProperty<bool> IsRatioLocked => _isRatioLocked;
+
+    /// <summary>The index in <see cref="AspectRatios"/> of the locked preset, or -1 while not locked.</summary>
+    public IReadOnlyBindableReactiveProperty<int> LockedPreset => _lockedPreset;
+
     /// <summary>
     /// The tab's Fit Scale, which the crop area is drawn at, so a selection in view units divides by it to give pixels.
     /// </summary>
@@ -162,6 +178,107 @@ public class CropViewModel : IDisposable
             bounds.Y + (int)((bounds.Height - height) / 2), width, height));
     }
 
+    /// <summary>Chooses the preset at <paramref name="index"/> in <see cref="AspectRatios"/> and applies it.</summary>
+    public void ChoosePreset(int index)
+    {
+        var (across, down) = AspectRatios[index];
+        _chosenPreset.Value = index;
+        UpdateLock();
+        ApplyAspectRatio(across, down);
+    }
+
+    /// <summary>
+    /// Locks the ratio to the chosen preset, applying it again in case the selection was reshaped since, or unlocks
+    /// it. Nothing happens before a preset is chosen.
+    /// </summary>
+    public void ToggleRatioLock()
+    {
+        if (_chosenPreset.Value < 0)
+        {
+            return;
+        }
+
+        _isRatioLocked.Value = !_isRatioLocked.Value;
+        UpdateLock();
+        if (_isRatioLocked.Value)
+        {
+            var (across, down) = AspectRatios[_chosenPreset.Value];
+            ApplyAspectRatio(across, down);
+        }
+    }
+
+    /// <summary>
+    /// Resizes by a handle at the locked ratio, in exact pixels: see <see cref="CropRatioFit.Fit"/>. The rectangles
+    /// are in view units: the selection as the resize began, the one the pointer asks for, and where it may lie.
+    /// Nothing happens while not locked.
+    /// </summary>
+    public void ResizeLocked(CropHandle handle, (double X, double Y, double Width, double Height) original,
+        (double X, double Y, double Width, double Height) wanted,
+        (double X, double Y, double Width, double Height) bounds)
+    {
+        var preset = _lockedPreset.Value;
+        var scale = AspectRatio;
+        if (preset < 0 || scale <= 0 || double.IsNaN(scale) || double.IsNaN(wanted.Width) ||
+            double.IsNaN(wanted.Height))
+        {
+            return;
+        }
+
+        var (across, down) = AspectRatios[preset];
+        _presetBounds = null;
+        SetPixels(CropRatioFit.Fit(ToPixelArea(original, scale), wanted.Width / scale, wanted.Height / scale,
+            ToPixelArea(bounds, scale), across, down, handle));
+    }
+
+    /// <summary>
+    /// While locked, fits the locked ratio inside the selection again when something else, as a zoom cutting it to
+    /// the view, has changed its shape.
+    /// </summary>
+    public void KeepLockedRatio()
+    {
+        var preset = _lockedPreset.Value;
+        if (preset < 0)
+        {
+            return;
+        }
+
+        var (across, down) = AspectRatios[preset];
+        if ((ulong)_pixelSelectionWidth.Value * down != (ulong)_pixelSelectionHeight.Value * across)
+        {
+            ApplyAspectRatio(across, down);
+        }
+    }
+
+    private void UpdateLock()
+    {
+        _canLockRatio.Value = _chosenPreset.Value >= 0;
+        _lockedPreset.Value = _isRatioLocked.Value ? _chosenPreset.Value : -1;
+    }
+
+    // The preset with the sides swapped, which a quarter turn makes of it; every preset's swap is in the list
+    private static int SwappedPreset(int index)
+    {
+        var (across, down) = AspectRatios[index];
+        for (var i = 0; i < AspectRatios.Length; i++)
+        {
+            if (AspectRatios[i].Across == down && AspectRatios[i].Down == across)
+            {
+                return i;
+            }
+        }
+
+        return index;
+    }
+
+    private static PixelArea ToPixelArea((double X, double Y, double Width, double Height) area, double scale)
+    {
+        var x = Math.Round(area.X / scale, MidpointRounding.AwayFromZero);
+        var y = Math.Round(area.Y / scale, MidpointRounding.AwayFromZero);
+        var right = Math.Round((area.X + area.Width) / scale, MidpointRounding.AwayFromZero);
+        var bottom = Math.Round((area.Y + area.Height) / scale, MidpointRounding.AwayFromZero);
+        return new PixelArea((int)x, (int)y, (uint)Math.Max(0, right - x), (uint)Math.Max(0, bottom - y));
+    }
+
     /// <summary>A pan or zoom can leave the previous preset bounds outside the visible area.</summary>
     public void ResetPresetBounds() => _presetBounds = null;
 
@@ -200,6 +317,13 @@ public class CropViewModel : IDisposable
 
         var source = OrientedRect.ToSource(CurrentArea(), Orientation, _sourcePixelWidth, _sourcePixelHeight);
         var shown = OrientedRect.FromSource(source, orientation, _sourcePixelWidth, _sourcePixelHeight);
+        if (((orientation.QuarterTurns - Orientation.QuarterTurns) & 1) != 0 && _chosenPreset.Value >= 0)
+        {
+            // The selection turns with the image, so a locked 16:9 becomes 9:16
+            _chosenPreset.Value = SwappedPreset(_chosenPreset.Value);
+            UpdateLock();
+        }
+
         Orientation = orientation;
         (ShownPixelWidth, ShownPixelHeight) = OrientedRect.ShownSize(orientation, _sourcePixelWidth,
             _sourcePixelHeight);
@@ -238,6 +362,10 @@ public class CropViewModel : IDisposable
         _selectionY.Dispose();
         _selectionWidth.Dispose();
         _selectionHeight.Dispose();
+        _chosenPreset.Dispose();
+        _canLockRatio.Dispose();
+        _isRatioLocked.Dispose();
+        _lockedPreset.Dispose();
         GC.SuppressFinalize(this);
     }
 }
