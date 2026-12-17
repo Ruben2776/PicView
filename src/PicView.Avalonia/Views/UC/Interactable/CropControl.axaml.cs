@@ -65,14 +65,16 @@ public partial class CropControl : UserControl, IZoomScrollTarget
 
         // The menu takes the keyboard, so the window may never see Space released while it is open
         CropContextMenu.Opened += (_, _) => ZoomPanControl.OnWindowDeactivated();
-        foreach (var (across, down) in CropViewModel.AspectRatios)
+        for (var i = 0; i < CropViewModel.AspectRatios.Length; i++)
         {
+            var index = i;
+            var (across, down) = CropViewModel.AspectRatios[i];
             var item = new StyledMenuItem { Header = $"{across}:{down}" };
             item.Click += (_, _) =>
             {
                 if (DataContext is TabViewModel { Crop: { } crop })
                 {
-                    crop.ApplyAspectRatio(across, down);
+                    crop.ChoosePreset(index);
                     UpdateSelectionLayout();
                 }
             };
@@ -351,6 +353,8 @@ public partial class CropControl : UserControl, IZoomScrollTarget
         }
 
         crop.SetSelection(clamped.X, clamped.Y, clamped.Width, clamped.Height);
+        // A cut to the view changes the shape, so a locked ratio is fitted inside it again
+        crop.KeepLockedRatio();
         _layoutManager.UpdateLayout();
     }
 

@@ -67,6 +67,49 @@ public class CropControlTests
         });
 
     [AvaloniaFact]
+    public void CropTool_LockButton_LocksTheChosenPresetAndMarksIt()
+        => WithLaidOutCrop((window, _, tab, _) =>
+        {
+            var view = Assert.IsType<CropView>(window.MainWindowInitializer.ToolWindows.ViewOf(SecondaryWindowKind.Crop));
+            var crop = tab.Crop!;
+            crop.SetSelection(20, 30, 320, 240);
+            var presets = view.Presets.Children.OfType<Button>().ToArray();
+            var sixteenByNine = Assert.Single(presets, b => b.Content is "16:9");
+            Assert.False(view.LockRatioButton.IsEnabled);
+
+            sixteenByNine.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+            Assert.True(view.LockRatioButton.IsEnabled);
+            Assert.DoesNotContain("locked", sixteenByNine.Classes);
+
+            view.LockRatioButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+            Assert.True(crop.IsRatioLocked.Value);
+            Assert.Single(presets, b => b.Classes.Contains("locked"));
+            Assert.Contains("locked", sixteenByNine.Classes);
+
+            view.LockRatioButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+            Assert.False(crop.IsRatioLocked.Value);
+            Assert.DoesNotContain(presets, b => b.Classes.Contains("locked"));
+        });
+
+    [AvaloniaFact]
+    public void ViewChanged_ZoomedInsideALockedSelection_KeepsItsRatio()
+        => WithLaidOutCrop((tab, crop) =>
+        {
+            tab.Crop!.SetSelection(250, 150, 160, 90);
+            tab.Crop.ChoosePreset(5);
+            tab.Crop.ToggleRatioLock();
+
+            crop.ZoomPanControl.ShowChildAt(4, new Point(350, 250));
+
+            var selection = tab.Crop.SourceSelection;
+            Assert.True(selection.Width < 160);
+            Assert.Equal(selection.Width * 9, selection.Height * 16);
+        });
+
+    [AvaloniaFact]
     public async Task CropTool_ChangingHostsAndClosing_LeavesTheCropOpen()
     {
         using var backup = new ConfigFileBackup(new CropWindowConfig());

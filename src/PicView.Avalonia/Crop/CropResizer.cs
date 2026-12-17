@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using PicView.Core.DebugTools;
+using PicView.Core.ImageTransformations;
 using PicView.Core.ViewModels;
 using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
 
@@ -67,6 +68,18 @@ public static class CropResizer
                 break;
         }
     
+        // A locked ratio keeps its shape in exact pixels, so it is fitted by the crop rather than clipped here, and
+        // it wins over Shift's square
+        if (cropViewModel.IsRatioLocked.Value)
+        {
+            var allowed = ResizeBounds(originalRect, control.SelectionBounds(), control.ShownImageRect());
+            cropViewModel.ResizeLocked(ToHandle(mode),
+                (originalRect.X, originalRect.Y, originalRect.Width, originalRect.Height),
+                (newX, newY, newWidth, newHeight),
+                (allowed.X, allowed.Y, allowed.Width, allowed.Height));
+            return;
+        }
+
         // Handle aspect ratio constraints (maintain square when Shift is pressed)
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && IsCornerMode(mode))
         {
@@ -115,6 +128,20 @@ public static class CropResizer
         }
     }
     
+    /// <summary>The edges of the selection the handle for <paramref name="mode"/> moves.</summary>
+    internal static CropHandle ToHandle(CropResizeMode mode) => mode switch
+    {
+        CropResizeMode.TopLeft => CropHandle.Left | CropHandle.Top,
+        CropResizeMode.TopRight => CropHandle.Right | CropHandle.Top,
+        CropResizeMode.BottomLeft => CropHandle.Left | CropHandle.Bottom,
+        CropResizeMode.BottomRight => CropHandle.Right | CropHandle.Bottom,
+        CropResizeMode.Left => CropHandle.Left,
+        CropResizeMode.Right => CropHandle.Right,
+        CropResizeMode.Top => CropHandle.Top,
+        CropResizeMode.Bottom => CropHandle.Bottom,
+        _ => CropHandle.None
+    };
+
     private static bool IsCornerMode(CropResizeMode mode) => mode is
         CropResizeMode.TopLeft or
         CropResizeMode.TopRight or

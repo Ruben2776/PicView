@@ -1,5 +1,6 @@
 using Avalonia;
 using PicView.Avalonia.Crop;
+using PicView.Core.ImageTransformations;
 
 namespace PicView.Tests.Crop;
 
@@ -73,4 +74,16 @@ public class CropSelectionBoundsTests
     public void ResizeBounds_SelectionReachingOutsideTheVisiblePart_KeepsItsOwnEdges()
         // An edge that is already off screen stays where it is while another edge is dragged
         => Assert.Equal(new Rect(0, 50, 400, 200), CropResizer.ResizeBounds(new Rect(0, 60, 250, 100), Visible, Image));
+
+    [Theory]
+    [InlineData(CropResizeMode.TopLeft, CropHandle.Left | CropHandle.Top)]
+    [InlineData(CropResizeMode.TopRight, CropHandle.Right | CropHandle.Top)]
+    [InlineData(CropResizeMode.BottomLeft, CropHandle.Left | CropHandle.Bottom)]
+    [InlineData(CropResizeMode.BottomRight, CropHandle.Right | CropHandle.Bottom)]
+    [InlineData(CropResizeMode.Left, CropHandle.Left)]
+    [InlineData(CropResizeMode.Right, CropHandle.Right)]
+    [InlineData(CropResizeMode.Top, CropHandle.Top)]
+    [InlineData(CropResizeMode.Bottom, CropHandle.Bottom)]
+    public void ToHandle_IsTheEdgesTheHandleMoves(CropResizeMode mode, CropHandle expected)
+        => Assert.Equal(expected, CropResizer.ToHandle(mode));
 }

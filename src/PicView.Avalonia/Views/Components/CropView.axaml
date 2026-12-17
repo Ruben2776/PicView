@@ -22,6 +22,9 @@
             <Setter Property="ClickMode" Value="Release" />
             <Setter Property="Focusable" Value="True" />
         </Style>
+        <Style Selector="Button.cropAction.locked">
+            <Setter Property="Background" Value="{DynamicResource AccentColor}" />
+        </Style>
     </UserControl.Styles>
     <UserControl.ContextMenu>
         <ContextMenu x:Name="CropWindowMenu">
@@ -67,6 +70,24 @@
                 Text="{CompiledBinding ParentWindowContext.Translation.AspectRatio.Value}"
                 TextWrapping="Wrap" />
             <UniformGrid Columns="3" x:Name="Presets" />
+            <Button
+                Classes="cropAction hover"
+                Click="ToggleRatioLock"
+                IsEnabled="{CompiledBinding Crop.CanLockRatio.Value}"
+                x:Name="LockRatioButton">
+                <Panel>
+                    <Image
+                        Height="21"
+                        IsVisible="{CompiledBinding !Crop.IsRatioLocked.Value}"
+                        Source="{StaticResource UnlinkChainImage}"
+                        Width="21" />
+                    <Image
+                        Height="21"
+                        IsVisible="{CompiledBinding Crop.IsRatioLocked.Value}"
+                        Source="{StaticResource LinkChainImage}"
+                        Width="21" />
+                </Panel>
+            </Button>
             <UniformGrid Columns="2" Margin="0,8,0,0">
                 <Button
                     Background="{DynamicResource AccentColor}"
