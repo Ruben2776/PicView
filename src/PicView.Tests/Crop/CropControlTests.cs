@@ -95,6 +95,32 @@ public class CropControlTests
         });
 
     [AvaloniaFact]
+    public void BottomRightHandle_DraggedWhileLocked_KeepsTheRatioInExactPixels()
+        => WithLaidOutCrop((window, _, tab, crop) =>
+        {
+            tab.Crop!.SetSelection(20, 30, 320, 240);
+            tab.Crop.ChoosePreset(5);
+            tab.Crop.ToggleRatioLock();
+            crop.UpdateSelectionLayout();
+            window.UpdateLayout();
+            var handle = crop.BottomRightButton;
+            var from = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            var to = new Point(from.X + 48, from.Y);
+
+            window.MouseDown(from, global::Avalonia.Input.MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(new Point(from.X + 10, from.Y), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(to, global::Avalonia.Input.MouseButton.Left, RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+
+            // 320×180 widened by 48: 368 / 16 → 23 units, the top-left corner staying put
+            Assert.Equal(new PixelArea(20, 60, 368, 207), tab.Crop.SourceSelection);
+        });
+
+    [AvaloniaFact]
     public void ViewChanged_ZoomedInsideALockedSelection_KeepsItsRatio()
         => WithLaidOutCrop((tab, crop) =>
         {

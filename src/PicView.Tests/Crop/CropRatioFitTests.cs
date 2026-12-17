@@ -22,6 +22,13 @@ public class CropRatioFitTests
             CropRatioFit.Fit(Origin, 32, 18, Bounds, 16, 9, CropHandle.Left | CropHandle.Top));
 
     [Fact]
+    public void Fit_CornerMovedInwardSideways_ShrinksByTheAxisThatMoved()
+        // 320×180 dragged 100 px left: width is the side that changed, 220 / 16 → 14 units
+        => Assert.Equal(new PixelArea(100, 100, 224, 126),
+            CropRatioFit.Fit(new PixelArea(100, 100, 320, 180), 220, 185, Bounds, 16, 9,
+                CropHandle.Right | CropHandle.Bottom));
+
+    [Fact]
     public void Fit_RightEdge_GrowsAroundTheVerticalMiddle()
         => Assert.Equal(new PixelArea(100, 55, 320, 180),
             CropRatioFit.Fit(Origin, 320, 90, Bounds, 16, 9, CropHandle.Right));

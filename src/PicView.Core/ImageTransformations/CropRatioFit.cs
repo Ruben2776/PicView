@@ -8,7 +8,7 @@ public static class CropRatioFit
     /// <summary>
     /// The selection a handle drag gives at the ratio <paramref name="across"/>:<paramref name="down"/>. On each axis
     /// the edge the handle does not move stays put, or the middle when the handle moves neither edge on that axis.
-    /// A corner follows the larger of the wanted sides. The result stays inside <paramref name="bounds"/> and is at
+    /// A corner follows the side the pointer changed most, relative to the origin. The result stays inside <paramref name="bounds"/> and is at
     /// least one ratio unit; with no room for one, <paramref name="origin"/> is kept.
     /// </summary>
     /// <param name="origin">The selection as the drag began, in pixels.</param>
@@ -36,8 +36,11 @@ public static class CropRatioFit
 
         var movesAcross = movesLeft || movesRight;
         var movesDown = movesTop || movesBottom;
+        // A corner follows the side the pointer changed most, so dragging it sideways inward shrinks it
         var desired = movesAcross && movesDown
-            ? Math.Max(wantedWidth / across, wantedHeight / down)
+            ? Math.Abs(wantedWidth / origin.Width - 1) >= Math.Abs(wantedHeight / origin.Height - 1)
+                ? wantedWidth / across
+                : wantedHeight / down
             : movesAcross
                 ? wantedWidth / across
                 : wantedHeight / down;
