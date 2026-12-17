@@ -7,7 +7,6 @@
     x:DataType="viewModels:MainWindowViewModel"
     BorderThickness="1"
     CanResize="False"
-    ShowActivated="False"
     SizeToContent="WidthAndHeight">
 
     <Border

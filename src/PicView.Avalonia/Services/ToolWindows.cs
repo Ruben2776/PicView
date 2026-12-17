@@ -370,6 +370,8 @@ public sealed class ToolWindows(MainWindow mainWindow, SecondaryWindowOpener ope
         return new SecondaryWindowSpec(provider =>
         {
             var window = floating ? new FloatingToolWindow(spec.CanResize) : spec.CreateWindowed(provider);
+            window?.ShowActivated = spec.ShowActivated;
+
             switch (window)
             {
                 case null:

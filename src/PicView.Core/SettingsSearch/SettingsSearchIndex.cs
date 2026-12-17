@@ -156,7 +156,7 @@ public static class SettingsSearchIndex
             "Time Duration");
 
         StartCategory(SettingsCategory.Crop, t.Crop);
-        Add(SettingKey.ShowCropWindow, t.ShowCropWindow, t.AspectRatio, "Crop tool window");
+        Add(SettingKey.ShowCropWindow, t.ShowCropWindow, "Crop tool window");
 
         // Mouse
         StartCategory(SettingsCategory.Mouse, t.Mouse);

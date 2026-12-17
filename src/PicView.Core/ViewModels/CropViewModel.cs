@@ -51,6 +51,12 @@ public class CropViewModel : IDisposable
     public BindableReactiveProperty<bool> CanDockLeft { get; } = new(true);
     public BindableReactiveProperty<bool> CanDockRight { get; } = new(true);
 
+    /// <summary>
+    /// Whether the crop tool was closed during this crop. It stays hidden until the crop ends or Show Crop Window is
+    /// turned on again; the next crop shows it as the setting says.
+    /// </summary>
+    public BindableReactiveProperty<bool> WindowClosed { get; } = new(false);
+
     /// <summary>The Orientation the selection is currently shown under.</summary>
     public Orientation Orientation { get; private set; }
 
@@ -211,6 +217,7 @@ public class CropViewModel : IDisposable
         State.Dispose();
         CanDockLeft.Dispose();
         CanDockRight.Dispose();
+        WindowClosed.Dispose();
         CopyCropImageCommand.Dispose();
         CloseCropCommand.Dispose();
         _pixelX.Dispose();

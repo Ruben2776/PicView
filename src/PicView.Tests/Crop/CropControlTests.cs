@@ -88,6 +88,7 @@ public class CropControlTests
             var crop = Assert.IsType<CropViewModel>(tab.Crop);
             var view = Assert.IsType<CropView>(tools.ViewOf(kind));
             Assert.Equal(ToolWindowMode.Windowed, tools.ModeOf(kind));
+            Assert.False(Assert.IsAssignableFrom<Window>(TopLevel.GetTopLevel(view)).ShowActivated);
 
             // The platform title bar opens the menu attached to the shared view.
             view.ContextMenu!.Open();
@@ -98,6 +99,8 @@ public class CropControlTests
             view.CropWindowMenu.Close();
             Settle(window);
             Assert.Equal(ToolWindowMode.Floating, tools.ModeOf(kind));
+            // It opens by itself as a crop starts, so it must not take the Main Window's keys
+            Assert.False(Assert.IsType<FloatingToolWindow>(TopLevel.GetTopLevel(view)).ShowActivated);
             Assert.True(await tools.ChangeStateAsync(kind, ToolWindowMode.Docked, ToolWindowEdge.Left));
             Assert.Equal(ToolWindowState.DockedLeft, crop.State.Value);
             Assert.True(await tools.ChangeStateAsync(kind, ToolWindowMode.Docked, ToolWindowEdge.Right));
@@ -105,18 +108,18 @@ public class CropControlTests
             Assert.Same(view, tools.ViewOf(kind));
             Assert.Same(crop, tab.Crop);
 
+            // Closing hides the tool for this crop only
             await tools.CloseAsync(kind);
             Settle(window);
             Assert.Same(crop, tab.Crop);
             Assert.True(service.IsCropping);
-            Assert.False(vm.GlobalSettings.ShowCropWindow.Value);
+            Assert.False(tools.IsOpen(kind));
+            Assert.True(vm.GlobalSettings.ShowCropWindow.Value);
             Assert.Empty(dock.TakenEdges);
             service.CloseCropControl();
             await service.StartCropControlAsync();
             Settle(window);
-            Assert.False(tools.IsOpen(kind));
-            vm.GlobalSettings.ShowCropWindow.Value = true;
-            Settle(window);
+            Assert.True(tools.IsOpen(kind));
             Assert.Equal(ToolWindowEdge.Right, tools.EdgeOf(kind));
             service.CloseCropControl();
             Settle(window);
@@ -153,13 +156,18 @@ public class CropControlTests
                 Assert.True(toggle.IsChecked);
                 Assert.IsAssignableFrom<Window>(TopLevel.GetTopLevel(tools.ViewOf(kind))).Close();
                 Settle(window);
-                Assert.False(toggle.IsChecked);
-                Assert.False(Settings.UIProperties.ShowCropWindow);
+                Assert.False(tools.IsOpen(kind));
+                Assert.True(toggle.IsChecked);
+                Assert.True(Settings.UIProperties.ShowCropWindow);
                 Assert.Same(crop, tab.Crop);
 
+                // Turning the setting off and on again brings back the tool closed during this crop
                 surface.CropContextMenu.Open(surface);
                 Settle(window);
-                Assert.False(surface.ShowCropWindowItem.IsChecked);
+                Assert.True(surface.ShowCropWindowItem.IsChecked);
+                surface.ShowCropWindowItem.IsChecked = false;
+                Settle(window);
+                Assert.False(tools.IsOpen(kind));
                 surface.ShowCropWindowItem.IsChecked = true;
                 surface.CropContextMenu.Close();
                 Settle(window);
@@ -179,7 +187,7 @@ public class CropControlTests
                 close.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                 Settle(window);
                 Assert.False(tools.IsOpen(kind));
-                Assert.False(toggle.IsChecked);
+                Assert.True(toggle.IsChecked);
                 Assert.Same(crop, tab.Crop);
                 Assert.Equal(new PixelArea(20, 30, 320, 180), crop.SourceSelection);
             }

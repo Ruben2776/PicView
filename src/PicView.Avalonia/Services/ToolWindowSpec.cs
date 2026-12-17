@@ -38,6 +38,10 @@ public sealed record ToolWindowSpec(
     /// <see cref="CanResize"/>.
     public DockedWidth? DockedWidth { get; init; }
 
+    /// Whether the tool's window takes focus as it shows when Windowed or Floating. False for a tool that opens by
+    /// itself, so the Main Window keeps its keys.
+    public bool ShowActivated { get; init; } = true;
+
     /// Whether Escape closes the tool, in every state.
     public bool CloseOnEscape { get; init; } = true;
 

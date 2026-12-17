@@ -8,6 +8,7 @@ using PicView.Avalonia.Printing;
 using PicView.Avalonia.Views.Components;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.Config;
+using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
 using PicView.Core.ImageEffects;
 using PicView.Core.IPlatform;
@@ -227,8 +228,9 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     }
 
     /// <summary>
-    /// Follows the preference only while this crop is on screen. Closing the tool hides it. Unloading the
-    /// surface (including a tab switch) leaves the preference alone.
+    /// Follows the preference only while this crop is on screen. Closing the tool hides it for the rest of this crop
+    /// and leaves the preference alone; turning the preference on again shows it. Unloading the surface (including a
+    /// tab switch) leaves the preference alone.
     /// </summary>
     internal IDisposable FollowCropWindow(TabViewModel tab, CropViewModel crop)
     {
@@ -236,21 +238,29 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         var settings = tab.ParentWindowContext.GlobalSettings;
         settings.InitializeExtraSettings();
         var attached = true;
-        var visibility = settings.ShowCropWindow.Subscribe(show =>
-        {
-            if (show)
+        // Turning the preference on again brings back a tool closed during this crop. Skips the current value, so a
+        // tab switch back to this crop keeps it closed
+        var reopen = settings.ShowCropWindow.Skip(1).Where(show => show).Subscribe(_ => crop.WindowClosed.Value = false,
+            DebugHelper.LogError(nameof(WindowInitializer), nameof(FollowCropWindow)));
+        var visibility = settings.ShowCropWindow
+            .CombineLatest(crop.WindowClosed, (show, closed) => show && !closed)
+            .DistinctUntilChanged()
+            .Subscribe(show =>
             {
-                Open();
-            }
-            else
-            {
-                Hide();
-            }
-        });
+                if (show)
+                {
+                    Open();
+                }
+                else
+                {
+                    Hide();
+                }
+            }, DebugHelper.LogError(nameof(WindowInitializer), nameof(FollowCropWindow)));
 
         return Disposable.Create(() =>
         {
             attached = false;
+            reopen.Dispose();
             visibility.Dispose();
             Hide();
         });
@@ -274,6 +284,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
                 Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.Crop),
                 WindowedOwner = WindowOwner.MainWindowExceptMacOS,
                 CanResize = false,
+                // It opens by itself as a crop starts, so the Main Window keeps the crop's keys
+                ShowActivated = false,
                 DataContext = tab,
                 OnStateChanged = state => crop.State.Value = state,
                 OnDockableEdgesChanged = (left, right) =>
@@ -295,7 +307,7 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
                     // A Main Window is hidden before its tools close during shutdown.
                     if (attached && mainWindow.IsVisible && ReferenceEquals(tab.Crop, crop))
                     {
-                        settings.ShowCropWindow.Value = false;
+                        crop.WindowClosed.Value = true;
                     }
                     return Task.CompletedTask;
                 }

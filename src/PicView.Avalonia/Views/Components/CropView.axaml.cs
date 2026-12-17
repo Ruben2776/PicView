@@ -34,9 +34,10 @@ public partial class CropView : UserControl
 
     private void HideWindow(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is TabViewModel tab)
+        // Hides the tool for this crop only; Show Crop Window keeps its value
+        if (DataContext is TabViewModel { Crop: { } crop })
         {
-            tab.ParentWindowContext.GlobalSettings.ShowCropWindow.Value = false;
+            crop.WindowClosed.Value = true;
         }
     }
 }

@@ -1,7 +1,6 @@
 <Window
     BorderThickness="1"
     CanResize="False"
-    ShowActivated="False"
     SizeToContent="WidthAndHeight"
     x:Class="PicView.Avalonia.Win32.Views.CropWindow"
     x:DataType="viewModels:MainWindowViewModel"

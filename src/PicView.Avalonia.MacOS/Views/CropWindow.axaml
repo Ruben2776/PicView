@@ -1,6 +1,5 @@
 <Window
     CanResize="False"
-    ShowActivated="False"
     ExtendClientAreaTitleBarHeightHint="-1"
     ExtendClientAreaToDecorationsHint="True"
     SizeToContent="WidthAndHeight"

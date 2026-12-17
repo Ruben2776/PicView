@@ -72,6 +72,13 @@ public class SettingsSearchIndexTests
     }
 
     [Fact]
+    public void Search_AspectRatio_DoesNotSuggestTheCropWindowToggle()
+    {
+        Assert.DoesNotContain(SettingsSearchIndex.Search(BuildIn("a"), "AspectRatio-a"),
+            result => result.Key == SettingKey.ShowCropWindow);
+    }
+
+    [Fact]
     public void Search_UnrestrictedPanningName_SuggestsTheZoomToggle()
     {
         var found = SettingsSearchIndex.Search(BuildIn("a"), "UnrestrictedPanning-a");
