@@ -7,17 +7,10 @@ namespace PicView.Avalonia.Views.Components;
 
 public partial class CropView : UserControl
 {
-    private static readonly (uint Across, uint Down)[] Ratios =
-    [
-        (1, 1), (5, 4), (4, 5),
-        (4, 3), (3, 2), (16, 9),
-        (3, 4), (2, 3), (9, 16)
-    ];
-
     public CropView()
     {
         InitializeComponent();
-        foreach (var (across, down) in Ratios)
+        foreach (var (across, down) in CropViewModel.AspectRatios)
         {
             var button = new Button { Classes = { "cropAction", "hover" }, Content = $"{across}:{down}" };
             button.Click += (_, _) =>

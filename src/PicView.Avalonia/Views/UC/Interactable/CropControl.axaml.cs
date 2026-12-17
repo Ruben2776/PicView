@@ -65,6 +65,20 @@ public partial class CropControl : UserControl, IZoomScrollTarget
 
         // The menu takes the keyboard, so the window may never see Space released while it is open
         CropContextMenu.Opened += (_, _) => ZoomPanControl.OnWindowDeactivated();
+        foreach (var (across, down) in CropViewModel.AspectRatios)
+        {
+            var item = new StyledMenuItem { Header = $"{across}:{down}" };
+            item.Click += (_, _) =>
+            {
+                if (DataContext is TabViewModel { Crop: { } crop })
+                {
+                    crop.ApplyAspectRatio(across, down);
+                    UpdateSelectionLayout();
+                }
+            };
+            AspectRatioItem.Items.Add(item);
+        }
+
         ZoomPanControl.Initialize();
 
         AddHandler(PointerWheelChangedEvent, PreviewOnPointerWheelChanged, RoutingStrategies.Tunnel);

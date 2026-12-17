@@ -12,6 +12,16 @@ namespace PicView.Core.ViewModels;
 /// </summary>
 public class CropViewModel : IDisposable
 {
+    /// <summary>
+    /// The aspect ratio presets the crop offers, in the order they are shown, for <see cref="ApplyAspectRatio"/>.
+    /// </summary>
+    public static readonly (uint Across, uint Down)[] AspectRatios =
+    [
+        (1, 1), (5, 4), (4, 5),
+        (4, 3), (3, 2), (16, 9),
+        (3, 4), (2, 3), (9, 16)
+    ];
+
     private readonly TabZoom _zoom;
     private PixelArea? _presetBounds;
     private readonly uint _sourcePixelWidth;

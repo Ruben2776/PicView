@@ -52,6 +52,7 @@
                         Width="12" />
                 </MenuItem.Icon>
             </customControls:StyledMenuItem>
+            <customControls:StyledMenuItem Header="{CompiledBinding ParentWindowContext.Translation.AspectRatio.Value, Mode=OneWay}" x:Name="AspectRatioItem" />
             <Separator />
             <customControls:StyledMenuItem
                 Header="{CompiledBinding ParentWindowContext.Translation.ShowCropWindow.Value,
