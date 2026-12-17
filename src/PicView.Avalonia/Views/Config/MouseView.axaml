@@ -51,7 +51,7 @@
             <StackPanel>
                 <customControls:TextToggleButton
                     Classes="MenuItemHover settingsToggleButton"
-                    IsChecked="{CompiledBinding SettingsViewModel.IsScrollChangingImages.Value,
+                    IsChecked="{CompiledBinding GlobalSettings.IsScrollChangingImages.Value,
                                                 Mode=TwoWay}"
                     Text="{CompiledBinding Translation.ScrollToChangeImages.Value,
                                            Mode=OneWay}"

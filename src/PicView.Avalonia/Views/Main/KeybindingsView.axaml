@@ -76,6 +76,30 @@
             <customControls:AutoScrollViewer DockPanel.Dock="Top" Margin="0,0,0,65">
                 <StackPanel Margin="15,5">
 
+                    <!--  Scroll to change images: the same setting as in the mouse settings  -->
+                    <DockPanel IsVisible="{CompiledBinding !Keybindings.IsFiltering.Value}" Margin="0,15,10,10">
+
+                        <customControls:TextToggleButton
+                            Classes="MenuItemHover settingsToggleButton"
+                            DockPanel.Dock="Left"
+                            IsChecked="{CompiledBinding GlobalSettings.IsScrollChangingImages.Value,
+                                                        Mode=TwoWay}"
+                            Margin="0,0,5,0"
+                            MaxWidth="230"
+                            Text="{CompiledBinding Translation.ScrollToChangeImages.Value,
+                                                   Mode=OneWay}"
+                            x:Name="ScrollChangesImagesToggleButton" />
+
+                        <TextBlock
+                            Classes="txt"
+                            DockPanel.Dock="Right"
+                            Margin="0,0,5,0"
+                            Opacity="0.7"
+                            Text="{CompiledBinding Translation.ScrollToChangeImagesInfo.Value,
+                                                   Mode=OneWay}"
+                            TextTrimming="None" />
+                    </DockPanel>
+
                     <TextBlock
                         Classes="txt bold keyBindHeader"
                         IsVisible="{CompiledBinding !Keybindings.IsFiltering.Value}"
@@ -83,7 +107,7 @@
                                                Mode=OneWay}" />
 
                     <!--  Gallery Mouse wheel  -->
-                    <DockPanel IsVisible="{CompiledBinding !Keybindings.IsFiltering.Value}" Margin="10,0,10,50">
+                    <DockPanel IsVisible="{CompiledBinding !Keybindings.IsFiltering.Value}" Margin="10,0,10,10">
                         <TextBlock
                             Classes="txt"
                             DockPanel.Dock="Left"

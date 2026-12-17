@@ -367,6 +367,28 @@ public class GlobalSettingsViewModelTests
         Assert.Equal(GalleryMouseWheel.Scroll, Settings.Gallery.GalleryMouseWheelBehavior);
     }
 
+    [Fact]
+    public void IsScrollChangingImages_StartsAsTheOppositeOfTheStoredTouchpadSetting()
+    {
+        Settings.Zoom.IsUsingTouchPad = true;
+
+        Assert.False(Unstarted().IsScrollChangingImages.Value);
+    }
+
+    [Fact]
+    public void InitializeExtraSettings_ScrollChangingImagesTurnedOff_StoresTouchpadAndSavesOnce()
+    {
+        Settings.Zoom.IsUsingTouchPad = false;
+        var settings = New();
+        settings.InitializeExtraSettings();
+        var before = _saves;
+
+        settings.IsScrollChangingImages.Value = false;
+
+        Assert.True(Settings.Zoom.IsUsingTouchPad);
+        Assert.Equal(before + 1, _saves);
+    }
+
     private sealed class MockFrameProvider : FrameProvider
     {
         public override long GetFrameCount() => 0;

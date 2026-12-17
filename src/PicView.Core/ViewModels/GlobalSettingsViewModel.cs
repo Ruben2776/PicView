@@ -69,6 +69,13 @@ public class GlobalSettingsViewModel
 
     public BindableReactiveProperty<int> GalleryMouseWheelBehavior { get; } = new((int)Settings.Gallery.GalleryMouseWheelBehavior);
 
+    /// <summary>
+    /// Whether scrolling may change the image. Off, scrolling only zooms, so a touchpad does not change the image by
+    /// accident, and sliders ignore it too. Stored the other way round, as whether a touchpad is in use, so existing
+    /// settings files keep their meaning.
+    /// </summary>
+    public BindableReactiveProperty<bool> IsScrollChangingImages { get; } = new(!Settings.Zoom.IsUsingTouchPad);
+
     // Set by hand, not through a converter (macOS NativeMenu cannot bind a converted radio state)
     public BindableReactiveProperty<bool> IsConfigAuto { get; } = new(false);
 
@@ -181,6 +188,7 @@ public class GlobalSettingsViewModel
             // Through Follow like the others, so a change is saved; an index outside the enum falls back to Scroll
             Follow(GalleryMouseWheelBehavior, value => Settings.Gallery.GalleryMouseWheelBehavior =
                 Enum.IsDefined((GalleryMouseWheel)value) ? (GalleryMouseWheel)value : GalleryMouseWheel.Scroll);
+            Follow(IsScrollChangingImages, value => Settings.Zoom.IsUsingTouchPad = !value);
             _isExtraSettingsInitialized = true;
         }
     }

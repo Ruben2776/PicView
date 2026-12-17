@@ -71,15 +71,6 @@ public class SettingsViewModel : IDisposable
         // Navigation Properties
         IsRespectingArchiveStructure.Subscribe(x => Settings.Navigation.IsRespectingArchiveStructure = x).AddTo(ref _disposables);
         
-        // Stored the other way round, as whether a touchpad is in use, so existing settings files keep their meaning.
-        // The first value is the stored one and saves nothing
-        IsScrollChangingImages.Skip(1)
-            .SubscribeAwait(async (x, _) =>
-            {
-                Settings.Zoom.IsUsingTouchPad = !x;
-                await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(IsScrollChangingImages)))
-            .AddTo(ref _disposables);
         
         // The published setting writes the record and saves (ADR-0020); only the text is this window's
         ToggleFadeButtonsCommand = new ReactiveCommand(_ =>
@@ -257,11 +248,6 @@ public class SettingsViewModel : IDisposable
     public BindableReactiveProperty<bool> IsEscLeavingFullscreen { get; } =
         new(Settings.WindowProperties.EscLeavesFullscreen);
 
-    /// <summary>
-    /// Whether scrolling may change the image. Off, scrolling only zooms, so a touchpad does not change the image by
-    /// accident, and sliders ignore it too.
-    /// </summary>
-    public BindableReactiveProperty<bool> IsScrollChangingImages { get; } = new(!Settings.Zoom.IsUsingTouchPad);
 
     public BindableReactiveProperty<bool> IsAvoidingZoomingOut { get; } = new(Settings.Zoom.AvoidZoomingOut);
     public BindableReactiveProperty<bool> IsPanningUnrestricted { get; } = new(Settings.Zoom.IsPanningUnrestricted);
@@ -315,7 +301,6 @@ public class SettingsViewModel : IDisposable
             IsShowingPermanentDeletionDialog,
             IsShowingRecycleDialog,
             IsRecyclingOnSave,
-            IsScrollChangingImages,
             NavSpeed,
             ZoomSpeed,
             MouseDoubleClickBehaviorIndex,
