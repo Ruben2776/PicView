@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Bestätigungsdialog anzeigen, wenn Datei in den Papierkorb verschoben wird",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Bestätigungsdialog anzeigen, wenn Datei endgültig gelöscht wird",
   "ShowConfirmationOnEsc": "Bestätigungsdialog anzeigen, wenn 'Esc' gedrückt wird",
+  "ShowCropWindow": "Fenster zum Zuschneiden anzeigen",
   "ShowDockedGallery": "Untere Galerie anzeigen",
   "ShowDockedGalleryAtBottom": "Angedockte Galerie unten anzeigen",
   "ShowDockedGalleryAtTop": "Angedockte Galerie oben anzeigen",

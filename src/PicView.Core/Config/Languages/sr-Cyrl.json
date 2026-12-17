@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Прикажи дијалог за потврду при премештању фајла у канту",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Прикажи дијалог за потврду при трајном брисању фајла",
   "ShowConfirmationOnEsc": "Прикажи дијалог за потврду при притиску на 'Esc'",
+  "ShowCropWindow": "Прикажи прозор за исецање",
   "ShowDockedGallery": "Прикажи доњу галерију",
   "ShowDockedGalleryAtBottom": "Прикажи усидрену галерију на дну",
   "ShowDockedGalleryAtTop": "Прикажи усидрену галерију на врху",

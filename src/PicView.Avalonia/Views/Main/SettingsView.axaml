@@ -326,6 +326,18 @@
                         </ListBoxItem.Content>
                     </ListBoxItem>
 
+                    <ListBoxItem BorderBrush="{DynamicResource MenuBorderColor}" Tag="{x:Static viewModels1:SettingsCategory.Crop}">
+                        <ListBoxItem.Content>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Image
+                                    Height="18"
+                                    Source="{StaticResource CropImage}"
+                                    Width="18" />
+                                <TextBlock Classes="txt" Text="{CompiledBinding Translation.Crop.Value, Mode=OneWay}" />
+                            </StackPanel>
+                        </ListBoxItem.Content>
+                    </ListBoxItem>
+
                     <ListBoxItem BorderBrush="{DynamicResource MenuBorderColor}" Tag="{x:Static viewModels1:SettingsCategory.Window}">
                         <ListBoxItem.Content>
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -455,6 +467,11 @@
                             Background="Transparent"
                             Focusable="True"
                             x:Name="ImageSection" />
+
+                        <config:CropSettingsView
+                            Background="Transparent"
+                            Focusable="True"
+                            x:Name="CropSection" />
 
                         <config:WindowSettingsView
                             Background="Transparent"

@@ -10,6 +10,7 @@ namespace PicView.Core.Config;
 /// </summary>
 [JsonSourceGenerationOptions(AllowTrailingCommas = true, WriteIndented = true)]
 [JsonSerializable(typeof(BatchResizeWindowConfig.BatchResizeWindowProperties))]
+[JsonSerializable(typeof(CropWindowConfig.CropWindowProperties))]
 [JsonSerializable(typeof(EffectsWindowConfig.EffectsWindowProperties))]
 [JsonSerializable(typeof(ImageInfoWindowConfig.ImageInfoWindowProperties))]
 [JsonSerializable(typeof(KeybindingWindowConfig.KeybindingWindowProperties))]

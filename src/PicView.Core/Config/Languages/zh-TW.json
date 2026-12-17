@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "將檔案移動到資源回收筒時顯示確認對話方塊",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "永久刪除檔案時顯示確認對話方塊",
   "ShowConfirmationOnEsc": "按下 'Esc' 時顯示確認對話框",
+  "ShowCropWindow": "顯示裁剪視窗",
   "ShowDockedGallery": "查看底部圖",
   "ShowDockedGalleryAtBottom": "在底部顯示停靠的圖庫",
   "ShowDockedGalleryAtTop": "在頂部顯示停靠的圖庫",

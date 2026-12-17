@@ -5,6 +5,7 @@ using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Printing;
+using PicView.Avalonia.Views.Components;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.Config;
 using PicView.Core.Extensions;
@@ -223,6 +224,83 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
                 await SaveSettingsAsync().ConfigureAwait(false);
             }
         }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Follows the preference only while this crop is on screen. Closing the tool hides it. Unloading the
+    /// surface (including a tab switch) leaves the preference alone.
+    /// </summary>
+    internal IDisposable FollowCropWindow(TabViewModel tab, CropViewModel crop)
+    {
+        const SecondaryWindowKind kind = SecondaryWindowKind.Crop;
+        var settings = tab.ParentWindowContext.GlobalSettings;
+        settings.InitializeExtraSettings();
+        var attached = true;
+        var visibility = settings.ShowCropWindow.Subscribe(show =>
+        {
+            if (show)
+            {
+                Open();
+            }
+            else
+            {
+                Hide();
+            }
+        });
+
+        return Disposable.Create(() =>
+        {
+            attached = false;
+            visibility.Dispose();
+            Hide();
+        });
+
+        void Hide()
+        {
+            if (ReferenceEquals(ToolWindows.ViewOf(kind)?.DataContext, tab))
+            {
+                _ = ToolWindows.CloseAsync(kind);
+            }
+        }
+
+        void Open()
+        {
+            var config = new CropWindowConfig();
+            config.Load();
+            IDisposable? stateRequests = null;
+            _ = ToolWindows.OpenAsync(new ToolWindowSpec(kind, () => new CropView(),
+                factory => factory.CreateCropWindow(tab.ParentWindowContext), config.WindowProperties!, config.SaveAsync)
+            {
+                Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.Crop),
+                WindowedOwner = WindowOwner.MainWindowExceptMacOS,
+                CanResize = false,
+                DataContext = tab,
+                OnStateChanged = state => crop.State.Value = state,
+                OnDockableEdgesChanged = (left, right) =>
+                {
+                    crop.CanDockLeft.Value = left;
+                    crop.CanDockRight.Value = right;
+                },
+                OnOpened = view =>
+                {
+                    if (attached && ReferenceEquals(ToolWindows.ViewOf(kind), view))
+                    {
+                        stateRequests = FollowStateRequests(kind, crop.State);
+                    }
+                    return Task.CompletedTask;
+                },
+                OnClosing = _ =>
+                {
+                    stateRequests?.Dispose();
+                    // A Main Window is hidden before its tools close during shutdown.
+                    if (attached && mainWindow.IsVisible && ReferenceEquals(tab.Crop, crop))
+                    {
+                        settings.ShowCropWindow.Value = false;
+                    }
+                    return Task.CompletedTask;
+                }
+            });
+        }
     }
 
     public async Task ShowEffectsWindow()

@@ -1,0 +1,86 @@
+<UserControl
+    Background="Transparent"
+    Focusable="True"
+    x:Class="PicView.Avalonia.Views.Components.CropView"
+    x:DataType="viewModels:TabViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Styles>
+        <Style Selector="Button.cropAction">
+            <Setter Property="Background" Value="{DynamicResource ToolWindowButtonBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ToolWindowButtonBorderColor}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Margin" Value="3" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="ClickMode" Value="Release" />
+            <Setter Property="Focusable" Value="True" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.ContextMenu>
+        <ContextMenu x:Name="CropWindowMenu">
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding ParentWindowContext.Translation.Window.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding Crop.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Windowed}"
+                MinWidth="180"
+                ToggleType="Radio" />
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding ParentWindowContext.Translation.Floating.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding Crop.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Floating}"
+                ToggleType="Radio" />
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding ParentWindowContext.Translation.DockedLeft.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding Crop.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                IsEnabled="{Binding Crop.CanDockLeft.Value}"
+                ToggleType="Radio" />
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding ParentWindowContext.Translation.DockedRight.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding Crop.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                IsEnabled="{Binding Crop.CanDockRight.Value}"
+                ToggleType="Radio" />
+            <Separator />
+            <customControls:StyledMenuItem Click="HideWindow" Header="{CompiledBinding ParentWindowContext.Translation.Close.Value}" />
+        </ContextMenu>
+    </UserControl.ContextMenu>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="9" Width="222">
+            <TextBlock Classes="txt" Margin="3,0,3,6">
+                <Run Text="{CompiledBinding Crop.PixelSelectionWidth.Value}" />
+                <Run Text=" × " />
+                <Run Text="{CompiledBinding Crop.PixelSelectionHeight.Value}" />
+                <Run Text=" px" />
+            </TextBlock>
+            <TextBlock
+                Classes="txt"
+                Margin="3,0,3,4"
+                Text="{CompiledBinding ParentWindowContext.Translation.AspectRatio.Value}"
+                TextWrapping="Wrap" />
+            <UniformGrid Columns="3" x:Name="Presets" />
+            <UniformGrid Columns="2" Margin="0,8,0,0">
+                <Button
+                    Background="{DynamicResource AccentColor}"
+                    Classes="cropAction hover"
+                    Command="{CompiledBinding Crop.CropImageCommand}"
+                    Content="{CompiledBinding ParentWindowContext.Translation.Crop.Value}"
+                    Foreground="{DynamicResource SecondaryTextColor}"
+                    x:Name="CropButton" />
+                <Button
+                    Classes="cropAction hover"
+                    Command="{CompiledBinding Crop.CopyCropImageCommand}"
+                    Content="{CompiledBinding ParentWindowContext.Translation.Copy.Value}"
+                    x:Name="CopyButton" />
+            </UniformGrid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

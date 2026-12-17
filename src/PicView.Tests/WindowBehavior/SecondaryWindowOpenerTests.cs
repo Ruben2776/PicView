@@ -555,6 +555,7 @@ public class SecondaryWindowOpenerTests
         public Window CreateAboutWindow() => DisposableAbout ? new DisposableWindow() : new Window();
         public Window CreateBatchResizeWindow() => new();
         public Window CreateFileAssociationsWindow() => NoFileAssociations ? null! : new Window();
+        public Window CreateCropWindow(MainWindowViewModel vm) => new();
         public Window CreateEffectsWindow(MainWindowViewModel vm) => new();
         public Window CreateImageInfoWindow(MainWindowViewModel vm) => new();
         public Window CreateKeybindingsWindow() => new();

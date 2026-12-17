@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "ファイルをゴミ箱に移動するときに確認ダイアログを表示する",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "ファイルを完全に削除するときに確認ダイアログを表示する",
   "ShowConfirmationOnEsc": "「[Esc] を押したときに確認ダイアログを表示する",
+  "ShowCropWindow": "切り抜きウィンドウを表示",
   "ShowDockedGallery": "下部のギャラリーを表示",
   "ShowDockedGalleryAtBottom": "ドッキングされたギャラリーを下に表示",
   "ShowDockedGalleryAtTop": "ドッキングされたギャラリーを上に表示",

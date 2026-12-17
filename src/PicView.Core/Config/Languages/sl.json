@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Pokaži potrditveno okno pri premiku datoteke v koš",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Pokaži potrditveno okno pri trajnem brisanju datoteke",
   "ShowConfirmationOnEsc": "Pokaži potrditveno okno ob pritisku 'Esc'",
+  "ShowCropWindow": "Prikaži okno za obrezovanje",
   "ShowDockedGallery": "Pokaži spodnjo galerijo",
   "ShowDockedGalleryAtBottom": "Prikaži zasidrano galerijo na dnu",
   "ShowDockedGalleryAtTop": "Prikaži zasidrano galerijo na vrhu",

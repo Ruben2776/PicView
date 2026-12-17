@@ -64,6 +64,14 @@ public class SettingsSearchIndexTests
     }
 
     [Fact]
+    public void Search_ShowCropWindow_FindsTheCropSection()
+    {
+        var result = Assert.Single(SettingsSearchIndex.Search(BuildIn("a"), "ShowCropWindow-a"));
+        Assert.Equal(SettingKey.ShowCropWindow, result.Key);
+        Assert.Equal(SettingsCategory.Crop, result.Category);
+    }
+
+    [Fact]
     public void Search_UnrestrictedPanningName_SuggestsTheZoomToggle()
     {
         var found = SettingsSearchIndex.Search(BuildIn("a"), "UnrestrictedPanning-a");

@@ -571,6 +571,7 @@ public class ToolWindowsTests
         public Window CreateAboutWindow() => new();
         public Window CreateBatchResizeWindow() => new();
         public Window CreateFileAssociationsWindow() => new();
+        public Window CreateCropWindow(MainWindowViewModel vm) => new ShellWindow();
         public Window CreateEffectsWindow(MainWindowViewModel vm) => new ShellWindow();
         public Window CreateImageInfoWindow(MainWindowViewModel vm) => new ShellWindow();
         public Window CreateKeybindingsWindow() => new();

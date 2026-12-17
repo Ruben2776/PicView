@@ -24,6 +24,8 @@ public class Win32WindowProvider : IWindowProvider
     public Window CreateFileAssociationsWindow() => new FileAssociationWindow();
 
 
+    public Window CreateCropWindow(MainWindowViewModel vm) => new CropWindow(vm);
+
     public Window CreateEffectsWindow(MainWindowViewModel vm) => new EffectsWindow(vm);
 
     public Window CreateImageInfoWindow(MainWindowViewModel vm) => new ImageInfoWindow(vm);

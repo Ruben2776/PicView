@@ -80,5 +80,8 @@ public enum SettingKey
 
     // Mouse
     DoubleClick,
-    Touchpad
+    Touchpad,
+
+    // Crop
+    ShowCropWindow
 }

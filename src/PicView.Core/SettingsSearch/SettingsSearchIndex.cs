@@ -155,6 +155,9 @@ public static class SettingsSearchIndex
         Add(SettingKey.ZoomSpeed, t.AdjustTimingForZoom,
             "Time Duration");
 
+        StartCategory(SettingsCategory.Crop, t.Crop);
+        Add(SettingKey.ShowCropWindow, t.ShowCropWindow, t.AspectRatio, "Crop tool window");
+
         // Mouse
         StartCategory(SettingsCategory.Mouse, t.Mouse);
         Add(SettingKey.DoubleClick, t.DoubleClick,

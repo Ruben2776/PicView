@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Показывать диалог подтверждения при перемещении файла в корзину",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Показывать диалог подтверждения при безвозвратном удалении файла",
   "ShowConfirmationOnEsc": "Показывать диалог подтверждения при нажатии 'Esc'",
+  "ShowCropWindow": "Показывать окно обрезки",
   "ShowDockedGallery": "Показать нижнюю галерею",
   "ShowDockedGalleryAtBottom": "Показать закрепленную галерею снизу",
   "ShowDockedGalleryAtTop": "Показать закрепленную галерею сверху",

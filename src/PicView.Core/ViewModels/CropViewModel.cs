@@ -1,5 +1,6 @@
 ﻿using PicView.Core.ImageTransformations;
 using PicView.Core.Sizing;
+using PicView.Core.ToolWindows;
 using R3;
 
 namespace PicView.Core.ViewModels;
@@ -7,12 +8,12 @@ namespace PicView.Core.ViewModels;
 /// <summary>
 /// A tab's open crop. Its selection is held as a whole-pixel rectangle of the image as shown (turned and flipped by
 /// the tab's Orientation), the one truth, and the values the crop surface draws are derived from it through the tab's
-/// Fit Scale (ADR-0027, ADR-0028). <see cref="SetSelection"/> is the only way in besides the tab's Orientation, which
-/// the selection follows while the crop is open.
+/// Fit Scale (ADR-0027, ADR-0028). A drag or a preset sets the selection, which follows the tab's Orientation.
 /// </summary>
 public class CropViewModel : IDisposable
 {
     private readonly TabZoom _zoom;
+    private PixelArea? _presetBounds;
     private readonly uint _sourcePixelWidth;
     private readonly uint _sourcePixelHeight;
     private readonly Subject<Unit> _turned = new();
@@ -45,6 +46,10 @@ public class CropViewModel : IDisposable
     }
 
     public ReactiveCommand CropImageCommand { get; } = new();
+
+    public BindableReactiveProperty<ToolWindowState> State { get; } = new(ToolWindowState.Windowed);
+    public BindableReactiveProperty<bool> CanDockLeft { get; } = new(true);
+    public BindableReactiveProperty<bool> CanDockRight { get; } = new(true);
 
     /// <summary>The Orientation the selection is currently shown under.</summary>
     public Orientation Orientation { get; private set; }
@@ -107,10 +112,49 @@ public class CropViewModel : IDisposable
 
         var (pixelX, pixelWidth) = ToPixels(x, width, scale, ShownPixelWidth);
         var (pixelY, pixelHeight) = ToPixels(y, height, scale, ShownPixelHeight);
-        _pixelX.Value = pixelX;
-        _pixelY.Value = pixelY;
-        _pixelSelectionWidth.Value = pixelWidth;
-        _pixelSelectionHeight.Value = pixelHeight;
+        _presetBounds = null;
+        SetPixels(new PixelArea(pixelX, pixelY, pixelWidth, pixelHeight));
+    }
+
+    /// <summary>
+    /// Centers a preset inside the last hand-drawn selection in shown pixels. Trying several presets in a row
+    /// uses the same bounds so alternating a portrait and landscape preset does not shrink the crop each time.
+    /// </summary>
+    public void ApplyAspectRatio(uint across, uint down)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(across);
+        ArgumentOutOfRangeException.ThrowIfZero(down);
+        var bounds = _presetBounds ?? CurrentArea();
+        if (bounds.Width == 0 || bounds.Height == 0)
+        {
+            return;
+        }
+
+        _presetBounds = bounds;
+        var units = Math.Min(bounds.Width / across, bounds.Height / down);
+        var width = units * across;
+        var height = units * down;
+        if (units == 0)
+        {
+            // Too few pixels for one exact multiple. Round each side to the nearest available pixel.
+            var scale = Math.Min((double)bounds.Width / across, (double)bounds.Height / down);
+            width = Math.Max(1u, (uint)Math.Round(scale * across));
+            height = Math.Max(1u, (uint)Math.Round(scale * down));
+        }
+
+        SetPixels(new PixelArea(bounds.X + (int)((bounds.Width - width) / 2),
+            bounds.Y + (int)((bounds.Height - height) / 2), width, height));
+    }
+
+    /// <summary>A pan or zoom can leave the previous preset bounds outside the visible area.</summary>
+    public void ResetPresetBounds() => _presetBounds = null;
+
+    private void SetPixels(PixelArea area)
+    {
+        _pixelX.Value = area.X;
+        _pixelY.Value = area.Y;
+        _pixelSelectionWidth.Value = area.Width;
+        _pixelSelectionHeight.Value = area.Height;
         Refit();
     }
 
@@ -143,11 +187,8 @@ public class CropViewModel : IDisposable
         Orientation = orientation;
         (ShownPixelWidth, ShownPixelHeight) = OrientedRect.ShownSize(orientation, _sourcePixelWidth,
             _sourcePixelHeight);
-        _pixelX.Value = shown.X;
-        _pixelY.Value = shown.Y;
-        _pixelSelectionWidth.Value = shown.Width;
-        _pixelSelectionHeight.Value = shown.Height;
-        Refit();
+        _presetBounds = null;
+        SetPixels(shown);
         _turned.OnNext(Unit.Default);
     }
 
@@ -167,6 +208,9 @@ public class CropViewModel : IDisposable
         _shownWidth.Dispose();
         _shownHeight.Dispose();
         CropImageCommand.Dispose();
+        State.Dispose();
+        CanDockLeft.Dispose();
+        CanDockRight.Dispose();
         CopyCropImageCommand.Dispose();
         CloseCropCommand.Dispose();
         _pixelX.Dispose();

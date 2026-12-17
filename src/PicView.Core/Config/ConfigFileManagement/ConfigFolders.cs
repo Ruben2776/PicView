@@ -33,6 +33,7 @@ public static class ConfigFolders
         "SettingsWindow.json",
         "ImageInfoWindow.json",
         "KeybindingWindowConfig.json",
+        "CropWindow.json",
         "EffectsWindow.json",
         "ResizeWindow.json",
         "BatchResizeWindow.json",

@@ -39,6 +39,7 @@ public class SettingsViewModel : IDisposable
             new SettingsCategoryItem(translation.Appearance, "PaletteImage", SettingsCategory.Appearance),
             new SettingsCategoryItem(translation.InterfaceConfiguration, "ColumnsSettingsImage", SettingsCategory.Interface),
             new SettingsCategoryItem(translation.Image, "ImageSettingImage", SettingsCategory.Image),
+            new SettingsCategoryItem(translation.Crop, "CropImage", SettingsCategory.Crop),
             new SettingsCategoryItem(translation.Navigation, "SignPostImage", SettingsCategory.Navigation),
             new SettingsCategoryItem(translation.GallerySettings, "GalleryImage", SettingsCategory.Gallery),
             new SettingsCategoryItem(translation.Window, "WindowImage", SettingsCategory.Window),
@@ -694,7 +695,9 @@ public enum SettingsCategory
     Mouse,
     Language,
     Keybindings,
-    FileAssociations
+    FileAssociations,
+    // Append categories so existing LastTab values keep their meaning.
+    Crop
 }
 
 public record SettingsCategoryItem(BindableReactiveProperty<string?> Name, string Icon, SettingsCategory Category);

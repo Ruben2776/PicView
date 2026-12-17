@@ -41,6 +41,7 @@ public class TranslationViewModel
         Altitude.Value = t.Altitude;
         Animation.Value = t.Animation;
         Appearance.Value = t.Appearance;
+        AspectRatio.Value = t.AspectRatio;
         ApplicationShortcuts.Value = t.ApplicationShortcuts;
         ApplicationStartup.Value = t.ApplicationStartup;
         Apply.Value = t.Apply;
@@ -309,7 +310,6 @@ public class TranslationViewModel
         Quality.Value = t.Quality;
         Random.Value = t.Random;
         RawMetadata.Value = t.RawMetadata;
-        ReadAbleAspectRatio.Value = t.AspectRatio;
         RecentFiles.Value = t.RecentFiles;
         Red.Value = t.Red;
         Reload.Value = t.Reload;
@@ -369,6 +369,7 @@ public class TranslationViewModel
         Sharpen.Value = t.Sharpen;
         Sharpness.Value = t.Sharpness;
         ShowAllSettingsWindow.Value = t.ShowAllSettingsWindow;
+        ShowCropWindow.Value = t.ShowCropWindow;
         ShowDockedGallery.Value = t.ShowDockedGallery;
         ShowDockedGalleryAtBottom.Value = t.ShowDockedGalleryAtBottom;
         ShowDockedGalleryAtTop.Value = t.ShowDockedGalleryAtTop;
@@ -488,6 +489,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Altitude { get; } = new();
     public BindableReactiveProperty<string?> Animation { get; } = new();
     public BindableReactiveProperty<string?> Appearance { get; } = new();
+    public BindableReactiveProperty<string?> AspectRatio { get; } = new();
     public BindableReactiveProperty<string?> ApplicationShortcuts { get; } = new();
     public BindableReactiveProperty<string?> ApplicationStartup { get; } = new();
     public BindableReactiveProperty<string?> Apply { get; } = new();
@@ -755,7 +757,6 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Quality { get; } = new();
     public BindableReactiveProperty<string?> Random { get; } = new();
     public BindableReactiveProperty<string?> RawMetadata { get; } = new();
-    public BindableReactiveProperty<string?> ReadAbleAspectRatio { get; } = new();
     public BindableReactiveProperty<string?> RecentFiles { get; } = new();
     public BindableReactiveProperty<string?> Red { get; } = new();
     public BindableReactiveProperty<string?> Reload { get; } = new();
@@ -815,6 +816,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Sharpen { get; } = new();
     public BindableReactiveProperty<string?> Sharpness { get; } = new();
     public BindableReactiveProperty<string?> ShowAllSettingsWindow { get; } = new();
+    public BindableReactiveProperty<string?> ShowCropWindow { get; } = new();
     public BindableReactiveProperty<string?> ShowDockedGallery { get; } = new();
     public BindableReactiveProperty<string?> ShowDockedGalleryAtBottom { get; } = new();
     public BindableReactiveProperty<string?> ShowDockedGalleryAtTop { get; } = new();

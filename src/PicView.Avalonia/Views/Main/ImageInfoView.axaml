@@ -683,7 +683,7 @@
                             <TextBlock
                                 Classes="txt"
                                 Margin="0,8,0,0"
-                                Text="{CompiledBinding Translation.ReadAbleAspectRatio.Value,
+                                Text="{CompiledBinding Translation.AspectRatio.Value,
                                                        Mode=OneWay}"
                                 Width="{CompiledBinding InfoWindow.TextWidth,
                                                         FallbackValue=0}" />

@@ -17,7 +17,8 @@ public enum SecondaryWindowKind
     SingleImageResize,
     BatchResize,
     FileAssociations,
-    PrintPreview
+    PrintPreview,
+    Crop
 }
 
 /// <summary>

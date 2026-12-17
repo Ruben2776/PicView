@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Mostrar diàleg de confirmació quan es mou el fitxer a la paperera",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Mostrar diàleg de confirmació quan s'esborra permanentment el fitxer",
   "ShowConfirmationOnEsc": "Mostrar diàleg de confirmació en prémer 'Esc'",
+  "ShowCropWindow": "Mostra la finestra de retall",
   "ShowDockedGallery": "Mostrar galeria acoblada",
   "ShowDockedGalleryAtBottom": "Mostrar galeria acoblada a la part inferior",
   "ShowDockedGalleryAtTop": "Mostrar galeria acoblada a la part superior",

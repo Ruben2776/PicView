@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "הצג תיבת דו-שיח לאישור בעת העברת קובץ לסל המיחזור",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "הצג תיבת דו-שיח לאישור בעת מחיקה לצמיתות של קובץ",
   "ShowConfirmationOnEsc": "הצג תיבת דו-שיח לאישור בלחיצה על 'Esc'",
+  "ShowCropWindow": "הצג חלון חיתוך",
   "ShowDockedGallery": "הצג גלריה תחתונה",
   "ShowDockedGalleryAtBottom": "הצג גלריה מעוגנת בתחתית",
   "ShowDockedGalleryAtTop": "הצג גלריה מעוגנת בחלק העליון",

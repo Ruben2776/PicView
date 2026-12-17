@@ -144,6 +144,9 @@ public class UIProperties
     /// </remarks>
     public bool ShowAltInterfaceButtons { get; set; } = true;
 
+    /// <summary>Whether the Crop tool window is shown while cropping.</summary>
+    public bool ShowCropWindow { get; set; } = true;
+
     /// <summary>
     /// Indicates whether the bottom navigation bar is displayed within the application UI.
     /// </summary>

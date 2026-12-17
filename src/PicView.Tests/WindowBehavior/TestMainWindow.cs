@@ -1,4 +1,6 @@
+using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Printing;
@@ -16,6 +18,27 @@ internal sealed class TestMainWindow(IWindowModeAdapter adapter, IWindowProvider
 {
     protected override IWindowProvider CreateWindowProvider() => provider ?? new TestWindowProvider(adapter);
 
+    private sealed class CropShell : Window, IToolWindowShell
+    {
+        private readonly VisualLayerManager _layers = new() { EnableOverlayLayer = true };
+
+        public CropShell()
+        {
+            // Headless opens the state menu on an overlay, as in RotationContextMenuTests.
+            typeof(VisualLayerManager)
+                .GetProperty("EnablePopupOverlayLayer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(_layers, true);
+            Content = _layers;
+            ShowActivated = false;
+        }
+
+        public Control? ToolView
+        {
+            get => _layers.Child;
+            set => _layers.Child = value;
+        }
+    }
+
     private sealed class TestWindowProvider(IWindowModeAdapter adapter) : IWindowProvider
     {
         public MainWindow CreateMainWindow(TabViewModel? firstTab = null, WindowSettings? windowSettings = null) => throw new NotSupportedException();
@@ -23,6 +46,7 @@ internal sealed class TestMainWindow(IWindowModeAdapter adapter, IWindowProvider
         public Window CreateAboutWindow() => throw new NotSupportedException();
         public Window CreateBatchResizeWindow() => throw new NotSupportedException();
         public Window CreateFileAssociationsWindow() => throw new NotSupportedException();
+        public Window CreateCropWindow(MainWindowViewModel vm) => new CropShell();
         public Window CreateEffectsWindow(MainWindowViewModel vm) => throw new NotSupportedException();
         public Window CreateImageInfoWindow(MainWindowViewModel vm) => throw new NotSupportedException();
         public Window CreateKeybindingsWindow() => throw new NotSupportedException();

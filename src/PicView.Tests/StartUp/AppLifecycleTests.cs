@@ -4118,6 +4118,7 @@ public class AppLifecycleTests : IAsyncDisposable
         }
         public Window CreateFileAssociationsWindow() => Track(new Window());
 
+        public Window CreateCropWindow(MainWindowViewModel vm) => Track(new ToolShellWindow());
         public Window CreateEffectsWindow(MainWindowViewModel vm)
         {
             var window = Track(new ToolShellWindow());

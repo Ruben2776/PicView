@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Megerősítő párbeszédpanel megjelenítése a fájlnak a szemetesbe történő áthelyezésekor",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Megerősítő párbeszédpanel megjelenítése a fájl végleges törlésekor",
   "ShowConfirmationOnEsc": "A megerősítő párbeszédablak megjelenítése az 'Esc' megnyomásakor",
+  "ShowCropWindow": "Vágási ablak megjelenítése",
   "ShowDockedGallery": "Alsó galéria megjelenítése",
   "ShowDockedGalleryAtBottom": "Rögzített galéria megjelenítése alul",
   "ShowDockedGalleryAtTop": "Rögzített galéria megjelenítése felül",

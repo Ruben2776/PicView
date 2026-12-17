@@ -24,6 +24,8 @@ public class MacWindowProvider : IWindowProvider
     public Window CreateFileAssociationsWindow() => null!;
 
 
+    public Window CreateCropWindow(MainWindowViewModel vm) => new CropWindow(vm);
+
     public Window CreateEffectsWindow(MainWindowViewModel vm) => new EffectsWindow(vm);
 
     public Window CreateImageInfoWindow(MainWindowViewModel vm) => new ImageInfoWindow(vm);

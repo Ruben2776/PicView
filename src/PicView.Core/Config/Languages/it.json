@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Mostra finestra di conferma quando si sposta il file nel cestino",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Mostra finestra di conferma quando si elimina definitivamente il file",
   "ShowConfirmationOnEsc": "Mostra la finestra di conferma quando premi 'Esc'",
+  "ShowCropWindow": "Mostra la finestra di ritaglio",
   "ShowDockedGallery": "Mostra galleria inferiore",
   "ShowDockedGalleryAtBottom": "Mostra galleria ancorata in basso",
   "ShowDockedGalleryAtTop": "Mostra galleria ancorata in alto",

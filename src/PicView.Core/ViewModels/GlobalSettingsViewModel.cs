@@ -48,6 +48,9 @@ public class GlobalSettingsViewModel
     /// </summary>
     public BindableReactiveProperty<bool> ShowFadeButtons { get; }
 
+    public BindableReactiveProperty<bool> ShowCropWindow =>
+        field ??= new BindableReactiveProperty<bool>(Settings.UIProperties.ShowCropWindow);
+
     /// <summary>
     /// The Screen Margin: the total gap AutoFit keeps free around the window; every Fit reads it.
     /// </summary>
@@ -170,7 +173,7 @@ public class GlobalSettingsViewModel
     }
 
     /// <summary>
-    /// Starts the write-throughs of the extra settings, that are not reached through the main window. Idempotent and
+    /// Starts the write-throughs used by Settings, Keybindings and Crop. Idempotent and
     /// safe from any thread; a concurrent caller returns only after the subscriptions exist.
     /// </summary>
     public void InitializeExtraSettings()
@@ -183,6 +186,7 @@ public class GlobalSettingsViewModel
             }
 
             Follow(ShowFadeButtons, value => Settings.UIProperties.ShowAltInterfaceButtons = value);
+            Follow(ShowCropWindow, value => Settings.UIProperties.ShowCropWindow = value);
             Follow(WindowMargin, value => Settings.WindowProperties.Margin = value);
             Follow(IsSideBySideRightToLeft, value => Settings.ImageScaling.IsSideBySideRightToLeft = value);
             // Through Follow like the others, so a change is saved; an index outside the enum falls back to Scroll

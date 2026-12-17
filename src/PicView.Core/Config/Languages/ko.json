@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "파일을 휴지통으로 이동할 때 확인 대화상자 표시",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "파일을 영구적으로 삭제할 때 확인 대화상자 표시",
   "ShowConfirmationOnEsc": "'Esc'를 누를 때 확인 대화상자 표시",
+  "ShowCropWindow": "자르기 창 표시",
   "ShowDockedGallery": "하단 갤러리 표시",
   "ShowDockedGalleryAtBottom": "도킹된 갤러리 하단에 표시",
   "ShowDockedGalleryAtTop": "도킹된 갤러리 상단에 표시",

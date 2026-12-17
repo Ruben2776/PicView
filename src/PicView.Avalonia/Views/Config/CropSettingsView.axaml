@@ -1,0 +1,29 @@
+<UserControl
+    x:Class="PicView.Avalonia.Views.Config.CropSettingsView"
+    x:DataType="viewModels:CoreViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:ui="clr-namespace:PicView.Avalonia.UI"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel HorizontalAlignment="Center">
+        <StackPanel Classes="searchHeader">
+            <Image
+                Height="18"
+                Source="{StaticResource CropImage}"
+                Width="18" />
+            <TextBlock
+                Classes="txt bold"
+                Margin="0,20,0,20"
+                Text="{CompiledBinding Translation.Crop.Value, Mode=OneWay}" />
+        </StackPanel>
+
+        <Border Classes="searchBorder" ui:SearchProperties.Key="ShowCropWindow">
+            <customControls:TextToggleButton
+                Classes="MenuItemHover settingsToggleButton"
+                IsChecked="{CompiledBinding GlobalSettings.ShowCropWindow.Value, Mode=TwoWay}"
+                Text="{CompiledBinding Translation.ShowCropWindow.Value, Mode=OneWay}"
+                x:Name="ShowCropWindowToggleButton" />
+        </Border>
+    </StackPanel>
+</UserControl>

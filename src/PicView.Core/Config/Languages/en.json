@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Show confirmation dialog when moving file to the recycle bin",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Show confirmation dialog when permanently deleting file",
   "ShowConfirmationOnEsc": "Show confirmation dialog when pressing 'Esc'",
+  "ShowCropWindow": "Show crop window",
   "ShowDockedGallery": "Show docked gallery",
   "ShowDockedGalleryAtBottom": "Show docked gallery at bottom",
   "ShowDockedGalleryAtTop": "Show docked gallery at top",

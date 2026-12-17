@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "إظهار مربع حوار تأكيد عند نقل الملف إلى سلة المحذوفات",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "إظهار مربع حوار تأكيد عند حذف الملف نهائيًا",
   "ShowConfirmationOnEsc": "إظهار مربع حوار تأكيد عند الضغط على 'Esc'",
+  "ShowCropWindow": "إظهار نافذة القص",
   "ShowDockedGallery": "إظهار المعرض المثبت",
   "ShowDockedGalleryAtBottom": "إظهار المعرض المثبت في الأسفل",
   "ShowDockedGalleryAtTop": "إظهار المعرض المثبت في الأعلى",

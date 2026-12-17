@@ -125,6 +125,11 @@ public partial class CropControl : UserControl, IZoomScrollTarget
                 PullBackAfterTheFit();
             }, DebugHelper.LogError(nameof(CropControl), nameof(Refit)))
             .AddTo(ref _disposables);
+
+        if (tab.Crop is { } crop && TopLevel.GetTopLevel(this) is MainWindow mainWindow)
+        {
+            mainWindow.MainWindowInitializer.FollowCropWindow(tab, crop).AddTo(ref _disposables);
+        }
     }
 
     /// <summary>
@@ -310,6 +315,7 @@ public partial class CropControl : UserControl, IZoomScrollTarget
             return;
         }
 
+        crop.ResetPresetBounds();
         var image = ShownImageRect();
         if (double.IsNaN(image.Width) || double.IsNaN(image.Height))
         {

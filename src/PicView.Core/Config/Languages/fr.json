@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Afficher une boîte de dialogue de confirmation lors du déplacement du fichier vers la corbeille",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Afficher une boîte de dialogue de confirmation lors de la suppression définitive d'un fichier",
   "ShowConfirmationOnEsc": "Afficher la boîte de confirmation lors de l'appui sur 'Esc'",
+  "ShowCropWindow": "Afficher la fenêtre de recadrage",
   "ShowDockedGallery": "Afficher la galerie inférieure",
   "ShowDockedGalleryAtBottom": "Afficher la galerie ancrée en bas",
   "ShowDockedGalleryAtTop": "Afficher la galerie ancrée en haut",

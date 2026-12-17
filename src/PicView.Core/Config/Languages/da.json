@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Vis bekræftelsesdialog ved flytning af fil til papirkurven",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Vis bekræftelsesdialog ved permanent sletning af fil",
   "ShowConfirmationOnEsc": "Vis bekræftelsesdialog, når 'Esc' trykkes",
+  "ShowCropWindow": "Vis beskæringsvinduet",
   "ShowDockedGallery": "Vis fastgjort galleri",
   "ShowDockedGalleryAtBottom": "Vis fastgjort galleri i bunden",
   "ShowDockedGalleryAtTop": "Vis fastgjort galleri i toppen",

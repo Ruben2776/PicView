@@ -12,6 +12,50 @@ namespace PicView.Tests.Crop;
 public class CropViewModelTests
 {
     [Fact]
+    public void ApplyAspectRatio_ChangingPresets_CentersExactPixelsInTheOriginalSelection()
+    {
+        using var zoom = new TabZoom();
+        zoom.SetFitScale(0.25);
+        using var crop = new CropViewModel(zoom, 1200, 1000);
+        crop.SetSelection(20, 10, 200, 150);
+
+        crop.ApplyAspectRatio(16, 9);
+        Assert.Equal(new PixelArea(80, 115, 800, 450), crop.SourceSelection);
+        Assert.Equal(112.5, crop.SelectionHeight.Value);
+        crop.ApplyAspectRatio(9, 16);
+        Assert.Equal(new PixelArea(313, 44, 333, 592), crop.SourceSelection);
+        crop.ApplyAspectRatio(4, 3);
+        Assert.Equal(new PixelArea(80, 40, 800, 600), crop.SourceSelection);
+    }
+
+    [Fact]
+    public void ApplyAspectRatio_AfterResizingOrTurning_UsesTheNewShownBounds()
+    {
+        using var zoom = new TabZoom();
+        using var orientation = new TabOrientation(null);
+        using var crop = new CropViewModel(zoom, 400, 300, orientation);
+        crop.SetSelection(0, 0, 400, 300);
+        crop.ApplyAspectRatio(1, 1);
+        crop.SetSelection(40, 50, 160, 120);
+        crop.ApplyAspectRatio(16, 9);
+        Assert.Equal(new PixelArea(40, 65, 160, 90), crop.SourceSelection);
+
+        orientation.TurnRight();
+        crop.ApplyAspectRatio(1, 1);
+        Assert.Equal(new PixelArea(75, 65, 90, 90), crop.SourceSelection);
+    }
+
+    [Fact]
+    public void ApplyAspectRatio_TooFewPixels_KeepsAtLeastOnePixelInsideTheSelection()
+    {
+        using var zoom = new TabZoom();
+        using var crop = new CropViewModel(zoom, 10, 8);
+        crop.SetSelection(9, 6, 1, 2);
+        crop.ApplyAspectRatio(16, 9);
+        Assert.Equal(new PixelArea(9, 6, 1, 1), crop.SourceSelection);
+    }
+
+    [Fact]
     public void AspectRatio_IsTheTabsFitScale()
     {
         using var zoom = new TabZoom();

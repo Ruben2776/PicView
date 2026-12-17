@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Pokaż okno potwierdzenia podczas przenoszenia pliku do kosza",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Pokaż okno potwierdzenia podczas trwałego usuwania pliku",
   "ShowConfirmationOnEsc": "Pokaż okno potwierdzenia po naciśnięciu 'Esc'",
+  "ShowCropWindow": "Pokaż okno kadrowania",
   "ShowDockedGallery": "Pokaż dolną galerię",
   "ShowDockedGalleryAtBottom": "Pokaż zadokowaną galerię na dole",
   "ShowDockedGalleryAtTop": "Pokaż zadokowaną galerię na górze",

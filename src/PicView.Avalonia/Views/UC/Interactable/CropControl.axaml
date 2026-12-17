@@ -52,6 +52,15 @@
                         Width="12" />
                 </MenuItem.Icon>
             </customControls:StyledMenuItem>
+            <Separator />
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding ParentWindowContext.Translation.ShowCropWindow.Value,
+                                         Mode=OneWay}"
+                IsChecked="{CompiledBinding ParentWindowContext.GlobalSettings.ShowCropWindow.Value,
+                                            Mode=TwoWay}"
+                ToggleType="CheckBox"
+                x:Name="ShowCropWindowItem" />
+            <Separator />
             <customControls:StyledMenuItem Command="{CompiledBinding Crop.CloseCropCommand}" Header="{CompiledBinding ParentWindowContext.Translation.Close.Value, Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path

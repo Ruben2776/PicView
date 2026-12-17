@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Dosya geri dönüşüm kutusuna taşınırken onay iletişim kutusunu göster",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Dosya kalıcı olarak silinirken onay iletişim kutusunu göster",
   "ShowConfirmationOnEsc": "ESC'yi basarak pencereyi kapatmak istiyor musunuz?",
+  "ShowCropWindow": "Kırpma penceresini göster",
   "ShowDockedGallery": "Alt galeriyi göster",
   "ShowDockedGalleryAtBottom": "Kenetlenmiş galeriyi altta göster",
   "ShowDockedGalleryAtTop": "Kenetlenmiş galeriyi üstte göster",

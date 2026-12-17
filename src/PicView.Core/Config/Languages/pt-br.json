@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Mostrar diálogo de confirmação ao mover o arquivo para a lixeira",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Mostrar diálogo de confirmação ao excluir o arquivo permanentemente",
   "ShowConfirmationOnEsc": "Mostrar aviso de fechar janela?",
+  "ShowCropWindow": "Mostrar janela de recorte",
   "ShowDockedGallery": "Mostrar a galeria inferior",
   "ShowDockedGalleryAtBottom": "Mostrar galeria fixada na parte inferior",
   "ShowDockedGalleryAtTop": "Mostrar galeria fixada na parte superior",

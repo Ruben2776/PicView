@@ -448,6 +448,7 @@
   "ShowConfirmationDialogWhenMovingFileToRecycleBin": "Visa bekräftelsedialog när fil flyttas till papperskorgen",
   "ShowConfirmationDialogWhenPermanentlyDeletingFile": "Visa bekräftelsedialog vid permanent radering av fil",
   "ShowConfirmationOnEsc": "Visa bekräftelsedialog när 'Esc' trycks",
+  "ShowCropWindow": "Visa beskärningsfönstret",
   "ShowDockedGallery": "Visa nedre galleriet",
   "ShowDockedGalleryAtBottom": "Visa dockat galleri längst ner",
   "ShowDockedGalleryAtTop": "Visa dockat galleri längst upp",

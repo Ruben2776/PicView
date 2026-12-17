@@ -435,6 +435,12 @@
           <DependentUpon>FavoriteItem.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\Config\CropSettingsView.axaml.cs">
+          <DependentUpon>CropSettingsView.axaml</DependentUpon>
+        </Compile>
+        <Compile Update="Views\Components\CropView.axaml.cs">
+          <DependentUpon>CropView.axaml</DependentUpon>
+        </Compile>
     </ItemGroup>
 
 
