@@ -50,7 +50,7 @@ public class CropControlTests
             Assert.Same(crop.CropImageCommand, view.CropButton.Command);
             Assert.Same(crop.CopyCropImageCommand, view.CopyButton.Command);
             crop.SetSelection(20, 30, 320, 240);
-            var preset = Assert.Single(view.Presets.Children.OfType<Button>(), b => b.Content is "16:9");
+            var preset = Assert.Single(view.PresetButtons, b => b.Content is "16:9");
             preset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(new PixelArea(20, 60, 320, 180), crop.SourceSelection);
             Assert.Equal(60, Canvas.GetTop(surface.MainRectangle));
@@ -67,31 +67,31 @@ public class CropControlTests
         });
 
     [AvaloniaFact]
-    public void CropTool_LockButton_LocksTheChosenPresetAndMarksIt()
+    public void CropTool_PresetsLock_LocksItsPresetAndMarksBothParts()
         => WithLaidOutCrop((window, _, tab, _) =>
         {
             var view = Assert.IsType<CropView>(window.MainWindowInitializer.ToolWindows.ViewOf(SecondaryWindowKind.Crop));
             var crop = tab.Crop!;
             crop.SetSelection(20, 30, 320, 240);
-            var presets = view.Presets.Children.OfType<Button>().ToArray();
-            var sixteenByNine = Assert.Single(presets, b => b.Content is "16:9");
-            Assert.False(view.LockRatioButton.IsEnabled);
+            var index = Array.FindIndex(view.PresetButtons, b => b.Content is "16:9");
+            var preset = view.PresetButtons[index];
+            var lockButton = view.LockButtons[index];
+            Assert.Equal(CropViewModel.AspectRatios.Length, view.LockButtons.Length);
 
-            sixteenByNine.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Settle(window);
-            Assert.True(view.LockRatioButton.IsEnabled);
-            Assert.DoesNotContain("locked", sixteenByNine.Classes);
-
-            view.LockRatioButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            lockButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Settle(window);
             Assert.True(crop.IsRatioLocked.Value);
-            Assert.Single(presets, b => b.Classes.Contains("locked"));
-            Assert.Contains("locked", sixteenByNine.Classes);
+            Assert.Equal(new PixelArea(20, 60, 320, 180), crop.SourceSelection);
+            Assert.Contains("locked", preset.Classes);
+            Assert.Contains("locked", lockButton.Classes);
+            Assert.Single(view.PresetButtons, b => b.Classes.Contains("locked"));
+            Assert.Single(view.LockButtons, b => b.Classes.Contains("locked"));
 
-            view.LockRatioButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            lockButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Settle(window);
             Assert.False(crop.IsRatioLocked.Value);
-            Assert.DoesNotContain(presets, b => b.Classes.Contains("locked"));
+            Assert.DoesNotContain(view.PresetButtons, b => b.Classes.Contains("locked"));
+            Assert.DoesNotContain(view.LockButtons, b => b.Classes.Contains("locked"));
         });
 
     [AvaloniaFact]
@@ -100,7 +100,7 @@ public class CropControlTests
         {
             tab.Crop!.SetSelection(20, 30, 320, 240);
             tab.Crop.ChoosePreset(5);
-            tab.Crop.ToggleRatioLock();
+            tab.Crop.ToggleRatioLock(5);
             crop.UpdateSelectionLayout();
             window.UpdateLayout();
             var handle = crop.BottomRightButton;
@@ -126,7 +126,7 @@ public class CropControlTests
         {
             tab.Crop!.SetSelection(250, 150, 160, 90);
             tab.Crop.ChoosePreset(5);
-            tab.Crop.ToggleRatioLock();
+            tab.Crop.ToggleRatioLock(5);
 
             crop.ZoomPanControl.ShowChildAt(4, new Point(350, 250));
 

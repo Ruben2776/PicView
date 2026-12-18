@@ -73,10 +73,18 @@ public static class CropResizer
         if (cropViewModel.IsRatioLocked.Value)
         {
             var allowed = ResizeBounds(originalRect, control.SelectionBounds(), control.ShownImageRect());
-            cropViewModel.ResizeLocked(ToHandle(mode),
-                (originalRect.X, originalRect.Y, originalRect.Width, originalRect.Height),
-                (newX, newY, newWidth, newHeight),
-                (allowed.X, allowed.Y, allowed.Width, allowed.Height));
+            try
+            {
+                cropViewModel.ResizeLocked(ToHandle(mode),
+                    (originalRect.X, originalRect.Y, originalRect.Width, originalRect.Height),
+                    (newX, newY, newWidth, newHeight),
+                    (allowed.X, allowed.Y, allowed.Width, allowed.Height));
+            }
+            catch (Exception exception)
+            {
+                DebugHelper.LogDebug(nameof(CropResizer), nameof(Resize), exception);
+            }
+
             return;
         }
 

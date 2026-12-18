@@ -76,8 +76,9 @@ public class CropDragHandler(CropControl control)
             return;
         }
         
-        // The layout manager places the rectangle and the label from the selection
-        tab.Crop.SetSelection(newLeft, newTop, _originalRect.Width, _originalRect.Height);
+        // The layout manager places the rectangle and the label from the selection. A move keeps the pixel size, which
+        // rounding both edges from view units could change by a pixel
+        tab.Crop.MoveSelection(newLeft, newTop);
     }
 
     /// <summary>

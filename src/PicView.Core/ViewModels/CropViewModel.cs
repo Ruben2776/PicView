@@ -39,7 +39,6 @@ public class CropViewModel : IDisposable
     private readonly BindableReactiveProperty<double> _selectionWidth = new();
     private readonly BindableReactiveProperty<double> _selectionHeight = new();
     private readonly BindableReactiveProperty<int> _chosenPreset = new(-1);
-    private readonly BindableReactiveProperty<bool> _canLockRatio = new();
     private readonly BindableReactiveProperty<bool> _isRatioLocked = new();
     private readonly BindableReactiveProperty<int> _lockedPreset = new(-1);
 
@@ -115,9 +114,6 @@ public class CropViewModel : IDisposable
     /// <summary>The index in <see cref="AspectRatios"/> of the preset last chosen, or -1 before one is.</summary>
     public IReadOnlyBindableReactiveProperty<int> ChosenPreset => _chosenPreset;
 
-    /// <summary>Whether there is a chosen preset to lock the ratio to.</summary>
-    public IReadOnlyBindableReactiveProperty<bool> CanLockRatio => _canLockRatio;
-
     /// <summary>Whether resizing keeps the chosen preset's ratio.</summary>
     public IReadOnlyBindableReactiveProperty<bool> IsRatioLocked => _isRatioLocked;
 
@@ -188,23 +184,42 @@ public class CropViewModel : IDisposable
     }
 
     /// <summary>
-    /// Locks the ratio to the chosen preset, applying it again in case the selection was reshaped since, or unlocks
-    /// it. Nothing happens before a preset is chosen.
+    /// The lock of the preset at <paramref name="index"/>: unlocks when that preset is the one locked, else chooses it,
+    /// applies it and locks the ratio to it, which moves a lock held by another preset.
     /// </summary>
-    public void ToggleRatioLock()
+    public void ToggleRatioLock(int index)
     {
-        if (_chosenPreset.Value < 0)
+        if (_isRatioLocked.Value && _chosenPreset.Value == index)
+        {
+            _isRatioLocked.Value = false;
+            UpdateLock();
+            return;
+        }
+
+        _isRatioLocked.Value = true;
+        ChoosePreset(index);
+    }
+
+    /// <summary>
+    /// Moves the selection to a left and top edge in view units, rounded to whole image pixels and kept inside the
+    /// image. Its size in pixels stays as it is, so a move never reshapes it.
+    /// </summary>
+    public void MoveSelection(double x, double y)
+    {
+        var scale = AspectRatio;
+        if (scale <= 0 || double.IsNaN(scale) || double.IsNaN(x) || double.IsNaN(y))
         {
             return;
         }
 
-        _isRatioLocked.Value = !_isRatioLocked.Value;
-        UpdateLock();
-        if (_isRatioLocked.Value)
-        {
-            var (across, down) = AspectRatios[_chosenPreset.Value];
-            ApplyAspectRatio(across, down);
-        }
+        var width = _pixelSelectionWidth.Value;
+        var height = _pixelSelectionHeight.Value;
+        var pixelX = Math.Clamp(Math.Round(x / scale, MidpointRounding.AwayFromZero), 0,
+            Math.Max(0, (double)ShownPixelWidth - width));
+        var pixelY = Math.Clamp(Math.Round(y / scale, MidpointRounding.AwayFromZero), 0,
+            Math.Max(0, (double)ShownPixelHeight - height));
+        _presetBounds = null;
+        SetPixels(new PixelArea((int)pixelX, (int)pixelY, width, height));
     }
 
     /// <summary>
@@ -245,13 +260,14 @@ public class CropViewModel : IDisposable
         var (across, down) = AspectRatios[preset];
         if ((ulong)_pixelSelectionWidth.Value * down != (ulong)_pixelSelectionHeight.Value * across)
         {
+            // Fitted inside the selection as it is now, not inside bounds a preset remembered from before
+            _presetBounds = null;
             ApplyAspectRatio(across, down);
         }
     }
 
     private void UpdateLock()
     {
-        _canLockRatio.Value = _chosenPreset.Value >= 0;
         _lockedPreset.Value = _isRatioLocked.Value ? _chosenPreset.Value : -1;
     }
 
@@ -363,7 +379,6 @@ public class CropViewModel : IDisposable
         _selectionWidth.Dispose();
         _selectionHeight.Dispose();
         _chosenPreset.Dispose();
-        _canLockRatio.Dispose();
         _isRatioLocked.Dispose();
         _lockedPreset.Dispose();
         GC.SuppressFinalize(this);

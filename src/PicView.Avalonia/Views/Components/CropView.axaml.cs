@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
 using R3;
@@ -9,7 +11,9 @@ namespace PicView.Avalonia.Views.Components;
 
 public partial class CropView : UserControl
 {
-    private readonly Button[] _presetButtons = new Button[CropViewModel.AspectRatios.Length];
+    private readonly Image[] _lockIcons = new Image[CropViewModel.AspectRatios.Length];
+    private readonly IImage? _linkImage = FindImage("LinkChainImage");
+    private readonly IImage? _unlinkImage = FindImage("UnlinkChainImage");
     private IDisposable? _lockedPresetSubscription;
 
     public CropView()
@@ -19,22 +23,54 @@ public partial class CropView : UserControl
         {
             var index = i;
             var (across, down) = CropViewModel.AspectRatios[i];
-            var button = new Button { Classes = { "cropAction", "hover" }, Content = $"{across}:{down}" };
-            button.Click += (_, _) =>
+            var preset = new Button { Classes = { "cropAction", "hover" }, Content = $"{across}:{down}" };
+            preset.Click += (_, _) => OnCropSurface((crop, surface) =>
             {
-                if (DataContext is TabViewModel { Crop: { } crop, CurrentView.Value: CropControl surface })
-                {
-                    crop.ChoosePreset(index);
-                    surface.UpdateSelectionLayout();
-                }
-            };
-            _presetButtons[i] = button;
-            Presets.Children.Add(button);
+                crop.ChoosePreset(index);
+                surface.UpdateSelectionLayout();
+            });
+
+            var icon = new Image { Width = 14, Height = 14, Source = _unlinkImage };
+            var lockButton = new Button { Classes = { "cropAction", "hover", "cropLock" }, Content = icon };
+            lockButton.Click += (_, _) => OnCropSurface((crop, surface) =>
+            {
+                crop.ToggleRatioLock(index);
+                surface.UpdateSelectionLayout();
+            });
+            Grid.SetColumn(lockButton, 1);
+
+            PresetButtons[i] = preset;
+            LockButtons[i] = lockButton;
+            _lockIcons[i] = icon;
+            Presets.Children.Add(new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                Children = { preset, lockButton }
+            });
         }
 
         // The view is moved to another host when docked or floated, so it follows the crop while it is loaded
         Loaded += (_, _) => FollowLockedPreset();
         Unloaded += (_, _) => StopFollowingLockedPreset();
+    }
+
+    /// <summary>The ratio part of each preset, in the order of <see cref="CropViewModel.AspectRatios"/>.</summary>
+    internal Button[] PresetButtons { get; } = new Button[CropViewModel.AspectRatios.Length];
+
+    /// <summary>The lock part of each preset, beside its <see cref="PresetButtons"/> entry.</summary>
+    internal Button[] LockButtons { get; } = new Button[CropViewModel.AspectRatios.Length];
+
+    private static IImage? FindImage(string key) =>
+        Application.Current is { } app && app.TryGetResource(key, app.RequestedThemeVariant, out var image)
+            ? image as IImage
+            : null;
+
+    private void OnCropSurface(Action<CropViewModel, CropControl> act)
+    {
+        if (DataContext is TabViewModel { Crop: { } crop, CurrentView.Value: CropControl surface })
+        {
+            act(crop, surface);
+        }
     }
 
     private void FollowLockedPreset()
@@ -55,18 +91,12 @@ public partial class CropView : UserControl
 
     private void MarkLockedPreset(int lockedIndex)
     {
-        for (var i = 0; i < _presetButtons.Length; i++)
+        for (var i = 0; i < PresetButtons.Length; i++)
         {
-            _presetButtons[i].Classes.Set("locked", i == lockedIndex);
-        }
-    }
-
-    private void ToggleRatioLock(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is TabViewModel { Crop: { } crop, CurrentView.Value: CropControl surface })
-        {
-            crop.ToggleRatioLock();
-            surface.UpdateSelectionLayout();
+            var isLocked = i == lockedIndex;
+            PresetButtons[i].Classes.Set("locked", isLocked);
+            LockButtons[i].Classes.Set("locked", isLocked);
+            _lockIcons[i].Source = isLocked ? _linkImage : _unlinkImage;
         }
     }
 
