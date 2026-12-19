@@ -241,6 +241,32 @@ public class PanoramaSessionTests
     }
 
     [Fact]
+    public async Task Toggle_DeclinedPath_TakesBackTheRefusal()
+    {
+        var host = new FakeHost();
+        using var session = new PanoramaSession(host);
+        var a = Model("a.jpg");
+        var opening = session.ShownAsync(Context(a));
+        host.Complete(0);
+        await opening;
+        session.CloseByUser();
+
+        // Opened again by hand, then closed by the system, as leaving the tab does
+        var toggling = session.ToggleAsync(Context(a));
+        host.Complete(1);
+        await toggling;
+        await session.ShownAsync(Context(a, canShow: false));
+        Assert.Equal(PanoramaState.Closed, session.State);
+
+        var reopening = session.ShownAsync(Context(a));
+        Assert.Equal(3, host.LoadCount);
+        host.Complete(2);
+        await reopening;
+
+        Assert.Equal(PanoramaState.Open, session.State);
+    }
+
+    [Fact]
     public async Task OnShown_ClosedBySystem_ReopensGPano()
     {
         var host = new FakeHost();
