@@ -363,8 +363,8 @@ public class ImageScaling
     public bool IsScalingSetToNearestNeighbor { get; set; } = false;
 
     /// <summary>
-    /// Specifies whether images should be displayed side by side in the viewer.
-    /// When enabled, the application shows two images next to each other for comparison purposes.
+    /// Specifies whether two images should be displayed side by side in the viewer.
+    /// Primarily for manga and comic viewing. See <see cref="ComparisonConfig"/> for comparison option.
     /// </summary>
     public bool ShowImageSideBySide { get; set; } = false;
 

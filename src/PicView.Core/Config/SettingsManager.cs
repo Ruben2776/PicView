@@ -130,27 +130,30 @@ public static class SettingsManager
             FollowSettingsMovedByAnotherInstance();
 
             var mode = Settings.StartUp?.ConfigLocation ?? ConfigLocation.Auto;
-            if (mode is ConfigLocation.Portable or ConfigLocation.Roaming)
+            if (mode is not (ConfigLocation.Portable or ConfigLocation.Roaming))
             {
-                var target = ConfigFolders.FolderFor(mode);
-                var from = ConfigFolders.Current;
-                if (!ConfigFolders.IsSame(target, from) &&
-                    (mode != ConfigLocation.Portable || FileHelper.IsDirectoryWritable(target)))
-                {
-                    ConfigFolders.SetCurrent(target);
-                    if (!await SaveSettingsUnlockedAsync().ConfigureAwait(false))
-                    {
-                        ConfigFolders.SetCurrent(from);
-                        return false;
-                    }
-
-                    await ConfigFolders.MoveAllAsync(from, target, includeSettings: false).ConfigureAwait(false);
-                    DeleteSettingsFile(from);
-                    return true;
-                }
+                return await SaveSettingsUnlockedAsync().ConfigureAwait(false);
             }
 
-            return await SaveSettingsUnlockedAsync().ConfigureAwait(false);
+            var target = ConfigFolders.FolderFor(mode);
+            var from = ConfigFolders.Current;
+            if (ConfigFolders.IsSame(target, from) ||
+                (mode == ConfigLocation.Portable && !FileHelper.IsDirectoryWritable(target)))
+            {
+                return await SaveSettingsUnlockedAsync().ConfigureAwait(false);
+            }
+
+            ConfigFolders.SetCurrent(target);
+            if (!await SaveSettingsUnlockedAsync().ConfigureAwait(false))
+            {
+                ConfigFolders.SetCurrent(from);
+                return false;
+            }
+
+            await ConfigFolders.MoveAllAsync(from, target, includeSettings: false).ConfigureAwait(false);
+            DeleteSettingsFile(from);
+            return true;
+
         }
         finally
         {
@@ -204,11 +207,13 @@ public static class SettingsManager
             }
 
             var ok = true;
-            if (moving)
+            if (!moving)
             {
-                ok = await ConfigFolders.MoveAllAsync(from, target, includeSettings: false).ConfigureAwait(false);
-                DeleteSettingsFile(from);
+                return ok ? ConfigLocationChange.Changed : ConfigLocationChange.MoveIncomplete;
             }
+
+            ok = await ConfigFolders.MoveAllAsync(from, target, includeSettings: false).ConfigureAwait(false);
+            DeleteSettingsFile(from);
 
             return ok ? ConfigLocationChange.Changed : ConfigLocationChange.MoveIncomplete;
         }

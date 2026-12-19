@@ -21,32 +21,32 @@ namespace PicView.Avalonia.StartUp;
 /// </summary>
 internal sealed class FirstFrameActivation
 {
-    private static FirstFrameActivation? s_armed;
+    private static FirstFrameActivation? _sArmed;
 
-    private readonly GlobalSettingsAccess _settings;
+    private readonly GlobalSettingsAccess _globalSettings;
 
     // A rendered batch is being waited for; read and written on the UI thread only
     private bool _waiting;
 
     internal FirstFrameActivation(GlobalSettingsAccess settings)
     {
-        _settings = settings;
+        _globalSettings = settings;
     }
 
     /// <summary>Whether a viewer's draw is wanted. A plain read, so a draw that is not wanted costs nothing.</summary>
-    internal static bool IsArmed => Volatile.Read(ref s_armed) is not null;
+    internal static bool IsArmed => Volatile.Read(ref _sArmed) is not null;
 
     /// <summary>Starts observing draws, unless the settings are already published.</summary>
     internal void Arm()
     {
-        if (!_settings.IsActive)
+        if (!_globalSettings.IsActive)
         {
-            Volatile.Write(ref s_armed, this);
+            Volatile.Write(ref _sArmed, this);
         }
     }
 
     /// <summary>Stops observing, as App Shutdown does; the settings are not made just to exit.</summary>
-    internal void Disarm() => Interlocked.CompareExchange(ref s_armed, null, this);
+    internal void Disarm() => Interlocked.CompareExchange(ref _sArmed, null, this);
 
     /// <summary>
     /// Reports a successful draw of a viewer's main image. Callable from <see cref="PicBox.Render"/>: the work is
@@ -54,14 +54,14 @@ internal sealed class FirstFrameActivation
     /// </summary>
     internal static void ReportDrawn(PicBox image)
     {
-        if (Volatile.Read(ref s_armed) is null)
+        if (Volatile.Read(ref _sArmed) is null)
         {
             return;
         }
 
         Dispatcher.UIThread.Post(static state =>
         {
-            if (Volatile.Read(ref s_armed) is { } armed)
+            if (Volatile.Read(ref _sArmed) is { } armed)
             {
                 armed.OnDrawn((PicBox)state!);
             }
@@ -75,7 +75,7 @@ internal sealed class FirstFrameActivation
     /// </summary>
     internal void Settle(MainWindow window) => Dispatcher.UIThread.Post(() =>
     {
-        if (_settings.IsActive || _waiting || !ReferenceEquals(Volatile.Read(ref s_armed), this))
+        if (_globalSettings.IsActive || _waiting || !ReferenceEquals(Volatile.Read(ref _sArmed), this))
         {
             return;
         }
@@ -90,7 +90,7 @@ internal sealed class FirstFrameActivation
 
     private void OnDrawn(PicBox image)
     {
-        if (_settings.IsActive)
+        if (_globalSettings.IsActive)
         {
             Disarm();
             return;
@@ -105,8 +105,8 @@ internal sealed class FirstFrameActivation
     // The active tab's real image, drawn with a size, in a visible Main Window. Not a thumbnail, a zoom preview or a
     // background tab's viewer
     private static bool IsForegroundImage(PicBox image) =>
-        image is { IsViewerImage: true, Source: not null, Bounds.Width: > 0, Bounds.Height: > 0 } &&
-        image.DataContext is TabViewModel { Model.Image: not null } tab &&
+        image is { IsViewerImage: true, Source: not null, Bounds.Width: > 0, Bounds.Height: > 0,
+            DataContext: TabViewModel { Model.Image: not null } tab } &&
         TopLevel.GetTopLevel(image) is MainWindow { IsVisible: true, ViewModel: { } vm } &&
         ReferenceEquals(vm.WindowTabs.ActiveTab.CurrentValue, tab);
 
@@ -137,14 +137,14 @@ internal sealed class FirstFrameActivation
         Dispatcher.UIThread.Post(() =>
         {
             _waiting = false;
-            if (_settings.IsActive)
+            if (_globalSettings.IsActive)
             {
                 Disarm();
                 return;
             }
 
             // Checked again, as the window, tab or image may have changed or closed meanwhile
-            if (!ReferenceEquals(Volatile.Read(ref s_armed), this) || !stillValid())
+            if (!ReferenceEquals(Volatile.Read(ref _sArmed), this) || !stillValid())
             {
                 return;
             }
@@ -152,7 +152,7 @@ internal sealed class FirstFrameActivation
             Disarm();
             try
             {
-                _settings.Activate();
+                _globalSettings.Activate();
             }
             catch (Exception e)
             {

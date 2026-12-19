@@ -101,9 +101,7 @@ public class TabViewModel : IDisposable
     /// <summary>
     /// The tab's share of the File Order: its Listed Directory and its files kept in that directory's order.
     /// </summary>
-    public TabFileOrder Order => LazyInitializer.EnsureInitialized(ref _order, () => new TabFileOrder(this));
-
-    private TabFileOrder? _order;
+    public TabFileOrder Order => LazyInitializer.EnsureInitialized(ref field, () => new TabFileOrder(this));
 
     /// <summary>
     /// The token of the tab's navigation as it is now, cancelled or not, for work that must end with it.
@@ -1298,17 +1296,20 @@ public class TabViewModel : IDisposable
     /// <summary>
     /// Closes every other tab of the Main Window that owns this tab.
     /// </summary>
-    public void CloseOtherTabs() => ParentWindowContext.WindowTabs.CloseOtherTabs(this);
+    public void CloseOtherTabs() =>
+        ParentWindowContext.WindowTabs.CloseOtherTabs(this);
 
     /// <summary>
     /// Closes the tabs to the left of this tab in the Main Window that owns it.
     /// </summary>
-    public void CloseTabsToTheLeft() => ParentWindowContext.WindowTabs.CloseTabsToTheLeft(this);
+    public void CloseTabsToTheLeft() =>
+        ParentWindowContext.WindowTabs.CloseTabsToTheLeft(this);
 
     /// <summary>
     /// Closes the tabs to the right of this tab in the Main Window that owns it.
     /// </summary>
-    public void CloseTabsToTheRight() => ParentWindowContext.WindowTabs.CloseTabsToTheRight(this);
+    public void CloseTabsToTheRight() =>
+        ParentWindowContext.WindowTabs.CloseTabsToTheRight(this);
 
     public CancellationTokenSource GetTabCancellation()
     {
