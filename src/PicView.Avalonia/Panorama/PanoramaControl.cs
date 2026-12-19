@@ -205,9 +205,17 @@ public sealed class PanoramaControl : Control
         ViewChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Starts or stops the slow drift around the sphere.</summary>
+    /// <summary>
+    /// Starts or stops the slow drift around the sphere. Does nothing without a sphere, so a drift asked for while it
+    /// loads cannot carry over to the next one shown.
+    /// </summary>
     public void ToggleAutoRotate()
     {
+        if (_texture is null)
+        {
+            return;
+        }
+
         IsAutoRotating = !IsAutoRotating;
         if (IsAutoRotating)
         {

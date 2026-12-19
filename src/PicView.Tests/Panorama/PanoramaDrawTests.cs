@@ -209,6 +209,24 @@ public class PanoramaDrawTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void ToggleAutoRotate_NoTexture_NextTextureDoesNotDrift()
+    {
+        var control = new PanoramaControl();
+        var window = Show(control, Side, Side);
+
+        // As Space did while the sphere was still loading
+        control.ToggleAutoRotate();
+        var texture = Columns(Info(yaw: 0, pitch: 0));
+        control.SetTexture(texture);
+        texture.Release();
+
+        Assert.False(control.IsAutoRotating);
+        Assert.Equal(0, control.PendingFrameRequests);
+        control.ClearTexture();
+        window.Close();
+    }
+
     #region Helpers
 
     private static bool IsBlack((byte R, byte G, byte B) pixel) => pixel is { R: < 20, G: < 20, B: < 20 };
