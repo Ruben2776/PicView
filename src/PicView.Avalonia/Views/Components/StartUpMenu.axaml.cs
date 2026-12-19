@@ -33,17 +33,10 @@ public partial class StartUpMenu : UserControl
 
     private void StartUpMenu_Loaded(object? sender, RoutedEventArgs e)
     {
-        FilePasteLabel.Content = TranslationManager.Translation.FilePaste ?? "Paste";
-        OpenLastFileLabel.Content = TranslationManager.Translation.OpenLastFile ?? "Open Last File";
-
         SelectFileButton.PointerEntered += SelectFileButtonOnPointerEntered;
         SelectFileButton.PointerExited  += SelectFileButtonOnPointerExited;
         SelectFileButton.Click += SelectFileButtonOnClick;
-
-        OpenLastFileButton.PointerEntered += OpenLastFileLabelOnPointerEntered;
-        OpenLastFileButton.PointerExited += OpenLastFileLabelOnPointerExited;
-        OpenLastFileButton.Click += OpenLastFileButtonOnClick;
-
+        
         // The last file is part of File History, so the button follows it
         if (TopLevel.GetTopLevel(this) is MainWindow { ViewModel: { } viewModel })
         {
