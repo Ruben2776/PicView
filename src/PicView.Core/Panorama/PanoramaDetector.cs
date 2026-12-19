@@ -3,7 +3,7 @@ using System.Globalization;
 namespace PicView.Core.Panorama;
 
 /// <summary>
-/// Recognises a spherical panorama, either from Google's GPano XMP metadata (written by phone
+/// Recognizes a spherical panorama, either from Google's GPano XMP metadata (written by phone
 /// cameras, 360 cameras and panorama stitchers) or, when the file carries none, from the 2:1 shape
 /// an equirectangular panorama always has.
 /// <para>

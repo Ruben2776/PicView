@@ -1,7 +1,7 @@
 namespace PicView.Core.Panorama;
 
 /// <summary>
-/// How a panorama was recognised.
+/// How a panorama was recognized.
 /// </summary>
 public enum PanoramaSource
 {

@@ -14,7 +14,7 @@ public static class PanoramaAutoOpen
     /// <summary>
     /// Whether the panorama of the shown image should open without being asked.
     /// </summary>
-    /// <param name="panorama">The geometry the image was recognised with, or null when it is not a panorama.</param>
+    /// <param name="panorama">The geometry the image was recognized with, or null when it is not a panorama.</param>
     /// <param name="isEnabled">Whether the setting is on.</param>
     public static bool ShouldOpen(PanoramaInfo? panorama, bool isEnabled)
     {

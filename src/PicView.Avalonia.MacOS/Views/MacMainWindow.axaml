@@ -365,6 +365,13 @@
                         IsEnabled="{CompiledBinding Availability.CanCrop.Value,
                                                     Mode=OneWay}" />
 
+                    <!--  Panorama  -->
+                    <NativeMenuItem
+                        Command="{Binding RunActionCommand}"
+                        CommandParameter="{x:Static keybindings:Actions.Panorama}"
+                        Header="{Binding Translation.Panorama.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanPanorama.Value, Mode=OneWay}" />
+
                     <NativeMenuItemSeparator />
 
                     <!--  Set as wallpaper  -->
