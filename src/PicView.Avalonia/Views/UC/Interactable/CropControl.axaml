@@ -9,6 +9,7 @@
     x:DataType="viewModels:TabViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:zoom="clr-namespace:PicView.Avalonia.CustomControls.Zoom">
@@ -53,6 +54,31 @@
                 </MenuItem.Icon>
             </customControls:StyledMenuItem>
             <customControls:StyledMenuItem Header="{CompiledBinding ParentWindowContext.Translation.AspectRatio.Value, Mode=OneWay}" x:Name="AspectRatioItem" />
+            <Separator />
+            <customControls:StyledMenuItem
+                Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.ZoomIn}"
+                Header="{CompiledBinding ParentWindowContext.Translation.ZoomIn.Value}">
+                <MenuItem.Icon>
+                    <Image Height="14" Source="{StaticResource ZoomInImage}" Width="14" />
+                </MenuItem.Icon>
+            </customControls:StyledMenuItem>
+            <customControls:StyledMenuItem
+                Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.ZoomOut}"
+                Header="{CompiledBinding ParentWindowContext.Translation.ZoomOut.Value}">
+                <MenuItem.Icon>
+                    <Image Height="14" Source="{StaticResource ZoomOutImage}" Width="14" />
+                </MenuItem.Icon>
+            </customControls:StyledMenuItem>
+            <customControls:StyledMenuItem
+                Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.ResetZoom}"
+                Header="{CompiledBinding ParentWindowContext.Translation.ResetZoom.Value}">
+                <MenuItem.Icon>
+                    <Image Height="14" Source="{StaticResource RefreshCcwOff}" Width="14" />
+                </MenuItem.Icon>
+            </customControls:StyledMenuItem>
             <Separator />
             <customControls:StyledMenuItem
                 Header="{CompiledBinding ParentWindowContext.Translation.ShowCropWindow.Value,

@@ -6,6 +6,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Styles>
@@ -74,6 +75,32 @@
                 Text="{CompiledBinding ParentWindowContext.Translation.AspectRatio.Value}"
                 TextWrapping="Wrap" />
             <UniformGrid Columns="3" x:Name="Presets" />
+            <UniformGrid Columns="3" Margin="0,8,0,0">
+                <Button
+                    AutomationProperties.Name="{CompiledBinding ParentWindowContext.Translation.ZoomOut.Value}"
+                    Classes="cropAction hover"
+                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ZoomOut}"
+                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ZoomOut.Value}">
+                    <Image Height="16" Source="{StaticResource ZoomOutImage}" Width="16" />
+                </Button>
+                <Button
+                    AutomationProperties.Name="{CompiledBinding ParentWindowContext.Translation.ResetZoom.Value}"
+                    Classes="cropAction hover"
+                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ResetZoom}"
+                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ResetZoom.Value}">
+                    <Image Height="16" Source="{StaticResource RefreshCcwOff}" Width="16" />
+                </Button>
+                <Button
+                    AutomationProperties.Name="{CompiledBinding ParentWindowContext.Translation.ZoomIn.Value}"
+                    Classes="cropAction hover"
+                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ZoomIn}"
+                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ZoomIn.Value}">
+                    <Image Height="16" Source="{StaticResource ZoomInImage}" Width="16" />
+                </Button>
+            </UniformGrid>
             <UniformGrid Columns="2" Margin="0,8,0,0">
                 <Button
                     Background="{DynamicResource AccentColor}"
