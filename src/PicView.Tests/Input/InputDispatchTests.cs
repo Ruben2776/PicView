@@ -197,6 +197,30 @@ public class InputDispatchTests
     }
 
     [Fact]
+    public async Task Dispatch_GalleryOverPanorama_AsksGalleryThenPanorama()
+    {
+        var state = new InputModeState(IsGalleryExpanded: true, IsPanoramaActive: true);
+
+        var (handler, ordinary) = await Dispatch(Space, state, (InputMode.Panorama, "PlayPause"));
+
+        Assert.Equal([(InputMode.Gallery, "PlayPause"), (InputMode.Panorama, "PlayPause")], handler.Asked);
+        Assert.Equal(KeymapResolution.None, ordinary);
+    }
+
+    [Fact]
+    public async Task Dispatch_UnclaimedInPanorama_FallsThroughToOrdinary()
+    {
+        var panorama = new InputModeState(IsPanoramaActive: true);
+
+        var (_, crop) = await Dispatch(C, panorama);
+        var (_, next) = await Dispatch(Right, panorama);
+
+        // The sphere cannot be cropped, but what it leaves runs as usual
+        Assert.Equal(KeymapResolution.None, crop);
+        Assert.Equal(KeymapResolution.Action("Next"), next);
+    }
+
+    [Fact]
     public async Task Dispatch_CropActionInGallery_IsNotResolved()
     {
         var (_, ordinary) = await Dispatch(C, Gallery);

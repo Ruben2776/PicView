@@ -5,6 +5,7 @@
     xmlns:components="clr-namespace:PicView.Avalonia.Views.Components"
     xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
     xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:zoom="clr-namespace:PicView.Avalonia.CustomControls.Zoom">

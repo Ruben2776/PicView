@@ -135,4 +135,34 @@ public class InputModeTests
         Assert.False(InputMode.Gallery.IsBlocking());
         Assert.True(InputMode.Gallery.DisallowsStillImageActions());
     }
+
+    [Fact]
+    public void IsBlocking_Panorama_IsFalse()
+    {
+        // The keys the sphere leaves fall through to their ordinary Actions, and P still closes it
+        Assert.False(InputMode.Panorama.IsBlocking());
+        Assert.False(InputMode.Panorama.DisallowsStillImageActions());
+    }
+
+    [Fact]
+    public void Enum_PanoramaRanksBelowGallery()
+    {
+        Assert.True(InputMode.Panorama < InputMode.Gallery);
+    }
+
+    [Fact]
+    public void Resolve_GalleryExpandedOverPanorama_IsGallery()
+    {
+        var state = new InputModeState(IsGalleryExpanded: true, IsPanoramaActive: true);
+
+        Assert.Equal(InputMode.Gallery, state.Resolve());
+    }
+
+    [Fact]
+    public void Resolve_PanoramaOverMotionPhoto_IsPanorama()
+    {
+        var state = new InputModeState(IsMotionPhotoActive: true, IsPanoramaActive: true);
+
+        Assert.Equal(InputMode.Panorama, state.Resolve());
+    }
 }

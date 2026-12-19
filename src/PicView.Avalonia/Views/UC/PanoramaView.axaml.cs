@@ -49,10 +49,6 @@ public partial class PanoramaView : UserControl, IDisposable
     public void RotateStep(double yawDegrees, double pitchDegrees) =>
         Viewport.RotateStep(yawDegrees, pitchDegrees);
 
-    /// <summary>Widens or narrows the view, as the wheel does.</summary>
-    public void ZoomBy(double wheelDelta) =>
-        Viewport.Zoom(Math.Pow(0.85, wheelDelta));
-
     /// <summary>Looks straight ahead again.</summary>
     public void ResetView() => Viewport.ResetView();
 

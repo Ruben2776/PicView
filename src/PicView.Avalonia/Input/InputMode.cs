@@ -14,11 +14,11 @@ public enum InputMode
     AnimatedImage,
     MotionPhoto,
 
+    // A 360 photo shown as a sphere takes the arrows, Space and Escape, and leaves the other keys to their Actions
+    Panorama,
+
     // The expanded gallery covers the image, so it ranks above what the image is doing
     Gallery,
-
-    // A 360 photo fills the view and takes the turning, zooming and Escape itself
-    Panorama,
     Crop,
     Renaming,
     Dialog
@@ -87,7 +87,7 @@ public static class InputModeExtensions
         /// doing nothing.
         /// </summary>
         public bool IsBlocking() =>
-            mode is InputMode.Dialog or InputMode.Renaming or InputMode.Crop or InputMode.Panorama;
+            mode is InputMode.Dialog or InputMode.Renaming or InputMode.Crop;
 
         /// <summary>
         /// Whether the blocking <paramref name="mode"/> lets the ordinary <paramref name="action"/> run there.
@@ -105,10 +105,6 @@ public static class InputModeExtensions
                                       or Actions.Rotate90 or Actions.Rotate180 or Actions.Rotate270 or Actions.Flip ||
                                   KeybindCategoryDefinition.IsWindowAction(action),
                 InputMode.Dialog => KeybindCategoryDefinition.IsWindowAction(action),
-                // The sphere takes the turning and zooming itself; only the Action that closes it and the Window
-                // Actions still run
-                InputMode.Panorama => action is Actions.Panorama ||
-                                      KeybindCategoryDefinition.IsWindowAction(action),
                 _ => false
             };
 
@@ -121,11 +117,14 @@ public static class InputModeExtensions
 
         /// <summary>
         /// Whether the non-blocking <paramref name="mode"/> disallows the ordinary <paramref name="action"/>: an
-        /// Action that needs a still image outside Normal, and, in the expanded gallery that covers the image, the
-        /// zoom, turn and flip Actions.
+        /// Action that needs a still image outside Normal; in the expanded gallery that covers the image, the
+        /// zoom, turn and flip Actions; and on the sphere, the turn, flip and crop Actions. The sphere zooms and
+        /// resets its own view, and the Panorama Action closes it, so it is not among the modes that disallow
+        /// Actions that need a still image.
         /// </summary>
         public bool Disallows(string action) =>
             (mode.DisallowsStillImageActions() && KeybindCategoryDefinition.NeedsStillImage(action)) ||
-            (mode is InputMode.Gallery && KeybindCategoryDefinition.TransformsImage(action));
+            (mode is InputMode.Gallery && KeybindCategoryDefinition.TransformsImage(action)) ||
+            (mode is InputMode.Panorama && KeybindCategoryDefinition.TurnsOrCropsImage(action));
     }
 }

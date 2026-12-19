@@ -318,11 +318,18 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
     public void RotatePanorama(double yawDegrees, double pitchDegrees) =>
         Panorama.RotateStep(yawDegrees, pitchDegrees);
 
-    /// <summary>Widens or narrows the view, as the wheel does.</summary>
-    public void ZoomPanoramaBy(double wheelDelta) => Panorama.ZoomBy(wheelDelta);
-
     /// <summary>Starts or stops the slow drift around the sphere.</summary>
     public void TogglePanoramaAutoRotate() => Panorama.ToggleAutoRotate();
+
+    /// <summary>Looks straight ahead again at the field of view the sphere opened with, as the reset Actions do.</summary>
+    public void ResetSphereView() => Panorama.Viewport.ResetView();
+
+    /// <summary>
+    /// How much one zoom step multiplies the sphere's field of view by when zooming in; zooming out divides by it.
+    /// </summary>
+    private const double SphereZoomStep = 0.85;
+
+    private static double SphereZoomFactor(bool zoomIn) => zoomIn ? SphereZoomStep : 1 / SphereZoomStep;
 
     /// <summary>
     /// Follows what <paramref name="tabViewModel"/> shows now: closes a sphere that belongs to another image or may no
@@ -393,8 +400,17 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
 
     #endregion
 
-    void INavigableContent.Magnify(PointerDeltaEventArgs e) =>
+    void INavigableContent.Magnify(PointerDeltaEventArgs e)
+    {
+        // ZoomPanControl ignores IsEnabled, so otherwise the hidden flat image would zoom
+        if (_tab.IsPanoramaOpen.Value)
+        {
+            Panorama.Viewport.Zoom(SphereZoomFactor(e.Delta.Y > 0));
+            return;
+        }
+
         ZoomPanControl.ZoomWithPointerWheelCore(e.Delta.Y > 0, e.GetPosition(this));
+    }
 
     Point INavigableContent.ZoomPointer(PointerEventArgs e) => e.GetPosition(ZoomPanControl);
 
@@ -402,7 +418,8 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
 
     Control? INavigableContent.DockedBar => null;
 
-    bool INavigableContent.TakesPress(PointerPressedEventArgs e) => false;
+    // The sphere is dragged to look around, so a press on it neither navigates nor double-clicks
+    bool INavigableContent.TakesPress(PointerPressedEventArgs e) => IsPanoramaActive;
 
     /// <inheritdoc/>
     public void ShowFactor(double factor)
@@ -440,8 +457,17 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
 
     void IZoomScrollTarget.ScrollToEnd() => ImageScrollViewer.ScrollToEnd();
 
-    void IZoomScrollTarget.ZoomAt(bool zoomIn, Point pointer) =>
+    void IZoomScrollTarget.ZoomAt(bool zoomIn, Point pointer)
+    {
+        // The sphere zooms about its center, so the pointer does not matter there
+        if (_tab.IsPanoramaOpen.Value)
+        {
+            Panorama.Viewport.Zoom(SphereZoomFactor(zoomIn));
+            return;
+        }
+
         ZoomPanControl.ZoomWithPointerWheelCore(zoomIn, pointer);
+    }
 
     private void InitializeImageTransformer()
     {
@@ -514,13 +540,35 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
             ? new Rect(origin, MainBorder.Bounds.Size)
             : default;
 
-    /// <inheritdoc cref="CustomControls.Zoom.ZoomPanControl.ZoomIn"/>
-    public void ZoomIn() =>
-        ZoomPanControl.ZoomIn();
+    /// <summary>
+    /// Zooms in a step: narrows the sphere's view while it is open, else zooms the flat image as
+    /// <see cref="CustomControls.Zoom.ZoomPanControl.ZoomIn"/> does.
+    /// </summary>
+    public void ZoomIn()
+    {
+        if (_tab.IsPanoramaOpen.Value)
+        {
+            Panorama.Viewport.Zoom(SphereZoomFactor(zoomIn: true));
+            return;
+        }
 
-    /// <inheritdoc cref="ZoomPanControl.ZoomOut"/>
-    public void ZoomOut() =>
+        ZoomPanControl.ZoomIn();
+    }
+
+    /// <summary>
+    /// Zooms out a step: widens the sphere's view while it is open, else zooms the flat image as
+    /// <see cref="ZoomPanControl.ZoomOut"/> does.
+    /// </summary>
+    public void ZoomOut()
+    {
+        if (_tab.IsPanoramaOpen.Value)
+        {
+            Panorama.Viewport.Zoom(SphereZoomFactor(zoomIn: false));
+            return;
+        }
+
         ZoomPanControl.ZoomOut();
+    }
 
     /// <inheritdoc cref="ZoomPanControl.ZoomToFactor"/>
     public void ZoomToFactor(double factor, bool showsPreview = true) =>

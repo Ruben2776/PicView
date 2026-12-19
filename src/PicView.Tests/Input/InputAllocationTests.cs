@@ -25,6 +25,8 @@ public class InputAllocationTests
     private static readonly Keybind Enter = new(Key.Enter);
     private static readonly Keybind F1 = new(Key.F1);
     private static readonly Keybind Up = new(Key.Up);
+    private static readonly Keybind Left = new(Key.Left);
+    private static readonly Keybind Down = new(Key.Down);
 
     private static readonly Keymap Keymap = Keymap.Empty
         .Assign(Right, "Next")
@@ -36,6 +38,13 @@ public class InputAllocationTests
         .Assign(new Keybind(MouseButton.XButton1), "Prev")
         .Assign(new Keybind(MouseButton.WheelDown), "Next")
         .Assign(new Keybind(MouseButton.WheelUp), "ZoomIn");
+
+    // The arrows the sphere turns with, each also bound to its Contextual Action
+    private static readonly Keymap PanoramaKeymap = Keymap
+        .Assign(Left, ContextualActionHandler.Left)
+        .Assign(Right, ContextualActionHandler.Right)
+        .Assign(Up, ContextualActionHandler.Up)
+        .Assign(Down, ContextualActionHandler.Down);
 
     private readonly MainWindowViewModel _vm;
     private InputModeState _state;
@@ -82,6 +91,16 @@ public class InputAllocationTests
         var router = Router(Claims.Nothing);
 
         Assert.Equal(0, AllocatedBytes(() => PressAsync(router, InputDispatch.CancelKeybind)));
+    }
+
+    [Fact]
+    public void KeyDown_EscapeAndArrowsThroughPanorama_AllocatesNothing()
+    {
+        // The sphere is not blocking, so what it leaves goes on to the Normal mode and the ordinary Actions
+        _state = new InputModeState(IsPanoramaActive: true);
+        var router = Router(Claims.Nothing, PanoramaKeymap);
+
+        Assert.Equal(0, AllocatedBytes(() => PressEscapeAndArrowsAsync(router)));
     }
 
     [Fact]
@@ -191,7 +210,19 @@ public class InputAllocationTests
     }
 
     private KeybindRouter Router(IContextualActionHandler contextualActions) =>
-        new(() => _vm, () => _state, () => Keymap, _ => contextualActions, () => null);
+        Router(contextualActions, Keymap);
+
+    private KeybindRouter Router(IContextualActionHandler contextualActions, Keymap keymap) =>
+        new(() => _vm, () => _state, () => keymap, _ => contextualActions, () => null);
+
+    private static async ValueTask PressEscapeAndArrowsAsync(KeybindRouter router)
+    {
+        await PressAsync(router, InputDispatch.CancelKeybind);
+        await PressAsync(router, Left);
+        await PressAsync(router, Right);
+        await PressAsync(router, Up);
+        await PressAsync(router, Down);
+    }
 
     /// <summary>
     /// Presses and releases <paramref name="keybind"/>, so Escape is never held down.

@@ -5,6 +5,7 @@ using PicView.Core.ImageTransformations;
 using PicView.Core.Keybindings;
 using PicView.Core.ViewModels;
 using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
 using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.ImageTransformations;
@@ -18,6 +19,12 @@ public static class RotationManager
     public static void ResetZoomAndRotations(MainWindowViewModel vm, MainWindow mainWindow)
     {
         if (!vm.Availability.Allows(Actions.ResetZoomAndRotations))
+        {
+            return;
+        }
+
+        // The sphere cannot be turned, so its reset only resets the view
+        if (ResetsSphereView(vm))
         {
             return;
         }
@@ -42,6 +49,11 @@ public static class RotationManager
             return;
         }
 
+        if (ResetsSphereView(vm))
+        {
+            return;
+        }
+
         switch (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.Value)
         {
             case NavigableView { Viewer: { } viewer }:
@@ -52,6 +64,22 @@ public static class RotationManager
                 cropControl.ResetZoom();
                 break;
         }
+    }
+
+    /// <summary>
+    /// Resets the view of the sphere the active tab shows, and says whether one is open. The flat image under it is
+    /// hidden, so it is left as it is.
+    /// </summary>
+    private static bool ResetsSphereView(MainWindowViewModel vm)
+    {
+        if (vm.WindowTabs.ActiveTab.CurrentValue is not { IsPanoramaOpen.Value: true } tab ||
+            tab.CurrentView.Value is not NavigableView { Viewer: ImageViewer viewer })
+        {
+            return false;
+        }
+
+        viewer.ResetSphereView();
+        return true;
     }
 
     /// <param name="quarterTurns">Clockwise quarter turns from upright.</param>

@@ -99,6 +99,11 @@ public static class InputDispatch
             return true;
         }
 
+        if (state.IsPanoramaActive && await handler.TryRunAsync(InputMode.Panorama, contextualAction).ConfigureAwait(true))
+        {
+            return true;
+        }
+
         if (state.IsMotionPhotoActive && await handler.TryRunAsync(InputMode.MotionPhoto, contextualAction).ConfigureAwait(true))
         {
             return true;

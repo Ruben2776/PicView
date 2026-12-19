@@ -72,6 +72,15 @@ public static class KeybindCategoryDefinition
             or Actions.Rotate270 or Actions.Flip;
 
     /// <summary>
+    /// Whether <paramref name="action"/> turns, flips or crops the shown image, which the open sphere disallows
+    /// since it shows the image wrapped around the viewer rather than flat.
+    /// </summary>
+    /// <remarks>A pattern rather than a lookup, since it runs on every Keybind and must not allocate.</remarks>
+    public static bool TurnsOrCropsImage(string action) =>
+        Canonicalize(action) is Actions.RotateLeft or Actions.RotateRight or Actions.Rotate0 or Actions.Rotate90
+            or Actions.Rotate180 or Actions.Rotate270 or Actions.Flip or Actions.Crop;
+
+    /// <summary>
     /// Whether <paramref name="action"/> is a Window Action: its only effect is to open a window of its own, or
     /// bring it forward when it is open. Blocking Input Modes such as Crop let these run, since the window works
     /// outside the main view.

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.CustomControls.Zoom;
+using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Navigation;
 using PicView.Avalonia.Panorama;
@@ -167,6 +168,98 @@ public class PanoramaLifecycleTests
             Assert.Equal(1, control.Scale);
             Assert.False(tab.IsPanoramaOpen.Value);
             Assert.True(control.IsEnabled);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task ZoomIn_PanoramaOpen_NarrowsFieldOfView()
+    {
+        await WithViewerAsync(async (window, vm, tab, viewer) =>
+        {
+            tab.Display(PanoramaModel("a.jpg"));
+            await WaitOpenAsync(tab, viewer);
+            var sphere = PanoramaOf(viewer).Viewport;
+            sphere.SetVerticalFieldOfView(50);
+
+            await ViewerActions.ZoomIn(vm);
+
+            Assert.True(sphere.VerticalFovDegrees < 50);
+            // The flat image under the sphere is hidden, and stays as it was
+            Assert.Equal(1, viewer.FindControl<ZoomPanControl>("ZoomPanControl")!.Scale);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task ZoomOut_PanoramaOpen_WidensFieldOfView()
+    {
+        await WithViewerAsync(async (window, vm, tab, viewer) =>
+        {
+            tab.Display(PanoramaModel("a.jpg"));
+            await WaitOpenAsync(tab, viewer);
+            var sphere = PanoramaOf(viewer).Viewport;
+            sphere.SetVerticalFieldOfView(50);
+
+            await ViewerActions.ZoomOut(vm);
+
+            Assert.True(sphere.VerticalFovDegrees > 50);
+            Assert.Equal(1, viewer.FindControl<ZoomPanControl>("ZoomPanControl")!.Scale);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task ResetZoomAndRotations_SphereOpen_ResetsViewWithoutTurning()
+    {
+        // The window keeps its shape as the image turns, so the sphere's field of view fits the same shape again
+        Settings.WindowProperties.AutoFit = false;
+        await WithViewerAsync(async (window, vm, tab, viewer) =>
+        {
+            // Laid out in the window, as the sphere fits its field of view to its shape when it opens and resets
+            window.Width = 800;
+            window.Height = 600;
+            window.Content = TabViewsHarness.ViewOf(tab);
+            tab.Display(PanoramaModel("a.jpg"));
+            await WaitOpenAsync(tab, viewer);
+            TabViewsHarness.Settle(window);
+            var sphere = PanoramaOf(viewer).Viewport;
+            Assert.True(sphere.Bounds is { Width: > 0, Height: > 0 });
+            // Turned directly, since the turn Actions are disallowed while the sphere is open
+            tab.Orientation.TurnRight();
+            var turned = tab.Orientation.Current.CurrentValue;
+            sphere.SetVerticalFieldOfView(30);
+
+            RotationManager.ResetZoomAndRotations(vm, window);
+            TabViewsHarness.Settle(window);
+
+            // The field of view it opens with: the GPano default's 90° across, fitted to the sphere's shape
+            var fitted = PanoramaGeometry.ClampVerticalFov(PanoramaGeometry.VerticalFovForHorizontal(
+                PanoramaGeometry.DefaultHorizontalFov, sphere.Bounds.Width / sphere.Bounds.Height));
+            Assert.Equal(fitted, sphere.VerticalFovDegrees, 6);
+            Assert.Equal(turned, tab.Orientation.Current.CurrentValue);
+            Assert.True(tab.IsPanoramaOpen.Value);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task EscWhileOpening_CancelsLoadAndNeverShows()
+    {
+        await WithViewerAsync(async (window, vm, tab, viewer) =>
+        {
+            var pending = new TaskCompletionSource<PanoramaTexture?>();
+            viewer.LoadOverride = (_, _) => pending.Task;
+            tab.Display(PanoramaModel("a.jpg"));
+            TabViewsHarness.Settle(window);
+            Assert.True(viewer.IsPanoramaActive);
+
+            await window.KeybindRouter.KeyDownAsync(InputDispatch.CancelKeybind, null);
+            await window.KeybindRouter.KeyUpAsync(InputDispatch.CancelKeybind.Key);
+            var stale = new PanoramaTexture(SKImage.Create(new SKImageInfo(2, 1)), GPano);
+            pending.SetResult(stale);
+            TabViewsHarness.Settle(window);
+
+            Assert.False(viewer.IsPanoramaActive);
+            Assert.False(tab.IsPanoramaOpen.Value);
+            Assert.False(PanoramaOf(viewer).IsVisible);
+            Assert.Equal(IntPtr.Zero, stale.Image.Handle);
         });
     }
 

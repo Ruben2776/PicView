@@ -163,10 +163,16 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
             return;
         }
 
-        // The sphere turns the wheel into the width of its view, which the Keybinds would take as a zoom of the picture
-        if (Viewer is ImageViewer { IsPanoramaActive: true } panoramaViewer)
+        // The sphere turns the wheel into the width of its view, whatever the Keybinds and the window's scrolling say,
+        // unless the expanded gallery or a dialog over it takes the wheel. The mode is the one the Keybinds go by
+        if (InputModes.StateOf(mainWindow).Resolve() is InputMode.Panorama)
         {
-            panoramaViewer.ZoomPanoramaBy(e.Delta.Y);
+            // A sideways touchpad swipe has no vertical delta, and is no zoom either way
+            if (e.Delta.Y is not 0)
+            {
+                viewer.ZoomAt(e.Delta.Y > 0, viewer.ZoomPointer(e));
+            }
+
             e.Handled = true;
             return;
         }

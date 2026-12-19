@@ -206,6 +206,39 @@ public class KeymapTests
         Assert.Equal(KeymapResolution.Action("Next"), keymap.Resolve(new Keybind(Key.Right), InputMode.Gallery));
     }
 
+    [Theory]
+    [InlineData("RotateRight")]
+    [InlineData("RotateLeft")]
+    [InlineData("Rotate90")]
+    [InlineData("Flip")]
+    [InlineData("Crop")]
+    public void Resolve_InPanorama_DisallowsTurnFlipAndCrop(string action)
+    {
+        var keymap = Keymap.FromJson(null, Defaults).Assign(new Keybind(Key.F9), action);
+
+        Assert.Equal(KeymapResolution.None, keymap.Resolve(new Keybind(Key.F9), InputMode.Panorama));
+    }
+
+    [Theory]
+    [InlineData("ZoomIn")]
+    [InlineData("ResetZoom")]
+    [InlineData("Panorama")]
+    public void Resolve_InPanorama_ResolvesZoomAndPanorama(string action)
+    {
+        // The zoom Actions zoom the sphere, its reset resets the view, and P closes it
+        var keymap = Keymap.FromJson(null, Defaults).Assign(new Keybind(Key.F9), action);
+
+        Assert.Equal(KeymapResolution.Action(action), keymap.Resolve(new Keybind(Key.F9), InputMode.Panorama));
+    }
+
+    [Fact]
+    public void Resolve_InPanorama_UnclaimedArrowResolvesOrdinary()
+    {
+        var keymap = Keymap.FromJson(null, Defaults);
+
+        Assert.Equal(KeymapResolution.Action("Next"), keymap.Resolve(new Keybind(Key.Right), InputMode.Panorama));
+    }
+
     [Fact]
     public void Resolve_InNormal_AllowsActionsThatNeedAStillImage()
     {

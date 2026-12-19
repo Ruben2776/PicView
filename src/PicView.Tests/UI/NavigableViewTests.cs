@@ -6,9 +6,12 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Input;
+using PicView.Avalonia.Panorama;
 using PicView.Avalonia.Views.Gallery;
+using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Core.Localization;
+using PicView.Core.Panorama;
 using PicView.Core.ViewModels;
 using PicView.Tests.WindowBehavior;
 using static PicView.Tests.UI.TabViewsHarness;
@@ -206,6 +209,89 @@ public class NavigableViewTests
             Assert.True(button.Intersects(BoundsIn(nav, nav.HoverBar)));
             var buttonHit = nav.InputHitTest(button.Center) as Visual;
             Assert.NotNull(buttonHit?.FindAncestorOfType<GalleryShortcut>(includeSelf: true));
+        });
+
+    [AvaloniaFact]
+    public async Task Wheel_GalleryExpandedOverPanorama_DoesNotZoomSphere()
+    {
+        await WithSphereAsync((window, vm, tab, nav, viewer, sphere) =>
+        {
+            var fieldOfView = sphere.VerticalFovDegrees;
+            tab.Gallery.IsGalleryExpanded.Value = true;
+            Settle(window);
+            Assert.True(tab.IsPanoramaOpen.Value);
+            Assert.Equal(InputMode.Gallery, InputModes.StateOf(window).Resolve());
+
+            // Handled by the Keybinds in the gallery's mode, which leaves zooming out
+            Assert.True(WheelUpOver(nav.ContentPanel));
+
+            Assert.Equal(fieldOfView, sphere.VerticalFovDegrees);
+            Assert.Equal(1, viewer.ZoomPanControl.Scale);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task Wheel_DialogOverPanorama_DoesNotZoomSphere()
+    {
+        await WithSphereAsync((window, vm, tab, nav, viewer, sphere) =>
+        {
+            var fieldOfView = sphere.VerticalFovDegrees;
+            vm.TopTitlebarViewModel.OpenMenu();
+            Settle(window);
+            Assert.True(tab.IsPanoramaOpen.Value);
+            Assert.Equal(InputMode.Dialog, InputModes.StateOf(window).Resolve());
+
+            Assert.False(WheelUpOver(sphere));
+
+            Assert.Equal(fieldOfView, sphere.VerticalFovDegrees);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task Wheel_OverOpenPanorama_ZoomsSphere()
+    {
+        await WithSphereAsync((window, vm, tab, nav, viewer, sphere) =>
+        {
+            var fieldOfView = sphere.VerticalFovDegrees;
+            Assert.Equal(InputMode.Panorama, InputModes.StateOf(window).Resolve());
+
+            Assert.True(WheelUpOver(sphere));
+
+            Assert.True(sphere.VerticalFovDegrees < fieldOfView);
+            // ZoomPanControl ignores IsEnabled, so the hidden flat image must not zoom with it
+            Assert.Equal(1, viewer.ZoomPanControl.Scale);
+        });
+    }
+
+    // An image shaped like a panorama, opened as a sphere by the user, with wheel up bound to zoom in as in
+    // WithWheelZoom
+    private static Task WithSphereAsync(
+        Action<TestMainWindow, MainWindowViewModel, TabViewModel, NavigableView, ImageViewer, PanoramaControl> test)
+        => WithWindowAsync(async (window, vm, tab) =>
+        {
+            var previous = Keymaps.Current;
+            Keymaps.Replace(Keymap.Empty.Assign(new Keybind(PicView.Avalonia.Input.MouseButton.WheelUp), "ZoomIn"));
+            try
+            {
+                var (nav, viewer) = ShowIn(window, tab);
+                tab.Model.Panorama = new PanoramaInfo
+                {
+                    Source = PanoramaSource.AspectRatio, Width = 2, Height = 1, FullWidth = 2, FullHeight = 1
+                };
+                var view = viewer.FindControl<PanoramaView>("Panorama")!;
+                await viewer.TogglePanoramaAsync();
+                await WaitUntilAsync(() => view.IsVisible);
+                Settle(window);
+                Assert.True(tab.IsPanoramaOpen.Value);
+                // Not at a limit, so a zoom either way would show
+                view.Viewport.SetVerticalFieldOfView(50);
+
+                test(window, vm, tab, nav, viewer, view.Viewport);
+            }
+            finally
+            {
+                Keymaps.Replace(previous);
+            }
         });
 
     // The window hosts the tab's view, so the view is in a Main Window that shows the active tab

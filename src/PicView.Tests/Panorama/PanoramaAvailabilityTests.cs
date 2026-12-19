@@ -45,21 +45,6 @@ public class PanoramaAvailabilityTests
     }
 
     [Fact]
-    public void Resolve_PanoramaActive_IsBlockingPanorama()
-    {
-        var state = new InputModeState(IsPanoramaActive: true);
-
-        Assert.Equal(InputMode.Panorama, state.Resolve());
-        Assert.True(InputMode.Panorama.IsBlocking());
-
-        // The Action that closes it and the Window Actions still run; the picture's own do not
-        Assert.True(InputMode.Panorama.Allows(Actions.Panorama));
-        Assert.True(InputMode.Panorama.Allows(Actions.SettingsWindow));
-        Assert.False(InputMode.Panorama.Allows(Actions.ZoomIn));
-        Assert.False(InputMode.Panorama.Allows(Actions.Next));
-    }
-
-    [Fact]
     public void Resolve_DialogOrCropOverPanorama_OutranksIt()
     {
         Assert.Equal(InputMode.Dialog, new InputModeState(IsDialogOpen: true, IsPanoramaActive: true).Resolve());
