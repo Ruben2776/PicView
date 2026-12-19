@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using PicView.Avalonia.Panorama;
 using PicView.Core.Panorama;
+using PicView.Tests.UI;
 using SkiaSharp;
 
 namespace PicView.Tests.Panorama;
@@ -205,6 +206,26 @@ public class PanoramaDrawTests
 
         Assert.True(control.IsAutoRotating);
         Assert.Equal(1, control.PendingFrameRequests);
+        control.ClearTexture();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task RotateStep_LeftAlone_SettlesAndStopsAskingForFrames()
+    {
+        var control = new PanoramaControl();
+        var window = Show(control, Side, Side);
+        var texture = Columns(Info(yaw: 0, pitch: 0));
+        control.SetTexture(texture);
+        texture.Release();
+        window.UpdateLayout();
+
+        control.RotateStep(10, 0);
+        Assert.True(control.IsMoving);
+        Assert.Equal(1, control.PendingFrameRequests);
+
+        // The animation frames alone end the moving state once the view has held still, with no frame left asked for
+        await TabViewsHarness.WaitUntilAsync(() => !control.IsMoving && control.PendingFrameRequests == 0);
         control.ClearTexture();
         window.Close();
     }
