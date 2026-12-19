@@ -52,6 +52,12 @@ public class GlobalSettingsViewModel
     public BindableReactiveProperty<bool> ShowCropWindow =>
         field ??= new BindableReactiveProperty<bool>(Settings.UIProperties.ShowCropWindow);
 
+    public BindableReactiveProperty<bool> ShowSizePreview =>
+        field ??= new BindableReactiveProperty<bool>(Settings.UIProperties.ShowSizePreview);
+
+    public BindableReactiveProperty<bool> HideSizePreviewWhenWindowIsOpen =>
+        field ??= new BindableReactiveProperty<bool>(Settings.UIProperties.HideSizePreviewWhenWindowIsOpen);
+
     /// <summary>
     /// The Screen Margin: the total gap AutoFit keeps free around the window; every Fit reads it.
     /// </summary>
@@ -188,6 +194,8 @@ public class GlobalSettingsViewModel
 
             Follow(ShowFadeButtons, value => Settings.UIProperties.ShowAltInterfaceButtons = value);
             Follow(ShowCropWindow, value => Settings.UIProperties.ShowCropWindow = value);
+            Follow(ShowSizePreview, value => Settings.UIProperties.ShowSizePreview = value);
+            Follow(HideSizePreviewWhenWindowIsOpen, value => Settings.UIProperties.HideSizePreviewWhenWindowIsOpen = value);
             Follow(WindowMargin, value => Settings.WindowProperties.Margin = value);
             Follow(IsSideBySideRightToLeft, value => Settings.ImageScaling.IsSideBySideRightToLeft = value);
             // Through Follow like the others, so a change is saved; an index outside the enum falls back to Scroll

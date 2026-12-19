@@ -38,8 +38,6 @@ public class CropViewModel : IDisposable
     private readonly BindableReactiveProperty<double> _selectionY = new();
     private readonly BindableReactiveProperty<double> _selectionWidth = new();
     private readonly BindableReactiveProperty<double> _selectionHeight = new();
-    private readonly BindableReactiveProperty<int> _chosenPreset = new(-1);
-    private readonly BindableReactiveProperty<bool> _isRatioLocked = new();
     private readonly BindableReactiveProperty<int> _lockedPreset = new(-1);
 
     /// <param name="zoom">The tab's zoom, whose Fit Scale the crop area is drawn at.</param>
@@ -111,12 +109,6 @@ public class CropViewModel : IDisposable
     public IReadOnlyBindableReactiveProperty<double> SelectionWidth => _selectionWidth;
     public IReadOnlyBindableReactiveProperty<double> SelectionHeight => _selectionHeight;
 
-    /// <summary>The index in <see cref="AspectRatios"/> of the preset last chosen, or -1 before one is.</summary>
-    public IReadOnlyBindableReactiveProperty<int> ChosenPreset => _chosenPreset;
-
-    /// <summary>Whether resizing keeps the chosen preset's ratio.</summary>
-    public IReadOnlyBindableReactiveProperty<bool> IsRatioLocked => _isRatioLocked;
-
     /// <summary>The index in <see cref="AspectRatios"/> of the locked preset, or -1 while not locked.</summary>
     public IReadOnlyBindableReactiveProperty<int> LockedPreset => _lockedPreset;
 
@@ -178,27 +170,12 @@ public class CropViewModel : IDisposable
     public void ChoosePreset(int index)
     {
         var (across, down) = AspectRatios[index];
-        _chosenPreset.Value = index;
-        UpdateLock();
+        _lockedPreset.Value = index;
         ApplyAspectRatio(across, down);
     }
 
-    /// <summary>
-    /// The lock of the preset at <paramref name="index"/>: unlocks when that preset is the one locked, else chooses it,
-    /// applies it and locks the ratio to it, which moves a lock held by another preset.
-    /// </summary>
-    public void ToggleRatioLock(int index)
-    {
-        if (_isRatioLocked.Value && _chosenPreset.Value == index)
-        {
-            _isRatioLocked.Value = false;
-            UpdateLock();
-            return;
-        }
-
-        _isRatioLocked.Value = true;
-        ChoosePreset(index);
-    }
+    /// <summary>Allow free resizing without changing the current selection.</summary>
+    public void ChooseFreeform() => _lockedPreset.Value = -1;
 
     /// <summary>
     /// Moves the selection to a left and top edge in view units, rounded to whole image pixels and kept inside the
@@ -266,11 +243,6 @@ public class CropViewModel : IDisposable
         }
     }
 
-    private void UpdateLock()
-    {
-        _lockedPreset.Value = _isRatioLocked.Value ? _chosenPreset.Value : -1;
-    }
-
     // The preset with the sides swapped, which a quarter turn makes of it; every preset's swap is in the list
     private static int SwappedPreset(int index)
     {
@@ -333,11 +305,10 @@ public class CropViewModel : IDisposable
 
         var source = OrientedRect.ToSource(CurrentArea(), Orientation, _sourcePixelWidth, _sourcePixelHeight);
         var shown = OrientedRect.FromSource(source, orientation, _sourcePixelWidth, _sourcePixelHeight);
-        if (((orientation.QuarterTurns - Orientation.QuarterTurns) & 1) != 0 && _chosenPreset.Value >= 0)
+        if (((orientation.QuarterTurns - Orientation.QuarterTurns) & 1) != 0 && _lockedPreset.Value >= 0)
         {
             // The selection turns with the image, so a locked 16:9 becomes 9:16
-            _chosenPreset.Value = SwappedPreset(_chosenPreset.Value);
-            UpdateLock();
+            _lockedPreset.Value = SwappedPreset(_lockedPreset.Value);
         }
 
         Orientation = orientation;
@@ -378,8 +349,6 @@ public class CropViewModel : IDisposable
         _selectionY.Dispose();
         _selectionWidth.Dispose();
         _selectionHeight.Dispose();
-        _chosenPreset.Dispose();
-        _isRatioLocked.Dispose();
         _lockedPreset.Dispose();
         GC.SuppressFinalize(this);
     }

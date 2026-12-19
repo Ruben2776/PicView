@@ -457,6 +457,9 @@ public class LanguageModel
     public string? Shift { get; set; }
     public string? ShowAllSettingsWindow { get; set; }
     public string? ShowCropWindow { get; set; }
+    public string? ShowSizePreview { get; set; }
+    public string? HideSizePreviewWhenWindowIsOpen { get; set; }
+    public string? Freeform { get; set; }
     public string? ShowDockedGallery { get; set; }
     public string? ShowDockedGalleryAtBottom { get; set; }
     public string? ShowDockedGalleryAtTop { get; set; }

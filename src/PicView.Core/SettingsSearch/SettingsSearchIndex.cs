@@ -157,6 +157,8 @@ public static class SettingsSearchIndex
 
         StartCategory(SettingsCategory.Crop, t.Crop);
         Add(SettingKey.ShowCropWindow, t.ShowCropWindow, "Crop tool window");
+        Add(SettingKey.ShowSizePreview, t.ShowSizePreview, "Crop size preview");
+        Add(SettingKey.HideSizePreviewWhenWindowIsOpen, t.HideSizePreviewWhenWindowIsOpen, "Hide crop size preview");
 
         // Mouse
         StartCategory(SettingsCategory.Mouse, t.Mouse);

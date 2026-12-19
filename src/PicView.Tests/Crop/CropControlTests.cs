@@ -1,5 +1,6 @@
 using System.Reflection;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -7,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.ImageTransformations;
@@ -49,8 +51,11 @@ public class CropControlTests
             var crop = tab.Crop!;
             Assert.Same(crop.CropImageCommand, view.CropButton.Command);
             Assert.Same(crop.CopyCropImageCommand, view.CopyButton.Command);
+            var actions = view.GetVisualDescendants().OfType<IconButton>().ToArray();
+            Assert.Equal(6, actions.Length);
+            Assert.All(actions, button => Assert.Same(tab.ParentWindowContext.RunActionCommand, button.Command));
             crop.SetSelection(20, 30, 320, 240);
-            var preset = Assert.Single(view.PresetButtons, b => b.Content is "16:9");
+            var preset = Assert.Single(view.PresetButtons, b => AutomationProperties.GetName(b) == "16:9");
             preset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(new PixelArea(20, 60, 320, 180), crop.SourceSelection);
             Assert.Equal(60, Canvas.GetTop(surface.MainRectangle));
@@ -67,31 +72,51 @@ public class CropControlTests
         });
 
     [AvaloniaFact]
-    public void CropTool_PresetsLock_LocksItsPresetAndMarksBothParts()
+    public void CropTool_ChoosingPresetAndFreeform_MarksOnlyTheActiveMode()
         => WithLaidOutCrop((window, _, tab, _) =>
         {
             var view = Assert.IsType<CropView>(window.MainWindowInitializer.ToolWindows.ViewOf(SecondaryWindowKind.Crop));
             var crop = tab.Crop!;
             crop.SetSelection(20, 30, 320, 240);
-            var index = Array.FindIndex(view.PresetButtons, b => b.Content is "16:9");
+            var index = Array.FindIndex(view.PresetButtons, b => AutomationProperties.GetName(b) == "16:9");
             var preset = view.PresetButtons[index];
-            var lockButton = view.LockButtons[index];
-            Assert.Equal(CropViewModel.AspectRatios.Length, view.LockButtons.Length);
-
-            lockButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Contains("selected", view.FreeformButton.Classes);
+            preset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Settle(window);
-            Assert.True(crop.IsRatioLocked.Value);
+            Assert.Equal(index, crop.LockedPreset.Value);
             Assert.Equal(new PixelArea(20, 60, 320, 180), crop.SourceSelection);
-            Assert.Contains("locked", preset.Classes);
-            Assert.Contains("locked", lockButton.Classes);
-            Assert.Single(view.PresetButtons, b => b.Classes.Contains("locked"));
-            Assert.Single(view.LockButtons, b => b.Classes.Contains("locked"));
+            Assert.DoesNotContain("selected", view.FreeformButton.Classes);
+            Assert.Same(preset, Assert.Single(view.PresetButtons, b => b.Classes.Contains("selected")));
 
-            lockButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.FreeformButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Settle(window);
-            Assert.False(crop.IsRatioLocked.Value);
-            Assert.DoesNotContain(view.PresetButtons, b => b.Classes.Contains("locked"));
-            Assert.DoesNotContain(view.LockButtons, b => b.Classes.Contains("locked"));
+            Assert.Equal(-1, crop.LockedPreset.Value);
+            Assert.Contains("selected", view.FreeformButton.Classes);
+            Assert.DoesNotContain(view.PresetButtons, b => b.Classes.Contains("selected"));
+        });
+
+    [AvaloniaFact]
+    public void CropTool_MenuSelection_MatchesTheOutlinedPresetAndFreeform()
+        => WithLaidOutCrop((window, _, tab, surface) =>
+        {
+            var view = Assert.IsType<CropView>(window.MainWindowInitializer.ToolWindows.ViewOf(SecondaryWindowKind.Crop));
+            for (var i = 0; i < view.PresetButtons.Length; i++)
+            {
+                var (across, down) = CropViewModel.AspectRatios[i];
+                var shape = Assert.Single(view.PresetButtons[i].GetVisualDescendants().OfType<Border>(),
+                    b => b.Classes.Contains("ratioShape"));
+                Assert.Equal((double)across / down, shape.Width / shape.Height, 6);
+            }
+
+            var item = Assert.Single(surface.AspectRatioItem.Items.OfType<MenuItem>(), m => m.Header is "4:3");
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Settle(window);
+            var active = Assert.Single(view.PresetButtons, b => b.Classes.Contains("selected"));
+            Assert.Equal("4:3", AutomationProperties.GetName(active));
+            surface.FreeformItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Settle(window);
+            Assert.Equal(-1, tab.Crop!.LockedPreset.Value);
+            Assert.Contains("selected", view.FreeformButton.Classes);
         });
 
     [AvaloniaFact]
@@ -100,7 +125,6 @@ public class CropControlTests
         {
             tab.Crop!.SetSelection(20, 30, 320, 240);
             tab.Crop.ChoosePreset(5);
-            tab.Crop.ToggleRatioLock(5);
             crop.UpdateSelectionLayout();
             window.UpdateLayout();
             var handle = crop.BottomRightButton;
@@ -126,7 +150,6 @@ public class CropControlTests
         {
             tab.Crop!.SetSelection(250, 150, 160, 90);
             tab.Crop.ChoosePreset(5);
-            tab.Crop.ToggleRatioLock(5);
 
             crop.ZoomPanControl.ShowChildAt(4, new Point(350, 250));
 
@@ -224,6 +247,15 @@ public class CropControlTests
                 var toggle = settings.ShowCropWindowToggleButton;
                 Assert.True(toggle.IsChecked);
                 Assert.False(surface.SizeBorder.IsVisible);
+                var hide = settings.HideSizePreviewWhenWindowIsOpenToggleButton;
+                Assert.True(hide.IsEnabled);
+                hide.IsChecked = false;
+                Settle(window);
+                Assert.True(surface.SizeBorder.IsVisible);
+                Assert.False(Settings.UIProperties.HideSizePreviewWhenWindowIsOpen);
+                hide.IsChecked = true;
+                Settle(window);
+                Assert.False(surface.SizeBorder.IsVisible);
                 Assert.IsAssignableFrom<Window>(TopLevel.GetTopLevel(tools.ViewOf(kind))).Close();
                 Settle(window);
                 Assert.False(tools.IsOpen(kind));
@@ -249,6 +281,12 @@ public class CropControlTests
                 Settle(window);
                 Assert.False(tools.IsOpen(kind));
                 Assert.True(surface.SizeBorder.IsVisible);
+                Assert.False(hide.IsEnabled);
+                settings.ShowSizePreviewToggleButton.IsChecked = false;
+                Settle(window);
+                Assert.False(surface.SizeBorder.IsVisible);
+                Assert.False(Settings.UIProperties.ShowSizePreview);
+                settings.ShowSizePreviewToggleButton.IsChecked = true;
                 toggle.IsChecked = true;
                 Settle(window);
                 Assert.True(tools.IsOpen(kind));

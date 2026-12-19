@@ -25,5 +25,22 @@
                 Text="{CompiledBinding Translation.ShowCropWindow.Value, Mode=OneWay}"
                 x:Name="ShowCropWindowToggleButton" />
         </Border>
+
+        <Border Classes="searchBorder" ui:SearchProperties.Key="ShowSizePreview">
+            <customControls:TextToggleButton
+                Classes="MenuItemHover settingsToggleButton"
+                IsChecked="{CompiledBinding GlobalSettings.ShowSizePreview.Value, Mode=TwoWay}"
+                Text="{CompiledBinding Translation.ShowSizePreview.Value, Mode=OneWay}"
+                x:Name="ShowSizePreviewToggleButton" />
+        </Border>
+
+        <Border Classes="searchBorder" ui:SearchProperties.Key="HideSizePreviewWhenWindowIsOpen">
+            <customControls:TextToggleButton
+                Classes="MenuItemHover settingsToggleButton"
+                IsChecked="{CompiledBinding GlobalSettings.HideSizePreviewWhenWindowIsOpen.Value, Mode=TwoWay}"
+                IsEnabled="{CompiledBinding GlobalSettings.ShowCropWindow.Value}"
+                Text="{CompiledBinding Translation.HideSizePreviewWhenWindowIsOpen.Value, Mode=OneWay}"
+                x:Name="HideSizePreviewWhenWindowIsOpenToggleButton" />
+        </Border>
     </StackPanel>
 </UserControl>

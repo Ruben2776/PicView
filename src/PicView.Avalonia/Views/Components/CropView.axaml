@@ -10,7 +10,7 @@
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Styles>
-        <Style Selector="Button.cropAction">
+        <Style Selector="Button.cropAction, RepeatButton.cropAction">
             <Setter Property="Background" Value="{DynamicResource ToolWindowButtonBackground}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ToolWindowButtonBorderColor}" />
             <Setter Property="BorderThickness" Value="1" />
@@ -23,12 +23,21 @@
             <Setter Property="ClickMode" Value="Release" />
             <Setter Property="Focusable" Value="True" />
         </Style>
-        <!--  A locked preset: its ratio part keeps its background with an accent border, its lock part is filled  -->
-        <Style Selector="Button.cropAction.locked">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
+        <Style Selector="RepeatButton.cropAction">
+            <Setter Property="Command" Value="{CompiledBinding ParentWindowContext.RunActionCommand}" />
         </Style>
-        <Style Selector="Button.cropLock.locked">
-            <Setter Property="Background" Value="{DynamicResource AccentColor}" />
+        <Style Selector="Button.ratio">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="Padding" Value="2,5" />
+            <Setter Property="Margin" Value="1" />
+        </Style>
+        <Style Selector="Button.ratio Border.ratioShape">
+            <Setter Property="BorderBrush" Value="{DynamicResource MainTextColor}" />
+        </Style>
+        <Style Selector="Button.ratio.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
         </Style>
     </UserControl.Styles>
     <UserControl.ContextMenu>
@@ -62,84 +71,117 @@
     </UserControl.ContextMenu>
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="9" Width="222">
-            <TextBlock Classes="txt" Margin="3,0,3,6">
-                <Run Text="{CompiledBinding Crop.PixelSelectionWidth.Value}" />
-                <Run Text=" × " />
-                <Run Text="{CompiledBinding Crop.PixelSelectionHeight.Value}" />
-                <Run Text=" px" />
-            </TextBlock>
+        <StackPanel Width="222">
+
+            <Border
+                Background="{DynamicResource ToolWindowFooterBackground}"
+                BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
+                BorderThickness="0,0,0,1"
+                Padding="0,8,0,2">
+                <TextBlock
+                    Classes="txt medium"
+                    HorizontalAlignment="Center"
+                    Margin="3,0,3,6">
+                    <Run Text="{CompiledBinding Crop.PixelSelectionWidth.Value}" />
+                    <Run Text=" × " />
+                    <Run Text="{CompiledBinding Crop.PixelSelectionHeight.Value}" />
+                    <Run Text=" px" />
+                </TextBlock>
+            </Border>
+
             <TextBlock
-                Classes="txt"
-                Margin="3,0,3,4"
-                Text="{CompiledBinding ParentWindowContext.Translation.AspectRatio.Value}"
-                TextWrapping="Wrap" />
+                Classes="txt bold"
+                HorizontalAlignment="Center"
+                Margin="12,10"
+                Text="{CompiledBinding ParentWindowContext.Translation.AspectRatio.Value}" />
+
+            <customControls:TextIconButton
+                Classes="cropAction ratio hover"
+                Icon="{StaticResource CropImage}"
+                IconHeight="16"
+                IconMargin="0,0,5,0"
+                IconWidth="16"
+                Margin="9,0,9,5"
+                Text="{CompiledBinding ParentWindowContext.Translation.Freeform.Value}"
+                x:Name="FreeformButton" />
+
             <UniformGrid Columns="3" x:Name="Presets" />
-            <UniformGrid Columns="3" Margin="0,8,0,0">
-                <Button
+            <UniformGrid Columns="3" Margin="9,8,9,0">
+                <customControls:IconButton
                     AutomationProperties.Name="{CompiledBinding ParentWindowContext.Translation.ZoomOut.Value}"
                     Classes="cropAction hover"
-                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.ZoomOut}"
-                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ZoomOut.Value}">
-                    <Image Height="16" Source="{StaticResource ZoomOutImage}" Width="16" />
-                </Button>
-                <Button
+                    Icon="{StaticResource ZoomOutImage}"
+                    IconHeight="16"
+                    IconWidth="16"
+                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ZoomOut.Value}" />
+                <customControls:IconButton
                     AutomationProperties.Name="{CompiledBinding ParentWindowContext.Translation.ResetZoom.Value}"
                     Classes="cropAction hover"
-                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.ResetZoom}"
-                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ResetZoom.Value}">
-                    <Image Height="16" Source="{StaticResource RefreshCcwOff}" Width="16" />
-                </Button>
-                <Button
+                    Icon="{StaticResource RefreshCcwOff}"
+                    IconHeight="16"
+                    IconWidth="16"
+                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ResetZoom.Value}" />
+                <customControls:IconButton
                     AutomationProperties.Name="{CompiledBinding ParentWindowContext.Translation.ZoomIn.Value}"
                     Classes="cropAction hover"
-                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.ZoomIn}"
-                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ZoomIn.Value}">
-                    <Image Height="16" Source="{StaticResource ZoomInImage}" Width="16" />
-                </Button>
+                    Icon="{StaticResource ZoomInImage}"
+                    IconHeight="16"
+                    IconWidth="16"
+                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ZoomIn.Value}" />
             </UniformGrid>
-            <UniformGrid Columns="3">
-                <Button
+
+            <UniformGrid Columns="3" Margin="9,0">
+                <customControls:IconButton
                     AutomationProperties.Name="{CompiledBinding ParentWindowContext.Translation.RotateLeft.Value}"
                     Classes="cropAction hover"
-                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.RotateLeft}"
-                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.RotateLeft.Value}">
-                    <Path Data="{StaticResource RotateLeftGeometry}" Fill="{DynamicResource MainTextColor}" Height="16" Stretch="Uniform" Width="16" />
-                </Button>
-                <Button
+                    Data="{StaticResource RotateLeftGeometry}"
+                    IconHeight="16"
+                    IconWidth="16"
+                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.RotateLeft.Value}" />
+                <customControls:IconButton
                     AutomationProperties.Name="{CompiledBinding ParentWindowContext.Translation.RotateRight.Value}"
                     Classes="cropAction hover"
-                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.RotateRight}"
-                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.RotateRight.Value}">
-                    <Path Data="{StaticResource RotateRightGeometry}" Fill="{DynamicResource MainTextColor}" Height="16" Stretch="Uniform" Width="16" />
-                </Button>
-                <Button
+                    Data="{StaticResource RotateRightGeometry}"
+                    IconHeight="16"
+                    IconWidth="16"
+                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.RotateRight.Value}" />
+                <customControls:IconButton
                     AutomationProperties.Name="{CompiledBinding Orientation.FlipLabel.Value}"
                     Classes="cropAction hover"
-                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.Flip}"
-                    ToolTip.Tip="{CompiledBinding Orientation.FlipLabel.Value}">
-                    <Path Data="{StaticResource FlipGeometry}" Fill="{DynamicResource MainTextColor}" Height="16" Stretch="Uniform" Width="16" />
-                </Button>
+                    Data="{StaticResource FlipGeometry}"
+                    IconHeight="16"
+                    IconWidth="16"
+                    ToolTip.Tip="{CompiledBinding Orientation.FlipLabel.Value}" />
             </UniformGrid>
-            <UniformGrid Columns="2" Margin="0,8,0,0">
-                <Button
-                    Background="{DynamicResource AccentColor}"
-                    Classes="cropAction hover"
-                    Command="{CompiledBinding Crop.CropImageCommand}"
-                    Content="{CompiledBinding ParentWindowContext.Translation.Crop.Value}"
-                    Foreground="{DynamicResource SecondaryTextColor}"
-                    x:Name="CropButton" />
-                <Button
+
+            <UniformGrid Columns="2" Margin="9,10,9,10">
+                <customControls:TextIconButton
                     Classes="cropAction hover"
                     Command="{CompiledBinding Crop.CopyCropImageCommand}"
-                    Content="{CompiledBinding ParentWindowContext.Translation.Copy.Value}"
+                    Data="{StaticResource CopyGeometry}"
+                    Foreground="{DynamicResource MainTextColor}"
+                    IconHeight="12"
+                    IconMargin="5,0"
+                    IconWidth="12"
+                    Text="{CompiledBinding ParentWindowContext.Translation.Copy.Value}"
                     x:Name="CopyButton" />
+                <customControls:TextIconButton
+                    Background="{DynamicResource AccentColor}"
+                    Classes="cropAction accentHover"
+                    Command="{CompiledBinding Crop.CropImageCommand}"
+                    Data="{StaticResource SaveGeometry}"
+                    Foreground="{DynamicResource MainTextColor}"
+                    IconHeight="12"
+                    IconMargin="5,0"
+                    IconWidth="12"
+                    Text="{CompiledBinding ParentWindowContext.Translation.Crop.Value}"
+                    x:Name="CropButton" />
             </UniformGrid>
         </StackPanel>
     </ScrollViewer>

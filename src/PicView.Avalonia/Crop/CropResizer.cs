@@ -70,7 +70,7 @@ public static class CropResizer
     
         // A locked ratio keeps its shape in exact pixels, so it is fitted by the crop rather than clipped here, and
         // it wins over Shift's square
-        if (cropViewModel.IsRatioLocked.Value)
+        if (cropViewModel.LockedPreset.Value >= 0)
         {
             var allowed = ResizeBounds(originalRect, control.SelectionBounds(), control.ShownImageRect());
             try

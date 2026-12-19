@@ -370,6 +370,9 @@ public class TranslationViewModel
         Sharpness.Value = t.Sharpness;
         ShowAllSettingsWindow.Value = t.ShowAllSettingsWindow;
         ShowCropWindow.Value = t.ShowCropWindow;
+        ShowSizePreview.Value = t.ShowSizePreview;
+        HideSizePreviewWhenWindowIsOpen.Value = t.HideSizePreviewWhenWindowIsOpen;
+        Freeform.Value = t.Freeform;
         ShowDockedGallery.Value = t.ShowDockedGallery;
         ShowDockedGalleryAtBottom.Value = t.ShowDockedGalleryAtBottom;
         ShowDockedGalleryAtTop.Value = t.ShowDockedGalleryAtTop;
@@ -817,6 +820,9 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Sharpness { get; } = new();
     public BindableReactiveProperty<string?> ShowAllSettingsWindow { get; } = new();
     public BindableReactiveProperty<string?> ShowCropWindow { get; } = new();
+    public BindableReactiveProperty<string?> ShowSizePreview { get; } = new();
+    public BindableReactiveProperty<string?> HideSizePreviewWhenWindowIsOpen { get; } = new();
+    public BindableReactiveProperty<string?> Freeform { get; } = new();
     public BindableReactiveProperty<string?> ShowDockedGallery { get; } = new();
     public BindableReactiveProperty<string?> ShowDockedGalleryAtBottom { get; } = new();
     public BindableReactiveProperty<string?> ShowDockedGalleryAtTop { get; } = new();

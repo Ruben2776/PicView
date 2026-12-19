@@ -64,6 +64,7 @@ public partial class CropControl : UserControl, IZoomScrollTarget
         ZoomPanControl.ViewChanged += KeepSelectionInView;
 
         // The menu takes the keyboard, so the window may never see Space released while it is open
+        FreeformItem.Click += (_, _) => (DataContext as TabViewModel)?.Crop?.ChooseFreeform();
         CropContextMenu.Opened += (_, _) => ZoomPanControl.OnWindowDeactivated();
         for (var i = 0; i < CropViewModel.AspectRatios.Length; i++)
         {
@@ -144,7 +145,13 @@ public partial class CropControl : UserControl, IZoomScrollTarget
 
         if (tab.Crop is { } crop && TopLevel.GetTopLevel(this) is MainWindow mainWindow)
         {
-            mainWindow.MainWindowInitializer.FollowCropWindow(tab, crop, shown => SizeBorder.IsVisible = !shown)
+            mainWindow.MainWindowInitializer.FollowCropWindow(tab, crop).AddTo(ref _disposables);
+            var settings = window.AppSettings.Activate();
+            settings.ShowCropWindow.CombineLatest(crop.WindowClosed, (show, closed) => show && !closed)
+                .CombineLatest(settings.HideSizePreviewWhenWindowIsOpen, (open, hide) => open && hide)
+                .CombineLatest(settings.ShowSizePreview, (hidden, enabled) => enabled && !hidden)
+                .Subscribe(visible => SizeBorder.IsVisible = visible,
+                    DebugHelper.LogError(nameof(CropControl), nameof(OnControlLoaded)))
                 .AddTo(ref _disposables);
         }
     }

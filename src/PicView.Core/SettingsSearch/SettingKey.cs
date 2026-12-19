@@ -83,5 +83,7 @@ public enum SettingKey
     Touchpad,
 
     // Crop
-    ShowCropWindow
+    ShowCropWindow,
+    ShowSizePreview,
+    HideSizePreviewWhenWindowIsOpen
 }

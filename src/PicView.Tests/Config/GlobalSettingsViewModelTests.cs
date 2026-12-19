@@ -51,6 +51,8 @@ public class GlobalSettingsViewModelTests
             }
             all.Add("FadeButtons", s => s.ShowFadeButtons, () => Settings.UIProperties.ShowAltInterfaceButtons);
             all.Add("ShowCropWindow", s => s.ShowCropWindow, () => Settings.UIProperties.ShowCropWindow);
+            all.Add("ShowSizePreview", s => s.ShowSizePreview, () => Settings.UIProperties.ShowSizePreview);
+            all.Add("HideSizePreviewWhenWindowIsOpen", s => s.HideSizePreviewWhenWindowIsOpen, () => Settings.UIProperties.HideSizePreviewWhenWindowIsOpen);
             all.Add("SideBySideRightToLeft", s => s.IsSideBySideRightToLeft, () => Settings.ImageScaling.IsSideBySideRightToLeft);
             return all;
         }

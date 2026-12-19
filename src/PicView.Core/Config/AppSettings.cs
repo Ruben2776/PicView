@@ -146,6 +146,8 @@ public class UIProperties
 
     /// <summary>Whether the Crop tool window is shown while cropping.</summary>
     public bool ShowCropWindow { get; set; } = true;
+    public bool ShowSizePreview { get; set; } = true;
+    public bool HideSizePreviewWhenWindowIsOpen { get; set; } = true;
 
     /// <summary>
     /// Indicates whether the bottom navigation bar is displayed within the application UI.
