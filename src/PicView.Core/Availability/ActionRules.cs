@@ -84,8 +84,9 @@ public static class ActionRules
             ActionRule.CanCrop => inputs.ImageType == ImageType.Bitmap && !inputs.IsShowingPair &&
                                   inputs.ViewKind != TabViewKind.Crop && !inputs.IsRenaming &&
                                   !inputs.IsGalleryExpanded && !inputs.IsPanoramaOpen,
+            // Only the image viewer draws the sphere: not the crop, and not the comparison viewer
             ActionRule.CanPanorama => inputs.ImageType == ImageType.Bitmap && inputs.IsPanorama &&
-                                      !inputs.IsShowingPair && inputs.ViewKind != TabViewKind.Crop &&
+                                      !inputs.IsShowingPair && inputs.ViewKind is TabViewKind.ImageViewer &&
                                       !inputs.IsRenaming && !inputs.IsGalleryExpanded,
             ActionRule.CanPrint => CanCopyImage(inputs) && !inputs.IsSideBySide,
             ActionRule.CanOptimize => CanOptimize(inputs.FilePath),

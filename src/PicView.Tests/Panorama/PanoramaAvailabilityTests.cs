@@ -33,15 +33,25 @@ public class PanoramaAvailabilityTests
     }
 
     [Fact]
-    public void CanPanorama_ComparingCroppingOrGallery_IsFalse()
+    public void CanPanorama_PairCroppingOrGallery_IsFalse()
     {
-        var comparing = Shown(isPanorama: true) with { IsShowingPair = true };
+        // A pair is Side-by-Side or a comparison, which both show two images at once
+        var pair = Shown(isPanorama: true) with { IsShowingPair = true };
         var cropping = Shown(isPanorama: true) with { ViewKind = TabViewKind.Crop };
         var gallery = Shown(isPanorama: true) with { IsGalleryExpanded = true };
 
-        Assert.False(ActionRules.Answer(ActionRule.CanPanorama, comparing));
+        Assert.False(ActionRules.Answer(ActionRule.CanPanorama, pair));
         Assert.False(ActionRules.Answer(ActionRule.CanPanorama, cropping));
         Assert.False(ActionRules.Answer(ActionRule.CanPanorama, gallery));
+    }
+
+    [Fact]
+    public void CanPanorama_ComparisonView_IsFalse()
+    {
+        // The comparison viewer, read on its own rather than through the pair it shows
+        var comparing = Shown(isPanorama: true) with { ViewKind = TabViewKind.Comparison };
+
+        Assert.False(ActionRules.Answer(ActionRule.CanPanorama, comparing));
     }
 
     [Fact]
