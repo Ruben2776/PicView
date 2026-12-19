@@ -36,7 +36,7 @@ public class NavigationSubscriptionsTests
     {
         var core = new CoreViewModel(null, _ => new ImageModel());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         var hookups = new NavigationSubscriptions(window, vm);
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
@@ -351,7 +351,7 @@ public class NavigationSubscriptionsTests
     {
         var core = new CoreViewModel(null, _ => new ImageModel());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         vm.WindowTabs.SetViewFactory(new TabViews(window));
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;

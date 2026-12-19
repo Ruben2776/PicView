@@ -21,9 +21,12 @@ public class DropDownMenuViewModel : IDisposable
     
     public ReactiveCommand CloseMenuCommand { get; }
     
-    public DropDownMenuViewModel(GlobalSettingsViewModel? settings = null)
+    public DropDownMenuViewModel(GlobalSettingsAccess? settings = null)
     {
-        IsFileHistoryVisible = (settings?.IsFileHistoryEnabled.AsObservable() ?? Observable.Return(false))
+        IsFileHistoryVisible = // The record's value until the settings are published, then theirs
+        (settings?.Observe(static s => s.IsFileHistoryEnabled.AsObservable(),
+                 static () => Settings.Navigation.IsFileHistoryEnabled)
+             ?? Observable.Return(false))
             .CombineLatest(IsExpandedOptionsOpened, static (on, open) => on && !open)
             .ToReadOnlyBindableReactiveProperty();
         CloseMenuCommand = new ReactiveCommand(CloseMenus);

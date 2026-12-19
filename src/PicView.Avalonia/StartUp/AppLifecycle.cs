@@ -80,10 +80,16 @@ public sealed class AppLifecycle
         _exit = exit;
         _startNewProcess = startNewProcess;
         _handOvers = handOvers;
+        FirstFrame = new FirstFrameActivation(core.AppSettings);
         MainWindows = new MainWindowLifecycle(core, provider, this);
         AppWindows = new SecondaryWindowOpener(() => MainWindows.MostRecentlyActive, provider, () => null);
         AppToolWindows = new SecondaryWindowOpener(() => MainWindows.MostRecentlyActive, provider, () => null);
     }
+
+    /// <summary>
+    /// Publishes the global settings once the first image has rendered, the one owner of when they are made.
+    /// </summary>
+    internal FirstFrameActivation FirstFrame { get; }
 
     /// <summary>
     /// The app this process runs, once App Start has begun.
@@ -165,6 +171,8 @@ public sealed class AppLifecycle
         }
 
         IsShuttingDown = true;
+        // The settings are not made just to exit
+        FirstFrame.Disarm();
         // First, so a PicView started from here on, as the one a restart starts, runs its own App Start
         var unopened = StopTakingHandOvers();
         // Closing Batch Resize cancels a run that is still going
@@ -271,6 +279,8 @@ public sealed class AppLifecycle
         // Without a launch file to wait for, every one that arrives is a later launch
         _launchFileArrived = !launchFileMayFollow;
         ApplySharedSettings(settingsExists);
+        // Before any source opens, so the first image's draw is seen; the settings are made after it (ADR-0005)
+        FirstFrame.Arm();
         if (source is null && Settings.Navigation.IsFileHistoryEnabled)
         {
             // Loaded before the first window is made, whatever the start-up behavior: it opens the Last File or the Last
@@ -440,7 +450,8 @@ public sealed class AppLifecycle
     private void ApplySharedSettings(bool settingsExists)
     {
         ComposeServices();
-        _core.GlobalSettings.FollowLanguage(_core.Translation.LanguageChanged);
+        // Before the language worker starts; the settings subscribe once they are made, and rephrase then
+        _core.AppSettings.FollowLanguage(_core.Translation.LanguageChanged);
         _ = Task.Run(() =>
         {
 #pragma warning disable MA0042
@@ -460,7 +471,8 @@ public sealed class AppLifecycle
         ColorManager.UpdateAccentColors(colorTheme);
     }
 
-    // No setting is followed before the first Main Window is open, so it shows without the cost
+    // The shared gallery settings start once the first Main Window is open, so it shows without the cost. The global
+    // settings are followed once they are published, after the first image has rendered
     // A first window closed before it opens never follows, which is fine as nothing can then be toggled
     private void FollowOnceOpened(MainWindow window)
     {
@@ -481,26 +493,29 @@ public sealed class AppLifecycle
 
     private void FollowSharedSettings()
     {
-        var settings = _core.GlobalSettings;
-        // The write-throughs first, so each follower below is notified after the stored value is written
-        settings.InitializeActionSettings();
         _core.GallerySettings.Start();
-        // Lives for the process. The Opening Mode has no follower: each hand-over reads it as it arrives
-        if (_core.SharedFileWatcher is { } fileWatcher)
-        {
-            // Every tab's watch follows the setting
-            _ = settings.IsIncludingSubdirectories.Skip(1).Subscribe(_ => fileWatcher.RestartWatches());
-        }
+        // Once, for the process, when the settings are published; activation starts their write-throughs first, so
+        // each follower below is notified after the stored value is written
+        _ = _core.AppSettings.WhenActive(this, static (settings, app) => app.FollowGlobalSettings(settings));
+    }
 
-        if (_core.Services?.Orders is { } orders)
-        {
+    // Lives for the process. The Opening Mode has no follower: each hand-over reads it as it arrives. Skips each
+    // current value, so publishing the settings restarts no watch and asks the file manager nothing
+    private IDisposable FollowGlobalSettings(GlobalSettingsViewModel settings)
+    {
+        var watches = _core.SharedFileWatcher is { } fileWatcher
+            // Every tab's watch follows the setting
+            ? settings.IsIncludingSubdirectories.Skip(1).Subscribe(_ => fileWatcher.RestartWatches())
+            : Disposable.Empty;
+        var following = _core.Services?.Orders is { } orders
             // Turned on, every folder a tab lists takes the order the file manager shows it in now. Turned off, each
             // keeps the order it has
-            _ = settings.IsFollowingSystemSorting.Skip(1).Where(static following => following)
+            ? settings.IsFollowingSystemSorting.Skip(1).Where(static following => following)
                 .SubscribeAwait(async (_, ct) => await Task.Run(() => FollowFileManagerAsync(orders, ct), ct)
                         .ConfigureAwait(false),
-                    DebugHelper.LogError(nameof(AppLifecycle), nameof(FollowSharedSettings)));
-        }
+                    DebugHelper.LogError(nameof(AppLifecycle), nameof(FollowSharedSettings)))
+            : Disposable.Empty;
+        return Disposable.Combine(watches, following);
     }
 
     // The user is asked to let PicView ask the file manager here, where the platform wants that, so the question
@@ -544,7 +559,7 @@ public sealed class AppLifecycle
         var navigation = new NavigationService();
         _core.InitializeNavigation(
             new TabServices(_core.SharedCache, thumbnails, fileWatcher, imageLoader,
-                platform, _core.GlobalSettings)
+                platform, _core.AppSettings)
             {
                 Orders = new DirectoryOrders(platform.FolderOrders),
                 Dates = new FileDates(platform.FileDates),

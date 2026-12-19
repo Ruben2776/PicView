@@ -621,7 +621,7 @@ public class GalleryViewTests
         var core = new CoreViewModel(null, _ => new ImageModel(),
             saveGallerySettings: static () => ValueTask.FromResult(true));
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         var tab = vm.WindowTabs.ActiveTab.Value;
         if (initializeFirst)
@@ -737,7 +737,7 @@ public class GalleryViewTests
             TestTabServices.For(new SharedImageCache(static f => new ImageModel { FileInfo = f })),
             new NavigationService());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         vm.WindowTabs.SetViewFactory(new TabViews(window));
         core.MainWindows.ActiveWindow.Value = vm;

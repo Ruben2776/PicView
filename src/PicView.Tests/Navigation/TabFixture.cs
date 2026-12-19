@@ -54,7 +54,7 @@ public abstract class TabFixture : IDisposable
             }
 
             return new ImageModel { FileInfo = file };
-        }, StartedSettings.New());
+        }, GlobalSettingsAccess.Active(StartedSettings.New()));
     }
 
     public void Dispose()
@@ -144,7 +144,7 @@ public abstract class TabFixture : IDisposable
     // settings save nowhere, so no write of settings.json outlives the test
     protected void SetFollowing(bool following)
     {
-        _core.GlobalSettings.IsFollowingSystemSorting.Value = following;
+        _core.AppSettings.Activate().IsFollowingSystemSorting.Value = following;
         Assert.Equal(following, Settings.Sorting.FollowSystemSorting);
     }
 
@@ -242,7 +242,7 @@ public abstract class TabFixture : IDisposable
         IFolderOrderSource? fileManager = null, TimeSpan? askLimit = null, IFileDateSource? fileDates = null,
         IFileDateSource? takenDates = null) =>
         _core.InitializeNavigation(TestTabServices.For(_core.SharedCache, platform: platform, watcher: watcher,
-                globalSettings: _core.GlobalSettings, takenDates: takenDates) with
+                globalSettings: _core.AppSettings, takenDates: takenDates) with
             {
                 Orders = new DirectoryOrders(fileManager, askLimit),
                 Dates = new FileDates(fileDates)
@@ -381,7 +381,7 @@ public abstract class TabFixture : IDisposable
     protected MainWindowViewModel CreateWindow(ITabHookups? hookups = null, TabViewModel? firstTab = null,
         ITabViewFactory? viewFactory = null, WindowSettings? windowSettings = null)
     {
-        var vm = new MainWindowViewModel(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings,
+        var vm = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings,
             firstTab, windowSettings);
         if (hookups is not null)
         {

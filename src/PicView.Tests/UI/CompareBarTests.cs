@@ -518,7 +518,7 @@ public class CompareBarTests
     {
         vm.WindowSettings.ShowBottomBar.Value = false;
         vm.WindowSettings.ShowHoverBar.Value = true;
-        vm.GlobalSettings.ShowFadeButtons.Value = true;
+        vm.AppSettings.Activate().ShowFadeButtons.Value = true;
         ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         Compare(window, tab);
         var nav = Assert.IsType<NavigableView>(ViewOf(tab));

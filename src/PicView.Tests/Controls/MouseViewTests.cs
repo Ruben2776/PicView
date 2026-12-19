@@ -33,9 +33,9 @@ public class MouseViewTests
         try
         {
             Settings.UIProperties.DoubleClickBehavior = 2;
-            var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
+            var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
             core.Translation.UpdateLanguage();
-            using var settings = new SettingsViewModel(core.Translation, core.GlobalSettings);
+            using var settings = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
             core.SettingsViewModel = settings;
             var view = new MouseView { DataContext = core };
             var window = new Window { Width = 900, Height = 600, Content = view };

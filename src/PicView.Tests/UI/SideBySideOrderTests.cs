@@ -58,7 +58,7 @@ public class SideBySideOrderTests
             Assert.Equal(Dock.Left, DockPanel.GetDock(first));
             Assert.Equal(Dock.Right, DockPanel.GetDock(second));
 
-            vm.GlobalSettings.IsSideBySideRightToLeft.Value = true;
+            vm.AppSettings.Activate().IsSideBySideRightToLeft.Value = true;
             Settle(window);
 
             Assert.Equal(Dock.Right, DockPanel.GetDock(first));

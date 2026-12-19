@@ -996,7 +996,7 @@ public class TabFileOrderTests : TabFixture
         await tab.Order.Settled;
         Assert.Equal(["d.jpg", "a.jpg", "b.jpg", "c.jpg"], NamesOf(tab));
         Assert.Empty(fileDates.Asked);
-        var following = _core.Services!.GlobalSettings.IsFollowingSystemSorting;
+        var following = _core.Services!.AppSettings.Activate().IsFollowingSystemSorting;
 
         following.Value = true;
 
@@ -1030,7 +1030,7 @@ public class TabFileOrderTests : TabFixture
         var changes = new ConcurrentQueue<FileListChange>();
         tab.Initialize(changes.Enqueue);
         await OpenAsync(tab, "c.jpg");
-        var following = _core.Services!.GlobalSettings.IsFollowingSystemSorting;
+        var following = _core.Services!.AppSettings.Activate().IsFollowingSystemSorting;
 
         following.Value = true;
         following.Value = false;

@@ -259,7 +259,10 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                         : Observable.Return(Unit.Default)).Switch())
                 .Switch().Skip(1)
                 .Subscribe(_ => FitSoon()),
-            vm.GlobalSettings.WindowMargin.Skip(1).Subscribe(_ => FitSoon()),
+            // Once the settings are published; until then every Fit reads the stored margin, which they start from,
+            // so publishing them fits nothing again
+            vm.AppSettings.WhenActive(this, static (settings, fitter) =>
+                settings.WindowMargin.Skip(1).Subscribe(fitter, static (_, f) => f.FitSoon())),
             // Only the shown tab's gallery, so a gallery docking in a background tab fits nothing. It may change off the
             // UI thread, as FitSoon allows
             vm.WindowTabs.ActiveTab.Select(static tab => tab.Gallery.Appearance.AsObservable().Skip(1)).Switch()
@@ -732,7 +735,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             ScrollEnabled = vm.WindowSettings.IsScrollingEnabled.CurrentValue,
             WindowZoomFactor = WindowZoomFactor(vm),
             Screen = screen,
-            ScreenMargin = vm.GlobalSettings.WindowMargin.CurrentValue,
+            ScreenMargin = vm.AppSettings.WindowMargin,
             WindowContentWidth = contentSize.Width,
             WindowContentHeight = contentSize.Height,
             ReservedSpace = GetReservedSpace(vm, DockedTools())

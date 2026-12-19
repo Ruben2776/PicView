@@ -428,7 +428,7 @@ public class ImageInfoViewTests : IDisposable
     private static MainWindowViewModel CreateViewModel()
     {
         var core = new CoreViewModel(null, _ => new ImageModel());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings)
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings)
         {
             Exif = new ExifViewModel()
         };

@@ -331,7 +331,7 @@ public class GalleryDisplayModeSwitchingTests
     // A Main Window made active, with its gallery settings started as an opened window's are
     private static WindowGallerySettings ActiveWindowGallery(CoreViewModel core)
     {
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         vm.WindowSettings.Gallery.Start();
         core.MainWindows.MainWindows.Add(vm);
         core.MainWindows.ActiveWindow.Value = vm;
@@ -356,7 +356,7 @@ public class GalleryDisplayModeSwitchingTests
     {
         var core = NewCore();
         core.GallerySettings.Start();
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         vm.WindowSettings.Gallery.Start();
         var tab = vm.WindowTabs.ActiveTab.Value;
         var application = Application.Current!;

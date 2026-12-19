@@ -974,7 +974,7 @@ public class FunctionsMapper : IActionRunner
         var result = await SetConfigLocationAsync(mode).ConfigureAwait(false);
 
         // Always resync, so a radio the user clicked snaps back to the mode in use
-        await Dispatcher.UIThread.InvokeAsync(() => _vm.GlobalSettings.SyncConfigLocation(Settings.StartUp.ConfigLocation));
+        await Dispatcher.UIThread.InvokeAsync(() => _vm.AppSettings.Activate().SyncConfigLocation(Settings.StartUp.ConfigLocation));
 
         var message = result switch
         {
@@ -1007,9 +1007,9 @@ public class FunctionsMapper : IActionRunner
 
     private ValueTask ShowFavoritesFile() => PlatformActions.ShowFile(_vm, FavoritesManager.CurrentFavoritesFile);
 
-    private ValueTask ToggleFileHistory() => ToggleHelper.Toggle(_vm.GlobalSettings.IsFileHistoryEnabled);
+    private ValueTask ToggleFileHistory() => ToggleHelper.Toggle(_vm.AppSettings.Activate().IsFileHistoryEnabled);
 
-    private ValueTask ToggleShowFullPathInTitleBar() => ToggleHelper.Toggle(_vm.GlobalSettings.IsShowingFullPathInTitleBar);
+    private ValueTask ToggleShowFullPathInTitleBar() => ToggleHelper.Toggle(_vm.AppSettings.Activate().IsShowingFullPathInTitleBar);
 
     #endregion
     

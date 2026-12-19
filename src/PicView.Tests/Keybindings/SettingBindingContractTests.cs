@@ -5,7 +5,8 @@ namespace PicView.Tests.Keybindings;
 public partial class SettingBindingContractTests
 {
     /// <summary>
-    /// ADR-0020: a binding on a published setting is never TwoWay. A ToggleButton binds
+    /// ADR-0020: a binding on a published setting is never TwoWay. That includes the first window's read-only
+    /// scalars on <c>AppSettings</c> (ADR-0057). A ToggleButton binds
     /// IsChecked TwoWay by default, so a TwoWay checkbox beside an Action that also writes
     /// the setting toggles twice. Every such binding, to a shared setting or to a Main Window's own (ADR-0009), must
     /// say <c>Mode=OneWay</c>.
@@ -31,6 +32,7 @@ public partial class SettingBindingContractTests
             {
                 var binding = match.Value;
                 if (!binding.Contains("GlobalSettings.", StringComparison.Ordinal) &&
+                    !binding.Contains("AppSettings.", StringComparison.Ordinal) &&
                     !binding.Contains("WindowSettings.", StringComparison.Ordinal))
                 {
                     continue;
@@ -90,6 +92,7 @@ public partial class SettingBindingContractTests
                 var isChecked = IsCheckedBindingRegex().Match(match.Value);
                 if (!isChecked.Success || IsInsideComment(text, match.Index) ||
                     (!isChecked.Value.Contains("GlobalSettings.", StringComparison.Ordinal) &&
+                     !isChecked.Value.Contains("AppSettings.", StringComparison.Ordinal) &&
                      !isChecked.Value.Contains("WindowSettings.", StringComparison.Ordinal)))
                 {
                     continue;

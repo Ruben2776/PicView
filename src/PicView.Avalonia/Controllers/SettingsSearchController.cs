@@ -57,7 +57,7 @@ public class SettingsSearchController(SettingsView view) : IDisposable
         settings.SetSettingsOnPage(_rows.Keys.ToHashSet(), _sectionsMap!.Keys.ToHashSet());
         _categorySubscription = settings.SelectedCategory.Subscribe(OnViewModelCategoryChanged);
         _suggestionsSubscription = settings.Suggestions.Subscribe(OnSuggestionsChanged);
-        core.GlobalSettings.InitializeExtraSettings();
+        core.AppSettings.Activate().InitializeExtraSettings();
     }
 
     public void Dispose()

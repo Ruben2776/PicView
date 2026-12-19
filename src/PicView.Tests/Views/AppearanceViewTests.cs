@@ -31,8 +31,8 @@ public class AppearanceViewTests
 
     private static (CoreViewModel Core, AppearanceView View, Window Window) Create()
     {
-        var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
-        core.SettingsViewModel = new SettingsViewModel(core.Translation, core.GlobalSettings);
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
+        core.SettingsViewModel = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
         core.SettingsViewModel.Initialize(new ThemeService(core.MainWindows), new LanguageService(),
             new ImageSettingsService());
         var view = new AppearanceView { DataContext = core };
@@ -44,7 +44,7 @@ public class AppearanceViewTests
 
     private static MainWindowViewModel AddWindow(CoreViewModel core, BackgroundType choice, bool constrains)
     {
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         vm.WindowSettings.BackgroundChoice.Value = (int)choice;
         vm.WindowSettings.IsConstrainingBackgroundColor.Value = constrains;
         core.MainWindows.MainWindows.Add(vm);

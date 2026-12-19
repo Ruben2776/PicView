@@ -117,7 +117,7 @@ public class GalleryNavigationTests
             TestTabServices.For(new SharedImageCache(static f => new ImageModel { FileInfo = f })),
             new NavigationService());
         var window = new TestMainWindow(new NoOpModeAdapter()) { Width = 1000, Height = 600 };
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         core.MainWindows.ActiveWindow.Value = vm;
         var tab = vm.WindowTabs.ActiveTab.Value;

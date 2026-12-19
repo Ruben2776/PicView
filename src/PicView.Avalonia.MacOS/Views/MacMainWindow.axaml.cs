@@ -21,7 +21,7 @@ public partial class MacMainWindow : MainWindow
         {
             return;
         }
-        var mainWindowViewModel = new MainWindowViewModel(core, core.Translation, core.GlobalSettings, core.GallerySettings, firstTab, windowSettings);
+        var mainWindowViewModel = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings, firstTab, windowSettings);
         DataContext = mainWindowViewModel;
 
         InitializeComponent();

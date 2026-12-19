@@ -109,6 +109,12 @@ public class PicBox : Control
     /// <summary>Opens the player of a playback; runs off the UI thread. Tests replace it.</summary>
     internal Func<AnimationPlayback, AnimationPlayer> OpenPlayer { get; set; } = AnimationPlayer.Open;
 
+    /// <summary>
+    /// Whether this is a viewer's main image, whose first draw may publish the global settings at App Start
+    /// (<see cref="StartUp.FirstFrameActivation"/>). False for thumbnails, previews and every other image.
+    /// </summary>
+    internal bool IsViewerImage { get; set; }
+
     /// <summary>The player handed to the compositor handler; null while none is running.</summary>
     internal AnimationPlayer? Player { get; private set; }
 
@@ -381,6 +387,12 @@ public class PicBox : Control
         // A running animation draws over the whole control; the still image under it would show through transparency
         if (Player is not null)
         {
+            // Its frames are drawn by the compositor handler, which reports the first one it draws
+            if (IsViewerImage && StartUp.FirstFrameActivation.IsArmed)
+            {
+                _customVisual?.SendHandlerMessage(new CustomVisualHandler.DrawnSignal(this));
+            }
+
             return;
         }
 
@@ -401,6 +413,11 @@ public class PicBox : Control
             using (context.PushRenderOptions(options))
             {
                 context.DrawImage(source, ToSourcePixels(source, sourceRect), destRect);
+            }
+
+            if (IsViewerImage)
+            {
+                StartUp.FirstFrameActivation.ReportDrawn(this);
             }
         }
         catch (ObjectDisposedException e)

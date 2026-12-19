@@ -78,7 +78,7 @@ public class GalleryLoadBenchmarks
         _tab?.Dispose();
         _tab = new TabViewModel(null!, new TabServices(Cache, new Thumbnails(new NoThumbnailDecoder(), Cache),
             new NoFileWatcher(), new NoImageModelLoader(), new OrdinalPlatform(),
-            new GlobalSettingsViewModel(static () => ValueTask.FromResult(true))))
+            GlobalSettingsAccess.Active(new GlobalSettingsViewModel(static () => ValueTask.FromResult(true)))))
         {
             Model = new ImageModel { FileInfo = _files[0] }
         };

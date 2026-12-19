@@ -17,7 +17,7 @@ public class TopTitlebarViewModel
     
     public ReactiveCommand? ToggleDropDownMenuCommand { get; private set; }
 
-    public TopTitlebarViewModel(GlobalSettingsViewModel? settings = null)
+    public TopTitlebarViewModel(GlobalSettingsAccess? settings = null)
     {
         DropDownMenu = new(settings);
         OpenMenuCommand = new ReactiveCommand(OpenMenu);

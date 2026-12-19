@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
@@ -21,8 +20,7 @@ public partial class WinMainWindow : MainWindow
             return;
         }
 
-        Debug.Assert(core.GlobalSettings != null);
-        var mainWindowViewModel = new MainWindowViewModel(core, core.Translation, core.GlobalSettings, core.GallerySettings, firstTab, windowSettings);
+        var mainWindowViewModel = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings, firstTab, windowSettings);
         DataContext = mainWindowViewModel;
 
         InitializeComponent();

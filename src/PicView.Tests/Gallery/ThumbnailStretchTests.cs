@@ -133,7 +133,7 @@ public class ThumbnailStretchTests
         var core = new CoreViewModel(null, _ => new ImageModel(),
             saveGallerySettings: static () => ValueTask.FromResult(true));
         core.GallerySettings.Start();
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         vm.WindowSettings.Gallery.Start();
         core.MainWindows.MainWindows.Add(vm);
         core.MainWindows.ActiveWindow.Value = vm;

@@ -174,7 +174,7 @@ public class ConvertAndRenameTests : IDisposable
     {
         var core = new CoreViewModel(null, file => new ImageModel { FileInfo = file, Image = new object() });
         core.InitializeNavigation(TestTabServices.For(core.SharedCache, platform: _platform), new NavigationService());
-        var vm = new MainWindowViewModel(core, new TranslationViewModel(), StartedSettings.New(),
+        var vm = new MainWindowViewModel(core, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
             new GallerySharedSettingsViewModel()) { ToolTip = new ToolTipViewModel() };
         core.MainWindows.MainWindows.Add(vm);
         var tab = vm.WindowTabs.ActiveTab.Value;

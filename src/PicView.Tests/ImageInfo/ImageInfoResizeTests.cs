@@ -122,7 +122,7 @@ public class ImageInfoResizeTests : IDisposable
             return new ImageModel { FileInfo = file, PixelWidth = info.Width, PixelHeight = info.Height };
         });
         core.InitializeNavigation(TestTabServices.For(core.SharedCache), new NavigationService());
-        var mainVm = new MainWindowViewModel(core, new TranslationViewModel(), StartedSettings.New(),
+        var mainVm = new MainWindowViewModel(core, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
             new GallerySharedSettingsViewModel());
         mainVm.InfoWindow = new ImageInfoWindowViewModel(mainVm);
         _disposables.Add(mainVm.InfoWindow);

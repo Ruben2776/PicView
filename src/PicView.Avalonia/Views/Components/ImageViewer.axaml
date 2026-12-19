@@ -42,7 +42,7 @@
                             HorizontalAlignment="Center"
                             LastChildFill="False"
                             VerticalAlignment="Center">
-                            <Grid DockPanel.Dock="{CompiledBinding ParentWindowContext.GlobalSettings.IsSideBySideRightToLeft.Value, Mode=OneWay, Converter={StaticResource SideBySideDockConverter}}">
+                            <Grid DockPanel.Dock="{CompiledBinding ParentWindowContext.AppSettings.IsSideBySideRightToLeft, Mode=OneWay, Converter={StaticResource SideBySideDockConverter}}">
                                 <customControls:PicBox
                                     ImageBackground="{CompiledBinding ParentWindowContext.WindowSettings.ConstrainedImageBackground.Value,
                                                                       Mode=OneWay}"
@@ -55,7 +55,7 @@
                                 <components:MotionPhotoView x:Name="MotionPhotoView" />
                             </Grid>
                             <Grid
-                                DockPanel.Dock="{CompiledBinding ParentWindowContext.GlobalSettings.IsSideBySideRightToLeft.Value,
+                                DockPanel.Dock="{CompiledBinding ParentWindowContext.AppSettings.IsSideBySideRightToLeft,
                                                                  Mode=OneWay,
                                                                  Converter={StaticResource SideBySideDockConverter},
                                                                  ConverterParameter=Secondary}"

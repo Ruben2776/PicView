@@ -167,6 +167,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             return;
         }
 
+        // Opening it is an explicit demand, which may publish the settings before the first image (ADR-0034)
+        core.AppSettings.Activate();
         if (core.Keybindings is null)
         {
             core.Keybindings = new KeybindingsViewModel();
@@ -200,7 +202,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
 
         if (core.SettingsViewModel is null)
         {
-            core.SettingsViewModel = new SettingsViewModel(core.Translation, core.GlobalSettings);
+            // Opening it is an explicit demand, which may publish the settings before the first image (ADR-0034)
+            core.SettingsViewModel = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
             core.SettingsViewModel.Initialize(new ThemeService(core.MainWindows), new LanguageService(), new ImageSettingsService());
         }
 
@@ -235,7 +238,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     internal IDisposable FollowCropWindow(TabViewModel tab, CropViewModel crop)
     {
         const SecondaryWindowKind kind = SecondaryWindowKind.Crop;
-        var settings = tab.ParentWindowContext.GlobalSettings;
+        // A crop is asked for, so the settings may be published for it
+        var settings = tab.ParentWindowContext.AppSettings.Activate();
         settings.InitializeExtraSettings();
         var attached = true;
         // Turning the preference on again brings back a tool closed during this crop. Skips the current value, so a

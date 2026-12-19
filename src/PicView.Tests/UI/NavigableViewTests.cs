@@ -215,7 +215,7 @@ public class NavigableViewTests
         // buttons on
         tab.ParentWindowContext.WindowSettings.ShowBottomBar.Value = false;
         tab.ParentWindowContext.WindowSettings.ShowHoverBar.Value = true;
-        tab.ParentWindowContext.GlobalSettings.ShowFadeButtons.Value = true;
+        tab.ParentWindowContext.AppSettings.Activate().ShowFadeButtons.Value = true;
         tab.Display(BitmapModel("a.jpg"));
         var nav = Assert.IsType<NavigableView>(ViewOf(tab));
         window.Width = 800;

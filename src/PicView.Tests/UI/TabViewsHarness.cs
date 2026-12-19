@@ -52,7 +52,7 @@ internal static class TabViewsHarness
             TestTabServices.For(cache, thumbnails?.Invoke(cache)),
             new NavigationService());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         vm.WindowTabs.SetViewFactory(new TabViews(window));
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;

@@ -27,7 +27,7 @@ public class InterfaceConfigurationViewTests
         Settings.UIProperties.ShowInterface = true;
         Settings.UIProperties.ShowBottomNavBar = true;
         Settings.UIProperties.ShowHoverNavigationBar = true;
-        var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
         var t = core.Translation;
         t.HideUI.Value = "hide ui";
         t.ShowUI.Value = "show ui";
@@ -35,8 +35,8 @@ public class InterfaceConfigurationViewTests
         t.ShowBottomToolbar.Value = "show bottom";
         t.HideHoverNavigationBar.Value = "hide hover";
         t.ShowHoverNavigationBar.Value = "show hover";
-        var a = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
-        var b = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var a = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
+        var b = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(a);
         core.MainWindows.MainWindows.Add(b);
         a.WindowSettings.ShowInterface.Value = false;
@@ -89,14 +89,14 @@ public class InterfaceConfigurationViewTests
     [AvaloniaFact]
     public void ActiveMainWindowClosesUnderTheView_ControlsFollowTheRemainingWindow_OrGoQuiet()
     {
-        var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
         var t = core.Translation;
         t.HideBottomToolbar.Value = "hide bottom";
         t.ShowBottomToolbar.Value = "show bottom";
         t.HideHoverNavigationBar.Value = "hide hover";
         t.ShowHoverNavigationBar.Value = "show hover";
-        var a = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
-        var b = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var a = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
+        var b = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(a);
         core.MainWindows.MainWindows.Add(b);
         a.WindowSettings.ShowBottomBar.Value = false;

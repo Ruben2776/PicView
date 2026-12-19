@@ -67,7 +67,7 @@ public class DockedGalleryWindowFitTests
     {
         var core = new CoreViewModel(null, _ => new ImageModel());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         // The window follows the gallery's appearance itself, as the application starts it doing
         using var following = window.WindowFitter.Follow();

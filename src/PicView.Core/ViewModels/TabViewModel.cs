@@ -836,14 +836,17 @@ public class TabViewModel : IDisposable
     private void FollowSettings()
     {
         // A tab closed while its first load ran has disposed what it would subscribe to
-        if (_settingsSubscription is not null || IsDisposed || Services?.GlobalSettings is not { } settings)
+        if (_settingsSubscription is not null || IsDisposed)
         {
             return;
         }
 
-        // The relist reads the stored value, so the write-throughs are notified before the tab
-        settings.InitializeActionSettings();
+        // The window's settings are followed now; the global ones once published, which this never causes: they are
+        // made after the first image has rendered (ADR-0005). Activation starts the write-throughs before it attaches,
+        // so the relist reads the stored value
         _settingsSubscription = Disposable.Combine(
+            Services?.AppSettings.WhenActive(this, static (settings, tab) => tab.FollowGlobalSettings(settings))
+            ?? Disposable.Empty,
             // The first value is not skipped, as a tab whose window had closed hears only its next window's; deriving
             // again from an unchanged looping changes nothing
             FollowWindowSetting(static w => w.IsLooping, WindowSettings.IsLoopingWithoutWindow(Settings))
@@ -857,16 +860,26 @@ public class TabViewModel : IDisposable
                 {
                     await iterator.ReloadAsync(clearCache: false).ConfigureAwait(false);
                 }
-            }),
-            settings.IsIncludingSubdirectories.Skip(1).SubscribeAwait(async (_, x) =>
-            {
-                if (ImageIterator is { Files.Count: > 0 } && FileInfo.CurrentValue is { } file)
-                {
-                    await Task.Run(() => Load.LoadAsync(file.FullName, new LoadOptions(Relist: true)).AsTask(), x).ConfigureAwait(false);
-                }
             }));
+    }
+
+    // Once per tab, when the global settings are published or at once when they already are
+    private IDisposable FollowGlobalSettings(GlobalSettingsViewModel settings)
+    {
+        if (IsDisposed)
+        {
+            return Disposable.Empty;
+        }
+
         // The Date field takes its dates by another rule when following changes (ADR-0052)
         Order.FollowDateRule(settings);
+        return settings.IsIncludingSubdirectories.Skip(1).SubscribeAwait(async (_, x) =>
+        {
+            if (ImageIterator is { Files.Count: > 0 } && FileInfo.CurrentValue is { } file)
+            {
+                await Task.Run(() => Load.LoadAsync(file.FullName, new LoadOptions(Relist: true)).AsTask(), x).ConfigureAwait(false);
+            }
+        });
     }
 
     /// <summary>

@@ -244,7 +244,7 @@ public class TabComparisonTests : IDisposable
         });
         var path = Path.Combine(ConfigFolders.Current, "Comparison.json");
         File.Delete(path);
-        var tab = NewTab(TestTabServices.For(Cache(), globalSettings: settings));
+        var tab = NewTab(TestTabServices.For(Cache(), globalSettings: GlobalSettingsAccess.Active(settings)));
         tab.Display(Model("a.jpg"), Model("b.jpg"));
         tab.SetComparing(true);
         var mode = ComparisonViewModel.Next(tab.Comparison!.Mode.Value);

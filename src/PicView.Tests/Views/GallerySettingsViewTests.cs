@@ -74,7 +74,7 @@ public class GallerySettingsViewTests
             saves++;
             return ValueTask.FromResult(true);
         };
-        var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New(save),
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New(save)),
             save);
         core.GallerySettings.Start();
         var a = NewWindow(core);
@@ -107,7 +107,7 @@ public class GallerySettingsViewTests
     // A Main Window with its gallery settings started, as an opened window's are
     private static MainWindowViewModel NewWindow(CoreViewModel core)
     {
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         vm.WindowSettings.Gallery.Start();
         core.MainWindows.MainWindows.Add(vm);
         return vm;

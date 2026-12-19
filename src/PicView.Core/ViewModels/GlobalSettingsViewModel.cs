@@ -10,7 +10,8 @@ namespace PicView.Core.ViewModels;
 /// The five toggled settings and the Opening Mode publish their changes (ADR-0020): each is a bindable over its stored value, and the
 /// write-through here is the one writer of that stored value, followed by one coalesced save. The constructor
 /// subscribes nothing: the write-throughs start in two groups, <see cref="InitializeActionSettings"/> and
-/// <see cref="InitializeExtraSettings"/>, so a change before them writes and saves nothing.
+/// <see cref="InitializeExtraSettings"/>, so a change before them writes and saves nothing. It is made only through
+/// <see cref="GlobalSettingsAccess.Activate"/>, after the first image has rendered (ADR-0057), never at App Start.
 /// </summary>
 public class GlobalSettingsViewModel
 {

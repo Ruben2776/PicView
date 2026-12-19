@@ -46,7 +46,7 @@ public class ResizeImageViewModelTests
         core.InitializeNavigation(
             TestTabServices.For(core.SharedCache, null),
             new NavigationService());
-        var mainVm = new MainWindowViewModel(core, translations, globalSettings, gallerySettings);
+        var mainVm = new MainWindowViewModel(core, translations, GlobalSettingsAccess.Active(globalSettings), gallerySettings);
 
         var resizeVm = new ResizeImageViewModel();
         resizeVm.Initialize(mainVm);

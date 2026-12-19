@@ -46,7 +46,7 @@ public class MainWindowResizeTests
     private (MainWindow Window, MainTitleBar TitleBar, BottomBar BottomBar) CreateShownWindow()
     {
         var window = new TestMainWindow(new NativeStateAdapter());
-        window.DataContext = new MainWindowViewModel(_core, _core.Translation, _core.GlobalSettings!,
+        window.DataContext = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings,
             _core.GallerySettings);
         var titleBar = new CustomTitleBar();
         var bottomBar = new BottomBar();

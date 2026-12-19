@@ -36,7 +36,7 @@ public class WindowFitterTests
         Settings.WindowProperties.AutoFit = false;
         Settings.ImageScaling.ZoomToFit = false;
         _core = new CoreViewModel(null, _ => new ImageModel(),
-            StartedSettings.New());
+            GlobalSettingsAccess.Active(StartedSettings.New()));
     }
 
     [AvaloniaFact]
@@ -224,7 +224,7 @@ public class WindowFitterTests
     public void Follow_SideBySideTurnsOff_FitsTheOneImage()
     {
         // The window follows whether the shown tab shows a pair, which follows its window's Side-by-Side
-        _core.InitializeNavigation(TestTabServices.For(_core.SharedCache, globalSettings: _core.GlobalSettings),
+        _core.InitializeNavigation(TestTabServices.For(_core.SharedCache, globalSettings: _core.AppSettings),
             new NavigationService());
         var (fitter, vm, window) = CreateShownWindow(800, 600);
         using var following = fitter.Follow();
@@ -458,13 +458,13 @@ public class WindowFitterTests
         Settings.WindowProperties.AutoFit = true;
         var (fitter, vm, _) = CreateWindow(() => Screen(1280, 3000));
         using var following = fitter.Follow();
-        vm.GlobalSettings.WindowMargin.Value = 0;
+        vm.AppSettings.Activate().WindowMargin.Value = 0;
         vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 4000, 3000));
         Dispatcher.UIThread.RunJobs();
         var widthBefore = vm.ImageWidth.Value;
         vm.ImageWidth.Value = double.NaN;
 
-        vm.GlobalSettings.WindowMargin.Value = 200;
+        vm.AppSettings.Activate().WindowMargin.Value = 200;
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(widthBefore - 200, vm.ImageWidth.Value, precision: 6);
@@ -2087,7 +2087,7 @@ public class WindowFitterTests
         Dispatcher.UIThread.RunJobs();
 
         // No room left on the screen: the tool keeps its least width, and the image fits beside it the first time
-        var margin = vm.GlobalSettings.WindowMargin.CurrentValue;
+        var margin = vm.AppSettings.Activate().WindowMargin.CurrentValue;
         var least = 400 + ToolWindowDock.EdgeLineThickness;
         Assert.Equal(least, dock.ReservedWidth.CurrentValue, precision: 6);
         Assert.Equal(1920 - margin - least, vm.ImageWidth.Value, precision: 6);
@@ -2108,7 +2108,7 @@ public class WindowFitterTests
         dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, InfoWidth);
         Dispatcher.UIThread.RunJobs();
 
-        var margin = vm.GlobalSettings.WindowMargin.CurrentValue;
+        var margin = vm.AppSettings.Activate().WindowMargin.CurrentValue;
         Assert.Equal(800, vm.ImageWidth.Value, precision: 6);
         Assert.Equal(Math.Min(1920 - margin - 800, 200 + 980 + ToolWindowDock.EdgeLineThickness),
             dock.ReservedWidth.CurrentValue, precision: 6);
@@ -2213,7 +2213,7 @@ public class WindowFitterTests
     {
         core ??= _core;
         var window = new TestMainWindow(new NativeStateAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!,
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings,
             core.GallerySettings);
         window.DataContext = vm;
         vm.WindowTabs.SetViewFactory(new TabViews(window));

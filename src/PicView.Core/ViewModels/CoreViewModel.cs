@@ -14,18 +14,20 @@ public class CoreViewModel
     /// Loads an <see cref="ImageModel"/> for the <see cref="SharedCache"/>, given this view model, so decoders that
     /// need it (such as the shell decoder) don't have to look it up.
     /// </param>
-    /// <param name="globalSettings">The settings every tab follows; a test hands in one with a fake save.</param>
+    /// <param name="globalSettings">The access to the settings every tab follows; a test hands in one whose factory
+    /// makes settings with a fake save. Null means settings with the real save, made once activated.</param>
     /// <param name="saveGallerySettings">Saves the gallery settings; a test hands in one that writes no file.</param>
     public CoreViewModel(
         IPlatformSpecificService? platformSpecificService,
         Func<FileInfo, CoreViewModel, ImageModel> imageLoader,
-        GlobalSettingsViewModel? globalSettings = null,
+        GlobalSettingsAccess? globalSettings = null,
         Func<ValueTask<bool>>? saveGallerySettings = null)
     {
         PlatformService = platformSpecificService;
         // One closure for the life of the app, not one per load.
         SharedCache = new SharedImageCache(file => imageLoader(file, this));
-        GlobalSettings = globalSettings ?? new GlobalSettingsViewModel();
+        // Makes no settings: they are made once the first image has rendered (ADR-0005, ADR-0034)
+        AppSettings = globalSettings ?? new GlobalSettingsAccess();
         GallerySettings = new GallerySharedSettingsViewModel(saveGallerySettings);
         Writer = new ShownFileWriter(tab => tab.ParentWindowContext?.Effects);
     }
@@ -34,7 +36,7 @@ public class CoreViewModel
     public CoreViewModel(
         IPlatformSpecificService? platformSpecificService,
         Func<FileInfo, ImageModel> imageLoader,
-        GlobalSettingsViewModel? globalSettings = null,
+        GlobalSettingsAccess? globalSettings = null,
         Func<ValueTask<bool>>? saveGallerySettings = null)
         : this(platformSpecificService, (file, _) => imageLoader(file), globalSettings, saveGallerySettings)
     {
@@ -77,13 +79,22 @@ public class CoreViewModel
 
         Services = services;
         SharedNavigationService = navigation;
-        GlobalSettings.CanFollowSystemSorting = services.Orders.CanFollow;
+        AppSettings.CanFollowSystemSorting = services.Orders.CanFollow;
     }
 
     // --- Globally Shared State ---
     public TranslationViewModel Translation { get; } = new();
-    /// <summary>The settings every tab follows; a test hands in one with a fake save.</summary>
-    public GlobalSettingsViewModel GlobalSettings { get; }
+    /// <summary>
+    /// The one access to the settings every tab follows, for the process. Its settings are null until activated;
+    /// reading them never makes them.
+    /// </summary>
+    public GlobalSettingsAccess AppSettings { get; }
+
+    /// <summary>
+    /// The published settings, null until activated, for the Settings and Keybindings windows, which bind to this
+    /// view model and activate the settings before they open. Reading it makes nothing.
+    /// </summary>
+    public GlobalSettingsViewModel? GlobalSettings => AppSettings.Current;
     /// <summary>The gallery settings every tab follows; a test hands in a save that writes no file.</summary>
     public GallerySharedSettingsViewModel GallerySettings { get; }
     public KeybindingsViewModel? Keybindings { get; set; }

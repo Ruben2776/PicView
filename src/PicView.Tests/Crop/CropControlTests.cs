@@ -183,7 +183,7 @@ public class CropControlTests
             Assert.Same(crop, tab.Crop);
             Assert.True(service.IsCropping);
             Assert.False(tools.IsOpen(kind));
-            Assert.True(vm.GlobalSettings.ShowCropWindow.Value);
+            Assert.True(vm.AppSettings.Activate().ShowCropWindow.Value);
             Assert.Empty(dock.TakenEdges);
             service.CloseCropControl();
             await service.StartCropControlAsync();
@@ -193,7 +193,7 @@ public class CropControlTests
             service.CloseCropControl();
             Settle(window);
             Assert.False(tools.IsOpen(kind));
-            Assert.True(vm.GlobalSettings.ShowCropWindow.Value);
+            Assert.True(vm.AppSettings.Activate().ShowCropWindow.Value);
             Assert.Empty(dock.TakenEdges);
         });
     }

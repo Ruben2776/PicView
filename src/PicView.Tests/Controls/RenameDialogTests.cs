@@ -26,8 +26,8 @@ public class RenameDialogTests
     public void Opening_SelectsTheNameWithoutTheExtension(string fileName, string selected)
     {
         var core = new CoreViewModel(null, _ => new ImageModel(),
-            StartedSettings.New());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings, core.GallerySettings);
+            GlobalSettingsAccess.Active(StartedSettings.New()));
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         vm.WindowTabs.ActiveTab.Value.FileInfo.Value = new FileInfo(Path.Combine(Path.GetTempPath(), fileName));
         var dialog = new RenameDialog { DataContext = vm };
         var window = new Window { Width = 900, Height = 600, Content = dialog };

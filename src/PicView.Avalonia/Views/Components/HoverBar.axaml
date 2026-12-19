@@ -1,6 +1,6 @@
 ﻿<UserControl
     Height="160"
-    IsHitTestVisible="{CompiledBinding ParentWindowContext.GlobalSettings.ShowFadeButtons.Value}"
+    IsHitTestVisible="{CompiledBinding ParentWindowContext.AppSettings.ShowFadeButtons}"
     IsVisible="{CompiledBinding ParentWindowContext.IsHoverBarShown.Value}"
     Opacity="0"
     x:Class="PicView.Avalonia.Views.Components.HoverBar"

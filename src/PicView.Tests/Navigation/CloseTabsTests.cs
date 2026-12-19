@@ -22,7 +22,7 @@ public class CloseTabsTests
     // A window with four tabs: the first it opened with, then three more; the last is active
     private (TabOverviewViewModel Tabs, TabViewModel[] All) CreateWindowWithFourTabs()
     {
-        var vm = new MainWindowViewModel(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings);
+        var vm = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings);
         var tabs = vm.WindowTabs;
         var first = tabs.ActiveTab.Value;
         return (tabs, [first, tabs.CreateTab(), tabs.CreateTab(), tabs.CreateTab()]);

@@ -203,8 +203,19 @@ public sealed class MainWindowLifecycle
     /// </summary>
     internal void OpenStartSource(MainWindow window, string source, bool continueFromLeftOff)
     {
-        _ = Task.Run(() => SourceOpener.OpenAsync(window, _core, source,
-            new OpenOptions(IsStartup: true, ContinueFromLeftOff: continueFromLeftOff)).AsTask());
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await SourceOpener.OpenAsync(window, _core, source,
+                    new OpenOptions(IsStartup: true, ContinueFromLeftOff: continueFromLeftOff)).ConfigureAwait(false);
+            }
+            finally
+            {
+                // Opened or failed, the start is decided; with no image shown, the settings are made once it renders
+                _app.FirstFrame.Settle(window);
+            }
+        });
     }
 
     private static StartUpPlan DecideStartUp() =>
@@ -232,6 +243,9 @@ public sealed class MainWindowLifecycle
                     DebugHelper.LogDebug(nameof(MainWindowLifecycle), nameof(ShowStartUpMenuOrLastFile), e);
                 }
 
+                // Before the other tabs, which restore in the background and never publish the settings
+                _app.FirstFrame.Settle(window);
+
                 if (plan.HasOtherTabs)
                 {
                     await RestoreOtherTabsAsync(window, plan).ConfigureAwait(false);
@@ -253,6 +267,9 @@ public sealed class MainWindowLifecycle
             {
                 desktop.MainWindow = window;
             }
+
+            // The start-up menu is the start's final state: the settings are made once it has rendered
+            _app.FirstFrame.Settle(window);
         }, DispatcherPriority.Send);
     }
 
@@ -464,27 +481,28 @@ public sealed class MainWindowLifecycle
         ?? throw new InvalidOperationException("A main window needs a MainWindowViewModel as its DataContext.");
 
     /// <summary>
-    /// Every Main Window follows its own top most and the shared taskbar progress setting (ADR-0020). Its own
-    /// background is followed from when it is made, before it shows (<see cref="BackgroundManager.Follow"/>).
+    /// Every Main Window follows its own top most and, once the global settings are published, the shared taskbar
+    /// progress setting (ADR-0020). Until then the taskbar progress is read from the record. Its own background is
+    /// followed from when it is made, before it shows (<see cref="BackgroundManager.Follow"/>).
     /// </summary>
     internal static IDisposable FollowSettings(MainWindow window)
     {
         var vm = ViewModelOf(window);
-        var settings = vm.GlobalSettings;
         return Disposable.Combine(
             // Not Skip(1), so a new window takes its top most as it is seeded
             vm.WindowSettings.IsTopMost.Subscribe(topMost => Dispatcher.UIThread.Post(() => window.Topmost = topMost)),
-            settings.IsShowingTaskbarProgress.Skip(1).Subscribe(shown => Dispatcher.UIThread.Post(() =>
-            {
-                if (shown)
+            vm.AppSettings.WhenActive(vm, static (settings, vm) =>
+                settings.IsShowingTaskbarProgress.Skip(1).Subscribe(shown => Dispatcher.UIThread.Post(() =>
                 {
-                    UpdateImage.SetTaskbarProgress(vm, vm.WindowTabs.ActiveTab.CurrentValue);
-                }
-                else
-                {
-                    vm.Core.PlatformService?.StopTaskbarProgress();
-                }
-            })));
+                    if (shown)
+                    {
+                        UpdateImage.SetTaskbarProgress(vm, vm.WindowTabs.ActiveTab.CurrentValue);
+                    }
+                    else
+                    {
+                        vm.Core.PlatformService?.StopTaskbarProgress();
+                    }
+                }))));
     }
 
     /// <summary>

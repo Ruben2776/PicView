@@ -45,6 +45,8 @@ public static class CropManager
             return;
         }
 
+        // Cropping is an explicit demand; the crop control binds to the published settings, so they exist first
+        vm.AppSettings.Activate();
         if (activeTab.CropService is not CropService service)
         {
             activeTab.CropService = service = new CropService(activeTab, mainWindow);

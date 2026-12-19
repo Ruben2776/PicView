@@ -22,8 +22,8 @@ public class UnrestrictedPanningSettingsViewTests
     [AvaloniaFact]
     public void Checked_DisablesAvoidZoomingOutAndNavigateByClicking()
     {
-        var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
-        using var settings = new SettingsViewModel(core.Translation, core.GlobalSettings!);
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
+        using var settings = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
         core.SettingsViewModel = settings;
         var zoom = new ZoomSettingsView { DataContext = core };
         var navigation = new NavigationView { DataContext = core };

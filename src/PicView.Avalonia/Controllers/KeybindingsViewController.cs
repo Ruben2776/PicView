@@ -73,7 +73,7 @@ public class KeybindingsViewController(KeybindingsView view) : IDisposable
         
         PopulateCategories();
         
-        core.GlobalSettings?.InitializeExtraSettings();
+        core.AppSettings.Activate().InitializeExtraSettings();
 
         _filterSubscription?.Dispose();
         if (core.Keybindings is not null)

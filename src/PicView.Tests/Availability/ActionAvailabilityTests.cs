@@ -25,11 +25,11 @@ public class ActionAvailabilityTests
         SetDefaults();
         TranslationManager.Init();
         ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
-        _core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
+        _core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
     }
 
     private MainWindowViewModel NewWindow() =>
-        new(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings);
+        new(_core, _core.Translation, _core.AppSettings, _core.GallerySettings);
 
     private static void ShowFile(TabViewModel tab, string name = "a.jpg") =>
         tab.Display(new ImageModel { FileInfo = new FileInfo(name), Image = new object(), ImageType = ImageType.Bitmap });
@@ -125,10 +125,10 @@ public class ActionAvailabilityTests
         var tab = vm.WindowTabs.ActiveTab.Value;
         ShowFile(tab);
         var availability = vm.Availability;
-        var following = vm.GlobalSettings.IsFollowingSystemSorting;
+        var following = vm.AppSettings.Activate().IsFollowingSystemSorting;
         var wasFollowing = following.Value;
         // As at App Start on a platform with a file manager, so following takes effect
-        vm.GlobalSettings.CanFollowSystemSorting = true;
+        vm.AppSettings.Activate().CanFollowSystemSorting = true;
 
         try
         {
@@ -369,9 +369,9 @@ public class ActionAvailabilityTests
     public void CanSort_FollowingStoredButCannotFollow_IsOn()
     {
         using var vm = NewWindow();
-        var following = vm.GlobalSettings.IsFollowingSystemSorting;
+        var following = vm.AppSettings.Activate().IsFollowingSystemSorting;
         var wasFollowing = following.Value;
-        Assert.False(vm.GlobalSettings.CanFollowSystemSorting);
+        Assert.False(vm.AppSettings.Activate().CanFollowSystemSorting);
 
         try
         {

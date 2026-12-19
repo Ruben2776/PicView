@@ -31,7 +31,7 @@ public class ImageCacheOwnershipTests
             TestTabServices.For(core.SharedCache, null),
             navigation: null!);
         _cache = core.SharedCache;
-        _tabs = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings)
+        _tabs = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings)
             .WindowTabs;
         _tabs.ActiveTab.Value.Initialize();
     }

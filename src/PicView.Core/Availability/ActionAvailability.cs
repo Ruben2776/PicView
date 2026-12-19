@@ -68,7 +68,8 @@ public sealed class ActionAvailability : IDisposable
             settings.IsSideBySide.Subscribe(this, static (_, self) => self.Derive()),
             window.IsEditableTitlebarOpen.Subscribe(this, static (_, self) => self.Derive()),
             // Null for a window built with null collaborators (tests), which counts as not following
-            window.GlobalSettings?.IsFollowingSystemSorting.Subscribe(this, static (_, self) => self.Derive())
+            window.AppSettings?.WhenActive(this, static (global, self) =>
+                global.IsFollowingSystemSorting.Skip(1).Subscribe(self, static (_, self) => self.Derive()))
             ?? Disposable.Empty);
     }
 
@@ -249,8 +250,8 @@ public sealed class ActionAvailability : IDisposable
             IsSideBySide = settings.IsSideBySide.CurrentValue,
             IsRenaming = window.IsEditableTitlebarOpen.CurrentValue,
             // Following is in effect only where the platform has a file manager to follow, as DateRule reads it
-            IsFollowingSystemSorting = (window.GlobalSettings?.IsFollowingSystemSorting.CurrentValue ?? false) &&
-                                       (window.GlobalSettings?.CanFollowSystemSorting ?? false)
+            IsFollowingSystemSorting = (window.AppSettings?.IsFollowingSystemSorting ?? false) &&
+                                       (window.AppSettings?.CanFollowSystemSorting ?? false)
         };
 
         var tab = window.WindowTabs.ActiveTab.CurrentValue;

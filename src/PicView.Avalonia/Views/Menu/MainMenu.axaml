@@ -813,15 +813,15 @@
                 Theme="{StaticResource MainBg}"
                 ToggleType="Radio" />
 
-            <Separator IsVisible="{Binding GlobalSettings.CanFollowSystemSorting}" />
+            <Separator IsVisible="{Binding AppSettings.CanFollowSystemSorting}" />
 
             <!--  Follow the file manager's sorting  -->
             <customControls:StyledMenuItem
                 Command="{Binding RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.ToggleFollowSystemSorting}"
                 Header="{Binding Translation.FollowSystemSorting.Value, Mode=OneWay}"
-                IsChecked="{Binding GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
-                IsVisible="{Binding GlobalSettings.CanFollowSystemSorting}"
+                IsChecked="{Binding AppSettings.IsFollowingSystemSorting, Mode=OneWay}"
+                IsVisible="{Binding AppSettings.CanFollowSystemSorting}"
                 Theme="{StaticResource MainBg}"
                 ToggleType="CheckBox" />
 
@@ -840,7 +840,7 @@
             CommandParameter="{x:Static keybindings:Actions.ToggleSubdirectories}"
             Header="{CompiledBinding Translation.SearchSubdirectory.Value,
                                      Mode=OneWay}"
-            IsChecked="{Binding GlobalSettings.IsIncludingSubdirectories.Value, Mode=OneWay}"
+            IsChecked="{Binding AppSettings.IsIncludingSubdirectories, Mode=OneWay}"
             Theme="{StaticResource MainBg}"
             ToggleType="CheckBox" />
 

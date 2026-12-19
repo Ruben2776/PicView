@@ -559,7 +559,7 @@
                                 CommandParameter="{x:Static keybindings:Actions.ToggleFollowSystemSorting}"
                                 Header="{CompiledBinding Translation.FollowSystemSorting.Value,
                                                          Mode=OneWay}"
-                                IsChecked="{Binding GlobalSettings.IsFollowingSystemSorting.Value, Mode=OneWay}"
+                                IsChecked="{Binding AppSettings.IsFollowingSystemSorting, Mode=OneWay}"
                                 ToggleType="CheckBox" />
                         </NativeMenu>
                     </NativeMenuItem>
@@ -708,7 +708,7 @@
                         CommandParameter="{x:Static keybindings:Actions.ToggleSubdirectories}"
                         Header="{CompiledBinding Translation.SearchSubdirectory.Value,
                                                  Mode=OneWay}"
-                        IsChecked="{CompiledBinding GlobalSettings.IsIncludingSubdirectories.Value,
+                        IsChecked="{CompiledBinding AppSettings.IsIncludingSubdirectories,
                                                     Mode=OneWay}"
                         ToggleType="CheckBox" />
 

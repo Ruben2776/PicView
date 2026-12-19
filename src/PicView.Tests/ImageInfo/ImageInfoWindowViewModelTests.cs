@@ -18,7 +18,7 @@ public class ImageInfoWindowViewModelTests
     public void UpdatePrintSizes_TypedSizeSmallerThanTheImage_ShowsTheTypedSizesRatio()
     {
         var vm = new MainWindowViewModel(new CoreViewModel(null, file => new ImageModel { FileInfo = file }),
-            new TranslationViewModel(), StartedSettings.New(), new GallerySharedSettingsViewModel());
+            new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()), new GallerySharedSettingsViewModel());
         using var exif = new ExifViewModel();
         vm.Exif = exif;
         using var infoWindow = new ImageInfoWindowViewModel(vm);
@@ -34,7 +34,7 @@ public class ImageInfoWindowViewModelTests
     public void Dispose_DisposesEveryWidth()
     {
         var vm = new MainWindowViewModel(new CoreViewModel(null, file => new ImageModel { FileInfo = file }),
-            new TranslationViewModel(), StartedSettings.New(), new GallerySharedSettingsViewModel());
+            new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()), new GallerySharedSettingsViewModel());
         var infoWindow = new ImageInfoWindowViewModel(vm);
 
         infoWindow.Dispose();

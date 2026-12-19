@@ -36,6 +36,9 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent
         _tab = tab;
         DataContext = tab;
         InitializeComponent();
+        // Only the main image's draw may publish the global settings at App Start, and only while its tab is the
+        // active one of a visible window
+        MainImage.IsViewerImage = true;
         ZoomPanControl.ScaleChanged += OnScaleChanged;
         ImageControlHelper.TriggerScalingModeUpdate(MainImage, true);
         Loaded += OnLoaded;

@@ -31,7 +31,7 @@
         CommandParameter="{x:Static keybindings:Actions.ToggleSubdirectories}"
         Header="{CompiledBinding Translation.SearchSubdirectory.Value,
                                  Mode=OneWay}"
-        IsChecked="{Binding GlobalSettings.IsIncludingSubdirectories.Value, Mode=OneWay}"
+        IsChecked="{Binding AppSettings.IsIncludingSubdirectories, Mode=OneWay}"
         ToggleType="CheckBox" />
 
     <Separator />

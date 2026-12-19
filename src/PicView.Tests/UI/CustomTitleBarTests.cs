@@ -107,7 +107,7 @@ public class CustomTitleBarTests
     private (MainWindow Window, CustomTitleBar TitleBar, MainWindowViewModel Vm) CreateShownWindow()
     {
         var window = new TestMainWindow(new NativeStateAdapter());
-        var vm = new MainWindowViewModel(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings);
+        var vm = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings);
         window.DataContext = vm;
         var titleBar = new CustomTitleBar();
         window.SharedTitleBar = titleBar;

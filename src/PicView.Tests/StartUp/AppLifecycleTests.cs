@@ -128,7 +128,7 @@ public class AppLifecycleTests : IAsyncDisposable
                 file.Extension.Equals(".tif", StringComparison.OrdinalIgnoreCase)
                     ? ThreePageTiff(file)
                     : new ImageModel { FileInfo = file };
-        }, new GlobalSettingsViewModel(CountingGlobalSave),
+        }, GlobalSettingsAccess.Active(new GlobalSettingsViewModel(CountingGlobalSave)),
             saveGallerySettings: CountingGallerySave);
         _provider = new LifecycleWindowProvider(_core);
         _sharedFiles = new FolderSharedFiles(_folder);
@@ -208,8 +208,8 @@ public class AppLifecycleTests : IAsyncDisposable
         await app.StartAsync(settingsExists: true, []);
         await WaitUntilOpenedAsync(app.MainWindows.Open[0]);
 
-        var toggled = !_core.GlobalSettings.IsShowingFullPathInTitleBar.Value;
-        _core.GlobalSettings.IsShowingFullPathInTitleBar.Value = toggled;
+        var toggled = !_core.AppSettings.Activate().IsShowingFullPathInTitleBar.Value;
+        _core.AppSettings.Activate().IsShowingFullPathInTitleBar.Value = toggled;
         Assert.Equal(toggled, Settings.UIProperties.ShowFullPathInTitleBar);
     }
 
@@ -447,13 +447,13 @@ public class AppLifecycleTests : IAsyncDisposable
         _core.InitializeNavigation(
             TestTabServices.For(_core.SharedCache, null,
                 new RecordingWatcher(), platform: new NoPlatform(),
-                globalSettings: _core.GlobalSettings) with
+                globalSettings: _core.AppSettings) with
             {
                 Orders = new DirectoryOrders(fileManager)
             },
             new NavigationService());
         // The item is shown where there is a file manager to ask
-        Assert.True(_core.GlobalSettings.CanFollowSystemSorting);
+        Assert.True(_core.AppSettings.Activate().CanFollowSystemSorting);
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
         await WaitUntilOpenedAsync(app.MainWindows.Open[0]);
@@ -466,14 +466,14 @@ public class AppLifecycleTests : IAsyncDisposable
         await vm.ActionRunner!.Run(Actions.ToggleFollowSystemSorting);
 
         Assert.True(Settings.Sorting.FollowSystemSorting);
-        Assert.True(_core.GlobalSettings.IsFollowingSystemSorting.Value);
+        Assert.True(_core.AppSettings.Activate().IsFollowingSystemSorting.Value);
         await WaitUntilAsync(() => fileManager.Asked.Contains(folder));
 
         fileManager.Asked.Clear();
         await vm.ActionRunner.Run(Actions.ToggleFollowSystemSorting);
 
         Assert.False(Settings.Sorting.FollowSystemSorting);
-        Assert.False(_core.GlobalSettings.IsFollowingSystemSorting.Value);
+        Assert.False(_core.AppSettings.Activate().IsFollowingSystemSorting.Value);
         Assert.Empty(fileManager.Asked);
     }
 
@@ -484,7 +484,7 @@ public class AppLifecycleTests : IAsyncDisposable
         _core.InitializeNavigation(
             TestTabServices.For(_core.SharedCache, null,
                 new RecordingWatcher(), platform: new NoPlatform(),
-                globalSettings: _core.GlobalSettings) with
+                globalSettings: _core.AppSettings) with
             {
                 Orders = new DirectoryOrders(fileManager)
             },
@@ -542,16 +542,16 @@ public class AppLifecycleTests : IAsyncDisposable
         _core.InitializeNavigation(
             TestTabServices.For(_core.SharedCache, null,
                 watcher, platform: new NoPlatform(),
-                globalSettings: _core.GlobalSettings),
+                globalSettings: _core.AppSettings),
             new NavigationService());
         // No file manager to ask, so nothing to follow
-        Assert.False(_core.GlobalSettings.CanFollowSystemSorting);
+        Assert.False(_core.AppSettings.Activate().CanFollowSystemSorting);
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
         await WaitUntilOpenedAsync(app.MainWindows.Open[0]);
 
-        var toggled = !_core.GlobalSettings.IsIncludingSubdirectories.Value;
-        _core.GlobalSettings.IsIncludingSubdirectories.Value = toggled;
+        var toggled = !_core.AppSettings.Activate().IsIncludingSubdirectories.Value;
+        _core.AppSettings.Activate().IsIncludingSubdirectories.Value = toggled;
 
         Assert.Equal(toggled, Settings.Sorting.IncludeSubDirectories);
         Assert.Equal(1, watcher.Restarts);
@@ -566,7 +566,7 @@ public class AppLifecycleTests : IAsyncDisposable
         await WaitUntilOpenedAsync(app.MainWindows.Open[0]);
         var margin = Settings.WindowProperties.Margin;
 
-        _core.GlobalSettings.WindowMargin.Value = 42;
+        _core.AppSettings.Activate().WindowMargin.Value = 42;
 
         Assert.Equal(margin, Settings.WindowProperties.Margin);
     }
@@ -4082,7 +4082,7 @@ public class AppLifecycleTests : IAsyncDisposable
         public MainWindow CreateMainWindow(TabViewModel? firstTab = null, WindowSettings? windowSettings = null)
         {
             var window = new TestMainWindow(new NoOpModeAdapter(), this);
-            window.DataContext = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!,
+            window.DataContext = new MainWindowViewModel(core, core.Translation, core.AppSettings,
                 core.GallerySettings, firstTab, windowSettings);
             Created.Add(window);
             if (GivesBars)

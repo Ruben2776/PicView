@@ -23,11 +23,11 @@ public class ImageAndNavigationSettingsViewTests
     [AvaloniaFact]
     public void SideBySide_And_Looping_ShowTheActiveMainWindowsValueAndText_AndFollowASwitch()
     {
-        var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
         core.Translation.LoopingEnabled.Value = "on";
         core.Translation.LoopingDisabled.Value = "off";
-        var a = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
-        var b = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var a = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
+        var b = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(a);
         core.MainWindows.MainWindows.Add(b);
         a.WindowSettings.IsSideBySide.Value = true;
@@ -73,11 +73,11 @@ public class ImageAndNavigationSettingsViewTests
     [AvaloniaFact]
     public void Scrolling_And_ZoomToFit_ShowTheActiveMainWindowsValueAndText_AndFollowASwitch()
     {
-        var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
         core.Translation.ScrollEnabled.Value = "on";
         core.Translation.ScrollDisabled.Value = "off";
-        var a = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
-        var b = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var a = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
+        var b = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(a);
         core.MainWindows.MainWindows.Add(b);
         a.WindowSettings.IsScrollingEnabled.Value = true;

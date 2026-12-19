@@ -18,11 +18,11 @@ public class MainWindowViewModelTests
         TranslationManager.Init();
         ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
         _core = new CoreViewModel(null, _ => new ImageModel(),
-            StartedSettings.New());
+            GlobalSettingsAccess.Active(StartedSettings.New()));
     }
 
     private MainWindowViewModel NewWindow() =>
-        new(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings);
+        new(_core, _core.Translation, _core.AppSettings, _core.GallerySettings);
 
     private static WindowModeState Fullscreen =>
         WindowModeState.Start(new RememberedWindowMode(true, false, false), isAppStart: true);
@@ -131,7 +131,7 @@ public class MainWindowViewModelTests
         using var settings = WindowSettings.FromRecord(Settings, _core.Translation)
             .CopyFor(new RememberedWindowMode(true, false, false));
         settings.ShowBottomBar.Value = false;
-        using var fullscreen = new MainWindowViewModel(_core, _core.Translation, _core.GlobalSettings!,
+        using var fullscreen = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings,
             _core.GallerySettings, windowSettings: settings);
         using var other = NewWindow();
         fullscreen.WindowModeState.Value = Fullscreen;

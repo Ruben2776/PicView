@@ -55,19 +55,19 @@ public class HoverBarTests
     public void IsHitTestVisible_FollowsTheFadeButtonsSetting()
     {
         var core = new CoreViewModel(null, _ => new ImageModel(),
-            StartedSettings.New());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings, core.GallerySettings);
+            GlobalSettingsAccess.Active(StartedSettings.New()));
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         var bar = new HoverBar { DataContext = vm.WindowTabs.ActiveTab.Value };
         var window = new Window { Width = 900, Height = 600, Content = bar };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.True(bar.IsHitTestVisible);
 
-        core.GlobalSettings.ShowFadeButtons.Value = false;
+        core.AppSettings.Activate().ShowFadeButtons.Value = false;
         Dispatcher.UIThread.RunJobs();
         Assert.False(bar.IsHitTestVisible);
 
-        core.GlobalSettings.ShowFadeButtons.Value = true;
+        core.AppSettings.Activate().ShowFadeButtons.Value = true;
         Dispatcher.UIThread.RunJobs();
         Assert.True(bar.IsHitTestVisible);
         window.Close();

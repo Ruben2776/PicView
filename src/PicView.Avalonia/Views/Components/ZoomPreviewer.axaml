@@ -75,7 +75,7 @@
                         LastChildFill="False"
                         VerticalAlignment="Center">
                         <customControls:PicBox
-                            DockPanel.Dock="{CompiledBinding ParentWindowContext.GlobalSettings.IsSideBySideRightToLeft.Value,
+                            DockPanel.Dock="{CompiledBinding ParentWindowContext.AppSettings.IsSideBySideRightToLeft,
                                                              Mode=OneWay,
                                                              Converter={StaticResource SideBySideDockConverter}}"
                             ImageType="{Binding ImageType.Value}"
@@ -83,7 +83,7 @@
                                                      Converter={StaticResource DisplayableConverter}}"
                             x:Name="OverlayImage" />
                         <customControls:PicBox
-                            DockPanel.Dock="{CompiledBinding ParentWindowContext.GlobalSettings.IsSideBySideRightToLeft.Value,
+                            DockPanel.Dock="{CompiledBinding ParentWindowContext.AppSettings.IsSideBySideRightToLeft,
                                                              Mode=OneWay,
                                                              Converter={StaticResource SideBySideDockConverter},
                                                              ConverterParameter=Secondary}"
