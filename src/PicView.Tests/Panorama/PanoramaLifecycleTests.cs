@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.CustomControls.Zoom;
@@ -282,6 +283,72 @@ public class PanoramaLifecycleTests
             Assert.False(PanoramaOf(viewer).IsVisible);
             Assert.Equal(IntPtr.Zero, stale.Image.Handle);
         });
+    }
+
+    [AvaloniaFact]
+    public async Task ClosePanoramaByUser_ShownAndDrawn_FreesTexture()
+    {
+        Settings.WindowProperties.AutoFit = false;
+        await WithViewerAsync(async (window, vm, tab, viewer) =>
+        {
+            var texture = await OpenAndDrawAsync(window, tab, viewer);
+
+            viewer.ClosePanoramaByUser();
+            TabViewsHarness.Settle(window);
+
+            // The draw operation the last frame kept lets go once the compositor replaces it with an empty one
+            await WaitFreedAsync(window, texture);
+            Assert.False(tab.IsPanoramaOpen.Value);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task CloseTab_ShownAndDrawn_FreesTexture()
+    {
+        Settings.WindowProperties.AutoFit = false;
+        await WithViewerAsync(async (window, vm, tab, viewer) =>
+        {
+            var other = vm.WindowTabs.CreateTab();
+            vm.WindowTabs.SelectTab(tab);
+            TabViewsHarness.Settle(window);
+            var texture = await OpenAndDrawAsync(window, tab, viewer);
+
+            vm.WindowTabs.CloseTab(tab);
+            // As the window does, the closed tab's view leaves the window
+            window.Content = TabViewsHarness.ViewOf(other);
+            TabViewsHarness.Settle(window);
+
+            await WaitFreedAsync(window, texture);
+        });
+    }
+
+    // Opens the sphere of a texture the test keeps a handle to, and draws a frame of it, so a draw operation holds it
+    private static async Task<PanoramaTexture> OpenAndDrawAsync(TestMainWindow window, TabViewModel tab,
+        ImageViewer viewer)
+    {
+        window.Width = 200;
+        window.Height = 100;
+        window.Content = TabViewsHarness.ViewOf(tab);
+        var texture = new PanoramaTexture(SKImage.Create(new SKImageInfo(2, 1)), GPano);
+        viewer.LoadOverride = (_, _) => Task.FromResult<PanoramaTexture?>(texture);
+        tab.Display(PanoramaModel("a.jpg"));
+        await WaitOpenAsync(tab, viewer);
+        TabViewsHarness.Settle(window);
+        RenderFrame(window);
+        Assert.NotEqual(IntPtr.Zero, texture.Image.Handle);
+        return texture;
+    }
+
+    private static Task WaitFreedAsync(TestMainWindow window, PanoramaTexture texture) =>
+        TabViewsHarness.WaitUntilAsync(() =>
+        {
+            RenderFrame(window);
+            return texture.Image.Handle == IntPtr.Zero;
+        });
+
+    private static void RenderFrame(TestMainWindow window)
+    {
+        using var frame = window.CaptureRenderedFrame();
     }
 
     private static Task WithViewerAsync(
