@@ -14,7 +14,8 @@ public enum InputMode
     AnimatedImage,
     MotionPhoto,
 
-    // A 360 photo shown as a sphere takes the arrows, Space and Escape, and leaves the other keys to their Actions
+    // A 360 photo shown as a sphere takes the arrows, Space and Escape, and leaves the other keys to their Actions.
+    // While the sphere opens it takes only Escape
     Panorama,
 
     // The expanded gallery covers the image, so it ranks above what the image is doing

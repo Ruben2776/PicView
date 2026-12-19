@@ -85,7 +85,7 @@ public sealed class ContextualActionHandler(MainWindow window, MainWindowViewMod
                 // A stopped motion photo leaves Cancel to the next mode
                 return imageViewer.StopMotionPhotoIfPlaying();
 
-            // The sphere claims the turning, the drift and Escape while it is up
+            // The sphere claims the turning, the drift and Escape while it is up, and only Escape while it opens
             case (InputMode.Panorama, PlayPause or Left or Right or Up or Down or Cancel)
                 when activeTab.CurrentView.Value is NavigableView { Viewer: ImageViewer imageViewer }:
                 return RunPanorama(imageViewer, contextualAction);
@@ -136,15 +136,24 @@ public sealed class ContextualActionHandler(MainWindow window, MainWindowViewMod
 
     /// <summary>
     /// Gives the sphere the Contextual Actions it claims: the arrows turn the view, Space starts or stops its drift
-    /// and Escape closes it.
+    /// and Escape closes it. While it is opening only the flat image is up, so it claims Escape alone, which stops the
+    /// open, and the arrows and Space mean what they mean there.
     /// </summary>
     private static bool RunPanorama(ImageViewer viewer, string contextualAction)
     {
+        if (contextualAction is Cancel)
+        {
+            viewer.ClosePanoramaByUser();
+            return true;
+        }
+
+        if (!viewer.IsPanoramaShown)
+        {
+            return false;
+        }
+
         switch (contextualAction)
         {
-            case Cancel:
-                viewer.ClosePanoramaByUser();
-                return true;
             case PlayPause:
                 viewer.TogglePanoramaAutoRotate();
                 return true;

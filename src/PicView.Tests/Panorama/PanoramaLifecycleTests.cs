@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.CustomControls.Zoom;
@@ -36,6 +37,19 @@ public class PanoramaLifecycleTests
         FullWidth = 2,
         FullHeight = 1
     };
+
+    private static readonly Keybind Right = new(Key.Right);
+    private static readonly Keybind Space = new(Key.Space);
+
+    // The arrows and Space as the default Keymap binds them, with Space also bound to an ordinary Action to show it
+    // falls through
+    private static readonly Keymap ArrowKeymap = Keymap.FromJson(null, """
+        {
+          "Right": "Next",
+          "Space": "ToggleFullscreen",
+          "Contextual": { "Right": "Right", "Space": "PlayPause" }
+        }
+        """);
 
     public PanoramaLifecycleTests()
     {
@@ -282,6 +296,56 @@ public class PanoramaLifecycleTests
             Assert.False(tab.IsPanoramaOpen.Value);
             Assert.False(PanoramaOf(viewer).IsVisible);
             Assert.Equal(IntPtr.Zero, stale.Image.Handle);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task RightWhileOpening_ResolvesToNextUntilTheSphereIsUp()
+    {
+        await WithViewerAsync(async (window, vm, tab, viewer) =>
+        {
+            var pending = new TaskCompletionSource<PanoramaTexture?>();
+            viewer.LoadOverride = (_, _) => pending.Task;
+            tab.Display(PanoramaModel("a.jpg"));
+            TabViewsHarness.Settle(window);
+            var handler = new ContextualActionHandler(window, vm);
+            Assert.Equal(InputMode.Panorama, InputModes.StateOf(window).Resolve());
+
+            // Only the flat image is up, so the arrow navigates and Space leaves the drift alone
+            var opening = await InputDispatch.DispatchAsync(Right, InputModes.StateOf(window), ArrowKeymap, handler);
+            var space = await InputDispatch.DispatchAsync(Space, InputModes.StateOf(window), ArrowKeymap, handler);
+
+            Assert.Equal(KeymapResolution.Action(Actions.Next), opening);
+            Assert.Equal(KeymapResolution.Action(Actions.ToggleFullscreen), space);
+            Assert.False(PanoramaOf(viewer).Viewport.IsAutoRotating);
+
+            pending.SetResult(new PanoramaTexture(SKImage.Create(new SKImageInfo(2, 1)), GPano));
+            await WaitOpenAsync(tab, viewer);
+
+            var open = await InputDispatch.DispatchAsync(Right, InputModes.StateOf(window), ArrowKeymap, handler);
+
+            Assert.Equal(KeymapResolution.None, open);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task TakesPress_OpeningThenOpen_OnlyOnceTheSphereIsUp()
+    {
+        await WithViewerAsync(async (window, vm, tab, viewer) =>
+        {
+            var pending = new TaskCompletionSource<PanoramaTexture?>();
+            viewer.LoadOverride = (_, _) => pending.Task;
+            tab.Display(PanoramaModel("a.jpg"));
+            TabViewsHarness.Settle(window);
+            INavigableContent content = viewer;
+
+            // A click on the flat image still navigates while the sphere loads
+            Assert.False(content.TakesPress(null!));
+
+            pending.SetResult(new PanoramaTexture(SKImage.Create(new SKImageInfo(2, 1)), GPano));
+            await WaitOpenAsync(tab, viewer);
+
+            Assert.True(content.TakesPress(null!));
         });
     }
 

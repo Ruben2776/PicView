@@ -292,9 +292,15 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
     #region Panorama
 
     /// <summary>
-    /// Whether the sphere is opening or open, which turns the window's input into panorama input.
+    /// Whether the sphere is opening or open, which puts the window in the Panorama Input Mode. While it is opening
+    /// that mode claims only Escape, as <see cref="IsPanoramaShown"/> tells.
     /// </summary>
     public bool IsPanoramaActive => _session.State is not PanoramaState.Closed;
+
+    /// <summary>
+    /// Whether the sphere is up, rather than loading over the flat image, so it takes the arrows, Space and presses.
+    /// </summary>
+    public bool IsPanoramaShown => _session.State is PanoramaState.Open;
 
     /// <summary>A test seam: when set, the sphere's texture is loaded by it instead of from the shown bitmap.</summary>
     internal Func<ImageModel, CancellationToken, Task<PanoramaTexture?>>? LoadOverride { get; set; }
@@ -431,8 +437,9 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
 
     Control? INavigableContent.DockedBar => null;
 
-    // The sphere is dragged to look around, so a press on it neither navigates nor double-clicks
-    bool INavigableContent.TakesPress(PointerPressedEventArgs e) => IsPanoramaActive;
+    // The sphere is dragged to look around, so a press on it neither navigates nor double-clicks. While it loads, the
+    // press lands on the flat image, which works as usual
+    bool INavigableContent.TakesPress(PointerPressedEventArgs e) => IsPanoramaShown;
 
     /// <inheritdoc/>
     public void ShowFactor(double factor)
