@@ -98,9 +98,14 @@ internal sealed class PanoramaTexture
             image = null;
             return texture;
         }
+        catch (OperationCanceledException)
+        {
+            // Routine: the sphere closed, or another image was shown, while it was copied
+            return null;
+        }
         catch (Exception e)
         {
-            // A disposed bitmap, a cancelled token, or a bitmap too large to copy
+            // A disposed bitmap, or a bitmap too large to copy
             DebugHelper.LogDebug(nameof(PanoramaTexture), nameof(FromBitmap), e);
             return null;
         }

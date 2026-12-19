@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media.Imaging;
@@ -227,6 +228,29 @@ public class PanoramaTextureTests
     }
 
     [AvaloniaFact]
+    public void FromBitmap_CancelledToken_LogsNothing()
+    {
+        // The log is compiled into Debug builds only, so a Release run has nothing to see either way
+        using var bitmap = Filled(400, 200, PixelFormat.Bgra8888, AlphaFormat.Premul, static (_, _) => Red);
+        using var listener = new RecordingListener();
+        Trace.Listeners.Add(listener);
+        try
+        {
+            PanoramaTexture.FromBitmap(bitmap, Info(400, 200, 400, 200), new CancellationToken(canceled: true));
+        }
+        finally
+        {
+            Trace.Listeners.Remove(listener);
+        }
+
+        // A cancelled copy is routine, unlike a failed one; the message names the cancellation, so a failure another
+        // test logs meanwhile does not count
+        Assert.DoesNotContain(listener.Lines, static line =>
+            line.Contains($"{nameof(PanoramaTexture)}.{nameof(PanoramaTexture.FromBitmap)}", StringComparison.Ordinal) &&
+            line.Contains("cancel", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [AvaloniaFact]
     public void FromBitmap_StopMidCopy_ReturnsNull()
     {
         using var bitmap = Filled(1024, 512, PixelFormat.Bgra8888, AlphaFormat.Premul, static (_, _) => Red);
@@ -444,6 +468,33 @@ public class PanoramaTextureTests
         finally
         {
             Marshal.FreeHGlobal(pixel);
+        }
+    }
+
+    // Collects what the debug log writes while it is listened to
+    private sealed class RecordingListener : TraceListener
+    {
+        private readonly List<string> _lines = [];
+
+        public IReadOnlyList<string> Lines
+        {
+            get
+            {
+                lock (_lines)
+                {
+                    return [.. _lines];
+                }
+            }
+        }
+
+        public override void Write(string? message) => WriteLine(message);
+
+        public override void WriteLine(string? message)
+        {
+            lock (_lines)
+            {
+                _lines.Add(message ?? string.Empty);
+            }
         }
     }
 }
