@@ -101,6 +101,32 @@
                     <Image Height="16" Source="{StaticResource ZoomInImage}" Width="16" />
                 </Button>
             </UniformGrid>
+            <UniformGrid Columns="3">
+                <Button
+                    AutomationProperties.Name="{CompiledBinding ParentWindowContext.Translation.RotateLeft.Value}"
+                    Classes="cropAction hover"
+                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.RotateLeft}"
+                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.RotateLeft.Value}">
+                    <Path Data="{StaticResource RotateLeftGeometry}" Fill="{DynamicResource MainTextColor}" Height="16" Stretch="Uniform" Width="16" />
+                </Button>
+                <Button
+                    AutomationProperties.Name="{CompiledBinding ParentWindowContext.Translation.RotateRight.Value}"
+                    Classes="cropAction hover"
+                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.RotateRight}"
+                    ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.RotateRight.Value}">
+                    <Path Data="{StaticResource RotateRightGeometry}" Fill="{DynamicResource MainTextColor}" Height="16" Stretch="Uniform" Width="16" />
+                </Button>
+                <Button
+                    AutomationProperties.Name="{CompiledBinding Orientation.FlipLabel.Value}"
+                    Classes="cropAction hover"
+                    Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.Flip}"
+                    ToolTip.Tip="{CompiledBinding Orientation.FlipLabel.Value}">
+                    <Path Data="{StaticResource FlipGeometry}" Fill="{DynamicResource MainTextColor}" Height="16" Stretch="Uniform" Width="16" />
+                </Button>
+            </UniformGrid>
             <UniformGrid Columns="2" Margin="0,8,0,0">
                 <Button
                     Background="{DynamicResource AccentColor}"

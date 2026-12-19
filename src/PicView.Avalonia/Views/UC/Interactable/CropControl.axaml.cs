@@ -144,7 +144,8 @@ public partial class CropControl : UserControl, IZoomScrollTarget
 
         if (tab.Crop is { } crop && TopLevel.GetTopLevel(this) is MainWindow mainWindow)
         {
-            mainWindow.MainWindowInitializer.FollowCropWindow(tab, crop).AddTo(ref _disposables);
+            mainWindow.MainWindowInitializer.FollowCropWindow(tab, crop, shown => SizeBorder.IsVisible = !shown)
+                .AddTo(ref _disposables);
         }
     }
 

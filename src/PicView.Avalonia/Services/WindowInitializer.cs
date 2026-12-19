@@ -235,7 +235,7 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     /// and leaves the preference alone; turning the preference on again shows it. Unloading the surface (including a
     /// tab switch) leaves the preference alone.
     /// </summary>
-    internal IDisposable FollowCropWindow(TabViewModel tab, CropViewModel crop)
+    internal IDisposable FollowCropWindow(TabViewModel tab, CropViewModel crop, Action<bool> onVisibilityChanged)
     {
         const SecondaryWindowKind kind = SecondaryWindowKind.Crop;
         // A crop is asked for, so the settings may be published for it
@@ -251,6 +251,7 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             .DistinctUntilChanged()
             .Subscribe(show =>
             {
+                onVisibilityChanged(show);
                 if (show)
                 {
                     Open();

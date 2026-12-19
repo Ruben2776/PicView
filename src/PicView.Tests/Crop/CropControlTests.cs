@@ -223,9 +223,11 @@ public class CropControlTests
             {
                 var toggle = settings.ShowCropWindowToggleButton;
                 Assert.True(toggle.IsChecked);
+                Assert.False(surface.SizeBorder.IsVisible);
                 Assert.IsAssignableFrom<Window>(TopLevel.GetTopLevel(tools.ViewOf(kind))).Close();
                 Settle(window);
                 Assert.False(tools.IsOpen(kind));
+                Assert.True(surface.SizeBorder.IsVisible);
                 Assert.True(toggle.IsChecked);
                 Assert.True(Settings.UIProperties.ShowCropWindow);
                 Assert.Same(crop, tab.Crop);
@@ -246,9 +248,11 @@ public class CropControlTests
                 toggle.IsChecked = false;
                 Settle(window);
                 Assert.False(tools.IsOpen(kind));
+                Assert.True(surface.SizeBorder.IsVisible);
                 toggle.IsChecked = true;
                 Settle(window);
                 Assert.True(tools.IsOpen(kind));
+                Assert.False(surface.SizeBorder.IsVisible);
                 var view = Assert.IsType<CropView>(tools.ViewOf(kind));
                 view.CropWindowMenu.Open();
                 Settle(window);
@@ -399,6 +403,8 @@ public class CropControlTests
         => WithLaidOutCrop((tab, crop) =>
         {
             // The view shows 100 by 75 of the image from 300, 212.5, and the selection touches its top
+            tab.Crop!.WindowClosed.Value = true;
+            crop.UpdateLayout();
             tab.Crop!.SetSelection(320, 213, 40, 30);
 
             crop.ZoomPanControl.ShowChildAt(4, new Point(350, 250));

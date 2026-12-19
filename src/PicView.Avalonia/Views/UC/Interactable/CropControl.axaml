@@ -57,6 +57,34 @@
             <Separator />
             <customControls:StyledMenuItem
                 Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.RotateLeft}"
+                Header="{CompiledBinding ParentWindowContext.Translation.RotateLeft.Value}"
+                StaysOpenOnClick="True">
+                <MenuItem.Icon>
+                    <Path Data="{StaticResource RotateLeftGeometry}" Fill="{DynamicResource MainTextColor}" Height="14" Stretch="Uniform" Width="14" />
+                </MenuItem.Icon>
+            </customControls:StyledMenuItem>
+            <customControls:StyledMenuItem
+                Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.RotateRight}"
+                Header="{CompiledBinding ParentWindowContext.Translation.RotateRight.Value}"
+                StaysOpenOnClick="True">
+                <MenuItem.Icon>
+                    <Path Data="{StaticResource RotateRightGeometry}" Fill="{DynamicResource MainTextColor}" Height="14" Stretch="Uniform" Width="14" />
+                </MenuItem.Icon>
+            </customControls:StyledMenuItem>
+            <customControls:StyledMenuItem
+                Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.Flip}"
+                Header="{CompiledBinding Orientation.FlipLabel.Value}"
+                StaysOpenOnClick="True">
+                <MenuItem.Icon>
+                    <Path Data="{StaticResource FlipGeometry}" Fill="{DynamicResource MainTextColor}" Height="14" Stretch="Uniform" Width="14" />
+                </MenuItem.Icon>
+            </customControls:StyledMenuItem>
+            <Separator />
+            <customControls:StyledMenuItem
+                Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.ZoomIn}"
                 Header="{CompiledBinding ParentWindowContext.Translation.ZoomIn.Value}">
                 <MenuItem.Icon>
