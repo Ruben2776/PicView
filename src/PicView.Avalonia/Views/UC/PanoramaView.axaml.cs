@@ -26,7 +26,8 @@ public partial class PanoramaView : UserControl, IDisposable
         Viewport.ViewChanged += OnViewChanged;
     }
 
-    /// <summary>Raised on the UI thread when the view is closed, so the image can take the input back.</summary>
+    /// <summary>Raised on the UI thread when the Exit button asks to close the view. The view stays up until its
+    /// owner hides it.</summary>
     public event EventHandler? ExitRequested;
 
     /// <summary>Shows <paramref name="texture"/> as the sphere. The viewport takes its own reference to it.</summary>
@@ -100,11 +101,7 @@ public partial class PanoramaView : UserControl, IDisposable
 
     private void OnAutoRotateClick(object? sender, RoutedEventArgs e) => ToggleAutoRotate();
 
-    private void OnExitClick(object? sender, RoutedEventArgs e)
-    {
-        Hide();
-        ExitRequested?.Invoke(this, EventArgs.Empty);
-    }
+    private void OnExitClick(object? sender, RoutedEventArgs e) => ExitRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnFieldOfViewChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {

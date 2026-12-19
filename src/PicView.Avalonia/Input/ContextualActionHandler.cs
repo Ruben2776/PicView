@@ -143,7 +143,7 @@ public sealed class ContextualActionHandler(MainWindow window, MainWindowViewMod
         switch (contextualAction)
         {
             case Cancel:
-                viewer.HidePanorama();
+                viewer.ClosePanoramaByUser();
                 return true;
             case PlayPause:
                 viewer.TogglePanoramaAutoRotate();

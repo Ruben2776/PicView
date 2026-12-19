@@ -1,4 +1,5 @@
-using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Views.Components;
+using PicView.Core.Keybindings;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Panorama;
@@ -8,27 +9,18 @@ namespace PicView.Avalonia.Panorama;
 /// </summary>
 public static class PanoramaManager
 {
-    /// <summary>Whether the active tab shows its image as a sphere.</summary>
-    public static bool IsPanoramaActive(MainWindowViewModel vm) => ViewerOf(vm)?.IsPanoramaActive ?? false;
-
     /// <summary>
-    /// Opens the active tab's image as a sphere, or closes it when it already is one. Does nothing when the image
-    /// is not a panorama, or when the tab shows a pair.
+    /// Opens the active tab's image as a sphere, or closes it, as the user's choice, when it is opening or open. Does
+    /// nothing when the Panorama Action is unavailable, or when the tab shows a pair.
     /// </summary>
     public static async ValueTask ToggleAsync(MainWindowViewModel vm)
     {
-        if (ViewerOf(vm) is not { } viewer)
+        if (!vm.Availability.Allows(Actions.Panorama) || ViewerOf(vm) is not { } viewer)
         {
             return;
         }
 
-        if (viewer.IsPanoramaActive)
-        {
-            viewer.HidePanorama();
-            return;
-        }
-
-        await viewer.ShowPanoramaAsync().ConfigureAwait(true);
+        await viewer.TogglePanoramaAsync().ConfigureAwait(true);
     }
 
     private static ImageViewer? ViewerOf(MainWindowViewModel vm)
