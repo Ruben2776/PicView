@@ -33,7 +33,7 @@ A generic Action, such as `Confirm`, `Cancel`, `PlayPause`, `NextFrame`, `SpeedU
 _Avoid_: Mode action, special key
 
 **Blocking Input Mode**:
-An Input Mode in which only the Actions it handles run; every other Keybind does nothing. Dialog, Renaming, Crop and Panorama are blocking. Crop handles its Contextual Actions and the zoom Actions, `ZoomIn`, `ZoomOut` and `ResetZoom`, since the crop view zooms. Crop and Dialog also let Window Actions run. Panorama turns the view inside the sphere that the shown 360 photo is drawn as, so it runs only `Panorama` and the Window Actions.
+An Input Mode in which only the Actions it handles run; every other Keybind does nothing. Dialog, Renaming and Crop are blocking. Crop handles its Contextual Actions and the zoom Actions, `ZoomIn`, `ZoomOut` and `ResetZoom`, since the crop view zooms. Crop and Dialog also let Window Actions run.
 _Avoid_: Modal mode, exclusive mode
 
 **Default Action**:
@@ -41,7 +41,7 @@ What `Confirm` does in the Dialog Input Mode: the top dialog's main button, such
 _Avoid_: Enter action, OK button
 
 **Non-blocking Input Mode**:
-An Input Mode that overrides specific Actions, disallows Actions that need a still image (such as `Crop` and `Panorama`), and lets every other Keybind work as usual. Motion Photo, Animated Image and Gallery are non-blocking.
+An Input Mode that overrides specific Actions, disallows Actions that need a still image (such as `Crop` and `Panorama`), and lets every other Keybind work as usual. Motion Photo, Animated Image, Gallery and Panorama are non-blocking. Panorama ranks below Gallery and disallows turning, flipping and `Crop`, since the sphere is not the flat picture.
 _Avoid_: Overlay mode, passive mode
 
 **Window Action**:
@@ -188,7 +188,7 @@ Pausing an animated image and moving it one frame forward or back, `NextFrame` a
 _Avoid_: Frame advance, fast-forward, rewind, seek
 
 **Panorama**:
-A 360 photo, stored as an equirectangular image in which the whole sphere is flattened into a 2:1 picture. A Tab shows one as a sphere the view is turned inside of: dragging turns it, the wheel widens or narrows the view, `PlayPause` starts a slow drift, the arrow keys step it, and `Panorama` or Escape closes it. A Tab opened on another image closes it. The `GPano` XMP packet says a file is one; the 2:1 shape alone is taken as one when no packet does.
+A 360 photo, stored as an equirectangular image in which the whole sphere is flattened into a 2:1 picture. A Tab shows one as a sphere the view is turned inside of, drawn from a copy of the shown image. Dragging turns it, the wheel and the zoom Actions (`ZoomIn`, `ZoomOut`) widen or narrow the view, `ResetZoom` resets it, `PlayPause` starts a slow drift, the arrow keys step it, and `Panorama` or Escape closes it. Showing another image, switching Tabs, side-by-side, comparison, `Crop` and Close image close it. A close the user asked for is remembered until another image is shown, and opening the sphere again by hand takes it back. Only a file whose `GPano` XMP packet says it is a panorama opens by itself; the 2:1 shape is still recognized, but only makes the picture openable with `Panorama`.
 _Avoid_: 360 viewer, VR photo, spherical photo, panorama mode
 
 **AI Metadata**:
