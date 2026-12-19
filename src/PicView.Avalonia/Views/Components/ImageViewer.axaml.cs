@@ -327,7 +327,10 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
     /// <summary>Starts or stops the slow drift around the sphere.</summary>
     public void TogglePanoramaAutoRotate() => Panorama.ToggleAutoRotate();
 
-    /// <summary>Looks straight ahead again at the field of view the sphere opened with, as the reset Actions do.</summary>
+    /// <summary>
+    /// Looks straight ahead again, with the field of view fitted anew to the viewer's current shape, as the reset
+    /// Actions do.
+    /// </summary>
     public void ResetSphereView() => Panorama.Viewport.ResetView();
 
     /// <summary>
