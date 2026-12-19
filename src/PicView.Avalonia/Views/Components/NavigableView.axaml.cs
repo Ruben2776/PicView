@@ -167,10 +167,11 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
         // unless the expanded gallery or a dialog over it takes the wheel. The mode is the one the Keybinds go by
         if (InputModes.StateOf(mainWindow).Resolve() is InputMode.Panorama)
         {
-            // A sideways touchpad swipe has no vertical delta, and is no zoom either way
-            if (e.Delta.Y is not 0)
+            // By the wheel's delta, not a step per event: a precision touchpad or a high-resolution wheel sends a
+            // fraction of a notch at a time. A sideways swipe has no vertical delta, and is no zoom either way
+            if (e.Delta.Y is not 0 && viewer is ImageViewer imageViewer)
             {
-                viewer.ZoomAt(e.Delta.Y > 0, viewer.ZoomPointer(e));
+                imageViewer.ZoomSphereBy(e.Delta.Y);
             }
 
             e.Handled = true;

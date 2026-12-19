@@ -332,6 +332,12 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
     private static double SphereZoomFactor(bool zoomIn) => zoomIn ? SphereZoomStep : 1 / SphereZoomStep;
 
     /// <summary>
+    /// Zooms the sphere by <paramref name="steps"/> zoom steps, as the wheel does: a mouse notch is one step, and a
+    /// precision touchpad or a high-resolution wheel sends a fraction of one at a time. Positive zooms in.
+    /// </summary>
+    internal void ZoomSphereBy(double steps) => Panorama.Viewport.Zoom(Math.Pow(SphereZoomStep, steps));
+
+    /// <summary>
     /// Follows what <paramref name="tabViewModel"/> shows now: closes a sphere that belongs to another image or may no
     /// longer be shown, and opens a GPano panorama by itself.
     /// May be called from any thread; UI work is marshalled to the UI thread.
@@ -405,7 +411,14 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
         // ZoomPanControl ignores IsEnabled, so otherwise the hidden flat image would zoom
         if (_tab.IsPanoramaOpen.Value)
         {
-            Panorama.Viewport.Zoom(SphereZoomFactor(e.Delta.Y > 0));
+            // A magnify carries how far the fingers spread apart since the last one, as a fraction: positive spreads.
+            // The view narrows by as much, so the sphere follows the fingers
+            var magnification = 1 + e.Delta.Y;
+            if (magnification > 0)
+            {
+                Panorama.Viewport.Zoom(1 / magnification);
+            }
+
             return;
         }
 

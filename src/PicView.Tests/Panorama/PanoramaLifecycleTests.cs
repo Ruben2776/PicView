@@ -9,6 +9,7 @@ using PicView.Avalonia.Navigation;
 using PicView.Avalonia.Panorama;
 using PicView.Avalonia.Views.Components;
 using PicView.Avalonia.Views.UC;
+using PicView.Core.Keybindings;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Panorama;
@@ -185,6 +186,26 @@ public class PanoramaLifecycleTests
 
             Assert.True(sphere.VerticalFovDegrees < 50);
             // The flat image under the sphere is hidden, and stays as it was
+            Assert.Equal(1, viewer.FindControl<ZoomPanControl>("ZoomPanControl")!.Scale);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task ZoomIn_ScrollingEnabledPanoramaOpen_NarrowsFieldOfView()
+    {
+        await WithViewerAsync(async (window, vm, tab, viewer) =>
+        {
+            // As the scrolling toggle sets it: scrolling shows the flat image at its fitted width, which the sphere is not
+            vm.WindowSettings.IsScrollingEnabled.Value = true;
+            tab.Display(PanoramaModel("a.jpg"));
+            await WaitOpenAsync(tab, viewer);
+            Assert.True(vm.Availability.Allows(Actions.ZoomIn));
+            var sphere = PanoramaOf(viewer).Viewport;
+            sphere.SetVerticalFieldOfView(50);
+
+            await ViewerActions.ZoomIn(vm);
+
+            Assert.True(sphere.VerticalFovDegrees < 50);
             Assert.Equal(1, viewer.FindControl<ZoomPanControl>("ZoomPanControl")!.Scale);
         });
     }

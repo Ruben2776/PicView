@@ -263,6 +263,43 @@ public class NavigableViewTests
         });
     }
 
+    [AvaloniaTheory]
+    // A precision touchpad or a high-resolution wheel sends a fraction of a notch at a time, and a mouse notch is one
+    [InlineData(0.1)]
+    [InlineData(1.0)]
+    [InlineData(-1.0)]
+    [InlineData(-0.25)]
+    public async Task Wheel_OverOpenPanorama_ZoomsByTheWheelDelta(double delta)
+    {
+        await WithSphereAsync((window, vm, tab, nav, viewer, sphere) =>
+        {
+            Assert.True(WheelOver(sphere, delta));
+
+            // 50° is where WithSphereAsync leaves the sphere; one notch multiplies it by 0.85
+            Assert.Equal(50 * Math.Pow(0.85, delta), sphere.VerticalFovDegrees, 9);
+            Assert.Equal(1, viewer.ZoomPanControl.Scale);
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0.1)]
+    [InlineData(-0.1)]
+    public async Task Magnify_OverOpenPanorama_ZoomsByTheMagnification(double magnification)
+    {
+        await WithSphereAsync((window, vm, tab, nav, viewer, sphere) =>
+        {
+            nav.HoverBar.RaiseEvent(new PointerDeltaEventArgs(InputElement.PointerTouchPadGestureMagnifyEvent,
+                nav.HoverBar, new Pointer(0, PointerType.Touch, true), window, default,
+                (ulong)Environment.TickCount64, new PointerPointProperties(), KeyModifiers.None,
+                new Vector(magnification, magnification)));
+            Dispatcher.UIThread.RunJobs();
+
+            // Fingers spread a tenth further apart show a tenth more: the view is that much narrower
+            Assert.Equal(50 / (1 + magnification), sphere.VerticalFovDegrees, 9);
+            Assert.Equal(1, viewer.ZoomPanControl.Scale);
+        });
+    }
+
     // An image shaped like a panorama, opened as a sphere by the user, with wheel up bound to zoom in as in
     // WithWheelZoom
     private static Task WithSphereAsync(
@@ -333,11 +370,13 @@ public class NavigableViewTests
         });
 
     // Raised on the control, so it routes through its ancestors as a wheel over it does. Returns whether it was used
-    private static bool WheelUpOver(Control control)
+    private static bool WheelUpOver(Control control) => WheelOver(control, 1);
+
+    private static bool WheelOver(Control control, double deltaY)
     {
         var e = new PointerWheelEventArgs(control, new Pointer(0, PointerType.Mouse, true),
             (Visual)TopLevel.GetTopLevel(control)!, default, (ulong)Environment.TickCount64,
-            new PointerPointProperties(), KeyModifiers.None, new Vector(0, 1));
+            new PointerPointProperties(), KeyModifiers.None, new Vector(0, deltaY));
         control.RaiseEvent(e);
         Dispatcher.UIThread.RunJobs();
         return e.Handled;
