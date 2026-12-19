@@ -3,16 +3,8 @@ using PicView.Avalonia.Crop;
 
 namespace PicView.Tests.Crop;
 
-/// <summary>
-/// A crop opens with its selection in the middle of the part of the image the view shows, so a crop started on a
-/// zoomed image has its selection on screen (ADR-0027).
-/// </summary>
 public class CropLayoutManagerTests
 {
-    [Fact]
-    public void DefaultSelection_OnAWholeLargeImage_IsTwoHundredSquareInItsCentre()
-        => Assert.Equal(new Rect(400, 275, 200, 200), CropLayoutManager.DefaultSelection(new Rect(0, 0, 1000, 750)));
-
     private static readonly Rect Image = new(0, 0, 1000, 750);
 
     // What a view zoomed four times shows; a handle is then 5 wide on the canvas and the label a quarter of its size
@@ -79,8 +71,4 @@ public class CropLayoutManagerTests
     public void PlaceLabel_AtTheRightOfAZoomedView_StaysInsideTheView()
         => Assert.Equal(new Point(370, 230),
             CropLayoutManager.PlaceLabel(new Point(397.5, 260), Label, Zoomed, 4));
-
-    [Fact]
-    public void DefaultSelection_OnASmallVisiblePart_IsHalfOfItInItsCentre()
-        => Assert.Equal(new Rect(175, 100, 150, 100), CropLayoutManager.DefaultSelection(new Rect(100, 50, 300, 200)));
 }

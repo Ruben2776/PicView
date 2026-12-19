@@ -1,8 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.WindowBehavior;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
 using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
@@ -11,50 +9,6 @@ namespace PicView.Avalonia.Crop;
 
 public class CropLayoutManager(CropControl control)
 {
-    private const int DefaultSelectionSize = 200;
-
-    public void InitializeLayout(MainWindowViewModel vm)
-    {
-        if (control.DataContext is not TabViewModel tab || tab.Crop is null)
-        {
-            return;
-        }
-
-        // With a crop the size is the image as shown times the Fit Scale, so it is not a number only when the Fit
-        // Scale is not, and then there is no size to place a selection in
-        var shown = control.ShownImageRect();
-        var imageWidth = shown.Width;
-        var imageHeight = shown.Height;
-        if (double.IsNaN(imageWidth) || double.IsNaN(imageHeight))
-        {
-            return;
-        }
-
-        // In the part of the image the view shows, which is all of it unless the crop opened zoomed in
-        var visible = control.VisibleSurfaceRect();
-        if (visible.Width <= 0 || visible.Height <= 0)
-        {
-            visible = new Rect(0, 0, imageWidth, imageHeight);
-        }
-
-        var selection = DefaultSelection(visible);
-        tab.Crop.SetSelection(selection.X, selection.Y, selection.Width, selection.Height);
-
-        UpdateLayout();
-    }
-
-    /// <summary>
-    /// The selection a crop opens with: <see cref="DefaultSelectionSize"/> a side, or half of a side of
-    /// <paramref name="visible"/> too short to hold twice that, in the centre of <paramref name="visible"/>.
-    /// </summary>
-    internal static Rect DefaultSelection(Rect visible)
-    {
-        var width = visible.Width >= DefaultSelectionSize * 2 ? DefaultSelectionSize : visible.Width / 2;
-        var height = visible.Height >= DefaultSelectionSize * 2 ? DefaultSelectionSize : visible.Height / 2;
-        return new Rect(visible.X + (visible.Width - width) / 2, visible.Y + (visible.Height - height) / 2, width,
-            height);
-    }
-
     public void UpdateLayout()
     {
         try
@@ -87,7 +41,6 @@ public class CropLayoutManager(CropControl control)
             return;
         }
         
-        var vm = tab.ParentWindowContext;
         var image = control.ShownImageRect();
         if (double.IsNaN(image.Width) || double.IsNaN(image.Height))
         {

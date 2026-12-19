@@ -52,7 +52,7 @@ public class CropViewModel : IDisposable
         _sourcePixelHeight = imagePixelHeight;
         Orientation = orientation?.Current.CurrentValue ?? Orientation.Upright;
         (ShownPixelWidth, ShownPixelHeight) = OrientedRect.ShownSize(Orientation, imagePixelWidth, imagePixelHeight);
-        Refit();
+        SetPixels(new PixelArea(0, 0, ShownPixelWidth, ShownPixelHeight));
         _orientationSubscription = orientation?.Current.Subscribe(Follow);
     }
 

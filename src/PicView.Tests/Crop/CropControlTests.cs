@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Services;
@@ -698,12 +699,24 @@ public class CropControlTests
             Assert.True(tab.Orientation.Current.CurrentValue.IsFlipped);
         });
 
+    [AvaloniaTheory]
+    [InlineData(1, 300)]
+    [InlineData(4, 300)]
+    [InlineData(1, 600)]
+    public void OpeningCrop_SelectsEverySourcePixel(double zoom, int height)
+        => WithLaidOutCrop((_, _, tab, surface) =>
+        {
+            Assert.Equal(new PixelArea(0, 0, 400, (uint)height), tab.Crop!.SourceSelection);
+            Assert.Equal(400 / zoom, surface.VisibleSurfaceRect().Width, 5);
+        }, height, zoom);
+
     private static void WithLaidOutCrop(Action<TabViewModel, CropControl> test, double imageHeight = 300)
         => WithLaidOutCrop((_, _, tab, crop) => test(tab, crop), imageHeight);
 
     // A crop of a 400 by 300 image shown at its pixel size in a view of the same size, hosted and laid out
     private static void WithLaidOutCrop(
-        Action<TestMainWindow, MainWindowViewModel, TabViewModel, CropControl> test, double imageHeight = 300)
+        Action<TestMainWindow, MainWindowViewModel, TabViewModel, CropControl> test, double imageHeight = 300,
+        double openingZoom = 1)
         => WithWindow((window, vm, tab) =>
         {
             vm.ImageWidth.Value = 400;
@@ -714,6 +727,11 @@ public class CropControlTests
             tab.Zoom.SetFitScale(1);
             tab.Crop = new CropViewModel(tab.Zoom, 400, (uint)imageHeight, tab.Orientation);
             var crop = Assert.IsType<CropControl>(ViewOf(tab));
+            if (openingZoom > 1)
+            {
+                crop.SetZoomView(new ZoomView(openingZoom, 0.5, 0.5));
+            }
+
             window.Content = new ContentControl { Content = crop };
             Settle(window);
             Assert.True(crop.IsLoaded);

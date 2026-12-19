@@ -73,11 +73,13 @@ public partial class CropControl : UserControl, IZoomScrollTarget
             var item = new StyledMenuItem { Header = $"{across}:{down}" };
             item.Click += (_, _) =>
             {
-                if (DataContext is TabViewModel { Crop: { } crop })
+                if (DataContext is not TabViewModel { Crop: { } crop })
                 {
-                    crop.ChoosePreset(index);
-                    UpdateSelectionLayout();
+                    return;
                 }
+
+                crop.ChoosePreset(index);
+                UpdateSelectionLayout();
             };
             AspectRatioItem.Items.Add(item);
         }
@@ -101,7 +103,7 @@ public partial class CropControl : UserControl, IZoomScrollTarget
 
     private void OnControlLoaded(object? sender, RoutedEventArgs e)
     {
-        // The view comes first, since the default selection is placed in the part of the image it shows
+        // Restore the opening zoom before view changes can clamp the full-image selection.
         if (PendingZoomView is { } pending)
         {
             PendingZoomView = null;
@@ -143,17 +145,19 @@ public partial class CropControl : UserControl, IZoomScrollTarget
             }, DebugHelper.LogError(nameof(CropControl), nameof(Refit)))
             .AddTo(ref _disposables);
 
-        if (tab.Crop is { } crop && TopLevel.GetTopLevel(this) is MainWindow mainWindow)
+        if (tab.Crop is not { } crop || TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
         {
-            mainWindow.MainWindowInitializer.FollowCropWindow(tab, crop).AddTo(ref _disposables);
-            var settings = window.AppSettings.Activate();
-            settings.ShowCropWindow.CombineLatest(crop.WindowClosed, (show, closed) => show && !closed)
-                .CombineLatest(settings.HideSizePreviewWhenWindowIsOpen, (open, hide) => open && hide)
-                .CombineLatest(settings.ShowSizePreview, (hidden, enabled) => enabled && !hidden)
-                .Subscribe(visible => SizeBorder.IsVisible = visible,
-                    DebugHelper.LogError(nameof(CropControl), nameof(OnControlLoaded)))
-                .AddTo(ref _disposables);
+            return;
         }
+
+        mainWindow.MainWindowInitializer.FollowCropWindow(tab, crop).AddTo(ref _disposables);
+        var settings = window.AppSettings.Activate();
+        settings.ShowCropWindow.CombineLatest(crop.WindowClosed, (show, closed) => show && !closed)
+            .CombineLatest(settings.HideSizePreviewWhenWindowIsOpen, (open, hide) => open && hide)
+            .CombineLatest(settings.ShowSizePreview, (hidden, enabled) => enabled && !hidden)
+            .Subscribe(visible => SizeBorder.IsVisible = visible,
+                DebugHelper.LogError(nameof(CropControl), nameof(OnControlLoaded)))
+            .AddTo(ref _disposables);
     }
 
     /// <summary>
@@ -237,10 +241,7 @@ public partial class CropControl : UserControl, IZoomScrollTarget
         }
 
         InitializeResizeHandlers();
-        if (DataContext is TabViewModel tab)
-        {
-            _layoutManager.InitializeLayout(tab.ParentWindowContext);
-        }
+        _layoutManager.UpdateLayout();
 
 
         MainRectangle.PointerPressed += _dragHandler.OnDragStart;
@@ -333,8 +334,8 @@ public partial class CropControl : UserControl, IZoomScrollTarget
     /// </summary>
     private void KeepSelectionInView()
     {
-        // Before the first layout there is no selection to keep
-        if (!_isLoadedOnce || DataContext is not TabViewModel { Crop: { } crop } tab)
+        // Restoring the opening zoom must leave the full image selected.
+        if (!_isLoadedOnce || DataContext is not TabViewModel { Crop: { } crop })
         {
             return;
         }
