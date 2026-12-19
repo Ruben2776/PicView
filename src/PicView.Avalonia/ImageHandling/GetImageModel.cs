@@ -671,6 +671,8 @@ public static class GetImageModel
             return;
         }
 
+        // Upright already: an image whose EXIF orientation turns it is decoded by ImageMagick into this same instance,
+        // which AutoOrient turns in place, so its size is the shown bitmap's and not the pinged one
         var width = magickImage.Width;
         var height = magickImage.Height;
         if (width is 0 || height is 0)

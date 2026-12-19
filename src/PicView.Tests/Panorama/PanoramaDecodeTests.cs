@@ -61,10 +61,47 @@ public class PanoramaDecodeTests : IDisposable
         Assert.Null(model.Panorama);
     }
 
-    private FileInfo CreateImage(string name, uint width, uint height, MagickFormat format, string? xmpPacket)
+    [AvaloniaFact]
+    public async Task GetImageModelAsync_TallJpegTurnedUpright_SetsTheUprightPanorama()
+    {
+        // Stored on its side, 1000x2000; EXIF orientation 6 shows it upright as a 2:1 picture
+        var file = CreateImage("turned.jpg", 1000, 2000, MagickFormat.Jpeg, null, Orientation.RightTop);
+
+        using var model = await GetImageModel.GetImageModelAsync(file);
+
+        // Guard: the bitmap is shown upright
+        Assert.Equal(2000u, model.PixelWidth);
+        Assert.Equal(PanoramaSource.AspectRatio, model.Panorama!.Source);
+        Assert.Equal(2000u, model.Panorama.Width);
+        Assert.Equal(1000u, model.Panorama.Height);
+        Assert.Equal(2000u, model.Panorama.FullWidth);
+        Assert.Equal(1000u, model.Panorama.FullHeight);
+    }
+
+    [AvaloniaFact]
+    public async Task GetImageModelAsync_WideJpegTurnedUpright_IsNoPanorama()
+    {
+        // Stored 2:1, but EXIF orientation 6 shows it upright as a 1:2 picture, which is not a sphere
+        var file = CreateImage("standing.jpg", 2000, 1000, MagickFormat.Jpeg, null, Orientation.RightTop);
+
+        using var model = await GetImageModel.GetImageModelAsync(file);
+
+        Assert.Equal(1000u, model.PixelWidth);
+        Assert.Null(model.Panorama);
+    }
+
+    private FileInfo CreateImage(string name, uint width, uint height, MagickFormat format, string? xmpPacket,
+        Orientation orientation = Orientation.Undefined)
     {
         using var image = new MagickImage(MagickColors.SkyBlue, width, height);
         var path = Path.Combine(_directory, name);
+        if (orientation is not Orientation.Undefined)
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.Orientation, (ushort)orientation);
+            image.SetProfile(exif);
+            image.Orientation = orientation;
+        }
 
         // Magick writes a PNG's XMP after the pixels, where a ping does not reach it, so a PNG gets its packet
         // as an iTXt chunk straight after the header, where a camera-style reader finds it
