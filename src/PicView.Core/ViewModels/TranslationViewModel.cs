@@ -321,6 +321,7 @@ public class TranslationViewModel
         Reset.Value = t.Reset;
         ResetButtonText.Value = t.ResetButtonText;
         ResetPreset.Value = t.ResetPreset;
+        ResetSelection.Value = t.ResetSelection;
         ResetZoom.Value = t.ResetZoom;
         ResetZoomOnChange.Value = t.ResetZoomOnChange;
         Resize.Value = t.Resize;
@@ -771,6 +772,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Reset { get; } = new();
     public BindableReactiveProperty<string?> ResetButtonText { get; } = new();
     public BindableReactiveProperty<string?> ResetPreset { get; } = new();
+    public BindableReactiveProperty<string?> ResetSelection { get; } = new();
     public BindableReactiveProperty<string?> ResetZoom { get; } = new();
     public BindableReactiveProperty<string?> ResetZoomOnChange { get; } = new();
     public BindableReactiveProperty<string?> Resize { get; } = new();

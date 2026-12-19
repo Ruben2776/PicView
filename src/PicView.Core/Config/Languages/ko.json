@@ -387,6 +387,7 @@
   "ResetAlignment": "정렬 초기화",
   "ResetButtonText": "기본값으로 재설정",
   "ResetPreset": "사전 설정 초기화",
+  "ResetSelection": "선택 영역 초기화",
   "ResetZoom": "확대/축소 재설정",
   "ResetZoomOnChange": "이미지 변경 시 확대/축소 초기화",
   "Resize": "크기 조정",

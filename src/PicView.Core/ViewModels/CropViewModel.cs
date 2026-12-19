@@ -52,7 +52,7 @@ public class CropViewModel : IDisposable
         _sourcePixelHeight = imagePixelHeight;
         Orientation = orientation?.Current.CurrentValue ?? Orientation.Upright;
         (ShownPixelWidth, ShownPixelHeight) = OrientedRect.ShownSize(Orientation, imagePixelWidth, imagePixelHeight);
-        SetPixels(new PixelArea(0, 0, ShownPixelWidth, ShownPixelHeight));
+        ResetSelection();
         _orientationSubscription = orientation?.Current.Subscribe(Follow);
     }
 
@@ -176,6 +176,14 @@ public class CropViewModel : IDisposable
 
     /// <summary>Allow free resizing without changing the current selection.</summary>
     public void ChooseFreeform() => _lockedPreset.Value = -1;
+
+    /// <summary>Select the entire oriented image and allow free resizing.</summary>
+    public void ResetSelection()
+    {
+        ChooseFreeform();
+        ResetPresetBounds();
+        SetPixels(new PixelArea(0, 0, ShownPixelWidth, ShownPixelHeight));
+    }
 
     /// <summary>
     /// Moves the selection to a left and top edge in view units, rounded to whole image pixels and kept inside the

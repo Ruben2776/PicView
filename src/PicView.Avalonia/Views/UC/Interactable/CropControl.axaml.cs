@@ -64,6 +64,7 @@ public partial class CropControl : UserControl, IZoomScrollTarget
         ZoomPanControl.ViewChanged += KeepSelectionInView;
 
         // The menu takes the keyboard, so the window may never see Space released while it is open
+        ResetSelectionItem.Click += (_, _) => ResetSelection();
         FreeformItem.Click += (_, _) => (DataContext as TabViewModel)?.Crop?.ChooseFreeform();
         CropContextMenu.Opened += (_, _) => ZoomPanControl.OnWindowDeactivated();
         for (var i = 0; i < CropViewModel.AspectRatios.Length; i++)
@@ -197,6 +198,15 @@ public partial class CropControl : UserControl, IZoomScrollTarget
         // A disposed bag disposes whatever is added to it, so the next load, as when the tab is shown again, starts
         // a new one
         _disposables = default;
+    }
+
+    internal void ResetSelection()
+    {
+        if (DataContext is TabViewModel { Crop: { } crop })
+        {
+            crop.ResetSelection();
+            UpdateSelectionLayout();
+        }
     }
 
     /// <summary>Places the selection's rectangle, its handles and the dimming from the crop's selection.</summary>

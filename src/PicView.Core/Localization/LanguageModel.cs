@@ -398,6 +398,7 @@ public class LanguageModel
     public string? Reset { get; set; }
     public string? ResetButtonText { get; set; }
     public string? ResetPreset { get; set; }
+    public string? ResetSelection { get; set; }
     public string? ResetZoom { get; set; }
     public string? ResetZoomOnChange { get; set; }
     public string? Resize { get; set; }

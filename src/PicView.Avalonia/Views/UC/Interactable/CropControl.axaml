@@ -53,6 +53,9 @@
                         Width="12" />
                 </MenuItem.Icon>
             </customControls:StyledMenuItem>
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding ParentWindowContext.Translation.ResetSelection.Value}"
+                x:Name="ResetSelectionItem" />
             <customControls:StyledMenuItem Header="{CompiledBinding ParentWindowContext.Translation.AspectRatio.Value, Mode=OneWay}" x:Name="AspectRatioItem">
                 <customControls:StyledMenuItem Header="{CompiledBinding ParentWindowContext.Translation.Freeform.Value}" x:Name="FreeformItem" />
                 <Separator />

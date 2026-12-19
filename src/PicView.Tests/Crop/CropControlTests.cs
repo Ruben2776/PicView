@@ -96,6 +96,40 @@ public class CropControlTests
             Assert.DoesNotContain(view.PresetButtons, b => b.Classes.Contains("selected"));
         });
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ResetSelection_FromMenuOrWindow_SelectsFullImageInFreeform(bool fromMenu)
+        => WithLaidOutCrop((window, _, tab, surface) =>
+        {
+            var view = Assert.IsType<CropView>(window.MainWindowInitializer.ToolWindows.ViewOf(SecondaryWindowKind.Crop));
+            var crop = tab.Crop!;
+            crop.SetSelection(160, 120, 80, 60);
+            view.PresetButtons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(0, crop.LockedPreset.Value);
+
+            if (fromMenu)
+            {
+                surface.ResetSelectionItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            }
+            else
+            {
+                view.ResetSelectionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+
+            Settle(window);
+            Assert.Equal(new PixelArea(0, 0, 400, 300), crop.SourceSelection);
+            Assert.Equal(-1, crop.LockedPreset.Value);
+            Assert.Contains("selected", view.FreeformButton.Classes);
+            Assert.Equal(0, Canvas.GetLeft(surface.MainRectangle));
+            Assert.Equal(0, Canvas.GetTop(surface.MainRectangle));
+            Assert.Equal(2, surface.ZoomPanControl.Scale);
+
+            // The next preset uses the whole image, even after resetting a smaller selection.
+            crop.ChoosePreset(0);
+            Assert.Equal(new PixelArea(50, 0, 300, 300), crop.SourceSelection);
+        }, openingZoom: 2);
+
     [AvaloniaFact]
     public void CropTool_MenuSelection_MatchesTheOutlinedPresetAndFreeform()
         => WithLaidOutCrop((window, _, tab, surface) =>

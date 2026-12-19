@@ -59,6 +59,8 @@ public partial class CropView : UserControl
             Presets.Children.Add(preset);
         }
 
+        ResetSelectionButton.Click += (_, _) =>
+            ((DataContext as TabViewModel)?.CurrentView.Value as CropControl)?.ResetSelection();
         FreeformButton.Click += (_, _) => (DataContext as TabViewModel)?.Crop?.ChooseFreeform();
 
         // The view is moved to another host when docked or floated, so it follows the crop while it is loaded

@@ -387,6 +387,7 @@
   "ResetAlignment": "位置合わせをリセット",
   "ResetButtonText": "既定値にリセット",
   "ResetPreset": "プリセットをリセット",
+  "ResetSelection": "選択範囲をリセット",
   "ResetZoom": "ズームをリセット",
   "ResetZoomOnChange": "画像切り替え時にズームをリセット",
   "Resize": "サイズ変更",
