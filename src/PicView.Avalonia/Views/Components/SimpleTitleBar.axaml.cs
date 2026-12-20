@@ -18,6 +18,7 @@ namespace PicView.Avalonia.Views.Components;
 public partial class SimpleTitleBar : MainTitleBar
 {
     private static readonly Thickness MenuItemPadding = new(8);
+    private static readonly Thickness TruncatedItemPadding = new(2, 0, 2, 0);
 
     /// <summary>
     /// The main menu, created the first time it is opened.
@@ -67,9 +68,18 @@ public partial class SimpleTitleBar : MainTitleBar
 
     private void ShowMainMenu(bool isVisible)
     {
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        var titlebar = vm.TopTitlebarViewModel;
         if (!isVisible)
         {
             _mainMenu?.Close();
+            titlebar.IsBtnPanelVisible.Value = true;
+            titlebar.MaxItemWidth.Value = double.NaN;
+            LogoBorder.IsVisible = true;
             return;
         }
 
@@ -80,7 +90,21 @@ public partial class SimpleTitleBar : MainTitleBar
             LeftPanel.Children.Add(_mainMenu);
         }
 
+        // A menu that does not fit beside the logo and the window buttons takes the whole bar, its items shortened,
+        // as the standard titlebar's does, so none of them lies under the window buttons
+        titlebar.MaxItemWidth.Value = double.NaN;
         _mainMenu.SetTopItemPadding(MenuItemPadding);
+        // A menu just added has no laid-out items yet; the row it sits in gives it all the width it asks for
+        UpdateLayout();
+        var fits = LogoBorder.Bounds.Width + _mainMenu.DesiredSize.Width + WinBtnPanel.Bounds.Width <= Bounds.Width;
+        titlebar.IsBtnPanelVisible.Value = fits;
+        LogoBorder.IsVisible = fits;
+        if (!fits)
+        {
+            titlebar.MaxItemWidth.Value = Bounds.Width / _mainMenu.TopItemCount;
+            _mainMenu.SetTopItemPadding(TruncatedItemPadding);
+        }
+
         _mainMenu.OpenFirst();
     }
 

@@ -139,11 +139,67 @@ public class SimpleTitleBarTests
         }
     }
 
+    [AvaloniaFact]
+    public void LongTitle_IsShortened_AndKeepsTheWindowButtonsInside()
+    {
+        var vm = NewViewModel();
+        var titleBar = new SimpleTitleBar();
+        var window = ShowInMainWindow(vm, titleBar);
+        try
+        {
+            var title = titleBar.SharedEditableTitlebar!.FindControl<TextBlock>("TextBlock")!;
+            title.Text = new string('W', 200);
+            Dispatcher.UIThread.RunJobs();
+
+            var buttons = titleBar.FindControl<Control>("WinBtnPanel")!;
+            var close = titleBar.FindControl<Control>("CloseButton")!;
+            var buttonsLeft = buttons.TranslatePoint(new Point(0, 0), window)!.Value.X;
+            var closeRight = close.TranslatePoint(new Point(close.Bounds.Width, 0), window)!.Value.X;
+            var titleRight = title.TranslatePoint(new Point(title.Bounds.Width, 0), window)!.Value.X;
+            Assert.True(closeRight <= window.Bounds.Width + 0.5, $"Close ends at {closeRight}");
+            Assert.True(titleRight <= buttonsLeft + 0.5, $"The title ends at {titleRight}, the buttons start at {buttonsLeft}");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // A narrow window opens the main menu shortened, with the window buttons hidden, so no item lies under Close
+    [AvaloniaFact]
+    public void NarrowWindow_MainMenu_HidesTheWindowButtons_AndShrinksItsItems()
+    {
+        var vm = NewViewModel();
+        var titleBar = new SimpleTitleBar();
+        // The menu's text comes from the language, which tests leave empty, so the bar is narrower than the bare menu
+        var window = ShowInMainWindow(vm, titleBar, width: 200);
+        try
+        {
+            var buttons = titleBar.FindControl<Control>("WinBtnPanel")!;
+            vm.TopTitlebarViewModel.ToggleMenu();
+            Dispatcher.UIThread.RunJobs();
+
+            var menu = titleBar.GetVisualDescendants().OfType<MainMenu>().Single();
+            Assert.False(buttons.IsVisible);
+            Assert.Equal(titleBar.Bounds.Width / menu.TopItemCount, vm.TopTitlebarViewModel.MaxItemWidth.Value, 3);
+
+            vm.TopTitlebarViewModel.ToggleMenu();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(buttons.IsVisible);
+            Assert.True(double.IsNaN(vm.TopTitlebarViewModel.MaxItemWidth.Value));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     /// <summary>
     /// Shows <paramref name="titleBar"/> in a main window, on a layer that gives the main menu's popups an overlay
     /// to open in, as headless has no native popup host.
     /// </summary>
-    private static TestMainWindow ShowInMainWindow(MainWindowViewModel vm, MainTitleBar titleBar)
+    private static TestMainWindow ShowInMainWindow(MainWindowViewModel vm, MainTitleBar titleBar, double width = 600)
     {
         var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = titleBar };
         typeof(VisualLayerManager)
@@ -151,7 +207,7 @@ public class SimpleTitleBarTests
             .SetValue(layers, true);
         var window = new TestMainWindow(new NoOpModeAdapter())
         {
-            Width = 600, Height = 200, DataContext = vm, Content = layers
+            Width = width, Height = 200, DataContext = vm, Content = layers
         };
         window.Show();
         Dispatcher.UIThread.RunJobs();

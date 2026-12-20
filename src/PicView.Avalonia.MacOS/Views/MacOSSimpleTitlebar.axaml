@@ -10,22 +10,22 @@
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!--  The system's window buttons on the left and the title centered across the whole bar  -->
-    <Grid
-        Background="{DynamicResource TitleBarBackgroundColor}"
-        ColumnDefinitions="*,Auto,*"
-        x:Name="TopWindowBorder">
+    <!--
+        The system's window buttons on the left and the title centered across the whole bar, kept clear of the window
+        buttons on both sides so it stays centered and is shortened before it reaches them
+    -->
+    <Panel Background="{DynamicResource TitleBarBackgroundColor}" x:Name="TopWindowBorder">
 
         <!--  Traffic lights reserved  -->
         <Rectangle
-            Grid.Column="0"
             HorizontalAlignment="Left"
             Width="72" />
 
         <interactable:EditableTitlebar
             Background="Transparent"
             Foreground="{DynamicResource EditableTitlebarForeground}"
-            Grid.Column="1"
+            HorizontalAlignment="Center"
+            Margin="72,0"
             x:Name="EditableTitlebar" />
-    </Grid>
+    </Panel>
 </customControls:MainTitleBar>

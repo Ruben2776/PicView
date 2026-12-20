@@ -21,6 +21,11 @@ public partial class CustomTitleBar : MainTitleBar
     /// </summary>
     private MainMenu? _mainMenu;
 
+    /// <summary>
+    /// Follows the main menu's visibility while this titlebar is shown; a titlebar the window swaps out stops.
+    /// </summary>
+    private IDisposable? _menuSubscription;
+
     public CustomTitleBar()
     {
         InitializeComponent();
@@ -35,6 +40,11 @@ public partial class CustomTitleBar : MainTitleBar
         {
             InitializeEventHandlers();
         };
+        Unloaded += (_, _) =>
+        {
+            _menuSubscription?.Dispose();
+            _menuSubscription = null;
+        };
 
         if (OperatingSystem.IsWindows() && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
         {
@@ -45,12 +55,13 @@ public partial class CustomTitleBar : MainTitleBar
 
     private void InitializeEventHandlers()
     {
-        if (DataContext is not MainWindowViewModel vm || TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
+        if (_menuSubscription is not null || DataContext is not MainWindowViewModel vm ||
+            TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
         {
             return;
         }
 
-        Observable.EveryValueChanged(vm.TopTitlebarViewModel.IsMainMenuVisible, x => x.Value,
+        _menuSubscription = Observable.EveryValueChanged(vm.TopTitlebarViewModel.IsMainMenuVisible, x => x.Value,
                 mainWindow.FrameProvider)
             .Skip(1)
             .Subscribe( isVisible =>
@@ -71,8 +82,7 @@ public partial class CustomTitleBar : MainTitleBar
                 {
                     ClosedMenu(vm);
                 }
-            }, DebugHelper.LogError(nameof(CustomTitleBar), nameof(InitializeEventHandlers)))
-            .AddTo(mainWindow.Disposables);
+            }, DebugHelper.LogError(nameof(CustomTitleBar), nameof(InitializeEventHandlers)));
     }
 
     /// <summary>

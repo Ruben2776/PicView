@@ -10,17 +10,20 @@
     xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!--  The logo, the title centered across the whole bar, and the window buttons; no lines between them  -->
+    <!--
+        The logo, the title centered across the whole bar, and the window buttons; no lines between them. The title
+        keeps clear of the wider side (the three window buttons) on both sides, so it stays centered and is shortened
+        before it reaches the buttons
+    -->
     <Border
         Background="{DynamicResource TitleBarBackgroundColor}"
         BorderBrush="{DynamicResource TitleBarBorderColor}"
         BorderThickness="0,0,0,1"
         x:Name="TopWindowBorder">
-        <Grid ColumnDefinitions="*,Auto,*">
+        <Panel>
 
             <!--  The main menu goes after the logo when it is opened  -->
             <StackPanel
-                Grid.Column="0"
                 HorizontalAlignment="Left"
                 Orientation="Horizontal"
                 x:Name="LeftPanel">
@@ -36,13 +39,14 @@
             <interactable:EditableTitlebar
                 Background="Transparent"
                 Foreground="{DynamicResource EditableTitlebarForeground}"
-                Grid.Column="1"
+                HorizontalAlignment="Center"
                 IsVisible="{Binding TopTitlebarViewModel.IsEditableTitlebarVisible.Value}"
+                Margin="90,0"
                 x:Name="EditableTitlebar" />
 
             <StackPanel
-                Grid.Column="2"
                 HorizontalAlignment="Right"
+                IsVisible="{CompiledBinding TopTitlebarViewModel.IsBtnPanelVisible.Value}"
                 Orientation="Horizontal"
                 x:Name="WinBtnPanel">
 
@@ -111,6 +115,6 @@
                     x:Name="CloseButton" />
 
             </StackPanel>
-        </Grid>
+        </Panel>
     </Border>
 </customControls:MainTitleBar>

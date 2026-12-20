@@ -1,8 +1,13 @@
+using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Views.Components;
+using PicView.Avalonia.Views.Menu;
 using PicView.Core.Config;
 using PicView.Core.Models;
 using PicView.Core.Sizing;
@@ -134,6 +139,37 @@ public class TitlebarSwitchTests
         }
     }
 
+    // A swapped-out titlebar stops following the main menu, so it neither builds a menu of its own nor rewrites the
+    // shared menu state from its old width
+    [AvaloniaFact]
+    public void SwappedOutStandardTitlebar_StopsFollowingTheMainMenu()
+    {
+        var (window, vm) = ShowWindow();
+        try
+        {
+            var standard = window.SharedTitleBar!;
+            window.ApplyTitlebarStyle(TitlebarStyle.Simple);
+            NextFrame();
+
+            vm.TopTitlebarViewModel.ToggleMenu();
+            NextFrame();
+
+            Assert.Empty(standard.GetLogicalDescendants().OfType<MainMenu>());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static void NextFrame()
+    {
+        Dispatcher.UIThread.RunJobs();
+        // The standard titlebar follows the menu's visibility on each frame, and headless frames come on a timer
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+
     /// <summary>A main window whose content is the titlebar's host, as the platform windows put it.</summary>
     private sealed class TitlebarTestWindow() : TestMainWindow(new NoOpModeAdapter())
     {
@@ -146,7 +182,12 @@ public class TitlebarSwitchTests
 
         public void Start(TitlebarStyle style)
         {
-            Content = Host;
+            // Headless has no native popup host; the main menu's popups open on this overlay
+            var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = Host };
+            typeof(VisualLayerManager)
+                .GetProperty("EnablePopupOverlayLayer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(layers, true);
+            Content = layers;
             ShowTitleBar(CreateTitleBar(style));
         }
     }
