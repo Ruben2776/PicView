@@ -1,200 +1,237 @@
+<!--  Not clipped, so the line that cuts the window apart can run past it  -->
 <UserControl
+    ClipToBounds="False"
     x:Class="PicView.Avalonia.Views.UC.Previews.FadeButtonsPreview"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <Border
-        Background="{DynamicResource StartUpMenuBackground}"
-        BorderBrush="{DynamicResource GalleryItemBorderColor}"
-        BorderThickness="1"
-        ClipToBounds="True"
-        CornerRadius="4"
-        Height="110"
-        Width="290"
-        x:Name="Frame">
-        <Panel>
-            <!--  The window content  -->
-            <Viewbox Margin="22">
-                <Image Source="{StaticResource LogoImage}" x:Name="Logo" />
-            </Viewbox>
+    <UserControl.Resources>
+        <!--
+            The window's two pieces, cut apart along the line from its top-left corner to its right edge at 92
+            (y = 0.3172x), with a gap 8 wide: the smaller piece above the line and the bigger one below, each 4 from
+            it, which is 4.2 up or down across a line this steep. The window's own coordinates, as the line's
+        -->
+        <StreamGeometry x:Key="SplitClip">M10.09,-1 L291,-1 L291,88.1 Z M-1,3.88 L291,96.5 L291,111 L-1,111 Z</StreamGeometry>
+    </UserControl.Resources>
 
-            <!--  The buttons that fade in on mouse hover, while the interface is hidden  -->
-            <Panel x:Name="FadeButtons">
+    <!--  The window's size, so the window and the line's canvas share one origin however much room the preview gets  -->
+    <Panel Height="110" Width="290">
+        <Border
+            Background="{DynamicResource StartUpMenuBackground}"
+            BorderBrush="{DynamicResource GalleryItemBorderColor}"
+            BorderThickness="1"
+            ClipToBounds="True"
+            CornerRadius="4"
+            Height="110"
+            Width="290"
+            x:Name="Frame">
+            <Panel>
+                <!--  The window content  -->
+                <Viewbox Margin="22">
+                    <Image Source="{StaticResource LogoImage}" x:Name="Logo" />
+                </Viewbox>
 
-                <!--  The title and window buttons along the top  -->
-                <DockPanel Height="14" VerticalAlignment="Top">
-                    <StackPanel
-                        DockPanel.Dock="Right"
-                        Orientation="Horizontal"
-                        x:Name="WindowButtons">
-                        <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
-                            <Path
-                                Data="{StaticResource MinimizeGeometry}"
-                                Fill="{DynamicResource MainTextColor}"
-                                Height="1"
-                                Stretch="Fill"
-                                Width="6" />
-                        </Border>
-                        <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
-                            <Path
-                                Data="{StaticResource FullscreenGeometry}"
-                                Fill="{DynamicResource MainTextColor}"
-                                Height="6"
-                                Stretch="Uniform"
-                                Width="6" />
-                        </Border>
-                        <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
-                            <Path
-                                Data="{StaticResource CloseGeometry}"
-                                Fill="{DynamicResource MainTextColor}"
-                                Height="5"
-                                Stretch="Uniform"
-                                Width="5" />
-                        </Border>
-                    </StackPanel>
+                <!--  The buttons that fade in on mouse hover, while the interface is hidden  -->
+                <Panel x:Name="FadeButtons">
+
+                    <!--  The title and window buttons along the top, with one border under them all  -->
+                    <Border
+                        BorderBrush="{DynamicResource PopUpMainBorderColor}"
+                        BorderThickness="0,0,0,1"
+                        Height="14"
+                        VerticalAlignment="Top"
+                        x:Name="AltTitlebar">
+                        <DockPanel>
+                            <StackPanel
+                                DockPanel.Dock="Right"
+                                Orientation="Horizontal"
+                                x:Name="WindowButtons">
+                                <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
+                                    <Path
+                                        Data="{StaticResource MinimizeGeometry}"
+                                        Fill="{DynamicResource MainTextColor}"
+                                        Height="1"
+                                        Stretch="Fill"
+                                        Width="6" />
+                                </Border>
+                                <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
+                                    <Path
+                                        Data="{StaticResource FullscreenGeometry}"
+                                        Fill="{DynamicResource MainTextColor}"
+                                        Height="6"
+                                        Stretch="Uniform"
+                                        Width="6" />
+                                </Border>
+                                <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
+                                    <Path
+                                        Data="{StaticResource CloseGeometry}"
+                                        Fill="{DynamicResource MainTextColor}"
+                                        Height="5"
+                                        Stretch="Uniform"
+                                        Width="5" />
+                                </Border>
+                            </StackPanel>
+                            <Border Background="{DynamicResource PopUpBackgroundColor}" x:Name="AltTitle">
+                                <!--  The title, a bar in place of text, so it reads the same in every language  -->
+                                <Border
+                                    Background="{DynamicResource MainTextColor}"
+                                    CornerRadius="2"
+                                    Height="3"
+                                    Opacity="0.6"
+                                    Width="80" />
+                            </Border>
+                        </DockPanel>
+                    </Border>
+
+                    <!--  The navigation arrows at the sides  -->
                     <Border
                         Background="{DynamicResource PopUpBackgroundColor}"
                         BorderBrush="{DynamicResource PopUpMainBorderColor}"
-                        BorderThickness="0,0,0,1"
-                        x:Name="AltTitle">
-                        <!--  The title, a bar in place of text, so it reads the same in every language  -->
-                        <Border
-                            Background="{DynamicResource MainTextColor}"
-                            CornerRadius="2"
-                            Height="3"
-                            Opacity="0.6"
-                            Width="80" />
+                        BorderThickness="0,1,1,1"
+                        CornerRadius="0,2,2,0"
+                        Height="20"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Width="15"
+                        x:Name="ArrowLeft">
+                        <Polygon
+                            Fill="{DynamicResource MainTextColor}"
+                            Height="10"
+                            Points="352,128.4 319.7,96 160,256 160,256 160,256 319.7,416 352,383.6 224.7,256"
+                            Stretch="Uniform"
+                            Width="6" />
                     </Border>
-                </DockPanel>
+                    <Border
+                        Background="{DynamicResource PopUpBackgroundColor}"
+                        BorderBrush="{DynamicResource PopUpMainBorderColor}"
+                        BorderThickness="1,1,0,1"
+                        CornerRadius="2,0,0,2"
+                        Height="20"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Width="15"
+                        x:Name="ArrowRight">
+                        <Polygon
+                            Fill="{DynamicResource MainTextColor}"
+                            Height="10"
+                            Points="160,128.4 192.3,96 352,256 352,256 352,256 192.3,416 160,383.6 287.3,256"
+                            Stretch="Uniform"
+                            Width="6" />
+                    </Border>
 
-                <!--  The navigation arrows at the sides  -->
-                <Border
-                    Background="{DynamicResource PopUpBackgroundColor}"
-                    BorderBrush="{DynamicResource PopUpMainBorderColor}"
-                    BorderThickness="0,1,1,1"
-                    CornerRadius="0,2,2,0"
-                    Height="20"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                    Width="15"
-                    x:Name="ArrowLeft">
-                    <Polygon
-                        Fill="{DynamicResource MainTextColor}"
-                        Height="10"
-                        Points="352,128.4 319.7,96 160,256 160,256 160,256 319.7,416 352,383.6 224.7,256"
-                        Stretch="Uniform"
-                        Width="6" />
-                </Border>
-                <Border
-                    Background="{DynamicResource PopUpBackgroundColor}"
-                    BorderBrush="{DynamicResource PopUpMainBorderColor}"
-                    BorderThickness="1,1,0,1"
-                    CornerRadius="2,0,0,2"
-                    Height="20"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    Width="15"
-                    x:Name="ArrowRight">
-                    <Polygon
-                        Fill="{DynamicResource MainTextColor}"
-                        Height="10"
-                        Points="160,128.4 192.3,96 352,256 352,256 352,256 192.3,416 160,383.6 287.3,256"
-                        Stretch="Uniform"
-                        Width="6" />
-                </Border>
+                    <!--  The hover bar: toolbar buttons, navigation and the file slider  -->
+                    <Border
+                        Background="{DynamicResource HoverBarBackgroundColor}"
+                        BorderBrush="{DynamicResource HoverBarBorderColor}"
+                        BorderThickness="1"
+                        CornerRadius="3"
+                        Height="14"
+                        Margin="0,0,0,8"
+                        VerticalAlignment="Bottom"
+                        Width="200"
+                        x:Name="HoverBar">
+                        <DockPanel Margin="5,0">
+                            <StackPanel
+                                DockPanel.Dock="Left"
+                                Orientation="Horizontal"
+                                Spacing="6"
+                                VerticalAlignment="Center">
+                                <Image
+                                    Height="7"
+                                    Source="{StaticResource OpenFolderImage}"
+                                    Width="8" />
+                                <Image
+                                    Height="7"
+                                    Source="{StaticResource ZoomOutImage}"
+                                    Width="8" />
+                                <Image
+                                    Height="7"
+                                    Source="{StaticResource ZoomImage}"
+                                    Width="8" />
+                                <Path
+                                    Data="{StaticResource RotateRightGeometry}"
+                                    Fill="{DynamicResource MainTextColor}"
+                                    Height="7"
+                                    Stretch="Uniform"
+                                    Width="7" />
+                                <Path
+                                    Data="{StaticResource RotateLeftGeometry}"
+                                    Fill="{DynamicResource MainTextColor}"
+                                    Height="7"
+                                    Stretch="Uniform"
+                                    Width="7" />
+                                <Polygon
+                                    Fill="{DynamicResource MainTextColor}"
+                                    Height="6"
+                                    Margin="4,0,0,0"
+                                    Points="1,0 1,2 0,1"
+                                    Stretch="Fill"
+                                    Width="5" />
+                                <Polygon
+                                    Fill="{DynamicResource MainTextColor}"
+                                    Height="6"
+                                    Points="0,0 0,2 1,1"
+                                    Stretch="Fill"
+                                    Width="5" />
+                            </StackPanel>
 
-                <!--  The hover bar: toolbar buttons, navigation and the file slider  -->
-                <Border
-                    Background="{DynamicResource HoverBarBackgroundColor}"
-                    BorderBrush="{DynamicResource HoverBarBorderColor}"
-                    BorderThickness="1"
-                    CornerRadius="3"
-                    Height="14"
-                    Margin="0,0,0,8"
-                    VerticalAlignment="Bottom"
-                    Width="200"
-                    x:Name="HoverBar">
-                    <DockPanel Margin="5,0">
-                        <StackPanel
-                            DockPanel.Dock="Left"
-                            Orientation="Horizontal"
-                            Spacing="6"
-                            VerticalAlignment="Center">
-                            <Image
-                                Height="7"
-                                Source="{StaticResource OpenFolderImage}"
-                                Width="8" />
-                            <Image
-                                Height="7"
-                                Source="{StaticResource ZoomOutImage}"
-                                Width="8" />
-                            <Image
-                                Height="7"
-                                Source="{StaticResource ZoomImage}"
-                                Width="8" />
-                            <Path
-                                Data="{StaticResource RotateRightGeometry}"
-                                Fill="{DynamicResource MainTextColor}"
-                                Height="7"
-                                Stretch="Uniform"
-                                Width="7" />
-                            <Path
-                                Data="{StaticResource RotateLeftGeometry}"
-                                Fill="{DynamicResource MainTextColor}"
-                                Height="7"
-                                Stretch="Uniform"
-                                Width="7" />
-                            <Polygon
-                                Fill="{DynamicResource MainTextColor}"
-                                Height="6"
-                                Margin="4,0,0,0"
-                                Points="1,0 1,2 0,1"
-                                Stretch="Fill"
-                                Width="5" />
-                            <Polygon
-                                Fill="{DynamicResource MainTextColor}"
-                                Height="6"
-                                Points="0,0 0,2 1,1"
-                                Stretch="Fill"
-                                Width="5" />
-                        </StackPanel>
+                            <!--  The slider  -->
+                            <Panel Margin="8,0,0,0" VerticalAlignment="Center">
+                                <Border
+                                    Background="{DynamicResource MainTextColor}"
+                                    CornerRadius="2"
+                                    Height="4"
+                                    Opacity="0.3" />
+                                <Ellipse
+                                    Fill="{DynamicResource MainTextColor}"
+                                    Height="6"
+                                    HorizontalAlignment="Center"
+                                    Width="6" />
+                            </Panel>
+                        </DockPanel>
+                    </Border>
 
-                        <!--  The slider  -->
-                        <Panel Margin="8,0,0,0" VerticalAlignment="Center">
-                            <Border
-                                Background="{DynamicResource MainTextColor}"
-                                CornerRadius="2"
-                                Height="4"
-                                Opacity="0.3" />
-                            <Ellipse
-                                Fill="{DynamicResource MainTextColor}"
-                                Height="6"
-                                HorizontalAlignment="Center"
-                                Width="6" />
-                        </Panel>
-                    </DockPanel>
-                </Border>
-
-                <!--  The gallery shortcut in the bottom-right corner  -->
-                <Border
-                    Background="{DynamicResource PopUpBackgroundColor}"
-                    BorderBrush="{DynamicResource PopUpMainBorderColor}"
-                    BorderThickness="1,0,0,0"
-                    CornerRadius="16,0,0,0"
-                    Height="16"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Bottom"
-                    Width="16"
-                    x:Name="GalleryShortcut">
-                    <Path
-                        Data="{StaticResource GalleryGeometry}"
-                        Fill="{DynamicResource MainTextColor}"
-                        Height="7"
-                        Margin="3,3,0,0"
-                        Stretch="Uniform"
-                        Width="7" />
-                </Border>
+                    <!--  The gallery shortcut in the bottom-right corner  -->
+                    <Border
+                        Background="{DynamicResource PopUpBackgroundColor}"
+                        BorderBrush="{DynamicResource PopUpMainBorderColor}"
+                        BorderThickness="1,0,0,0"
+                        CornerRadius="16,0,0,0"
+                        Height="16"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Width="16"
+                        x:Name="GalleryShortcut">
+                        <Path
+                            Data="{StaticResource GalleryGeometry}"
+                            Fill="{DynamicResource MainTextColor}"
+                            Height="7"
+                            Margin="3,3,0,0"
+                            Stretch="Uniform"
+                            Width="7" />
+                    </Border>
+                </Panel>
             </Panel>
-        </Panel>
-    </Border>
+        </Border>
+
+        <!--
+            The line through the gap, when the fade-in buttons are disabled: 320 long, 8 longer than the window at both
+            ends, centered on the gap's middle at (145,46) and turned 17.6° to lie along it. Whole numbers, so layout
+            rounding doesn't move it. On a canvas, so the ends past the window don't widen the layout
+        -->
+        <Canvas>
+            <Border
+                Background="{DynamicResource MainTextColor}"
+                Canvas.Left="-8"
+                Canvas.Top="50"
+                CornerRadius="1"
+                Height="3"
+                Width="310"
+                x:Name="Cut">
+                <Border.RenderTransform>
+                    <RotateTransform Angle="17.6" />
+                </Border.RenderTransform>
+            </Border>
+        </Canvas>
+    </Panel>
 </UserControl>

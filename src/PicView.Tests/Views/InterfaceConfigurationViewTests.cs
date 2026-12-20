@@ -7,6 +7,7 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Config;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
+using PicView.Core.Keybindings;
 using PicView.Tests.Config;
 
 namespace PicView.Tests.Views;
@@ -51,23 +52,25 @@ public class InterfaceConfigurationViewTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var bottomBar = view.FindControl<TextIconButton>("ShowBottomToolbarButton")!;
-        var hideUi = view.FindControl<TextIconButton>("HideUIButton")!;
-        var showUi = view.FindControl<TextIconButton>("ShowUIButton")!;
+        var hideUi = view.FindControl<Button>("HideUIButton")!;
+        var showUi = view.FindControl<Button>("ShowUIButton")!;
         var hoverBar = view.FindControl<TextIconButton>("ToggleHoverButton")!;
 
         Assert.Equal("show bottom", bottomBar.Text);
         Assert.Equal("show hover", hoverBar.Text);
-        Assert.True(hideUi.IsVisible);
-        Assert.False(showUi.IsVisible);
-        Assert.Equal("show ui", hideUi.Text);
+        Assert.Contains("current", hideUi.Classes);
+        Assert.False(hideUi.IsEnabled);
+        Assert.DoesNotContain("current", showUi.Classes);
+        Assert.True(showUi.IsEnabled);
 
         core.MainWindows.ActiveWindow.Value = b;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("hide bottom", bottomBar.Text);
         Assert.Equal("hide hover", hoverBar.Text);
-        Assert.False(hideUi.IsVisible);
-        Assert.True(showUi.IsVisible);
-        Assert.Equal("hide ui", showUi.Text);
+        Assert.DoesNotContain("current", hideUi.Classes);
+        Assert.True(hideUi.IsEnabled);
+        Assert.Contains("current", showUi.Classes);
+        Assert.False(showUi.IsEnabled);
 
         // A change in the active window shows at once
         b.WindowSettings.ShowBottomBar.Value = false;
@@ -112,8 +115,8 @@ public class InterfaceConfigurationViewTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var bottomBar = view.FindControl<TextIconButton>("ShowBottomToolbarButton")!;
-        var hideUi = view.FindControl<TextIconButton>("HideUIButton")!;
-        var showUi = view.FindControl<TextIconButton>("ShowUIButton")!;
+        var hideUi = view.FindControl<Button>("HideUIButton")!;
+        var showUi = view.FindControl<Button>("ShowUIButton")!;
         var hoverBar = view.FindControl<TextIconButton>("ToggleHoverButton")!;
         Assert.Equal("show bottom", bottomBar.Text);
 
@@ -131,7 +134,7 @@ public class InterfaceConfigurationViewTests
         core.MainWindows.MainWindows.Remove(b);
         core.MainWindows.ActiveWindow.Value = null;
         Dispatcher.UIThread.RunJobs();
-        foreach (var button in new[] { bottomBar, hideUi, showUi, hoverBar })
+        foreach (var button in new Button[] { bottomBar, hideUi, showUi, hoverBar })
         {
             var exception = Record.Exception(() =>
             {
@@ -190,6 +193,46 @@ public class InterfaceConfigurationViewTests
     }
 
     [AvaloniaFact]
+    public void ShowInterface_EachButtonShowsItsPreview_AndTheCurrentStateIsMarked()
+    {
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
+        var main = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
+        core.MainWindows.MainWindows.Add(main);
+        main.WindowSettings.ShowInterface.Value = true;
+        core.MainWindows.ActiveWindow.Value = main;
+        var view = new InterfaceConfigurationView { DataContext = core };
+        var window = new Window { Width = 900, Height = 900, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            var show = view.FindControl<Button>("ShowUIButton")!;
+            var hide = view.FindControl<Button>("HideUIButton")!;
+            Assert.IsType<InterfacePreview>(show.Content);
+            Assert.IsType<BlankPreview>(hide.Content);
+            Assert.Contains("current", show.Classes);
+            Assert.True(hide.IsEnabled);
+
+            // Both toggle the window's interface, which the window's own action runs
+            Assert.Equal(Actions.ToggleInterface, show.CommandParameter);
+            Assert.Equal(Actions.ToggleInterface, hide.CommandParameter);
+            Assert.Same(main.RunActionCommand, hide.Command);
+
+            main.WindowSettings.ShowInterface.Value = false;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains("current", hide.Classes);
+            Assert.False(hide.IsEnabled);
+            Assert.True(show.IsEnabled);
+        }
+        finally
+        {
+            window.Close();
+            main.WindowSettings.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
     public void FadeButtons_TheCurrentChoiceIsMarked_AndClickingTheOtherSwitches()
     {
         Settings.UIProperties.ShowAltInterfaceButtons = true;
@@ -209,8 +252,8 @@ public class InterfaceConfigurationViewTests
             Assert.True(disable.IsEnabled);
 
             // Each button shows only its preview, with no label
-            Assert.True(Assert.IsType<FadeButtonsPreview>(show.Content).ShowsButtons);
-            Assert.False(Assert.IsType<FadeButtonsPreview>(disable.Content).ShowsButtons);
+            Assert.False(Assert.IsType<FadeButtonsPreview>(show.Content).IsCrossedOut);
+            Assert.True(Assert.IsType<FadeButtonsPreview>(disable.Content).IsCrossedOut);
             Assert.Empty(disable.GetVisualDescendants().OfType<TextBlock>());
 
             disable.Command!.Execute(disable.CommandParameter);

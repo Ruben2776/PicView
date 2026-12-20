@@ -89,12 +89,14 @@
                     <Button.CommandParameter>
                         <x:Boolean>True</x:Boolean>
                     </Button.CommandParameter>
-                    <previews:FadeButtonsPreview ShowsButtons="True" />
+                    <previews:FadeButtonsPreview />
                 </Button>
 
+                <!--  Not clipped, so the line that cuts its preview apart can run past it  -->
                 <Button
                     Classes="galleryDockButton"
                     Classes.current="{CompiledBinding !GlobalSettings.ShowFadeButtons.Value}"
+                    ClipToBounds="False"
                     Command="{CompiledBinding SettingsViewModel.SetFadeButtonsCommand}"
                     IsEnabled="{CompiledBinding GlobalSettings.ShowFadeButtons.Value}"
                     ToolTip.Tip="{CompiledBinding Translation.DisableFadeInButtonsOnHover.Value,
@@ -103,7 +105,7 @@
                     <Button.CommandParameter>
                         <x:Boolean>False</x:Boolean>
                     </Button.CommandParameter>
-                    <previews:FadeButtonsPreview ShowsButtons="False" />
+                    <previews:FadeButtonsPreview IsCrossedOut="True" />
                 </Button>
             </StackPanel>
         </Border>
@@ -111,30 +113,47 @@
         <!--  Hide or show UI  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="ShowInterface">
             <StackPanel>
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
+
+                <StackPanel Orientation="Horizontal">
+                    <Image
+                        Height="18"
+                        Source="{StaticResource EyeImage}"
+                        Width="18" />
+                    <TextBlock
+                        Classes="txt bold"
+                        Margin="5,10,0,10"
+                        Text="{CompiledBinding Translation.ShowUI.Value,
+                                               Mode=OneWay}" />
+                </StackPanel>
+
+                <!--  Both toggle the Active Main Window's interface; only the one not current is enabled  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.IsUIShown.Value,
+                                                      FallbackValue=False}"
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
-                    Icon="{StaticResource EyeImage}"
-                    IconHeight="18"
-                    IconMargin="10,0,10,0"
-                    IconWidth="18"
-                    IsVisible="{Binding !MainWindows.ActiveWindow.Value.IsUIShown.Value}"
-                    Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.InterfaceText.Value,
-                                           Mode=OneWay}"
-                    x:Name="HideUIButton" />
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.IsUIShown.Value,
+                                                FallbackValue=False}"
+                    ToolTip.Tip="{CompiledBinding Translation.ShowUI.Value,
+                                                  Mode=OneWay}"
+                    x:Name="ShowUIButton">
+                    <previews:InterfacePreview />
+                </Button>
+
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding !MainWindows.ActiveWindow.Value.IsUIShown.Value,
+                                                      FallbackValue=False}"
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
-                    Icon="{StaticResource EyeOffImage}"
-                    IconHeight="18"
-                    IconMargin="10,0,10,0"
-                    IconWidth="18"
-                    IsVisible="{Binding MainWindows.ActiveWindow.Value.IsUIShown.Value}"
-                    Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.InterfaceText.Value,
-                                           Mode=OneWay}"
-                    x:Name="ShowUIButton" />
+                    IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.IsUIShown.Value,
+                                                FallbackValue=False}"
+                    ToolTip.Tip="{CompiledBinding Translation.HideUI.Value,
+                                                  Mode=OneWay}"
+                    x:Name="HideUIButton">
+                    <previews:BlankPreview />
+                </Button>
             </StackPanel>
         </Border>
 

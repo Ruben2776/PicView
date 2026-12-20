@@ -1,0 +1,20 @@
+<UserControl
+    x:Class="PicView.Avalonia.Views.UC.Previews.BlankPreview"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--  A mini main window with no interface: the start-up logo on its background  -->
+    <Border
+        Background="{DynamicResource StartUpMenuBackground}"
+        BorderBrush="{DynamicResource GalleryItemBorderColor}"
+        BorderThickness="1"
+        ClipToBounds="True"
+        CornerRadius="4"
+        Height="110"
+        Width="290"
+        x:Name="Frame">
+        <Viewbox Margin="22">
+            <Image Source="{StaticResource LogoImage}" x:Name="Logo" />
+        </Viewbox>
+    </Border>
+</UserControl>
