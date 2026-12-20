@@ -46,6 +46,9 @@ public sealed class MotionPhotoDecoder : IDisposable
     private volatile bool _stopRequested;
     private volatile bool _isPaused;
     private bool _disposed;
+    private int _workerExited;
+    private int _releaseOnWorkerExit;
+    private int _nativeReleased;
 
     public int Width { get; }
     public int Height { get; }
@@ -217,6 +220,14 @@ public sealed class MotionPhotoDecoder : IDisposable
             DebugHelper.LogDebug(nameof(MotionPhotoDecoder), nameof(WorkerLoop), e);
             Failed?.Invoke(this, EventArgs.Empty);
         }
+        finally
+        {
+            Interlocked.Exchange(ref _workerExited, 1);
+            if (Volatile.Read(ref _releaseOnWorkerExit) == 1)
+            {
+                ReleaseNativeResources();
+            }
+        }
     }
 
     /// <summary>
@@ -312,7 +323,33 @@ public sealed class MotionPhotoDecoder : IDisposable
         _disposed = true;
         _stopRequested = true;
         _resumeEvent.Set();
-        _worker?.Join(TimeSpan.FromSeconds(5));
+        GC.SuppressFinalize(this);
+
+        if (_worker is null || _worker.Join(TimeSpan.FromSeconds(5)))
+        {
+            ReleaseNativeResources();
+            return;
+        }
+
+        // The worker is still inside native code (e.g. a stalled stream read). Freeing the
+        // session, buffers or callback handle now would be a use-after-free, so the worker
+        // releases them when it exits. Both sides publish with a full fence before reading
+        // the other's flag, so at least one of them sees that cleanup is due.
+        DebugHelper.LogDebug(nameof(MotionPhotoDecoder), nameof(Dispose), "worker did not stop in time; deferring cleanup to it");
+        Interlocked.Exchange(ref _releaseOnWorkerExit, 1);
+        if (Volatile.Read(ref _workerExited) == 1)
+        {
+            ReleaseNativeResources();
+        }
+    }
+
+    /// <summary>Frees the native session, frame buffers and callback handle exactly once.</summary>
+    private void ReleaseNativeResources()
+    {
+        if (Interlocked.Exchange(ref _nativeReleased, 1) == 1)
+        {
+            return;
+        }
 
         if (_session != IntPtr.Zero)
         {
@@ -335,6 +372,5 @@ public sealed class MotionPhotoDecoder : IDisposable
         }
 
         _resumeEvent.Dispose();
-        GC.SuppressFinalize(this);
     }
 }

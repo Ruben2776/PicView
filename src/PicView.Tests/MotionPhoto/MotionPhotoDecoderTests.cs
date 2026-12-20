@@ -90,6 +90,57 @@ public class MotionPhotoDecoderTests
         decoder.Dispose();
     }
 
+    /// <summary>
+    /// FFmpeg keeps the read/seek callback pointers for the whole session. Forcing a
+    /// collection mid-playback catches a regression where the delegates are only held
+    /// by locals: the native side would then call a collected delegate and crash.
+    /// </summary>
+    [Fact]
+    public void Decoder_GarbageCollectedDuringPlayback_KeepsReadingToEnd()
+    {
+        SkipUnlessNativeAvailable();
+        if (!File.Exists(SampleVideoPath))
+        {
+            Assert.Skip("sample video missing");
+        }
+
+        using var stream = File.OpenRead(SampleVideoPath);
+        using var decoder = MotionPhotoDecoder.Create(stream);
+        Assert.NotNull(decoder);
+
+        var frameCount = 0;
+        var firstFrames = new ManualResetEventSlim(false);
+        var finished = new ManualResetEventSlim(false);
+        var failed = false;
+
+        decoder!.FrameReady += (index, _, _, _, _) =>
+        {
+            if (Interlocked.Increment(ref frameCount) == 3)
+            {
+                firstFrames.Set();
+            }
+
+            decoder.ReleaseBuffer(index);
+        };
+        decoder.Ended += (_, _) => finished.Set();
+        decoder.Failed += (_, _) =>
+        {
+            failed = true;
+            finished.Set();
+        };
+
+        decoder.Play();
+        Assert.True(firstFrames.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "no frames decoded");
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.True(finished.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "playback did not finish in time");
+        Assert.False(failed, "decoding failed after a garbage collection");
+        Assert.True(frameCount > 3, "no frames decoded after the garbage collection");
+    }
+
     [Fact]
     public void Decoder_CreateOnNonVideoStream_ReturnsNull()
     {
