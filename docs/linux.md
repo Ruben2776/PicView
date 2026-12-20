@@ -56,5 +56,15 @@ tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
 
 - Verified on X11 (including under Xvfb); Wayland has not been tested yet.
 - In-app updating is not implemented on Linux (`LinuxUpdateHelper` is a stub).
-- System integration features that are still stubs on Linux (recycle bin, folder picker / "Open with",
-  file properties, wallpaper, thumbnails) are unchanged from the current Linux WIP code.
+- Desktop integration implemented on Linux:
+  - Delete (move to the freedesktop.org trash, following `XDG_DATA_HOME`) and permanent delete.
+  - **Open with**: lists installed applications that declare the file's MIME type in their `.desktop` entry
+    (found with `xdg-mime` and the XDG application directories) and launches them with the entry's `Exec`
+    command. "Open with default app" uses `xdg-open`.
+  - **File properties**: opens the properties dialog of the desktop's file manager where one is available
+    (Nautilus, Nemo, Caja, Dolphin, Thunar, PCManFM), falling back to LibreOffice.
+  - **Set as wallpaper**: GNOME-based desktops (`gsettings`), KDE Plasma, Xfce, LXDE/LXQt and Deepin.
+  - **Cut** falls back to copying the file, matching macOS. Moving the pointer uses X11 `XWarpPointer`
+    and is a no-op on pure Wayland sessions.
+- Still stubbed on Linux: shell thumbnails, extracting with local software, lock screen image, taskbar
+  progress, printing and in-app updating.
