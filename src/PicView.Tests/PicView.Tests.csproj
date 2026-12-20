@@ -9,6 +9,7 @@
         <EnablePreviewFeatures>true</EnablePreviewFeatures>
 
         <DefineConstants Condition="$([MSBuild]::IsOSPlatform('OSX'))">$(DefineConstants);MACOS</DefineConstants>
+        <DefineConstants Condition="$([MSBuild]::IsOSPlatform('Linux'))">$(DefineConstants);LINUX</DefineConstants>
 
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
@@ -38,6 +39,7 @@
         <ProjectReference Include="..\PicView.Avalonia\PicView.Avalonia.csproj" />
         <ProjectReference Include="..\PicView.Core\PicView.Core.csproj" />
         <ProjectReference Include="..\PicView.Core.MacOS\PicView.Core.MacOS.csproj" Condition="$([MSBuild]::IsOSPlatform('OSX'))" />
+        <ProjectReference Include="..\PicView.Core.Linux\PicView.Core.Linux.csproj" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
         <ProjectReference Include="..\PicView.Core.WindowsNT\PicView.Core.WindowsNT.csproj" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
     </ItemGroup>
 
