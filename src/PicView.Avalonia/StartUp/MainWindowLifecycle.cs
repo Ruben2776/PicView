@@ -497,7 +497,11 @@ public sealed class MainWindowLifecycle
                     {
                         vm.Core.PlatformService?.StopTaskbarProgress();
                     }
-                }))));
+                }))),
+            // The titlebar was built in the style of the time; a later change swaps it
+            vm.AppSettings.WhenActive(window, static (settings, window) =>
+                settings.TitlebarStyle.Skip(1).Subscribe(style =>
+                    Dispatcher.UIThread.Post(() => window.ApplyTitlebarStyle(style)))));
     }
 
     /// <summary>
@@ -518,8 +522,9 @@ public sealed class MainWindowLifecycle
         Dispatcher.UIThread.Post(() =>
         {
             window.SetClipboardCopyService();
-            // The menus go into the main view, which a headless test window has none of
-            if (window.UIHelper.GetMainView is not null)
+            // The menus go into the main view, which a headless test window has none of. A window started with the
+            // simple titlebar gets its drop-down menu when it switches to the standard one
+            if (window.UIHelper.GetMainView is not null && window.SharedTitleBar is not { IsSimple: true })
             {
                 window.UIHelper.AddDropDownMenu(window);
             }

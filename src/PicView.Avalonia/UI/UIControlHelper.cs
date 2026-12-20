@@ -34,8 +34,27 @@ public class UIControlHelper
         GetMainTabControl = GetMainView.MainTabControl;
     }
     
+    /// <summary>
+    /// Points <see cref="GetTitlebar"/> and <see cref="GetEditableTitlebar"/> at <paramref name="titleBar"/>, the
+    /// titlebar the window shows now.
+    /// </summary>
+    public void SetTitlebar(MainTitleBar titleBar)
+    {
+        GetTitlebar = titleBar;
+        GetEditableTitlebar = titleBar.SharedEditableTitlebar;
+    }
+
+    /// <summary>
+    /// Adds the drop-down menu to the main view, once: a window with the simple titlebar has none until it switches
+    /// to the standard one.
+    /// </summary>
     public void AddDropDownMenu(MainWindow mainWindow)
     {
+        if (GetDropDownMenu is not null || GetMainView is null)
+        {
+            return;
+        }
+
         var dropDownMenu = new DropDownMenu(mainWindow)
         {
             Name = "DropDownMenu",

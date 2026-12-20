@@ -14,7 +14,7 @@ namespace PicView.Tests.WindowBehavior;
 /// A main window for headless tests, whose platform only supplies <paramref name="adapter"/>, or everything
 /// <paramref name="provider"/> creates when one is given.
 /// </summary>
-internal sealed class TestMainWindow(IWindowModeAdapter adapter, IWindowProvider? provider = null) : MainWindow
+internal class TestMainWindow(IWindowModeAdapter adapter, IWindowProvider? provider = null) : MainWindow
 {
     protected override IWindowProvider CreateWindowProvider() => provider ?? new TestWindowProvider(adapter);
 

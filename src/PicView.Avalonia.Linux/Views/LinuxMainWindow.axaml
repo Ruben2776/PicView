@@ -17,7 +17,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Border BorderBrush="{DynamicResource WindowBorderColor}" BorderThickness="1">
         <DockPanel LastChildFill="True">
-            <components:CustomTitleBar DockPanel.Dock="Top" x:Name="Titlebar" />
+            <Decorator DockPanel.Dock="Top" x:Name="TitlebarHost" />
             <components:BottomBar DockPanel.Dock="Bottom" x:Name="BottomBar" />
             <customControls:ToolWindowDock x:Name="ToolDock">
                 <main:MainView x:Name="MainView" />

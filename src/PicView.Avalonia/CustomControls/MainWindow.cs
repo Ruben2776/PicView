@@ -18,6 +18,7 @@ using PicView.Avalonia.Views.Gallery;
 using PicView.Avalonia.Views.Main;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.IPlatform;
 using PicView.Core.Sizing;
@@ -192,6 +193,16 @@ public abstract class MainWindow : Window, IMainWindow
     /// Creates the provider for this platform's windows.
     /// </summary>
     protected abstract IWindowProvider CreateWindowProvider();
+
+    /// <summary>
+    /// Where this platform's window puts its titlebar; null for a window without one.
+    /// </summary>
+    protected virtual Decorator? TitleBarHost => null;
+
+    /// <summary>
+    /// Creates this platform's titlebar of <paramref name="style"/>; null for a window without one.
+    /// </summary>
+    protected virtual MainTitleBar? CreateTitleBar(TitlebarStyle style) => null;
 
     /// <summary>
     /// Minimizes the window, which does not change its Window Mode.
@@ -484,10 +495,67 @@ public abstract class MainWindow : Window, IMainWindow
 
     #endregion
 
+    #region Titlebar
+
+    /// <summary>
+    /// Shows <paramref name="titleBar"/> in <see cref="TitleBarHost"/> and points <see cref="SharedTitleBar"/> and
+    /// <see cref="UIHelper"/> at it.
+    /// </summary>
+    protected void ShowTitleBar(MainTitleBar titleBar)
+    {
+        TitleBarHost?.Child = titleBar;
+        SharedTitleBar = titleBar;
+        UIHelper.SetTitlebar(titleBar);
+    }
+
+    /// <summary>
+    /// Swaps the titlebar for the one of <paramref name="style"/>, unless it is shown already. An open rename, main
+    /// menu or drop-down menu is closed first, and the drop-down menu is made the first time the standard titlebar
+    /// is shown.
+    /// </summary>
+    public void ApplyTitlebarStyle(TitlebarStyle style)
+    {
+        var isSimple = style == TitlebarStyle.Simple;
+        if (TitleBarHost is null || SharedTitleBar?.IsSimple == isSimple)
+        {
+            return;
+        }
+
+        SharedTitleBar?.SharedEditableTitlebar?.CloseTitlebar();
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.IsEditableTitlebarOpen.Value = false;
+            vm.TopTitlebarViewModel.CloseMenu();
+            vm.TopTitlebarViewModel.CloseDropDownMenu();
+        }
+
+        if (CreateTitleBar(style) is not { } titleBar)
+        {
+            return;
+        }
+
+        ShowTitleBar(titleBar);
+        if (titleBar.IsSimple)
+        {
+            return;
+        }
+
+        UIHelper.AddDropDownMenu(this);
+        SetLayoutSizeAndVisibility(Bounds.Width);
+    }
+
+    #endregion
+
     #region Sizing
 
     public void SetLayoutSizeAndVisibility(double width)
     {
+        // The simple titlebar has none of the buttons, and its window no drop-down menu to fit
+        if (SharedTitleBar is null or { IsSimple: true })
+        {
+            return;
+        }
+
         SharedTitleBar.SharedDropDownMenuButton.IsVisible = width > SizeDefaults.MainTitleDropDownBtnBp;
         SharedTitleBar.SharedSearchButton.IsVisible = width > SizeDefaults.MainTitleDropDownBtnBp;
         
