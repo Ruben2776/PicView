@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.MacOS.WindowImpl;
+using PicView.Core.Config;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.MacOS.Views;
@@ -27,11 +28,16 @@ public partial class MacMainWindow : MainWindow
         InitializeComponent();
         
         SharedBottomBar = BottomBar;
-        SharedTitleBar = Titlebar;
+        ShowTitleBar(CreateTitleBar(mainWindowViewModel.AppSettings.TitlebarStyle));
         SharedMainView = MainView;
         SharedToolDock = ToolDock;
         UIHelper.Initialize(this);
     }
+
+    protected override Decorator TitleBarHost => TitlebarHost;
+
+    protected override MainTitleBar CreateTitleBar(TitlebarStyle style) =>
+        style == TitlebarStyle.Simple ? new MacOSSimpleTitlebar() : new MacOSTitlebar();
 
     protected override IWindowProvider CreateWindowProvider() => new MacWindowProvider();
 }

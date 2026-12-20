@@ -762,7 +762,7 @@
         </NativeMenu>
     </NativeMenu.Menu>
     <DockPanel LastChildFill="True">
-        <views:MacOSTitlebar DockPanel.Dock="Top" x:Name="Titlebar" />
+        <Decorator DockPanel.Dock="Top" x:Name="TitlebarHost" />
         <components:BottomBar DockPanel.Dock="Bottom" x:Name="BottomBar" />
         <customControls:ToolWindowDock x:Name="ToolDock">
             <main:MainView x:Name="MainView" />
