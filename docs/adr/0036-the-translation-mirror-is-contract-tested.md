@@ -19,7 +19,7 @@ Before this, nothing checked the mirror and it had drifted: the Effects window h
 - An alias is added to the test's table only for a rename that is meant. A failure is fixed in the mirror, not listed.
 - Anything that keeps translated text subscribes to `LanguageChanged` and re-reads; nothing is poked from `LanguageUpdater`. A subscriber runs off the UI thread on a language change, so it sets bindables and touches no controls.
 - `SettingsViewModel.SearchData` is a bindable; its bindings read `SearchData.Value.X`.
-- `IsShowingFadingUIButtons` and `IsUsingTouchpad` stay on `TranslationViewModel`, written by `LanguageUpdater` and the Settings window's two commands.
+- `IsShowingFadingUIButtons` and `IsUsingTouchpad` were the only texts on `TranslationViewModel` written from outside it, and both are gone: the fade-in buttons setting is chosen from two previews in Interface settings, each with its fixed text. Every bindable now mirrors a key, and the test exempts none.
 - Only English is checked for missing keys. Another language file missing a key shows nothing for it, as before.
 - The roughly 330 C# reads of `TranslationManager.Translation` that use a text at once and keep nothing are unchanged.
 - Superseded in part by ADR-0040: `GlobalSettingsViewModel` rephrases one menu text, the File History text; the other five are derived per window in `WindowSettings` from its setting and the translation bindables.
