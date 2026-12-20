@@ -9,7 +9,7 @@
     IconWidth="16"
     IsHitTestVisible="False"
     IsTabStop="False"
-    Width="38"
+    Width="100"
     x:Class="PicView.Avalonia.Views.UC.Buttons.DividerToolbarButton"
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
