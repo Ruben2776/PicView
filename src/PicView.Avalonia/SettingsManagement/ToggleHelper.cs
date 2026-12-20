@@ -79,6 +79,12 @@ public static class ToggleHelper
     public static ValueTask ToggleHoverBar(MainWindowViewModel vm) =>
         Toggle(vm.WindowSettings, static s => s.ShowHoverBar);
 
+    public static ValueTask ToggleFileHistory(MainWindowViewModel vm) =>
+        Toggle(vm.AppSettings.Activate().IsFileHistoryEnabled);
+
+    public static ValueTask ToggleShowFullPathInTitleBar(MainWindowViewModel vm) =>
+        Toggle(vm.AppSettings.Activate().IsShowingFullPathInTitleBar);
+
     public static ValueTask ToggleSubdirectories(MainWindowViewModel vm) =>
         Toggle(vm.AppSettings.Activate().IsIncludingSubdirectories);
 

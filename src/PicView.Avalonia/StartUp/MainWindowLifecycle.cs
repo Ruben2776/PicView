@@ -201,21 +201,28 @@ public sealed class MainWindowLifecycle
     /// never enters the phase, so its titles say No image, while a start with a source enters it at creation
     /// (ADR-0022).
     /// </summary>
-    internal void OpenStartSource(MainWindow window, string source, bool continueFromLeftOff)
+    internal void OpenStartSource(MainWindow window, string source, bool continueFromLeftOff) =>
+        _ = Task.Run(() => OpenStartSourceAsync(window, source, continueFromLeftOff));
+
+    private async Task OpenStartSourceAsync(MainWindow window, string source, bool continueFromLeftOff)
     {
-        _ = Task.Run(async () =>
+        try
         {
-            try
+            var tab = window.ViewModel!.WindowTabs.ActiveTab.CurrentValue;
+            var result = await SourceOpener.OpenAsync(window, _core, source,
+                new OpenOptions(IsStartup: true, ContinueFromLeftOff: continueFromLeftOff), tab).ConfigureAwait(false);
+            // A decoded image reports its own draw. A decode error can still return Loaded with no bitmap.
+            if (result.Outcome == LoadOutcome.Superseded || tab.Model.Image is not null)
             {
-                await SourceOpener.OpenAsync(window, _core, source,
-                    new OpenOptions(IsStartup: true, ContinueFromLeftOff: continueFromLeftOff)).ConfigureAwait(false);
+                return;
             }
-            finally
-            {
-                // Opened or failed, the start is decided; with no image shown, the settings are made once it renders
-                _app.FirstFrame.Settle(window);
-            }
-        });
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(MainWindowLifecycle), nameof(OpenStartSourceAsync), e);
+        }
+
+        FirstFrameActivation.Settle(window);
     }
 
     private static StartUpPlan DecideStartUp() =>
@@ -232,19 +239,7 @@ public sealed class MainWindowLifecycle
         {
             _ = Task.Run(async () =>
             {
-                try
-                {
-                    await SourceOpener.OpenAsync(window, _core, plan.ActiveSource!,
-                        new OpenOptions(IsStartup: true, ContinueFromLeftOff: true)).ConfigureAwait(false);
-                }
-                catch (Exception e)
-                {
-                    // The other tabs still restore
-                    DebugHelper.LogDebug(nameof(MainWindowLifecycle), nameof(ShowStartUpMenuOrLastFile), e);
-                }
-
-                // Before the other tabs, which restore in the background and never publish the settings
-                _app.FirstFrame.Settle(window);
+                await OpenStartSourceAsync(window, plan.ActiveSource!, continueFromLeftOff: true).ConfigureAwait(false);
 
                 if (plan.HasOtherTabs)
                 {
@@ -269,7 +264,7 @@ public sealed class MainWindowLifecycle
             }
 
             // The start-up menu is the start's final state: the settings are made once it has rendered
-            _app.FirstFrame.Settle(window);
+            FirstFrameActivation.Settle(window);
         }, DispatcherPriority.Send);
     }
 

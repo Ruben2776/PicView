@@ -91,6 +91,33 @@ public class ConfigLocationSwitchTests : IDisposable
     }
 
     [Fact]
+    public void AdoptMissingFiles_NoOtherFolder_CreatesNothing()
+    {
+        var current = Path.Combine(_root, "new");
+        ConfigFolders.AdoptMissingFiles(Path.Combine(_root, "absent"), current);
+        Assert.False(Directory.Exists(current));
+    }
+
+    [Fact]
+    public void AdoptMissingFiles_CopiesOnlyMissingOrEmptyKnownFiles_AndKeepsTheOriginals()
+    {
+        File.WriteAllText(Path.Combine(_roaming, "FileHistory.json"), "current");
+        File.WriteAllText(Path.Combine(_roaming, "Favorites.json"), "");
+        File.WriteAllText(Path.Combine(_local, "CropWindow.json"), "");
+        File.WriteAllText(Path.Combine(_local, "unknown.json"), "unknown");
+
+        ConfigFolders.AdoptMissingFiles(_local, _roaming);
+
+        Assert.Equal("current", File.ReadAllText(Path.Combine(_roaming, "FileHistory.json")));
+        Assert.Equal(ContentFor("Favorites.json"), File.ReadAllText(Path.Combine(_roaming, "Favorites.json")));
+        Assert.Equal(ContentFor("keybindings.json"), File.ReadAllText(Path.Combine(_roaming, "keybindings.json")));
+        Assert.True(File.Exists(Path.Combine(_local, "keybindings.json")));
+        Assert.False(File.Exists(Path.Combine(_roaming, "CropWindow.json")));
+        Assert.False(File.Exists(Path.Combine(_roaming, "unknown.json")));
+        Assert.False(File.Exists(Path.Combine(_roaming, ConfigFolders.SettingsFileName)));
+    }
+
+    [Fact]
     public async Task SetConfigLocationAsync_Roaming_MovesEveryKnownFile()
     {
         if (OperatingSystem.IsMacOS()) { return; }

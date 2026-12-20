@@ -128,7 +128,7 @@ public class AppLifecycleTests : IAsyncDisposable
                 file.Extension.Equals(".tif", StringComparison.OrdinalIgnoreCase)
                     ? ThreePageTiff(file)
                     : new ImageModel { FileInfo = file };
-        }, GlobalSettingsAccess.Active(new GlobalSettingsViewModel(CountingGlobalSave)),
+        }, new GlobalSettingsAccess(() => new GlobalSettingsViewModel(CountingGlobalSave)),
             saveGallerySettings: CountingGallerySave);
         _provider = new LifecycleWindowProvider(_core);
         _sharedFiles = new FolderSharedFiles(_folder);
@@ -208,8 +208,11 @@ public class AppLifecycleTests : IAsyncDisposable
         await app.StartAsync(settingsExists: true, []);
         await WaitUntilOpenedAsync(app.MainWindows.Open[0]);
 
-        var toggled = !_core.AppSettings.Activate().IsShowingFullPathInTitleBar.Value;
-        _core.AppSettings.Activate().IsShowingFullPathInTitleBar.Value = toggled;
+        var toggled = !Settings.UIProperties.ShowFullPathInTitleBar;
+        var vm = ViewModelOf(app.MainWindows.Open[0]);
+        await vm.ActionRunner!.Run(Actions.ToggleShowFullPathInTitleBar);
+
+        Assert.True(vm.AppSettings.IsActive);
         Assert.Equal(toggled, Settings.UIProperties.ShowFullPathInTitleBar);
     }
 

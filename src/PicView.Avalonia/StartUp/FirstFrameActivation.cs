@@ -2,8 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
+using PicView.Avalonia.Converters;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.DebugTools;
+using PicView.Core.Titles;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.StartUp;
@@ -25,8 +27,9 @@ internal sealed class FirstFrameActivation
 
     private readonly GlobalSettingsAccess _globalSettings;
 
-    // A rendered batch is being waited for; read and written on the UI thread only
-    private bool _waiting;
+    // Coalesce repeat draws of the same image, without dropping another viewer's first draw.
+    private Visual? _waitingFor;
+    private object? _waitingSource;
 
     internal FirstFrameActivation(GlobalSettingsAccess settings)
     {
@@ -59,7 +62,7 @@ internal sealed class FirstFrameActivation
             return;
         }
 
-        Dispatcher.UIThread.Post(static state =>
+        image.Dispatcher.Post(static state =>
         {
             if (Volatile.Read(ref _sArmed) is { } armed)
             {
@@ -68,25 +71,35 @@ internal sealed class FirstFrameActivation
         }, image, DispatcherPriority.Background);
     }
 
-    /// <summary>
-    /// The start in <paramref name="window"/> has reached its final state (its source opened or failed, or it shows the
-    /// start-up menu). When no image is shown there, the settings are published once that state has rendered; an
-    /// image that is shown is left to its own draw.
-    /// </summary>
-    internal void Settle(MainWindow window) => Dispatcher.UIThread.Post(() =>
+    /// <summary>Only the menu and failed opens need a fallback. A successful file open has its own draw.</summary>
+    internal static void Settle(MainWindow window)
     {
-        if (_globalSettings.IsActive || _waiting || !ReferenceEquals(Volatile.Read(ref _sArmed), this))
+        if (!IsArmed)
         {
             return;
         }
 
-        if (window.ViewModel?.WindowTabs.ActiveTab.CurrentValue is { Model.Image: not null })
+        window.Dispatcher.Post(static state =>
         {
-            return;
-        }
+            var window = (MainWindow)state!;
+            if (Volatile.Read(ref _sArmed) is { } armed &&
+                window.ViewModel is { } vm && ReferenceEquals(vm.AppSettings, armed._globalSettings))
+            {
+                var tab = vm.WindowTabs.ActiveTab.CurrentValue;
+                if (IsTerminalWithoutImage(window, tab))
+                {
+                    armed.WaitForRender(window, tab);
+                }
+            }
+        }, window, DispatcherPriority.Background);
+    }
 
-        WaitForRender(window, () => window.IsVisible);
-    }, DispatcherPriority.Background);
+    // A failed decode can leave a file in the viewer. A replacement load still owns the view until it finishes.
+    private static bool IsTerminalWithoutImage(MainWindow window, TabViewModel tab) =>
+        window.IsVisible && !tab.Image.IsDisposed && tab.Model.Image is null &&
+        ReferenceEquals(window.ViewModel?.WindowTabs.ActiveTab.CurrentValue, tab) &&
+        (tab.ViewKind.Value == TabViewKind.StartUpMenu ||
+         tab.Model.FileInfo is not null && tab.Titles.Phase is not (TitlePhase.Loading or TitlePhase.Downloading));
 
     private void OnDrawn(PicBox image)
     {
@@ -96,68 +109,79 @@ internal sealed class FirstFrameActivation
             return;
         }
 
-        if (!_waiting && IsForegroundImage(image))
+        if (image.Source is { } source && IsForegroundImage(image, source))
         {
-            WaitForRender(image, () => IsForegroundImage(image));
+            WaitForRender(image, source);
         }
     }
 
-    // The active tab's real image, drawn with a size, in a visible Main Window. Not a thumbnail, a zoom preview or a
-    // background tab's viewer
-    private static bool IsForegroundImage(PicBox image) =>
-        image is { IsViewerImage: true, Source: not null, Bounds.Width: > 0, Bounds.Height: > 0,
-            DataContext: TabViewModel { Model.Image: not null } tab } &&
+    // A Stand-in changes Image but leaves Model intact. A parsed SVG is drawn through its cached DrawingImage.
+    private bool IsForegroundImage(PicBox image, object source) =>
+        image is { IsViewerImage: true, Bounds.Width: > 0, Bounds.Height: > 0,
+            DataContext: TabViewModel { Image.IsDisposed: false, Model.Image: { } model } tab } &&
+        ReferenceEquals(image.Source, source) && ReferenceEquals(tab.Image.CurrentValue, model) &&
+        DisplayableConverter.Represents(source, model) &&
         TopLevel.GetTopLevel(image) is MainWindow { IsVisible: true, ViewModel: { } vm } &&
-        ReferenceEquals(vm.WindowTabs.ActiveTab.CurrentValue, tab);
+        ReferenceEquals(vm.AppSettings, _globalSettings) && ReferenceEquals(vm.WindowTabs.ActiveTab.CurrentValue, tab);
 
-    private void WaitForRender(Visual visual, Func<bool> stillValid)
+    private void WaitForRender(Visual visual, object source)
     {
-        var composition = ElementComposition.GetElementVisual(visual);
-        if (composition is null)
+        if (ReferenceEquals(_waitingFor, visual) && ReferenceEquals(_waitingSource, source))
         {
-            // Detached: the next draw that qualifies tries again
             return;
         }
 
-        _waiting = true;
-        _ = AfterRenderAsync(composition.Compositor, stillValid);
+        var composition = ElementComposition.GetElementVisual(visual);
+        if (composition is null)
+        {
+            return;
+        }
+
+        _waitingFor = visual;
+        _waitingSource = source;
+        _ = AfterRenderAsync(visual, source, composition.Compositor);
     }
 
-    private async Task AfterRenderAsync(Compositor compositor, Func<bool> stillValid)
+    private async Task AfterRenderAsync(Visual visual, object source, Compositor compositor)
     {
         try
         {
-            await compositor.RequestCompositionBatchCommitAsync().Rendered.ConfigureAwait(false);
-        }
-        catch (Exception e)
-        {
-            DebugHelper.LogDebug(nameof(FirstFrameActivation), nameof(AfterRenderAsync), e);
-        }
+            // Rendered may complete on the compositor thread. Recheck the visual on its own dispatcher.
+            await visual.Dispatcher.AwaitWithPriority(compositor.RequestCompositionBatchCommitAsync().Rendered,
+                DispatcherPriority.Background);
 
-        Dispatcher.UIThread.Post(() =>
-        {
-            _waiting = false;
+            if (!ReferenceEquals(Volatile.Read(ref _sArmed), this))
+            {
+                return;
+            }
+
             if (_globalSettings.IsActive)
             {
                 Disarm();
                 return;
             }
 
-            // Checked again, as the window, tab or image may have changed or closed meanwhile
-            if (!ReferenceEquals(Volatile.Read(ref _sArmed), this) || !stillValid())
-            {
-                return;
-            }
-
-            Disarm();
-            try
+            var valid = visual is PicBox image
+                ? IsForegroundImage(image, source)
+                : IsTerminalWithoutImage((MainWindow)visual, (TabViewModel)source);
+            if (valid)
             {
                 _globalSettings.Activate();
+                Disarm();
             }
-            catch (Exception e)
+        }
+        catch (Exception e)
+        {
+            // Failed batches do not count as rendered. Leave the observer armed for the next eligible draw.
+            DebugHelper.LogDebug(nameof(FirstFrameActivation), nameof(AfterRenderAsync), e);
+        }
+        finally
+        {
+            if (ReferenceEquals(_waitingFor, visual) && ReferenceEquals(_waitingSource, source))
             {
-                DebugHelper.LogDebug(nameof(FirstFrameActivation), nameof(AfterRenderAsync), e);
+                _waitingFor = null;
+                _waitingSource = null;
             }
-        }, DispatcherPriority.Background);
+        }
     }
 }

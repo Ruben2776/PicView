@@ -974,27 +974,8 @@ public class FunctionsMapper : IActionRunner
         }
     }
 
-    /// <inheritdoc cref="SettingsManager.SetConfigLocationAsync" />
-    private async ValueTask SetConfigLocation(ConfigLocation mode)
-    {
-        var result = await SetConfigLocationAsync(mode).ConfigureAwait(false);
-
-        // Always resync, so a radio the user clicked snaps back to the mode in use
-        await Dispatcher.UIThread.InvokeAsync(() => _vm.AppSettings.Activate().SyncConfigLocation(Settings.StartUp.ConfigLocation));
-
-        var message = result switch
-        {
-            ConfigLocationChange.PortableNotWritable => TranslationManager.Translation.PortableNotWritable,
-            ConfigLocationChange.SaveFailed or ConfigLocationChange.MoveIncomplete => TranslationManager.Translation.UnexpectedError,
-            _ => null
-        };
-        if (message is not null)
-        {
-            // Not awaited: the tooltip stays up for seconds and must not keep the action command busy
-            Dispatcher.UIThread.Post(() =>
-                _ = TooltipHelper.ShowTooltipMessageAsync(message, true, _mainWindow, TimeSpan.FromSeconds(4)));
-        }
-    }
+    private ValueTask SetConfigLocation(ConfigLocation mode) =>
+        SettingsUpdater.SetConfigLocation(_mainWindow, _vm, mode);
 
     /// <inheritdoc cref="AppLifecycle.RestartAsync" />
     private async ValueTask Restart()
@@ -1013,13 +994,12 @@ public class FunctionsMapper : IActionRunner
 
     private ValueTask ShowFavoritesFile() => PlatformActions.ShowFile(_vm, FavoritesManager.CurrentFavoritesFile);
 
-    private ValueTask ToggleFileHistory() => ToggleHelper.Toggle(_vm.AppSettings.Activate().IsFileHistoryEnabled);
+    private ValueTask ToggleFileHistory() => ToggleHelper.ToggleFileHistory(_vm);
 
-    private ValueTask ToggleShowFullPathInTitleBar() => ToggleHelper.Toggle(_vm.AppSettings.Activate().IsShowingFullPathInTitleBar);
+    private ValueTask ToggleShowFullPathInTitleBar() => ToggleHelper.ToggleShowFullPathInTitleBar(_vm);
 
     #endregion
     
     #endregion
 }
-
 

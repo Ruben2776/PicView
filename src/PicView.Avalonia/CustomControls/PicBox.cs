@@ -443,6 +443,10 @@ public class PicBox : Control
                                 context.DrawImage(bitmap as IImage, ToSourcePixels(bitmap as IImage, sourceRect), destRect);
                             }
 
+                            if (IsViewerImage)
+                            {
+                                StartUp.FirstFrameActivation.ReportDrawn(this);
+                            }
                         }
                         catch (Exception exception)
                         {

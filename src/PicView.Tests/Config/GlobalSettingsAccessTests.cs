@@ -273,14 +273,13 @@ public class GlobalSettingsAccessTests
     }
 
     [Fact]
-    public void Observe_ReadsTheRecord_ThenFollowsThePublishedValue()
+    public void ObserveFileHistory_BeforeActivation_FollowsTheRecordThenThePublishedValue()
     {
         Settings.Navigation.IsFileHistoryEnabled = false;
         var access = Counting();
         var values = new List<bool>();
 
-        using var subscription = access.Observe(static s => s.IsFileHistoryEnabled.AsObservable(),
-            static () => Settings.Navigation.IsFileHistoryEnabled).Subscribe(values.Add);
+        using var subscription = access.ObserveFileHistory().Subscribe(values.Add);
         Assert.Equal([false], values);
         Assert.Equal(0, _made);
 

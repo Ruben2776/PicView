@@ -47,7 +47,8 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>The settings once activated; null before. Reading it makes nothing.</summary>
-    public GlobalSettingsViewModel? Current { get; private set; }
+    public GlobalSettingsViewModel? Current => Volatile.Read(ref _current);
+    private GlobalSettingsViewModel? _current;
 
     /// <summary>Whether <see cref="Activate"/> has published the settings.</summary>
     public bool IsActive => Current is not null;
@@ -106,7 +107,7 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
                 {
                     if (_pending!.Count == 0)
                     {
-                        Current = settings;
+                        Volatile.Write(ref _current, settings);
                         _pending = null;
                         break;
                     }
@@ -134,9 +135,13 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
     /// registration runs exactly once, also for one made from a worker while activation runs. Disposing the result
     /// disposes what <paramref name="attach"/> returned, or drops a registration that has not run.
     /// </summary>
-    public IDisposable WhenActive(Func<GlobalSettingsViewModel, IDisposable> attach)
+    public IDisposable WhenActive(Func<GlobalSettingsViewModel, IDisposable> attach) =>
+        WhenActive(attach, static (settings, callback) => callback(settings));
+
+    /// <summary>Stores the caller's state on the pending registration, so the callback can be static.</summary>
+    public IDisposable WhenActive<TState>(TState state, Func<GlobalSettingsViewModel, TState, IDisposable> attach)
     {
-        var attachment = new Attachment(this, attach);
+        var attachment = new Attachment<TState>(this, state, attach);
         GlobalSettingsViewModel? current;
         lock (_gate)
         {
@@ -155,27 +160,21 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
         return attachment;
     }
 
-    /// <inheritdoc cref="WhenActive(Func{GlobalSettingsViewModel, IDisposable})"/>
-    public IDisposable WhenActive<TState>(TState state, Func<GlobalSettingsViewModel, TState, IDisposable> attach) =>
-        WhenActive(settings => attach(settings, state));
-
-    /// <summary>
-    /// A setting's value now and on each change: the record's until active, then the published value.
-    /// </summary>
-    public Observable<T> Observe<T>(Func<GlobalSettingsViewModel, Observable<T>> select, Func<T> stored) =>
-        Observable.Create<T, (GlobalSettingsAccess Access, Func<GlobalSettingsViewModel, Observable<T>> Select,
-                Func<T> Stored)>(
-            (this, select, stored), static (observer, s) =>
+    /// <summary>The menus immediately see the stored choice and follow edits once settings are active.</summary>
+    public Observable<bool> ObserveFileHistory() =>
+        Observable.Create<bool, GlobalSettingsAccess>(this, static (observer, access) =>
+        {
+            if (access.Current is { } settings)
             {
-                if (s.Access.Current is { } settings)
-                {
-                    return s.Select(settings).Subscribe(observer.OnNext);
-                }
+                return FollowHistory(settings, observer);
+            }
 
-                observer.OnNext(s.Stored());
-                return s.Access.WhenActive(active => s.Select(active).Subscribe(observer.OnNext));
-            })
-            .DistinctUntilChanged();
+            observer.OnNext(Settings.Navigation.IsFileHistoryEnabled);
+            return access.WhenActive(observer, FollowHistory);
+        }).DistinctUntilChanged();
+
+    private static IDisposable FollowHistory(GlobalSettingsViewModel settings, Observer<bool> observer) =>
+        settings.IsFileHistoryEnabled.Subscribe(observer, static (value, target) => target.OnNext(value));
 
     private void Remove(Attachment attachment)
     {
@@ -272,15 +271,29 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
     private void Forward<T>(Observable<T> setting, string name)
     {
         var args = new PropertyChangedEventArgs(name);
-        setting.Skip(1).Subscribe(_ => PropertyChanged?.Invoke(this, args),
-            DebugHelper.LogError(nameof(GlobalSettingsAccess), name));
+        setting.Skip(1).Subscribe((Owner: this, Args: args),
+            static (_, state) => state.Owner.PropertyChanged?.Invoke(state.Owner, state.Args),
+            static (result, state) =>
+            {
+                if (result is { IsFailure: true, Exception: not null })
+                {
+                    DebugHelper.LogDebug(nameof(GlobalSettingsAccess), state.Args.PropertyName!, result.Exception);
+                }
+            });
     }
 
     #endregion
 
-    private sealed class Attachment(GlobalSettingsAccess access, Func<GlobalSettingsViewModel, IDisposable> attach)
-        : IDisposable
+    private sealed class Attachment<TState>(GlobalSettingsAccess access, TState state,
+        Func<GlobalSettingsViewModel, TState, IDisposable> attach) : Attachment(access)
     {
+        protected override IDisposable Attach(GlobalSettingsViewModel settings) => attach(settings, state);
+    }
+
+    private abstract class Attachment(GlobalSettingsAccess access) : IDisposable
+    {
+        protected abstract IDisposable Attach(GlobalSettingsViewModel settings);
+
         private readonly Lock _lock = new();
         private IDisposable? _attached;
         private bool _disposed;
@@ -301,7 +314,7 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
             IDisposable attached;
             try
             {
-                attached = attach(settings);
+                attached = Attach(settings);
             }
             catch (Exception e)
             {
