@@ -24,29 +24,21 @@
                                        Mode=OneWay}" />
         </StackPanel>
 
-        <Border Classes="searchBorder" ui:SearchProperties.Key="BottomToolbar">
-            <customControls:TextIconButton
-                Classes="MenuItemHover settingsTextIconButton"
-                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
-                CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
-                Icon="{StaticResource Panel-Bottom}"
-                IconHeight="18"
-                IconMargin="10,0,10,0"
-                IconWidth="18"
-                Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.BottomBarText.Value,
-                                       Mode=OneWay}"
-                x:Name="ShowBottomToolbarButton" />
-        </Border>
-
-        <!--  Titlebar style: a preview of each; the current one is disabled, as the gallery dock positions are  -->
+        <!--  Titlebar style  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="TitlebarStyle">
             <StackPanel>
-                <TextBlock
-                    Classes="txt medium"
-                    HorizontalAlignment="Center"
-                    Margin="0,10,0,10"
-                    Text="{CompiledBinding Translation.TitlebarStyle.Value,
-                                           Mode=OneWay}" />
+
+                <StackPanel Orientation="Horizontal">
+                    <Image
+                        Height="18"
+                        Source="{StaticResource WindowImage}"
+                        Width="18" />
+                    <TextBlock
+                        Classes="txt bold"
+                        Margin="5,10,0,10"
+                        Text="{CompiledBinding Translation.TitlebarStyle.Value,
+                                               Mode=OneWay}" />
+                </StackPanel>
 
                 <Button
                     Classes="galleryDockButton"
@@ -70,7 +62,21 @@
             </StackPanel>
         </Border>
 
+        <!--  Fade buttons toggle  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="FadeInButtons">
+            <customControls:TextIconButton
+                Classes="MenuItemHover settingsTextIconButton"
+                Command="{CompiledBinding SettingsViewModel.ToggleFadeButtonsCommand}"
+                Icon="{StaticResource CursorImage}"
+                IconHeight="18"
+                IconMargin="10,0,10,0"
+                IconWidth="18"
+                Text="{CompiledBinding Translation.IsShowingFadingUIButtons.Value,
+                                       Mode=OneWay}"
+                x:Name="ToggleFadeUIButton" />
+        </Border>
 
+        <!--  Hide or show UI  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="ShowInterface">
             <StackPanel>
                 <customControls:TextIconButton
@@ -100,21 +106,7 @@
             </StackPanel>
         </Border>
 
-        <!--  Fade buttons toggle  -->
-        <Border Classes="searchBorder" ui:SearchProperties.Key="FadeInButtons">
-            <customControls:TextIconButton
-                Classes="MenuItemHover settingsTextIconButton"
-                Command="{CompiledBinding SettingsViewModel.ToggleFadeButtonsCommand}"
-                Icon="{StaticResource CursorImage}"
-                IconHeight="18"
-                IconMargin="10,0,10,0"
-                IconWidth="18"
-                Text="{CompiledBinding Translation.IsShowingFadingUIButtons.Value,
-                                       Mode=OneWay}"
-                x:Name="ToggleFadeUIButton" />
-        </Border>
-
-        <!--  Show hover bar  -->
+        <!--  Show or hide hover bar  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="HoverNavigationBar">
             <customControls:TextIconButton
                 Classes="MenuItemHover settingsTextIconButton"
@@ -129,6 +121,22 @@
                 x:Name="ToggleHoverButton" />
         </Border>
 
+        <!--  Show or hide the bottom toolbar  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="BottomToolbar">
+            <customControls:TextIconButton
+                Classes="MenuItemHover settingsTextIconButton"
+                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+                Icon="{StaticResource Panel-Bottom}"
+                IconHeight="18"
+                IconMargin="10,0,10,0"
+                IconWidth="18"
+                Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.BottomBarText.Value,
+                                       Mode=OneWay}"
+                x:Name="ShowBottomToolbarButton" />
+        </Border>
+
+        <!--  Customize thw bottom toolbar  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="CustomizeToolbar">
             <customControls:TextIconButton
                 Classes="MenuItemHover settingsTextIconButton"
