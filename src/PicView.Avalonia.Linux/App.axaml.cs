@@ -112,8 +112,7 @@ public class App : Application, IPlatformSpecificService
 
     public Task<bool> SetAsLockScreen(string path)
     {
-        return Task.FromResult(false);
-        // return LockscreenHelper.SetLockScreenImage(path);
+        return Task.Run(() => LinuxWallpaper.SetLockScreen(path));
     }
 
     public async Task<bool> ExtractWithLocalSoftwareAsync(string path, string tempDirectory)

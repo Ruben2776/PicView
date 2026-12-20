@@ -16,6 +16,51 @@ public enum LinuxDesktopEnvironment
 public static class LinuxWallpaper
 {
     /// <summary>
+    ///     Sets the lock screen background to <paramref name="imagePath" /> on desktop environments
+    ///     that expose it through gsettings (GNOME family, Cinnamon, MATE, Deepin).
+    /// </summary>
+    /// <returns>True when the desktop environment accepted the new lock screen image.</returns>
+    public static bool SetLockScreen(string imagePath)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(imagePath))
+            {
+                return false;
+            }
+
+            var fullPath = Path.GetFullPath(imagePath);
+            if (!File.Exists(fullPath))
+            {
+                return false;
+            }
+
+            var environment = DetectDesktopEnvironment();
+            var uri = ToFileUri(fullPath);
+            switch (environment)
+            {
+                case LinuxDesktopEnvironment.Gnome:
+                    return TryRun("gsettings", out _, "set", "org.gnome.desktop.screensaver", "picture-uri", uri);
+                case LinuxDesktopEnvironment.Cinnamon:
+                    return TryRun("gsettings", out _, "set", "org.cinnamon.desktop.screensaver", "picture-uri", uri) ||
+                           TryRun("gsettings", out _, "set", "org.cinnamon.desktop.screensaver", "picture-image", fullPath);
+                case LinuxDesktopEnvironment.Mate:
+                    return TryRun("gsettings", out _, "set", "org.mate.screensaver", "picture-filename", fullPath);
+                case LinuxDesktopEnvironment.Deepin:
+                    return TryRun("gsettings", out _, "set", "com.deepin.wrap.gnome.desktop.screensaver", "picture-uri", uri) ||
+                           TryRun("dconf", out _, "write", "/com/deepin/wrap/gnome/desktop/screensaver/picture-uri", $"'{uri}'");
+            }
+
+            // The remaining desktops have no dependable command line for the lock screen image
+            return false;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     ///     Sets the desktop background to <paramref name="imagePath" /> using the command line
     ///     interface of the running desktop environment.
     /// </summary>
