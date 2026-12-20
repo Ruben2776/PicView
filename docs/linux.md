@@ -64,7 +64,12 @@ tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
   - **File properties**: opens the properties dialog of the desktop's file manager where one is available
     (Nautilus, Nemo, Caja, Dolphin, Thunar, PCManFM), falling back to LibreOffice.
   - **Set as wallpaper**: GNOME-based desktops (`gsettings`), KDE Plasma, Xfce, LXDE/LXQt and Deepin.
+  - **Set as lock screen**: GNOME, Cinnamon, MATE and Deepin where the desktop exposes it through
+    `gsettings`; other desktops report unsupported.
+  - **Printing**: printers, the default printer and paper sizes are read from CUPS through `libcups.so.2`
+    (PPD `PageSize` options), and jobs are submitted as PDF with `cupsPrintFile`. When `libcups` is missing
+    the Print window still offers Save as PDF.
   - **Cut** falls back to copying the file, matching macOS. Moving the pointer uses X11 `XWarpPointer`
     and is a no-op on pure Wayland sessions.
-- Still stubbed on Linux: shell thumbnails, extracting with local software, lock screen image, taskbar
-  progress, printing and in-app updating.
+- Still stubbed on Linux: shell thumbnails, extracting with local software, taskbar progress,
+  file association registration and in-app updating.
