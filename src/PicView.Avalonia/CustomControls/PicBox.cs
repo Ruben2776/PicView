@@ -363,7 +363,7 @@ public class PicBox : Control
             .CenterRect(new Rect(scaledSize))
             .Intersect(viewPort);
 
-        // With a background, the background and the image are drawn with aliased edges, so both cover exactly the same
+        // With a background, the background and bitmap are drawn with aliased edges, so both cover exactly the same
         // pixels. Anti-aliased, a pixel the image's edge only partly covers would be partly covered by the background
         // too, which would blend into it as a faint line along the edge wherever a zoom puts the edge between pixels
         var background = ImageBackground;
@@ -393,7 +393,8 @@ public class PicBox : Control
             BitmapInterpolationMode = Settings.ImageScaling.IsScalingSetToNearestNeighbor
                 ? BitmapInterpolationMode.None
                 : BitmapInterpolationMode.HighQuality,
-            EdgeMode = edgeMode
+            // Aliasing a DrawingImage would also disable antialiasing on every SVG path at every zoom level.
+            EdgeMode = source is DrawingImage ? EdgeMode.Unspecified : edgeMode
         };
         try
         {

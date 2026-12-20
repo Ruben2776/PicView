@@ -54,6 +54,58 @@ public class PicBoxImageBackgroundTests
         Assert.DoesNotContain(pixels, pixel => pixel.R > pixel.G + 8);
     }
 
+    [AvaloniaFact]
+    public void DrawingImage_ZoomInAndOut_AntialiasesTheDiagonalOverTheBackground()
+    {
+        var zoom = new ScaleTransform();
+        var box = new PicBox
+        {
+            Width = 32,
+            Height = 32,
+            ImageBackground = Brushes.Black,
+            Source = new DrawingImage
+            {
+                Viewbox = new Rect(0, 0, 32, 32),
+                Drawing = new GeometryDrawing
+                {
+                    Brush = Brushes.White,
+                    Geometry = Geometry.Parse("M0,0 L32,0 L0,32 Z")
+                }
+            },
+            RenderTransform = zoom
+        };
+        var window = new Window { Width = 128, Height = 128, Content = box, Background = Brushes.Black };
+        window.Show();
+        try
+        {
+            foreach (var scale in new[] { 1d, 4d, 0.5d, 1d })
+            {
+                zoom.ScaleX = zoom.ScaleY = scale;
+                using var frame = window.CaptureRenderedFrame();
+                Assert.NotNull(frame);
+                using var buffer = frame.Lock();
+                // A crisp diagonal has one partially covered pixel per row at every scale.
+                var center = buffer.Size.Width / 2;
+                var radius = (int)(16 * scale);
+                var partial = 0;
+                for (var x = center - radius; x < center + radius; x++)
+                {
+                    var value = Marshal.ReadByte(buffer.Address, buffer.Size.Height / 2 * buffer.RowBytes + x * 4);
+                    if (value is > 0 and < 255)
+                    {
+                        partial++;
+                    }
+                }
+
+                Assert.Equal(1, partial);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static bool IsRed((byte R, byte G, byte B) pixel) => pixel is { R: > 200, G: < 50, B: < 50 };
 
     // The image in a container sized as the viewer's Fit sizes its border: 7.7 by 10.01, which layout rounds to 8 by 10,
