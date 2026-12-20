@@ -1,0 +1,156 @@
+<UserControl
+    x:Class="PicView.Avalonia.Views.UC.Previews.TitlebarPreview"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border
+        Background="{DynamicResource StartUpMenuBackground}"
+        BorderBrush="{DynamicResource GalleryItemBorderColor}"
+        BorderThickness="1"
+        ClipToBounds="True"
+        CornerRadius="4"
+        Height="85"
+        Width="290"
+        x:Name="Frame">
+        <DockPanel>
+            <!--  The titlebar  -->
+            <Border
+                Background="{DynamicResource TitleBarBackgroundColor}"
+                BorderBrush="{DynamicResource TitleBarBorderColor}"
+                BorderThickness="0,0,0,1"
+                DockPanel.Dock="Top"
+                Height="18"
+                x:Name="Strip">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+
+                    <StackPanel
+                        Grid.Column="0"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center">
+                        <Image
+                            Height="11"
+                            Margin="5,0"
+                            Source="{StaticResource LogoImage}"
+                            Width="9"
+                            x:Name="WinLogo" />
+                        <StackPanel
+                            Orientation="Horizontal"
+                            Spacing="7"
+                            x:Name="WinLeftButtons">
+                            <Image
+                                Height="8"
+                                Source="{StaticResource MenuImage}"
+                                Width="8" />
+                            <Image
+                                Height="8"
+                                Source="{StaticResource SearchImage}"
+                                Width="8" />
+                        </StackPanel>
+                        <!--  The system's window buttons  -->
+                        <StackPanel
+                            Margin="7,0,0,0"
+                            Orientation="Horizontal"
+                            Spacing="4"
+                            x:Name="MacLights">
+                            <Ellipse
+                                Fill="#FF5F57"
+                                Height="7"
+                                Width="7" />
+                            <Ellipse
+                                Fill="#FEBC2E"
+                                Height="7"
+                                Width="7" />
+                            <Ellipse
+                                Fill="#28C840"
+                                Height="7"
+                                Width="7" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!--  The title, a bar in place of text, so it reads the same in every language  -->
+                    <Border
+                        Background="{DynamicResource TitleBarForeground}"
+                        CornerRadius="2"
+                        Grid.Column="1"
+                        Height="4"
+                        Margin="10,0"
+                        Opacity="0.6"
+                        VerticalAlignment="Center"
+                        Width="70"
+                        x:Name="Title" />
+
+                    <StackPanel
+                        Grid.Column="2"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Stretch">
+                        <StackPanel
+                            Margin="0,0,7,0"
+                            Orientation="Horizontal"
+                            Spacing="7"
+                            VerticalAlignment="Center"
+                            x:Name="MacRightButtons">
+                            <Image
+                                Height="8"
+                                Source="{StaticResource SearchImage}"
+                                Width="8" />
+                            <Image
+                                Height="8"
+                                Source="{StaticResource PlusImage}"
+                                Width="8" />
+                            <Image
+                                Height="8"
+                                Source="{StaticResource ChevronDownImage}"
+                                Width="8" />
+                        </StackPanel>
+                        <StackPanel
+                            Margin="0,0,7,0"
+                            Orientation="Horizontal"
+                            Spacing="7"
+                            VerticalAlignment="Center"
+                            x:Name="WinTabButtons">
+                            <Image
+                                Height="8"
+                                Source="{StaticResource PlusImage}"
+                                Width="8" />
+                            <Image
+                                Height="8"
+                                Source="{StaticResource ChevronDownImage}"
+                                Width="8" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" x:Name="WinWindowButtons">
+                            <Border BorderBrush="{DynamicResource TitleBarBorderColor}" Width="18">
+                                <Path
+                                    Data="{StaticResource MinimizeGeometry}"
+                                    Fill="{DynamicResource TitleBarForeground}"
+                                    Height="1"
+                                    Stretch="Fill"
+                                    Width="7" />
+                            </Border>
+                            <Border BorderBrush="{DynamicResource TitleBarBorderColor}" Width="18">
+                                <Path
+                                    Data="{StaticResource FullscreenGeometry}"
+                                    Fill="{DynamicResource TitleBarForeground}"
+                                    Height="7"
+                                    Stretch="Uniform"
+                                    Width="7" />
+                            </Border>
+                            <Border BorderBrush="{DynamicResource TitleBarBorderColor}" Width="18">
+                                <Path
+                                    Data="{StaticResource CloseGeometry}"
+                                    Fill="{DynamicResource TitleBarForeground}"
+                                    Height="6"
+                                    Stretch="Uniform"
+                                    Width="6" />
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!--  The window content  -->
+            <Viewbox Margin="12">
+                <Image Source="{StaticResource LogoImage}" x:Name="Logo" />
+            </Viewbox>
+        </DockPanel>
+    </Border>
+</UserControl>
