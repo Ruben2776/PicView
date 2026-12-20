@@ -60,17 +60,17 @@
         <Panel>
             <customControls:ToolbarHostPanel x:Name="ToolbarHost">
                 <customControls:ResponsiveToolbarPanel
-                    DragDrop.AllowDrop="True"
                     ClipToBounds="True"
+                    DragDrop.AllowDrop="True"
                     x:Name="ButtonsPanel" />
                 <customControls:IconButton
-                    Background="{DynamicResource BottomBarNavBtnBackground}"
+                    Background="{DynamicResource BottomBarToolBtnBackground}"
                     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
                     BorderThickness="1,0"
                     Classes="BottomBarHover"
                     Foreground="{DynamicResource BottomBarForegroundColor}"
                     HorizontalAlignment="Right"
-                    Icon="{StaticResource MenuImage}"
+                    Icon="{StaticResource EllipsisVerticalImage}"
                     IconHeight="16"
                     IconWidth="16"
                     IsRepeatEnabled="False"
@@ -86,15 +86,16 @@
             <Path
                 Data="{StaticResource GripGeometry}"
                 Fill="{DynamicResource BottomBarForegroundColor}"
-                Height="12"
+                Height="10"
                 HorizontalAlignment="Right"
                 IsVisible="{Binding !IsAutoFit.Value}"
-                Margin="0,0,2,2"
+                Margin="0,0,3,2"
+                Opacity=".7"
                 Stretch="Fill"
                 Stroke="{DynamicResource BottomBarBorderColor}"
                 StrokeThickness="1"
                 VerticalAlignment="Bottom"
-                Width="12"
+                Width="10"
                 WindowDecorationProperties.ElementRole="ResizeSE"
                 x:Name="ResizeGrip" />
 

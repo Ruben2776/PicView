@@ -5,6 +5,7 @@ using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using PicView.Avalonia.Animations;
@@ -187,7 +188,7 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// </summary>
     private void OnButtonClick(object? sender, RoutedEventArgs e)
     {
-        if (_isEditingButtons && e.Source != view.OverflowButton)
+        if (_isEditingButtons && !ReferenceEquals(e.Source, view.OverflowButton))
         {
             e.Handled = true;
         }
@@ -728,7 +729,7 @@ public class BottomBarController(BottomBar view) : IDisposable
 
     private void OnGripChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Visual.IsVisibleProperty || e.Property == Control.MarginProperty)
+        if (e.Property == Visual.IsVisibleProperty || e.Property == Layoutable.MarginProperty)
         {
             UpdateGripSpace();
         }
@@ -737,14 +738,13 @@ public class BottomBarController(BottomBar view) : IDisposable
     private void UpdateGripSpace()
     {
         var grip = view.ResizeGrip;
-        var space = grip.IsVisible ? grip.Width + grip.Margin.Right : 0;
+        var space = grip.IsVisible ? grip.Width + grip.Margin.Right + 5 : 0;
         view.ToolbarHost.Margin = new Thickness(0, 0, space, 0);
     }
 
     private void OnOverflowOpening(object? sender, EventArgs e)
     {
-        var items = _overflowItems;
-        items.Clear();
+        _overflowItems.Clear();
         foreach (var child in ButtonsPanel.Children)
         {
             if (child is not Button button || !ButtonsPanel.IsOverflowed(button) ||
@@ -773,7 +773,7 @@ public class BottomBarController(BottomBar view) : IDisposable
                 item.CommandParameter = button.CommandParameter;
             }
 
-            items.Add(item);
+            _overflowItems.Add(item);
         }
     }
 
