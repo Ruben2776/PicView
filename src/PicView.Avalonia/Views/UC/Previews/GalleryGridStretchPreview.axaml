@@ -19,97 +19,140 @@
         x:Name="Frame">
         <Panel>
             <!--
-                Columns at 7, 77, 147 and 217, each 64 wide, so an item spans 64, 134, 204 or 274; rows 50 high and 6
-                apart, the middle one centred. The item before one that does not fit stretches to the end of its row
+                Columns at 7, 53, 99, 145, 191 and 237, each 42 wide and 4 apart, so an item spans 42, 88, 134, 180, 226
+                or 272; rows 32 high and 4 apart, the middle one centred. The item before one that does not fit stretches
+                to the end of its row
             -->
             <Canvas x:Name="ShapedTiles">
                 <Border
                     Canvas.Left="7"
-                    Canvas.Top="-39"
+                    Canvas.Top="-10"
+                    Width="88">
+                    <Image />
+                </Border>
+                <Border
+                    Canvas.Left="99"
+                    Canvas.Top="-10"
+                    Width="42">
+                    <Image />
+                </Border>
+                <Border
+                    Canvas.Left="145"
+                    Canvas.Top="-10"
+                    Width="42">
+                    <Image />
+                </Border>
+                <Border
+                    Canvas.Left="191"
+                    Canvas.Top="-10"
+                    Width="88">
+                    <Image />
+                </Border>
+
+                <Border
+                    Canvas.Left="7"
+                    Canvas.Top="26"
+                    Width="42">
+                    <Image />
+                </Border>
+                <Border
+                    Canvas.Left="53"
+                    Canvas.Top="26"
                     Width="134">
                     <Image />
                 </Border>
                 <Border
-                    Canvas.Left="147"
-                    Canvas.Top="-39"
-                    Width="64">
-                    <Image />
-                </Border>
-                <Border
-                    Canvas.Left="217"
-                    Canvas.Top="-39"
-                    Width="64">
+                    Canvas.Left="191"
+                    Canvas.Top="26"
+                    Width="88">
                     <Image />
                 </Border>
 
                 <Border
                     Canvas.Left="7"
-                    Canvas.Top="17"
-                    Width="64">
+                    Canvas.Top="62"
+                    Width="88">
                     <Image />
                 </Border>
                 <Border
-                    Canvas.Left="77"
-                    Canvas.Top="17"
-                    Width="204">
+                    Canvas.Left="99"
+                    Canvas.Top="62"
+                    Width="42">
                     <Image />
                 </Border>
-
                 <Border
-                    Canvas.Left="7"
-                    Canvas.Top="73"
-                    Width="274">
+                    Canvas.Left="145"
+                    Canvas.Top="62"
+                    Width="134">
                     <Image />
                 </Border>
             </Canvas>
 
-            <!--  Columns at 7, 63, 119, 175 and 231, each 50 wide, as high as the rows  -->
+            <!--  Columns at 7, 47, 87, 127, 167, 207 and 247, each 36 wide, as high as the rows, which are 4 apart  -->
             <Canvas x:Name="SquareTiles">
-                <Border Canvas.Left="7" Canvas.Top="-39">
+                <Border Canvas.Left="7" Canvas.Top="-16">
                     <Image />
                 </Border>
-                <Border Canvas.Left="63" Canvas.Top="-39">
+                <Border Canvas.Left="47" Canvas.Top="-16">
                     <Image />
                 </Border>
-                <Border Canvas.Left="119" Canvas.Top="-39">
+                <Border Canvas.Left="87" Canvas.Top="-16">
                     <Image />
                 </Border>
-                <Border Canvas.Left="175" Canvas.Top="-39">
+                <Border Canvas.Left="127" Canvas.Top="-16">
                     <Image />
                 </Border>
-                <Border Canvas.Left="231" Canvas.Top="-39">
+                <Border Canvas.Left="167" Canvas.Top="-16">
                     <Image />
                 </Border>
-
-                <Border Canvas.Left="7" Canvas.Top="17">
+                <Border Canvas.Left="207" Canvas.Top="-16">
                     <Image />
                 </Border>
-                <Border Canvas.Left="63" Canvas.Top="17">
-                    <Image />
-                </Border>
-                <Border Canvas.Left="119" Canvas.Top="17">
-                    <Image />
-                </Border>
-                <Border Canvas.Left="175" Canvas.Top="17">
-                    <Image />
-                </Border>
-                <Border Canvas.Left="231" Canvas.Top="17">
+                <Border Canvas.Left="247" Canvas.Top="-16">
                     <Image />
                 </Border>
 
-                <Border Canvas.Left="7" Canvas.Top="73">
+                <Border Canvas.Left="7" Canvas.Top="24">
                     <Image />
                 </Border>
-                <Border Canvas.Left="63" Canvas.Top="73">
+                <Border Canvas.Left="47" Canvas.Top="24">
                     <Image />
                 </Border>
-                <Border Canvas.Left="119" Canvas.Top="73">
+                <Border Canvas.Left="87" Canvas.Top="24">
                     <Image />
                 </Border>
-                <Border Canvas.Left="175" Canvas.Top="73">
+                <Border Canvas.Left="127" Canvas.Top="24">
                     <Image />
                 </Border>
-                <Border Canvas.Left="231" Canvas.Top="73">
+                <Border Canvas.Left="167" Canvas.Top="24">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="207" Canvas.Top="24">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="247" Canvas.Top="24">
+                    <Image />
+                </Border>
+
+                <Border Canvas.Left="7" Canvas.Top="64">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="47" Canvas.Top="64">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="87" Canvas.Top="64">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="127" Canvas.Top="64">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="167" Canvas.Top="64">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="207" Canvas.Top="64">
+                    <Image />
+                </Border>
+                <Border Canvas.Left="247" Canvas.Top="64">
                     <Image />
                 </Border>
             </Canvas>
@@ -119,23 +162,24 @@
     <UserControl.Styles>
         <!--  An item: on the gallery's background and border, cutting off what its picture spills  -->
         <Style Selector="Canvas &gt; Border">
-            <Setter Property="Height" Value="50" />
+            <Setter Property="Height" Value="32" />
             <Setter Property="Background" Value="{DynamicResource GalleryBackgroundColor}" />
             <Setter Property="BorderBrush" Value="{DynamicResource GalleryBorderColor}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="CornerRadius" Value="1" />
             <Setter Property="ClipToBounds" Value="True" />
         </Style>
 
         <Style Selector="Canvas#SquareTiles &gt; Border">
-            <Setter Property="Width" Value="50" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
         </Style>
 
         <!--  Its picture, fitted inside it  -->
         <Style Selector="Canvas &gt; Border &gt; Image">
             <Setter Property="Source" Value="{StaticResource ImageOutLine}" />
             <Setter Property="Stretch" Value="Uniform" />
-            <Setter Property="Margin" Value="5" />
+            <Setter Property="Margin" Value="3" />
         </Style>
 
         <!--  Or filling it, cut off where it spills  -->
