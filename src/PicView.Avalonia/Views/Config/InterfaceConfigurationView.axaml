@@ -62,18 +62,50 @@
             </StackPanel>
         </Border>
 
-        <!--  Fade buttons toggle  -->
+        <!--  Fade-in buttons on mouse hover  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="FadeInButtons">
-            <customControls:TextIconButton
-                Classes="MenuItemHover settingsTextIconButton"
-                Command="{CompiledBinding SettingsViewModel.ToggleFadeButtonsCommand}"
-                Icon="{StaticResource CursorImage}"
-                IconHeight="18"
-                IconMargin="10,0,10,0"
-                IconWidth="18"
-                Text="{CompiledBinding Translation.IsShowingFadingUIButtons.Value,
-                                       Mode=OneWay}"
-                x:Name="ToggleFadeUIButton" />
+            <StackPanel>
+
+                <StackPanel Orientation="Horizontal">
+                    <Image
+                        Height="18"
+                        Source="{StaticResource CursorImage}"
+                        Width="18" />
+                    <TextBlock
+                        Classes="txt bold"
+                        Margin="5,10,0,10"
+                        Text="{CompiledBinding Translation.ShowFadeInButtonsOnHover.Value,
+                                               Mode=OneWay}" />
+                </StackPanel>
+
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding GlobalSettings.ShowFadeButtons.Value}"
+                    Command="{CompiledBinding SettingsViewModel.SetFadeButtonsCommand}"
+                    IsEnabled="{CompiledBinding !GlobalSettings.ShowFadeButtons.Value}"
+                    ToolTip.Tip="{CompiledBinding Translation.ShowFadeInButtonsOnHover.Value,
+                                                  Mode=OneWay}"
+                    x:Name="ShowFadeButtonsButton">
+                    <Button.CommandParameter>
+                        <x:Boolean>True</x:Boolean>
+                    </Button.CommandParameter>
+                    <previews:FadeButtonsPreview ShowsButtons="True" />
+                </Button>
+
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding !GlobalSettings.ShowFadeButtons.Value}"
+                    Command="{CompiledBinding SettingsViewModel.SetFadeButtonsCommand}"
+                    IsEnabled="{CompiledBinding GlobalSettings.ShowFadeButtons.Value}"
+                    ToolTip.Tip="{CompiledBinding Translation.DisableFadeInButtonsOnHover.Value,
+                                                  Mode=OneWay}"
+                    x:Name="DisableFadeButtonsButton">
+                    <Button.CommandParameter>
+                        <x:Boolean>False</x:Boolean>
+                    </Button.CommandParameter>
+                    <previews:FadeButtonsPreview ShowsButtons="False" />
+                </Button>
+            </StackPanel>
         </Border>
 
         <!--  Hide or show UI  -->

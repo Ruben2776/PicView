@@ -188,4 +188,50 @@ public class InterfaceConfigurationViewTests
             core.SettingsViewModel.Dispose();
         }
     }
+
+    [AvaloniaFact]
+    public void FadeButtons_TheCurrentChoiceIsMarked_AndClickingTheOtherSwitches()
+    {
+        Settings.UIProperties.ShowAltInterfaceButtons = true;
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
+        core.SettingsViewModel = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
+        var view = new InterfaceConfigurationView { DataContext = core };
+        var window = new Window { Width = 900, Height = 900, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            var show = view.FindControl<Button>("ShowFadeButtonsButton")!;
+            var disable = view.FindControl<Button>("DisableFadeButtonsButton")!;
+            Assert.Contains("current", show.Classes);
+            Assert.False(show.IsEnabled);
+            Assert.DoesNotContain("current", disable.Classes);
+            Assert.True(disable.IsEnabled);
+
+            // Each button shows only its preview, with no label
+            Assert.True(Assert.IsType<FadeButtonsPreview>(show.Content).ShowsButtons);
+            Assert.False(Assert.IsType<FadeButtonsPreview>(disable.Content).ShowsButtons);
+            Assert.Empty(disable.GetVisualDescendants().OfType<TextBlock>());
+
+            disable.Command!.Execute(disable.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(Settings.UIProperties.ShowAltInterfaceButtons);
+            Assert.Contains("current", disable.Classes);
+            Assert.False(disable.IsEnabled);
+            Assert.DoesNotContain("current", show.Classes);
+            Assert.True(show.IsEnabled);
+
+            show.Command!.Execute(show.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(Settings.UIProperties.ShowAltInterfaceButtons);
+            Assert.Contains("current", show.Classes);
+        }
+        finally
+        {
+            window.Close();
+            core.SettingsViewModel.Dispose();
+        }
+    }
 }

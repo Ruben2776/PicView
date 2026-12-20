@@ -931,10 +931,4 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> ZoomResizesWindow { get; } = new();
     public BindableReactiveProperty<string?> ZoomToFit { get; } = new();
     #endregion strings
-
-    #region Dynamic Translation strings
-
-    public BindableReactiveProperty<string?> IsShowingFadingUIButtons { get; } = new();
-
-    #endregion
 }

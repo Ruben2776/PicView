@@ -28,9 +28,6 @@ public class TranslationMirrorTests
     // Change the first letter's case.
     private static readonly HashSet<string> CaseChanged = ["File", "Files"];
 
-    // Derived from a setting, written by LanguageUpdater.
-    private static readonly HashSet<string> Exempt = ["IsShowingFadingUIButtons"];
-
     [Fact]
     public void UpdateLanguage_EveryBindable_ShowsItsOwnKeyOrItsListedAlias()
     {
@@ -52,8 +49,7 @@ public class TranslationMirrorTests
             var wrong = new List<string>();
             foreach (var property in typeof(TranslationViewModel).GetProperties())
             {
-                if (property.PropertyType != typeof(BindableReactiveProperty<string?>) ||
-                    Exempt.Contains(property.Name))
+                if (property.PropertyType != typeof(BindableReactiveProperty<string?>))
                 {
                     continue;
                 }

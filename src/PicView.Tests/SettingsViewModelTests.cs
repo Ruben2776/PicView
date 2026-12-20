@@ -188,16 +188,16 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void ToggleFadeButtons_WritesThePublishedSetting()
+    public void SetFadeButtons_WritesThePublishedSetting()
     {
         var settings = NewSettings();
         using var vm = Started(settings);
-        var before = settings.ShowFadeButtons.Value;
+        var show = !settings.ShowFadeButtons.Value;
 
-        vm.ToggleFadeButtonsCommand.Execute(Unit.Default);
+        vm.SetFadeButtonsCommand.Execute(show);
 
-        Assert.Equal(!before, settings.ShowFadeButtons.Value);
-        Assert.Equal(!before, Settings.UIProperties.ShowAltInterfaceButtons);
+        Assert.Equal(show, settings.ShowFadeButtons.Value);
+        Assert.Equal(show, Settings.UIProperties.ShowAltInterfaceButtons);
     }
 
     private static SettingsViewModel Started(GlobalSettingsViewModel settings)

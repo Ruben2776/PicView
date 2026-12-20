@@ -74,14 +74,8 @@ public class SettingsViewModel : IDisposable
         
         
         // The published setting writes the record and saves (ADR-0020); only the text is this window's
-        ToggleFadeButtonsCommand = new ReactiveCommand(_ =>
-        {
-            var show = !globalSettings.ShowFadeButtons.Value;
-            globalSettings.ShowFadeButtons.Value = show;
-            translation.IsShowingFadingUIButtons.Value = show
-                ? TranslationManager.Translation.DisableFadeInButtonsOnHover
-                : TranslationManager.Translation.ShowFadeInButtonsOnHover;
-        }).AddTo(ref _disposables);
+        SetFadeButtonsCommand = new ReactiveCommand<bool>(show => globalSettings.ShowFadeButtons.Value = show)
+            .AddTo(ref _disposables);
 
         // The published setting writes the record and saves, and every main window swaps its titlebar
         SetTitlebarStyleCommand = new ReactiveCommand<TitlebarStyle>(style => globalSettings.TitlebarStyle.Value = style)
@@ -280,7 +274,8 @@ public class SettingsViewModel : IDisposable
     // Commands for simple toggles or actions
     public ReactiveCommand<ColorOptions> SetColorThemeCommand { get; } = new();
     public ReactiveCommand<BackgroundType> SetBackgroundCommand { get; } = new();
-    public ReactiveCommand ToggleFadeButtonsCommand { get; }
+    /// <summary>Shows or disables the buttons that fade in on mouse hover, in every main window.</summary>
+    public ReactiveCommand<bool> SetFadeButtonsCommand { get; }
 
     /// <summary>Sets the <see cref="TitlebarStyle"/> of every main window.</summary>
     public ReactiveCommand<TitlebarStyle> SetTitlebarStyleCommand { get; }
@@ -335,7 +330,6 @@ public class SettingsViewModel : IDisposable
             SearchQuery,
             IsSearchVisible,
             ClearSearchCommand,
-            ToggleFadeButtonsCommand,
             IsNavigatingByClicking
             );
     }
