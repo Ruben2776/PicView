@@ -60,6 +60,8 @@ public static class SettingsSearchIndex
             "Interface UI Hover Navigation");
         Add(SettingKey.CustomizeToolbar, t.CustomizeToolbarButtons,
             "Interface UI Toolbar Buttons Customize Customise Add Rearrange Reorder Toolbox", t.Edit, t.Remove);
+        Add(SettingKey.TitlebarStyle, t.TitlebarStyle,
+            "Interface UI Title Titlebar Simple Minimal Standard Buttons Window");
 
         // Image
         StartCategory(SettingsCategory.Image, t.Image);

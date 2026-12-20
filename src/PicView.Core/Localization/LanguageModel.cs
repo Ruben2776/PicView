@@ -120,6 +120,7 @@ public class LanguageModel
     public string? CtrlToZoom { get; set; }
     public string? Custom { get; set; }
     public string? CustomizeToolbarButtons { get; set; }
+    public string? TitlebarStyle { get; set; }
     public string? Cut { get; set; }
     public string? DarkTheme { get; set; }
     public string? Date { get; set; }

@@ -2,8 +2,10 @@
     x:Class="PicView.Avalonia.Views.Config.InterfaceConfigurationView"
     x:DataType="viewModels:CoreViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:config="clr-namespace:PicView.Core.Config;assembly=PicView.Core"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:previews="clr-namespace:PicView.Avalonia.Views.UC.Previews"
     xmlns:ui="clr-namespace:PicView.Avalonia.UI"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -34,6 +36,38 @@
                 Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.BottomBarText.Value,
                                        Mode=OneWay}"
                 x:Name="ShowBottomToolbarButton" />
+        </Border>
+
+        <!--  Titlebar style: a preview of each, the current one marked  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="TitlebarStyle">
+            <StackPanel>
+                <TextBlock
+                    Classes="txt medium"
+                    HorizontalAlignment="Center"
+                    Margin="0,10,0,10"
+                    Text="{CompiledBinding Translation.TitlebarStyle.Value,
+                                           Mode=OneWay}" />
+
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding !GlobalSettings.IsSimpleTitlebar.Value}"
+                    Command="{CompiledBinding SettingsViewModel.SetTitlebarStyleCommand}"
+                    CommandParameter="{x:Static config:TitlebarStyle.Standard}"
+                    IsEnabled="{CompiledBinding GlobalSettings.IsSimpleTitlebar.Value}"
+                    x:Name="StandardTitlebarButton">
+                    <previews:TitlebarPreview TitlebarStyle="{x:Static config:TitlebarStyle.Standard}" />
+                </Button>
+
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding GlobalSettings.IsSimpleTitlebar.Value}"
+                    Command="{CompiledBinding SettingsViewModel.SetTitlebarStyleCommand}"
+                    CommandParameter="{x:Static config:TitlebarStyle.Simple}"
+                    IsEnabled="{CompiledBinding !GlobalSettings.IsSimpleTitlebar.Value}"
+                    x:Name="SimpleTitlebarButton">
+                    <previews:TitlebarPreview TitlebarStyle="{x:Static config:TitlebarStyle.Simple}" />
+                </Button>
+            </StackPanel>
         </Border>
 
 

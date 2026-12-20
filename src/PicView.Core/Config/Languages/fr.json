@@ -521,6 +521,7 @@
   "Tile": "Mosaïque",
   "Tint": "Nuance",
   "Title": "Titre",
+  "TitlebarStyle": "Style de la barre de titre",
   "ToggleBackgroundColor": "Basculer la couleur d'arrière-plan",
   "ToggleFullscreen": "Basculer en plein écran",
   "ToggleGalleryDisplayMode": "Changer le mode d'affichage de la galerie",

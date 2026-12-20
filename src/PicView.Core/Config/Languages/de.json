@@ -521,6 +521,7 @@
   "Tile": "Kachel",
   "Tint": "Tönung",
   "Title": "Titel",
+  "TitlebarStyle": "Stil der Titelleiste",
   "ToggleBackgroundColor": "Hintergrundfarbe umschalten",
   "ToggleFullscreen": "Vollbildmodus ein-/ausschalten",
   "ToggleGalleryDisplayMode": "Galerie-Anzeigemodus wechseln",

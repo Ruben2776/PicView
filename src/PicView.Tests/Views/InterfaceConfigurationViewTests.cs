@@ -1,3 +1,6 @@
+using PicView.Core.Config;
+using PicView.Avalonia.Views.UC.Previews;
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
@@ -146,5 +149,43 @@ public class InterfaceConfigurationViewTests
         Assert.True(b.WindowSettings.ShowBottomBar.Value);
         Assert.True(b.WindowSettings.ShowHoverBar.Value);
         window.Close();
+    }
+    [AvaloniaFact]
+    public void TitlebarStyle_TheCurrentStyleIsMarked_AndClickingTheOtherSwitches()
+    {
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
+        core.SettingsViewModel = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
+        var view = new InterfaceConfigurationView { DataContext = core };
+        var window = new Window { Width = 900, Height = 900, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            var standard = view.FindControl<Button>("StandardTitlebarButton")!;
+            var simple = view.FindControl<Button>("SimpleTitlebarButton")!;
+            Assert.Contains("current", standard.Classes);
+            Assert.False(standard.IsEnabled);
+            Assert.DoesNotContain("current", simple.Classes);
+            Assert.True(simple.IsEnabled);
+
+            // Each button shows only its preview, with no label
+            Assert.Equal(TitlebarStyle.Standard, Assert.IsType<TitlebarPreview>(standard.Content).TitlebarStyle);
+            Assert.Equal(TitlebarStyle.Simple, Assert.IsType<TitlebarPreview>(simple.Content).TitlebarStyle);
+            Assert.Empty(simple.GetVisualDescendants().OfType<TextBlock>());
+
+            simple.Command!.Execute(simple.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(TitlebarStyle.Simple, Settings.UIProperties.TitlebarStyle);
+            Assert.Contains("current", simple.Classes);
+            Assert.False(simple.IsEnabled);
+            Assert.DoesNotContain("current", standard.Classes);
+            Assert.True(standard.IsEnabled);
+        }
+        finally
+        {
+            window.Close();
+            core.SettingsViewModel.Dispose();
+        }
     }
 }

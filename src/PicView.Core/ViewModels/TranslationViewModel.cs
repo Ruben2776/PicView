@@ -61,6 +61,7 @@ public class TranslationViewModel
         Bottom.Value = t.Bottom;
         Custom.Value = t.Custom;
         CustomizeToolbarButtons.Value = t.CustomizeToolbarButtons;
+        TitlebarStyle.Value = t.TitlebarStyle;
         Difference.Value = t.Difference;
         DockedGalleryItemSize.Value = t.DockedGalleryItemSize;
         DockedGalleryThumbnailStretch.Value = t.DockedGalleryThumbnailStretch;
@@ -520,6 +521,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Bottom { get; } = new();
     public BindableReactiveProperty<string?> Custom { get; } = new();
     public BindableReactiveProperty<string?> CustomizeToolbarButtons { get; } = new();
+    public BindableReactiveProperty<string?> TitlebarStyle { get; } = new();
     public BindableReactiveProperty<string?> Difference { get; } = new();
     public BindableReactiveProperty<string?> DockedGalleryItemSize { get; } = new();
     public BindableReactiveProperty<string?> DockedGalleryThumbnailStretch { get; } = new();

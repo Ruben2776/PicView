@@ -521,6 +521,7 @@
   "Tile": "Tile",
   "Tint": "Tint",
   "Title": "Title",
+  "TitlebarStyle": "Title bar style",
   "ToggleBackgroundColor": "Toggle background color",
   "ToggleFullscreen": "Toggle fullscreen",
   "ToggleGalleryDisplayMode": "Switch gallery display mode",

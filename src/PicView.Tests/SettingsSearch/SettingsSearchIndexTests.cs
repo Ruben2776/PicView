@@ -177,4 +177,13 @@ public class SettingsSearchIndexTests
 
         Assert.Equal(SettingKey.ShowDockedGallery, Assert.Single(found).Key);
     }
+    [Fact]
+    public void Build_TitlebarStyle_IsInTheInterfaceCategory()
+    {
+        var items = BuildIn("a");
+
+        var item = Assert.Single(items, item => item.Key == SettingKey.TitlebarStyle);
+        Assert.Equal(SettingsCategory.Interface, item.Category);
+        Assert.False(string.IsNullOrEmpty(item.Name));
+    }
 }

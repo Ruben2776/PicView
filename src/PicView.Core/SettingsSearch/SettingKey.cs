@@ -28,6 +28,7 @@ public enum SettingKey
     FadeInButtons,
     HoverNavigationBar,
     CustomizeToolbar,
+    TitlebarStyle,
 
     // Image
     Scrolling,
