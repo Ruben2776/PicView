@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=PicView
+GenericName=Image Viewer
+Comment=Fast, free and fully customizable picture viewer
+Exec=@EXEC@ %F
+Icon=@ICON@
+Terminal=false
+Categories=Graphics;Viewer;Photography;
+StartupNotify=true
+StartupWMClass=PicView
+MimeType=image/jpeg;image/png;image/gif;image/webp;image/bmp;image/tiff;image/svg+xml;image/heic;image/heif;image/avif;image/jxl;image/vnd.adobe.photoshop;image/x-icon;image/x-xcf;image/x-exr;image/x-portable-bitmap;image/x-portable-pixmap;image/x-portable-graymap;image/x-pcx;image/x-xpixmap;image/x-xbitmap;image/x-tga;image/x-psd;image/x-canon-cr2;image/x-canon-cr3;image/x-nikon-nef;image/x-sony-arw;image/x-adobe-dng;image/x-olympus-orf;image/x-panasonic-rw2;image/x-fuji-raf;image/x-pentax-pef;image/x-dcraw;
