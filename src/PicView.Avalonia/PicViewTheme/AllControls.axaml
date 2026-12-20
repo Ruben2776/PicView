@@ -58,6 +58,7 @@
                 <ResourceInclude Source="Controls/TextBox.axaml" />
                 <ResourceInclude Source="Controls/TextToggleButton.axaml" />
                 <ResourceInclude Source="Controls/ToggleButton.axaml" />
+                <ResourceInclude Source="Controls/ToggleIconButton.axaml" />
                 <ResourceInclude Source="Controls/ToolTip.axaml" />
                 <ResourceInclude Source="Controls/Window.axaml" />
             </ResourceDictionary.MergedDictionaries>

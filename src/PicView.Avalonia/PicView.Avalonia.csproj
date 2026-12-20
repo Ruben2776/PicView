@@ -199,6 +199,10 @@
           <DependentUpon>PrintToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\UC\Buttons\TopMostToolbarButton.axaml.cs">
+          <DependentUpon>TopMostToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
         <Compile Update="Views\UC\Buttons\LastToolbarButton.axaml.cs">
           <DependentUpon>LastToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
