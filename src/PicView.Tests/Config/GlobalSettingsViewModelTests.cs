@@ -397,4 +397,27 @@ public class GlobalSettingsViewModelTests
         public override long GetFrameCount() => 0;
         public override void Register(IFrameRunnerWorkItem callback) => callback.MoveNext(0);
     }
+
+    [Fact]
+    public void TitlebarStyle_WritesTheRecord_AndSavesOnce()
+    {
+        var settings = New();
+
+        settings.TitlebarStyle.Value = TitlebarStyle.Simple;
+
+        Assert.Equal(TitlebarStyle.Simple, Settings.UIProperties.TitlebarStyle);
+        Assert.Equal(1, _saves);
+        Assert.True(settings.IsSimpleTitlebar.Value);
+    }
+
+    [Fact]
+    public void TitlebarStyle_BeforeExtraSettingsStart_WritesNothing()
+    {
+        var settings = Unstarted();
+
+        settings.TitlebarStyle.Value = TitlebarStyle.Simple;
+
+        Assert.Equal(TitlebarStyle.Standard, Settings.UIProperties.TitlebarStyle);
+        Assert.Equal(0, _saves);
+    }
 }

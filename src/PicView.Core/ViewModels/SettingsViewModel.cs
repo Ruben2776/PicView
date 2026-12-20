@@ -83,6 +83,10 @@ public class SettingsViewModel : IDisposable
                 : TranslationManager.Translation.ShowFadeInButtonsOnHover;
         }).AddTo(ref _disposables);
 
+        // The published setting writes the record and saves, and every main window swaps its titlebar
+        SetTitlebarStyleCommand = new ReactiveCommand<TitlebarStyle>(style => globalSettings.TitlebarStyle.Value = style)
+            .AddTo(ref _disposables);
+
         // Search Initialization
         _allSuggestions = SettingsSearchIndex.Build();
 
@@ -277,6 +281,9 @@ public class SettingsViewModel : IDisposable
     public ReactiveCommand<ColorOptions> SetColorThemeCommand { get; } = new();
     public ReactiveCommand<BackgroundType> SetBackgroundCommand { get; } = new();
     public ReactiveCommand ToggleFadeButtonsCommand { get; }
+
+    /// <summary>Sets the <see cref="TitlebarStyle"/> of every main window.</summary>
+    public ReactiveCommand<TitlebarStyle> SetTitlebarStyleCommand { get; }
 
     
     public BindableReactiveProperty<bool> IsSearchVisible { get; } = new(false);

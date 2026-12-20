@@ -319,4 +319,15 @@ public class GlobalSettingsAccessTests
         public override long GetFrameCount() => 0;
         public override void Register(IFrameRunnerWorkItem callback) => callback.MoveNext(0);
     }
+
+    [Fact]
+    public void TitlebarStyle_BeforeActivation_ReadsTheRecord()
+    {
+        Settings.UIProperties.TitlebarStyle = TitlebarStyle.Simple;
+        var access = Counting();
+
+        Assert.Equal(TitlebarStyle.Simple, access.TitlebarStyle);
+        Assert.False(access.IsActive);
+        Assert.Equal(0, _made);
+    }
 }

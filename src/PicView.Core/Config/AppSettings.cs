@@ -144,6 +144,11 @@ public class UIProperties
     /// </remarks>
     public bool ShowAltInterfaceButtons { get; set; } = true;
 
+    /// <summary>
+    /// How every main window's titlebar looks. Stored as a number.
+    /// </summary>
+    public TitlebarStyle TitlebarStyle { get; set; } = TitlebarStyle.Standard;
+
     /// <summary>Whether the Crop tool window is shown while cropping.</summary>
     public bool ShowCropWindow { get; set; } = true;
     public bool ShowSizePreview { get; set; } = true;

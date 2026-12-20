@@ -218,6 +218,10 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
     public bool IsShowingFullPathInTitleBar =>
         Current?.IsShowingFullPathInTitleBar.CurrentValue ?? Settings.UIProperties.ShowFullPathInTitleBar;
 
+    /// <inheritdoc cref="GlobalSettingsViewModel.TitlebarStyle"/>
+    public TitlebarStyle TitlebarStyle =>
+        Current?.TitlebarStyle.CurrentValue ?? Settings.UIProperties.TitlebarStyle;
+
     /// <inheritdoc cref="GlobalSettingsViewModel.IsFollowingSystemSorting"/>
     public bool IsFollowingSystemSorting =>
         Current?.IsFollowingSystemSorting.CurrentValue ?? Settings.Sorting.FollowSystemSorting;
@@ -258,6 +262,7 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
         Forward(settings.ShowFadeButtons, nameof(ShowFadeButtons));
         Forward(settings.IsFileHistoryEnabled, nameof(IsFileHistoryEnabled));
         Forward(settings.IsShowingFullPathInTitleBar, nameof(IsShowingFullPathInTitleBar));
+        Forward(settings.TitlebarStyle, nameof(TitlebarStyle));
         Forward(settings.IsFollowingSystemSorting, nameof(IsFollowingSystemSorting));
         Forward(settings.IsIncludingSubdirectories, nameof(IsIncludingSubdirectories));
         Forward(settings.IsShowingTaskbarProgress, nameof(IsShowingTaskbarProgress));

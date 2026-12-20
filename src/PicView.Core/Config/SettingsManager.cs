@@ -518,6 +518,12 @@ public static class SettingsManager
         existingSettings.Gallery.ExpandedGalleryDisplayMode =
             GalleryDisplayModes.Validate(existingSettings.Gallery.ExpandedGalleryDisplayMode);
 
+        // A hand-edited number that is not a titlebar style loads as Standard
+        if (!Enum.IsDefined(existingSettings.UIProperties.TitlebarStyle))
+        {
+            existingSettings.UIProperties.TitlebarStyle = TitlebarStyle.Standard;
+        }
+
         existingSettings.Theme ??= new Theme();
         existingSettings.Sorting ??= new Sorting();
         existingSettings.ImageScaling ??= new ImageScaling();

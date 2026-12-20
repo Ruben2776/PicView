@@ -69,6 +69,14 @@ public class GlobalSettingsViewModel
     public BindableReactiveProperty<bool> IsSideBySideRightToLeft { get; }
 
     /// <summary>
+    /// How every main window's titlebar looks; each window swaps its titlebar when it changes.
+    /// </summary>
+    public BindableReactiveProperty<TitlebarStyle> TitlebarStyle { get; }
+
+    /// <summary>Whether <see cref="TitlebarStyle"/> is <see cref="Config.TitlebarStyle.Simple"/>.</summary>
+    public IReadOnlyBindableReactiveProperty<bool> IsSimpleTitlebar { get; }
+
+    /// <summary>
     /// The margin a negative stored Screen Margin is replaced with, as the first window does before it is sized.
     /// </summary>
     public const double NegativeMarginReplacement = 45;
@@ -126,6 +134,9 @@ public class GlobalSettingsViewModel
         OpeningModeIndex = new BindableReactiveProperty<int>((int)Settings.UIProperties.OpeningMode);
         ShowFadeButtons = new BindableReactiveProperty<bool>(Settings.UIProperties.ShowAltInterfaceButtons);
         IsSideBySideRightToLeft = new BindableReactiveProperty<bool>(Settings.ImageScaling.IsSideBySideRightToLeft);
+        TitlebarStyle = new BindableReactiveProperty<TitlebarStyle>(Settings.UIProperties.TitlebarStyle);
+        IsSimpleTitlebar = TitlebarStyle.Select(static style => style == Config.TitlebarStyle.Simple)
+            .ToReadOnlyBindableReactiveProperty();
         // Built before the first window rewrites a negative stored margin, so it gives the same margin that window does
         WindowMargin = new BindableReactiveProperty<double>(Settings.WindowProperties.Margin < 0 ? NegativeMarginReplacement : Settings.WindowProperties.Margin);
 
@@ -202,6 +213,7 @@ public class GlobalSettingsViewModel
             Follow(GalleryMouseWheelBehavior, value => Settings.Gallery.GalleryMouseWheelBehavior =
                 Enum.IsDefined((GalleryMouseWheel)value) ? (GalleryMouseWheel)value : GalleryMouseWheel.Scroll);
             Follow(IsScrollChangingImages, value => Settings.Zoom.IsUsingTouchPad = !value);
+            Follow(TitlebarStyle, value => Settings.UIProperties.TitlebarStyle = value);
             _isExtraSettingsInitialized = true;
         }
     }

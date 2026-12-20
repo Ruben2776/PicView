@@ -107,4 +107,14 @@ public class SettingsMigrationTests
     {
         Assert.Equal(OperatingSystem.IsMacOS(), SettingsManager.GetDefaultZoom().IsUsingTouchPad);
     }
+
+    [Fact]
+    public void EnsureSettings_TitlebarStyleOutOfRange_FallsBackToStandard()
+    {
+        var settings = new AppSettings { Version = 3.2, UIProperties = new UIProperties { TitlebarStyle = (TitlebarStyle)7 } };
+
+        settings = SettingsManager.EnsureSettings(settings);
+
+        Assert.Equal(TitlebarStyle.Standard, settings.UIProperties.TitlebarStyle);
+    }
 }
