@@ -259,14 +259,6 @@
           <DependentUpon>SmallNextToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\UC\Buttons\SmallLastToolbarButton.axaml.cs">
-          <DependentUpon>SmallLastToolbarButton.axaml</DependentUpon>
-          <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\UC\Buttons\SmallFirstToolbarButton.axaml.cs">
-          <DependentUpon>SmallFirstToolbarButton.axaml</DependentUpon>
-          <SubType>Code</SubType>
-        </Compile>
         <Compile Update="Views\UC\Buttons\OneToOneToolbarButton.axaml.cs">
           <DependentUpon>OneToOneToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
