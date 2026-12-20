@@ -38,7 +38,7 @@
                 x:Name="ShowBottomToolbarButton" />
         </Border>
 
-        <!--  Titlebar style: a preview of each, the current one marked  -->
+        <!--  Titlebar style: a preview of each; the current one is disabled, as the gallery dock positions are  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="TitlebarStyle">
             <StackPanel>
                 <TextBlock
