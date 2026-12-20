@@ -88,4 +88,26 @@ public class ToggleIconButtonTests
         Assert.NotNull(button.Icon);
         Assert.Same(button.OnIcon, button.Icon);
     }
+
+    [AvaloniaFact]
+    public void ScrollToolbarButton_ShowsItsIconOnAndOff()
+    {
+        var button = new ScrollToolbarButton();
+
+        Assert.NotNull(button.Icon);
+        button.IsOn = true;
+        Assert.NotNull(button.Icon);
+        Assert.Same(button.OnIcon, button.Icon);
+    }
+
+    [AvaloniaFact]
+    public void SideBySideToolbarButton_ShowsItsIconOnAndOff()
+    {
+        var button = new SideBySideToolbarButton();
+
+        Assert.NotNull(button.Icon);
+        button.IsOn = true;
+        Assert.NotNull(button.Icon);
+        Assert.Same(button.OnIcon, button.Icon);
+    }
 }
