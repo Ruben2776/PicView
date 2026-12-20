@@ -14,6 +14,12 @@ public class MainTitleBar : UserControl, ITitleBar
     public Button? SharedDropDownMenuButton { get; protected init; }
     public Button? SharedSearchButton { get; protected init; }
     public EditableTitlebar? SharedEditableTitlebar { get; protected init; }
+
+    /// <summary>
+    /// Whether this is the simple titlebar, which has no menu, search, new-tab or drop-down button, so
+    /// <see cref="SharedDropDownMenuButton"/> and <see cref="SharedSearchButton"/> are null.
+    /// </summary>
+    public bool IsSimple { get; protected init; }
     protected MainTitleBar()
     {
         Loaded += OnLoaded;
@@ -40,7 +46,8 @@ public class MainTitleBar : UserControl, ITitleBar
             return;
         }
 
-        if (vm.IsEditableTitlebarOpen.Value || mainWindow.UIHelper.GetDropDownMenu.IsOpen)
+        // A window started with the simple titlebar has no drop-down menu
+        if (vm.IsEditableTitlebarOpen.Value || mainWindow.UIHelper.GetDropDownMenu?.IsOpen == true)
         {
             return;
         }

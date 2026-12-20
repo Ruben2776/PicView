@@ -1,0 +1,116 @@
+<customControls:MainTitleBar
+    Height="{Binding TitlebarHeight.Value, Mode=OneWay}"
+    IsVisible="{Binding IsTopToolbarShown.Value, Mode=OneWay}"
+    x:Class="PicView.Avalonia.Views.Components.SimpleTitleBar"
+    x:DataType="vm:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:interactable="clr-namespace:PicView.Avalonia.Views.UC.Interactable"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--  The logo, the title centered across the whole bar, and the window buttons; no lines between them  -->
+    <Border
+        Background="{DynamicResource TitleBarBackgroundColor}"
+        BorderBrush="{DynamicResource TitleBarBorderColor}"
+        BorderThickness="0,0,0,1"
+        x:Name="TopWindowBorder">
+        <Grid ColumnDefinitions="*,Auto,*">
+
+            <!--  The main menu goes after the logo when it is opened  -->
+            <StackPanel
+                Grid.Column="0"
+                HorizontalAlignment="Left"
+                Orientation="Horizontal"
+                x:Name="LeftPanel">
+                <Border Background="Transparent" x:Name="LogoBorder">
+                    <Image
+                        Height="25"
+                        Margin="7,1,7,1"
+                        Source="{StaticResource LogoImage}"
+                        Width="20" />
+                </Border>
+            </StackPanel>
+
+            <interactable:EditableTitlebar
+                Background="Transparent"
+                Foreground="{DynamicResource EditableTitlebarForeground}"
+                Grid.Column="1"
+                IsVisible="{Binding TopTitlebarViewModel.IsEditableTitlebarVisible.Value}"
+                x:Name="EditableTitlebar" />
+
+            <StackPanel
+                Grid.Column="2"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                x:Name="WinBtnPanel">
+
+                <customControls:IconButton
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Classes="hover"
+                    ClickMode="Release"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.Minimize}"
+                    Data="{StaticResource MinimizeGeometry}"
+                    Foreground="{DynamicResource TitleBarForeground}"
+                    IconHeight="2"
+                    IconWidth="12"
+                    IsRepeatEnabled="False"
+                    Width="30"
+                    x:Name="MinimizeButton" />
+
+                <customControls:IconButton
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Classes="hover"
+                    ClickMode="Release"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleFullscreen}"
+                    Data="{StaticResource FullscreenGeometry}"
+                    Foreground="{DynamicResource TitleBarForeground}"
+                    IconHeight="12"
+                    IconWidth="12"
+                    IsRepeatEnabled="False"
+                    IsVisible="{CompiledBinding ShouldMaximizeBeShown.Value,
+                                                Mode=OneWay}"
+                    Width="30"
+                    x:Name="FullscreenButton" />
+
+                <customControls:IconButton
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Classes="hover"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.Restore}"
+                    Data="{StaticResource RestoreGeometry}"
+                    Foreground="{DynamicResource TitleBarForeground}"
+                    IconHeight="12"
+                    IconWidth="12"
+                    IsRepeatEnabled="False"
+                    IsVisible="{CompiledBinding !ShouldMaximizeBeShown.Value,
+                                                Mode=OneWay}"
+                    Width="30"
+                    x:Name="RestoreButton" />
+
+                <customControls:IconButton
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Classes="hover"
+                    ClickMode="Release"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.CloseWindow}"
+                    Data="{StaticResource CloseGeometry}"
+                    Foreground="{DynamicResource TitleBarForeground}"
+                    IconHeight="10"
+                    IconWidth="10"
+                    IsRepeatEnabled="False"
+                    Width="30"
+                    WindowDecorationProperties.ElementRole="CloseButton"
+                    x:Name="CloseButton" />
+
+            </StackPanel>
+        </Grid>
+    </Border>
+</customControls:MainTitleBar>
