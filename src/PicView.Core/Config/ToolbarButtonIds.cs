@@ -47,6 +47,7 @@ public static class ToolbarButtonIds
     public const string SaveAsPdf = "SaveAsPdf";
     public const string Panorama = "Panorama";
     public const string TopMost = "TopMost";
+    public const string AutoFit = "AutoFit";
 
     /// <summary>
     /// Not a button: it fills the room between the buttons before it, at the bar's left edge, and those after it, at
@@ -67,9 +68,9 @@ public static class ToolbarButtonIds
     [
         Open, ZoomOut, ZoomIn, ResetZoom, OneToOne, Zoom, SmallPrevious, Previous, Next, SmallNext, Previous10, Next10,
         Previous100, Next100, First, Last,
-        RotateLeft, RotateRight, Flip, Settings, TopMost, GoogleMaps, BingMaps, Print, Gallery, ImageInfo, Resize, Batch,
-        Crop, Panorama, Compare, Effects, CopyFile, CopyImage, DuplicateFile, ShowInFolder, Save, SaveAs, SaveAsPdf,
-        Recycle, DeletePermanently, Divider
+        RotateLeft, RotateRight, Flip, Settings, TopMost, AutoFit, GoogleMaps, BingMaps, Print, Gallery, ImageInfo,
+        Resize, Batch, Crop, Panorama, Compare, Effects, CopyFile, CopyImage, DuplicateFile, ShowInFolder, Save, SaveAs,
+        SaveAsPdf, Recycle, DeletePermanently, Divider
     ];
 
     /// <summary>

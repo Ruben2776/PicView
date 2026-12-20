@@ -2,7 +2,7 @@
     Background="{DynamicResource BottomBarToolBtnBackground}"
     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
     BorderThickness="1"
-    Classes="BottomBarHover"
+    Classes="BottomBarToggleHover"
     Command="{CompiledBinding RunActionCommand}"
     CommandParameter="{x:Static keybindings:Actions.SetTopMost}"
     Foreground="{DynamicResource BottomBarForegroundColor}"

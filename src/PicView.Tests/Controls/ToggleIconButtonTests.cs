@@ -66,4 +66,15 @@ public class ToggleIconButtonTests
         Assert.Same(button.OffIcon, button.Icon);
         Assert.NotNull(button.LocalIconCopy);
     }
+
+    [AvaloniaFact]
+    public void AutoFitToolbarButton_ShowsItsIconOnAndOff()
+    {
+        var button = new AutoFitToolbarButton();
+
+        Assert.NotNull(button.Icon);
+        button.IsOn = true;
+        Assert.NotNull(button.Icon);
+        Assert.Same(button.OnIcon, button.Icon);
+    }
 }
