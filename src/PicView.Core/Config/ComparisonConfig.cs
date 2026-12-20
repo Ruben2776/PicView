@@ -81,11 +81,6 @@ public sealed class ComparisonConfig : ConfigFile
 
 #if DEBUG
     /// <summary>
-    /// Uses the defaults without reading the file. For tests.
-    /// </summary>
-    internal static void UseDefaults() => _settings = new ComparisonSettings();
-
-    /// <summary>
     /// Forgets what was read, so the next read of <see cref="Settings" /> reads the file again. For tests.
     /// </summary>
     internal static void Unload() => _settings = null;

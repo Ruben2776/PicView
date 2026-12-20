@@ -17,11 +17,15 @@ public class AboutViewModel : IDisposable
     public BindableReactiveProperty<bool> IsUpdateAvailable { get; } = new(true);
     public BindableReactiveProperty<string?> UpdateVersionNumber { get; } = new (VersionHelper.GetCurrentVersion(), StringComparer.OrdinalIgnoreCase);
 
-    private readonly IPlatformSpecificUpdate _update;
+    private readonly Func<Task<bool>> _checkForUpdate;
 
-    public AboutViewModel(IPlatformSpecificUpdate update)
+    public AboutViewModel(IPlatformSpecificUpdate update) : this(() => UpdateManager.UpdateCurrentVersion(update))
     {
-        _update = update;
+    }
+
+    internal AboutViewModel(Func<Task<bool>> checkForUpdate)
+    {
+        _checkForUpdate = checkForUpdate;
         UpdateCommand = new ReactiveCommand(UpdateCurrentVersion);
         _disposables.Add(UpdateCommand);
         _disposables.Add(UpdateStatusText);
@@ -44,7 +48,7 @@ public class AboutViewModel : IDisposable
             IsLoading.Value = true;
             IsHitTestVisible.Value = false;
             WindowOpacity.Value = 0.2;
-            IsUpdateAvailable.Value = await UpdateManager.UpdateCurrentVersion(_update).ConfigureAwait(false);
+            IsUpdateAvailable.Value = await _checkForUpdate().ConfigureAwait(false);
             if (!IsUpdateAvailable.Value)
             {
                 UpdateStatusText.Value = TranslationManager.Translation.NoUpdateFound;

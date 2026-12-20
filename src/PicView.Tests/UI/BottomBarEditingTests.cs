@@ -1,4 +1,5 @@
-using System.Reflection;
+﻿using System.Reflection;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -9,7 +10,6 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Core.Config;
-
 using static PicView.Tests.UI.TabViewsHarness;
 using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
@@ -577,12 +577,15 @@ public class BottomBarEditingTests
     });
 
     [AvaloniaFact]
-    public void Click_WhileEditing_DoesNotRunCommand() => WithWindow((_, vm, _) =>
+    public void Click_WhileEditing_DoesNotRunCommand() => WithWindow((_, vm, tab) =>
     {
+        tab.Display(BitmapModel("a.jpg"));
         var bar = ShowBar(vm);
         bar.Controller.IsEditingButtons = true;
         var command = new CountingCommand();
-        bar.Controller.FindButton(ToolbarButtonIds.Flip)!.Command = command;
+        var flip = bar.Controller.FindButton(ToolbarButtonIds.Flip)!;
+        flip.Command = command;
+        Assert.True(flip.IsEffectivelyEnabled);
 
         ClickAt(bar, CenterOf(bar, ToolbarButtonIds.Flip));
 
@@ -591,13 +594,16 @@ public class BottomBarEditingTests
     });
 
     [AvaloniaFact]
-    public void Click_AfterEditingEnds_RunsCommand() => WithWindow((_, vm, _) =>
+    public void Click_AfterEditingEnds_RunsCommand() => WithWindow((_, vm, tab) =>
     {
+        tab.Display(BitmapModel("a.jpg"));
         var bar = ShowBar(vm);
         bar.Controller.IsEditingButtons = true;
         bar.Controller.IsEditingButtons = false;
         var command = new CountingCommand();
-        bar.Controller.FindButton(ToolbarButtonIds.Flip)!.Command = command;
+        var flip = bar.Controller.FindButton(ToolbarButtonIds.Flip)!;
+        flip.Command = command;
+        Assert.True(flip.IsEffectivelyEnabled);
 
         ClickAt(bar, CenterOf(bar, ToolbarButtonIds.Flip));
 
@@ -612,7 +618,7 @@ public class BottomBarEditingTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private sealed class CountingCommand : System.Windows.Input.ICommand
+    private sealed class CountingCommand : ICommand
     {
         public int Runs { get; private set; }
 

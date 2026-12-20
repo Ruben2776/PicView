@@ -4,7 +4,6 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Gallery;
 using PicView.Core.Gallery;
 using PicView.Core.Localization;
@@ -13,6 +12,7 @@ using PicView.Core.Navigation;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using PicView.Tests.Navigation;
+using PicView.Tests.UI;
 using PicView.Tests.WindowBehavior;
 using R3;
 
@@ -35,18 +35,18 @@ public class GalleryNavigationTests
     }
 
     [AvaloniaFact]
-    public void NavigateDirectionalAsync_WhenGalleryIsExpanded_MovesTheSelectionAndKeepsTheViewedFile()
+    public async Task NavigateDirectionalAsync_WhenGalleryIsExpanded_MovesTheSelectionAndKeepsTheViewedFile()
     {
-        WithShownGallery(expanded: true, (tabs, tab, viewer) =>
+        await WithShownGalleryAsync(expanded: true, async (tabs, tab, viewer) =>
         {
             // The selection starts at the viewed file, b.jpg
-            Navigate(tabs, NavigateTo.Next);
+            await tabs.NavigateDirectionalAsync(false, NavigateTo.Next);
             Assert.Equal(2, viewer.SelectedItemIndex);
             Assert.Equal(2, tab.Gallery.SelectedGalleryItemIndex.Value);
             AssertViewedFileIsB(tab);
 
-            Navigate(tabs, NavigateTo.Previous);
-            Navigate(tabs, NavigateTo.Previous);
+            await tabs.NavigateDirectionalAsync(false, NavigateTo.Previous);
+            await tabs.NavigateDirectionalAsync(false, NavigateTo.Previous);
             Assert.Equal(0, viewer.SelectedItemIndex);
             Assert.Equal(0, tab.Gallery.SelectedGalleryItemIndex.Value);
             AssertViewedFileIsB(tab);
@@ -54,12 +54,12 @@ public class GalleryNavigationTests
     }
 
     [AvaloniaFact]
-    public void NavigateDirectionalAsync_WhenGalleryIsExpanded_StopsAtTheEdgeWithoutChangingTheViewedFile()
+    public async Task NavigateDirectionalAsync_WhenGalleryIsExpanded_StopsAtTheEdgeWithoutChangingTheViewedFile()
     {
-        WithShownGallery(expanded: true, (tabs, tab, viewer) =>
+        await WithShownGalleryAsync(expanded: true, async (tabs, tab, viewer) =>
         {
-            Navigate(tabs, NavigateTo.Next);
-            Navigate(tabs, NavigateTo.Next);
+            await tabs.NavigateDirectionalAsync(false, NavigateTo.Next);
+            await tabs.NavigateDirectionalAsync(false, NavigateTo.Next);
 
             Assert.Equal(2, viewer.SelectedItemIndex);
             AssertViewedFileIsB(tab);
@@ -67,14 +67,14 @@ public class GalleryNavigationTests
     }
 
     [AvaloniaFact]
-    public void NavigateDirectionalAsync_WhenGalleryIsNotExpanded_ChangesTheViewedFileAndNotTheSelection()
+    public async Task NavigateDirectionalAsync_WhenGalleryIsNotExpanded_ChangesTheViewedFileAndNotTheSelection()
     {
-        WithShownGallery(expanded: false, (tabs, tab, viewer) =>
+        await WithShownGalleryAsync(expanded: false, async (tabs, tab, viewer) =>
         {
             var wasCalled = false;
             using var subscription = tab.Gallery.NavigateGalleryCommand.Subscribe(_ => wasCalled = true);
 
-            Navigate(tabs, NavigateTo.Next);
+            await tabs.NavigateDirectionalAsync(false, NavigateTo.Next);
 
             Assert.False(wasCalled);
             Assert.Equal(-1, viewer.SelectedItemIndex);
@@ -89,25 +89,9 @@ public class GalleryNavigationTests
         Assert.Equal(1, tab.NavigationIndex.Value);
     }
 
-    // Navigation may wait for the cache off the UI thread, so the UI thread runs its jobs until it ends
-    private static void Navigate(TabOverviewViewModel tabs, NavigateTo direction) =>
-        RunUntilDone(tabs.NavigateDirectionalAsync(false, direction).AsTask());
-
-    private static void RunUntilDone(Task task)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (!task.IsCompleted && DateTime.UtcNow < deadline)
-        {
-            Dispatcher.UIThread.RunJobs();
-            Thread.Sleep(10);
-        }
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(task.IsCompletedSuccessfully);
-    }
-
     // A 1000 by 600 window showing the gallery of a tab that views b.jpg of a.jpg, b.jpg and c.jpg, in one grid row
-    private static void WithShownGallery(bool expanded,
-        Action<TabOverviewViewModel, TabViewModel, NavigateAbleItemsViewer> test)
+    private static async Task WithShownGalleryAsync(bool expanded,
+        Func<TabOverviewViewModel, TabViewModel, NavigateAbleItemsViewer, Task> test)
     {
         Settings.Gallery.ExpandedGalleryDisplayMode = GalleryDisplayMode.Grid;
         Settings.Gallery.DockPosition = GalleryDockPosition.Bottom;
@@ -134,12 +118,14 @@ public class GalleryNavigationTests
         application.DataContext = core;
         try
         {
-            tab.ImageIterator!.Initialize(Files);
-            RunUntilDone(tab.ImageIterator.IterateToIndexAsync(1, new CancellationTokenSource()).AsTask());
-
-            var view = new GalleryView { DataContext = tab };
+            // Subscribe before listing the files. The coordinator adds the items asynchronously.
+            using var view = new GalleryView { DataContext = tab };
             view.Initialize(tab);
-            tab.Gallery.GalleryItems.AddRange(Files.Select(f => new GalleryItemViewModel { FileInfo = f }));
+            tab.GalleryCoordinator!.ReadDetails = static _ => new GalleryFileDetails(100, 100);
+            tab.ImageIterator!.Initialize(Files);
+            await tab.ImageIterator.IterateToIndexAsync(1, tab.GetTabCancellation());
+            await TabViewsHarness.WaitUntilAsync(() => tab.Gallery.LoadingState is GalleryLoadingState.Loaded);
+
             window.Content = new DockPanel { Children = { view } };
             window.Show();
             Dispatcher.UIThread.RunJobs();
@@ -147,9 +133,10 @@ public class GalleryNavigationTests
 
             Assert.Equal(expanded, tab.Gallery.IsGalleryExpanded.Value);
             var viewer = view.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl")!;
+            Assert.Equal(Files, viewer.Items.OfType<GalleryItemViewModel>().Select(item => item.FileInfo));
             Assert.Equal(1, viewer.CurrentItemIndex);
             Assert.Equal(-1, viewer.SelectedItemIndex);
-            test(vm.WindowTabs, tab, viewer);
+            await test(vm.WindowTabs, tab, viewer);
         }
         finally
         {

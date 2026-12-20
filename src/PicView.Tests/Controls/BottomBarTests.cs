@@ -1,13 +1,14 @@
-using Avalonia;
-using Avalonia.Input;
 using System.Reflection;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
-using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.Menu;
+using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Core.Config;
+using PicView.Tests.UI;
 using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Tests.Controls;
@@ -18,6 +19,37 @@ public class BottomBarTests
     public BottomBarTests()
     {
         SetDefaults();
+    }
+
+    [AvaloniaFact]
+    public void ToolbarButtons_FollowTheActiveTabsFileAndNavigationAvailability()
+    {
+        TabViewsHarness.WithWindow((window, vm, tab) =>
+        {
+            var first = new FirstToolbarButton();
+            var last = new LastToolbarButton();
+            var copy = new CopyFileToolbarButton();
+            window.Content = new StackPanel { Children = { first, last, copy } };
+            TabViewsHarness.Settle(window);
+            Assert.False(copy.IsEffectivelyEnabled);
+            Assert.False(first.IsEffectivelyEnabled);
+            Assert.False(last.IsEffectivelyEnabled);
+
+            vm.WindowSettings.IsLooping.Value = false;
+            tab.Display(TabViewsHarness.BitmapModel("a.jpg"));
+            tab.Initialize();
+            FileInfo[] files = [new("a.jpg"), new("b.jpg")];
+            tab.ImageIterator!.Initialize(files, 0);
+            TabViewsHarness.Settle(window);
+            Assert.True(copy.IsEffectivelyEnabled);
+            Assert.False(first.IsEffectivelyEnabled);
+            Assert.True(last.IsEffectivelyEnabled);
+
+            tab.ImageIterator.Initialize(files, 1);
+            TabViewsHarness.Settle(window);
+            Assert.True(first.IsEffectivelyEnabled);
+            Assert.False(last.IsEffectivelyEnabled);
+        });
     }
 
     [AvaloniaFact]

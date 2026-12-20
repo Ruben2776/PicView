@@ -62,25 +62,29 @@ public class VirtualizingGalleryTests
     }
 
     [AvaloniaFact]
-    public void RealizesOnlyVisibleContainersWhenMeasured()
+    public void Scroll_DockedGallery_RealizesTheViewportAndReleasesDistantItems()
     {
-        var gallery = new VirtualizingGallery
+        var strip = ShowStrip(200, 0);
+        try
         {
-            ItemHeight = 50,
-            Orientation = Orientation.Horizontal
-        };
+            var items = strip.Gallery.RealizedItems;
+            Assert.Contains(items, item => item.Index == 0);
+            Assert.Contains(items, item => item.Index == 8);
+            Assert.DoesNotContain(items, item => item.Index == 100);
+            Assert.InRange(items.Count, 9, 40);
 
-        var itemsControl = new ItemsControl
+            strip.ScrollTo(10000);
+
+            items = strip.Gallery.RealizedItems;
+            Assert.Contains(items, item => item.Index == 100);
+            Assert.Contains(items, item => item.Index == 108);
+            Assert.DoesNotContain(items, item => item.Index == 0);
+            Assert.InRange(items.Count, 9, 40);
+        }
+        finally
         {
-            ItemsPanel = new FuncTemplate<Panel?>(() => gallery),
-            ItemsSource = Enumerable.Range(0, 100).Select(i => $"Item {i}").ToList()
-        };
-
-        itemsControl.Measure(new Size(300, 100));
-
-        // var realized = gallery.RealizedContainers;
-        // Assert.NotNull(realized);
-        // Assert.True(realized.Count() < 100, $"Expected fewer than 100 realized items, got {realized.Count()}");
+            strip.Window.Close();
+        }
     }
 
     [AvaloniaFact]

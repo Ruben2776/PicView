@@ -1,6 +1,10 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
-using Avalonia.Interactivity;
+using Avalonia.Input;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
@@ -11,6 +15,7 @@ using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
+using PicView.Tests.Navigation;
 using PicView.Tests.WindowBehavior;
 
 namespace PicView.Tests.UI;
@@ -40,14 +45,16 @@ public class CustomTitleBarTests
     [AvaloniaFact]
     public void MenuButton_Clicked_CreatesTheMainMenuAndOpensItsFileItem()
     {
+        var errors = new ConcurrentQueue<Exception>();
+        using var recording = TabFixture.RecordUnhandled(errors);
         var (window, titleBar, vm) = CreateShownWindow();
 
-        ClickMenuButton(titleBar);
+        ClickMenuButton(window, titleBar);
 
         var mainMenu = Assert.Single(titleBar.TitleBarPanel.Children.OfType<MainMenu>());
         Assert.True(vm.TopTitlebarViewModel.IsMainMenuVisible.CurrentValue);
         Assert.True(mainMenu.IsVisible);
-        Assert.True(mainMenu.FileMenuItem.IsSubMenuOpen);
+        AssertFileMenuOpen(mainMenu, errors);
         Assert.Equal(titleBar.TitleBarPanel.Children.IndexOf(titleBar.MenuButton) - 1,
             titleBar.TitleBarPanel.Children.IndexOf(mainMenu));
         window.Close();
@@ -56,22 +63,28 @@ public class CustomTitleBarTests
     [AvaloniaFact]
     public void MenuButton_ClickedAgainAfterClosing_ReusesTheMainMenu()
     {
+        var errors = new ConcurrentQueue<Exception>();
+        using var recording = TabFixture.RecordUnhandled(errors);
         var (window, titleBar, vm) = CreateShownWindow();
-        ClickMenuButton(titleBar);
+        ClickMenuButton(window, titleBar);
         var first = Assert.Single(titleBar.TitleBarPanel.Children.OfType<MainMenu>());
 
+        AssertFileMenuOpen(first, errors);
         vm.TopTitlebarViewModel.CloseMenu();
         NextFrame();
-        ClickMenuButton(titleBar);
+        Assert.False(first.IsEffectivelyVisible);
+        ClickMenuButton(window, titleBar);
 
         Assert.Same(first, Assert.Single(titleBar.TitleBarPanel.Children.OfType<MainMenu>()));
-        Assert.True(first.FileMenuItem.IsSubMenuOpen);
+        AssertFileMenuOpen(first, errors);
         window.Close();
     }
 
     [AvaloniaFact]
     public void OpenMenu_WithoutTheMenuButton_CreatesTheMainMenu()
     {
+        var errors = new ConcurrentQueue<Exception>();
+        using var recording = TabFixture.RecordUnhandled(errors);
         var (window, titleBar, vm) = CreateShownWindow();
 
         // As the zoom button and the keys open it
@@ -79,21 +92,28 @@ public class CustomTitleBarTests
         NextFrame();
 
         var mainMenu = Assert.Single(titleBar.TitleBarPanel.Children.OfType<MainMenu>());
-        Assert.True(mainMenu.FileMenuItem.IsSubMenuOpen);
+        AssertFileMenuOpen(mainMenu, errors);
         window.Close();
     }
 
-    /// <summary>
-    /// Clicks the menu button as <see cref="Button"/> does: raises Click, then runs the command it is bound to. A
-    /// headless pointer press cannot open the menu's popups.
-    /// </summary>
-    private static void ClickMenuButton(CustomTitleBar titleBar)
+    private static void ClickMenuButton(MainWindow window, CustomTitleBar titleBar)
     {
         var button = titleBar.MenuButton;
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.NotNull(button.Command);
-        button.Command.Execute(button.CommandParameter);
+        Assert.True(button.IsEffectivelyEnabled);
+        var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
         NextFrame();
+    }
+
+    private static void AssertFileMenuOpen(MainMenu menu, ConcurrentQueue<Exception> errors)
+    {
+        Assert.Empty(errors);
+        Assert.True(menu.FileMenuItem.IsSubMenuOpen);
+        var open = Assert.IsAssignableFrom<MenuItem>(menu.FileMenuItem.Items[0]);
+        Assert.True(open.IsLoaded);
+        Assert.True(open.IsEffectivelyVisible);
+        Assert.True(open.Bounds.Width > 0);
     }
 
     private static void NextFrame()
@@ -111,7 +131,12 @@ public class CustomTitleBarTests
         window.DataContext = vm;
         var titleBar = new CustomTitleBar();
         window.SharedTitleBar = titleBar;
-        window.Content = titleBar;
+        // Headless has no native popup host. Give the File submenu a real overlay to open in.
+        var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = titleBar };
+        typeof(VisualLayerManager)
+            .GetProperty("EnablePopupOverlayLayer", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(layers, true);
+        window.Content = layers;
         window.Width = 800;
         window.Height = 600;
         window.Show();

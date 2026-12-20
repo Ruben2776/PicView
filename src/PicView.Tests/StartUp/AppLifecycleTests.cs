@@ -4,6 +4,7 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -17,8 +18,8 @@ using PicView.Avalonia.Navigation;
 using PicView.Avalonia.Printing;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.StartUp;
-using PicView.Avalonia.Views.Gallery;
 using PicView.Avalonia.Views.Components;
+using PicView.Avalonia.Views.Gallery;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.ColorHandling;
@@ -498,17 +499,17 @@ public class AppLifecycleTests : IAsyncDisposable
         var vm = ViewModelOf(app.MainWindows.Open[0]);
         vm.WindowTabs.ActiveTab.Value.Order.Record(DirectoryOrders.KeyOf(Path.GetTempPath())!);
         _core.MainWindows.ActiveWindow.Value = vm;
-        vm.ToolTip ??= new PicView.Core.ViewModels.ToolTipViewModel();
+        vm.ToolTip ??= new ToolTipViewModel();
         // The window takes each message as it comes, so they are kept here
-        var shown = new System.Collections.Concurrent.ConcurrentQueue<string?>();
+        var shown = new ConcurrentQueue<string?>();
         using var showing = vm.ToolTip.ToolTipMessageSource.Subscribe(shown.Enqueue);
         await WaitUntilAsync(() =>
-            PicView.Core.Localization.TranslationManager.Translation.FollowSystemSortingNotAllowed is { Length: > 0 });
+            TranslationManager.Translation.FollowSystemSortingNotAllowed is { Length: > 0 });
 
         await vm.ActionRunner!.Run(Actions.ToggleFollowSystemSorting);
 
         await WaitUntilAsync(() => shown.Contains(
-            PicView.Core.Localization.TranslationManager.Translation.FollowSystemSortingNotAllowed));
+            TranslationManager.Translation.FollowSystemSortingNotAllowed));
         Assert.Equal(1, fileManager.AccessRequests);
         Assert.Empty(fileManager.Asked);
         // The setting stays on: a refusal reads as no answer
@@ -519,7 +520,7 @@ public class AppLifecycleTests : IAsyncDisposable
     {
         private int _accessRequests;
 
-        public System.Collections.Concurrent.ConcurrentQueue<string> Asked { get; } = new();
+        public ConcurrentQueue<string> Asked { get; } = new();
 
         public bool Allows { get; init; } = true;
 
@@ -733,6 +734,49 @@ public class AppLifecycleTests : IAsyncDisposable
 
         // The start-up menu's Open last file finds it however fast it is clicked
         Assert.Equal(a, lastFileWhenWindowMade);
+    }
+
+    [AvaloniaFact]
+    public async Task StartUpMenu_ReattachedAfterAViewer_OpensTheLastFileOnce()
+    {
+        Settings.StartUp.Behavior = StartUpBehavior.None;
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var window = app.MainWindows.Open[0];
+        await WaitUntilOpenedAsync(window);
+        var tab = ViewModelOf(window).WindowTabs.ActiveTab.Value;
+        var menu = Assert.IsType<StartUpMenu>(ViewOf(window));
+        var host = new ContentControl { Content = menu };
+        window.Content = host;
+        await WaitUntilAsync(() => menu.IsLoaded);
+
+        var ticket = tab.SetLoading();
+        Assert.IsType<NavigableView>(ViewOf(window));
+        host.Content = null;
+        Assert.False(menu.IsLoaded);
+        tab.EndLoading(ticket);
+        Assert.Same(menu, ViewOf(window));
+        host.Content = menu;
+        await WaitUntilAsync(() => menu.IsLoaded);
+
+        var path = WritePng("last.png");
+        FileHistoryManager.LastFile = path;
+        var previous = Application.Current!.DataContext;
+        Application.Current.DataContext = _core;
+        try
+        {
+            var version = tab.BeginLoad();
+            Assert.True(menu.OpenLastFileButton.IsEffectivelyEnabled);
+            menu.OpenLastFileButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            await WaitUntilAsync(() => string.Equals(ShownFileOf(window), path, StringComparison.Ordinal) &&
+                                       !tab.Load.IsLoading.Value);
+            Assert.True(tab.IsLatestLoad(version + 1));
+        }
+        finally
+        {
+            Application.Current.DataContext = previous;
+        }
     }
 
     [AvaloniaFact]

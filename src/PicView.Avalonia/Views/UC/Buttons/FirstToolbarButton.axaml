@@ -25,7 +25,7 @@
     <customControls:IconButton.IsEnabled>
         <MultiBinding Converter="{x:Static BoolConverters.Or}" FallbackValue="False">
             <Binding Path="WindowTabs.ActiveTab.Value.Gallery.IsGalleryExpanded.Value" />
-            <Binding Path="WindowTabs.ActiveTab.Value.CanNavigateForwards.Value" />
+            <Binding Path="WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value" />
         </MultiBinding>
     </customControls:IconButton.IsEnabled>
 </customControls:IconButton>

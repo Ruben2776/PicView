@@ -10,7 +10,6 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Navigation;
 using PicView.Core.DebugTools;
-using PicView.Core.Localization;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
@@ -36,6 +35,10 @@ public partial class StartUpMenu : UserControl
         SelectFileButton.PointerEntered += SelectFileButtonOnPointerEntered;
         SelectFileButton.PointerExited  += SelectFileButtonOnPointerExited;
         SelectFileButton.Click += SelectFileButtonOnClick;
+
+        OpenLastFileButton.PointerEntered += OpenLastFileLabelOnPointerEntered;
+        OpenLastFileButton.PointerExited += OpenLastFileLabelOnPointerExited;
+        OpenLastFileButton.Click += OpenLastFileButtonOnClick;
         
         // The last file is part of File History, so the button follows it
         if (TopLevel.GetTopLevel(this) is MainWindow { ViewModel: { } viewModel })

@@ -1,14 +1,10 @@
 using System.Collections.Concurrent;
 using System.Collections.Specialized;
-using ObservableCollections;
 using PicView.Avalonia.StartUp;
 using PicView.Core.FileSorting;
 using PicView.Core.Gallery;
-using PicView.Core.IPlatform;
-using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
-using PicView.Core.Navigation.Interfaces;
 using PicView.Core.Titles;
 using PicView.Core.ViewModels;
 using R3;
@@ -21,6 +17,35 @@ namespace PicView.Tests.Navigation;
 [Collection("Sequential")]
 public class TabOwnershipTests : TabFixture
 {
+    [Fact]
+    public async Task FirstAndLastFile_OnALoadedTab_ShowTheEndpointsOfItsList()
+    {
+        ComposeServices();
+        CreateFiles();
+        var window = CreateStartedWindow();
+        var tabs = window.WindowTabs;
+        var tab = tabs.ActiveTab.Value;
+        try
+        {
+            await OpenAsync(tab, "b.jpg");
+            var files = NamesOf(tab);
+            Assert.Equal(4, files.Length);
+            Assert.NotEqual(files[0], tab.Model.FileInfo?.Name);
+
+            await tabs.FirstFile();
+            Assert.Equal(files[0], tab.Model.FileInfo?.Name);
+            Assert.Equal(files[0], ListedAtShownIndex(tab));
+
+            await tabs.LastFile();
+            Assert.Equal(files[^1], tab.Model.FileInfo?.Name);
+            Assert.Equal(files[^1], ListedAtShownIndex(tab));
+        }
+        finally
+        {
+            await CloseAsync(window);
+        }
+    }
+
     [Fact]
     public void MoveTab_ToAnotherWindow_IsOwnedAndSelectedThereAndTheNeighbourHere()
     {

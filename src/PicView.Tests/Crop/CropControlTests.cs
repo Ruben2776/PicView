@@ -22,11 +22,12 @@ using PicView.Core.ImageTransformations;
 using PicView.Core.Localization;
 using PicView.Core.ToolWindows;
 using PicView.Core.ViewModels;
+using PicView.Tests.WindowBehavior;
 using R3;
 using Orientation = PicView.Core.ImageTransformations.Orientation;
-using PicView.Tests.WindowBehavior;
 using static PicView.Tests.UI.TabViewsHarness;
 using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
+using MouseButton = Avalonia.Input.MouseButton;
 
 namespace PicView.Tests.Crop;
 
@@ -54,7 +55,11 @@ public class CropControlTests
             Assert.Same(crop.CopyCropImageCommand, view.CopyButton.Command);
             var actions = view.GetVisualDescendants().OfType<IconButton>().ToArray();
             Assert.Equal(6, actions.Length);
-            Assert.All(actions, button => Assert.Same(tab.ParentWindowContext.RunActionCommand, button.Command));
+            Assert.All(actions, button =>
+            {
+                Assert.Same(tab.ParentWindowContext.RunActionCommand, button.Command);
+                Assert.True(button.IsEffectivelyEnabled);
+            });
             crop.SetSelection(20, 30, 320, 240);
             var preset = Assert.Single(view.PresetButtons, b => AutomationProperties.GetName(b) == "16:9");
             preset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -166,13 +171,13 @@ public class CropControlTests
             var from = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
             var to = new Point(from.X + 48, from.Y);
 
-            window.MouseDown(from, global::Avalonia.Input.MouseButton.Left);
+            window.MouseDown(from, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
             window.MouseMove(new Point(from.X + 10, from.Y), RawInputModifiers.LeftMouseButton);
             Dispatcher.UIThread.RunJobs();
             window.MouseMove(to, RawInputModifiers.LeftMouseButton);
             Dispatcher.UIThread.RunJobs();
-            window.MouseUp(to, global::Avalonia.Input.MouseButton.Left, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(to, MouseButton.Left, RawInputModifiers.LeftMouseButton);
             Dispatcher.UIThread.RunJobs();
 
             // 320×180 widened by 48: 368 / 16 → 23 units, the top-left corner staying put
@@ -302,6 +307,10 @@ public class CropControlTests
                 // Turning the setting off and on again brings back the tool closed during this crop
                 surface.CropContextMenu.Open(surface);
                 Settle(window);
+                var actions = surface.CropContextMenu.Items.OfType<MenuItem>()
+                    .Where(item => item.CommandParameter is string).ToArray();
+                Assert.Equal(6, actions.Length);
+                Assert.All(actions, item => Assert.True(item.IsEffectivelyEnabled));
                 Assert.True(surface.ShowCropWindowItem.IsChecked);
                 surface.ShowCropWindowItem.IsChecked = false;
                 Settle(window);

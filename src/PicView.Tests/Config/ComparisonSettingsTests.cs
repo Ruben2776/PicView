@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using PicView.Core.Comparison;
 using PicView.Core.Config;
@@ -13,13 +14,13 @@ public class ComparisonSettingsTests : IDisposable
     public ComparisonSettingsTests()
     {
         SetDefaults();
-        ComparisonConfig.UseDefaults();
+        ComparisonConfig.ResetDefaults();
         Directory.CreateDirectory(_folder);
     }
 
     public void Dispose()
     {
-        ComparisonConfig.UseDefaults();
+        ComparisonConfig.ResetDefaults();
         Directory.Delete(_folder, true);
     }
 
@@ -78,7 +79,7 @@ public class ComparisonSettingsTests : IDisposable
     public void Load_FileWithByteOrderMark_IsRead()
     {
         var path = Path.Combine(_folder, "Comparison.json");
-        File.WriteAllText(path, "{\"Mode\":1}", new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        File.WriteAllText(path, "{\"Mode\":1}", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         Assert.Equal(ComparisonMode.Split, ComparisonConfig.Load(path).Mode);
     }
 
@@ -91,21 +92,23 @@ public class ComparisonSettingsTests : IDisposable
     [Fact]
     public void Settings_HaveNoComparison()
     {
-        var json = JsonSerializer.Serialize(SettingsManager.GetDefaults(), SettingsGenerationContext.Default.AppSettings);
+        var json = JsonSerializer.Serialize(GetDefaults(), SettingsGenerationContext.Default.AppSettings);
 
         Assert.DoesNotContain("Comparison", json);
         Assert.DoesNotContain("\"IsSideBySide" + "Synced\"", json);
     }
 
+#if DEBUG
     [Fact]
     public void LoadingSettings_DoesNotReadTheComparisonPreferences()
     {
         ComparisonConfig.Unload();
 
-        SettingsManager.EnsureSettings(
+        EnsureSettings(
             JsonSerializer.Deserialize("{\"Version\":1}", SettingsGenerationContext.Default.AppSettings)!);
         SetDefaults();
 
         Assert.False(ComparisonConfig.IsLoaded);
     }
+#endif
 }

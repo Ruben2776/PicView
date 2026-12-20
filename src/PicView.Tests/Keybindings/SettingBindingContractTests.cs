@@ -5,7 +5,7 @@ namespace PicView.Tests.Keybindings;
 public partial class SettingBindingContractTests
 {
     /// <summary>
-    /// ADR-0020: a binding on a published setting is never TwoWay. That includes the first window's read-only
+    /// ADR-0020: a published setting with a toggle Action must have a OneWay binding. That includes the first window's read-only
     /// scalars on <c>AppSettings</c> (ADR-0057). A ToggleButton binds
     /// IsChecked TwoWay by default, so a TwoWay checkbox beside an Action that also writes
     /// the setting toggles twice. Every such binding, to a shared setting or to a Main Window's own (ADR-0009), must
@@ -48,6 +48,14 @@ public partial class SettingBindingContractTests
                 }
 
                 if (IsInsideComment(text, match.Index))
+                {
+                    continue;
+                }
+
+                // Crop has no toggle Actions. Its controls write through the binding (see CropControlTests).
+                var start = text.LastIndexOf('<', match.Index);
+                if (DirectCropSettingRegex().IsMatch(binding) && start >= 0 &&
+                    !text.AsSpan(start, text.IndexOf('>', match.Index) - start).Contains("Command=", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -99,7 +107,8 @@ public partial class SettingBindingContractTests
                 }
 
                 total++;
-                if (!match.Value.Contains("Command=", StringComparison.Ordinal))
+                var hasCommand = match.Value.Contains("Command=", StringComparison.Ordinal);
+                if (hasCommand == DirectCropSettingRegex().IsMatch(isChecked.Value))
                 {
                     var line = text.AsSpan(0, match.Index).Count('\n') + 1;
                     offenders.Add($"{relative}:{line}");
@@ -108,9 +117,12 @@ public partial class SettingBindingContractTests
         }
 
         Assert.True(total > 0, "No menu item showing a published setting was found; the scan is broken.");
-        Assert.True(offenders.Count == 0, "Menu items that show a toggled setting but run no Action:\n" +
+        Assert.True(offenders.Count == 0, "Menu items that need exactly one writer (an Action or a direct crop binding):\n" +
                                           string.Join("\n", offenders));
     }
+
+    [GeneratedRegex(@"^IsChecked=""\{CompiledBinding (?:GlobalSettings\.(?:ShowCropWindow|ShowSizePreview|HideSizePreviewWhenWindowIsOpen)|ParentWindowContext\.GlobalSettings\.ShowCropWindow)\.Value,\s*Mode=TwoWay\}""$")]
+    private static partial Regex DirectCropSettingRegex();
 
     private const string StayCenteredBinding = "WindowSettings.IsStayingCentered.";
     private const string ZoomResizesWindowBinding = "WindowSettings.IsZoomResizingWindow.";

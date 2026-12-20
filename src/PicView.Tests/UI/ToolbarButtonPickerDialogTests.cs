@@ -26,6 +26,19 @@ public class ToolbarButtonPickerDialogTests
         SetDefaults();
     }
 
+    private static string? ItemId(Control item) =>
+        item is StackPanel { Children: [Button button, ..] } ? ToolbarButtonDragDrop.GetId(button) : null;
+
+    private static string[] ListedButtonIds(ToolbarButtonPickerDialog picker, bool visibleOnly = false) =>
+        picker.ButtonPickerPanel.Children.Where(item => !visibleOnly || item.IsHitTestVisible)
+            .Select(ItemId).OfType<string>().ToArray();
+
+    private static void RemoveListedButton(ToolbarButtonPickerDialog picker, string id)
+    {
+        var items = picker.ButtonPickerPanel.Children;
+        items.Remove(Assert.Single(items, item => string.Equals(ItemId(item), id, StringComparison.Ordinal)));
+    }
+
     private static BottomBar BarOf(TestMainWindow window) => window.SharedBottomBar ??= new BottomBar();
 
     private static (ToolbarButtonPickerDialog Picker, Panel Host) Open(TestMainWindow window)
@@ -44,8 +57,8 @@ public class ToolbarButtonPickerDialogTests
 
         var (picker, _) = Open(window);
 
-        Assert.Equal(ToolbarButtonIds.NotShown(bar.Controller.ShownButtonIds), picker.Controller.ListedButtonIds);
-        Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), picker.Controller.ListedButtonIds);
+        Assert.Equal(ToolbarButtonIds.NotShown(bar.Controller.ShownButtonIds), ListedButtonIds(picker));
+        Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), ListedButtonIds(picker));
     });
 
     [AvaloniaFact]
@@ -86,13 +99,13 @@ public class ToolbarButtonPickerDialogTests
     {
         BarOf(window);
         var (picker, _) = Open(window);
-        var listed = picker.Controller.ListedButtonIds;
+        var listed = ListedButtonIds(picker);
 
-        picker.Controller.RemoveListedButton(ToolbarButtonIds.SmallPrevious);
-        Assert.DoesNotContain(ToolbarButtonIds.SmallPrevious, picker.Controller.ListedButtonIds);
+        RemoveListedButton(picker, ToolbarButtonIds.SmallPrevious);
+        Assert.DoesNotContain(ToolbarButtonIds.SmallPrevious, ListedButtonIds(picker));
         picker.Controller.AddListedButton(ToolbarButtonIds.SmallPrevious);
 
-        Assert.Equal(listed, picker.Controller.ListedButtonIds);
+        Assert.Equal(listed, ListedButtonIds(picker));
     });
 
     [AvaloniaFact]
@@ -100,11 +113,11 @@ public class ToolbarButtonPickerDialogTests
     {
         BarOf(window);
         var (picker, _) = Open(window);
-        var listed = picker.Controller.ListedButtonIds;
+        var listed = ListedButtonIds(picker);
 
         picker.Controller.AddListedButton(ToolbarButtonIds.Crop);
 
-        Assert.Equal(listed, picker.Controller.ListedButtonIds);
+        Assert.Equal(listed, ListedButtonIds(picker));
     });
 
     [AvaloniaFact]
@@ -112,18 +125,18 @@ public class ToolbarButtonPickerDialogTests
     {
         BarOf(window);
         var (picker, _) = Open(window);
-        var listed = picker.Controller.ListedButtonIds;
+        var listed = ListedButtonIds(picker);
         var count = picker.ButtonPickerPanel.Children.Count;
 
         picker.Controller.ShowDropPreview(ToolbarButtonIds.Settings);
 
         Assert.Equal(count + 1, picker.ButtonPickerPanel.Children.Count);
-        Assert.Equal(listed, picker.Controller.ListedButtonIds);
+        Assert.Equal(listed, ListedButtonIds(picker));
 
         picker.Controller.HideDropPreview();
 
         Assert.Equal(count, picker.ButtonPickerPanel.Children.Count);
-        Assert.Equal(listed, picker.Controller.ListedButtonIds);
+        Assert.Equal(listed, ListedButtonIds(picker));
     });
 
     [AvaloniaFact]
@@ -133,7 +146,7 @@ public class ToolbarButtonPickerDialogTests
 
         var (picker, _) = Open(window);
 
-        Assert.Contains(ToolbarButtonIds.Flip, picker.Controller.ListedButtonIds);
+        Assert.Contains(ToolbarButtonIds.Flip, ListedButtonIds(picker));
     });
 
     [AvaloniaFact]
@@ -143,12 +156,12 @@ public class ToolbarButtonPickerDialogTests
         var (picker, _) = Open(window);
         bar.Controller.RemoveToolbarButton(ToolbarButtonIds.Flip);
         picker.Controller.AddListedButton(ToolbarButtonIds.Flip);
-        picker.Controller.RemoveListedButton(ToolbarButtonIds.Print);
+        RemoveListedButton(picker, ToolbarButtonIds.Print);
 
         picker.Controller.ResetToDefault();
 
         Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
-        Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), picker.Controller.ListedButtonIds);
+        Assert.Equal(ToolbarButtonIds.NotShown(ToolbarButtonIds.Default), ListedButtonIds(picker));
         Assert.True(bar.Controller.IsEditingButtons);
     });
 
@@ -170,7 +183,7 @@ public class ToolbarButtonPickerDialogTests
         var (picker, _) = Open(window);
 
         Assert.False(picker.ClearButton.IsVisible);
-        Assert.Equal(picker.Controller.ListedButtonIds, picker.Controller.VisibleButtonIds);
+        Assert.Equal(ListedButtonIds(picker), ListedButtonIds(picker, visibleOnly: true));
     });
 
     [AvaloniaFact]
@@ -179,7 +192,7 @@ public class ToolbarButtonPickerDialogTests
         Assert.True(TranslationManager.LoadLanguage("en"));
         BarOf(window);
         var (picker, _) = Open(window);
-        var listed = picker.Controller.ListedButtonIds;
+        var listed = ListedButtonIds(picker);
 
         var label = ToolbarButtonDragDrop.GetLabel(ToolbarButtonIds.Print).Label;
         Assert.False(string.IsNullOrEmpty(label));
@@ -189,9 +202,9 @@ public class ToolbarButtonPickerDialogTests
         Settle(window);
 
         Assert.True(picker.ClearButton.IsVisible);
-        Assert.Contains(ToolbarButtonIds.Print, picker.Controller.VisibleButtonIds);
-        Assert.True(picker.Controller.VisibleButtonIds.Length < listed.Length);
-        Assert.Equal(listed.Order(StringComparer.Ordinal), picker.Controller.ListedButtonIds.Order(StringComparer.Ordinal));
+        Assert.Contains(ToolbarButtonIds.Print, ListedButtonIds(picker, visibleOnly: true));
+        Assert.True(ListedButtonIds(picker, visibleOnly: true).Length < listed.Length);
+        Assert.Equal(listed.Order(StringComparer.Ordinal), ListedButtonIds(picker).Order(StringComparer.Ordinal));
     });
 
     [AvaloniaFact]
@@ -207,7 +220,7 @@ public class ToolbarButtonPickerDialogTests
         Settle(window);
 
         Assert.False(picker.ClearButton.IsVisible);
-        Assert.Equal(picker.Controller.ListedButtonIds, picker.Controller.VisibleButtonIds);
+        Assert.Equal(ListedButtonIds(picker), ListedButtonIds(picker, visibleOnly: true));
     });
 
     [AvaloniaFact]
@@ -224,7 +237,7 @@ public class ToolbarButtonPickerDialogTests
 
         Assert.True(string.IsNullOrEmpty(picker.FilterBox.Text));
         Assert.False(picker.ClearButton.IsVisible);
-        Assert.Equal(picker.Controller.ListedButtonIds, picker.Controller.VisibleButtonIds);
+        Assert.Equal(ListedButtonIds(picker), ListedButtonIds(picker, visibleOnly: true));
     });
 
     [AvaloniaFact]
@@ -238,7 +251,7 @@ public class ToolbarButtonPickerDialogTests
         picker.FilterBox.Text = "zzz-no-match";
         Settle(window);
 
-        Assert.Empty(picker.Controller.VisibleButtonIds);
+        Assert.Empty(ListedButtonIds(picker, visibleOnly: true));
         Assert.Equal(count, picker.ButtonPickerPanel.Children.Count);
         Assert.Equal(size, picker.ButtonPickerPanel.Bounds.Size);
     });
@@ -249,20 +262,20 @@ public class ToolbarButtonPickerDialogTests
         Assert.True(TranslationManager.LoadLanguage("en"));
         BarOf(window);
         var (picker, _) = Open(window);
-        var listed = picker.Controller.ListedButtonIds;
+        var listed = ListedButtonIds(picker);
         Assert.NotEqual(ToolbarButtonIds.Print, listed[0]);
 
         picker.FilterBox.Text = ToolbarButtonDragDrop.GetLabel(ToolbarButtonIds.Print).Label;
         Settle(window);
 
-        var visible = picker.Controller.VisibleButtonIds;
+        var visible = ListedButtonIds(picker, visibleOnly: true);
         Assert.Contains(ToolbarButtonIds.Print, visible);
-        Assert.Equal(MatchesFirst(listed, visible), picker.Controller.ListedButtonIds);
+        Assert.Equal(MatchesFirst(listed, visible), ListedButtonIds(picker));
 
         picker.FilterBox.Text = string.Empty;
         Settle(window);
 
-        Assert.Equal(listed, picker.Controller.ListedButtonIds);
+        Assert.Equal(listed, ListedButtonIds(picker));
     });
 
     [AvaloniaFact]
@@ -271,24 +284,24 @@ public class ToolbarButtonPickerDialogTests
         Assert.True(TranslationManager.LoadLanguage("en"));
         BarOf(window);
         var (picker, _) = Open(window);
-        var listed = picker.Controller.ListedButtonIds;
-        picker.Controller.RemoveListedButton(ToolbarButtonIds.Print);
-        picker.Controller.RemoveListedButton(ToolbarButtonIds.Crop);
+        var listed = ListedButtonIds(picker);
+        RemoveListedButton(picker, ToolbarButtonIds.Print);
+        RemoveListedButton(picker, ToolbarButtonIds.Crop);
         picker.FilterBox.Text = ToolbarButtonDragDrop.GetLabel(ToolbarButtonIds.Print).Label;
         Settle(window);
 
         picker.Controller.AddListedButton(ToolbarButtonIds.Print);
         picker.Controller.AddListedButton(ToolbarButtonIds.Crop);
 
-        var visible = picker.Controller.VisibleButtonIds;
+        var visible = ListedButtonIds(picker, visibleOnly: true);
         Assert.Contains(ToolbarButtonIds.Print, visible);
         Assert.DoesNotContain(ToolbarButtonIds.Crop, visible);
-        Assert.Equal(MatchesFirst(listed, visible), picker.Controller.ListedButtonIds);
+        Assert.Equal(MatchesFirst(listed, visible), ListedButtonIds(picker));
 
         picker.FilterBox.Text = string.Empty;
         Settle(window);
 
-        Assert.Equal(listed, picker.Controller.ListedButtonIds);
+        Assert.Equal(listed, ListedButtonIds(picker));
     });
 
     /// <summary>
@@ -302,14 +315,14 @@ public class ToolbarButtonPickerDialogTests
     {
         BarOf(window);
         var (picker, _) = Open(window);
-        picker.Controller.RemoveListedButton(ToolbarButtonIds.Print);
+        RemoveListedButton(picker, ToolbarButtonIds.Print);
         picker.FilterBox.Text = "zzz-no-match";
         Settle(window);
 
         picker.Controller.AddListedButton(ToolbarButtonIds.Print);
 
-        Assert.Contains(ToolbarButtonIds.Print, picker.Controller.ListedButtonIds);
-        Assert.Empty(picker.Controller.VisibleButtonIds);
+        Assert.Contains(ToolbarButtonIds.Print, ListedButtonIds(picker));
+        Assert.Empty(ListedButtonIds(picker, visibleOnly: true));
     });
 
     private sealed class MockFrameProvider : FrameProvider

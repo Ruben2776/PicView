@@ -2,8 +2,8 @@ using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.Menu;
+using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 
@@ -20,7 +20,9 @@ public class RotationContextMenuTests
     public void FirstRightClick_OnAToolbarButton_ShowsTheActiveTabsZoom()
     {
         var vm = new MainWindowViewModel(null!, null!, null!, null!);
-        vm.WindowTabs.ActiveTab.CurrentValue.Zoom.SetFitScale(0.494);
+        var tab = vm.WindowTabs.ActiveTab.CurrentValue;
+        tab.Display(TabViewsHarness.BitmapModel("a.jpg"));
+        tab.Zoom.SetFitScale(0.494);
         var zoomIn = new ZoomInToolbarButton();
         // Headless has no popup windows, so the menu opens in a popup overlay layer, as in BottomBarTests
         var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = zoomIn };
@@ -31,6 +33,7 @@ public class RotationContextMenuTests
         window.Show();
         try
         {
+            Assert.True(zoomIn.IsEffectivelyEnabled);
             // The first right-click sets the shared menu and opens it by hand
             zoomIn.RaiseEvent(new ContextRequestedEventArgs());
 
@@ -43,6 +46,22 @@ public class RotationContextMenuTests
         {
             window.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public void Panorama_AllowsResettingZoomWhileRotationIsDisabled()
+    {
+        TabViewsHarness.WithWindow((_, vm, tab) =>
+        {
+            tab.Display(TabViewsHarness.BitmapModel("a.jpg"));
+            var menu = new RotationContextMenu { DataContext = vm };
+            Assert.True(menu.Rotation90Item.IsEnabled);
+
+            tab.SetPanoramaOpen(true);
+
+            Assert.False(menu.Rotation90Item.IsEnabled);
+            Assert.True(menu.ZoomFitItem.IsEnabled);
+        });
     }
 
     [AvaloniaFact]

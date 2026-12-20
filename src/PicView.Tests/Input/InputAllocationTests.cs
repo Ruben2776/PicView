@@ -13,8 +13,7 @@ namespace PicView.Tests.Input;
 
 /// <summary>
 /// Key presses, mouse buttons and the wheel drive navigation, so turning one into its Action must not allocate.
-/// The view model has no mapper, so each press stops where the mapper would run the Action; the mapper's own
-/// lookup is measured on its own.
+/// The recording runner has space for the warm-up and all measured Actions and key releases.
 /// </summary>
 [Collection("Sequential")]
 public class InputAllocationTests
@@ -47,12 +46,15 @@ public class InputAllocationTests
         .Assign(Down, ContextualActionHandler.Down);
 
     private readonly MainWindowViewModel _vm;
+    private readonly RecordingActionRunner _runner = new();
     private InputModeState _state;
 
     public InputAllocationTests()
     {
         SetDefaults();
-        _vm = new MainWindowViewModel(null!, null!, null!, null!);
+        // The Panorama case sends five keys per iteration, each with a possible Action and release.
+        _runner.Calls.EnsureCapacity(5 * 2 * (Presses + 1));
+        _vm = new MainWindowViewModel(null!, null!, null!, null!) { ActionRunner = _runner };
     }
 
     [Fact]
@@ -61,6 +63,7 @@ public class InputAllocationTests
         var router = Router(Claims.Nothing);
 
         Assert.Equal(0, AllocatedBytes(() => PressAsync(router, Right)));
+        Assert.Equal(Presses + 1, CountCalls("Next"));
     }
 
     [Fact]
@@ -71,26 +74,38 @@ public class InputAllocationTests
         var router = Router(Claims.Nothing);
 
         Assert.Equal(0, AllocatedBytes(() => PressAsync(router, Right)));
+        Assert.Equal(Presses + 1, CountCalls("Next"));
     }
 
     [Fact]
     public void KeyDown_ContextualActionUnclaimedInGallery_AllocatesNothing()
     {
-        // The gallery leaves the Keybind to its ordinary Action
         _state = new InputModeState(IsGalleryExpanded: true);
-        var router = Router(Claims.Nothing);
+        var handler = new CountingHandler();
+        var router = Router(handler, Keymap.Assign(Right, ContextualActionHandler.Right));
 
         Assert.Equal(0, AllocatedBytes(() => PressAsync(router, Right)));
+        Assert.Equal(Presses + 1, handler.Attempts(InputMode.Gallery));
+        Assert.Equal(Presses + 1, handler.Attempts(InputMode.Normal));
+        Assert.Equal(Presses + 1, CountCalls("Next"));
     }
 
-    [Fact]
-    public void KeyDown_EscapeThroughEveryNonBlockingMode_AllocatesNothing()
+    [Theory]
+    [InlineData(InputMode.Gallery)]
+    [InlineData(InputMode.Panorama)]
+    [InlineData(InputMode.MotionPhoto)]
+    [InlineData(InputMode.AnimatedImage)]
+    internal void KeyDown_EscapeUnclaimedInNonBlockingMode_AllocatesNothing(InputMode mode)
     {
-        // Every mode leaves Cancel to the next one, down to what Escape closes in the Normal mode
-        _state = new InputModeState(IsMotionPhotoActive: true);
-        var router = Router(Claims.Nothing);
+        _state = new InputModeState(IsGalleryExpanded: mode is InputMode.Gallery,
+            IsPanoramaActive: mode is InputMode.Panorama, IsMotionPhotoActive: mode is InputMode.MotionPhoto,
+            IsAnimatedImageActive: mode is InputMode.AnimatedImage);
+        var handler = new CountingHandler();
+        var router = Router(handler);
 
         Assert.Equal(0, AllocatedBytes(() => PressAsync(router, InputDispatch.CancelKeybind)));
+        Assert.Equal(Presses + 1, handler.Attempts(mode));
+        Assert.Equal(Presses + 1, CountCalls("Close"));
     }
 
     [Fact]
@@ -119,6 +134,7 @@ public class InputAllocationTests
         var router = Router(Claims.Nothing);
 
         Assert.Equal(0, AllocatedBytes(() => PressAsync(router, F1)));
+        Assert.Equal(Presses + 1, CountCalls("SettingsWindow"));
     }
 
     [Fact]
@@ -127,6 +143,7 @@ public class InputAllocationTests
         var router = Router(Claims.Nothing);
 
         Assert.Equal(0, AllocatedBytes(() => router.MouseButtonAsync(new Keybind(MouseButton.XButton1))));
+        Assert.Equal(Presses + 1, CountCalls("Prev"));
     }
 
     [Fact]
@@ -136,6 +153,7 @@ public class InputAllocationTests
         var viewer = new CountingViewer();
 
         Assert.Equal(0, AllocatedBytes(() => WheelAsync(router, new Keybind(MouseButton.WheelDown), viewer)));
+        Assert.Equal(Presses + 1, CountCalls("Next"));
     }
 
     [Fact]
@@ -266,6 +284,22 @@ public class InputAllocationTests
         // Every fake finishes at once, so the press never leaves this thread and its allocations are counted
         Assert.True(pressing.IsCompletedSuccessfully);
         pressing.GetAwaiter().GetResult();
+    }
+
+    private int CountCalls(string action) =>
+        _runner.Calls.Count(call => string.Equals(call, action, StringComparison.Ordinal));
+
+    private sealed class CountingHandler : IContextualActionHandler
+    {
+        private readonly int[] _attempts = new int[Enum.GetValues<InputMode>().Length];
+
+        public int Attempts(InputMode mode) => _attempts[(int)mode];
+
+        public ValueTask<bool> TryRunAsync(InputMode mode, string contextualAction)
+        {
+            _attempts[(int)mode]++;
+            return ValueTask.FromResult(false);
+        }
     }
 
     private sealed class Claims(bool claims) : IContextualActionHandler

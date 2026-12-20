@@ -5,6 +5,7 @@
     Classes="BottomBarHover"
     Command="{CompiledBinding RunActionCommand}"
     CommandParameter="{x:Static keybindings:Actions.CopyFile}"
+    IsEnabled="{CompiledBinding Availability.HasFile.Value}"
     Data="{StaticResource CopyGeometry}"
     Foreground="{DynamicResource BottomBarForegroundColor}"
     Height="{CompiledBinding BottombarHeight.Value}"

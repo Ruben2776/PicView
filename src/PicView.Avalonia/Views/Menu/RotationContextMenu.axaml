@@ -13,7 +13,7 @@
         Command="{Binding RunActionCommand}"
         CommandParameter="{x:Static keybindings:Actions.ResetZoom}"
         GroupName="ZoomGroup"
-        IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+        IsEnabled="{CompiledBinding Availability.CanResetZoom.Value,
                                     Mode=OneWay}"
         ToggleType="Radio"
         x:Name="ZoomFitItem" />

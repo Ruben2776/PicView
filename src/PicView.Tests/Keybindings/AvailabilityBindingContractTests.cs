@@ -294,7 +294,7 @@ public partial class AvailabilityBindingContractTests
     /// is avoided. Matched by file, element name and Action, so nothing else can slip through.
     /// </summary>
     private static bool IsEnabledByCodeBehind(string relative, string element, string action) =>
-        string.Equals(relative, Path.Combine("PicView.Avalonia", "Views", "UC", "CompareBar.axaml"),
+        string.Equals(relative, Path.Combine("PicView.Avalonia", "Views", "Components", "CompareBar.axaml"),
             StringComparison.Ordinal) &&
         element.Contains("x:Name=\"ZoomOutButton\"", StringComparison.Ordinal) &&
         string.Equals(action, Actions.ZoomOut, StringComparison.Ordinal);

@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using ObservableCollections;
-using PicView.Avalonia.StartUp;
 using PicView.Core.FileSorting;
 using PicView.Core.Gallery;
 using PicView.Core.IPlatform;
@@ -9,7 +8,6 @@ using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
-using PicView.Core.Titles;
 using PicView.Core.ViewModels;
 using PicView.Tests.Config;
 using R3;
@@ -94,7 +92,7 @@ public abstract class TabFixture : IDisposable
     // Records what R3 hands its unhandled-exception handler meanwhile, as an exception in a subscription goes there
     // instead of to the caller. The handler is the whole process's, so only what reaches it in this test's flow is
     // recorded: work another test left running carries that test's flow, and its exceptions are not this test's
-    protected static IDisposable RecordUnhandled(ConcurrentQueue<Exception> errors)
+    internal static IDisposable RecordUnhandled(ConcurrentQueue<Exception> errors)
     {
         var previous = ObservableSystem.GetUnhandledExceptionHandler();
         Recording.Value = errors;

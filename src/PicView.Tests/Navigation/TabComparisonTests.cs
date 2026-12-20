@@ -20,7 +20,7 @@ public class TabComparisonTests : IDisposable
     {
         ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
         SetDefaults();
-        ComparisonConfig.UseDefaults();
+        ComparisonConfig.ResetDefaults();
         _tab = NewTab(TestTabServices.For(Cache()));
     }
 
@@ -29,7 +29,7 @@ public class TabComparisonTests : IDisposable
     {
         ConfigFolders.Gate.Wait();
         ConfigFolders.Gate.Release();
-        ComparisonConfig.UseDefaults();
+        ComparisonConfig.ResetDefaults();
         File.Delete(Path.Combine(ConfigFolders.Current, "Comparison.json"));
     }
 
@@ -262,6 +262,7 @@ public class TabComparisonTests : IDisposable
         Assert.Equal(mode, ComparisonConfig.Load(path).Mode);
     }
 
+#if DEBUG
     [Fact]
     public void Display_WithoutComparing_DoesNotReadTheComparisonPreferences()
     {
@@ -282,6 +283,7 @@ public class TabComparisonTests : IDisposable
 
         Assert.True(ComparisonConfig.IsLoaded);
     }
+#endif
 
     private sealed class MockFrameProvider : FrameProvider
     {

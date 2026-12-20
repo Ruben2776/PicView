@@ -4,8 +4,8 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Config;
 using PicView.Core.Gallery;
@@ -431,10 +431,9 @@ public class GallerySettingsViewTests
     private static void ShowDockedAt(MainWindowViewModel window, GalleryDockPosition position)
     {
         var gallery = window.WindowTabs.ActiveTab.Value.Gallery;
-        gallery.IsBottomDocked.Value = position == GalleryDockPosition.Bottom;
-        gallery.IsTopDocked.Value = position == GalleryDockPosition.Top;
-        gallery.IsLeftDocked.Value = position == GalleryDockPosition.Left;
-        gallery.IsRightDocked.Value = position == GalleryDockPosition.Right;
+        gallery.Initialize(window.GallerySettings);
+        window.WindowSettings.Gallery.DockPosition.Value = position;
+        gallery.Switcher.Start(docked: true);
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -443,7 +442,7 @@ public class GallerySettingsViewTests
         Sides.Where(side => page.DockButton(side).Classes.Contains("current")).ToArray();
 
     private static string[] DisabledSides(Page page) =>
-        Sides.Where(side => !page.DockButton(side).IsEnabled).ToArray();
+        Sides.Where(side => !page.DockButton(side).IsEffectivelyEnabled).ToArray();
 
     [AvaloniaFact]
     public void DockButtons_EachShowAPreviewOfTheirPosition()
@@ -496,6 +495,7 @@ public class GallerySettingsViewTests
 
             // On the preview in the middle of the button, which must not take the click from it
             var left = page.DockButton("Left");
+            Assert.True(left.IsEffectivelyEnabled);
             var center = left.TranslatePoint(new Point(left.Bounds.Width / 2, left.Bounds.Height / 2), page.Window)!.Value;
             page.Window.MouseDown(center, MouseButton.Left);
             page.Window.MouseUp(center, MouseButton.Left);
@@ -761,6 +761,7 @@ public class GallerySettingsViewTests
         {
             ShowDockedAt(page.A, GalleryDockPosition.Bottom);
             var left = page.DockButton("Left");
+            Assert.True(left.IsEffectivelyEnabled);
             var presenter = left.GetVisualDescendants().OfType<ContentPresenter>()
                 .First(static p => p.Name == "PART_ContentPresenter");
             Assert.False(IsVisible(presenter.Background));

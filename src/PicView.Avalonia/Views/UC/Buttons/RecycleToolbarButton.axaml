@@ -5,6 +5,7 @@
     Classes="errorHover"
     Command="{CompiledBinding RunActionCommand}"
     CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
+    IsEnabled="{CompiledBinding Availability.HasFile.Value}"
     Data="{StaticResource RecycleGeometry}"
     Foreground="{DynamicResource BottomBarForegroundColor}"
     Height="{CompiledBinding BottombarHeight.Value}"
