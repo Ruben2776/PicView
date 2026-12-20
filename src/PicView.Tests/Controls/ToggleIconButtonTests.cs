@@ -77,4 +77,15 @@ public class ToggleIconButtonTests
         Assert.NotNull(button.Icon);
         Assert.Same(button.OnIcon, button.Icon);
     }
+
+    [AvaloniaFact]
+    public void LoopingToolbarButton_ShowsItsIconOnAndOff()
+    {
+        var button = new LoopingToolbarButton();
+
+        Assert.NotNull(button.Icon);
+        button.IsOn = true;
+        Assert.NotNull(button.Icon);
+        Assert.Same(button.OnIcon, button.Icon);
+    }
 }

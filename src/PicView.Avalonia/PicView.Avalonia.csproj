@@ -207,6 +207,10 @@
           <DependentUpon>AutoFitToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\UC\Buttons\LoopingToolbarButton.axaml.cs">
+          <DependentUpon>LoopingToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
         <Compile Update="Views\UC\Buttons\LastToolbarButton.axaml.cs">
           <DependentUpon>LastToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
