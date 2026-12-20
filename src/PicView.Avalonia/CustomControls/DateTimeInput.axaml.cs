@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -8,7 +9,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Controls.Metadata;
 using PicView.Avalonia.UI;
 using PicView.Core.ViewModels;
 
@@ -150,14 +150,13 @@ public class DateTimeInput : TemplatedControl
         
         _is12HourClock = dateTimeFormat.ShortTimePattern.Contains('h');
         
-        var today = DateTime.Now;
-
         // --- Create TextBoxes ---
-        _yearBox = CreateNumericTextBox(maxLength:4, placeholderText: today.Year.ToString("D4"));
-        _monthBox = CreateNumericTextBox(maxLength:2, placeholderText: today.Month.ToString("D2"));
-        _dayBox = CreateNumericTextBox(maxLength:2, placeholderText: today.Day.ToString("D2"));
-        _hourBox = CreateNumericTextBox(maxLength:2, placeholderText: today.TimeOfDay.Hours.ToString("D2"));
-        _minuteBox = CreateNumericTextBox(maxLength:2, placeholderText: today.TimeOfDay.Minutes.ToString("D2"));
+        _yearBox = CreateNumericTextBox(maxLength: 4);
+        _monthBox = CreateNumericTextBox(maxLength: 2);
+        _dayBox = CreateNumericTextBox(maxLength: 2);
+        _hourBox = CreateNumericTextBox(maxLength: 2);
+        _minuteBox = CreateNumericTextBox(maxLength: 2);
+        UpdatePlaceholders();
 
         // --- Determine Date Field Order ---
         var dateParts = dateTimeFormat.ShortDatePattern.Split(dateTimeFormat.DateSeparator)
@@ -240,12 +239,11 @@ public class DateTimeInput : TemplatedControl
     /// <summary>
     /// Creates a TextBox configured for numeric input.
     /// </summary>
-    private ValidationTextBox CreateNumericTextBox(int maxLength, string placeholderText)
+    private ValidationTextBox CreateNumericTextBox(int maxLength)
     {
         var textBox = new ValidationTextBox
         {
             MaxLength = maxLength,
-            PlaceholderText = placeholderText,
             TextAlignment = TextAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Padding = new Thickness(0),
@@ -316,6 +314,12 @@ public class DateTimeInput : TemplatedControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == IsKeyboardFocusWithinProperty)
+        {
+            UpdatePlaceholders();
+            return;
+        }
+
         if (change.Property != IsEffectivelyEnabledProperty)
         {
             return;
@@ -325,6 +329,31 @@ public class DateTimeInput : TemplatedControl
         {
             control.IsVisible = IsEffectivelyEnabled;
         }
+    }
+
+    // While the input has focus, an empty field shows the current date and time it falls back to on Enter (see
+    // GetEnteredDateTime). Without focus it shows nothing, so a missing value, such as a photo with no Date Taken,
+    // reads as blank rather than as today
+    private void UpdatePlaceholders()
+    {
+        if (_yearBox is null || _monthBox is null || _dayBox is null || _hourBox is null || _minuteBox is null)
+        {
+            return;
+        }
+
+        if (!IsKeyboardFocusWithin)
+        {
+            _yearBox.PlaceholderText = _monthBox.PlaceholderText = _dayBox.PlaceholderText =
+                _hourBox.PlaceholderText = _minuteBox.PlaceholderText = null;
+            return;
+        }
+
+        var now = DateTime.Now;
+        _yearBox.PlaceholderText = now.Year.ToString("D4", CultureInfo.CurrentCulture);
+        _monthBox.PlaceholderText = now.Month.ToString("D2", CultureInfo.CurrentCulture);
+        _dayBox.PlaceholderText = now.Day.ToString("D2", CultureInfo.CurrentCulture);
+        _hourBox.PlaceholderText = now.Hour.ToString("D2", CultureInfo.CurrentCulture);
+        _minuteBox.PlaceholderText = now.Minute.ToString("D2", CultureInfo.CurrentCulture);
     }
 
     /// <summary>

@@ -317,6 +317,38 @@ public class ImageInfoViewTests : IDisposable
         }
     }
 
+    // A photo with no EXIF has no Date Taken: the box stays blank instead of showing the current date
+    [AvaloniaFact]
+    public void ImageInfoView_PhotoWithoutExif_LeavesDateTakenBlank()
+    {
+        var vm = CreateViewModel();
+        vm.WindowTabs.ActiveTab.CurrentValue.Display(Image("photo.jpg", 640, 480));
+
+        var view = new ImageInfoView { DataContext = vm };
+        var window = new Window { Content = view };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(WaitFor(() => vm.Exif!.PixelWidth.Value == 640));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Null(vm.Exif!.DateTaken.Value);
+            Assert.Null(view.DateTakenBox.SelectedDateTime);
+            var input = view.DateTakenBox.DateBox;
+            Assert.Null(input.SelectedDateTime);
+            foreach (var box in new[] { input.YearBox, input.MonthBox, input.DayBox, input.HourBox, input.MinuteBox })
+            {
+                Assert.True(string.IsNullOrEmpty(box!.Text), $"Text was '{box.Text}'");
+                Assert.True(string.IsNullOrEmpty(box.PlaceholderText), $"Placeholder was '{box.PlaceholderText}'");
+            }
+        }
+        finally
+        {
+            Close(window, vm);
+        }
+    }
+
     // The label in front of the Comment box
     private static TextBlock CommentLabel(ImageInfoView view) =>
         ((StackPanel)view.CommentBox.Parent!).Children.OfType<TextBlock>().First();

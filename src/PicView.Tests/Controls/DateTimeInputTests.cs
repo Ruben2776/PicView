@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Globalization;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -103,6 +104,30 @@ public class DateTimeInputTests
 
         Assert.Contains(ValidationTextBox.Empty, input.MonthBox!.Classes);
         Assert.DoesNotContain(ValidationTextBox.Error, input.MonthBox.Classes);
+    }
+
+    // An empty input reads as blank, and hints at the current date it falls back to only while being typed in
+    [AvaloniaFact]
+    public void DateTimeInput_WhenEmpty_ShowsTheCurrentDateAsPlaceholderOnlyWhileFocused()
+    {
+        var input = new DateTimeInput();
+        var other = new TextBox();
+        var window = new Window { Content = new StackPanel { Children = { input, other } } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        ValidationTextBox[] boxes = [input.YearBox!, input.MonthBox!, input.DayBox!, input.HourBox!, input.MinuteBox!];
+
+        Assert.All(boxes, b => Assert.Null(b.PlaceholderText));
+
+        input.YearBox!.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(DateTime.Now.Year.ToString("D4", CultureInfo.CurrentCulture), input.YearBox.PlaceholderText);
+        Assert.All(boxes, b => Assert.False(string.IsNullOrEmpty(b.PlaceholderText)));
+
+        other.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.All(boxes, b => Assert.Null(b.PlaceholderText));
+        window.Close();
     }
 
     [AvaloniaFact]
