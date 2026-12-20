@@ -50,7 +50,9 @@ public partial class AvailabilityBindingContractTests
                     continue;
                 }
 
-                var property = rule == ActionRule.ShowsCloseImage ? "IsVisible" : "IsEnabled";
+                var property = rule == ActionRule.ShowsCloseImage || IsHiddenInsteadOfDisabled(relative, element.Value, action)
+                    ? "IsVisible"
+                    : "IsEnabled";
                 var expected = rule switch
                 {
                     ActionRule.CanNavigateForwards or ActionRule.CanNavigateBackwards => $".{rule}.Value",
@@ -298,6 +300,17 @@ public partial class AvailabilityBindingContractTests
             StringComparison.Ordinal) &&
         element.Contains("x:Name=\"ZoomOutButton\"", StringComparison.Ordinal) &&
         string.Equals(action, Actions.ZoomOut, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The one item that binds its rule to <c>IsVisible</c> instead of <c>IsEnabled</c>: the drop-down menu's
+    /// Panorama, which is hidden instead of disabled when its rule says no. Matched by file, element name and Action,
+    /// so nothing else can slip through, and it must still bind the rule, through <c>IsVisible</c>.
+    /// </summary>
+    private static bool IsHiddenInsteadOfDisabled(string relative, string element, string action) =>
+        string.Equals(relative, Path.Combine("PicView.Avalonia", "Views", "Menu", "DropDownMenu.axaml"),
+            StringComparison.Ordinal) &&
+        element.Contains("x:Name=\"PanoramaButton\"", StringComparison.Ordinal) &&
+        string.Equals(action, Actions.Panorama, StringComparison.Ordinal);
 
     private static int LineOf(string text, int index) => text.AsSpan(0, index).Count('\n') + 1;
 
