@@ -92,6 +92,8 @@ public partial class DropDownMenu : AnimatedMenu
                 if (isVisible)
                 {
                     vm.TopTitlebarViewModel.DropDownMenu.CloseMenus(Unit.Default);
+                    // The shown model's panorama is set without a notification, so its answer is read again here
+                    vm.Availability.Refresh();
                     MaxHeight = _mainWindow.UIHelper.GetMainView.Bounds.Height - 1;
                     vm.FileHistory.UpdateHistory();
                     vm.Favorites.ShowFavorites();

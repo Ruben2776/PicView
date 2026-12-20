@@ -361,13 +361,18 @@
                 IconHeight="14"
                 IconMargin="0,0,7,0"
                 IconWidth="14"
-                IsEnabled="{Binding Availability.CanPanorama.Value}"
                 IsTabStop="True"
-                IsVisible="{Binding TopTitlebarViewModel.DropDownMenu.IsExtraButtonsVisible.Value}"
                 Padding="15,7,15,7"
                 Text="{Binding Translation.Panorama.Value}"
                 ToolTip.Tip="{Binding Translation.PanoramaHint.Value}"
-                x:Name="PanoramaButton" />
+                x:Name="PanoramaButton">
+                <customControls:TextIconButton.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}" FallbackValue="False">
+                        <Binding Path="TopTitlebarViewModel.DropDownMenu.IsExtraButtonsVisible.Value" />
+                        <Binding Path="Availability.CanPanorama.Value" />
+                    </MultiBinding>
+                </customControls:TextIconButton.IsVisible>
+            </customControls:TextIconButton>
 
             <!--  Comparison  -->
             <customControls:TextIconButton

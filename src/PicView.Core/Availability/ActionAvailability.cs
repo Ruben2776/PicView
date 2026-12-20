@@ -132,6 +132,20 @@ public sealed class ActionAvailability : IDisposable
             var rule => AnswerOf(rule).CurrentValue
         };
 
+    /// <summary>
+    /// Derives every answer again from the inputs as they are now: for an input no subscription follows, such as the
+    /// shown model's panorama, read before a view that shows the answers opens.
+    /// </summary>
+    public void Refresh()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        Derive();
+    }
+
     private BindableReactiveProperty<bool> AnswerOf(ActionRule rule) =>
         rule switch
         {
