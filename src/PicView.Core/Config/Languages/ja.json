@@ -124,6 +124,8 @@
   "DigitalZoom": "デジタルズーム",
   "DisableFadeInButtonsOnHover": "マウスホバー時のフェードインボタンを無効にする",
   "DiskSize": "ディスクサイズ",
+  "Divider": "区切り",
+  "DividerHint": "ボタンの間の空きを埋めます。前のボタンは左へ、後のボタンは右へ寄ります",
   "Docked": "ドッキング",
   "DockedGalleryItemSize": "下部ギャラリーのサムネイルのサイズ",
   "DockedGalleryThumbnailStretch": "下部ギャラリーのサムネイルを伸縮",

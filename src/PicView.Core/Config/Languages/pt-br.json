@@ -124,6 +124,8 @@
   "DigitalZoom": "Zoom digital",
   "DisableFadeInButtonsOnHover": "Desativar botões de transição ao pousar ponteiro do mouse",
   "DiskSize": "Tamanho do disco",
+  "Divider": "Divisor",
+  "DividerHint": "Preenche o espaço entre os botões: os anteriores vão para a esquerda e os posteriores, para a direita",
   "Docked": "Encaixado",
   "DockedGalleryItemSize": "Tamanho das miniaturas na galeria inferior",
   "DockedGalleryThumbnailStretch": "Extensão de miniaturas na galeria inferior",

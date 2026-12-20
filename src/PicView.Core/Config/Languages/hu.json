@@ -124,6 +124,8 @@
   "DigitalZoom": "Digitális nagyítás",
   "DisableFadeInButtonsOnHover": "Tiltsa le az előtűnő gombokat az egérrel való rámutatáskor",
   "DiskSize": "Lemez mérete",
+  "Divider": "Elválasztó",
+  "DividerHint": "Kitölti a gombok közötti helyet: az előtte lévők balra, az utána lévők jobbra kerülnek",
   "Docked": "Dokkolt",
   "DockedGalleryItemSize": "A miniatűrök mérete az alsó galériában",
   "DockedGalleryThumbnailStretch": "Miniatűr nyújtása az alsó galériában",

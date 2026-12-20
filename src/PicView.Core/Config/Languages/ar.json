@@ -124,6 +124,8 @@
   "DigitalZoom": "التكبير الرقمي",
   "DisableFadeInButtonsOnHover": "تعطيل الأزرار الظاهرة عند تمرير الماوس",
   "DiskSize": "الحجم على القرص",
+  "Divider": "فاصل",
+  "DividerHint": "يملأ المساحة بين الأزرار: الأزرار التي قبله تنتقل إلى اليسار، والتي بعده إلى اليمين",
   "Docked": "مثبت",
   "DockedGalleryItemSize": "حجم الصور المصغرة في المعرض المثبت",
   "DockedGalleryThumbnailStretch": "تمدد الصور المصغرة في المعرض المثبت",

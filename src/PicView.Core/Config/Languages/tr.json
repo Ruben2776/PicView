@@ -124,6 +124,8 @@
   "DigitalZoom": "Dijital yakınlaştırma",
   "DisableFadeInButtonsOnHover": "Fareyle üzerine gelindiğinde soluklaşan butonları devre dışı bırak",
   "DiskSize": "Disk boyutu",
+  "Divider": "Ayırıcı",
+  "DividerHint": "Düğmeler arasındaki boşluğu doldurur: öncekiler sola, sonrakiler sağa gider",
   "Docked": "Yerleşik",
   "DockedGalleryItemSize": "Alt galerideki küçük resimlerin boyutu",
   "DockedGalleryThumbnailStretch": "Alt galeride küçük resim esnemesi",

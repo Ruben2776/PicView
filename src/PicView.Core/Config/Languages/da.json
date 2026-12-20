@@ -125,6 +125,8 @@
   "DigitalZoom": "Digital zoom",
   "DisableFadeInButtonsOnHover": "Fjern skjulte knapper, når musen er i kanten af programmet",
   "DiskSize": "Disk størrelse",
+  "Divider": "Skillelinje",
+  "DividerHint": "Udfylder pladsen mellem knapperne: knapperne før den rykker til venstre, og dem efter til højre",
   "Docked": "Fastgjort",
   "DockedGalleryItemSize": "Størrelse af billeder i det fastgjorte galleri",
   "DockedGalleryThumbnailStretch": "Hvordan billeder udstrækkes i det fastgjorte galleri",

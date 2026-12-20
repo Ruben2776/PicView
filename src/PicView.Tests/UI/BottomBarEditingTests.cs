@@ -275,6 +275,108 @@ public class BottomBarEditingTests
     }
 
     [AvaloniaFact]
+    public void Divider_PutsTheButtonsBeforeItLeftAndAfterItRight()
+    {
+        Settings.UIProperties.ToolbarButtons =
+            [ToolbarButtonIds.Open, ToolbarButtonIds.Flip, ToolbarButtonIds.Divider, ToolbarButtonIds.Next];
+        var bar = ShowBar();
+        var window = Assert.IsType<Window>(TopLevel.GetTopLevel(bar));
+        try
+        {
+            var panel = bar.ButtonsPanel;
+            var children = panel.Children;
+            Assert.Equal(bar.ToolbarHost.Bounds.Width, panel.Bounds.Width);
+            Assert.Equal(0, children[0].Bounds.X);
+            Assert.Equal(38, children[1].Bounds.X);
+            Assert.Equal(76, children[2].Bounds.X);
+            Assert.Equal(children[2].Bounds.Right, children[3].Bounds.X);
+            Assert.Equal(panel.Bounds.Width, children[3].Bounds.Right);
+            Assert.False(bar.OverflowButton.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+            Settings.UIProperties.ToolbarButtons = null;
+        }
+    }
+
+    [AvaloniaFact]
+    public void Divider_FirstOrLast_PushesEveryButtonToTheOtherEdge()
+    {
+        Settings.UIProperties.ToolbarButtons = [ToolbarButtonIds.Divider, ToolbarButtonIds.Open, ToolbarButtonIds.Next];
+        var bar = ShowBar();
+        var window = Assert.IsType<Window>(TopLevel.GetTopLevel(bar));
+        try
+        {
+            var panel = bar.ButtonsPanel;
+            var children = panel.Children;
+            Assert.Equal(0, children[0].Bounds.X);
+            Assert.Equal(children[0].Bounds.Right, children[1].Bounds.X);
+            Assert.Equal(children[1].Bounds.Right, children[2].Bounds.X);
+            Assert.Equal(panel.Bounds.Width, children[2].Bounds.Right);
+        }
+        finally
+        {
+            window.Close();
+            Settings.UIProperties.ToolbarButtons = null;
+        }
+    }
+
+    [AvaloniaFact]
+    public void Divider_TooNarrow_OverflowsButtonsButNeverItself()
+    {
+        Settings.UIProperties.ToolbarButtons =
+        [
+            ToolbarButtonIds.Open, ToolbarButtonIds.Flip, ToolbarButtonIds.Divider, ToolbarButtonIds.Print,
+            ToolbarButtonIds.Crop
+        ];
+        var bar = ShowBar();
+        var window = Assert.IsType<Window>(TopLevel.GetTopLevel(bar));
+        try
+        {
+            window.Width = window.Bounds.Width - bar.ToolbarHost.Bounds.Width + 60;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            var panel = bar.ButtonsPanel;
+            Assert.True(bar.OverflowButton.IsVisible);
+            Assert.False(panel.IsOverflowed(panel.Children[2]));
+            Assert.True(panel.Children[2].IsVisible);
+        }
+        finally
+        {
+            window.Close();
+            Settings.UIProperties.ToolbarButtons = null;
+        }
+    }
+
+    [AvaloniaFact]
+    public void Divider_IsOnlyDrawnWhileEditing_AndClosesTheGroupBeforeIt()
+    {
+        Settings.UIProperties.ToolbarButtons = [ToolbarButtonIds.Open, ToolbarButtonIds.Divider, ToolbarButtonIds.Next];
+        try
+        {
+            var bar = new BottomBar();
+            var children = bar.ButtonsPanel.Children;
+            var divider = Assert.IsType<DividerToolbarButton>(children[1]);
+            Assert.Equal(0, divider.Opacity);
+            Assert.Equal(new Thickness(1, 0, 1, 0), ((Button)children[0]).BorderThickness);
+            Assert.Equal(default, divider.BorderThickness);
+            Assert.Equal(new Thickness(1, 0, 1, 0), ((Button)children[2]).BorderThickness);
+
+            bar.Controller.IsEditingButtons = true;
+            Assert.True(divider.Opacity > 0);
+
+            bar.Controller.IsEditingButtons = false;
+            Assert.Equal(0, divider.Opacity);
+        }
+        finally
+        {
+            Settings.UIProperties.ToolbarButtons = null;
+        }
+    }
+
+    [AvaloniaFact]
     public void ShownButtonIds_Default_IsDefaultLayout()
     {
         Assert.Equal(ToolbarButtonIds.Default, new BottomBar().Controller.ShownButtonIds);

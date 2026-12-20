@@ -124,6 +124,8 @@
   "DigitalZoom": "Zoom cyfrowy",
   "DisableFadeInButtonsOnHover": "Wyłącz przyciski fade-in po najechaniu myszką",
   "DiskSize": "Rozmiar na dysku",
+  "Divider": "Separator",
+  "DividerHint": "Wypełnia miejsce między przyciskami: te przed nim idą w lewo, a te po nim w prawo",
   "Docked": "Zadokowane",
   "DockedGalleryItemSize": "Liczba elementów na dole galerii",
   "DockedGalleryThumbnailStretch": "Prześrodkuj miniatury na dole galerii",

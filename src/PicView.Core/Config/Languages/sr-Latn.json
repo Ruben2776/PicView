@@ -124,6 +124,8 @@
   "DigitalZoom": "Digitalno zumiranje",
   "DisableFadeInButtonsOnHover": "Onemogući dugmad za postepeno pojavljivanje pri prelasku mišem",
   "DiskSize": "Veličina diska",
+  "Divider": "Razdvajač",
+  "DividerHint": "Popunjava prostor između dugmadi: ona pre njega idu levo, a ona posle njega desno",
   "Docked": "Usidreno",
   "DockedGalleryItemSize": "Величина сличица у доњој галерији",
   "DockedGalleryThumbnailStretch": "Истезање сличица у доњој галерији",

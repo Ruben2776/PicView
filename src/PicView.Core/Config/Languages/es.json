@@ -124,6 +124,8 @@
   "DigitalZoom": "Zoom digital",
   "DisableFadeInButtonsOnHover": "Desactivar botones de desvanecimiento al pasar el ratón",
   "DiskSize": "Tamaño en disco",
+  "Divider": "Separador",
+  "DividerHint": "Llena el espacio entre los botones: los anteriores van a la izquierda y los posteriores, a la derecha",
   "Docked": "Acoplado",
   "DockedGalleryItemSize": "Tamaño de miniaturas en galería acoplada",
   "DockedGalleryThumbnailStretch": "Estiramiento de miniatura de la galería inferior",

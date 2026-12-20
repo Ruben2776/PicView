@@ -124,6 +124,8 @@
   "DigitalZoom": "Digitalna povečava",
   "DisableFadeInButtonsOnHover": "Onemogoči pojavljanje gumbov ob prehodu miške",
   "DiskSize": "Velikost diska",
+  "Divider": "Ločilo",
+  "DividerHint": "Zapolni prostor med gumbi: gumbi pred njim gredo levo, gumbi za njim desno",
   "Docked": "Zasidrano",
   "DockedGalleryItemSize": "Velikost sličic v spodnji galeriji",
   "DockedGalleryThumbnailStretch": "Raztegnitev sličic v spodnji galeriji",

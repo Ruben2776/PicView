@@ -124,6 +124,8 @@
   "DigitalZoom": "Digital zoom",
   "DisableFadeInButtonsOnHover": "Göm dolda knappar när musen är i kanterna av programmet",
   "DiskSize": "Skivstorlek",
+  "Divider": "Avdelare",
+  "DividerHint": "Fyller utrymmet mellan knapparna: de före den hamnar till vänster, de efter till höger",
   "Docked": "Dockad",
   "DockedGalleryItemSize": "Storlek på tumnaglar i nedre galleriet",
   "DockedGalleryThumbnailStretch": "Sträck tumnagnaglar i nedre galleriet",

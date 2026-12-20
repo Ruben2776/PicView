@@ -124,6 +124,8 @@
   "DigitalZoom": "디지털 줌",
   "DisableFadeInButtonsOnHover": "마우스 오버 시 페이드인 버튼 사용 안 함",
   "DiskSize": "디스크 크기",
+  "Divider": "구분선",
+  "DividerHint": "버튼 사이의 공간을 채웁니다. 앞의 버튼은 왼쪽으로, 뒤의 버튼은 오른쪽으로 이동합니다",
   "Docked": "도킹",
   "DockedGalleryItemSize": "하단 갤러리의 썸네일 크기",
   "DockedGalleryThumbnailStretch": "하단 갤러리의 슬라이드쇼 크기",

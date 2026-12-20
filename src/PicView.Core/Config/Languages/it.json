@@ -124,6 +124,8 @@
   "DigitalZoom": "Zoom digitale",
   "DisableFadeInButtonsOnHover": "Disabilita pulsanti in dissolvenza al passaggio del mouse",
   "DiskSize": "Dimensione del disco",
+  "Divider": "Divisore",
+  "DividerHint": "Riempie lo spazio tra i pulsanti: quelli prima vanno a sinistra, quelli dopo a destra",
   "Docked": "Ancorato",
   "DockedGalleryItemSize": "Elementi galleria inferiore",
   "DockedGalleryThumbnailStretch": "Estiramento miniature galleria inferiore",

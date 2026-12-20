@@ -124,6 +124,8 @@
   "DigitalZoom": "数码变焦",
   "DisableFadeInButtonsOnHover": "禁用鼠标悬停时的淡入按钮",
   "DiskSize": "磁盘大小",
+  "Divider": "分隔符",
+  "DividerHint": "填充按钮之间的空间：其前面的按钮靠左，后面的按钮靠右",
   "Docked": "停靠",
   "DockedGalleryItemSize": "底部图库项目",
   "DockedGalleryThumbnailStretch": "缩略图拉伸在底部图库",

@@ -124,6 +124,8 @@
   "DigitalZoom": "Digital zoom",
   "DisableFadeInButtonsOnHover": "Disable fade-in buttons on mouse hover",
   "DiskSize": "Disk size",
+  "Divider": "Divider",
+  "DividerHint": "Fills the space between buttons: the ones before it go left, the ones after it go right",
   "Docked": "Docked",
   "DockedGalleryItemSize": "Size of thumbnails in the docked gallery",
   "DockedGalleryThumbnailStretch": "Thumbnail stretch in the docked gallery",

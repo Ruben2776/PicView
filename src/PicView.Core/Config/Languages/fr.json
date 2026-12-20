@@ -124,6 +124,8 @@
   "DigitalZoom": "Zoom numérique",
   "DisableFadeInButtonsOnHover": "Désactiver les boutons en fondu au survol de la souris",
   "DiskSize": "Taille sur le disque",
+  "Divider": "Séparateur",
+  "DividerHint": "Remplit l'espace entre les boutons : ceux d'avant vont à gauche, ceux d'après à droite",
   "Docked": "Ancré",
   "DockedGalleryItemSize": "Éléments de la galerie inférieure",
   "DockedGalleryThumbnailStretch": "Estirer les miniatures de la galerie inférieure",

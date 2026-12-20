@@ -180,6 +180,8 @@ public static class ToolbarButtonDragDrop
         ToolbarButtonIds.Save => new SaveToolbarButton(),
         ToolbarButtonIds.SaveAs => new SaveAsToolbarButton(),
         ToolbarButtonIds.SaveAsPdf => new SaveAsPdfToolbarButton(),
+        ToolbarButtonIds.Panorama => new PanoramaToolbarButton(),
+        ToolbarButtonIds.Divider => new DividerToolbarButton(),
         _ => null
     };
 
@@ -204,8 +206,8 @@ public static class ToolbarButtonDragDrop
             ToolbarButtonIds.Next10 => t.AdvanceBy10Images,
             ToolbarButtonIds.Previous100 => t.GoBackBy100Images,
             ToolbarButtonIds.Next100 => t.AdvanceBy100Images,
-            ToolbarButtonIds.First or ToolbarButtonIds.SmallFirst => t.FirstImage,
-            ToolbarButtonIds.Last or ToolbarButtonIds.SmallLast => t.LastImage,
+            ToolbarButtonIds.First => t.FirstImage,
+            ToolbarButtonIds.Last => t.LastImage,
             ToolbarButtonIds.RotateLeft => t.RotateLeft,
             ToolbarButtonIds.RotateRight => t.RotateRight,
             ToolbarButtonIds.Flip => t.Flip,
@@ -229,10 +231,16 @@ public static class ToolbarButtonDragDrop
             ToolbarButtonIds.Save => t.Save,
             ToolbarButtonIds.SaveAs => t.SaveAs,
             ToolbarButtonIds.SaveAsPdf => t.SaveAsPdf,
+            ToolbarButtonIds.Panorama => t.Panorama,
+            ToolbarButtonIds.Divider => t.Divider,
             _ => null
         };
-        var toolTip = string.Equals(id, ToolbarButtonIds.Settings, StringComparison.Ordinal)
-            ? t.ShowAllSettingsWindow : null;
+        var toolTip = id switch
+        {
+            ToolbarButtonIds.Settings => t.ShowAllSettingsWindow,
+            ToolbarButtonIds.Divider => t.DividerHint,
+            _ => null
+        };
         return (label ?? string.Empty, toolTip);
     }
 
@@ -281,6 +289,8 @@ public static class ToolbarButtonDragDrop
         SaveToolbarButton => ToolbarButtonIds.Save,
         SaveAsToolbarButton => ToolbarButtonIds.SaveAs,
         SaveAsPdfToolbarButton => ToolbarButtonIds.SaveAsPdf,
+        PanoramaToolbarButton => ToolbarButtonIds.Panorama,
+        DividerToolbarButton => ToolbarButtonIds.Divider,
         _ => null
     };
 }

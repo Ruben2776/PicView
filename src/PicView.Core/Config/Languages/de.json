@@ -124,6 +124,8 @@
   "DigitalZoom": "Digitaler Zoom",
   "DisableFadeInButtonsOnHover": "Fade-in-Schaltflächen bei Mauszeiger deaktivieren",
   "DiskSize": "Festplattengröße",
+  "Divider": "Trenner",
+  "DividerHint": "Füllt den Platz zwischen den Schaltflächen: die davor rücken nach links, die danach nach rechts",
   "Docked": "Angedockt",
   "DockedGalleryItemSize": "Größe der Miniaturansichten in der unteren Galerie",
   "DockedGalleryThumbnailStretch": "Miniaturbild-Erweiterung in der unteren Galerie",

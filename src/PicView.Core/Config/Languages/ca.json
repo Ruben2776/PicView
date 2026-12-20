@@ -124,6 +124,8 @@
   "DigitalZoom": "Zoom digital",
   "DisableFadeInButtonsOnHover": "Desactivar botons de desvaniment al passar el ratolí",
   "DiskSize": "Mida del disc",
+  "Divider": "Separador",
+  "DividerHint": "Omple l'espai entre els botons: els d'abans van a l'esquerra i els de després, a la dreta",
   "Docked": "Acoblat",
   "DockedGalleryItemSize": "Mida de les miniaturas a la galeria acoblada",
   "DockedGalleryThumbnailStretch": "Estirament de miniatura a la galeria acoblada",

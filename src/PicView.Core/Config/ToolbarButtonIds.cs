@@ -22,8 +22,6 @@ public static class ToolbarButtonIds
     public const string Next100 = "Next100";
     public const string First = "First";
     public const string Last = "Last";
-    public const string SmallFirst = "SmallFirst";
-    public const string SmallLast = "SmallLast";
     public const string RotateLeft = "RotateLeft";
     public const string RotateRight = "RotateRight";
     public const string Flip = "Flip";
@@ -47,6 +45,13 @@ public static class ToolbarButtonIds
     public const string Save = "Save";
     public const string SaveAs = "SaveAs";
     public const string SaveAsPdf = "SaveAsPdf";
+    public const string Panorama = "Panorama";
+
+    /// <summary>
+    /// Not a button: it fills the room between the buttons before it, at the bar's left edge, and those after it, at
+    /// its right edge.
+    /// </summary>
+    public const string Divider = "Divider";
 
     /// <summary>
     /// The bottom bar's buttons when <see cref="UIProperties.ToolbarButtons"/> is null.
@@ -60,10 +65,10 @@ public static class ToolbarButtonIds
     public static readonly string[] All =
     [
         Open, ZoomOut, ZoomIn, ResetZoom, OneToOne, Zoom, SmallPrevious, Previous, Next, SmallNext, Previous10, Next10,
-        Previous100, Next100, SmallFirst, First, SmallLast, Last,
+        Previous100, Next100, First, Last,
         RotateLeft, RotateRight, Flip, Settings, GoogleMaps, BingMaps, Print, Gallery, ImageInfo, Resize, Batch, Crop,
-        Compare, Effects, CopyFile, CopyImage, DuplicateFile, ShowInFolder, Save, SaveAs, SaveAsPdf, Recycle,
-        DeletePermanently
+        Panorama, Compare, Effects, CopyFile, CopyImage, DuplicateFile, ShowInFolder, Save, SaveAs, SaveAsPdf, Recycle,
+        DeletePermanently, Divider
     ];
 
     /// <summary>

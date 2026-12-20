@@ -8,6 +8,8 @@ namespace PicView.Avalonia.CustomControls;
 /// <summary>
 /// Compresses the toolbar's buttons from their preferred widths to their minimums,
 /// then reserves room for a menu containing the overflowed buttons.
+/// A <see cref="DividerToolbarButton"/> takes the whole width and fills what the buttons leave, so the buttons before
+/// it sit at the left edge and those after it at the right edge.
 /// </summary>
 public sealed class ResponsiveToolbarPanel : Panel
 {
@@ -44,6 +46,13 @@ public sealed class ResponsiveToolbarPanel : Panel
     // Only the toolbar adapts these widths. The picker and drag ghost keep the original sizes.
     internal static void PrepareButton(Button button)
     {
+        if (button is DividerToolbarButton)
+        {
+            // Its width is whatever the buttons leave
+            button.Width = double.NaN;
+            return;
+        }
+
         if (double.IsNaN(button.Width) || button is TextIconButton)
         {
             // Keep the zoom editor and numbered arrows wide enough for their content.
@@ -55,6 +64,13 @@ public sealed class ResponsiveToolbarPanel : Panel
         button.Width = double.NaN;
     }
 
+    /// <summary>
+    /// Whether <paramref name="child"/> is a divider, or the drop preview of one: it has no width of its own, never
+    /// overflows, and takes the room the buttons leave.
+    /// </summary>
+    internal static bool IsDivider(Control child) =>
+        ContentOf(child) is DividerToolbarButton;
+
     private static Control ContentOf(Control child) =>
         child is Border { Child: Button preview } ? preview : child;
 
@@ -63,12 +79,22 @@ public sealed class ResponsiveToolbarPanel : Panel
 
     private double Preferred(Control child)
     {
+        if (IsDivider(child))
+        {
+            return 0;
+        }
+
         var content = ContentOf(child);
         return double.IsFinite(content.MaxWidth) ? content.MaxWidth : NaturalSize(child).Width;
     }
 
     private double Minimum(Control child)
     {
+        if (IsDivider(child))
+        {
+            return 0;
+        }
+
         var content = ContentOf(child);
         return double.IsFinite(content.MaxWidth) ? content.MinWidth : NaturalSize(child).Width;
     }
@@ -85,11 +111,13 @@ public sealed class ResponsiveToolbarPanel : Panel
     {
         double width = 0;
         double height = 0;
+        var hasDivider = false;
         foreach (var child in Children)
         {
             if (child.IsVisible)
             {
                 child.Measure(new Size(double.PositiveInfinity, availableSize.Height));
+                hasDivider |= IsDivider(child);
             }
             else if (!_overflow.ContainsKey(child))
             {
@@ -98,6 +126,12 @@ public sealed class ResponsiveToolbarPanel : Panel
 
             width += Preferred(child);
             height = Math.Max(height, NaturalSize(child).Height);
+        }
+
+        // A divider spreads the buttons across the whole bar
+        if (hasDivider && double.IsFinite(availableSize.Width))
+        {
+            width = availableSize.Width;
         }
 
         return new Size(Math.Min(width, availableSize.Width), height);
@@ -109,8 +143,19 @@ public sealed class ResponsiveToolbarPanel : Panel
         double compact = 0;
         double minimum = 0;
         var actionCount = 0;
+        var dividerCount = 0;
         foreach (var child in Children)
         {
+            if (IsDivider(child))
+            {
+                if (child.IsVisible)
+                {
+                    dividerCount++;
+                }
+
+                continue;
+            }
+
             if (child.IsVisible || _overflow.ContainsKey(child))
             {
                 if (child is Button)
@@ -144,7 +189,8 @@ public sealed class ResponsiveToolbarPanel : Panel
                     }
 
                     var child = Children[i];
-                    if ((!child.IsVisible && !IsOverflowed(child)) || IsNavigation(child) != navigation)
+                    if ((!child.IsVisible && !IsOverflowed(child)) || IsNavigation(child) != navigation ||
+                        IsDivider(child))
                     {
                         continue;
                     }
@@ -181,6 +227,8 @@ public sealed class ResponsiveToolbarPanel : Panel
         var lower = narrow ? minimum : compact;
         var upper = narrow ? compact : preferred;
         var scale = upper > lower ? Math.Clamp((available - lower) / (upper - lower), 0, 1) : 1;
+        // What the buttons leave of the room is shared by the dividers
+        var spare = dividerCount > 0 ? Math.Max(0, available - (lower + (upper - lower) * scale)) / dividerCount : 0;
         var layoutScale = LayoutHelper.GetLayoutScale(this);
         double x = 0;
         double left = 0;
@@ -211,7 +259,7 @@ public sealed class ResponsiveToolbarPanel : Panel
 
             var min = narrow ? Minimum(child) : Compact(child);
             var max = narrow ? Compact(child) : Preferred(child);
-            var width = min + (max - min) * scale;
+            var width = IsDivider(child) ? spare : min + (max - min) * scale;
             // Round shared edges together so fractional widths cannot overlap the menu.
             x += width;
             var right = UseLayoutRounding ? LayoutHelper.RoundLayoutValue(x, layoutScale) : x;

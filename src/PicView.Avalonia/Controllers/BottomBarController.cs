@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using PicView.Avalonia.Animations;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
+using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Config;
@@ -31,6 +32,11 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// The width <see cref="BottomBar.ButtonsPanel"/> keeps while editing, so an empty bar can still take a drop.
     /// </summary>
     private const double EditingMinWidth = 60;
+
+    /// <summary>
+    /// How much a divider shows while editing: enough to find and drag it, faded so it reads as space, not a button.
+    /// </summary>
+    private const double EditingDividerOpacity = 0.6;
 
     /// <summary>
     /// How long a button takes to slide to its new place when the buttons are reordered.
@@ -126,6 +132,13 @@ public class BottomBarController(BottomBar view) : IDisposable
             ButtonsPanel.MinWidth = value ? EditingMinWidth : 0;
             _pressedPointer = null;
             _pressedButtonId = null;
+            foreach (var child in ButtonsPanel.Children)
+            {
+                if (child is DividerToolbarButton divider)
+                {
+                    ShowDivider(divider);
+                }
+            }
         }
     }
 
@@ -321,8 +334,8 @@ public class BottomBarController(BottomBar view) : IDisposable
     }
 
     /// <summary>
-    /// Gives every button in <see cref="BottomBar.ButtonsPanel"/> a 1px border on the left, and the last one also on
-    /// the right, so each button is separated by 1px.
+    /// Gives every button in <see cref="BottomBar.ButtonsPanel"/> a 1px border on the left, and the last one, or one
+    /// before a divider, also on the right, so each button is separated by 1px. A divider has no border.
     /// </summary>
     private void UpdateButtonBorders()
     {
@@ -331,9 +344,14 @@ public class BottomBarController(BottomBar view) : IDisposable
         var last = children.Count - 1;
         for (var i = 0; i <= last; i++)
         {
-            if (children[i] is Button button)
+            if (children[i] is DividerToolbarButton divider)
             {
-                button.BorderThickness = i == last ? new Thickness(1, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+                divider.BorderThickness = default;
+            }
+            else if (children[i] is Button button)
+            {
+                var closesGroup = i == last || children[i + 1] is DividerToolbarButton;
+                button.BorderThickness = closesGroup ? new Thickness(1, 0, 1, 0) : new Thickness(1, 0, 0, 0);
             }
         }
     }
@@ -686,7 +704,7 @@ public class BottomBarController(BottomBar view) : IDisposable
     public void Pulse() =>
         _pulse.Pulse(view.MainBottomBorder);
 
-    private static Button? CreateToolbarButton(string id)
+    private Button? CreateToolbarButton(string id)
     {
         var button = ToolbarButtonDragDrop.CreateButton(id);
         if (button is not null)
@@ -694,8 +712,19 @@ public class BottomBarController(BottomBar view) : IDisposable
             ResponsiveToolbarPanel.PrepareButton(button);
         }
 
+        if (button is DividerToolbarButton divider)
+        {
+            ShowDivider(divider);
+        }
+
         return button;
     }
+
+    /// <summary>
+    /// Draws <paramref name="divider"/> only while editing, so it can be found and dragged; otherwise it is empty bar.
+    /// </summary>
+    private void ShowDivider(DividerToolbarButton divider) =>
+        divider.Opacity = _isEditingButtons ? EditingDividerOpacity : 0;
 
     private void OnGripChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {

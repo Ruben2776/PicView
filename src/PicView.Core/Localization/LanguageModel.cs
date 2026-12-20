@@ -138,6 +138,13 @@ public class LanguageModel
     public string? DigitalZoom { get; set; }
     public string? DisableFadeInButtonsOnHover { get; set; }
     public string? DiskSize { get; set; }
+
+    /// <summary>The toolbar button picker's label for the space that splits the bottom bar's buttons.</summary>
+    public string? Divider { get; set; }
+
+    /// <summary>The tooltip of <see cref="Divider"/>.</summary>
+    public string? DividerHint { get; set; }
+
     public string? DoubleClick { get; set; }
     public string? Docked { get; set; }
     public string? DockedGalleryItemSize { get; set; }
