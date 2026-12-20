@@ -372,6 +372,11 @@ Build/ffmpeg-native/
 # Packaged macOS app bundle output (produced by Build\Build Avalonia.MacOS.ps1)
 Build/mac-release/
 
+# Packaged Linux output (produced by Build/Build-Avalonia.Linux.sh)
+Build/PicView-*-linux-*/
+Build/PicView-*-linux-*.tar.gz
+Build/picview_*.deb
+
 # macOS Finder metadata
 .DS_Store
 

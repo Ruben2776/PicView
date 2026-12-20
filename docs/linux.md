@@ -1,0 +1,60 @@
+# Linux
+
+Linux support is a work in progress and is not part of an official release yet. The `Build PicView Linux`
+workflow builds release packages for every push/PR to `dev` and uploads them as workflow artifacts:
+
+| Artifact | Description |
+| --- | --- |
+| `picview_<version>_amd64.deb` / `picview_<version>_arm64.deb` | Debian package. Installs to `/opt/picview`, registers `picview` on `PATH`, a desktop entry and icons. |
+| `PicView-v<version>-linux-x64.tar.gz` / `-linux-arm64.tar.gz` | Portable tarball. Extract it and run `./install.sh` to install for the current user (`~/.local` by default, or `PREFIX=...`). |
+| `PicView-v<version>-linux-<platform>/` | The raw publish output, plus `install.sh`, the desktop entry template and icons. |
+
+## Building locally
+
+Requirements: .NET 11 SDK. Native AOT (the default) additionally needs a C toolchain and linker (`clang`,
+`gcc`, `binutils`); building a `.deb` needs `dpkg-deb`.
+
+```bash
+bash Build/Build-Avalonia.Linux.sh --platform x64 --output Build/PicView-v5.3.1-linux-x64
+```
+
+This produces:
+
+- `Build/PicView-v5.3.1-linux-x64/` – the publish output (including `install.sh`, `picview.desktop.in`, `icons/`)
+- `Build/PicView-v5.3.1-linux-x64.tar.gz`
+- `Build/picview_<version>_amd64.deb`
+
+Options:
+
+- `--platform x64|arm64` – target architecture (required)
+- `--output <dir>` – output directory (required)
+- `--version <version>` – version string (defaults to `VersionPrefix[-VersionSuffix]` from `src/Directory.Build.props`)
+- `--no-aot` – publish without Native AOT (for hosts without a C toolchain; larger output)
+
+Motion-photo playback uses the optional `picview-ffmpeg` library. Build it for the target with
+`Build/Build-FFmpegNative.ps1 -Targets linux-x64`; it is picked up from `Build/ffmpeg-native/linux-<platform>/`
+automatically. Without it, motion photos degrade to still images. The CI workflow builds and caches it.
+
+## Installing
+
+Debian package:
+
+```bash
+sudo apt install ./picview_5.3.1~development-build_amd64.deb
+```
+
+Portable tarball:
+
+```bash
+tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
+./PicView-v5.3.1-development-build-linux-x64/install.sh
+# remove with:
+# ./PicView-v5.3.1-development-build-linux-x64/install.sh --uninstall
+```
+
+## Status and known limitations
+
+- Verified on X11 (including under Xvfb); Wayland has not been tested yet.
+- In-app updating is not implemented on Linux (`LinuxUpdateHelper` is a stub).
+- System integration features that are still stubs on Linux (recycle bin, folder picker / "Open with",
+  file properties, wallpaper, thumbnails) are unchanged from the current Linux WIP code.
