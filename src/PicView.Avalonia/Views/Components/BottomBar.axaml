@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     Height="{CompiledBinding BottombarHeight.Value}"
     IsVisible="{CompiledBinding IsBottomToolbarShown.Value}"
     x:Class="PicView.Avalonia.Views.Components.BottomBar"
@@ -58,11 +58,30 @@
                                  Mode=OneWay}"
         x:Name="MainBottomBorder">
         <Panel>
-            <StackPanel
-                DragDrop.AllowDrop="True"
-                HorizontalAlignment="Center"
-                Orientation="Horizontal"
-                x:Name="ButtonsPanel" />
+            <customControls:ToolbarHostPanel x:Name="ToolbarHost">
+                <customControls:ResponsiveToolbarPanel
+                    DragDrop.AllowDrop="True"
+                    ClipToBounds="True"
+                    x:Name="ButtonsPanel" />
+                <customControls:IconButton
+                    Background="{DynamicResource BottomBarNavBtnBackground}"
+                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                    BorderThickness="1,0"
+                    Classes="BottomBarHover"
+                    Foreground="{DynamicResource BottomBarForegroundColor}"
+                    HorizontalAlignment="Right"
+                    Icon="{StaticResource MenuImage}"
+                    IconHeight="16"
+                    IconWidth="16"
+                    IsRepeatEnabled="False"
+                    IsVisible="False"
+                    Width="30"
+                    x:Name="OverflowButton">
+                    <customControls:IconButton.Flyout>
+                        <MenuFlyout Placement="Top" />
+                    </customControls:IconButton.Flyout>
+                </customControls:IconButton>
+            </customControls:ToolbarHostPanel>
 
             <Path
                 Data="{StaticResource GripGeometry}"

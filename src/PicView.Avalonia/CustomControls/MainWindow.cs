@@ -488,7 +488,6 @@ public abstract class MainWindow : Window, IMainWindow
 
     public void SetLayoutSizeAndVisibility(double width)
     {
-        SharedBottomBar.Controller.ResponsiveNavigationBtnSize(width);
         SharedTitleBar.SharedDropDownMenuButton.IsVisible = width > SizeDefaults.MainTitleDropDownBtnBp;
         SharedTitleBar.SharedSearchButton.IsVisible = width > SizeDefaults.MainTitleDropDownBtnBp;
         

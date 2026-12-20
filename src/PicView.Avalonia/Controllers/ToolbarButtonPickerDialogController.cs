@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -75,7 +75,13 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
     {
         _bottomBar = (TopLevel.GetTopLevel(view) as MainWindow)?.SharedBottomBar;
         ListNotShownButtons();
-        _bottomBar?.Controller.IsEditingButtons = true;
+        if (_bottomBar is null)
+        {
+            return;
+        }
+
+        _bottomBar.Controller.ToolbarButtonRemoved = AddListedButton;
+        _bottomBar.Controller.IsEditingButtons = true;
     }
 
     /// <summary>
@@ -83,7 +89,12 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
     /// </summary>
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        _bottomBar?.Controller.IsEditingButtons = false;
+        if (_bottomBar is not null)
+        {
+            _bottomBar.Controller.ToolbarButtonRemoved = null;
+            _bottomBar.Controller.IsEditingButtons = false;
+        }
+
         _bottomBar = null;
     }
 

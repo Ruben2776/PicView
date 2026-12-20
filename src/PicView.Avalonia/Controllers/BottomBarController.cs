@@ -1,4 +1,5 @@
-﻿using Avalonia;
+using System.Collections.ObjectModel;
+using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
@@ -12,6 +13,7 @@ using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Config;
+using PicView.Core.Localization;
 using PicView.Core.ViewModels;
 using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
@@ -61,11 +63,21 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// </summary>
     private readonly Dictionary<Control, double> _reorderStartX = [];
 
-    private StackPanel ButtonsPanel => view.ButtonsPanel;
+    private readonly ObservableCollection<StyledMenuItem> _overflowItems = [];
+    private MenuFlyout OverflowMenu => (MenuFlyout)view.OverflowButton.Flyout!;
+    private ResponsiveToolbarPanel ButtonsPanel => view.ButtonsPanel;
+
+    // The open picker restores removed buttons to its list, whether dragged off or removed from overflow.
+    internal Action<string>? ToolbarButtonRemoved { get; set; }
 
     public void Initialize()
     {
         ApplyToolbarLayout();
+        ButtonsPanel.OverflowButton = view.OverflowButton;
+        // The presenter needs its item source before Opening runs.
+        OverflowMenu.ItemsSource = _overflowItems;
+        OverflowMenu.Opening += OnOverflowOpening;
+        view.ResizeGrip.PropertyChanged += OnGripChanged;
         // On the bar, not the buttons panel: a disabled button is not hit tested, so its press comes from the bar.
         // Typed void handlers, since Avalonia calls an untyped Delegate through reflection on every event
         view.AddHandler(InputElement.PointerPressedEvent, OnButtonsPointerPressed, RoutingStrategies.Tunnel);
@@ -81,6 +93,8 @@ public class BottomBarController(BottomBar view) : IDisposable
         {
             view.ResizeGrip.Margin = new Thickness(0, 0, 9, 8);
         }
+
+        UpdateGripSpace();
     }
 
     internal Button? PreviousButton => FindButton(ToolbarButtonIds.Previous);
@@ -107,6 +121,7 @@ public class BottomBarController(BottomBar view) : IDisposable
         get => _isEditingButtons;
         set
         {
+            OverflowMenu.Hide();
             _isEditingButtons = value;
             ButtonsPanel.MinWidth = value ? EditingMinWidth : 0;
             _pressedPointer = null;
@@ -159,7 +174,7 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// </summary>
     private void OnButtonClick(object? sender, RoutedEventArgs e)
     {
-        if (_isEditingButtons)
+        if (_isEditingButtons && e.Source != view.OverflowButton)
         {
             e.Handled = true;
         }
@@ -211,10 +226,7 @@ public class BottomBarController(BottomBar view) : IDisposable
                 picker.Controller.IsDropTarget(target))
             {
                 HideDropPreview();
-                if (RemoveToolbarButton(id))
-                {
-                    picker.Controller.AddListedButton(id);
-                }
+                RemoveToolbarButton(id);
             }
             else if (ReferenceEquals(target.FindAncestorOfType<BottomBar>(includeSelf: true), view))
             {
@@ -290,7 +302,7 @@ public class BottomBarController(BottomBar view) : IDisposable
         children.Clear();
         foreach (var id in Settings.UIProperties.ToolbarButtons ?? ToolbarButtonIds.Default)
         {
-            if (ToolbarButtonDragDrop.CreateButton(id) is { } button)
+            if (CreateToolbarButton(id) is { } button)
             {
                 children.Add(button);
             }
@@ -314,6 +326,7 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// </summary>
     private void UpdateButtonBorders()
     {
+        OverflowMenu.Hide();
         var children = ButtonsPanel.Children;
         var last = children.Count - 1;
         for (var i = 0; i <= last; i++)
@@ -374,7 +387,7 @@ public class BottomBarController(BottomBar view) : IDisposable
     {
         if (TakeDropPreview(id) is var previewIndex and >= 0)
         {
-            if (ToolbarButtonDragDrop.CreateButton(id) is not { } added)
+            if (CreateToolbarButton(id) is not { } added)
             {
                 return false;
             }
@@ -388,7 +401,7 @@ public class BottomBarController(BottomBar view) : IDisposable
         if (TopLevel.GetTopLevel(view) is not { } topLevel ||
             topLevel.TranslatePoint(topLevelPosition, ButtonsPanel) is not { } position ||
             !new Rect(ButtonsPanel.Bounds.Size).Contains(position) ||
-            ToolbarButtonDragDrop.CreateButton(id) is not { } button)
+            CreateToolbarButton(id) is not { } button)
         {
             return false;
         }
@@ -460,6 +473,7 @@ public class BottomBarController(BottomBar view) : IDisposable
         ButtonsPanel.Children.Remove(button);
         UpdateButtonBorders();
         SaveToolbarLayout();
+        ToolbarButtonRemoved?.Invoke(id);
         return true;
     }
 
@@ -484,7 +498,7 @@ public class BottomBarController(BottomBar view) : IDisposable
 
         if (_dropPreview is null)
         {
-            if (ToolbarButtonDragDrop.CreateButton(id) is not { } button)
+            if (CreateToolbarButton(id) is not { } button)
             {
                 return;
             }
@@ -672,9 +686,66 @@ public class BottomBarController(BottomBar view) : IDisposable
     public void Pulse() =>
         _pulse.Pulse(view.MainBottomBorder);
 
-    public void ResponsiveNavigationBtnSize(double width)
+    private static Button? CreateToolbarButton(string id)
     {
-        // TODO: Size the toolbar buttons for the window width, now that the layout is customizable
+        var button = ToolbarButtonDragDrop.CreateButton(id);
+        if (button is not null)
+        {
+            ResponsiveToolbarPanel.PrepareButton(button);
+        }
+
+        return button;
+    }
+
+    private void OnGripChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Visual.IsVisibleProperty || e.Property == Control.MarginProperty)
+        {
+            UpdateGripSpace();
+        }
+    }
+
+    private void UpdateGripSpace()
+    {
+        var grip = view.ResizeGrip;
+        var space = grip.IsVisible ? grip.Width + grip.Margin.Right : 0;
+        view.ToolbarHost.Margin = new Thickness(0, 0, space, 0);
+    }
+
+    private void OnOverflowOpening(object? sender, EventArgs e)
+    {
+        var items = _overflowItems;
+        items.Clear();
+        foreach (var child in ButtonsPanel.Children)
+        {
+            if (child is not Button button || !ButtonsPanel.IsOverflowed(button) ||
+                ToolbarButtonDragDrop.GetId(button) is not { } id)
+            {
+                continue;
+            }
+
+            var label = ToolbarButtonDragDrop.GetLabel(id).Label;
+            var item = new StyledMenuItem { Header = string.IsNullOrEmpty(label) ? id : label };
+            if (_isEditingButtons)
+            {
+                item.Header = $"{TranslationManager.Translation.Remove} {item.Header}";
+                item.Click += (_, _) => RemoveToolbarButton(id);
+            }
+            else if (id is ToolbarButtonIds.Zoom)
+            {
+                var editor = ToolbarButtonDragDrop.CreateButton(id)!;
+                editor.DataContext = view.DataContext;
+                item.Header = editor;
+                item.StaysOpenOnClick = true;
+            }
+            else
+            {
+                item.Command = button.Command;
+                item.CommandParameter = button.CommandParameter;
+            }
+
+            items.Add(item);
+        }
     }
 
     public void Dispose()
@@ -685,6 +756,8 @@ public class BottomBarController(BottomBar view) : IDisposable
         }
         _isDisposed = true;
 
+        OverflowMenu.Opening -= OnOverflowOpening;
+        view.ResizeGrip.PropertyChanged -= OnGripChanged;
         _pulse.Dispose();
         view.PointerPressed -= OnPointerPressed;
         view.PointerExited -= OnPointerExited;

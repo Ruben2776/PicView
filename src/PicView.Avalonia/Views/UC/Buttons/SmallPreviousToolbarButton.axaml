@@ -13,7 +13,7 @@
     IsTabStop="False"
     ToolTip.HorizontalOffset="15"
     ToolTip.Tip="{CompiledBinding Translation.PrevImage.Value}"
-    Width="37"
+    Width="38"
     x:Class="PicView.Avalonia.Views.UC.Buttons.SmallPreviousToolbarButton"
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
