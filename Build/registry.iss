@@ -2,15 +2,15 @@
 ; Register software
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "PicView"; ValueData: "Software\Clients\StartMenuInternet\PicView\Capabilities"; Flags: uninsdeletekey
 ; Open with PicView
-Root: HKCR; Subkey: "*\shell\PicView"; ValueType: string; ValueName: ""; ValueData: "Open with {#MyAppName}"; Flags: uninsdeletekey; Tasks: "openwith"
+Root: HKCR; Subkey: "*\shell\PicView"; ValueType: string; ValueName: ""; ValueData: "{cm:OpenWithApp,{#MyAppName}}"; Flags: uninsdeletekey; Tasks: "openwith"
 Root: HKCR; Subkey: "*\shell\PicView"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Flags: uninsdeletekey; Tasks: "openwith"
 Root: HKCR; Subkey: "*\shell\PicView\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%V"""; Flags: uninsdeletekey; Tasks: "openwith"
 
 ; Browse folder with PicView
-Root: HKCR; Subkey: "Directory\Background\shell\PicView"; ValueType: string; ValueName: ""; ValueData: "Browse folder with {#MyAppName}"; Flags: uninsdeletekey; Tasks: "browsefolder"
+Root: HKCR; Subkey: "Directory\Background\shell\PicView"; ValueType: string; ValueName: ""; ValueData: "{cm:BrowseFolderWithApp,{#MyAppName}}"; Flags: uninsdeletekey; Tasks: "browsefolder"
 Root: HKCR; Subkey: "Directory\Background\shell\PicView"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Flags: uninsdeletekey; Tasks: "browsefolder"
 Root: HKCR; Subkey: "Directory\Background\shell\PicView\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%V"""; Flags: uninsdeletekey; Tasks: "browsefolder"
-Root: HKCR; Subkey: "Directory\shell\PicView"; ValueType: string; ValueName: ""; ValueData: "Browse folder with {#MyAppName}"; Flags: uninsdeletekey; Tasks: "browsefolder"
+Root: HKCR; Subkey: "Directory\shell\PicView"; ValueType: string; ValueName: ""; ValueData: "{cm:BrowseFolderWithApp,{#MyAppName}}"; Flags: uninsdeletekey; Tasks: "browsefolder"
 Root: HKCR; Subkey: "Directory\shell\PicView"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Flags: uninsdeletekey; Tasks: "browsefolder"
 Root: HKCR; Subkey: "Directory\shell\PicView\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%V"""; Flags: uninsdeletekey; Tasks: "browsefolder"
 
