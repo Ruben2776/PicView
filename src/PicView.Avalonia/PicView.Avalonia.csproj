@@ -219,6 +219,14 @@
           <DependentUpon>SideBySideToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\UC\Buttons\PreviousArchiveToolbarButton.axaml.cs">
+          <DependentUpon>PreviousArchiveToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\NextArchiveToolbarButton.axaml.cs">
+          <DependentUpon>NextArchiveToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
         <Compile Update="Views\UC\Buttons\LastToolbarButton.axaml.cs">
           <DependentUpon>LastToolbarButton.axaml</DependentUpon>
           <SubType>Code</SubType>

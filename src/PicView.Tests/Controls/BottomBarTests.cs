@@ -3,6 +3,7 @@ using Avalonia.Input;
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.Menu;
@@ -61,6 +62,17 @@ public class BottomBarTests
             .Select(field => (string)field.GetRawConstantValue()!);
 
         Assert.All(ids, id => Assert.Equal(id, ToolbarButtonDragDrop.GetId(ToolbarButtonDragDrop.CreateButton(id))));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ToolbarButtonIds.PreviousArchive, "-1")]
+    [InlineData(ToolbarButtonIds.NextArchive, "+1")]
+    public void ArchiveButtons_ShowTheirStepAndTheArchiveIcon(string id, string text)
+    {
+        var button = Assert.IsAssignableFrom<TextIconButton>(ToolbarButtonDragDrop.CreateButton(id));
+
+        Assert.Equal(text, button.Text);
+        Assert.NotNull(button.Icon);
     }
 
     [AvaloniaFact]

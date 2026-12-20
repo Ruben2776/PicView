@@ -22,6 +22,8 @@ public static class ToolbarButtonIds
     public const string Next100 = "Next100";
     public const string First = "First";
     public const string Last = "Last";
+    public const string PreviousArchive = "PreviousArchive";
+    public const string NextArchive = "NextArchive";
     public const string RotateLeft = "RotateLeft";
     public const string RotateRight = "RotateRight";
     public const string Flip = "Flip";
@@ -70,7 +72,7 @@ public static class ToolbarButtonIds
     public static readonly string[] All =
     [
         Open, ZoomOut, ZoomIn, ResetZoom, OneToOne, Zoom, SmallPrevious, Previous, Next, SmallNext, Previous10, Next10,
-        Previous100, Next100, First, Last,
+        Previous100, Next100, First, Last, PreviousArchive, NextArchive,
         RotateLeft, RotateRight, Flip, Settings, TopMost, AutoFit, Looping, Scroll, SideBySide, GoogleMaps, BingMaps,
         Print, Gallery, ImageInfo, Resize, Batch, Crop, Panorama, Compare, Effects, CopyFile, CopyImage, DuplicateFile,
         ShowInFolder, Save, SaveAs, SaveAsPdf, Recycle, DeletePermanently, Divider
