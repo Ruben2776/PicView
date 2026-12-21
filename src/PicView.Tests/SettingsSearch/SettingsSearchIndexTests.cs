@@ -72,6 +72,14 @@ public class SettingsSearchIndexTests
     }
 
     [Fact]
+    public void Search_DisableMenuAnimation_FindsTheAnimationsSection()
+    {
+        var result = Assert.Single(SettingsSearchIndex.Search(BuildIn("a"), "DisableMenuAnimation-a"));
+        Assert.Equal(SettingKey.DisableMenuAnimation, result.Key);
+        Assert.Equal(SettingsCategory.Animations, result.Category);
+    }
+
+    [Fact]
     public void Search_AspectRatio_DoesNotSuggestTheCropWindowToggle()
     {
         Assert.DoesNotContain(SettingsSearchIndex.Search(BuildIn("a"), "AspectRatio-a"),

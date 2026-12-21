@@ -31,6 +31,7 @@ public class LanguageModel
     public string? Alt { get; set; }
     public string? Altitude { get; set; }
     public string? Animation { get; set; }
+    public string? Animations { get; set; }
     public string? AperturePriority { get; set; }
     public string? Appearance { get; set; }
     public string? ApplicationShortcuts { get; set; }
@@ -137,7 +138,11 @@ public class LanguageModel
     public string? Descending { get; set; }
     public string? Difference { get; set; }
     public string? DigitalZoom { get; set; }
+    public string? DisableCopyAnimation { get; set; }
+    public string? DisableFadeAnimation { get; set; }
     public string? DisableFadeInButtonsOnHover { get; set; }
+    public string? DisableGalleryAnimation { get; set; }
+    public string? DisableMenuAnimation { get; set; }
     public string? DiskSize { get; set; }
 
     /// <summary>The toolbar button picker's label for the space that splits the bottom bar's buttons.</summary>

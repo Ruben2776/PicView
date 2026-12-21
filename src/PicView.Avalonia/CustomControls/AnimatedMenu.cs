@@ -52,6 +52,12 @@ public class AnimatedMenu : UserControl, IDisposable
     {
         var from = isOpen ? 0 : 1;
         var to = isOpen ? 1 : 0;
+        if (Settings.Animation!.DisableMenuAnimation)
+        {
+            Opacity = to;
+            return;
+        }
+
         const double speed = 0.3;
         var anim = AnimationsHelper.OpacityAnimation(from, to, speed);
         await anim.RunAsync(this).ConfigureAwait(true);

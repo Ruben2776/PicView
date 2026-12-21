@@ -58,6 +58,22 @@ public class GlobalSettingsViewModel
     public BindableReactiveProperty<bool> HideSizePreviewWhenWindowIsOpen =>
         field ??= new BindableReactiveProperty<bool>(Settings.UIProperties.HideSizePreviewWhenWindowIsOpen);
 
+    /// <summary>Whether the gallery opens, closes and changes mode at once, without its tween.</summary>
+    public BindableReactiveProperty<bool> IsGalleryAnimationDisabled =>
+        field ??= new BindableReactiveProperty<bool>(Settings.Animation!.DisableGalleryAnimation);
+
+    /// <summary>Whether copying skips the dark flash over the image.</summary>
+    public BindableReactiveProperty<bool> IsCopyAnimationDisabled =>
+        field ??= new BindableReactiveProperty<bool>(Settings.Animation!.DisableCopyAnimation);
+
+    /// <summary>Whether the hover bar, click arrows, gallery icon and alt buttons show and hide without fading.</summary>
+    public BindableReactiveProperty<bool> IsFadeAnimationDisabled =>
+        field ??= new BindableReactiveProperty<bool>(Settings.Animation!.DisableFadeAnimation);
+
+    /// <summary>Whether pop-up dialogs, the drop-down menu and tooltips show and hide without animating.</summary>
+    public BindableReactiveProperty<bool> IsMenuAnimationDisabled =>
+        field ??= new BindableReactiveProperty<bool>(Settings.Animation!.DisableMenuAnimation);
+
     /// <summary>
     /// The Screen Margin: the total gap AutoFit keeps free around the window; every Fit reads it.
     /// </summary>
@@ -191,7 +207,7 @@ public class GlobalSettingsViewModel
     }
 
     /// <summary>
-    /// Starts the write-throughs used by Settings, Keybindings and Crop. Idempotent and
+    /// Starts the write-throughs used by Settings, Keybindings, Crop and Animations. Idempotent and
     /// safe from any thread; a concurrent caller returns only after the subscriptions exist.
     /// </summary>
     public void InitializeExtraSettings()
@@ -207,6 +223,10 @@ public class GlobalSettingsViewModel
             Follow(ShowCropWindow, value => Settings.UIProperties.ShowCropWindow = value);
             Follow(ShowSizePreview, value => Settings.UIProperties.ShowSizePreview = value);
             Follow(HideSizePreviewWhenWindowIsOpen, value => Settings.UIProperties.HideSizePreviewWhenWindowIsOpen = value);
+            Follow(IsGalleryAnimationDisabled, value => Settings.Animation!.DisableGalleryAnimation = value);
+            Follow(IsCopyAnimationDisabled, value => Settings.Animation!.DisableCopyAnimation = value);
+            Follow(IsFadeAnimationDisabled, value => Settings.Animation!.DisableFadeAnimation = value);
+            Follow(IsMenuAnimationDisabled, value => Settings.Animation!.DisableMenuAnimation = value);
             Follow(WindowMargin, value => Settings.WindowProperties.Margin = value);
             Follow(IsSideBySideRightToLeft, value => Settings.ImageScaling.IsSideBySideRightToLeft = value);
             // Through Follow like the others, so a change is saved; an index outside the enum falls back to Scroll

@@ -38,6 +38,7 @@ public class SettingsViewModel : IDisposable
             new SettingsCategoryItem(translation.GeneralSettings, "GeneralSettingsImage", SettingsCategory.General),
             new SettingsCategoryItem(translation.Appearance, "PaletteImage", SettingsCategory.Appearance),
             new SettingsCategoryItem(translation.InterfaceConfiguration, "ColumnsSettingsImage", SettingsCategory.Interface),
+            new SettingsCategoryItem(translation.Animations, "MonitorActivityImage", SettingsCategory.Animations),
             new SettingsCategoryItem(translation.Image, "ImageSettingImage", SettingsCategory.Image),
             new SettingsCategoryItem(translation.Crop, "CropImage", SettingsCategory.Crop),
             new SettingsCategoryItem(translation.Navigation, "SignPostImage", SettingsCategory.Navigation),
@@ -710,7 +711,8 @@ public enum SettingsCategory
     Keybindings,
     FileAssociations,
     // Append categories so existing LastTab values keep their meaning.
-    Crop
+    Crop,
+    Animations
 }
 
 public record SettingsCategoryItem(BindableReactiveProperty<string?> Name, string Icon, SettingsCategory Category);

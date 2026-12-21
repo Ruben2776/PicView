@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PicView.Core.Config;
 
 namespace PicView.Tests.Config;
@@ -116,5 +117,39 @@ public class SettingsMigrationTests
         settings = SettingsManager.EnsureSettings(settings);
 
         Assert.Equal(TitlebarStyle.Standard, settings.UIProperties.TitlebarStyle);
+    }
+
+    [Fact]
+    public void EnsureSettings_AnimationMissing_LoadsAllAnimationsOn()
+    {
+        const string json = """{"Version":3.2,"UIProperties":{}}""";
+        var loaded = SettingsManager.EnsureSettings(
+            JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings)!);
+
+        Assert.NotNull(loaded.Animation);
+        Assert.False(loaded.Animation.DisableGalleryAnimation);
+        Assert.False(loaded.Animation.DisableCopyAnimation);
+        Assert.False(loaded.Animation.DisableFadeAnimation);
+        Assert.False(loaded.Animation.DisableMenuAnimation);
+    }
+
+    [Fact]
+    public void EnsureSettings_StoredAnimation_IsKept()
+    {
+        const string json = """{"Version":3.2,"Animation":{"DisableMenuAnimation":true}}""";
+        var loaded = SettingsManager.EnsureSettings(
+            JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings)!);
+
+        Assert.True(loaded.Animation!.DisableMenuAnimation);
+        Assert.False(loaded.Animation.DisableGalleryAnimation);
+    }
+
+    [Fact]
+    public void GetDefaults_Animation_AllOn()
+    {
+        var defaults = SettingsManager.GetDefaults();
+
+        Assert.NotNull(defaults.Animation);
+        Assert.False(defaults.Animation.DisableFadeAnimation);
     }
 }

@@ -54,6 +54,10 @@ public class GlobalSettingsViewModelTests
             all.Add("ShowSizePreview", s => s.ShowSizePreview, () => Settings.UIProperties.ShowSizePreview);
             all.Add("HideSizePreviewWhenWindowIsOpen", s => s.HideSizePreviewWhenWindowIsOpen, () => Settings.UIProperties.HideSizePreviewWhenWindowIsOpen);
             all.Add("SideBySideRightToLeft", s => s.IsSideBySideRightToLeft, () => Settings.ImageScaling.IsSideBySideRightToLeft);
+            all.Add("GalleryAnimation", s => s.IsGalleryAnimationDisabled, () => Settings.Animation!.DisableGalleryAnimation);
+            all.Add("CopyAnimation", s => s.IsCopyAnimationDisabled, () => Settings.Animation!.DisableCopyAnimation);
+            all.Add("FadeAnimation", s => s.IsFadeAnimationDisabled, () => Settings.Animation!.DisableFadeAnimation);
+            all.Add("MenuAnimation", s => s.IsMenuAnimationDisabled, () => Settings.Animation!.DisableMenuAnimation);
             return all;
         }
     }

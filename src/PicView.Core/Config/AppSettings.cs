@@ -20,6 +20,25 @@ public class AppSettings
     public Zoom? Zoom { get; set; }
     public StartUp? StartUp { get; set; }
     public Navigation? Navigation { get; set; }
+    public AnimationSettings? Animation { get; set; }
+}
+
+/// <summary>
+/// Which of PicView's animations are turned off. Every animation is on by default.
+/// </summary>
+public class AnimationSettings
+{
+    /// <summary>Whether the gallery opens, closes and changes mode at once, without its tween.</summary>
+    public bool DisableGalleryAnimation { get; set; } = false;
+
+    /// <summary>Whether copying skips the dark flash over the image.</summary>
+    public bool DisableCopyAnimation { get; set; } = false;
+
+    /// <summary>Whether the hover bar, click arrows, gallery icon and alt buttons show and hide at once, without fading.</summary>
+    public bool DisableFadeAnimation { get; set; } = false;
+
+    /// <summary>Whether pop-up dialogs, the drop-down menu and tooltips show and hide at once, without animating.</summary>
+    public bool DisableMenuAnimation { get; set; } = false;
 }
 
 public class WindowProperties

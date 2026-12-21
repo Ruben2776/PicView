@@ -40,6 +40,7 @@ public class TranslationViewModel
         AllowZoomOut.Value = t.AllowZoomOut;
         Altitude.Value = t.Altitude;
         Animation.Value = t.Animation;
+        Animations.Value = t.Animations;
         Appearance.Value = t.Appearance;
         AspectRatio.Value = t.AspectRatio;
         ApplicationShortcuts.Value = t.ApplicationShortcuts;
@@ -123,7 +124,11 @@ public class TranslationViewModel
         DeleteFile.Value = t.DeleteFile;
         Descending.Value = t.Descending;
         DigitalZoom.Value = t.DigitalZoom;
+        DisableCopyAnimation.Value = t.DisableCopyAnimation;
+        DisableFadeAnimation.Value = t.DisableFadeAnimation;
         DisableFadeInButtonsOnHover.Value = t.DisableFadeInButtonsOnHover;
+        DisableGalleryAnimation.Value = t.DisableGalleryAnimation;
+        DisableMenuAnimation.Value = t.DisableMenuAnimation;
         DoubleClick.Value = t.DoubleClick;
         Downloading.Value = t.Downloading;
         DuplicateFile.Value = t.DuplicateFile;
@@ -499,6 +504,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> AllowZoomOut { get; } = new();
     public BindableReactiveProperty<string?> Altitude { get; } = new();
     public BindableReactiveProperty<string?> Animation { get; } = new();
+    public BindableReactiveProperty<string?> Animations { get; } = new();
     public BindableReactiveProperty<string?> Appearance { get; } = new();
     public BindableReactiveProperty<string?> AspectRatio { get; } = new();
     public BindableReactiveProperty<string?> ApplicationShortcuts { get; } = new();
@@ -583,7 +589,11 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> DeleteFile { get; } = new();
     public BindableReactiveProperty<string?> Descending { get; } = new();
     public BindableReactiveProperty<string?> DigitalZoom { get; } = new();
+    public BindableReactiveProperty<string?> DisableCopyAnimation { get; } = new();
+    public BindableReactiveProperty<string?> DisableFadeAnimation { get; } = new();
     public BindableReactiveProperty<string?> DisableFadeInButtonsOnHover { get; } = new();
+    public BindableReactiveProperty<string?> DisableGalleryAnimation { get; } = new();
+    public BindableReactiveProperty<string?> DisableMenuAnimation { get; } = new();
     public BindableReactiveProperty<string?> DoubleClick { get; } = new();
     public BindableReactiveProperty<string?> Downloading { get; } = new();
     public BindableReactiveProperty<string?> DuplicateFile { get; } = new();

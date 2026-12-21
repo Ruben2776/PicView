@@ -87,7 +87,15 @@ public class AnimatedPopUp : ContentControl
 
         IsHitTestVisible = true;
         IsVisible = true;
-        
+
+        if (Settings.Animation!.DisableMenuAnimation)
+        {
+            _partOverlay?.Opacity = 1;
+            _partBorder?.Opacity = 1;
+            Opened?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         const int fromX = 50;
         const int fromY = 100;
         const int toX = 0;
@@ -105,8 +113,9 @@ public class AnimatedPopUp : ContentControl
 
     public async Task AnimatedClosing(bool remove = true)
     {
-        // One that was never shown has nothing to animate
-        if (TopLevel.GetTopLevel(this) is null || _partOverlay is null || _partBorder is null)
+        // One that was never shown has nothing to animate, and one with menu animations off closes at once
+        if (TopLevel.GetTopLevel(this) is null || _partOverlay is null || _partBorder is null ||
+            Settings.Animation!.DisableMenuAnimation)
         {
             FinishClosing(remove);
             return;

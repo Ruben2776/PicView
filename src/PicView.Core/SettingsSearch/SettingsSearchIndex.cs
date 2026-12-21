@@ -63,6 +63,17 @@ public static class SettingsSearchIndex
         Add(SettingKey.TitlebarStyle, t.TitlebarStyle,
             "Interface UI Title Titlebar Simple Minimal Standard Buttons Window");
 
+        // Animations
+        StartCategory(SettingsCategory.Animations, t.Animations);
+        Add(SettingKey.DisableGalleryAnimation, t.DisableGalleryAnimation,
+            t.Animation, "Animation Motion Gallery");
+        Add(SettingKey.DisableCopyAnimation, t.DisableCopyAnimation,
+            t.Animation, "Animation Motion Copy Clipboard Flash");
+        Add(SettingKey.DisableFadeAnimation, t.DisableFadeAnimation,
+            t.Animation, "Animation Motion Fade Hover Buttons");
+        Add(SettingKey.DisableMenuAnimation, t.DisableMenuAnimation,
+            t.Animation, "Animation Motion Menu Popup Pop-up Dialog Tooltip");
+
         // Image
         StartCategory(SettingsCategory.Image, t.Image);
         Add(SettingKey.Scrolling, t.Scrolling,

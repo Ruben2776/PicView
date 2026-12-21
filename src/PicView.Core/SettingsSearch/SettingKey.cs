@@ -87,5 +87,11 @@ public enum SettingKey
     // Crop
     ShowCropWindow,
     ShowSizePreview,
-    HideSizePreviewWhenWindowIsOpen
+    HideSizePreviewWhenWindowIsOpen,
+
+    // Animations
+    DisableGalleryAnimation,
+    DisableCopyAnimation,
+    DisableFadeAnimation,
+    DisableMenuAnimation
 }

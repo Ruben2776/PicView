@@ -144,13 +144,20 @@ public class HoverFadeButtonHandler : IDisposable
     }
 
     /// <summary>
-    ///     Fades the button(s) from their current opacity to the target value.
+    ///     Fades the button(s) from their current opacity to the target value, or sets it at once when fading
+    ///     animations are turned off. Either way the fade before it stops.
     /// </summary>
     private void FadeTo(double targetOpacity, double durationSeconds)
     {
         _fadeCts?.Cancel();
         var cts = new CancellationTokenSource();
         _fadeCts = cts;
+
+        if (Settings.Animation!.DisableFadeAnimation)
+        {
+            SetOpacity(targetOpacity);
+            return;
+        }
 
         var controls = _childButton != null ? new[] { _mainButton, _childButton } : new[] { _mainButton };
 

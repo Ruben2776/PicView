@@ -141,13 +141,19 @@ public class GalleryAnimationControl : UserControl
             try
             {
                 IsInAnimation = true;
-                if (change.Animate && GalleryTransition.For(from.Mode, to.Mode) is { } transition)
+                if (change.Animate && !Settings.Animation!.DisableGalleryAnimation &&
+                    GalleryTransition.For(from.Mode, to.Mode) is { } transition)
                 {
                     await Animate(from, to, transition).ConfigureAwait(true);
                 }
                 else
                 {
                     ShowWithoutAnimation(to);
+                    if (change.Animate && to.IsShown && Settings.Animation!.DisableGalleryAnimation)
+                    {
+                        // Animation is off: end where the animation would, with the current item in view
+                        _viewer?.ScrollToCenterOfCurrentItem();
+                    }
                 }
             }
             catch (Exception ex)

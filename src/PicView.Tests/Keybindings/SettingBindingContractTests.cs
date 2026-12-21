@@ -52,9 +52,10 @@ public partial class SettingBindingContractTests
                     continue;
                 }
 
-                // Crop has no toggle Actions. Its controls write through the binding (see CropControlTests).
+                // Crop and Animations have no toggle Actions. Their controls write through the binding (see
+                // CropControlTests and AnimationSettingsViewTests).
                 var start = text.LastIndexOf('<', match.Index);
-                if (DirectCropSettingRegex().IsMatch(binding) && start >= 0 &&
+                if (DirectSettingRegex().IsMatch(binding) && start >= 0 &&
                     !text.AsSpan(start, text.IndexOf('>', match.Index) - start).Contains("Command=", StringComparison.Ordinal))
                 {
                     continue;
@@ -108,7 +109,7 @@ public partial class SettingBindingContractTests
 
                 total++;
                 var hasCommand = match.Value.Contains("Command=", StringComparison.Ordinal);
-                if (hasCommand == DirectCropSettingRegex().IsMatch(isChecked.Value))
+                if (hasCommand == DirectSettingRegex().IsMatch(isChecked.Value))
                 {
                     var line = text.AsSpan(0, match.Index).Count('\n') + 1;
                     offenders.Add($"{relative}:{line}");
@@ -121,8 +122,8 @@ public partial class SettingBindingContractTests
                                           string.Join("\n", offenders));
     }
 
-    [GeneratedRegex(@"^IsChecked=""\{CompiledBinding (?:GlobalSettings\.(?:ShowCropWindow|ShowSizePreview|HideSizePreviewWhenWindowIsOpen)|ParentWindowContext\.GlobalSettings\.ShowCropWindow)\.Value,\s*Mode=TwoWay\}""$")]
-    private static partial Regex DirectCropSettingRegex();
+    [GeneratedRegex(@"^IsChecked=""\{CompiledBinding (?:GlobalSettings\.(?:ShowCropWindow|ShowSizePreview|HideSizePreviewWhenWindowIsOpen|IsGalleryAnimationDisabled|IsCopyAnimationDisabled|IsFadeAnimationDisabled|IsMenuAnimationDisabled)|ParentWindowContext\.GlobalSettings\.ShowCropWindow)\.Value,\s*Mode=TwoWay\}""$")]
+    private static partial Regex DirectSettingRegex();
 
     private const string StayCenteredBinding = "WindowSettings.IsStayingCentered.";
     private const string ZoomResizesWindowBinding = "WindowSettings.IsZoomResizingWindow.";

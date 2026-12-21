@@ -314,6 +314,18 @@
                         </ListBoxItem.Content>
                     </ListBoxItem>
 
+                    <ListBoxItem BorderBrush="{DynamicResource MenuBorderColor}" Tag="{x:Static viewModels1:SettingsCategory.Animations}">
+                        <ListBoxItem.Content>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Image
+                                    Height="18"
+                                    Source="{StaticResource MonitorActivityImage}"
+                                    Width="18" />
+                                <TextBlock Classes="txt" Text="{CompiledBinding Translation.Animations.Value, Mode=OneWay}" />
+                            </StackPanel>
+                        </ListBoxItem.Content>
+                    </ListBoxItem>
+
                     <ListBoxItem BorderBrush="{DynamicResource MenuBorderColor}" Tag="{x:Static viewModels1:SettingsCategory.Image}">
                         <ListBoxItem.Content>
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -462,6 +474,11 @@
                             Background="Transparent"
                             Focusable="True"
                             x:Name="InterfaceSection" />
+
+                        <config:AnimationSettingsView
+                            Background="Transparent"
+                            Focusable="True"
+                            x:Name="AnimationsSection" />
 
                         <config:ImageSettingsView
                             Background="Transparent"

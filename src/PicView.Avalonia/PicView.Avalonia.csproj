@@ -128,6 +128,10 @@
             <DependentUpon>InterfaceConfigurationView.axaml</DependentUpon>
             <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\Config\AnimationSettingsView.axaml.cs">
+            <DependentUpon>AnimationSettingsView.axaml</DependentUpon>
+            <SubType>Code</SubType>
+        </Compile>
         <Compile Update="Views\UC\Menus\DropDownMenu.axaml.cs">
             <DependentUpon>DropDownMenu.axaml</DependentUpon>
         </Compile>
