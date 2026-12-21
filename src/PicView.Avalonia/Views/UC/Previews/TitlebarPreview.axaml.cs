@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using PicView.Core.Config;
 
 namespace PicView.Avalonia.Views.UC.Previews;
@@ -35,7 +34,7 @@ public partial class TitlebarPreview : UserControl
     public bool IsMacLook
     {
         get => GetValue(IsMacLookProperty);
-        set => SetValue(IsMacLookProperty, value);
+        init => SetValue(IsMacLookProperty, value);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -62,7 +61,6 @@ public partial class TitlebarPreview : UserControl
         // The simple titlebar centers its title across the whole bar; the standard one starts it after the buttons
         Grid.SetColumn(Title, isSimple ? 0 : 1);
         Grid.SetColumnSpan(Title, isSimple ? 3 : 1);
-        Title.HorizontalAlignment = isSimple ? HorizontalAlignment.Center : HorizontalAlignment.Left;
 
         // Only the standard titlebar has lines between its window buttons
         foreach (var button in WinWindowButtons.Children.OfType<Border>())

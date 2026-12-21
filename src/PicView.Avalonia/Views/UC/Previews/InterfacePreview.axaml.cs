@@ -22,7 +22,7 @@ public partial class InterfacePreview : UserControl
     public bool IsMacLook
     {
         get => GetValue(IsMacLookProperty);
-        set => SetValue(IsMacLookProperty, value);
+        init => SetValue(IsMacLookProperty, value);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

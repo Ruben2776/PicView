@@ -83,13 +83,18 @@
                     Classes.current="{CompiledBinding GlobalSettings.ShowFadeButtons.Value}"
                     Command="{CompiledBinding SettingsViewModel.SetFadeButtonsCommand}"
                     IsEnabled="{CompiledBinding !GlobalSettings.ShowFadeButtons.Value}"
-                    ToolTip.Tip="{CompiledBinding Translation.ShowFadeInButtonsOnHover.Value,
-                                                  Mode=OneWay}"
                     x:Name="ShowFadeButtonsButton">
                     <Button.CommandParameter>
                         <x:Boolean>True</x:Boolean>
                     </Button.CommandParameter>
-                    <previews:FadeButtonsPreview />
+                    <StackPanel>
+                        <previews:FadeButtonsPreview />
+                        <TextBlock
+                            Classes="txt"
+                            Margin="5,10,0,10"
+                            Text="{CompiledBinding Translation.ShowFadeInButtonsOnHover.Value,
+                                                   Mode=OneWay}" />
+                    </StackPanel>
                 </Button>
 
                 <!--  Not clipped, so the line that cuts its preview apart can run past it  -->
@@ -99,13 +104,18 @@
                     ClipToBounds="False"
                     Command="{CompiledBinding SettingsViewModel.SetFadeButtonsCommand}"
                     IsEnabled="{CompiledBinding GlobalSettings.ShowFadeButtons.Value}"
-                    ToolTip.Tip="{CompiledBinding Translation.DisableFadeInButtonsOnHover.Value,
-                                                  Mode=OneWay}"
                     x:Name="DisableFadeButtonsButton">
                     <Button.CommandParameter>
                         <x:Boolean>False</x:Boolean>
                     </Button.CommandParameter>
-                    <previews:FadeButtonsPreview IsCrossedOut="True" />
+                    <StackPanel>
+                        <previews:FadeButtonsPreview IsCrossedOut="True" />
+                        <TextBlock
+                            Classes="txt"
+                            Margin="5,10,0,10"
+                            Text="{CompiledBinding Translation.DisableFadeInButtonsOnHover.Value,
+                                                   Mode=OneWay}" />
+                    </StackPanel>
                 </Button>
             </StackPanel>
         </Border>
@@ -135,10 +145,15 @@
                     CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.IsUIShown.Value,
                                                 FallbackValue=False}"
-                    ToolTip.Tip="{CompiledBinding Translation.ShowUI.Value,
-                                                  Mode=OneWay}"
                     x:Name="ShowUIButton">
-                    <previews:InterfacePreview />
+                    <StackPanel>
+                        <previews:InterfacePreview />
+                        <TextBlock
+                            Classes="txt"
+                            Margin="5,10,0,10"
+                            Text="{CompiledBinding Translation.ShowUI.Value,
+                                                   Mode=OneWay}" />
+                    </StackPanel>
                 </Button>
 
                 <Button
@@ -149,10 +164,15 @@
                     CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
                     IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.IsUIShown.Value,
                                                 FallbackValue=False}"
-                    ToolTip.Tip="{CompiledBinding Translation.HideUI.Value,
-                                                  Mode=OneWay}"
                     x:Name="HideUIButton">
-                    <previews:BlankPreview />
+                    <StackPanel>
+                        <previews:BlankPreview />
+                        <TextBlock
+                            Classes="txt"
+                            Margin="5,10,0,10"
+                            Text="{CompiledBinding Translation.HideUI.Value,
+                                                   Mode=OneWay}" />
+                    </StackPanel>
                 </Button>
             </StackPanel>
         </Border>
