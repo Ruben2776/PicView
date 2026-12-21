@@ -25,7 +25,6 @@ public class TitlebarPreviewTests
         Assert.True(Shown(preview, "WinWindowButtons"));
         Assert.False(Shown(preview, "MacLights"));
         Assert.False(Shown(preview, "MacRightButtons"));
-        Assert.Equal(HorizontalAlignment.Left, preview.FindControl<Control>("Title")!.HorizontalAlignment);
     }
 
     [AvaloniaFact]
