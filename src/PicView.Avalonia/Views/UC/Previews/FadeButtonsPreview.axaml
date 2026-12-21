@@ -71,6 +71,30 @@
                                         Width="5" />
                                 </Border>
                             </StackPanel>
+                            <!--  On macOS the window buttons sit on the left, in the system's look  -->
+                            <Border
+                                Background="{DynamicResource PopUpBackgroundColor}"
+                                DockPanel.Dock="Left"
+                                x:Name="MacLights">
+                                <StackPanel
+                                    Margin="5,0,2,0"
+                                    Orientation="Horizontal"
+                                    Spacing="3"
+                                    VerticalAlignment="Center">
+                                    <Ellipse
+                                        Fill="#FF5F57"
+                                        Height="6"
+                                        Width="6" />
+                                    <Ellipse
+                                        Fill="#FEBC2E"
+                                        Height="6"
+                                        Width="6" />
+                                    <Ellipse
+                                        Fill="#28C840"
+                                        Height="6"
+                                        Width="6" />
+                                </StackPanel>
+                            </Border>
                             <Border Background="{DynamicResource PopUpBackgroundColor}" x:Name="AltTitle">
                                 <!--  The title, a bar in place of text, so it reads the same in every language  -->
                                 <Border

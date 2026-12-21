@@ -44,6 +44,24 @@ public class InterfacePreviewsTests
     }
 
     [AvaloniaFact]
+    public void FadeButtons_WinLook_ShowsTheWindowButtons()
+    {
+        var preview = new FadeButtonsPreview { IsMacLook = false };
+
+        Assert.True(preview.FindControl<Control>("WindowButtons")!.IsVisible);
+        Assert.False(preview.FindControl<Control>("MacLights")!.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void FadeButtons_MacLook_ShowsTheLights()
+    {
+        var preview = new FadeButtonsPreview { IsMacLook = true };
+
+        Assert.True(preview.FindControl<Control>("MacLights")!.IsVisible);
+        Assert.False(preview.FindControl<Control>("WindowButtons")!.IsVisible);
+    }
+
+    [AvaloniaFact]
     public void Interface_WinLook_ShowsTheWindowButtons()
     {
         var preview = new InterfacePreview { IsMacLook = false };
