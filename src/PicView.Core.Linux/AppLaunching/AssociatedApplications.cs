@@ -8,6 +8,8 @@ namespace PicView.Core.Linux.AppLaunching;
 /// </summary>
 public static class AssociatedApplications
 {
+    private const int XdgMimeTimeoutMs = 3000;
+
     /// <summary>
     ///     Returns the applications declaring support for the file's MIME type, sorted by name.
     /// </summary>
@@ -41,13 +43,31 @@ public static class AssociatedApplications
             using var process = Process.Start(startInfo);
             if (process is not null)
             {
-                var output = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
-                await process.WaitForExitAsync().ConfigureAwait(false);
-                var mimeType = output.Trim();
-                if (process.ExitCode == 0 && !string.IsNullOrWhiteSpace(mimeType) &&
-                    !string.Equals(mimeType, "application/octet-stream", StringComparison.OrdinalIgnoreCase))
+                var stdoutTask = process.StandardOutput.ReadToEndAsync();
+                var stderrTask = process.StandardError.ReadToEndAsync();
+                using var timeout = new CancellationTokenSource(XdgMimeTimeoutMs);
+                try
                 {
-                    return mimeType;
+                    await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+                    var output = await stdoutTask.WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+                    Observe(stderrTask);
+                    var mimeType = output.Trim();
+                    if (process.ExitCode == 0 && !string.IsNullOrWhiteSpace(mimeType) &&
+                        !string.Equals(mimeType, "application/octet-stream", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return mimeType;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    TryKill(process);
+                    Observe(stdoutTask);
+                    Observe(stderrTask);
+                }
+                catch (TimeoutException)
+                {
+                    Observe(stdoutTask);
+                    Observe(stderrTask);
                 }
             }
         }
@@ -202,5 +222,30 @@ public static class AssociatedApplications
 
         directories.Add("/var/lib/flatpak/exports/share/applications");
         return directories;
+    }
+
+    private static void TryKill(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception)
+        {
+            // Already exited.
+        }
+    }
+
+    private static void Observe(Task task)
+    {
+        if (task.IsCompleted)
+        {
+            _ = task.Exception;
+            return;
+        }
+
+        _ = task.ContinueWith(static t => _ = t.Exception, CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 }

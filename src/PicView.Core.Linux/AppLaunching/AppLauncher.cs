@@ -88,6 +88,10 @@ public static class AppLauncher
                 return false;
             }
 
+            // Drain both streams while waiting so a chatty handler cannot fill a pipe buffer and block.
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
+
             // xdg-open normally hands the file off to the desktop handler and exits quickly.
             // Some handlers keep the launcher alive until the application closes, in which
             // case the file has already been opened and waiting is no longer useful.
@@ -95,16 +99,47 @@ public static class AppLauncher
             try
             {
                 await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+                await Task.WhenAll(stdoutTask, stderrTask).WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
                 return process.ExitCode == 0;
             }
             catch (OperationCanceledException)
             {
+                // The process is still running; it owns the child application, so leave it alive.
+                Observe(stdoutTask);
+                Observe(stderrTask);
                 return true;
+            }
+            catch (TimeoutException)
+            {
+                // The process exited but a descendant still holds the output pipe open.
+                Observe(stdoutTask);
+                Observe(stderrTask);
+                return process.ExitCode == 0;
+            }
+            catch (Exception)
+            {
+                // Stream read failure does not change the launcher's exit status.
+                Observe(stdoutTask);
+                Observe(stderrTask);
+                return process.HasExited && process.ExitCode == 0;
             }
         }
         catch (Exception)
         {
             return false;
         }
+    }
+
+    private static void Observe(Task task)
+    {
+        if (task.IsCompleted)
+        {
+            _ = task.Exception;
+            return;
+        }
+
+        _ = task.ContinueWith(static t => _ = t.Exception, CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 }

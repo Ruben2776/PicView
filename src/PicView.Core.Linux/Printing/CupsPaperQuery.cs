@@ -7,13 +7,31 @@ namespace PicView.Core.Linux.Printing;
 public class CupsPaperQuery
 {
     /// <summary>
-    ///     Returns the page sizes declared in the printer's PPD, or the sizes PicView knows when the
-    ///     printer's PPD cannot be read.
+    ///     Returns the page sizes declared in the printer's PPD that PicView can lay out,
+    ///     or the sizes PicView knows when the printer's PPD cannot be read.
     /// </summary>
     public static List<string> GetPaperSizes(string printerName)
     {
-        var ppdSizes = TryGetSizesFromPpd(printerName);
+        var ppdSizes = FilterResolvableSizes(TryGetSizesFromPpd(printerName));
         return ppdSizes.Count > 0 ? ppdSizes : PaperSizeHelper.GetAllNames().ToList();
+    }
+
+    /// <summary>
+    ///     Keeps only paper names that <see cref="PaperSizeHelper.TryResolve" /> recognizes,
+    ///     so the page displayed as selected always matches the generated PDF page size.
+    /// </summary>
+    internal static List<string> FilterResolvableSizes(IEnumerable<string> sizes)
+    {
+        var result = new List<string>();
+        foreach (var size in sizes)
+        {
+            if (PaperSizeHelper.TryResolve(size, (int)Orientations.Portrait, out _))
+            {
+                result.Add(size);
+            }
+        }
+
+        return result;
     }
 
     private static List<string> TryGetSizesFromPpd(string printerName)

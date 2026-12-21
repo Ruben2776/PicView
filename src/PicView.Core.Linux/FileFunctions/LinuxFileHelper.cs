@@ -6,6 +6,7 @@ namespace PicView.Core.Linux.FileFunctions;
 public static class LinuxFileHelper
 {
     private const string TrashInfoHeader = "[Trash Info]";
+    private const int MaxTrashNameAttempts = 100_000;
 
     /// <summary>
     ///     Returns a file:// URL for <paramref name="path" />, or null when the path is empty or invalid.
@@ -88,7 +89,7 @@ public static class LinuxFileHelper
     /// <returns>True when the path was moved to the trash.</returns>
     public static bool MoveFileToRecycleBinAsync(string path)
     {
-        string infoPath = string.Empty;
+        string? reservedInfoPath = null;
         try
         {
             if (string.IsNullOrWhiteSpace(path))
@@ -119,17 +120,21 @@ public static class LinuxFileHelper
             Directory.CreateDirectory(filesDirectory);
             Directory.CreateDirectory(infoDirectory);
 
-            var uniqueName = GetUniqueTrashName(name, filesDirectory, infoDirectory);
-            var destinationPath = Path.Combine(filesDirectory, uniqueName);
-            infoPath = Path.Combine(infoDirectory, uniqueName + ".trashinfo");
+            // Atomically reserve both the .trashinfo name and the matching destination name.
+            // FileMode.CreateNew makes name selection safe against concurrent trash operations:
+            // only one operation can create a given .trashinfo file, and no other operation can
+            // pick the same destination name.
+            if (!TryReserveTrashEntry(name, fullPath, filesDirectory, infoDirectory,
+                    out var destinationPath, out var infoPath))
+            {
+                return false;
+            }
 
-            // The info file is written first: if the move fails it is removed again,
-            // and an interrupted move never leaves an untraceable file in the trash.
-            File.WriteAllText(infoPath, BuildTrashInfo(fullPath, DateTime.Now), new UTF8Encoding(false));
-
+            reservedInfoPath = infoPath;
+            var isDirectory = IsDirectory(fullPath) && !IsSymbolicLink(fullPath);
             try
             {
-                if (IsDirectory(fullPath) && !IsSymbolicLink(fullPath))
+                if (isDirectory)
                 {
                     Directory.Move(fullPath, destinationPath);
                 }
@@ -137,35 +142,49 @@ public static class LinuxFileHelper
                 {
                     File.Move(fullPath, destinationPath);
                 }
+
+                return true;
             }
             catch (IOException)
             {
                 // The file may live on another filesystem than the trash directory.
                 // The trash spec allows copying the entry there and removing the original.
-                try
-                {
-                    CopyToTrashAndRemoveOriginal(fullPath, destinationPath);
-                }
-                catch (Exception)
-                {
-                    TryDeletePath(destinationPath);
-                    TryDeleteFile(infoPath);
-                    throw;
-                }
+            }
+
+            if (PathExists(destinationPath))
+            {
+                // Another process created the destination despite its reserved name; never clean it up.
+                TryDeleteFile(infoPath);
+                reservedInfoPath = null;
+                return false;
+            }
+
+            try
+            {
+                // Copy phase: failures here mean the original is untouched and the partial
+                // destination belongs to this operation, so it can be cleaned up safely.
+                var removedOriginal = isDirectory
+                    ? CopyDirectoryAndRemoveOriginal(fullPath, destinationPath)
+                    : CopyFileAndRemoveOriginal(fullPath, destinationPath);
+
+                // If copying completed but removing the original failed (for example a partially
+                // deleted directory), keep the completed trash copy and its metadata intact.
+                // It is the only remaining copy of any entries already removed from the source.
+                return removedOriginal;
             }
             catch (Exception)
             {
+                TryDeletePath(destinationPath);
                 TryDeleteFile(infoPath);
-                throw;
+                reservedInfoPath = null;
+                return false;
             }
-
-            return true;
         }
         catch (Exception)
         {
-            if (!string.IsNullOrEmpty(infoPath))
+            if (reservedInfoPath is not null)
             {
-                TryDeleteFile(infoPath);
+                TryDeleteFile(reservedInfoPath);
             }
 
             return false;
@@ -229,13 +248,13 @@ public static class LinuxFileHelper
         return builder.ToString();
     }
 
-    private static string GetUniqueTrashName(string name, string filesDirectory, string infoDirectory)
+    private static bool TryReserveTrashEntry(string name, string fullPath, string filesDirectory,
+        string infoDirectory, out string destinationPath, out string infoPath)
     {
-        if (!ExistsInTrash(name, filesDirectory, infoDirectory))
-        {
-            return name;
-        }
+        destinationPath = string.Empty;
+        infoPath = string.Empty;
 
+        var trashInfo = BuildTrashInfo(fullPath, DateTime.Now);
         var extension = Path.GetExtension(name);
         var stem = Path.GetFileNameWithoutExtension(name);
         if (string.IsNullOrEmpty(stem))
@@ -244,19 +263,59 @@ public static class LinuxFileHelper
             extension = string.Empty;
         }
 
-        for (var i = 2; ; i++)
+        for (var attempt = 0; attempt < MaxTrashNameAttempts; attempt++)
         {
-            var candidate = $"{stem}.{i}{extension}";
-            if (!ExistsInTrash(candidate, filesDirectory, infoDirectory))
+            var candidate = attempt == 0 ? name : $"{stem}.{attempt + 1}{extension}";
+            var candidateInfo = Path.Combine(infoDirectory, candidate + ".trashinfo");
+            var candidateDestination = Path.Combine(filesDirectory, candidate);
+
+            if (PathExists(candidateDestination))
             {
-                return candidate;
+                continue; // An orphaned trash file without a .trashinfo entry
             }
+
+            if (!TryCreateTrashInfo(candidateInfo, trashInfo))
+            {
+                continue; // Another operation reserved this name first
+            }
+
+            if (PathExists(candidateDestination))
+            {
+                // Re-check after the atomic reservation before taking ownership of the name.
+                TryDeleteFile(candidateInfo);
+                continue;
+            }
+
+            destinationPath = candidateDestination;
+            infoPath = candidateInfo;
+            return true;
         }
+
+        return false;
     }
 
-    private static bool ExistsInTrash(string name, string filesDirectory, string infoDirectory) =>
-        PathExists(Path.Combine(filesDirectory, name)) ||
-        File.Exists(Path.Combine(infoDirectory, name + ".trashinfo"));
+    private static bool TryCreateTrashInfo(string infoPath, string content)
+    {
+        var created = false;
+        try
+        {
+            using var stream = new FileStream(infoPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            created = true;
+            var bytes = Encoding.UTF8.GetBytes(content);
+            stream.Write(bytes, 0, bytes.Length);
+            stream.Flush(flushToDisk: true);
+            return true;
+        }
+        catch (Exception)
+        {
+            if (created)
+            {
+                TryDeleteFile(infoPath);
+            }
+
+            return false;
+        }
+    }
 
     private static bool PathExists(string path)
     {
@@ -301,47 +360,109 @@ public static class LinuxFileHelper
         }
     }
 
-    private static void CopyToTrashAndRemoveOriginal(string sourcePath, string destinationPath)
+    /// <summary>
+    ///     Copies a cross-filesystem entry into the trash. Returns true only when the original was
+    ///     fully removed; false means the trash copy is complete and must be preserved.
+    /// </summary>
+    private static bool CopyDirectoryAndRemoveOriginal(string sourcePath, string destinationPath)
     {
-        if (IsDirectory(sourcePath) && !IsSymbolicLink(sourcePath))
-        {
-            CopyDirectoryRecursively(sourcePath, destinationPath);
-            Directory.Delete(sourcePath, recursive: true);
-            return;
-        }
-
-        File.Copy(sourcePath, destinationPath, overwrite: false);
+        CopyDirectoryRecursively(sourcePath, destinationPath);
         try
         {
-            File.Delete(sourcePath);
+            Directory.Delete(sourcePath, recursive: true);
+            return true;
         }
         catch (Exception)
         {
-            TryDeleteFile(destinationPath);
-            throw;
+            // The recursive delete may already have removed some files. Keep the completed
+            // trash copy and its metadata so no file is permanently lost.
+            return false;
         }
+    }
+
+    private static bool CopyFileAndRemoveOriginal(string sourcePath, string destinationPath)
+    {
+        if (IsSymbolicLink(sourcePath))
+        {
+            var linkTarget = GetLinkTarget(sourcePath);
+            if (linkTarget is null)
+            {
+                throw new IOException("Could not read symbolic link target.");
+            }
+
+            // Preserve the link itself instead of copying the file or directory it points to.
+            if (IsDirectory(sourcePath))
+            {
+                Directory.CreateSymbolicLink(destinationPath, linkTarget);
+            }
+            else
+            {
+                File.CreateSymbolicLink(destinationPath, linkTarget);
+            }
+        }
+        else
+        {
+            File.Copy(sourcePath, destinationPath, overwrite: false);
+        }
+
+        try
+        {
+            File.Delete(sourcePath);
+            return true;
+        }
+        catch (Exception)
+        {
+            // Keep the complete copy in the trash; the original still exists at its old path.
+            return false;
+        }
+    }
+
+    private static string? GetLinkTarget(string path)
+    {
+        var fileTarget = new FileInfo(path).LinkTarget;
+        return fileTarget ?? new DirectoryInfo(path).LinkTarget;
     }
 
     private static void CopyDirectoryRecursively(string sourceDirectory, string destinationDirectory)
     {
         Directory.CreateDirectory(destinationDirectory);
-        foreach (var directory in Directory.EnumerateDirectories(sourceDirectory, "*", SearchOption.AllDirectories))
-        {
-            var relative = Path.GetRelativePath(sourceDirectory, directory);
-            Directory.CreateDirectory(Path.Combine(destinationDirectory, relative));
-        }
+        var pending = new Stack<(DirectoryInfo Source, string Target)>();
+        pending.Push((new DirectoryInfo(sourceDirectory), destinationDirectory));
 
-        foreach (var file in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
+        while (pending.Count > 0)
         {
-            var relative = Path.GetRelativePath(sourceDirectory, file);
-            var target = Path.Combine(destinationDirectory, relative);
-            var targetDirectory = Path.GetDirectoryName(target);
-            if (!string.IsNullOrEmpty(targetDirectory))
+            var (source, target) = pending.Pop();
+            foreach (var entry in source.EnumerateFileSystemInfos())
             {
-                Directory.CreateDirectory(targetDirectory);
-            }
+                var targetPath = Path.Combine(target, entry.Name);
+                var linkTarget = entry.LinkTarget;
+                if (linkTarget is not null)
+                {
+                    // Recreate symbolic links instead of following them, so a link to a directory
+                    // cannot recurse into unrelated data or loop forever.
+                    if (entry is DirectoryInfo)
+                    {
+                        Directory.CreateSymbolicLink(targetPath, linkTarget);
+                    }
+                    else
+                    {
+                        File.CreateSymbolicLink(targetPath, linkTarget);
+                    }
 
-            File.Copy(file, target, overwrite: false);
+                    continue;
+                }
+
+                switch (entry)
+                {
+                    case DirectoryInfo directory:
+                        Directory.CreateDirectory(targetPath);
+                        pending.Push((directory, targetPath));
+                        break;
+                    case FileInfo file:
+                        File.Copy(file.FullName, targetPath, overwrite: false);
+                        break;
+                }
+            }
         }
     }
 

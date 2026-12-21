@@ -51,4 +51,13 @@ public class PaperSizeHelperTests
         Assert.Equal(["A4", "A3", "A5", "Letter", "Legal", "Tabloid", "4x6", "5x7", "8x10"],
             PaperSizeHelper.GetAllNames());
     }
+
+    [Fact]
+    public void TryResolve_ReportsRecognizedAndUnknownNames()
+    {
+        Assert.True(PaperSizeHelper.TryResolve("iso_a5_148x210mm", (int)Orientations.Landscape, out var paper));
+        Assert.Equal(new Paper(210, 148), paper);
+        Assert.False(PaperSizeHelper.TryResolve("Oficio", (int)Orientations.Portrait, out _));
+        Assert.False(PaperSizeHelper.TryResolve(null, (int)Orientations.Portrait, out _));
+    }
 }

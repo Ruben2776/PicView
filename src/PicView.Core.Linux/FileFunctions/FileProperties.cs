@@ -1,9 +1,10 @@
-using System.Diagnostics;
-
 namespace PicView.Core.Linux.FileFunctions;
 
 public static class FileProperties
 {
+    private const int XdgMimeTimeoutMs = 3000;
+    private const int LaunchFailureTimeoutMs = 1000;
+
     public static void Show(string path)
     {
         _ = Task.Run(() => ShowCore(path));
@@ -31,48 +32,44 @@ public static class FileProperties
             return;
         }
 
-        // There is no freedesktop standard for opening the properties dialog of a file.
-        // The file managers of the major desktops each expose a command line switch, and
-        // LibreOffice is kept as a last resort because many distributions ship it.
+        // freedesktop.org File Manager D-Bus Interface, implemented by Nautilus, Dolphin,
+        // Nemo, Caja, Thunar and others. This is the only interface that opens the
+        // properties dialog directly on GNOME.
+        var uri = LinuxFileHelper.GetFileUrl(fullPath);
+        if (uri is not null && FileManagerDbus.ShowProperties(uri))
+        {
+            return;
+        }
+
+        // Fall back to command line switches of file managers that lack the D-Bus method.
         var fileManager = DetectFileManager();
         switch (fileManager)
         {
             case LinuxFileManager.Nautilus:
+                // Nautilus has no --properties switch; selecting the item is the closest fallback.
+                TryRun("nautilus", out _, "--select", fullPath);
+                break;
             case LinuxFileManager.Nemo:
             case LinuxFileManager.Caja:
-                if (TryRun(fileManager.ToString().ToLowerInvariant(), fullPath, "--properties") ||
-                    TryRun(fileManager.ToString().ToLowerInvariant(), "--properties", fullPath))
+                var executable = fileManager == LinuxFileManager.Nemo ? "nemo" : "caja";
+                if (TryRun(executable, out _, "--properties", fullPath) ||
+                    TryRun(executable, out _, fullPath, "--properties"))
                 {
                     return;
                 }
 
                 break;
             case LinuxFileManager.Dolphin:
-                if (TryRun("dolphin", out _, "--select", fullPath))
-                {
-                    return;
-                }
-
+                TryRun("dolphin", out _, "--select", fullPath);
                 break;
             case LinuxFileManager.Thunar:
-                if (TryRun("thunar", out _, fullPath))
-                {
-                    // Thunar has no properties dialog switch; selecting the file is the closest fallback
-                    return;
-                }
-
+                TryRun("thunar", out _, fullPath);
                 break;
             case LinuxFileManager.Pcmanfm:
             case LinuxFileManager.PcmanfmQt:
-                if (TryRun(fileManager == LinuxFileManager.PcmanfmQt ? "pcmanfm-qt" : "pcmanfm", out _, fullPath))
-                {
-                    return;
-                }
-
+                TryRun(fileManager == LinuxFileManager.PcmanfmQt ? "pcmanfm-qt" : "pcmanfm", out _, fullPath);
                 break;
         }
-
-        TryRun("libreoffice", out _, "--view", fullPath);
     }
 
     private enum LinuxFileManager
@@ -90,36 +87,17 @@ public static class FileProperties
     private static LinuxFileManager DetectFileManager()
     {
         // xdg-mime query default inode/directory tells which file manager handles folders
-        try
+        if (LinuxProcess.RunCapture("xdg-mime", ["query", "default", "inode/directory"], XdgMimeTimeoutMs,
+                out var output, out _))
         {
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = "xdg-mime",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            startInfo.ArgumentList.Add("query");
-            startInfo.ArgumentList.Add("default");
-            startInfo.ArgumentList.Add("inode/directory");
-            using var process = Process.Start(startInfo);
-            if (process is not null)
-            {
-                var output = process.StandardOutput.ReadToEnd().Trim().ToLowerInvariant();
-                process.WaitForExit(3000);
-                if (output.Contains("nautilus", StringComparison.Ordinal)) return LinuxFileManager.Nautilus;
-                if (output.Contains("nemo", StringComparison.Ordinal)) return LinuxFileManager.Nemo;
-                if (output.Contains("caja", StringComparison.Ordinal)) return LinuxFileManager.Caja;
-                if (output.Contains("dolphin", StringComparison.Ordinal)) return LinuxFileManager.Dolphin;
-                if (output.Contains("thunar", StringComparison.Ordinal)) return LinuxFileManager.Thunar;
-                if (output.Contains("pcmanfm-qt", StringComparison.Ordinal)) return LinuxFileManager.PcmanfmQt;
-                if (output.Contains("pcmanfm", StringComparison.Ordinal)) return LinuxFileManager.Pcmanfm;
-            }
-        }
-        catch (Exception)
-        {
-            // Fall through to environment detection
+            output = output.Trim().ToLowerInvariant();
+            if (output.Contains("nautilus", StringComparison.Ordinal)) return LinuxFileManager.Nautilus;
+            if (output.Contains("nemo", StringComparison.Ordinal)) return LinuxFileManager.Nemo;
+            if (output.Contains("caja", StringComparison.Ordinal)) return LinuxFileManager.Caja;
+            if (output.Contains("dolphin", StringComparison.Ordinal)) return LinuxFileManager.Dolphin;
+            if (output.Contains("thunar", StringComparison.Ordinal)) return LinuxFileManager.Thunar;
+            if (output.Contains("pcmanfm-qt", StringComparison.Ordinal)) return LinuxFileManager.PcmanfmQt;
+            if (output.Contains("pcmanfm", StringComparison.Ordinal)) return LinuxFileManager.Pcmanfm;
         }
 
         var desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP")?.ToLowerInvariant() ?? string.Empty;
@@ -129,7 +107,8 @@ public static class FileProperties
         if (desktop.Contains("mate", StringComparison.Ordinal)) return LinuxFileManager.Caja;
         if (desktop.Contains("lxqt", StringComparison.Ordinal)) return LinuxFileManager.PcmanfmQt;
         if (desktop.Contains("lxde", StringComparison.Ordinal)) return LinuxFileManager.Pcmanfm;
-        if (desktop.Contains("gnome", StringComparison.Ordinal) || desktop.Contains("unity", StringComparison.Ordinal) || desktop.Contains("budgie", StringComparison.Ordinal))
+        if (desktop.Contains("gnome", StringComparison.Ordinal) || desktop.Contains("unity", StringComparison.Ordinal) ||
+            desktop.Contains("budgie", StringComparison.Ordinal))
         {
             return LinuxFileManager.Nautilus;
         }
@@ -137,47 +116,9 @@ public static class FileProperties
         return LinuxFileManager.Unknown;
     }
 
-    private static bool TryRun(string fileName, string fullPath, string option)
-    {
-        return TryRun(fileName, out _, option, fullPath);
-    }
-
     private static bool TryRun(string fileName, out string output, params string[] arguments)
     {
-        output = string.Empty;
-        try
-        {
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = fileName,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            foreach (var argument in arguments)
-            {
-                startInfo.ArgumentList.Add(argument);
-            }
-
-            using var process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return false;
-            }
-
-            // The file manager keeps running after opening the dialog, so only wait for an early failure
-            if (process.WaitForExit(1000))
-            {
-                output = process.StandardOutput.ReadToEnd();
-                return process.ExitCode == 0;
-            }
-
-            return true;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
+        // File managers keep running after opening their window, so only wait for an early failure.
+        return LinuxProcess.WaitForEarlyFailure(fileName, arguments, LaunchFailureTimeoutMs, out output, out _);
     }
 }

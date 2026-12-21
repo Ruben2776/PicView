@@ -39,7 +39,7 @@ public static class LinuxPrint
     }
 
     /// <returns>Whether CUPS took the job.</returns>
-    public static bool Print(string printerName, string filePath, string jobTitle, int copies)
+    public static bool Print(string printerName, string filePath, string jobTitle, int copies, string? paperSize = null)
     {
         if (string.IsNullOrWhiteSpace(printerName) || string.IsNullOrWhiteSpace(filePath))
         {
@@ -52,6 +52,12 @@ public static class LinuxPrint
         {
             optionCount = CupsNative.cupsAddOption("copies", Math.Max(copies, 1).ToString(CultureInfo.InvariantCulture), 0,
                 ref options);
+            if (!string.IsNullOrWhiteSpace(paperSize))
+            {
+                // Keep the printer's media selection in sync with the PDF page dimensions.
+                optionCount = CupsNative.cupsAddOption("PageSize", paperSize, optionCount, ref options);
+            }
+
             var jobId = CupsNative.cupsPrintFile(printerName, filePath, jobTitle, optionCount, options);
             if (jobId == 0)
             {

@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace PicView.Core.Linux.Wallpaper;
 
 public enum LinuxDesktopEnvironment
@@ -118,12 +120,9 @@ public static class LinuxWallpaper
             switch (environment)
             {
                 case LinuxDesktopEnvironment.Xfce:
-                    foreach (var property in GetXfceProperties())
+                    if (ApplyXfceWallpaperProperties(fullPath))
                     {
-                        if (TryRun("xfconf-query", out _, "-c", "xfce4-desktop", "-p", property, "-s", fullPath))
-                        {
-                            return true;
-                        }
+                        return true;
                     }
 
                     break;
@@ -133,8 +132,8 @@ public static class LinuxWallpaper
                         return true;
                     }
 
-                    if (TryRun("qdbus", out _, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript",
-                            $"var allDesktops = desktops(); for (var i = 0; i < allDesktops.length; i++) {{ var d = allDesktops[i]; d.wallpaperPlugin = 'org.kde.image'; d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General']; d.writeConfig('Image', 'file://{fullPath}'); }}"))
+                    if (TryRun("qdbus", out _, "org.kde.plasmashell", "/PlasmaShell",
+                            "org.kde.PlasmaShell.evaluateScript", BuildKdeWallpaperScript(fullPath)))
                     {
                         return true;
                     }
@@ -186,6 +185,25 @@ public static class LinuxWallpaper
         return LinuxDesktopEnvironment.Unknown;
     }
 
+    /// <summary>
+    ///     Builds the PlasmaShell script that sets the wallpaper on every Plasma desktop (activities,
+    ///     virtual desktops and monitors). The file URL is serialized as a JavaScript string literal so
+    ///     quotes, backslashes and line separators in the path cannot break out of the script.
+    /// </summary>
+    internal static string BuildKdeWallpaperScript(string fullPath)
+    {
+        var serializedUrl = JsonSerializer.Serialize(ToFileUri(fullPath))
+            .Replace("\u2028", "\\u2028", StringComparison.Ordinal)
+            .Replace("\u2029", "\\u2029", StringComparison.Ordinal);
+        return "var allDesktops = desktops(); " +
+               "for (var i = 0; i < allDesktops.length; i++) { " +
+               "var d = allDesktops[i]; " +
+               "d.wallpaperPlugin = 'org.kde.image'; " +
+               "d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General']; " +
+               $"d.writeConfig('Image', {serializedUrl}); " +
+               "}";
+    }
+
     private static string ToFileUri(string fullPath) => new Uri(fullPath).AbsoluteUri;
 
     /// <summary>
@@ -214,37 +232,32 @@ public static class LinuxWallpaper
         return properties;
     }
 
+    private static bool ApplyXfceWallpaperProperties(string fullPath)
+    {
+        return SetXfceProperties(GetXfceProperties(),
+            property => TryRun("xfconf-query", out _, "-c", "xfce4-desktop", "-p", property, "-s", fullPath));
+    }
+
+    /// <summary>
+    ///     Applies the wallpaper to every xfce4-desktop property (all monitors and workspaces),
+    ///     continuing even after one property succeeds.
+    /// </summary>
+    internal static bool SetXfceProperties(IReadOnlyList<string> properties, Func<string, bool> setProperty)
+    {
+        var anySucceeded = false;
+        foreach (var property in properties)
+        {
+            if (setProperty(property))
+            {
+                anySucceeded = true;
+            }
+        }
+
+        return anySucceeded;
+    }
+
     private static bool TryRun(string fileName, out string output, params string[] arguments)
     {
-        output = string.Empty;
-        try
-        {
-            var startInfo = new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = fileName,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            foreach (var argument in arguments)
-            {
-                startInfo.ArgumentList.Add(argument);
-            }
-
-            using var process = System.Diagnostics.Process.Start(startInfo);
-            if (process is null)
-            {
-                return false;
-            }
-
-            output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(5000);
-            return process.HasExited && process.ExitCode == 0;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
+        return LinuxProcess.RunCapture(fileName, arguments, 5000, out output, out _);
     }
 }
