@@ -160,25 +160,6 @@ public class CropLayoutManager(CropControl control)
     // Slack for the arithmetic of a point that lies on an edge
     private const double Epsilon = 1e-6;
 
-    /// <summary>
-    /// <paramref name="visible"/> drawn in to whole image pixels, each <paramref name="pixel"/> view units wide: what
-    /// a selection, which sits on whole pixels, may reach without an edge lying outside the view. With no whole
-    /// pixel in view it is <paramref name="visible"/> itself.
-    /// </summary>
-    internal static Rect SnapInward(Rect visible, double pixel)
-    {
-        if (pixel is <= 0 or double.NaN)
-        {
-            return visible;
-        }
-
-        var left = Math.Ceiling(visible.X / pixel - Epsilon) * pixel;
-        var top = Math.Ceiling(visible.Y / pixel - Epsilon) * pixel;
-        var right = Math.Floor(visible.Right / pixel + Epsilon) * pixel;
-        var bottom = Math.Floor(visible.Bottom / pixel + Epsilon) * pixel;
-        return right > left && bottom > top ? new Rect(left, top, right - left, bottom - top) : visible;
-    }
-
     // The lowest wins when there is no room, so what is placed starts inside the view
     private static double Within(double value, double lowest, double highest) =>
         Math.Max(lowest, Math.Min(highest, value));

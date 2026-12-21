@@ -123,8 +123,6 @@
             <customControls:StyledMenuItem
                 Header="{CompiledBinding ParentWindowContext.Translation.ShowCropWindow.Value,
                                          Mode=OneWay}"
-                IsChecked="{CompiledBinding ParentWindowContext.GlobalSettings.ShowCropWindow.Value,
-                                            Mode=TwoWay}"
                 ToggleType="CheckBox"
                 x:Name="ShowCropWindowItem" />
             <Separator />

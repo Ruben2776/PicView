@@ -10,6 +10,7 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.Input;
 using PicView.Core.DebugTools;
+using PicView.Core.ImageTransformations;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -24,9 +25,8 @@ public partial class CropControl : UserControl, IZoomScrollTarget
 {
     private const double SelectionBorderThickness = 2;
 
-    private readonly CropDragHandler? _dragHandler;
-    private readonly CropLayoutManager? _layoutManager;
-    private readonly CropResizeHandler? _resizeHandler;
+    private readonly CropDragHandler _dragHandler;
+    private readonly CropLayoutManager _layoutManager;
 
     // What is drawn over the image at a fixed size on screen, each with the transform that undoes the zoom
     private readonly ScaleTransform[] _constantSize;
@@ -47,7 +47,6 @@ public partial class CropControl : UserControl, IZoomScrollTarget
         }
 
         _dragHandler = new CropDragHandler(this);
-        _resizeHandler = new CropResizeHandler(this);
         _layoutManager = new CropLayoutManager(this);
 
         _constantSize =
@@ -65,6 +64,7 @@ public partial class CropControl : UserControl, IZoomScrollTarget
 
         // The menu takes the keyboard, so the window may never see Space released while it is open
         ResetSelectionItem.Click += (_, _) => ResetSelection();
+        ShowCropWindowItem.Click += ToggleCropWindow;
         FreeformItem.Click += (_, _) => (DataContext as TabViewModel)?.Crop?.ChooseFreeform();
         CropContextMenu.Opened += (_, _) => ZoomPanControl.OnWindowDeactivated();
         for (var i = 0; i < CropViewModel.AspectRatios.Length; i++)
@@ -154,6 +154,7 @@ public partial class CropControl : UserControl, IZoomScrollTarget
         mainWindow.MainWindowInitializer.FollowCropWindow(tab, crop).AddTo(ref _disposables);
         var settings = window.AppSettings.Activate();
         settings.ShowCropWindow.CombineLatest(crop.WindowClosed, (show, closed) => show && !closed)
+            .Do(open => ShowCropWindowItem.IsChecked = open)
             .CombineLatest(settings.HideSizePreviewWhenWindowIsOpen, (open, hide) => open && hide)
             .CombineLatest(settings.ShowSizePreview, (hidden, enabled) => enabled && !hidden)
             .Subscribe(visible => SizeBorder.IsVisible = visible,
@@ -212,6 +213,24 @@ public partial class CropControl : UserControl, IZoomScrollTarget
     /// <summary>Places the selection's rectangle, its handles and the dimming from the crop's selection.</summary>
     internal void UpdateSelectionLayout() => _layoutManager.UpdateLayout();
 
+    private void ToggleCropWindow(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not TabViewModel { Crop: { } crop } tab)
+        {
+            return;
+        }
+
+        var show = tab.ParentWindowContext.AppSettings.Activate().ShowCropWindow;
+        // Closing the window hides it for this crop only. Reopen it without changing the saved setting.
+        if (show.Value && crop.WindowClosed.Value)
+        {
+            crop.WindowClosed.Value = false;
+            return;
+        }
+
+        show.Value = !show.Value;
+    }
+
     private void Refit()
     {
         if (DataContext is not TabViewModel { Crop: { } crop } tab)
@@ -250,63 +269,17 @@ public partial class CropControl : UserControl, IZoomScrollTarget
             }
         }
 
-        InitializeResizeHandlers();
+        _dragHandler.Attach(MainRectangle, CropHandle.None);
+        _dragHandler.Attach(TopLeftButton, CropHandle.Top | CropHandle.Left);
+        _dragHandler.Attach(TopRightButton, CropHandle.Top | CropHandle.Right);
+        _dragHandler.Attach(BottomLeftButton, CropHandle.Bottom | CropHandle.Left);
+        _dragHandler.Attach(BottomRightButton, CropHandle.Bottom | CropHandle.Right);
+        _dragHandler.Attach(LeftMiddleButton, CropHandle.Left);
+        _dragHandler.Attach(RightMiddleButton, CropHandle.Right);
+        _dragHandler.Attach(TopMiddleButton, CropHandle.Top);
+        _dragHandler.Attach(BottomMiddleButton, CropHandle.Bottom);
+        LostFocus += (_, _) => _dragHandler.Reset();
         _layoutManager.UpdateLayout();
-
-
-        MainRectangle.PointerPressed += _dragHandler.OnDragStart;
-        MainRectangle.PointerReleased += _dragHandler.OnDragEnd;
-        MainRectangle.PointerMoved += _dragHandler.OnDragMove;
-        MainRectangle.PointerMoved += (_, _) => _layoutManager.UpdateLayout();
-
-        TopLeftButton.PointerPressed += (_, e) => _resizeHandler.OnResizeStart(e);
-        TopRightButton.PointerPressed += (_, e) => _resizeHandler.OnResizeStart(e);
-        BottomLeftButton.PointerPressed += (_, e) => _resizeHandler.OnResizeStart(e);
-        BottomRightButton.PointerPressed += (_, e) => _resizeHandler.OnResizeStart(e);
-        LeftMiddleButton.PointerPressed += (_, e) => _resizeHandler.OnResizeStart(e);
-        RightMiddleButton.PointerPressed += (_, e) => _resizeHandler.OnResizeStart(e);
-        TopMiddleButton.PointerPressed += (_, e) => _resizeHandler.OnResizeStart(e);
-        BottomMiddleButton.PointerPressed += (_, e) => _resizeHandler.OnResizeStart(e);
-
-        TopLeftButton.PointerReleased += _resizeHandler.OnResizeEnd;
-        TopRightButton.PointerReleased += _resizeHandler.OnResizeEnd;
-        BottomLeftButton.PointerReleased += _resizeHandler.OnResizeEnd;
-        BottomRightButton.PointerReleased += _resizeHandler.OnResizeEnd;
-        LeftMiddleButton.PointerReleased += _resizeHandler.OnResizeEnd;
-        RightMiddleButton.PointerReleased += _resizeHandler.OnResizeEnd;
-        TopMiddleButton.PointerReleased += _resizeHandler.OnResizeEnd;
-        BottomMiddleButton.PointerReleased += _resizeHandler.OnResizeEnd;
-
-        LostFocus += OnControlLostFocus;
-    }
-
-    private void OnControlLostFocus(object? sender, RoutedEventArgs e)
-    {
-        _dragHandler.Reset();
-        _resizeHandler.Reset();
-    }
-
-    private void InitializeResizeHandlers()
-    {
-        var resizeControls = new Dictionary<Border, CropResizeMode>
-        {
-            { TopLeftButton, CropResizeMode.TopLeft },
-            { TopRightButton, CropResizeMode.TopRight },
-            { BottomLeftButton, CropResizeMode.BottomLeft },
-            { BottomRightButton, CropResizeMode.BottomRight },
-            { LeftMiddleButton, CropResizeMode.Left },
-            { RightMiddleButton, CropResizeMode.Right },
-            { TopMiddleButton, CropResizeMode.Top },
-            { BottomMiddleButton, CropResizeMode.Bottom }
-        };
-
-        foreach (var control in resizeControls)
-        {
-            control.Key.PointerPressed += (_, e) => _resizeHandler.OnResizeStart(e);
-            control.Key.PointerMoved += (s, e) => _resizeHandler.OnResizeMove(s, e, control.Value);
-            control.Key.PointerMoved += (_, _) => _layoutManager.UpdateLayout();
-            control.Key.PointerReleased += _resizeHandler.OnResizeEnd;
-        }
     }
 
     #region Zoom
@@ -350,31 +323,14 @@ public partial class CropControl : UserControl, IZoomScrollTarget
             return;
         }
 
-        crop.ResetPresetBounds();
-        var image = ShownImageRect();
-        if (double.IsNaN(image.Width) || double.IsNaN(image.Height))
+        if (crop.KeepSelectionInView(VisibleArea()))
         {
-            return;
+            _layoutManager.UpdateLayout();
         }
-
-        var selection = new Rect(crop.SelectionX.Value, crop.SelectionY.Value, crop.SelectionWidth.Value,
-            crop.SelectionHeight.Value);
-        var clamped = CropDragHandler.ClampIntoView(selection, SelectionBounds());
-
-        // Both lie on whole image pixels, so less than half a pixel apart is the same place
-        var pixel = crop.AspectRatio / 2;
-        if (Math.Abs(clamped.X - selection.X) < pixel && Math.Abs(clamped.Y - selection.Y) < pixel &&
-            Math.Abs(clamped.Right - selection.Right) < pixel && Math.Abs(clamped.Bottom - selection.Bottom) < pixel)
+        else
         {
-            // The handles and the size label are still placed inside what the view now shows, at its scale
             _layoutManager.UpdateButtonPositions();
-            return;
         }
-
-        crop.SetSelection(clamped.X, clamped.Y, clamped.Width, clamped.Height);
-        // A cut to the view changes the shape, so a locked ratio is fitted inside it again
-        crop.KeepLockedRatio();
-        _layoutManager.UpdateLayout();
     }
 
     /// <summary>
@@ -421,7 +377,6 @@ public partial class CropControl : UserControl, IZoomScrollTarget
         }
 
         _dragHandler.Reset();
-        _resizeHandler.Reset();
     }
 
     /// <inheritdoc cref="CustomControls.Zoom.ZoomPanControl.ResetZoom(bool)"/>
@@ -453,16 +408,10 @@ public partial class CropControl : UserControl, IZoomScrollTarget
             ? new Rect(origin, CropSurface.Bounds.Size)
             : default;
 
-    /// <summary>
-    /// What the selection may reach when moved or resized: the whole image pixels in the part of the surface the
-    /// view shows, so no edge of it comes to lie outside the view.
-    /// </summary>
-    internal Rect SelectionBounds()
+    internal (double X, double Y, double Width, double Height) VisibleArea()
     {
         var visible = VisibleSurfaceRect();
-        return DataContext is TabViewModel { Crop: { } crop }
-            ? CropLayoutManager.SnapInward(visible, crop.AspectRatio)
-            : visible;
+        return (visible.X, visible.Y, visible.Width, visible.Height);
     }
 
     /// <summary>

@@ -122,7 +122,7 @@ public partial class SettingBindingContractTests
                                           string.Join("\n", offenders));
     }
 
-    [GeneratedRegex(@"^IsChecked=""\{CompiledBinding (?:GlobalSettings\.(?:ShowCropWindow|ShowSizePreview|HideSizePreviewWhenWindowIsOpen|IsGalleryAnimationDisabled|IsCopyAnimationDisabled|IsFadeAnimationDisabled|IsMenuAnimationDisabled)|ParentWindowContext\.GlobalSettings\.ShowCropWindow)\.Value,\s*Mode=TwoWay\}""$")]
+    [GeneratedRegex(@"^IsChecked=""\{CompiledBinding GlobalSettings\.(?:ShowCropWindow|ShowSizePreview|HideSizePreviewWhenWindowIsOpen|IsGalleryAnimationDisabled|IsCopyAnimationDisabled|IsFadeAnimationDisabled|IsMenuAnimationDisabled)\.Value,\s*Mode=TwoWay\}""$")]
     private static partial Regex DirectSettingRegex();
 
     private const string StayCenteredBinding = "WindowSettings.IsStayingCentered.";

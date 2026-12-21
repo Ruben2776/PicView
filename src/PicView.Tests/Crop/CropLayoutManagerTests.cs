@@ -40,20 +40,6 @@ public class CropLayoutManagerTests
         => Assert.Equal(expected, CropLayoutManager.ShowsHandle(new Point(x, y), Zoomed));
 
     [Fact]
-    public void SnapInward_ToWholeImagePixels_NeverReachesOutsideTheView()
-    {
-        // The selection sits on whole image pixels, so what it may reach is the whole pixels inside the view
-        Assert.Equal(new Rect(300.5, 212.5, 99.75, 75),
-            CropLayoutManager.SnapInward(new Rect(300.3, 212.5, 100, 75), 0.25));
-        Assert.Equal(new Rect(301, 213, 99, 74), CropLayoutManager.SnapInward(new Rect(300.3, 212.5, 100, 75), 1));
-        Assert.Equal(Image, CropLayoutManager.SnapInward(Image, 0.25));
-    }
-
-    [Fact]
-    public void SnapInward_WithNoWholePixelInView_IsTheViewItself()
-        => Assert.Equal(new Rect(0.2, 0.2, 0.5, 0.5), CropLayoutManager.SnapInward(new Rect(0.2, 0.2, 0.5, 0.5), 1));
-
-    [Fact]
     public void PlaceLabel_AwayFromTheEdges_SitsAboveAndBesideTheHandle()
         => Assert.Equal(new Point(112, 70), CropLayoutManager.PlaceLabel(new Point(100, 100), Label, Image, 1));
 

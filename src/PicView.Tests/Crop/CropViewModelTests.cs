@@ -319,7 +319,7 @@ public class CropViewModelTests
         using var crop = Crop(zoom, 0.3, 1000, 1000);
         crop.SetSelection(0, 0, 48, 27);
 
-        crop.MoveSelection(4.6499999999999995, 0);
+        crop.DragSelection(crop.ShownSelection, CropHandle.None, 4.6499999999999995, 0, (0, 0, 300, 300));
 
         Assert.Equal(new PixelArea(15, 0, 160, 90), crop.SourceSelection);
     }
@@ -331,7 +331,7 @@ public class CropViewModelTests
         using var crop = Crop(zoom, 1, 400, 300);
         crop.SetSelection(0, 0, 100, 50);
 
-        crop.MoveSelection(350, 280);
+        crop.DragSelection(crop.ShownSelection, CropHandle.None, 350, 280, (0, 0, 400, 300));
 
         Assert.Equal(new PixelArea(300, 250, 100, 50), crop.SourceSelection);
     }
@@ -368,15 +368,17 @@ public class CropViewModelTests
         Assert.Equal(0, crop.LockedPreset.Value);
     }
 
-    [Fact]
-    public void ResizeLocked_KeepsTheRatioInExactPixels()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DragSelection_WhileLocked_KeepsTheRatioEvenWithShift(bool shift)
     {
         using var zoom = new TabZoom();
         using var crop = Crop(zoom, 0.5, 1000, 1000);
         crop.SetSelection(50, 50, 80, 45);
         crop.ChoosePreset(SixteenByNine);
 
-        crop.ResizeLocked(CropHandle.Right | CropHandle.Bottom, (50, 50, 80, 45), (50, 50, 160, 50), (0, 0, 500, 500));
+        crop.DragSelection(crop.ShownSelection, CropHandle.Right | CropHandle.Bottom, 80, 5, (0, 0, 500, 500), shift);
 
         Assert.Equal(new PixelArea(100, 100, 320, 180), crop.SourceSelection);
     }
@@ -397,16 +399,15 @@ public class CropViewModelTests
     }
 
     [Fact]
-    public void KeepLockedRatio_AfterACut_RecentersTheRatio()
+    public void KeepSelectionInView_AfterACut_RecentersTheLockedRatio()
     {
         using var zoom = new TabZoom();
         using var crop = Crop(zoom, 1, 400, 300);
         crop.ChoosePreset(SixteenByNine);
-        crop.SetSelection(0, 0, 100, 100);
 
-        crop.KeepLockedRatio();
+        crop.KeepSelectionInView((0, 37, 100, 100));
 
-        Assert.Equal(new PixelArea(2, 23, 96, 54), crop.SourceSelection);
+        Assert.Equal(new PixelArea(2, 60, 96, 54), crop.SourceSelection);
     }
 
     private static CropViewModel Turnable(TabZoom zoom, TabOrientation orientation)

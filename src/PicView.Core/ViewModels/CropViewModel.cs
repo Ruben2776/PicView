@@ -88,7 +88,7 @@ public class CropViewModel : IDisposable
     public Observable<Unit> Turned => _turned;
 
     /// <summary>The current selection in the unturned source image, which is what gets cropped.</summary>
-    public PixelArea SourceSelection => OrientedRect.ToSource(CurrentArea(), Orientation, _sourcePixelWidth,
+    public PixelArea SourceSelection => OrientedRect.ToSource(ShownSelection, Orientation, _sourcePixelWidth,
         _sourcePixelHeight);
     public ReactiveCommand CopyCropImageCommand { get; } = new();
     public ReactiveCommand CloseCropCommand { get; } = new();
@@ -144,7 +144,7 @@ public class CropViewModel : IDisposable
     {
         ArgumentOutOfRangeException.ThrowIfZero(across);
         ArgumentOutOfRangeException.ThrowIfZero(down);
-        var bounds = _presetBounds ?? CurrentArea();
+        var bounds = _presetBounds ?? ShownSelection;
         if (bounds.Width == 0 || bounds.Height == 0)
         {
             return;
@@ -181,60 +181,62 @@ public class CropViewModel : IDisposable
     public void ResetSelection()
     {
         ChooseFreeform();
-        ResetPresetBounds();
+        _presetBounds = null;
         SetPixels(new PixelArea(0, 0, ShownPixelWidth, ShownPixelHeight));
     }
 
     /// <summary>
-    /// Moves the selection to a left and top edge in view units, rounded to whole image pixels and kept inside the
-    /// image. Its size in pixels stays as it is, so a move never reshapes it.
+    /// Moves (no handle) or resizes from the shown pixels at pointer press. The pointer travels in view units
+    /// on the crop surface. Each move uses the total distance since the press so rounding never accumulates.
     /// </summary>
-    public void MoveSelection(double x, double y)
+    public void DragSelection(PixelArea origin, CropHandle handle, double dx, double dy,
+        (double X, double Y, double Width, double Height) visible, bool shift = false)
     {
         var scale = AspectRatio;
-        if (scale <= 0 || double.IsNaN(scale) || double.IsNaN(x) || double.IsNaN(y))
+        if (!double.IsFinite(dx) || !double.IsFinite(dy) || origin.Width == 0 || origin.Height == 0 ||
+            origin.X < 0 || origin.Y < 0 || origin.X + origin.Width > ShownPixelWidth ||
+            origin.Y + origin.Height > ShownPixelHeight || VisiblePixels(visible) is not { } bounds)
         {
             return;
         }
 
-        var width = _pixelSelectionWidth.Value;
-        var height = _pixelSelectionHeight.Value;
-        var pixelX = Math.Clamp(Math.Round(x / scale, MidpointRounding.AwayFromZero), 0,
-            Math.Max(0, (double)ShownPixelWidth - width));
-        var pixelY = Math.Clamp(Math.Round(y / scale, MidpointRounding.AwayFromZero), 0,
-            Math.Max(0, (double)ShownPixelHeight - height));
         _presetBounds = null;
-        SetPixels(new PixelArea((int)pixelX, (int)pixelY, width, height));
-    }
+        if (handle == CropHandle.None)
+        {
+            SetPixels(CropSelection.Move(origin, dx / scale, dy / scale, bounds, ShownPixelWidth, ShownPixelHeight));
+            return;
+        }
 
-    /// <summary>
-    /// Resizes by a handle at the locked ratio, in exact pixels: see <see cref="CropRatioFit.Fit"/>. The rectangles
-    /// are in view units: the selection as the resize began, the one the pointer asks for, and where it may lie.
-    /// Nothing happens while not locked.
-    /// </summary>
-    public void ResizeLocked(CropHandle handle, (double X, double Y, double Width, double Height) original,
-        (double X, double Y, double Width, double Height) wanted,
-        (double X, double Y, double Width, double Height) bounds)
-    {
         var preset = _lockedPreset.Value;
-        var scale = AspectRatio;
-        if (preset < 0 || scale <= 0 || double.IsNaN(scale) || double.IsNaN(wanted.Width) ||
-            double.IsNaN(wanted.Height))
-        {
-            return;
-        }
-
-        var (across, down) = AspectRatios[preset];
-        _presetBounds = null;
-        SetPixels(CropRatioFit.Fit(ToPixelArea(original, scale), wanted.Width / scale, wanted.Height / scale,
-            ToPixelArea(bounds, scale), across, down, handle));
+        SetPixels(CropSelection.Resize(origin, handle, dx / scale, dy / scale, bounds,
+            preset >= 0 ? AspectRatios[preset] : null, shift));
     }
 
     /// <summary>
-    /// While locked, fits the locked ratio inside the selection again when something else, as a zoom cutting it to
-    /// the view, has changed its shape.
+    /// After zooming or panning, bring the selection into view. Returns whether the selection changed,
+    /// so the view can just reposition the handles if the same pixels are still selected.
     /// </summary>
-    public void KeepLockedRatio()
+    public bool KeepSelectionInView((double X, double Y, double Width, double Height) visible)
+    {
+        _presetBounds = null;
+        if (VisiblePixels(visible) is not { } bounds)
+        {
+            return false;
+        }
+
+        var selection = ShownSelection;
+        var fitted = CropSelection.IntoView(selection, bounds);
+        if (fitted == selection)
+        {
+            return false;
+        }
+
+        SetPixels(fitted);
+        KeepLockedRatio();
+        return true;
+    }
+
+    private void KeepLockedRatio()
     {
         var preset = _lockedPreset.Value;
         if (preset < 0)
@@ -266,17 +268,29 @@ public class CropViewModel : IDisposable
         return index;
     }
 
-    private static PixelArea ToPixelArea((double X, double Y, double Width, double Height) area, double scale)
+    private PixelArea? VisiblePixels((double X, double Y, double Width, double Height) area)
     {
-        var x = Math.Round(area.X / scale, MidpointRounding.AwayFromZero);
-        var y = Math.Round(area.Y / scale, MidpointRounding.AwayFromZero);
-        var right = Math.Round((area.X + area.Width) / scale, MidpointRounding.AwayFromZero);
-        var bottom = Math.Round((area.Y + area.Height) / scale, MidpointRounding.AwayFromZero);
-        return new PixelArea((int)x, (int)y, (uint)Math.Max(0, right - x), (uint)Math.Max(0, bottom - y));
+        var scale = AspectRatio;
+        if (scale <= 0 || !double.IsFinite(scale) || ShownPixelWidth == 0 || ShownPixelHeight == 0 ||
+            area.Width <= 0 || area.Height <= 0 || !double.IsFinite(area.X + area.Width) ||
+            !double.IsFinite(area.Y + area.Height))
+        {
+            return null;
+        }
+
+        var (x, width) = VisibleSpan(area.X, area.Width, scale, ShownPixelWidth);
+        var (y, height) = VisibleSpan(area.Y, area.Height, scale, ShownPixelHeight);
+        return new PixelArea(x, y, width, height);
     }
 
-    /// <summary>A pan or zoom can leave the previous preset bounds outside the visible area.</summary>
-    public void ResetPresetBounds() => _presetBounds = null;
+    // Only whole pixels may be selected inside the view. If zoom leaves less than a pixel, keep one.
+    private static (int Start, uint Length) VisibleSpan(double start, double length, double scale, uint imageLength)
+    {
+        const double epsilon = 1e-6;
+        var first = Math.Max(0, Math.Ceiling(start / scale - epsilon));
+        var end = Math.Min(imageLength, Math.Floor((start + length) / scale + epsilon));
+        return end > first ? ((int)first, (uint)(end - first)) : ToPixels(start, length, scale, imageLength);
+    }
 
     private void SetPixels(PixelArea area)
     {
@@ -301,7 +315,8 @@ public class CropViewModel : IDisposable
         _shownHeight.Value = ShownPixelHeight * scale;
     }
 
-    private PixelArea CurrentArea() =>
+    /// <summary>The selection in whole pixels under the tab's current Orientation.</summary>
+    public PixelArea ShownSelection =>
         new(_pixelX.Value, _pixelY.Value, _pixelSelectionWidth.Value, _pixelSelectionHeight.Value);
 
     private void Follow(Orientation orientation)
@@ -311,7 +326,7 @@ public class CropViewModel : IDisposable
             return;
         }
 
-        var source = OrientedRect.ToSource(CurrentArea(), Orientation, _sourcePixelWidth, _sourcePixelHeight);
+        var source = OrientedRect.ToSource(ShownSelection, Orientation, _sourcePixelWidth, _sourcePixelHeight);
         var shown = OrientedRect.FromSource(source, orientation, _sourcePixelWidth, _sourcePixelHeight);
         if (((orientation.QuarterTurns - Orientation.QuarterTurns) & 1) != 0 && _lockedPreset.Value >= 0)
         {

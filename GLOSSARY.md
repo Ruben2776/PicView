@@ -159,6 +159,10 @@ _Avoid_: TabFileHistory, restored tabs, workspace
 
 ## Images
 
+**Crop Selection**:
+The rectangle of whole image pixels a **Tab** will save or copy when cropping, measured as the image appears in its current **Orientation**. It starts as the whole image, even when zoomed in, and can be as small as one pixel in freeform.
+_Avoid_: Crop box, visible area
+
 **Side-by-Side Pair**:
 Two images a tab shows beside each other when its Main Window's Side-by-Side is on: the shown image and its partner, the next image in the list. Going to the last image, whether by opening it, jumping to it, reloading it or turning Side-by-Side on, shows the pair that ends with it: the image before it and the last image. With looping, the last image pairs with the first instead. Only a list of one image shows alone. Paired navigation moves by two images at a time and always ends on a full pair. The gallery marks both images of the pair.
 _Avoid_: Dual view, two-up, double view

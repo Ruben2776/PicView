@@ -160,6 +160,45 @@ public class CropControlTests
         });
 
     [AvaloniaFact]
+    public void DragInsideSelection_AtQuarterSize_MovesWithoutResizing()
+        => WithLaidOutCrop((window, _, tab, crop) =>
+        {
+            tab.Crop!.SetSelection(20, 30, 100, 80);
+            crop.UpdateSelectionLayout();
+            window.UpdateLayout();
+
+            Drag(window, crop.MainRectangle, 22, -10);
+
+            Assert.Equal(new PixelArea(168, 80, 400, 320), tab.Crop.SourceSelection);
+        }, fitScale: 0.25);
+
+    [AvaloniaFact]
+    public void RightHandle_AtQuarterSize_LeavesOneImagePixel()
+        => WithLaidOutCrop((window, _, tab, crop) =>
+        {
+            tab.Crop!.SetSelection(20, 30, 320, 240);
+            crop.UpdateSelectionLayout();
+            window.UpdateLayout();
+
+            Drag(window, crop.RightMiddleButton, -319.75, 0);
+
+            Assert.Equal(new PixelArea(80, 120, 1, 960), tab.Crop.SourceSelection);
+        }, fitScale: 0.25);
+
+    [AvaloniaFact]
+    public void ShiftCorner_AtBottomEdge_StaysSquareAndKeepsTheOppositeCorner()
+        => WithLaidOutCrop((window, _, tab, crop) =>
+        {
+            tab.Crop!.SetSelection(100, 200, 80, 80);
+            crop.UpdateSelectionLayout();
+            window.UpdateLayout();
+
+            Drag(window, crop.BottomRightButton, 40, 0, RawInputModifiers.Shift);
+
+            Assert.Equal(new PixelArea(100, 200, 100, 100), tab.Crop.SourceSelection);
+        });
+
+    [AvaloniaFact]
     public void BottomRightHandle_DraggedWhileLocked_KeepsTheRatioInExactPixels()
         => WithLaidOutCrop((window, _, tab, crop) =>
         {
@@ -167,18 +206,7 @@ public class CropControlTests
             tab.Crop.ChoosePreset(5);
             crop.UpdateSelectionLayout();
             window.UpdateLayout();
-            var handle = crop.BottomRightButton;
-            var from = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
-            var to = new Point(from.X + 48, from.Y);
-
-            window.MouseDown(from, MouseButton.Left);
-            Dispatcher.UIThread.RunJobs();
-            window.MouseMove(new Point(from.X + 10, from.Y), RawInputModifiers.LeftMouseButton);
-            Dispatcher.UIThread.RunJobs();
-            window.MouseMove(to, RawInputModifiers.LeftMouseButton);
-            Dispatcher.UIThread.RunJobs();
-            window.MouseUp(to, MouseButton.Left, RawInputModifiers.LeftMouseButton);
-            Dispatcher.UIThread.RunJobs();
+            Drag(window, crop.BottomRightButton, 48, 0);
 
             // 320×180 widened by 48: 368 / 16 → 23 units, the top-left corner staying put
             Assert.Equal(new PixelArea(20, 60, 368, 207), tab.Crop.SourceSelection);
@@ -304,22 +332,30 @@ public class CropControlTests
                 Assert.True(Settings.UIProperties.ShowCropWindow);
                 Assert.Same(crop, tab.Crop);
 
-                // Turning the setting off and on again brings back the tool closed during this crop
+                // Closing the window hides it for this crop. One click in the crop menu should reopen it.
                 surface.CropContextMenu.Open(surface);
                 Settle(window);
                 var actions = surface.CropContextMenu.Items.OfType<MenuItem>()
                     .Where(item => item.CommandParameter is string).ToArray();
                 Assert.Equal(6, actions.Length);
                 Assert.All(actions, item => Assert.True(item.IsEffectivelyEnabled));
-                Assert.True(surface.ShowCropWindowItem.IsChecked);
-                surface.ShowCropWindowItem.IsChecked = false;
-                Settle(window);
-                Assert.False(tools.IsOpen(kind));
-                surface.ShowCropWindowItem.IsChecked = true;
-                surface.CropContextMenu.Close();
-                Settle(window);
+                var show = surface.ShowCropWindowItem;
+                Assert.False(show.IsChecked);
+                ClickShowCropWindow();
                 Assert.True(toggle.IsChecked);
                 Assert.True(tools.IsOpen(kind));
+                Assert.True(show.IsChecked);
+                Assert.False(surface.SizeBorder.IsVisible);
+
+                // Ordinary menu clicks still update the preference in Settings.
+                ClickShowCropWindow();
+                Assert.False(tools.IsOpen(kind));
+                Assert.False(toggle.IsChecked);
+                Assert.False(show.IsChecked);
+                ClickShowCropWindow();
+                Assert.True(tools.IsOpen(kind));
+                Assert.True(toggle.IsChecked);
+                Assert.True(show.IsChecked);
 
                 toggle.IsChecked = false;
                 Settle(window);
@@ -342,9 +378,25 @@ public class CropControlTests
                 close.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                 Settle(window);
                 Assert.False(tools.IsOpen(kind));
+                Assert.False(show.IsChecked);
                 Assert.True(toggle.IsChecked);
                 Assert.Same(crop, tab.Crop);
                 Assert.Equal(new PixelArea(20, 30, 320, 180), crop.SourceSelection);
+
+                void ClickShowCropWindow()
+                {
+                    if (!surface.CropContextMenu.IsOpen)
+                    {
+                        surface.CropContextMenu.Open(surface);
+                        Settle(window);
+                    }
+
+                    var center = new Point(show.Bounds.Width / 2, show.Bounds.Height / 2);
+                    var point = show.TranslatePoint(center, window)!.Value;
+                    window.MouseDown(point, MouseButton.Left);
+                    window.MouseUp(point, MouseButton.Left);
+                    Settle(window);
+                }
             }
             finally
             {
@@ -657,9 +709,8 @@ public class CropControlTests
 
             var selection = new Rect(tab.Crop.SelectionX.Value, tab.Crop.SelectionY.Value,
                 tab.Crop.SelectionWidth.Value, tab.Crop.SelectionHeight.Value);
-            var bounds = crop.SelectionBounds();
-            Assert.True(bounds.Contains(selection.TopLeft) && bounds.Contains(selection.BottomRight),
-                $"{selection} {bounds}");
+            Assert.True(visible.Contains(selection.TopLeft) && visible.Contains(selection.BottomRight),
+                $"{selection} {visible}");
             Assert.Equal(new Size(30, 40), selection.Size);
         });
 
@@ -756,10 +807,26 @@ public class CropControlTests
     private static void WithLaidOutCrop(Action<TabViewModel, CropControl> test, double imageHeight = 300)
         => WithLaidOutCrop((_, _, tab, crop) => test(tab, crop), imageHeight);
 
-    // A crop of a 400 by 300 image shown at its pixel size in a view of the same size, hosted and laid out
+    private static void Drag(TestMainWindow window, Control handle, double dx, double dy,
+        RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        var from = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+        var to = new Point(from.X + dx, from.Y + dy);
+        window.MouseDown(from, MouseButton.Left, modifiers);
+        Dispatcher.UIThread.RunJobs();
+        modifiers |= RawInputModifiers.LeftMouseButton;
+        window.MouseMove(new Point(from.X + dx / 2, from.Y + dy / 2), modifiers);
+        Dispatcher.UIThread.RunJobs();
+        window.MouseMove(to, modifiers);
+        Dispatcher.UIThread.RunJobs();
+        window.MouseUp(to, MouseButton.Left, modifiers);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // A crop fitted to a width of 400 in a 400 by 300 view, hosted and laid out
     private static void WithLaidOutCrop(
         Action<TestMainWindow, MainWindowViewModel, TabViewModel, CropControl> test, double imageHeight = 300,
-        double openingZoom = 1)
+        double openingZoom = 1, double fitScale = 1)
         => WithWindow((window, vm, tab) =>
         {
             vm.ImageWidth.Value = 400;
@@ -767,8 +834,8 @@ public class CropControlTests
             vm.ScrollViewerWidth.Value = 400;
             vm.ScrollViewerHeight.Value = 300;
             tab.Display(BitmapModel("a.jpg"));
-            tab.Zoom.SetFitScale(1);
-            tab.Crop = new CropViewModel(tab.Zoom, 400, (uint)imageHeight, tab.Orientation);
+            tab.Zoom.SetFitScale(fitScale);
+            tab.Crop = new CropViewModel(tab.Zoom, (uint)(400 / fitScale), (uint)(imageHeight / fitScale), tab.Orientation);
             var crop = Assert.IsType<CropControl>(ViewOf(tab));
             if (openingZoom > 1)
             {
