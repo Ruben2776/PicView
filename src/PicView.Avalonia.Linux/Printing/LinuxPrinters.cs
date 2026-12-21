@@ -20,6 +20,6 @@ public sealed class LinuxPrinters : ISystemPrinters
         // A temporary file, which App Shutdown deletes, as CUPS may still read it once this returns
         var path = TempFileManager.GetNewTempFilePath("print.pdf");
         await page.WritePdfAsync(path).ConfigureAwait(false);
-        return LinuxPrint.Print(printerName, path, page.Title, page.Copies);
+        return LinuxPrint.Print(printerName, path, page.Title, page.Copies, page.PaperSize);
     }
 }

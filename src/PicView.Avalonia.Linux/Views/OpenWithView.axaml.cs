@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.UI;
 using PicView.Core.Linux.AppLaunching;
+using PicView.Core.Localization;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Linux.Views;
@@ -92,11 +93,24 @@ public partial class OpenWithView : Window
                         }
                     };
 
-                    // Launch the app with the file and close the window
+                    // Launch the app with the file and close the window only if launching succeeded
                     btn.Click += async (_, _) =>
                     {
                         _isLaunchingApp = true; // Prevent the deactivated event from closing before the launch completes
-                        await AppLauncher.LaunchAppWithFileAsync(app.DesktopFilePath, filePath).ConfigureAwait(true);
+                        ErrorText.IsVisible = false;
+                        btn.IsEnabled = false;
+                        var launched = await AppLauncher.LaunchAppWithFileAsync(app.DesktopFilePath, filePath).ConfigureAwait(true);
+                        if (!launched)
+                        {
+                            // Keep the picker open so the user can choose another application or retry
+                            _isLaunchingApp = false;
+                            btn.IsEnabled = true;
+                            ErrorText.Text = TranslationManager.Translation?.UnexpectedError
+                                             ?? "The application could not be launched.";
+                            ErrorText.IsVisible = true;
+                            return;
+                        }
+
                         Close();
                     };
 

@@ -51,5 +51,14 @@ public class LinuxPrintTests
         Assert.False(LinuxPrint.Print(string.Empty, "/tmp/file.pdf", "Title", 1));
         Assert.False(LinuxPrint.Print("printer", string.Empty, "Title", 1));
     }
+
+    [Fact]
+    public void FilterResolvableSizes_RemovesSizesThatWouldFallBackToA4()
+    {
+        var sizes = CupsPaperQuery.FilterResolvableSizes(
+            ["A4", "Oficio", "iso_a5_148x210mm", "Envelope #10", "Custom.288x432", "na_letter_8.5x11in"]);
+
+        Assert.Equal(["A4", "iso_a5_148x210mm", "na_letter_8.5x11in"], sizes);
+    }
 }
 #endif

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using PicView.Core.DebugTools;
 
 namespace PicView.Core.Linux.FileFunctions;
@@ -23,7 +22,7 @@ public static class FileExplorer
         var fullPath = Path.GetFullPath(path);
         var uri = new Uri(fullPath).AbsoluteUri;
 
-        if (TryShowItems(uri))
+        if (FileManagerDbus.ShowItems(uri))
         {
             return;
         }
@@ -34,69 +33,28 @@ public static class FileExplorer
             return;
         }
 
-        Run("xdg-open", [folder], waitForExit: false);
+        RunDetached("xdg-open", [folder]);
     }
 
-    private static bool TryShowItems(string uri)
-    {
-        // dbus-send ships with dbus itself, gdbus with glib; one of them is on practically every desktop
-        return Run("dbus-send",
-               [
-                   "--session", "--print-reply", $"--reply-timeout={DbusTimeoutMs}",
-                   "--dest=org.freedesktop.FileManager1",
-                   "/org/freedesktop/FileManager1",
-                   "org.freedesktop.FileManager1.ShowItems",
-                   $"array:string:{uri}",
-                   "string:"
-               ], waitForExit: true)
-               || Run("gdbus",
-               [
-                   "call", "--session", "--timeout", $"{DbusTimeoutMs / 1000}",
-                   "--dest", "org.freedesktop.FileManager1",
-                   "--object-path", "/org/freedesktop/FileManager1",
-                   "--method", "org.freedesktop.FileManager1.ShowItems",
-                   $"['{uri.Replace("'", "%27", StringComparison.Ordinal)}']", ""
-               ], waitForExit: true);
-    }
-
-    private static bool Run(string fileName, string[] args, bool waitForExit)
+    private static bool RunDetached(string fileName, string[] args)
     {
         try
         {
-            var startInfo = new ProcessStartInfo(fileName)
+            var startInfo = new System.Diagnostics.ProcessStartInfo(fileName)
             {
-                UseShellExecute = false,
-                RedirectStandardOutput = waitForExit,
-                RedirectStandardError = waitForExit
+                UseShellExecute = false
             };
             foreach (var arg in args)
             {
                 startInfo.ArgumentList.Add(arg);
             }
 
-            using var process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return false;
-            }
-
-            if (!waitForExit)
-            {
-                return true;
-            }
-
-            if (process.WaitForExit(DbusTimeoutMs + 1000))
-            {
-                return process.ExitCode is 0;
-            }
-
-            process.Kill();
-            return false;
-
+            using var process = System.Diagnostics.Process.Start(startInfo);
+            return process is not null;
         }
         catch (Exception ex)
         {
-            // Not installed, or no session bus: the caller falls through to the next way
+            // Not installed: the caller has no further fallback
             DebugHelper.LogDebug(nameof(FileExplorer), fileName, ex);
             return false;
         }
