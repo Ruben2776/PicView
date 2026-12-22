@@ -45,8 +45,8 @@ public static class NaturalStringComparer
 
                 // Strip leading zeros, then compare by digit count first
                 // (fewer digits == smaller), then digit by digit.
-                string numA = a.Substring(startA, i - startA).TrimStart('0');
-                string numB = b.Substring(startB, j - startB).TrimStart('0');
+                var numA = a.AsSpan(startA, i - startA).TrimStart('0');
+                var numB = b.AsSpan(startB, j - startB).TrimStart('0');
                 int lengthCompare = numA.Length.CompareTo(numB.Length);
                 if (lengthCompare != 0)
                 {

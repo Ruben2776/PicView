@@ -16,7 +16,8 @@ namespace PicView.Benchmarks.Gallery;
 /// <summary>
 /// Where a gallery load spends its allocations: building one item for each file, or the batches that read the files'
 /// details afterwards. <see cref="Load"/> runs a whole load with the details reader replaced, so disk reads don't
-/// drown the measurement; <see cref="ItemPerFile"/> is building one item and <see cref="TextsPerFile"/> the texts its
+/// drown the measurement; <see cref="ItemPerFile"/> is building one item, <see cref="LoadedItemPerFile"/> the same
+/// with its details read, and <see cref="TextsPerFile"/> the texts its
 /// tooltip adds; <see cref="DetailsPerFile"/> is one real details read, from the header, and <see cref="PingPerFile"/>
 /// the ImageMagick ping it replaces, for scale.
 /// </summary>
@@ -39,12 +40,7 @@ public class GalleryLoadBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        ObservableSystem.DefaultFrameProvider = new NoFrameProvider();
-        SetDefaults();
-        if (!TranslationManager.LoadLanguage("en"))
-        {
-            throw new InvalidOperationException("The English language file was not found");
-        }
+        SetUpCore();
 
         _directory = Path.Combine(Path.GetTempPath(), "PicViewGalleryBenchmark_" + Guid.NewGuid());
         Directory.CreateDirectory(_directory);
@@ -76,15 +72,41 @@ public class GalleryLoadBenchmarks
     public void CreateTab()
     {
         _tab?.Dispose();
-        _tab = new TabViewModel(null!, new TabServices(Cache, new Thumbnails(new NoThumbnailDecoder(), Cache),
+        _tab = CreateTab(Cache, _files[0]);
+        _tab.GalleryCoordinator!.ReadDetails = static _ => Details;
+        _tab.Gallery.Switcher.Start(true);
+    }
+
+    /// <summary>
+    /// A tab that shows <paramref name="file"/>, with services that do nothing natively, for the benchmarks that need
+    /// its iterator.
+    /// </summary>
+    internal static TabViewModel NewTab(SharedImageCache cache, FileInfo file)
+    {
+        SetUpCore();
+        return CreateTab(cache, file);
+    }
+
+    private static void SetUpCore()
+    {
+        ObservableSystem.DefaultFrameProvider = new NoFrameProvider();
+        SetDefaults();
+        if (!TranslationManager.LoadLanguage("en"))
+        {
+            throw new InvalidOperationException("The English language file was not found");
+        }
+    }
+
+    private static TabViewModel CreateTab(SharedImageCache cache, FileInfo file)
+    {
+        var tab = new TabViewModel(null!, new TabServices(cache, new Thumbnails(new NoThumbnailDecoder(), cache),
             new NoFileWatcher(), new NoImageModelLoader(), new OrdinalPlatform(),
             GlobalSettingsAccess.Active(new GlobalSettingsViewModel(static () => ValueTask.FromResult(true)))))
         {
-            Model = new ImageModel { FileInfo = _files[0] }
+            Model = new ImageModel { FileInfo = file }
         };
-        _tab.Initialize();
-        _tab.GalleryCoordinator!.ReadDetails = static _ => Details;
-        _tab.Gallery.Switcher.Start(true);
+        tab.Initialize();
+        return tab;
     }
 
     /// <summary>
@@ -121,6 +143,15 @@ public class GalleryLoadBenchmarks
     /// <summary>An item as a load builds it: its three bindable properties and no texts yet.</summary>
     [Benchmark]
     public GalleryItemViewModel ItemPerFile() => new() { FileInfo = _files[0] };
+
+    /// <summary>An item once its load has read its details, as most stay: never shown, so no text is read.</summary>
+    [Benchmark]
+    public GalleryItemViewModel LoadedItemPerFile()
+    {
+        var item = new GalleryItemViewModel { FileInfo = _files[0] };
+        item.SetDetails(Details);
+        return item;
+    }
 
     /// <summary>One real details read, of a small JPEG the OS has cached, so a lower bound on a read in the app.</summary>
     [Benchmark]
@@ -195,4 +226,31 @@ public class GalleryLoadBenchmarks
             return null;
         }
     }
+
+    /*
+    .NET 11 preview, X64 RyuJIT, short run (3 warm-ups, 8 iterations of 250 ms). Gen2 is per 1,000 operations.
+
+    Before: ItemPerFile and LoadedItemPerFile, with every property made along with the item.
+
+    | Method            | Files |     Mean |   Error | Gen2 | Allocated |
+    |-------------------|------:|---------:|--------:|-----:|----------:|
+    | ItemPerFile       |   100 | 14.84 ns | 0.27 ns |    - |     408 B |
+    | LoadedItemPerFile |   100 | 21.83 ns | 0.47 ns |    - |     448 B |
+    | ItemPerFile       |  1000 | 14.59 ns | 0.64 ns |    - |     408 B |
+    | LoadedItemPerFile |  1000 | 22.76 ns | 1.47 ns |    - |     448 B |
+    | ItemPerFile       |  5000 | 14.28 ns | 0.30 ns |    - |     408 B |
+    | LoadedItemPerFile |  5000 | 23.74 ns | 2.35 ns |    - |     448 B |
+
+    After: the image size and motion photo properties made when first read.
+
+    | Method            | Files |    Mean |   Error | Gen2 | Allocated |
+    |-------------------|------:|--------:|--------:|-----:|----------:|
+    | ItemPerFile       |   100 | 7.53 ns | 0.31 ns |    - |     208 B |
+    | LoadedItemPerFile |   100 | 8.52 ns | 0.16 ns |    - |     208 B |
+    | ItemPerFile       |  1000 | 8.07 ns | 1.01 ns |    - |     208 B |
+    | LoadedItemPerFile |  1000 | 8.53 ns | 0.17 ns |    - |     208 B |
+    | ItemPerFile       |  5000 | 7.15 ns | 0.25 ns |    - |     208 B |
+    | LoadedItemPerFile |  5000 | 8.59 ns | 0.57 ns |    - |     208 B |
+
+     */
 }

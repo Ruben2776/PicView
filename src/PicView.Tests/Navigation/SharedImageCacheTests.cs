@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
+using PicView.Core.Preloading;
 
 namespace PicView.Tests.Navigation;
 
@@ -320,6 +321,92 @@ public class SharedImageCacheTests
     }
 
     [Fact]
+    public async Task InsertFile_BeforeHeldImages_KeepsEachAtItsFilesNewPlace()
+    {
+        var files = Files(4);
+        _cache.SetFiles(Owner, [files[1], files[3]]);
+        var second = await _cache.GetAsync(Owner, files[1], TestContext.Current.CancellationToken);
+        var fourth = await _cache.GetAsync(Owner, files[3], TestContext.Current.CancellationToken);
+
+        _cache.InsertFile(Owner, [files[1], files[2], files[3]], 1);
+        _cache.InsertFile(Owner, files, 0);
+        var first = await _cache.GetAsync(Owner, files[0], TestContext.Current.CancellationToken);
+        _cache.ForceDisposalQueue();
+        Assert.All([first, second, fourth], model => Assert.False(Probe(model!).IsDisposed));
+
+        // At its own place, so dropping its file releases it and no other
+        _cache.SetFiles(Owner, [files[0], files[2], files[3]]);
+        _cache.ForceDisposalQueue();
+
+        Assert.True(Probe(second!).IsDisposed);
+        Assert.False(Probe(first!).IsDisposed);
+        Assert.False(Probe(fourth!).IsDisposed);
+    }
+
+    [Fact]
+    public async Task InsertFile_ListBuiltOneFileAtATime_PreloadsTheNeighbours()
+    {
+        var files = Files(15);
+        const int current = 7;
+        _cache.SetFiles(Owner, [files[current]]);
+        // By turns after and before the first, as an archive's pages are listed
+        for (var i = 1; i <= current; i++)
+        {
+            _cache.InsertFile(Owner, files[(current - i + 1)..(current + i + 1)], 2 * i - 1);
+            _cache.InsertFile(Owner, files[(current - i)..(current + i + 1)], 0);
+        }
+
+        _cache.Preload(Owner, files[current], reversed: false, TestContext.Current.CancellationToken);
+
+        await WaitUntilReady(Enumerable.Range(1, Settings.Navigation.PositiveIterations).Select(i => files[current + i])
+            .Concat(Enumerable.Range(1, Settings.Navigation.NegativeIterations).Select(i => files[current - i])));
+        Assert.False(_cache.TryGetReady(files[current], out _), "Preloading skips the current file");
+    }
+
+    [Fact]
+    public async Task InsertFile_OwnerWithoutTheRestOfTheList_TakesTheWholeList()
+    {
+        var files = Files(3);
+
+        _cache.InsertFile(Owner, files, 1);
+        var model = await _cache.GetAsync(Owner, files[2], TestContext.Current.CancellationToken);
+        _cache.ForceDisposalQueue();
+
+        Assert.False(Probe(model!).IsDisposed, "The owner's list has the file, so it holds the image");
+    }
+
+    [Fact]
+    public void InsertFile_LongList_DoesNotCopyTheList()
+    {
+        const int count = 5000;
+        var files = Files(count);
+        // Ahead of the measured ones, so the index has grown to its size
+        const int warmUp = 100;
+        const int measured = 100;
+        _cache.SetFiles(Owner, files[..(count - warmUp - measured)]);
+        var lists = new FileInfo[warmUp + measured][];
+        for (var i = 0; i < lists.Length; i++)
+        {
+            lists[i] = files[..(count - lists.Length + i + 1)];
+        }
+
+        for (var i = 0; i < warmUp; i++)
+        {
+            _cache.InsertFile(Owner, lists[i], lists[i].Length - 1);
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = warmUp; i < lists.Length; i++)
+        {
+            _cache.InsertFile(Owner, lists[i], lists[i].Length - 1);
+        }
+
+        // An index or a copy made anew for each would be 40 KB and more
+        var perFile = (GC.GetAllocatedBytesForCurrentThread() - before) / measured;
+        Assert.True(perFile < 1024, $"{perFile} bytes for each inserted file");
+    }
+
+    [Fact]
     public async Task Preload_LoadsNeighboursAheadAndBehind()
     {
         var files = Files(15);
@@ -473,7 +560,7 @@ public class SharedImageCacheTests
     public async Task Release_MoreUnreferencedThanTheCap_DisposesTheOldestAndKeepsTheNewest()
     {
         var cache = new SharedImageCache(LoadProbe, new ManualTimeProvider());
-        var window = PicView.Core.Preloading.PreLoaderConfig.MaxCount;
+        var window = PreLoaderConfig.MaxCount;
         var files = Files(window * 3 + 4);
         cache.SetFiles(Owner, files);
 

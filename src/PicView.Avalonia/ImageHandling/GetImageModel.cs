@@ -41,7 +41,7 @@ public static class GetImageModel
         /// <summary>ImageMagick, reading the file by path so the full raw image is decoded instead of its thumbnail.</summary>
         Raw,
 
-        /// <summary>ImageMagick for the first page, plus every page for navigation.</summary>
+        /// <summary>ImageMagick, every page of the file. The first is the image.</summary>
         Tiff,
 
         /// <summary>ImageMagick, reading the file by path.</summary>
@@ -405,8 +405,7 @@ public static class GetImageModel
                 break;
 
             case Decoder.Tiff:
-                SetBitmapProperties(GetImage.GetNonStandardBitmap(fileInfo, magickImage), imageModel);
-                LoadTiffPages(fileInfo, imageModel);
+                DecodeTiff(fileInfo, imageModel, magickImage);
                 break;
 
             default:
@@ -470,26 +469,47 @@ public static class GetImageModel
         imageModel.ImageType = image is not null ? ImageType.Svg : ImageType.Invalid;
     }
 
-    private static void LoadTiffPages(FileInfo fileInfo, ImageModel imageModel)
+    /// <summary>
+    /// Decodes each page of a TIFF once, upright and in sRGB as every other ImageMagick format is. The first page is
+    /// also the model's image, so opening the file and navigating to it show the same bitmap.
+    /// </summary>
+    private static void DecodeTiff(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
     {
-        var pages = TiffManager.LoadTiffPages(fileInfo.FullName);
-        if (pages.Count == 0)
+        using var pages = ReadTiffPages(fileInfo);
+        if (pages is null or { Count: 0 })
         {
+            // The first image may still be readable where the pages after it are not
+            SetBitmapProperties(GetImage.GetNonStandardBitmap(fileInfo, magickImage), imageModel);
             return;
         }
 
         var bitmapPages = new object[pages.Count];
-        for (var i = 0; i < pages.Count; i++)
+        for (var i = 0; i < bitmapPages.Length; i++)
         {
-            bitmapPages[i] = pages[i].ToWriteableBitmap();
+            // Each page's pixels are freed once copied, so they are not all held twice
+            bitmapPages[i] = GetImage.ToOrientedSrgbBitmap(pages[i], dispose: true);
         }
 
+        SetBitmapProperties((Bitmap)bitmapPages[0], imageModel);
         imageModel.TiffNavigation = new TiffNavigationInfo
         {
             CurrentPage = 0,
-            PageCount = pages.Count,
+            PageCount = bitmapPages.Length,
             Pages = bitmapPages
         };
+    }
+
+    private static MagickImageCollection? ReadTiffPages(FileInfo fileInfo)
+    {
+        try
+        {
+            return TiffManager.LoadTiffPages(fileInfo.FullName);
+        }
+        catch (MagickException e)
+        {
+            DebugHelper.LogDebug(nameof(GetImageModel), nameof(ReadTiffPages), e);
+            return null;
+        }
     }
 
     private static bool TryProcessShellBitmap(FileInfo fileInfo, ImageModel imageModel, CoreViewModel? core)
@@ -568,7 +588,7 @@ public static class GetImageModel
 
         var xmpPacket = ReadXmpPacket(fileInfo, magickImage, imageModel);
         TryDetectMotionPhoto(fileInfo, xmpPacket, imageModel);
-        TryDetectPanorama(magickImage, xmpPacket, imageModel);
+        TryDetectPanorama(xmpPacket, imageModel);
     }
 
     /// <summary>
@@ -664,17 +684,16 @@ public static class GetImageModel
     /// Checks whether a decoded still image is a 360° panorama, from its GPano metadata or else from the
     /// 2:1 shape one always has, and records the geometry so the viewer can open it as a sphere.
     /// </summary>
-    private static void TryDetectPanorama(MagickImage magickImage, string? xmpPacket, ImageModel imageModel)
+    private static void TryDetectPanorama(string? xmpPacket, ImageModel imageModel)
     {
         if (imageModel.ImageType is not ImageType.Bitmap)
         {
             return;
         }
 
-        // Upright already: an image whose EXIF orientation turns it is decoded by ImageMagick into this same instance,
-        // which AutoOrient turns in place, so its size is the shown bitmap's and not the pinged one
-        var width = magickImage.Width;
-        var height = magickImage.Height;
+        // The shown bitmap's size, which is upright, and not the pinged one, which is as the file stores it
+        var width = imageModel.PixelWidth;
+        var height = imageModel.PixelHeight;
         if (width is 0 || height is 0)
         {
             return;

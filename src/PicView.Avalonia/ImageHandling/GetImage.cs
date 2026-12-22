@@ -187,7 +187,7 @@ public static class GetImage
         ValueTask.FromResult(ct.IsCancellationRequested ? null : GetBase64Image(base64String));
 
     /// <summary>Applies the EXIF orientation, converts to sRGB and copies the pixels into a bitmap.</summary>
-    private static WriteableBitmap ToOrientedSrgbBitmap(MagickImage magickImage, bool dispose)
+    internal static WriteableBitmap ToOrientedSrgbBitmap(IMagickImage<byte> magickImage, bool dispose)
     {
         try
         {
@@ -211,7 +211,7 @@ public static class GetImage
         return magickImage;
     }
 
-    internal static void TransformToSrgbIfNeeded(MagickImage magickImage)
+    internal static void TransformToSrgbIfNeeded(IMagickImage<byte> magickImage)
     {
         if (magickImage.GetColorProfile() is null)
         {

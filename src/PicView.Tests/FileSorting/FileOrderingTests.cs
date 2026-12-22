@@ -1,3 +1,4 @@
+using System.Globalization;
 using PicView.Core.Config;
 using PicView.Core.FileSorting;
 
@@ -264,6 +265,31 @@ public class FileOrderingTests : IDisposable
         // Neither time alone gives that order
         Assert.Equal(["a.txt", "c.txt", "b.txt"], Names(Ordering(SortFilesBy.CreationTime).Sort(ascending)));
         Assert.Equal(["b.txt", "c.txt", "a.txt"], Names(Ordering(SortFilesBy.LastWriteTime).Sort(ascending)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Sort_ByDate_AsksForEachFilesDateOnce_AndOrdersAsCompareDoes(bool ascending)
+    {
+        // Two files to a date, and every third file without one, which goes by its own times
+        var files = Enumerable.Range(0, 30).Select(i => CreateDated($"{i * 7 % 30:D2}.txt", i % 5, i % 4)).ToArray();
+        var asked = 0;
+        var ordering = new FileOrdering(new FileOrder(SortFilesBy.Date, ascending), string.CompareOrdinal, file =>
+        {
+            asked++;
+            var number = int.Parse(file.Name.AsSpan(0, 2), CultureInfo.InvariantCulture);
+            return number % 3 is 0 ? null : BaseTime.AddDays(number / 2 % 6);
+        });
+
+        var sorted = ordering.Sort(files);
+
+        Assert.Equal(files.Length, asked);
+        Assert.Equal(files.Length, sorted.Distinct().Count());
+        for (var i = 1; i < sorted.Count; i++)
+        {
+            Assert.True(ordering.Compare(sorted[i - 1], sorted[i]) < 0, $"{sorted[i - 1].Name} before {sorted[i].Name}");
+        }
     }
 
     [Fact]

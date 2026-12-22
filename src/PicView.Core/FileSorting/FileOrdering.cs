@@ -40,9 +40,11 @@ public sealed class FileOrdering(FileOrder order, Func<string, string, int> comp
     /// <summary>
     /// Never called for Random.
     /// </summary>
-    public int Compare(FileInfo a, FileInfo b)
+    public int Compare(FileInfo a, FileInfo b) => Compare(CompareField(a, b), a, b);
+
+    // From how the files compare in the field alone
+    private int Compare(int result, FileInfo a, FileInfo b)
     {
-        var result = CompareField(a, b);
         if (result == 0)
         {
             result = compareNames(a.Name, b.Name);
@@ -91,9 +93,34 @@ public sealed class FileOrdering(FileOrder order, Func<string, string, int> comp
             return list;
         }
 
+        if (Order.By == SortFilesBy.Date)
+        {
+            SortByDate(CollectionsMarshal.AsSpan(list));
+            return list;
+        }
+
         // The comparison ends in the full path, so no two distinct files tie and an unstable sort cannot reorder any.
         list.Sort(Compare);
         return list;
+    }
+
+    /// <summary>
+    /// Sorts by the Date field, asking for each file's date once: a date that was read is looked up by the file's path,
+    /// which costs more than the rest of a comparison. A date read while this sorts does not change the order halfway.
+    /// </summary>
+    private void SortByDate(Span<FileInfo> files)
+    {
+        var dated = new (DateTime Date, FileInfo File)[files.Length];
+        for (var i = 0; i < files.Length; i++)
+        {
+            dated[i] = (DateOf(files[i]), files[i]);
+        }
+
+        Array.Sort(dated, (a, b) => Compare(a.Date.CompareTo(b.Date), a.File, b.File));
+        for (var i = 0; i < files.Length; i++)
+        {
+            files[i] = dated[i].File;
+        }
     }
 
     /// <summary>

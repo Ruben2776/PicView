@@ -609,6 +609,45 @@ public class ImageIteratorFileListTests : IDisposable
     }
 
     [Fact]
+    public async Task InsertMissing_OnePageAtATime_KeepsTheListAndTheHeldImagesInStep()
+    {
+        // As an archive is extracted: from the page it opened at, by turns after and before it
+        var names = Enumerable.Range(0, 9).Select(static i => $"p{i}.jpg").ToArray();
+        var folder = CreatePages(names);
+        try
+        {
+            _iterator.Initialize([new FileInfo(Path.Combine(folder, "p4.jpg"))]);
+            foreach (var name in new[] { "p5.jpg", "p3.jpg", "p6.jpg", "p2.jpg", "p7.jpg", "p1.jpg", "p8.jpg", "p0.jpg" })
+            {
+                Assert.Equal(1, _iterator.InsertMissing(PathsIn(folder, name), folder));
+                Assert.Equal("p4.jpg", CurrentName());
+            }
+
+            Assert.Equal(names, Names());
+            // Listed already, so nothing changes
+            Assert.Equal(0, _iterator.InsertMissing(PathsIn(folder, "P5.jpg"), folder));
+            Assert.Equal(names, Names());
+
+            var models = new List<ImageModel>();
+            foreach (var file in _iterator.Files)
+            {
+                models.Add((await _cache.GetAsync(_tab.Id, file, TestContext.Current.CancellationToken))!);
+            }
+
+            _iterator.Remove(Path.Combine(folder, "p2.jpg"));
+            _cache.ForceDisposalQueue();
+
+            // Each image is held at its own file's place, so only the removed file's goes
+            Assert.Equal(["p2.jpg"], models.Where(static model => Assert.IsType<ProbeImage>(model.Image).IsDisposed)
+                .Select(static model => model.FileInfo!.Name));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public async Task Remove_FileWhoseImageTheTabHeld_CacheReleasesIt()
     {
         var removed = File("a.jpg");

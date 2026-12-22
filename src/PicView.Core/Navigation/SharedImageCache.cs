@@ -284,39 +284,97 @@ public sealed class SharedImageCache
         }
         var list = new FileList(files.ToArray(), positions);
 
-        var released = new List<PreLoadValue>();
+        List<PreLoadValue> released;
         lock (owner.Gate)
         {
             owner.Files = list;
-            var items = owner.Images.ToArray();
-            var anyMoved = Array.Exists(items, item =>
-                !positions.TryGetValue(item.Value.ImageModel.FileInfo!.FullName, out var index) || index != item.Key);
-            if (anyMoved)
-            {
-                owner.Images.Clear();
-                foreach (var item in items)
-                {
-                    if (positions.TryGetValue(item.Value.ImageModel.FileInfo!.FullName, out var index))
-                    {
-                        // Moving within the same owner keeps its single reference.
-                        owner.Images.TryAdd(index, item.Value, files.Count, owner.IsReversed, out var evicted, out _);
-                        if (evicted is not null)
-                        {
-                            released.Add(evicted);
-                        }
-                    }
-                    else
-                    {
-                        released.Add(item.Value);
-                    }
-                }
-            }
+            released = MoveImages(owner);
         }
 
         foreach (var value in released)
         {
             Release(value);
         }
+    }
+
+    /// <summary>
+    /// Does what <see cref="SetFiles"/> does with <paramref name="files"/>, the owner's list after one file was inserted
+    /// at <paramref name="index"/>, without indexing every file again: an archive's pages are listed one at a time while
+    /// it is extracted. The cache keeps <paramref name="files"/> itself, so it must not be changed afterwards.
+    /// </summary>
+    public void InsertFile(uint ownerId, FileInfo[] files, int index)
+    {
+        if (!_owners.TryGetValue(ownerId, out var owner))
+        {
+            SetFiles(ownerId, files);
+            return;
+        }
+
+        List<PreLoadValue>? released = null;
+        lock (owner.Gate)
+        {
+            var positions = owner.Files.Positions;
+            if (owner.Files.Files.Length == files.Length - 1)
+            {
+                // The files before the inserted one stay where they are
+                for (var i = index; i < files.Length; i++)
+                {
+                    positions[files[i].FullName] = i;
+                }
+
+                owner.Files = new FileList(files, positions);
+                released = MoveImages(owner);
+            }
+        }
+
+        if (released is null)
+        {
+            // Not the list the file was inserted into
+            SetFiles(ownerId, files);
+            return;
+        }
+
+        foreach (var value in released)
+        {
+            Release(value);
+        }
+    }
+
+    /// <summary>
+    /// Moves the images <paramref name="owner"/> holds to their files' places in its list. Callers hold its gate, and
+    /// release the images this returns: those whose file is no longer listed.
+    /// </summary>
+    private static List<PreLoadValue> MoveImages(Owner owner)
+    {
+        var (files, positions) = owner.Files;
+        var released = new List<PreLoadValue>();
+        var items = owner.Images.ToArray();
+        var anyMoved = Array.Exists(items, item =>
+            !positions.TryGetValue(item.Value.ImageModel.FileInfo!.FullName, out var index) || index != item.Key);
+        if (!anyMoved)
+        {
+            return released;
+        }
+
+        owner.Images.Clear();
+        foreach (var item in items)
+        {
+            if (positions.TryGetValue(item.Value.ImageModel.FileInfo!.FullName, out var index))
+            {
+                // Moving within the same owner keeps its single reference.
+                owner.Images.TryAdd(index, item.Value, files.Length, owner.IsReversed, out var evicted, out _);
+                if (evicted is not null)
+                {
+                    released.Add(evicted);
+                }
+            }
+            else
+            {
+                released.Add(item.Value);
+            }
+        }
+
+        return released;
     }
 
     /// <summary>
@@ -394,11 +452,18 @@ public sealed class SharedImageCache
         }
 
         owner.IsReversed = reversed;
-        var list = owner.Files;
-        if (list.Positions.TryGetValue(file.FullName, out var index))
+        FileInfo[] files;
+        int index;
+        lock (owner.Gate)
         {
-            _preloader.Preload(ownerId, new PreloadRequest(list.Files, index, reversed, owner.TravelsReversed, ct));
+            files = owner.Files.Files;
+            if (!owner.Files.Positions.TryGetValue(file.FullName, out index))
+            {
+                return;
+            }
         }
+
+        _preloader.Preload(ownerId, new PreloadRequest(files, index, reversed, owner.TravelsReversed, ct));
     }
 
     #endregion
@@ -744,7 +809,9 @@ public sealed class SharedImageCache
     {
         public Lock Gate { get; } = new();
         public EvictingDictionary<PreLoadValue> Images { get; } = new(PreLoaderConfig.MaxCount);
-        public FileList Files { get; set; } = FileList.Empty;
+
+        // Read and set under Gate, as an insert changes the positions in place
+        public FileList Files { get; set; } = new([], new Dictionary<string, int>(StringComparer.Ordinal));
         public bool IsReversed { get; set; }
 
         // Set under Gate once the owner was released for good
@@ -804,8 +871,5 @@ public sealed class SharedImageCache
         }
     }
 
-    private sealed record FileList(FileInfo[] Files, Dictionary<string, int> Positions)
-    {
-        public static FileList Empty { get; } = new([], new Dictionary<string, int>(StringComparer.Ordinal));
-    }
+    private sealed record FileList(FileInfo[] Files, Dictionary<string, int> Positions);
 }

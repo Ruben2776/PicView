@@ -89,19 +89,25 @@ public class ImageIterator(SharedImageCache cache, Thumbnails thumbnails, TabVie
     public int InsertMissing(IReadOnlyCollection<string> paths, string folder)
     {
         // Looked up before the lock, as it reads the disk: whether each file is there, which also reads its size and
-        // dates, so a sort by those compares them under the lock without reading the disk. One set of the listed paths,
-        // compared as IsSamePath does, keeps the look linear for an archive of thousands of pages
+        // dates, so a sort by those compares them under the lock without reading the disk. For several paths, one set of
+        // the listed ones, compared as IsSamePath does, keeps the look linear for thousands of pages. An archive being
+        // extracted lists one page at a time, and a set made for each would cost more than looking through the list
         var files = Volatile.Read(ref _files);
-        var listed = new HashSet<string>(files.Length, StringComparer.OrdinalIgnoreCase);
-        foreach (var listedFile in files)
+        HashSet<string>? listed = null;
+        if (paths.Count > 1)
         {
-            listed.Add(listedFile.FullName);
+            listed = new HashSet<string>(files.Length, StringComparer.OrdinalIgnoreCase);
+            foreach (var listedFile in files)
+            {
+                listed.Add(listedFile.FullName);
+            }
         }
 
         List<FileInfo>? missing = null;
         foreach (var path in paths)
         {
-            if (!listed.Contains(path) && new FileInfo(path) is { Exists: true } file)
+            var isListed = listed?.Contains(path) ?? IndexOf(files, path) >= 0;
+            if (!isListed && new FileInfo(path) is { Exists: true } file)
             {
                 (missing ??= []).Add(file);
             }
@@ -378,7 +384,15 @@ public class ImageIterator(SharedImageCache cache, Thumbnails thumbnails, TabVie
     private void Publish(FileInfo[] files, FileListChange change)
     {
         Volatile.Write(ref _files, files);
-        Cache.SetFiles(_tab.Id, files);
+        if (change.Kind is FileListChangeKind.Inserted)
+        {
+            Cache.InsertFile(_tab.Id, files, change.Index);
+        }
+        else
+        {
+            Cache.SetFiles(_tab.Id, files);
+        }
+
         filesChanged?.Invoke(change);
         SignalFilesChanged();
     }

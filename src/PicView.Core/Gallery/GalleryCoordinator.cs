@@ -274,8 +274,12 @@ public class GalleryCoordinator : IDisposable
         var old = Gallery.GalleryItems[index];
         var item = CreateItem(file, old.Details);
         item.Image.Value = old.Image.Value;
-        item.IsMotionPhoto.Value = old.IsMotionPhoto.Value;
-        item.IsMotionPhotoChecked = old.IsMotionPhotoChecked;
+        if (old.IsMotionPhotoChecked)
+        {
+            item.IsMotionPhoto.Value = old.IsMotionPhoto.Value;
+            item.IsMotionPhotoChecked = true;
+        }
+
         item.TileHeightShown = old.TileHeightShown;
         _thumbnails.Relocate(_tab.Id, old.FileInfo!.FullName, file.FullName);
         // A tile-sized bitmap must never be kept in the tab's store as a small thumbnail

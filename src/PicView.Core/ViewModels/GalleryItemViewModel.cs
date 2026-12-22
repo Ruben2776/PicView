@@ -9,6 +9,10 @@ public class GalleryItemViewModel : IDisposable
     private GalleryFileDetails? _details;
     private static long _detailsVersion;
 
+    // Made when first read, as a gallery has an item for every file and shows few of them
+    private BindableReactiveProperty<string>? _imageSize;
+    private BindableReactiveProperty<bool>? _isMotionPhoto;
+
     /// <summary>
     /// Goes up each time any item is given <see cref="Details"/>. A layout made from the items' details compares it
     /// with what it was when the layout was made: the same number means no item's details changed since.
@@ -17,17 +21,53 @@ public class GalleryItemViewModel : IDisposable
 
     public void Dispose()
     {
-        Disposable.Dispose(
-            Image,
-            ImageSize,
-            IsMotionPhoto);
+        Image.Dispose();
+        Volatile.Read(ref _imageSize)?.Dispose();
+        Volatile.Read(ref _isMotionPhoto)?.Dispose();
     }
 
     public BindableReactiveProperty<object?> Image { get; } = new();
+
     /// <summary>The image's pixel size as text. Empty until <see cref="SetDetails"/> gives the item its details.</summary>
-    public BindableReactiveProperty<string> ImageSize { get; } = new(string.Empty, StringComparer.Ordinal);
+    public BindableReactiveProperty<string> ImageSize
+    {
+        get
+        {
+            if (Volatile.Read(ref _imageSize) is { } made)
+            {
+                return made;
+            }
+
+            var size = new BindableReactiveProperty<string>(string.Empty, StringComparer.Ordinal);
+            if (Interlocked.CompareExchange(ref _imageSize, size, null) is { } first)
+            {
+                return first;
+            }
+
+            // After the property is in place, so details that arrive meanwhile are seen here or set by SetDetails
+            if (Details is { } details)
+            {
+                size.Value = StringExtensions.CombineSize(details.PixelWidth, details.PixelHeight);
+            }
+
+            return size;
+        }
+    }
+
     /// <summary>Whether the file carries a motion photo video (drives the gallery badge).</summary>
-    public BindableReactiveProperty<bool> IsMotionPhoto { get; } = new(false);
+    public BindableReactiveProperty<bool> IsMotionPhoto
+    {
+        get
+        {
+            if (Volatile.Read(ref _isMotionPhoto) is { } made)
+            {
+                return made;
+            }
+
+            var isMotionPhoto = new BindableReactiveProperty<bool>(false);
+            return Interlocked.CompareExchange(ref _isMotionPhoto, isMotionPhoto, null) ?? isMotionPhoto;
+        }
+    }
 
     /// <summary>
     /// Whether <see cref="IsMotionPhoto"/> was detected from the file, so it is not detected again. Detection waits for
@@ -139,6 +179,9 @@ public class GalleryItemViewModel : IDisposable
         Volatile.Write(ref _details, details);
         // After the write, so a reader that sees the old number again has read these details already
         Interlocked.Increment(ref _detailsVersion);
-        ImageSize.Value = StringExtensions.CombineSize(details.PixelWidth, details.PixelHeight);
+        if (Volatile.Read(ref _imageSize) is { } size)
+        {
+            size.Value = StringExtensions.CombineSize(details.PixelWidth, details.PixelHeight);
+        }
     }
 }
