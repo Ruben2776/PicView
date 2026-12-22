@@ -9,7 +9,9 @@ public class LinuxPrintTests
     [Fact]
     public void ParsePageSizes_ExtractsPageSizeOptionsInOrderAndDeduplicates()
     {
-        var ppd = """
+        string[] ppd =
+        [
+            .. """
             *PPD-Adobe: "4.3"
             *OpenUI *PageSize/Media Size: PickOne
             *OrderDependency: 10 AnySetup *PageSize
@@ -23,8 +25,10 @@ public class LinuxPrintTests
             *CloseUI: *PageSize
             *PageRegion A4/A4: "<</PageSize[595.28 841.89]>>setpagedevice"
             *PageSizeRelatedKeyword: something
-            # *PageSize Commented/out: ignored
-            """.Split('\n');
+            """.Split('\n'),
+            // Not in the literal: a line starting with # is read as a directive where LINUX is not defined
+            "# *PageSize Commented/out: ignored"
+        ];
 
         var sizes = CupsPaperQuery.ParsePageSizes(ppd);
 
