@@ -183,7 +183,7 @@ public sealed class ImageTitleFormatterTests : IDisposable
             new ImageTitleInfo(first, 1920, 1080, 0, 2), new ImageTitleInfo(second, 800, 600, 1, 2), 100, files);
 
         var firstDetails = $" (1920 x 1080, 16:9) 1{DecimalSeparator}5 KB ⇜ || ⇝ ";
-        var secondDetails = $" (800 x 600, 4:3) 900 B [0 & 1 / 2 {Files}]";
+        var secondDetails = $" (800 x 600, 4:3) 900 B [1 & 2 / 2 {Files}]";
         Assert.Equal("a.jpg" + firstDetails + "b.png" + secondDetails, titles.BaseTitle);
         Assert.Equal(titles.BaseTitle + " - PicView", titles.TitleWithAppName);
         Assert.Equal(first.FullName + firstDetails + second.FullName + secondDetails, titles.FilePathTitle);
@@ -201,7 +201,7 @@ public sealed class ImageTitleFormatterTests : IDisposable
             new ImageTitleInfo(first, 800, 600, 0, 2), new ImageTitleInfo(second, 800, 600, 1, 2), 100, files);
 
         var firstDetails = " (800 x 600, 4:3) 900 B ⇜ || ⇝ ";
-        var secondDetails = $" (800 x 600, 4:3) 900 B [0 & 1 / 2 {Files}]";
+        var secondDetails = $" (800 x 600, 4:3) 900 B [1 & 2 / 2 {Files}]";
         Assert.Equal("1.jpg" + firstDetails + "11.jpg" + secondDetails, titles.BaseTitle);
         Assert.Equal(first.FullName + firstDetails + second.FullName + secondDetails, titles.FilePathTitle);
     }
