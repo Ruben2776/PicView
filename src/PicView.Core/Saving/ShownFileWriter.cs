@@ -395,7 +395,11 @@ public sealed class ShownFileWriter(Func<EffectsViewModel?> getEffects)
 
         if (edits.Width > 0 || edits.Height > 0)
         {
-            image.Resize(edits.Width, edits.Height);
+            image.Resize(new MagickGeometry(edits.Width, edits.Height)
+            {
+                // A side of 0 always gets its size from the aspect ratio
+                IgnoreAspectRatio = edits is { IgnoreAspectRatio: true, Width: > 0, Height: > 0 }
+            });
         }
 
         if (edits.Quality is { } quality)
