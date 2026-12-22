@@ -2,6 +2,7 @@ using System.Globalization;
 using ImageMagick;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
+using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 
@@ -55,6 +56,13 @@ public static class BatchResizer
         var name = OutputName(file.Name, job.Conversion);
         var logName = Path.Combine(file.Directory?.Name ?? string.Empty, file.Name);
         var oldSize = file.Length.GetReadableFileSize();
+
+        if (SupportsAnimation(name, job.Conversion) && ImageAnalyzer.IsAnimated(file))
+        {
+            ResizeAnimatedFile(job, file, name, logName, oldSize, backup, report);
+            return;
+        }
+
         using var source = new MagickImage(file.FullName);
 
         using (var image = source.Clone())
@@ -85,6 +93,57 @@ public static class BatchResizer
         }
     }
 
+    private static void ResizeAnimatedFile(BatchResizeJob job, FileInfo file, string name, string logName,
+        string oldSize, Backup backup, Action<BatchLogEntry> report)
+    {
+        using var source = new MagickImageCollection(file.FullName);
+        source.Coalesce();
+
+        using (var frames = source.Clone())
+        {
+            Resize(frames, job);
+            var destination = Path.Combine(job.OutputFolder, name);
+            backup.Save(destination);
+            Write(frames, destination, job);
+            report(new BatchLogEntry { FileName = logName, OldSize = oldSize, NewSize = SizeOf(destination) });
+        }
+
+        foreach (var thumbnail in job.Thumbnails)
+        {
+            using var frames = source.Clone();
+            Resize(frames, thumbnail);
+            var folder = Path.Combine(job.OutputFolder, thumbnail.Subfolder);
+            Directory.CreateDirectory(folder);
+            var destination = Path.Combine(folder, name);
+            backup.Save(destination);
+            Write(frames, destination, job);
+            report(new BatchLogEntry
+            {
+                FileName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}",
+                OldSize = oldSize,
+                NewSize = SizeOf(destination),
+                IsThumbnail = true
+            });
+        }
+    }
+
+    private static bool SupportsAnimation(string outputName, ConversionTarget conversion)
+    {
+        if (conversion is ConversionTarget.Webp)
+        {
+            return true;
+        }
+
+        if (conversion is not ConversionTarget.NoConversion)
+        {
+            return false;
+        }
+
+        var ext = Path.GetExtension(outputName.AsSpan());
+        return ext.Equals(".webp", StringComparison.OrdinalIgnoreCase) ||
+               ext.Equals(".gif", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
     /// Writes the image in the job's format and quality, then compresses the file.
     /// </summary>
@@ -101,6 +160,26 @@ public static class BatchResizer
         }
 
         image.Write(destination);
+        Compress(destination, job.Compression);
+    }
+
+    private static void Write(IMagickImageCollection<byte> frames, string destination, BatchResizeJob job)
+    {
+        var format = Format(job.Conversion);
+        foreach (var frame in frames)
+        {
+            if (format is { } targetFormat)
+            {
+                frame.Format = targetFormat;
+            }
+
+            if (job.Quality is { } quality)
+            {
+                frame.Quality = quality;
+            }
+        }
+
+        frames.Write(destination);
         Compress(destination, job.Compression);
     }
 
@@ -132,6 +211,22 @@ public static class BatchResizer
     }
 
     private static string SizeOf(string path) => new FileInfo(path).Length.GetReadableFileSize();
+
+    private static void Resize(IMagickImageCollection<byte> frames, BatchThumbnail thumbnail)
+    {
+        foreach (var frame in frames)
+        {
+            Resize(frame, thumbnail);
+        }
+    }
+
+    private static void Resize(IMagickImageCollection<byte> frames, BatchResizeJob job)
+    {
+        foreach (var frame in frames)
+        {
+            Resize(frame, job);
+        }
+    }
 
     private static void Resize(IMagickImage<byte> image, BatchThumbnail thumbnail)
     {
