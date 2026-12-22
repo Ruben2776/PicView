@@ -16,7 +16,7 @@ namespace PicView.Avalonia.CustomControls;
 [PseudoClasses(OnPseudoClass)]
 public class ToggleIconButton : IconButton
 {
-    private const string OnPseudoClass = ":on";
+    internal const string OnPseudoClass = ":on";
 
     /// <summary>
     /// Defines the <see cref="IsOn"/> property.

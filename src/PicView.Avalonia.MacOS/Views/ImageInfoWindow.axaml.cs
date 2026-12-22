@@ -3,7 +3,6 @@ using Avalonia.Media;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.UI;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.MacOS.Views;
@@ -18,10 +17,6 @@ public partial class ImageInfoWindow : GenericWindow, IToolWindowShell
         if (Settings.Theme.GlassTheme)
         {
             WindowBorder.Background = Brushes.Transparent;
-        }
-        else if (!Settings.Theme.Dark)
-        {
-            ToolHost.Background = UIHelper.GetMenuBackgroundColor();
         }
     }
 

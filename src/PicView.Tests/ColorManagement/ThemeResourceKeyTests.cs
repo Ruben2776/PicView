@@ -37,6 +37,26 @@ public partial class ThemeResourceKeyTests
             "Resource keys that are not defined:" + Environment.NewLine + string.Join(Environment.NewLine, missing));
     }
 
+    [GeneratedRegex(@"\{StaticResource\s+(\w+)\s*\}")]
+    private static partial Regex UsedStatically();
+
+    [Fact]
+    public void KeysTheLightThemeChanges_AreNotUsedStatically()
+    {
+        // A StaticResource is looked up once in the dark dictionary, so the light theme would show the dark color
+        var axaml = ReadSources("*.axaml").Select(x => (x.File, Text: Comment().Replace(x.Text, string.Empty))).ToList();
+        var colors = axaml.Single(static x => x.File.EndsWith("MainColors.axaml", StringComparison.Ordinal)).Text;
+        var light = Defined().Matches(colors[colors.IndexOf("x:Key=\"Light\"", StringComparison.Ordinal)..])
+            .Select(static m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("MainTextColor", light);
+
+        var wrong = axaml.SelectMany(x => UsedStatically().Matches(x.Text).Select(m => (x.File, Key: m.Groups[1].Value)))
+            .Where(x => light.Contains(x.Key)).Select(static x => $"{x.Key} in {x.File}").ToList();
+
+        Assert.True(wrong.Count == 0,
+            "Use DynamicResource for:" + Environment.NewLine + string.Join(Environment.NewLine, wrong));
+    }
+
     private static IEnumerable<(string File, string Text)> ReadSources(string pattern)
     {
         var separator = Path.DirectorySeparatorChar;

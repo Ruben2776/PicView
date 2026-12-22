@@ -432,6 +432,7 @@
                             x:Name="SaveButton">
                             <TextBlock
                                 Classes="txt"
+                                Foreground="{DynamicResource AccentButtonForegroundColor}"
                                 Text="{Binding Translation.Save.Value, Mode=OneWay}"
                                 TextAlignment="Center" />
                         </Button>

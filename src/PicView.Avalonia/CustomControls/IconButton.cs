@@ -244,6 +244,25 @@ public class IconButton : Button
         }
     }
 
+    /// <summary>
+    /// The style classes whose hover background is a neutral shade of the theme rather than the accent color.
+    /// </summary>
+    private static readonly string[] NeutralHoverClasses =
+    [
+        "BottomBarHover", "BottomBarToolHover", "BottomBarToggleHover", "WindowToolButtonHover", "ToolButtonHover"
+    ];
+
+    /// <summary>
+    /// The brush a button's icon and label take while hovered: one that reads on the theme's neutral hover shade for
+    /// the buttons that turn to it, and white for those that turn to the accent color, as a toggle does while it is on.
+    /// </summary>
+    internal static IBrush GetHoverBrush(Classes classes)
+    {
+        var isNeutral = !classes.Contains(ToggleIconButton.OnPseudoClass) &&
+                        Array.Exists(NeutralHoverClasses, classes.Contains);
+        return UIHelper.GetBrush(isNeutral ? "NeutralHoverForegroundColor" : "SecondaryTextColor");
+    }
+
     internal void TriggerPointerEntered() => OnPointerEntered(this, null);
     internal void TriggerPointerExited() => OnPointerExited(this, null);
 
@@ -256,9 +275,9 @@ public class IconButton : Button
 
         Dispatcher.UIThread.Post(() =>
         {
-            var secondaryBrush = UIHelper.GetBrush("SecondaryTextColor");
+            var hoverBrush = GetHoverBrush(Classes);
 
-            _pathIcon.Foreground = secondaryBrush;
+            _pathIcon.Foreground = hoverBrush;
 
             if (LocalIconCopy?.Drawing is not DrawingGroup drawingGroup)
             {
@@ -269,7 +288,7 @@ public class IconButton : Button
             {
                 if (drawing is GeometryDrawing { Pen: Pen pen })
                 {
-                    pen.Brush = secondaryBrush;
+                    pen.Brush = hoverBrush;
                 }
             }
         });

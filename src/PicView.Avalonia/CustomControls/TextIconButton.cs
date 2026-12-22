@@ -296,10 +296,10 @@ public class TextIconButton : Button
         }
         Dispatcher.UIThread.Post(() =>
         {
-            var secondaryBrush = UIHelper.GetBrush("SecondaryTextColor");
+            var hoverBrush = IconButton.GetHoverBrush(Classes);
 
-            _textBlock.Foreground = secondaryBrush;
-            _pathIcon.Foreground = secondaryBrush;
+            _textBlock.Foreground = hoverBrush;
+            _pathIcon.Foreground = hoverBrush;
 
             if (_localIconCopy?.Drawing is not DrawingGroup drawingGroup)
             {
@@ -310,7 +310,7 @@ public class TextIconButton : Button
             {
                 if (drawing is GeometryDrawing { Pen: Pen pen })
                 {
-                    pen.Brush = secondaryBrush;
+                    pen.Brush = hoverBrush;
                 }
             }
         });

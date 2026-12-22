@@ -43,7 +43,7 @@
                         Background="{DynamicResource AccentColor}"
                         Classes="PrimaryBtnHover"
                         CornerRadius="0,0,4,0"
-                        Foreground="{DynamicResource MainTextColor}"
+                        Foreground="{DynamicResource AccentButtonForegroundColor}"
                         Grid.Column="1"
                         Height="30"
                         HorizontalAlignment="Stretch"

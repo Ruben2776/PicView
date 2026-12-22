@@ -3,8 +3,8 @@
         <Setter Property="Background" Value="Transparent" />
         <!--  Painted into PART_TransparencyFallback when the window gets no transparency, as with the None backdrop  -->
         <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource WindowFallbackColor}" />
-        <Setter Property="Foreground" Value="{StaticResource MainTextColor}" />
-        <Setter Property="BorderBrush" Value="{StaticResource WindowBorderColor}" />
+        <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderColor}" />
         <Setter Property="ExtendClientAreaTitleBarHeightHint" Value="-1" />
         <Setter Property="ExtendClientAreaToDecorationsHint" Value="True" />
         <Setter Property="WindowDecorations" Value="Full" />
@@ -37,6 +37,17 @@
                 </Panel>
             </ControlTemplate>
         </Setter>
+
+        <!--  Set by ThemeManager.ApplyBackdrop in the light theme, whose blur is tinted light instead of black  -->
+        <Style Selector="^.backdrop-light /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
+            <Setter Property="Material">
+                <ExperimentalAcrylicMaterial
+                    BackgroundSource="Digger"
+                    MaterialOpacity="0.85"
+                    TintColor="#E7E9EC"
+                    TintOpacity=".9" />
+            </Setter>
+        </Style>
 
         <!--  Set by ThemeManager.ApplyBackdrop for every backdrop but the blur, the default above. Tool windows get their background from it  -->
         <Style Selector="^.backdrop-transparent">

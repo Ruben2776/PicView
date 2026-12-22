@@ -43,7 +43,7 @@
 
         <!--  Set by styles, not in the template, so the states below can change them  -->
         <Style Selector="^ /template/ Ellipse#Dot">
-            <Setter Property="Fill" Value="#2E000000" />
+            <Setter Property="Fill" Value="{DynamicResource RadioButtonBackgroundColor}" />
             <Setter Property="Stroke" Value="{DynamicResource MainTextColorFaded}" />
             <Setter Property="StrokeThickness" Value="1" />
         </Style>

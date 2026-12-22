@@ -28,8 +28,9 @@ public static class ThemeManager
     public static void SetTheme(Theme theme)
     {
         var application = Application.Current;
+        var isAnotherTheme = theme != CurrentTheme;
 
-        if (theme != CurrentTheme)
+        if (isAnotherTheme)
         {
             Settings.Theme.UseSystemTheme = false;
         }
@@ -55,6 +56,11 @@ public static class ThemeManager
         }
         
         ColorManager.UpdateAccentColors(Settings.Theme.ColorTheme);
+
+        if (isAnotherTheme)
+        {
+            RefreshBackdrops();
+        }
     }
 
     private static Theme CurrentTheme =>
@@ -131,6 +137,13 @@ public static class ThemeManager
     public const string BackdropMicaClass = "backdrop-mica";
 
     /// <summary>
+    /// The style class, styled in the Window theme, that tints the blur light. Windows carry it in the light theme, next
+    /// to the class of their backdrop. The glass theme shares the light theme's variant but keeps the dark tint, which
+    /// its white text needs.
+    /// </summary>
+    public const string BackdropLightClass = "backdrop-light";
+
+    /// <summary>
     /// Whether windows show a material behind their content (the blur or Mica), so their backgrounds can stay clear.
     /// </summary>
     public static bool HasBackdropEffect => WindowBackdrops.HasEffect(WindowBackdrops.Current);
@@ -181,6 +194,7 @@ public static class ThemeManager
         window.Classes.Set(BackdropNoneClass, backdrop == WindowBackdrop.None);
         window.Classes.Set(BackdropTransparentClass, backdrop == WindowBackdrop.Transparent);
         window.Classes.Set(BackdropMicaClass, backdrop == WindowBackdrop.Mica);
+        window.Classes.Set(BackdropLightClass, CurrentTheme is Theme.Light);
 
         if (!ToolWindowBackgrounds.TryGetValue(window, out var background))
         {
@@ -214,6 +228,14 @@ public static class ThemeManager
     public static void SetBackdrop(WindowBackdrop backdrop)
     {
         WindowBackdrops.Write(Settings.Theme, backdrop);
+        RefreshBackdrops();
+    }
+
+    /// <summary>
+    /// Applies the backdrop again to every open window, for a change of the backdrop or of the theme that tints it.
+    /// </summary>
+    private static void RefreshBackdrops()
+    {
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
         {
             return;
@@ -224,7 +246,7 @@ public static class ThemeManager
             ApplyBackdrop(window);
             if (window is MainWindow { DataContext: MainWindowViewModel vm })
             {
-                // Its Transparent background choice depends on the backdrop
+                // Its Transparent background choice depends on the backdrop and the theme
                 BackgroundManager.Repaint(vm.WindowSettings);
             }
         }

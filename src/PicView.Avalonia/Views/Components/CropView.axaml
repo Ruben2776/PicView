@@ -187,7 +187,7 @@
                     Classes="cropAction accentHover"
                     Command="{CompiledBinding Crop.CropImageCommand}"
                     Data="{StaticResource SaveGeometry}"
-                    Foreground="{DynamicResource MainTextColor}"
+                    Foreground="{DynamicResource AccentButtonForegroundColor}"
                     IconHeight="12"
                     IconMargin="5,0"
                     IconWidth="12"

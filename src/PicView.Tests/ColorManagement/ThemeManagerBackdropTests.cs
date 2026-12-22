@@ -209,4 +209,43 @@ public class ThemeManagerBackdropTests
             }
         }
     }
+
+    [AvaloniaTheory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void Blur_IsTintedLightOnlyInTheLightTheme(bool dark, bool glass, bool isLight)
+    {
+        Settings.Theme.Dark = dark;
+        Settings.Theme.GlassTheme = glass;
+        WindowBackdrops.Write(Settings.Theme, WindowBackdrop.Blur);
+        var window = new Window();
+        ThemeManager.ApplyBackdrop(window);
+        window.Show();
+        try
+        {
+            var tint = window.GetVisualDescendants().OfType<ExperimentalAcrylicBorder>()
+                .First(static b => b.Name is "PART_AcrylicBorder").Material.TintColor;
+
+            Assert.Equal(isLight, window.Classes.Contains(ThemeManager.BackdropLightClass));
+            Assert.Equal(!isLight, tint == Colors.Black);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void LeavingTheLightTheme_TakesTheLightTintOff()
+    {
+        Settings.Theme.Dark = false;
+        var window = new Window();
+        ThemeManager.ApplyBackdrop(window);
+
+        Settings.Theme.Dark = true;
+        ThemeManager.ApplyBackdrop(window);
+
+        Assert.DoesNotContain(ThemeManager.BackdropLightClass, window.Classes);
+    }
 }

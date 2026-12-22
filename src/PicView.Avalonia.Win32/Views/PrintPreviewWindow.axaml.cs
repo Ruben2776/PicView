@@ -18,11 +18,6 @@ public partial class PrintPreviewWindow : GenericWindow
 
     private void ThemeUpdates()
     {
-        if (!Settings.Theme.Dark)
-        {
-            PrintPreviewView.Background = UIHelper.GetMenuBackgroundColor();
-        }
-
         // Glass/Transparent theme support
         if (!Settings.Theme.GlassTheme)
         {

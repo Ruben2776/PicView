@@ -109,11 +109,11 @@
                             </Style>
                             <Style Selector="Button.colorBtn.activeColorBtn">
                                 <Setter Property="BorderThickness" Value="2" />
-                                <Setter Property="BorderBrush" Value="#FFFFFF" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource ColorSwatchActiveBorderColor}" />
                             </Style>
                             <Style Selector="Button.colorBtn:pointerover">
                                 <Setter Property="BorderThickness" Value="2" />
-                                <Setter Property="BorderBrush" Value="#FFFFFF" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource ColorSwatchActiveBorderColor}" />
                             </Style>
                         </Styles>
                     </WrapPanel.Styles>
@@ -276,7 +276,7 @@
                                 </Style>
                                 <Style Selector="Button.colorBtn:pointerover">
                                     <Setter Property="BorderThickness" Value="2" />
-                                    <Setter Property="BorderBrush" Value="#FFFFFF" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ColorSwatchActiveBorderColor}" />
                                 </Style>
                             </Styles>
                         </WrapPanel.Styles>
@@ -295,7 +295,7 @@
 
                         <!--  Noise Texture  -->
                         <Button
-                            Background="{DynamicResource NoisyTexture}"
+                            Background="{DynamicResource NoiseSwatchBackground}"
                             Classes="colorBtn"
                             Classes.activeColorAccentBtn="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.BackgroundChoice.Value,
                                                                            Mode=OneWay,

@@ -2,7 +2,7 @@
 
     <ControlTheme TargetType="Window" x:Key="{x:Type Window}">
         <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource WindowFallbackColor}" />
-        <Setter Property="Foreground" Value="{StaticResource MainTextColor}" />
+        <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>
@@ -33,6 +33,17 @@
                 </Panel>
             </ControlTemplate>
         </Setter>
+
+        <!--  Set by ThemeManager.ApplyBackdrop in the light theme, whose blur is tinted light instead of black  -->
+        <Style Selector="^.backdrop-light /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
+            <Setter Property="Material">
+                <ExperimentalAcrylicMaterial
+                    BackgroundSource="Digger"
+                    MaterialOpacity="0.85"
+                    TintColor="#E7E9EC"
+                    TintOpacity=".9" />
+            </Setter>
+        </Style>
 
         <!--  Set by ThemeManager.ApplyBackdrop for every backdrop but the blur, the default above. Tool windows get their background from it  -->
         <Style Selector="^.backdrop-transparent">
