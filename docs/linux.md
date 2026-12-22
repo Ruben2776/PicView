@@ -1,7 +1,9 @@
 # Linux
 
-Linux support is a work in progress and is not part of an official release yet. The `Build PicView Linux`
-workflow builds release packages for every push/PR to `dev` and uploads them as workflow artifacts:
+Linux support is a preview and mostly untested. The `Release PicView Linux (preview)` workflow is started by hand
+and builds the x64 and arm64 tarballs for a release; given a release tag, it also attaches them to that release.
+
+The `Build PicView Linux` workflow builds packages for every push/PR to `dev` and uploads them as workflow artifacts:
 
 | Artifact | Description |
 | --- | --- |

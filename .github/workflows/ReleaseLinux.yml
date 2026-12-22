@@ -1,0 +1,98 @@
+name: Release PicView Linux (preview)
+run-name: Linux preview tarballs${{ inputs.release-tag && format(' for {0}', inputs.release-tag) || '' }}
+
+# Builds the portable PicView-v<version>-linux-<platform>.tar.gz files for a release, without the
+# version suffix, as ReleaseSignWindows.yaml and NotarizeMacOS.yml do for the other platforms.
+# BuildLinux.yml builds and smoke tests every push to dev; this one only makes the release files.
+#
+# The tarballs are always uploaded to the workflow run. With a release tag they are also attached to
+# that GitHub release, which must already exist (a draft works). A file that is already attached is
+# not overwritten: delete it from the release first.
+on:
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: 'Release to attach the tarballs to (e.g. 5.3.1). Leave empty to only build them'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pinned instead of ubuntu-latest: a Native AOT binary needs at least the glibc it was
+        # linked against, so a newer image would drop support for older distributions
+        include:
+          - platform: x64
+            runner: ubuntu-24.04
+          - platform: arm64
+            runner: ubuntu-24.04-arm
+
+    runs-on: ${{ matrix.runner }}
+
+    permissions:
+      contents: write # to attach the tarball to the release
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 11 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.x'
+
+      # Clears VersionSuffix, so the release build and file names have no suffix
+      - name: Get version from Directory.Build.props
+        id: get-version
+        run: pwsh -File "${{ github.workspace }}/Build/Get-VersionInfo.ps1" -ClearVersionSuffix
+
+      # picview-ffmpeg, the statically-linked FFmpeg used for motion photo playback.
+      # Shares its cache with BuildLinux.yml; a full build takes roughly ten minutes.
+      - name: Cache picview-ffmpeg (linux-${{ matrix.platform }})
+        id: cache-ffmpeg
+        uses: actions/cache@v6
+        with:
+          path: Build/ffmpeg-native/linux-${{ matrix.platform }}
+          key: picview-ffmpeg-linux-${{ matrix.platform }}-${{ hashFiles('Build/Build-FFmpegNative.ps1', 'Build/ffmpeg/**', 'Native/ffmpeg/**') }}
+
+      - name: Setup zig
+        if: steps.cache-ffmpeg.outputs.cache-hit != 'true'
+        uses: goto-bus-stop/setup-zig@v2
+        with:
+          version: 0.15.1
+
+      - name: Build picview-ffmpeg (linux-${{ matrix.platform }})
+        if: steps.cache-ffmpeg.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm make meson ninja-build pkgconf
+          pwsh -File "${{ github.workspace }}/Build/Build-FFmpegNative.ps1" -Targets "linux-${{ matrix.platform }}"
+
+      - name: Build the tarball
+        run: |
+          bash "${{ github.workspace }}/Build/Build-Avalonia.Linux.sh" \
+            --platform "${{ matrix.platform }}" \
+            --output "${{ github.workspace }}/Build/PicView-v${{ steps.get-version.outputs.version }}-linux-${{ matrix.platform }}" \
+            --version "${{ steps.get-version.outputs.version }}"
+
+      # archive: false uploads the tarball as it is, instead of inside a zip, and names the artifact after it
+      - name: Upload the tarball to the workflow run
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          if-no-files-found: error
+          path: ${{ github.workspace }}/Build/PicView-v${{ steps.get-version.outputs.version }}-linux-${{ matrix.platform }}.tar.gz
+          retention-days: 14
+
+      - name: Attach the tarball to the release
+        if: inputs.release-tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release-tag }}
+          TARBALL: ${{ github.workspace }}/Build/PicView-v${{ steps.get-version.outputs.version }}-linux-${{ matrix.platform }}.tar.gz
+        run: gh release upload "$RELEASE_TAG" "$TARBALL"
