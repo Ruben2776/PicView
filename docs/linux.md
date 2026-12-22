@@ -77,4 +77,7 @@ tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
 - **7z and cb7 archives** are extracted with a 7-Zip compatible command line tool found on `PATH` (`7zz`, `7z`
   or `7za`, for example from the `7zip` or `p7zip-full` package). Without one, these archives cannot be opened.
   Other archive formats are read in-app.
-- Still stubbed on Linux: shell thumbnails, taskbar progress and file association registration.
+  - **Shell thumbnails**: reads the thumbnails the desktop has already cached following the freedesktop.org
+    thumbnail specification (`$XDG_CACHE_HOME/thumbnails`, validated against the file's URI and modification
+    time). PicView does not generate cache entries itself; missing or stale ones fall back to the built-in decoders.
+- Still stubbed on Linux: taskbar progress and file association registration.
