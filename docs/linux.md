@@ -80,4 +80,8 @@ tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
   - **Shell thumbnails**: reads the thumbnails the desktop has already cached following the freedesktop.org
     thumbnail specification (`$XDG_CACHE_HOME/thumbnails`, validated against the file's URI and modification
     time). PicView does not generate cache entries itself; missing or stale ones fall back to the built-in decoders.
-- Still stubbed on Linux: taskbar progress and file association registration.
+  - **File associations**: registers or removes PicView as the default handler for an extension by updating
+    the `MimeType` list of a user-level `picview.desktop` entry (copied from the installed entry when there
+    is one) and the user's `mimeapps.list` (`Default Applications` and `Added Associations`), following the
+    freedesktop.org desktop entry and MIME applications associations specifications.
+- Still stubbed on Linux: taskbar progress.

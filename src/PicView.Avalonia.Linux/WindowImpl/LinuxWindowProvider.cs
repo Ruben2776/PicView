@@ -21,7 +21,7 @@ public class LinuxWindowProvider : IWindowProvider
 
     public Window CreateBatchResizeWindow() => new BatchResizeWindow();
     
-    public Window CreateFileAssociationsWindow() => null!;
+    public Window CreateFileAssociationsWindow() => new FileAssociationWindow();
 
 
     public Window CreateCropWindow(MainWindowViewModel vm) => new CropWindow(vm);

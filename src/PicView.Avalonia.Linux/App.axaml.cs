@@ -7,11 +7,13 @@ using PicView.Avalonia.Linux.Views;
 using PicView.Avalonia.Linux.WindowImpl;
 using PicView.Avalonia.StartUp;
 using PicView.Core.DebugTools;
+using PicView.Core.FileAssociations;
 using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.Keybindings;
 using PicView.Core.Linux;
 using PicView.Core.Linux.Cursor;
+using PicView.Core.Linux.FileAssociation;
 using PicView.Core.Linux.FileFunctions;
 using PicView.Core.Linux.FileHandling;
 using PicView.Core.Linux.Imaging;
@@ -41,6 +43,7 @@ public class App : Application, IPlatformSpecificService
     public override void OnFrameworkInitializationCompleted()
     {
         base.OnFrameworkInitializationCompleted();
+        InitiateFileAssociationService();
         var settingsExists = LoadSettings();
         _coreViewModel = new CoreViewModel(this, static (file, core) => GetImageModel.GetImageModelSync(file, core: core));
         DataContext = _coreViewModel;
@@ -132,6 +135,7 @@ public class App : Application, IPlatformSpecificService
 
     public void InitiateFileAssociationService()
     {
+        FileAssociationManager.Initialize(new LinuxFileAssociationService());
     }
     /// <summary>
     ///     Returns the desktop's cached thumbnail of the file as BGRA premultiplied pixels, read from the
