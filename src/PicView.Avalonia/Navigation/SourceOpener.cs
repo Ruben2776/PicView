@@ -55,6 +55,13 @@ public static class SourceOpener
             return result;
         }
 
+        // This open may have superseded the startup load. An image will report its own draw.
+        if (!options.IsStartup && FirstFrameActivation.IsArmed && tab.Model.Image is null &&
+            ReferenceEquals(vm.WindowTabs.ActiveTab.CurrentValue, tab))
+        {
+            FirstFrameActivation.Settle(mainWindow);
+        }
+
         if (result.Outcome is LoadOutcome.Failed)
         {
             await Dispatcher.UIThread.InvokeAsync(() =>

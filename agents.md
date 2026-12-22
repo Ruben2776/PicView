@@ -5,7 +5,7 @@
 - **Solution**: `PicView.slnx` in the `src/` root.
 - **Target framework**: `net11.0` (with `net11.0-windows10.0.22621` for Win32 project). Language version set to `preview`.
 - **Platforms**: `x64` and `arm64` only — all projects specify `<Platforms>x64;arm64</Platforms>`.
-- **AOT**: `PicView.Core` is configured for Native AOT (`PublishAot`, `Trimming=full`, `IsAotCompatible`). Keep code AOT-compatible (no reflection-heavy patterns).
+- **AOT**: The project is configured for Native AOT (`PublishAot`, `Trimming=full`, `IsAotCompatible`). Keep code AOT-compatible (no reflection-heavy patterns).
 - **Directory.Build.props** (solution root) sets shared properties: `Nullable=enable`, and version info.
 - **Linux W.I.P** Linux version has not been released nor tested yet.
 
@@ -27,9 +27,6 @@ dotnet build PicView.Tests\PicView.Tests.csproj
 - **InternalsVisibleTo**: `PicView.Core` exposes internals to `PicView.Tests`.
 
 ### Running Tests
-
-- **Agent Guideline**: When running `dotnet test`, never schedule polling/timeout timers (`schedule`). Allow background execution to complete indefinitely and rely on reactive task completion notifications.
-
 Run all tests:
 
 ```powershell
@@ -55,7 +52,9 @@ Run the input allocation tests in Release. A Debug build makes every async state
 dotnet test PicView.Tests\PicView.Tests.csproj -c Release --filter "FullyQualifiedName~PicView.Tests.Input.InputAllocationTests"
 ```
 
-Tests that use Debug-only members (such as `UpdateManager.ForceUpdate`) go inside `#if DEBUG`, so the test project still builds in Release.
+Tests that use Debug-only members (such as `UpdateManager.ForceUpdate`) go inside `#if DEBUG`, so the test project still builds in Release. 
+
+Methods that are only used in Unit tests go inside `#if DEBUG`, so the Release build is unaffected.
 
 ### Adding New Tests
 
@@ -95,7 +94,7 @@ For coding conventions and best practices or code-reviews, refer to `docs/CodeSt
 
 | Project | Purpose                                                                                                                        |
 |--|--------------------------------------------------------------------------------------------------------------------------------|
-| `PicView.Core`            | Platform-independent core logic (navigation, config, file handling, image models). AOT-compatible.                             |
+| `PicView.Core`            | Platform-independent core logic (navigation, config, file handling, image models).                         |
 | `PicView.Avalonia`        | Shared Avalonia UI layer (views, controls, themes).                                                                            |
 | `PicView.Avalonia.Win32`  | Windows-specific UI and platform services.                                                                                     |
 | `PicView.Avalonia.Linux`  | Linux-specific UI and platform services.                                                                                       |
@@ -106,13 +105,30 @@ For coding conventions and best practices or code-reviews, refer to `docs/CodeSt
 | `PicView.Benchmarks`      | BenchmarkDotNet performance benchmarks.                                                                                        |
 | `PicView.Tests`           | xUnit.v3 test project.                                                                                                         |
 
-__PicView uses custom made theme located in the `PicViewTheme` directory.__
+### Where things live in `PicView.Avalonia`
 
-## Agent skills
+Each `.axaml` view goes under `Views/` and each style under `PicViewTheme/`; the namespace follows the folder.
 
-### Triage labels
+| Folder                  | Holds                                                                                                                                                          |
+|-------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `Views/Main`            | Top-level views: `MainView` (the main window's content) and the views each platform's tool windows host (`SettingsView`, `AboutView`, `EffectsView`, ...).    |
+| `Views/Components`      | The main components the main window is built from: `CustomTitleBar`, `ImageViewer`, `NavigableView`, `BottomBar`, `HoverBar`, `ComparisonViewer`, ... |
+| `Views/Config`          | The settings pages inside `SettingsView`.                                                                                                                      |
+| `Views/Gallery`         | `GalleryView` and its item views.                                                                                                                              |
+| `Views/Menu`            | Menus such as the `MainMenu` and the `DropDownMenu` as well as the context menus. |
+| `Views/UC/Interactable` | Smaller interactive pieces: list items, date/time pickers, `CropControl`, `TitleTextBox`, `EditableTitlebar`.                                                  |
+| `Views/UC/Decorations`  | Visuals with no input of their own: icons, `SpinWaiter`, tooltips, the drag-and-drop overlay.                                                                  |
+| `Views/UC/Buttons`      | Toolbar buttons and window caption buttons.                                                                                                                    |
+| `Views/UC/PopUps`       | Dialogs built on `AnimatedPopUp`.                                                                                                                              |
+| `Views/UC/Previews`     | Preview buttons that show what a setting's option looks like, grouped by category (the gallery's so far). |
+| `CustomControls`        | C#-only controls (`Control`, `Panel` and templated-control subclasses) and the types that only serve them (event args, gallery placement). A templated control's look is its `ControlTheme` in `PicViewTheme/Controls`. |
+| `PicViewTheme`          | The custom theme: `Controls/` holds one `ControlTheme` per control, built-in or custom, merged in `AllControls.axaml`; `ResourceDictionaries/` holds colors and sizes. |
 
-Canonical triage label vocabulary. See `docs/agents/triage-labels.md`.
+The other folders are named by feature (`Crop`, `Gallery`, `Input`, `Navigation`, ...) and hold that feature's logic. `Controllers` holds logic split out of one view, named after it (`BottomBarController`).
+
+In the platform projects (`PicView.Avalonia.Win32`, `.MacOS`, `.Linux`), `Views/` holds the platform's main window, one `<Name>Window` per view in `Views/Main` and the platform's own views; `WindowImpl/` holds the `IWindowProvider` and `IWindowModeAdapter` implementations.
+
+Moving a view changes its namespace, its `x:Class` and every `xmlns` that points at it, together. Theme files are included by path from `PicViewTheme/AllControls.axaml`, so moving one changes its include too. The `DependentUpon` entries in the `.csproj` only nest files in the IDE, so the build never needs them.
 
 ### Domain docs
 

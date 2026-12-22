@@ -1,19 +1,40 @@
+using System.Text;
 using System.Text.Json;
+using PicView.Core.Comparison;
 using PicView.Core.Config;
 
 namespace PicView.Tests.Config;
 
-public class ComparisonSettingsTests
+[Collection("Sequential")]
+public class ComparisonSettingsTests : IDisposable
 {
+    private readonly string _folder =
+        Path.Combine(TestConfigRoots.Root, "ComparisonSettingsTests_" + Guid.NewGuid().ToString("N"));
+
     public ComparisonSettingsTests()
     {
         SetDefaults();
+        ComparisonConfig.ResetDefaults();
+        Directory.CreateDirectory(_folder);
+    }
+
+    public void Dispose()
+    {
+        ComparisonConfig.ResetDefaults();
+        Directory.Delete(_folder, true);
+    }
+
+    private string Write(string json)
+    {
+        var path = Path.Combine(_folder, "Comparison.json");
+        File.WriteAllText(path, json);
+        return path;
     }
 
     [Fact]
-    public void Defaults_HaveAComparisonSection()
+    public void Defaults_AreTheComparisonDefaults()
     {
-        var c = Settings.Comparison!;
+        var c = ComparisonConfig.Settings;
         Assert.Equal(ComparisonMode.Difference, c.Mode);
         Assert.Equal(0.5, c.OverlayOpacity);
         Assert.Equal(0.5, c.SplitRatio);
@@ -25,53 +46,69 @@ public class ComparisonSettingsTests
     }
 
     [Fact]
-    public void BarPosition_RoundTripsThroughJson()
+    public void Load_MissingFile_GivesTheDefaults()
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Left;
-        var json = JsonSerializer.Serialize(Settings, SettingsGenerationContext.Default.AppSettings);
-        var loaded = JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings)!;
-        Assert.Equal(ComparisonBarPosition.Left, SettingsManager.EnsureSettings(loaded).Comparison!.BarPosition);
+        var loaded = ComparisonConfig.Load(Path.Combine(_folder, "Comparison.json"));
+        Assert.Equal(ComparisonMode.Difference, loaded.Mode);
+        Assert.Equal(ComparisonBarPosition.Bottom, loaded.BarPosition);
     }
 
     [Fact]
-    public void EnsureSettings_UnknownBarPosition_ResetsToBottom()
+    public void Load_EmptyOrBrokenFile_GivesTheDefaults()
     {
-        var loaded = JsonSerializer.Deserialize("{\"Version\":1,\"Comparison\":{\"BarPosition\":42}}",
-            SettingsGenerationContext.Default.AppSettings)!;
-        Assert.Equal(ComparisonBarPosition.Bottom, SettingsManager.EnsureSettings(loaded).Comparison!.BarPosition);
+        Assert.Equal(ComparisonMode.Difference, ComparisonConfig.Load(Write("")).Mode);
+        Assert.Equal(ComparisonMode.Difference, ComparisonConfig.Load(Write("{ not json")).Mode);
+    }
+
+    [Fact]
+    public void Load_KeepsWhatTheFileHolds()
+    {
+        var loaded = ComparisonConfig.Load(Write("{\"Mode\":5,\"BarPosition\":2,\"OverlayOpacity\":0.25}"));
+        Assert.Equal(ComparisonMode.PixelInfo, loaded.Mode);
+        Assert.Equal(ComparisonBarPosition.Left, loaded.BarPosition);
+        Assert.Equal(0.25, loaded.OverlayOpacity);
+    }
+
+    [Fact]
+    public void Load_UnknownBarPosition_IsBottom()
+    {
+        Assert.Equal(ComparisonBarPosition.Bottom, ComparisonConfig.Load(Write("{\"BarPosition\":42}")).BarPosition);
+    }
+
+    [Fact]
+    public void Load_FileWithByteOrderMark_IsRead()
+    {
+        var path = Path.Combine(_folder, "Comparison.json");
+        File.WriteAllText(path, "{\"Mode\":1}", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        Assert.Equal(ComparisonMode.Split, ComparisonConfig.Load(path).Mode);
     }
 
     [Fact]
     public void ComparisonMode_Synced_IsFour() => Assert.Equal(4, (int)ComparisonMode.Synced);
 
     [Fact]
-    public void ComparisonMode_PixelInfo_IsFiveAndRoundTripsThroughJson()
-    {
-        Assert.Equal(5, (int)ComparisonMode.PixelInfo);
-        Settings.Comparison!.Mode = ComparisonMode.PixelInfo;
-        var json = JsonSerializer.Serialize(Settings, SettingsGenerationContext.Default.AppSettings);
-        var loaded = JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings)!;
-        Assert.Equal(ComparisonMode.PixelInfo, SettingsManager.EnsureSettings(loaded).Comparison!.Mode);
-    }
+    public void ComparisonMode_PixelInfo_IsFive() => Assert.Equal(5, (int)ComparisonMode.PixelInfo);
 
     [Fact]
-    public void EnsureSettings_WithoutComparisonSection_AddsOne()
+    public void Settings_HaveNoComparison()
     {
-        var loaded = JsonSerializer.Deserialize("{\"Version\":1}", SettingsGenerationContext.Default.AppSettings)!;
-        Assert.Null(loaded.Comparison);
+        var json = JsonSerializer.Serialize(GetDefaults(), SettingsGenerationContext.Default.AppSettings);
 
-        var ensured = SettingsManager.EnsureSettings(loaded);
-
-        Assert.NotNull(ensured.Comparison);
-    }
-
-    [Fact]
-    public void Settings_HaveNoComparisonInImageScaling()
-    {
-        var json = JsonSerializer.Serialize(SettingsManager.GetDefaults(), SettingsGenerationContext.Default.AppSettings);
-
-        Assert.DoesNotContain("\"Show" + "Comparison\"", json);
+        Assert.DoesNotContain("Comparison", json);
         Assert.DoesNotContain("\"IsSideBySide" + "Synced\"", json);
-        Assert.Contains("\"Comparison\"", json);
     }
+
+#if DEBUG
+    [Fact]
+    public void LoadingSettings_DoesNotReadTheComparisonPreferences()
+    {
+        ComparisonConfig.Unload();
+
+        EnsureSettings(
+            JsonSerializer.Deserialize("{\"Version\":1}", SettingsGenerationContext.Default.AppSettings)!);
+        SetDefaults();
+
+        Assert.False(ComparisonConfig.IsLoaded);
+    }
+#endif
 }

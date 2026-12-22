@@ -279,11 +279,7 @@ public static class QuickLoad
             new LoadOptions(Model: first, SecondaryModel: second, Listing: listed, RootDirectory: rootDirectory))
             .ConfigureAwait(false);
 
-        Dispatcher.UIThread.Post(() =>
-        {
-            mainWindow.Show();
-            mainWindow.SetLayoutSizeAndVisibility(mainWindow.Bounds.Width);
-        }, DispatcherPriority.Background);
+        ShowNow(mainWindow, DispatcherPriority.Background);
         return result;
     }
 
@@ -329,12 +325,20 @@ public static class QuickLoad
         return await Task.Run(() => list(listing, arg).AsTask()).ConfigureAwait(false);
     }
 
-    private static void ShowNow(MainWindow mainWindow) =>
-        Dispatcher.UIThread.Post(() =>
+    private static void ShowNow(MainWindow mainWindow) => ShowNow(mainWindow, DispatcherPriority.Normal);
+
+    private static void ShowNow(MainWindow mainWindow, DispatcherPriority priority) =>
+        mainWindow.Dispatcher.Post(static state =>
         {
-            mainWindow.Show();
-            mainWindow.SetLayoutSizeAndVisibility(mainWindow.Bounds.Width);
-        });
+            var window = (MainWindow)state!;
+            if (window.Lifecycle?.MayBecomeActive(window) == false)
+            {
+                return;
+            }
+
+            window.Show();
+            window.SetLayoutSizeAndVisibility(window.Bounds.Width);
+        }, mainWindow, priority);
 
     /// <summary>
     /// Hooks the tab up to its window before its first image shows, so the window reacts to that image as it does to

@@ -4,8 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
+using ZoomPreviewer = PicView.Avalonia.Views.Components.ZoomPreviewer;
 
 namespace PicView.Avalonia.CustomControls.Zoom;
 
@@ -120,6 +121,9 @@ public class ZoomPanControl : Decorator
 
     // UI Components
     public ZoomPreviewer? ZoomPreviewer;
+
+    // Set by a zoom that asked for no preview, such as the double-click to 100%, until the next zoom or reset
+    private bool _hidesPreview;
 
     #endregion
 
@@ -250,7 +254,7 @@ public class ZoomPanControl : Decorator
 
         // Show preview window when attached, which is for a zoomed view only: a view shown again unzoomed, as
         // after a crop, has nothing to preview
-        if (ZoomPreviewer is not { IsVisible: false } || Scale <= 1)
+        if (ZoomPreviewer is not { IsVisible: false } || Scale <= 1 || _hidesPreview)
         {
             return;
         }
@@ -373,6 +377,36 @@ public class ZoomPanControl : Decorator
     }
 
     /// <summary>
+    /// Zooms around the center to exactly <paramref name="factor"/>, as a zoom preset does: past the deadzone that
+    /// snaps a nearby scale back to 1, but never below 1 while zooming out is avoided.
+    /// </summary>
+    public void ZoomToFactor(double factor, bool showsPreview = true)
+    {
+        if (Child == null || double.IsNaN(factor) || double.IsInfinity(factor) || factor <= 0)
+        {
+            return;
+        }
+
+        _hidesPreview = !showsPreview;
+        if (_hidesPreview)
+        {
+            ZoomPreviewer?.SetInvisible();
+        }
+
+        if (Settings.Zoom.AvoidZoomingOut && factor < 1)
+        {
+            factor = 1.0;
+        }
+
+        if (factor is 1.0)
+        {
+            ZoomPreviewer?.IsVisible = false;
+        }
+
+        SetTransitionsAndScale(factor, CenterPoint(), Settings.Zoom.IsZoomAnimated);
+    }
+
+    /// <summary>
     /// Resets the zoom level to its default state. Optionally allows enabling animations during the reset process.
     /// </summary>
     /// <param name="animated">Determines whether the reset should be animated.</param>
@@ -383,6 +417,8 @@ public class ZoomPanControl : Decorator
             return;
         }
 
+        // A reset hides the preview, and the next zoom shows it as usual
+        _hidesPreview = false;
         ZoomPreviewer?.IsVisible = false;
         SetTransitionsAndScale(1.0, CenterPoint(), animated);
         if (IsUnrestricted)
@@ -403,6 +439,9 @@ public class ZoomPanControl : Decorator
     /// </summary>
     public void ResetZoomSlim()
     {
+        // A reset hides the preview, and the next zoom shows it as usual
+        _hidesPreview = false;
+        ZoomPreviewer?.SetInvisible();
         // A dragged image is placed again even at 1, as when unrestricted panning was turned off after the drag
         if (Scale is 1.0 && !IsUnrestricted && !IsOutsideBounds())
         {
@@ -441,7 +480,7 @@ public class ZoomPanControl : Decorator
 
     /// <summary>
     /// Sets translation values and ensures they are constrained to bounds.
-    /// This method should be used by external controls (like <see cref="Views.UC.ZoomPreviewer"/>) to ensure consistent behavior.
+    /// This method should be used by external controls (like <see cref="Views.Components.ZoomPreviewer"/>) to ensure consistent behavior.
     /// </summary>
     public void SetConstrainedTranslation(double translateX, double translateY)
     {
@@ -507,7 +546,7 @@ public class ZoomPanControl : Decorator
             }
 
             // While aligning, a quick second point is not a double-click that resets the zoom
-            if (e.ClickCount is 2 && Settings.UIProperties.DoubleClickBehavior is 1 &&
+            if (ImageViewerClickBehavior.IsDoubleClick(e.ClickCount) && Settings.UIProperties.DoubleClickBehavior is 1 &&
                 !(Host is ZoomPanHost.Comparison && IsAligning))
             {
                 ResetZoom(Settings.Zoom.IsZoomAnimated);
@@ -626,6 +665,7 @@ public class ZoomPanControl : Decorator
     /// <param name="zoomAtPoint">The point at which the zoom should be centered (optional).</param>
     private void ZoomBy(double targetScale, bool animated = true, Point? zoomAtPoint = null)
     {
+        _hidesPreview = false;
         var center = zoomAtPoint ?? CenterPoint();
 
         if (Settings.Zoom.AvoidZoomingOut && targetScale < 1)
@@ -992,7 +1032,8 @@ public class ZoomPanControl : Decorator
 
     private void UpdatePreviewWindow()
     {
-        if (ZoomPreviewer is null)
+        // Hidden for the zoom that asked for no preview, panning included, until the next zoom that shows it
+        if (ZoomPreviewer is null || _hidesPreview)
         {
             return;
         }

@@ -11,13 +11,13 @@ using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Navigation;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.DebugTools;
 using PicView.Core.FileHistory;
 using PicView.Core.Navigation;
 using PicView.Core.ViewModels;
 using R3;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Avalonia.StartUp;
 
@@ -201,10 +201,28 @@ public sealed class MainWindowLifecycle
     /// never enters the phase, so its titles say No image, while a start with a source enters it at creation
     /// (ADR-0022).
     /// </summary>
-    internal void OpenStartSource(MainWindow window, string source, bool continueFromLeftOff)
+    internal void OpenStartSource(MainWindow window, string source, bool continueFromLeftOff) =>
+        _ = Task.Run(() => OpenStartSourceAsync(window, source, continueFromLeftOff));
+
+    private async Task OpenStartSourceAsync(MainWindow window, string source, bool continueFromLeftOff)
     {
-        _ = Task.Run(() => SourceOpener.OpenAsync(window, _core, source,
-            new OpenOptions(IsStartup: true, ContinueFromLeftOff: continueFromLeftOff)).AsTask());
+        try
+        {
+            var tab = window.ViewModel!.WindowTabs.ActiveTab.CurrentValue;
+            var result = await SourceOpener.OpenAsync(window, _core, source,
+                new OpenOptions(IsStartup: true, ContinueFromLeftOff: continueFromLeftOff), tab).ConfigureAwait(false);
+            // A decoded image reports its own draw. A decode error can still return Loaded with no bitmap.
+            if (result.Outcome == LoadOutcome.Superseded || tab.Model.Image is not null)
+            {
+                return;
+            }
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(MainWindowLifecycle), nameof(OpenStartSourceAsync), e);
+        }
+
+        FirstFrameActivation.Settle(window);
     }
 
     private static StartUpPlan DecideStartUp() =>
@@ -221,16 +239,7 @@ public sealed class MainWindowLifecycle
         {
             _ = Task.Run(async () =>
             {
-                try
-                {
-                    await SourceOpener.OpenAsync(window, _core, plan.ActiveSource!,
-                        new OpenOptions(IsStartup: true, ContinueFromLeftOff: true)).ConfigureAwait(false);
-                }
-                catch (Exception e)
-                {
-                    // The other tabs still restore
-                    DebugHelper.LogDebug(nameof(MainWindowLifecycle), nameof(ShowStartUpMenuOrLastFile), e);
-                }
+                await OpenStartSourceAsync(window, plan.ActiveSource!, continueFromLeftOff: true).ConfigureAwait(false);
 
                 if (plan.HasOtherTabs)
                 {
@@ -253,6 +262,9 @@ public sealed class MainWindowLifecycle
             {
                 desktop.MainWindow = window;
             }
+
+            // The start-up menu is the start's final state: the settings are made once it has rendered
+            FirstFrameActivation.Settle(window);
         }, DispatcherPriority.Send);
     }
 
@@ -464,27 +476,32 @@ public sealed class MainWindowLifecycle
         ?? throw new InvalidOperationException("A main window needs a MainWindowViewModel as its DataContext.");
 
     /// <summary>
-    /// Every Main Window follows its own top most and the shared taskbar progress setting (ADR-0020). Its own
-    /// background is followed from when it is made, before it shows (<see cref="BackgroundManager.Follow"/>).
+    /// Every Main Window follows its own top most and, once the global settings are published, the shared taskbar
+    /// progress setting (ADR-0020). Until then the taskbar progress is read from the record. Its own background is
+    /// followed from when it is made, before it shows (<see cref="BackgroundManager.Follow"/>).
     /// </summary>
     internal static IDisposable FollowSettings(MainWindow window)
     {
         var vm = ViewModelOf(window);
-        var settings = vm.GlobalSettings;
         return Disposable.Combine(
             // Not Skip(1), so a new window takes its top most as it is seeded
             vm.WindowSettings.IsTopMost.Subscribe(topMost => Dispatcher.UIThread.Post(() => window.Topmost = topMost)),
-            settings.IsShowingTaskbarProgress.Skip(1).Subscribe(shown => Dispatcher.UIThread.Post(() =>
-            {
-                if (shown)
+            vm.AppSettings.WhenActive(vm, static (settings, vm) =>
+                settings.IsShowingTaskbarProgress.Skip(1).Subscribe(shown => Dispatcher.UIThread.Post(() =>
                 {
-                    UpdateImage.SetTaskbarProgress(vm, vm.WindowTabs.ActiveTab.CurrentValue);
-                }
-                else
-                {
-                    vm.Core.PlatformService?.StopTaskbarProgress();
-                }
-            })));
+                    if (shown)
+                    {
+                        UpdateImage.SetTaskbarProgress(vm, vm.WindowTabs.ActiveTab.CurrentValue);
+                    }
+                    else
+                    {
+                        vm.Core.PlatformService?.StopTaskbarProgress();
+                    }
+                }))),
+            // The titlebar was built in the style of the time; a later change swaps it
+            vm.AppSettings.WhenActive(window, static (settings, window) =>
+                settings.TitlebarStyle.Skip(1).Subscribe(style =>
+                    Dispatcher.UIThread.Post(() => window.ApplyTitlebarStyle(style)))));
     }
 
     /// <summary>
@@ -505,12 +522,11 @@ public sealed class MainWindowLifecycle
         Dispatcher.UIThread.Post(() =>
         {
             window.SetClipboardCopyService();
-            // The menus go into the main view, which a headless test window has none of
-            if (window.UIHelper.GetMainView is not null)
+            // The menus go into the main view, which a headless test window has none of. A window started with the
+            // simple titlebar gets its drop-down menu when it switches to the standard one
+            if (window.UIHelper.GetMainView is not null && window.SharedTitleBar is not { IsSimple: true })
             {
                 window.UIHelper.AddDropDownMenu(window);
-                window.UIHelper.AddFileMenu(vm);
-                window.UIHelper.AddSettingsMenu(vm);
             }
 
             vm.ToolTip ??= new ToolTipViewModel();
@@ -536,8 +552,15 @@ public sealed class MainWindowLifecycle
     {
         if (sender is MainWindow window)
         {
-            await window.KeybindRouter.KeyDownAsync(new Keybind(e.Key, e.KeyModifiers),
-                window.FocusManager?.GetFocusedElement()).ConfigureAwait(false);
+            var keybind = new Keybind(e.Key, e.KeyModifiers);
+            var focused = window.FocusManager?.GetFocusedElement();
+            // A Docked Tool Window with focus closes on Escape and types in its own text boxes
+            if (window.MainWindowInitializer.ToolWindows.KeyDown(keybind, focused))
+            {
+                return;
+            }
+
+            await window.KeybindRouter.KeyDownAsync(keybind, focused).ConfigureAwait(false);
         }
     }
 

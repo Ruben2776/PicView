@@ -23,7 +23,7 @@ public class ImageOptimizerTests : IDisposable
         SetDefaults();
         TranslationManager.Init();
         ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
-        _core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
+        _core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
         Directory.CreateDirectory(_testDirectory);
     }
 
@@ -46,7 +46,7 @@ public class ImageOptimizerTests : IDisposable
 
         var bytes = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
         var writtenAt = File.GetLastWriteTimeUtc(path);
-        using var vm = new MainWindowViewModel(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings);
+        using var vm = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings);
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Display(new ImageModel { FileInfo = new FileInfo(path), Image = new object(), ImageType = ImageType.Bitmap });
         Assert.False(vm.Availability.CanOptimize.Value);

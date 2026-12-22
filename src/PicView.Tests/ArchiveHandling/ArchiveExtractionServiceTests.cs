@@ -1,8 +1,6 @@
 using System.IO.Compression;
 using PicView.Core.ArchiveHandling;
 using PicView.Core.FileSorting;
-using PicView.Core.Localization;
-using PicView.Core.ViewModels;
 
 namespace PicView.Tests.ArchiveHandling;
 
@@ -97,7 +95,7 @@ public class ArchiveExtractionServiceTests
             File.WriteAllBytes(file1, [0xFF, 0xD8, 0xFF]);
             File.WriteAllBytes(file2, [0x89, 0x50, 0x4E, 0x47]);
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, tempZipPath);
+            ZipFile.CreateFromDirectory(tempDir, tempZipPath);
 
             var service = new ArchiveExtractionService();
 
@@ -140,8 +138,8 @@ public class ArchiveExtractionServiceTests
             File.WriteAllBytes(Path.Combine(tempDir1, "a.jpg"), [0xFF, 0xD8, 0xFF]);
             File.WriteAllBytes(Path.Combine(tempDir2, "b.png"), [0x89, 0x50, 0x4E, 0x47]);
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir1, tempZipPath1);
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir2, tempZipPath2);
+            ZipFile.CreateFromDirectory(tempDir1, tempZipPath1);
+            ZipFile.CreateFromDirectory(tempDir2, tempZipPath2);
 
             var service = new ArchiveExtractionService();
 
@@ -303,7 +301,7 @@ public class ArchiveExtractionServiceTests
                 File.WriteAllBytes(Path.Combine(tempDir, $"page_{i:D2}.jpg"), [0xFF, 0xD8, 0xFF]);
             }
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, tempZipPath);
+            ZipFile.CreateFromDirectory(tempDir, tempZipPath);
 
             var service = new ArchiveExtractionService();
             var prep = await service.PrepareArchiveAsync(tempZipPath, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.Compare));
@@ -359,7 +357,7 @@ public class ArchiveExtractionServiceTests
                 File.WriteAllBytes(Path.Combine(tempDir, $"page_{i:D2}.jpg"), [0xFF, 0xD8, 0xFF]);
             }
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, tempZipPath);
+            ZipFile.CreateFromDirectory(tempDir, tempZipPath);
 
             var service = new ArchiveExtractionService();
             var prep = await service.PrepareArchiveAsync(tempZipPath, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.Compare));
@@ -401,7 +399,7 @@ public class ArchiveExtractionServiceTests
                 File.WriteAllBytes(Path.Combine(tempDir, $"page_{i:D2}.jpg"), [0xFF, 0xD8, 0xFF]);
             }
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, tempZipPath);
+            ZipFile.CreateFromDirectory(tempDir, tempZipPath);
 
             var service = new ArchiveExtractionService();
             var prep = await service.PrepareArchiveAsync(tempZipPath, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.Compare));
@@ -690,7 +688,7 @@ public class ArchiveExtractionServiceTests
                 File.WriteAllBytes(path, [0xFF, 0xD8, 0xFF]);
             }
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(sourceDir, tempZipPath);
+            ZipFile.CreateFromDirectory(sourceDir, tempZipPath);
             return tempZipPath;
         }
         finally
@@ -1543,76 +1541,40 @@ public class ArchiveExtractionServiceTests
     #region Instance Isolation
 
     [Fact]
-    public void TwoInstances_HaveIndependentState()
+    public async Task Cleanup_TwoPreparedServices_LeavesTheOtherArchiveReadable()
     {
-        var serviceA = new ArchiveExtractionService();
-        var serviceB = new ArchiveExtractionService();
+        var folder = Directory.CreateTempSubdirectory("PicViewArchives_").FullName;
+        var first = new ArchiveExtractionService();
+        var second = new ArchiveExtractionService();
+        try
+        {
+            var a = await CreateZipAsync(folder, "a.zip", "a.jpg");
+            var b = await CreateZipAsync(folder, "b.zip", "b.jpg");
+            var order = TestOrderings.ByName(string.CompareOrdinal);
+            Assert.NotNull(await first.PrepareArchiveAsync(a, (_, _) => Task.FromResult(false), order));
+            Assert.NotNull(await second.PrepareArchiveAsync(b, (_, _) => Task.FromResult(false), order));
 
-        // Both should start with null/false state
-        Assert.Null(serviceA.TempZipDirectory);
-        Assert.Null(serviceB.TempZipDirectory);
-        Assert.False(serviceA.IsArchived);
-        Assert.False(serviceB.IsArchived);
+            Assert.Equal(a, first.LastOpenedArchive);
+            Assert.Equal(b, second.LastOpenedArchive);
+            Assert.NotEqual(first.TempZipDirectory, second.TempZipDirectory);
+            first.Cleanup();
 
-        // They are distinct instances
-        Assert.NotSame(serviceA, serviceB);
-    }
-
-    [Fact]
-    public async Task TwoInstances_PrepareDoesNotAffectOther()
-    {
-        var serviceA = new ArchiveExtractionService();
-        var serviceB = new ArchiveExtractionService();
-
-        // Attempt prepare on serviceA with a nonexistent file (returns null but doesn't affect serviceB)
-        await serviceA.PrepareArchiveAsync(
-            @"C:\nonexistent.zip",
-            (_, _) => Task.FromResult(false),
-            TestOrderings.ByName(string.Compare));
-
-        // serviceB should still be in initial state
-        Assert.Null(serviceB.TempZipDirectory);
-        Assert.Null(serviceB.LastOpenedArchive);
-        Assert.False(serviceB.IsArchived);
+            Assert.True(second.IsArchived);
+            var page = await second.ExtractEntryAsync(b, "b.jpg", TestContext.Current.CancellationToken);
+            Assert.True(File.Exists(page));
+            Assert.Equal("b.jpg", second.EntryOf(page!));
+        }
+        finally
+        {
+            first.Cleanup();
+            second.Cleanup();
+            Directory.Delete(folder, true);
+        }
     }
 
     #endregion
 
-    #region TabViewModel Integration
-
-    [Fact]
-    public void TabViewModel_Archives_IsNotNull()
-    {
-        TranslationManager.Init();
-        var tab = new TabViewModel(null!);
-
-        Assert.NotNull(tab.Archives);
-    }
-
-    [Fact]
-    public void TabViewModel_TwoTabs_HaveIndependentArchives()
-    {
-        TranslationManager.Init();
-        var tab1 = new TabViewModel(null!);
-        var tab2 = new TabViewModel(null!);
-
-        Assert.NotSame(tab1.Archives, tab2.Archives);
-    }
-
-    [Fact]
-    public void TabViewModel_Dispose_CleansUpItsArchives()
-    {
-        TranslationManager.Init();
-        var tab = new TabViewModel(null!);
-        var service = tab.Archives;
-
-        // Verify initial state
-        Assert.False(service.HasOpenArchive);
-
-        // Dispose should not throw
-        var exception = Record.Exception(() => tab.Dispose());
-        Assert.Null(exception);
-    }
+    #region Cleanup
 
     [Fact]
     public void Cleanup_PreviousTempDir_DeletesIt()

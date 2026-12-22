@@ -21,7 +21,7 @@ public class TabOverviewViewModelTests
     [Fact]
     public void InsertTab_DoesNotChangeActiveTab_AndKeepsIndex()
     {
-        var vm = new MainWindowViewModel(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings);
+        var vm = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings);
         var tabs = vm.WindowTabs;
         tabs.SetViewFactory(new NoViews());
         var active = tabs.ActiveTab.Value;

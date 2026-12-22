@@ -20,7 +20,25 @@ public class AppSettings
     public Zoom? Zoom { get; set; }
     public StartUp? StartUp { get; set; }
     public Navigation? Navigation { get; set; }
-    public ComparisonSettings? Comparison { get; set; }
+    public AnimationSettings? Animation { get; set; }
+}
+
+/// <summary>
+/// Which of PicView's animations are turned off. Every animation is on by default.
+/// </summary>
+public class AnimationSettings
+{
+    /// <summary>Whether the gallery opens, closes and changes mode at once, without its tween.</summary>
+    public bool DisableGalleryAnimation { get; set; } = false;
+
+    /// <summary>Whether copying skips the dark flash over the image.</summary>
+    public bool DisableCopyAnimation { get; set; } = false;
+
+    /// <summary>Whether the hover bar, click arrows, gallery icon and alt buttons show and hide at once, without fading.</summary>
+    public bool DisableFadeAnimation { get; set; } = false;
+
+    /// <summary>Whether pop-up dialogs, the drop-down menu and tooltips show and hide at once, without animating.</summary>
+    public bool DisableMenuAnimation { get; set; } = false;
 }
 
 public class WindowProperties
@@ -146,12 +164,29 @@ public class UIProperties
     public bool ShowAltInterfaceButtons { get; set; } = true;
 
     /// <summary>
+    /// How every main window's titlebar looks. Stored as a number.
+    /// </summary>
+    public TitlebarStyle TitlebarStyle { get; set; } = TitlebarStyle.Standard;
+
+    /// <summary>Whether the Crop tool window is shown while cropping.</summary>
+    public bool ShowCropWindow { get; set; } = true;
+    public bool ShowSizePreview { get; set; } = true;
+    public bool HideSizePreviewWhenWindowIsOpen { get; set; } = true;
+
+    /// <summary>
     /// Indicates whether the bottom navigation bar is displayed within the application UI.
     /// </summary>
     /// <remarks>
     /// If <see cref="ShowInterface"/> is <c>false</c> it will be hidden regardless.
     /// </remarks>
     public bool ShowBottomNavBar { get; set; } = true;
+
+    /// <summary>
+    /// The bottom bar's buttons, in order, by their <see cref="ToolbarButtonIds"/>. Null is the default layout,
+    /// <see cref="ToolbarButtonIds.Default"/>. Ids that are not known are skipped.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? ToolbarButtons { get; set; }
 
     public bool ShowHoverNavigationBar { get; set; } = true;
 
@@ -215,6 +250,12 @@ public class UIProperties
     public bool RecycleOnSave { get; set; } = true;
 
     /// <summary>
+    /// Whether a picture whose GPano metadata declares a spherical panorama
+    /// is opened as a sphere by itself, without the user asking for it. A plain 2:1 picture stays flat.
+    /// </summary>
+    public bool AutoRecognizePanorama { get; set; } = true;
+
+    /// <summary>
     /// Indicates whether the application limits the background color to just behind the picture.
     /// </summary>
     public bool IsConstrainBackgroundColorEnabled { get; set; } = false;
@@ -225,7 +266,7 @@ public class UIProperties
     public bool ShowPrintPreview { get; set; } = true;
 
     /// <summary>
-    /// 0 => None, 1 => Reset zoom, 2 => Toggle fullscreen
+    /// 0 => None, 1 => Reset zoom, 2 => Toggle fullscreen, 3 => Toggle between 100% zoom and the fit
     /// </summary>
     public int DoubleClickBehavior { get; set; } = 1;
     
@@ -354,8 +395,8 @@ public class ImageScaling
     public bool IsScalingSetToNearestNeighbor { get; set; } = false;
 
     /// <summary>
-    /// Specifies whether images should be displayed side by side in the viewer.
-    /// When enabled, the application shows two images next to each other for comparison purposes.
+    /// Specifies whether two images should be displayed side by side in the viewer.
+    /// Primarily for manga and comic viewing. See <see cref="ComparisonConfig"/> for comparison option.
     /// </summary>
     public bool ShowImageSideBySide { get; set; } = false;
 
@@ -364,36 +405,6 @@ public class ImageScaling
     /// changes: the file order and the images stay the same.
     /// </summary>
     public bool IsSideBySideRightToLeft { get; set; } = false;
-}
-
-public enum ComparisonMode
-{
-    Overlay = 0,
-    Split = 1,
-    Blink = 2,
-    Difference = 3,
-    Synced = 4,
-    PixelInfo = 5
-}
-
-public enum ComparisonBarPosition
-{
-    Bottom = 0,
-    Top = 1,
-    Left = 2,
-    Right = 3
-}
-
-public class ComparisonSettings
-{
-    public ComparisonMode Mode { get; set; } = ComparisonMode.Difference;
-    public double OverlayOpacity { get; set; } = 0.5;
-    public double SplitRatio { get; set; } = 0.5;
-    public bool IsSplitHorizontal { get; set; }
-    public bool IsBlinkFast { get; set; } = true;
-    public double BlinkInterval { get; set; } = 1.0;
-    public bool IsStretchFill { get; set; } = true;
-    public ComparisonBarPosition BarPosition { get; set; } = ComparisonBarPosition.Bottom;
 }
 
 public class Zoom
@@ -509,36 +520,6 @@ public class StartUp
     /// What PicView does at startup when it was not launched with a file. Stored as a number.
     /// </summary>
     public StartUpBehavior Behavior { get; set; } = StartUpBehavior.None;
-
-    /// <summary>
-    /// Read only to migrate it; see <see cref="Behavior"/>.
-    /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? OpenLastFile { get; set; }
-    // Not used yet...
-    public bool OpenSpecificFile { get; set; } = false;
-    // Not used yet...
-    public string OpenSpecificString { get; set; } = "";
-
-    /// <summary>
-    /// Represents the path to the last file accessed or opened.
-    /// </summary>
-    /// <remarks>
-    /// Used to load the file when <see cref="Behavior"/> is <see cref="StartUpBehavior.OpenLastFile"/>.
-    /// Read only to migrate it; see ADR 0042.
-    /// </remarks>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? LastFile { get; set; } = "";
-
-    /// <summary>
-    /// Specifies the initial directory path used by the application at startup.
-    /// </summary>
-    /// <remarks>
-    /// Used to remember directory structure upon startup, when <see cref="Behavior"/> is <see cref="StartUpBehavior.OpenLastFile"/> and <see cref="Sorting.IncludeSubDirectories"/> is <c>true</c>.
-    /// Read only to migrate it; see ADR 0042.
-    /// </remarks>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? StartUpDirectory { get; set; } = "";
 
     /// <summary>
     /// Where the configuration files are stored. Stored as a number.

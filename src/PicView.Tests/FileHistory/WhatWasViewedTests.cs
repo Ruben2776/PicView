@@ -17,8 +17,6 @@ public class WhatWasViewedTests : IDisposable
     {
         SetDefaults();
         Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.LastFile = null;
-        Settings.StartUp.StartUpDirectory = null;
         _tempRoot = Path.Combine(Path.GetTempPath(), "PicView_WhatWasViewedTests_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_tempRoot);
         _configPath = Path.Combine(_tempRoot, "FileHistory.json");
@@ -56,39 +54,7 @@ public class WhatWasViewedTests : IDisposable
     }
 
     [Fact]
-    public void Load_MigratesLastFileAndStartUpDirectoryFromRecord_AndNullsRecord()
-    {
-        Settings.StartUp.LastFile = "C:\\legacy\\last.jpg";
-        Settings.StartUp.StartUpDirectory = "C:\\legacy";
-
-        FileHistoryManager.Initialize(_configPath);
-
-        Assert.Equal("C:\\legacy\\last.jpg", FileHistoryManager.LastFile);
-        Assert.Equal("C:\\legacy", FileHistoryManager.StartUpDirectory);
-        Assert.Null(Settings.StartUp.LastFile);
-        Assert.Null(Settings.StartUp.StartUpDirectory);
-    }
-
-    [Fact]
-    public async Task Load_MigratedLegacyRecord_SavesTheHistoryFileAtOnce()
-    {
-        Settings.StartUp.LastFile = "C:\\legacy\\last.jpg";
-        Settings.StartUp.StartUpDirectory = "C:\\legacy";
-
-        FileHistoryManager.Initialize(_configPath);
-        // The save took the config gate before the load returned, so it has finished once the gate is free
-        await ConfigFolders.Gate.WaitAsync(TestContext.Current.CancellationToken);
-        ConfigFolders.Gate.Release();
-
-        // A crash now loses nothing: the record is empty, and the history file holds them
-        FileHistoryManager.Unload();
-        FileHistoryManager.Initialize(_configPath);
-        Assert.Equal("C:\\legacy\\last.jpg", FileHistoryManager.LastFile);
-        Assert.Equal("C:\\legacy", FileHistoryManager.StartUpDirectory);
-    }
-
-    [Fact]
-    public async Task Load_NothingMigrated_SavesNothing()
+    public async Task Load_WithoutFile_SavesNothing()
     {
         FileHistoryManager.Initialize(_configPath);
         await ConfigFolders.Gate.WaitAsync(TestContext.Current.CancellationToken);
@@ -98,48 +64,41 @@ public class WhatWasViewedTests : IDisposable
     }
 
     [Fact]
-    public void Load_HistoryOff_NullsLegacyRecordValues()
+    public void Load_HistoryOff_ReadsNothingAndWritesNothing()
     {
         Settings.Navigation.IsFileHistoryEnabled = false;
-        Settings.StartUp.LastFile = "C:\\legacy\\last.jpg";
-        Settings.StartUp.StartUpDirectory = "C:\\legacy";
 
         FileHistoryManager.Initialize(_configPath);
 
-        Assert.Null(Settings.StartUp.LastFile);
-        Assert.Null(Settings.StartUp.StartUpDirectory);
         Assert.Null(FileHistoryManager.LastFile);
+        Assert.Null(FileHistoryManager.StartUpDirectory);
         Assert.False(File.Exists(_configPath));
     }
 
     [Fact]
-    public void Load_SecondRunWithNullRecord_KeepsFileValues()
+    public void Load_AfterSave_KeepsLastFileAndStartUpDirectory()
     {
-        Settings.StartUp.LastFile = "C:\\legacy\\last.jpg";
-        Settings.StartUp.StartUpDirectory = "C:\\legacy";
         FileHistoryManager.Initialize(_configPath);
+        FileHistoryManager.LastFile = "C:\\saved\\last.jpg";
+        FileHistoryManager.StartUpDirectory = "C:\\saved";
         FileHistoryManager.SaveToFileAsync().GetAwaiter().GetResult();
 
         FileHistoryManager.Unload();
         FileHistoryManager.Initialize(_configPath);
 
-        Assert.Equal("C:\\legacy\\last.jpg", FileHistoryManager.LastFile);
-        Assert.Equal("C:\\legacy", FileHistoryManager.StartUpDirectory);
+        Assert.Equal("C:\\saved\\last.jpg", FileHistoryManager.LastFile);
+        Assert.Equal("C:\\saved", FileHistoryManager.StartUpDirectory);
     }
 
     [Fact]
-    public void Load_FileValueWinsOverRecord()
+    public void Load_ReadsLastFileAndStartUpDirectoryFromFile()
     {
         File.WriteAllText(_configPath, "{\"LastFile\":\"C:\\\\file.jpg\",\"StartUpDirectory\":\"C:\\\\dir\"}");
-        Settings.StartUp.LastFile = "C:\\legacy\\last.jpg";
-        Settings.StartUp.StartUpDirectory = "C:\\legacy";
 
         FileHistoryManager.Initialize(_configPath);
 
         Assert.Equal("C:\\file.jpg", FileHistoryManager.LastFile);
         Assert.Equal("C:\\dir", FileHistoryManager.StartUpDirectory);
-        Assert.Null(Settings.StartUp.LastFile);
-        Assert.Null(Settings.StartUp.StartUpDirectory);
     }
 
     [Fact]

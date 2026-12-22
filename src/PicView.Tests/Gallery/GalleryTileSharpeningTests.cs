@@ -688,7 +688,7 @@ public sealed class GalleryTileSharpeningTests : IDisposable
             saveGallerySettings: static () => ValueTask.FromResult(true));
         _core.InitializeNavigation(TestTabServices.For(cache, thumbnails), new NavigationService());
         _window = new TestMainWindow(new NoOpModeAdapter()) { Width = width, Height = height };
-        var vm = new MainWindowViewModel(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings);
+        var vm = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings);
         _window.DataContext = vm;
         _tab = vm.WindowTabs.ActiveTab.Value;
         _tab.Initialize();

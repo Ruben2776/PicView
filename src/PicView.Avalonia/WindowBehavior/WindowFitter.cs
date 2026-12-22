@@ -4,10 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.Gallery;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Avalonia.WindowBehavior;
 
@@ -191,7 +191,8 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     /// another tab becomes active, the active tab is turned or flipped, the tab strip or a bar shows or hides, the
     /// Window Mode changes, zoom to fit, scrolling or side by side turns on or off, Zoom Resizes Window turns on or off
     /// or, with it on in an AutoFit window, the active tab's Zoom Factor changes, the active tab's gallery changes
-    /// its mode, dock, size or stretch, or whether its Expanded Gallery returns to docked, the active tab changes its
+    /// its mode, dock, size or stretch, or whether its Expanded Gallery returns to docked, a Tool Window docks,
+    /// leaves its edge or changes its docked size, the active tab changes its
     /// Tab View, as a crop opens or closes, or, in a Fixed Window, its content is laid out at another size, or the
     /// window's scaling or position puts it on another screen than the one it was last fitted against. A new image is
     /// fitted at the highest priority and published with the cause <see cref="FitCause.NewImage"/>; a tab that shows
@@ -258,7 +259,10 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                         : Observable.Return(Unit.Default)).Switch())
                 .Switch().Skip(1)
                 .Subscribe(_ => FitSoon()),
-            vm.GlobalSettings.WindowMargin.Skip(1).Subscribe(_ => FitSoon()),
+            // Once the settings are published; until then every Fit reads the stored margin, which they start from,
+            // so publishing them fits nothing again
+            vm.AppSettings.WhenActive(this, static (settings, fitter) =>
+                settings.WindowMargin.Skip(1).Subscribe(fitter, static (_, f) => f.FitSoon())),
             // Only the shown tab's gallery, so a gallery docking in a background tab fits nothing. It may change off the
             // UI thread, as FitSoon allows
             vm.WindowTabs.ActiveTab.Select(static tab => tab.Gallery.Appearance.AsObservable().Skip(1)).Switch()
@@ -273,6 +277,8 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             vm.WindowTabs.ActiveTab.Select(static tab => tab.ViewKind.AsObservable().Skip(1)).Switch()
                 .Subscribe(_ => FitSoon()),
             FollowContentBounds(vm),
+            // A Tool Window docks, leaves its edge or is resized by its splitter, which changes the Reserved Space
+            window.SharedToolDock?.ReservedWidth.Skip(1).Subscribe(_ => FitSoon()) ?? Disposable.Empty,
             // Only this window's size, as it changes on the UI thread
             window.GetPropertyChangedObservable(Window.ClientSizeProperty).ToObservable()
                 .Subscribe(change =>
@@ -634,6 +640,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }
         else if (tab.CurrentView.Value is StartUpMenu menu)
         {
+            TellDockTheUnusedSpace(double.NaN, double.NaN);
             FitStartUpMenu(menu);
         }
     }
@@ -672,7 +679,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }
 
         var (width, height) = ImageFitter.WindowAvailableArea(windowSize.Width, windowSize.Height,
-            GetReservedSpace(vm));
+            GetReservedSpace(vm, DockedTools()));
         menu.Width = width;
         menu.Height = height;
     }
@@ -715,7 +722,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         var state = vm.WindowModeState.CurrentValue;
         var contentSize = _readContentSize();
         var screen = _readScreen();
-        var fit = ImageFitter.Fit(new FitInput
+        var input = new FitInput
         {
             ImageWidth = sizes.Width,
             ImageHeight = sizes.Height,
@@ -728,14 +735,41 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             ScrollEnabled = vm.WindowSettings.IsScrollingEnabled.CurrentValue,
             WindowZoomFactor = WindowZoomFactor(vm),
             Screen = screen,
-            ScreenMargin = vm.GlobalSettings.WindowMargin.CurrentValue,
+            ScreenMargin = vm.AppSettings.WindowMargin,
             WindowContentWidth = contentSize.Width,
             WindowContentHeight = contentSize.Height,
-            ReservedSpace = GetReservedSpace(vm)
-        });
+            ReservedSpace = GetReservedSpace(vm, DockedTools())
+        };
+        // A docked tool takes the Unused Space: the screen's beside an AutoFit window, else the window's beside the
+        // image. Neither depends on the tools' width, so the dock takes its new width first, and the image is fitted
+        // once, beside it
+        if (state.FitMode is FitMode.AutoFit)
+        {
+            TellDockTheUnusedSpace(double.NaN, ImageFitter.UnusedScreenWidth(input));
+        }
+        else
+        {
+            TellDockTheUnusedSpace(ImageFitter.UsedWidth(input), double.NaN);
+        }
+
+        var tools = DockedTools();
+        input = input with
+        {
+            // The content is laid out beside the width the tools took at the last layout until the next one
+            WindowContentWidth = Math.Max(0,
+                input.WindowContentWidth - (tools - (window.SharedToolDock?.LaidOutReservedWidth ?? tools))),
+            ReservedSpace = input.ReservedSpace with { ToolWidth = tools }
+        };
+        var fit = ImageFitter.Fit(input);
         if (fit.WindowWidth is 0 || fit.WindowHeight is 0)
         {
             return false;
+        }
+
+        // A docked tool's least width holds the window wider than a very narrow image needs
+        if (window.SharedToolDock?.LeastDockWidth.CurrentValue is { } least && fit.WindowWidth < least)
+        {
+            fit = fit with { WindowWidth = least };
         }
 
         _fittedScreen = screen;
@@ -823,7 +857,16 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         };
     }
 
-    internal static ReservedSpace GetReservedSpace(MainWindowViewModel vm)
+    private void TellDockTheUnusedSpace(double imageUsedWidth, double unusedScreenWidth)
+    {
+        window.SharedToolDock?.SetUnusedSpace(imageUsedWidth, unusedScreenWidth);
+    }
+
+    // The room this window's Docked Tool Windows take, which is none in a window without a dock
+    private double DockedTools() => window.SharedToolDock?.ReservedWidth.CurrentValue ?? 0;
+
+    /// <param name="dockedToolsWidth">The width the window's Docked Tool Windows take.</param>
+    internal static ReservedSpace GetReservedSpace(MainWindowViewModel vm, double dockedToolsWidth = 0)
     {
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
         var gallery = tab.Gallery;
@@ -840,6 +883,6 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
 
         // What the window shows, not the settings: hiding the interface hides the bottom bar but keeps its setting
         return ReservedSpace.For(vm.WindowTabs.Tabs.CurrentValue.Count, vm.Interface.Value, galleryWidth,
-            galleryHeight);
+            galleryHeight) with { ToolWidth = dockedToolsWidth };
     }
 }

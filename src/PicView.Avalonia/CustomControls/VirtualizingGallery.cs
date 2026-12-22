@@ -623,8 +623,9 @@ public class VirtualizingGallery : VirtualizingPanel
             }
         }
 
-        // Masonry keeps what it shows, and every item before it, where it is when their details arrive later
-        if (IsExpanded && DisplayMode is GalleryDisplayMode.Masonry)
+        // Masonry and the spanning Grid keep what they show, and every item before it, where it is when their details
+        // arrive later. The layout ignores this in other layouts
+        if (IsExpanded && DisplayMode is GalleryDisplayMode.Masonry or GalleryDisplayMode.Grid)
         {
             _layout.KeepPlacedThrough(endIndex);
         }

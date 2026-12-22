@@ -111,6 +111,36 @@ public class ResizeImageViewModelSaveTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveImage_NoResizeOtherFormat_ConvertsAtTheImagesOwnSize()
+    {
+        var path = WriteImage("a.png", 4, 2);
+        var (_, resizeVm, tab) = await CreateAsync(path);
+        AskFor(resizeVm, 2, 1);
+        resizeVm.IsNoResize.Value = true;
+        // WebP
+        resizeVm.SelectedConversionIndex.Value = 3;
+
+        await resizeVm.SaveImage();
+
+        var converted = Path.ChangeExtension(path, ".webp");
+        Assert.Equal(converted, tab.Model.FileInfo?.FullName);
+        Assert.False(File.Exists(path));
+        AssertSize(converted, 4, 2);
+    }
+
+    [Fact]
+    public async Task IsNoResize_AsksForTheImagesOwnPixels()
+    {
+        var path = WriteImage("a.png", 4, 2);
+        var (_, resizeVm, _) = await CreateAsync(path);
+        AskFor(resizeVm, 2, 1);
+
+        resizeVm.IsNoResize.Value = true;
+
+        Assert.Equal(("4", "2"), (resizeVm.DesiredPixelWidth.Value, resizeVm.DesiredPixelHeight.Value));
+    }
+
+    [Fact]
     public async Task SaveImage_SingleImage_AsksForAPathAndWrites()
     {
         var (mainVm, resizeVm, tab) = await CreateAsync(null);
@@ -139,7 +169,7 @@ public class ResizeImageViewModelSaveTests : IDisposable
     {
         var path = WriteImage("a.png", 4, 2);
         var (mainVm, resizeVm, tab) = await CreateAsync(path);
-        mainVm.Core.Effects = await RenderBlueAsync(tab);
+        mainVm.Effects = await RenderBlueAsync(tab);
         AskFor(resizeVm, 2, 1);
 
         await resizeVm.SaveImage();
@@ -238,7 +268,7 @@ public class ResizeImageViewModelSaveTests : IDisposable
             return new ImageModel { FileInfo = file, PixelWidth = info.Width, PixelHeight = info.Height };
         });
         core.InitializeNavigation(TestTabServices.For(core.SharedCache), new NavigationService());
-        var mainVm = new MainWindowViewModel(core, new TranslationViewModel(), StartedSettings.New(),
+        var mainVm = new MainWindowViewModel(core, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
             new GallerySharedSettingsViewModel());
         _disposables.Add(mainVm);
         var tab = mainVm.WindowTabs.ActiveTab.CurrentValue;
@@ -270,7 +300,6 @@ public class ResizeImageViewModelSaveTests : IDisposable
             using var shown = new MagickImage(file);
             return Task.FromResult<MagickImage?>(new MagickImage(MagickColors.Blue, shown.Width, shown.Height));
         });
-        _disposables.Add(effects);
         var published = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var subscription = effects.Rendered.Subscribe(_ => published.TrySetResult());
 

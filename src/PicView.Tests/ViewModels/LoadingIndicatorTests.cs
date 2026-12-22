@@ -21,11 +21,11 @@ public class LoadingIndicatorTests
         TranslationManager.Init();
         ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
         _core = new CoreViewModel(null, _ => new ImageModel(),
-            StartedSettings.New());
+            GlobalSettingsAccess.Active(StartedSettings.New()));
     }
 
     private MainWindowViewModel NewWindow(TabViewModel? firstTab = null) =>
-        new(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings, firstTab);
+        new(_core, _core.Translation, _core.AppSettings, _core.GallerySettings, firstTab);
 
     private static void ShowTitlebar(MainWindowViewModel vm, bool shown) => vm.WindowSettings.ShowInterface.Value = shown;
 

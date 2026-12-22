@@ -74,7 +74,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.WindowTabs.NextFile().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(NextButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(NextButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => PrevButton.Click += h,
@@ -88,7 +88,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.WindowTabs.PrevFile().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(PrevButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(PrevButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => Next10Button.Click += h,
@@ -102,7 +102,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.WindowTabs.Next10().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(Next10Button)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(Next10Button)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => Next100Button.Click += h,
@@ -116,7 +116,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.WindowTabs.Next100().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(Next100Button)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(Next100Button)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => Prev10Button.Click += h,
@@ -130,7 +130,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.WindowTabs.Prev10().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(Prev10Button)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(Prev10Button)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => Prev100Button.Click += h,
@@ -144,7 +144,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.WindowTabs.Prev100().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(PrevFolderButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(PrevFolderButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => FirstImageButton.Click += h,
@@ -158,7 +158,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.WindowTabs.FirstFile().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(FirstImageButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(FirstImageButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => LastImageButton.Click += h,
@@ -172,7 +172,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.WindowTabs.LastFile().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(LastImageButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(LastImageButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => NextFolderButton.Click += h,
@@ -186,7 +186,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.ActionRunner.Run(Actions.NextFolder).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(NextFolderButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(NextFolderButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => PrevFolderButton.Click += h,
@@ -200,7 +200,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.ActionRunner.Run(Actions.PrevFolder).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(PrevFolderButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(PrevFolderButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
 
 
@@ -215,7 +215,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.ActionRunner.Run(Actions.NextArchive).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(NextArchiveButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(NextArchiveButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
 
         Observable.FromEventHandler<RoutedEventArgs>(h => PrevArchiveButton.Click += h,
@@ -229,7 +229,7 @@ public partial class NavigationDialog : AnimatedPopUp
                 var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
 
                 await vm.ActionRunner.Run(Actions.PrevArchive).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(PrevArchiveButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(PrevArchiveButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
     }
 

@@ -6,9 +6,9 @@
     x:DataType="viewModels:CoreViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations"
     xmlns:fileSearch="clr-namespace:PicView.Core.FileSearch;assembly=PicView.Core"
     xmlns:popUps="clr-namespace:PicView.Avalonia.Views.UC.PopUps"
-    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <customControls:AnimatedPopUp.Resources>
@@ -121,7 +121,7 @@
                                             TextWrapping="Wrap" />
 
                                         <ToolTip.Tip>
-                                            <uc:FileThumbnailToolTip FilePath="{Binding File.FullName}" Thumbnail="{Binding GetThumbnail}" />
+                                            <decorations:FileThumbnailToolTip FilePath="{Binding File.FullName}" Thumbnail="{Binding GetThumbnail}" />
                                         </ToolTip.Tip>
                                     </Button>
                                 </DataTemplate>

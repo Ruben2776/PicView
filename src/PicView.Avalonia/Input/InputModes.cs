@@ -1,7 +1,8 @@
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ImageDecoding;
 using PicView.Core.ViewModels;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.Input;
 
@@ -24,6 +25,7 @@ public static class InputModes
             IsRenaming: vm.IsEditableTitlebarOpen.CurrentValue,
             IsCropping: activeTab?.CropService?.IsCropping ?? false,
             IsMotionPhotoActive: activeTab?.CurrentView.Value is NavigableView { Viewer: ImageViewer { IsMotionPhotoActive: true } },
+            IsPanoramaActive: activeTab?.CurrentView.Value is NavigableView { Viewer: ImageViewer { IsPanoramaActive: true } },
             IsAnimatedImageActive: IsAnimated(activeTab?.Model?.ImageType) ||
                                    IsAnimated(activeTab?.SecondaryImageType.CurrentValue),
             IsGalleryExpanded: activeTab?.Gallery.IsGalleryExpanded.CurrentValue ?? false);

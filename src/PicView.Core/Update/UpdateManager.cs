@@ -36,36 +36,30 @@ public static class UpdateManager
     /// <summary>
     ///     Checks for updates and installs if a newer version is available
     /// </summary>
-    public static async Task<bool> UpdateCurrentVersion(IPlatformSpecificUpdate platformUpdate)
+    public static Task<bool> UpdateCurrentVersion(IPlatformSpecificUpdate platformUpdate)
     {
-        // Create temporary directory for update files
-        var tempPath = CreateTemporaryDirectory();
-        var tempJsonPath = Path.Combine(tempPath, "update.json");
-
-        // Check if update is needed
-        // ReSharper disable once JoinDeclarationAndInitializer
-        Version? currentVersion;
 #if DEBUG
-        currentVersion = ForceUpdate ? new Version("3.0.0.3") : VersionHelper.GetAssemblyVersion();
+        var currentVersion = ForceUpdate ? new Version("3.0.0.3") : VersionHelper.GetAssemblyVersion();
         Debug.Assert(currentVersion != null);
 #else
-        currentVersion = VersionHelper.GetAssemblyVersion();
+        var currentVersion = VersionHelper.GetAssemblyVersion();
 #endif
-        
-        var updateInfo = await DownloadAndParseUpdateInfo(tempJsonPath).ConfigureAwait(false);
-        if (updateInfo == null)
-        {
-            return false;
-        }
+        return UpdateCurrentVersion(platformUpdate, currentVersion, CreateTemporaryDirectory(), DownloadUpdateJson);
+    }
 
-        var remoteVersion = new Version(updateInfo.Version);
-        if (remoteVersion <= currentVersion)
+    internal static async Task<bool> UpdateCurrentVersion(IPlatformSpecificUpdate platformUpdate,
+        Version? currentVersion, string tempPath, Func<string, string, Task<bool>> download)
+    {
+        var tempJsonPath = Path.Combine(tempPath, "update.json");
+        var updateInfo = await DownloadAndParseUpdateInfo(tempJsonPath, download).ConfigureAwait(false);
+        if (updateInfo is null || !Version.TryParse(updateInfo.Version, out var remoteVersion) ||
+            remoteVersion <= currentVersion)
         {
             return false;
         }
 
         // Handle update based on platform and installation type
-        await (platformUpdate?.HandlePlatformUpdate(updateInfo, tempPath)).ConfigureAwait(false);
+        await platformUpdate.HandlePlatformUpdate(updateInfo, tempPath).ConfigureAwait(false);
         return true;
     }
 
@@ -82,15 +76,16 @@ public static class UpdateManager
     /// <summary>
     ///     Downloads and parses the update information
     /// </summary>
-    private static async Task<UpdateInfo?> DownloadAndParseUpdateInfo(string tempJsonPath)
+    private static async Task<UpdateInfo?> DownloadAndParseUpdateInfo(string tempJsonPath,
+        Func<string, string, Task<bool>> download)
     {
         // Try primary URL first, fallback to secondary if needed
-        if (await DownloadUpdateJson(PrimaryUpdateUrl, tempJsonPath).ConfigureAwait(false))
+        if (await download(PrimaryUpdateUrl, tempJsonPath).ConfigureAwait(false))
         {
             return await ParseUpdateJson(tempJsonPath).ConfigureAwait(false);
         }
 
-        if (!await DownloadUpdateJson(FallbackUpdateUrl, tempJsonPath).ConfigureAwait(false))
+        if (!await download(FallbackUpdateUrl, tempJsonPath).ConfigureAwait(false))
         {
             return null;
         }

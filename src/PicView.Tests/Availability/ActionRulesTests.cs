@@ -117,6 +117,34 @@ public class ActionRulesTests
     }
 
     [Fact]
+    public void CanTransform_PanoramaOpen_IsFalse() =>
+        Assert.False(Answer(ActionRule.CanTransform, Shown() with { IsPanoramaOpen = true }));
+
+    [Fact]
+    public void CanCrop_PanoramaOpen_IsFalse() =>
+        Assert.False(Answer(ActionRule.CanCrop, Shown() with { IsPanoramaOpen = true }));
+
+    [Fact]
+    public void CanResetZoom_PanoramaOpen_IsTrue() =>
+        Assert.True(Answer(ActionRule.CanResetZoom, Shown() with { IsPanoramaOpen = true }));
+
+    [Fact]
+    public void CanResetZoom_GalleryExpanded_IsFalse() =>
+        Assert.False(Answer(ActionRule.CanResetZoom, Shown() with { IsGalleryExpanded = true }));
+
+    [Fact]
+    public void CanZoom_ScrollingEnabledPanoramaOpen_IsTrue() =>
+        Assert.True(Answer(ActionRule.CanZoom, Shown() with { IsScrollingEnabled = true, IsPanoramaOpen = true }));
+
+    [Fact]
+    public void CanZoom_ScrollingEnabledPanoramaClosed_IsFalse() =>
+        Assert.False(Answer(ActionRule.CanZoom, Shown() with { IsScrollingEnabled = true }));
+
+    [Fact]
+    public void CanZoom_GalleryExpandedPanoramaOpen_IsFalse() =>
+        Assert.False(Answer(ActionRule.CanZoom, Shown() with { IsGalleryExpanded = true, IsPanoramaOpen = true }));
+
+    [Fact]
     public void CanSort_OffWhileFollowingTheSystemSorting()
     {
         Assert.True(Answer(ActionRule.CanSort, Nothing));
@@ -145,7 +173,6 @@ public class ActionRulesTests
     [InlineData(Actions.Reload, ActionRule.HasFile)]
     [InlineData(Actions.ShowFileProperties, ActionRule.HasFile)]
     [InlineData(Actions.Search, ActionRule.HasFile)]
-    [InlineData(Actions.ConvertWindow, ActionRule.HasFile)]
     [InlineData(Actions.NextFolder, ActionRule.HasFile)]
     [InlineData(Actions.PrevFolder, ActionRule.HasFile)]
     [InlineData(Actions.NextArchive, ActionRule.HasFile)]
@@ -173,8 +200,12 @@ public class ActionRulesTests
     [InlineData(Actions.SortFilesDescending, ActionRule.CanSort)]
     [InlineData(Actions.ZoomIn, ActionRule.CanZoom)]
     [InlineData(Actions.ZoomOut, ActionRule.CanZoom)]
-    [InlineData(Actions.ResetZoom, ActionRule.CanTransform)]
-    [InlineData(Actions.ResetZoomAndRotations, ActionRule.CanTransform)]
+    [InlineData(Actions.ZoomTo50, ActionRule.CanZoom)]
+    [InlineData(Actions.ZoomTo100, ActionRule.CanZoom)]
+    [InlineData(Actions.ZoomTo150, ActionRule.CanZoom)]
+    [InlineData(Actions.ZoomTo200, ActionRule.CanZoom)]
+    [InlineData(Actions.ResetZoom, ActionRule.CanResetZoom)]
+    [InlineData(Actions.ResetZoomAndRotations, ActionRule.CanResetZoom)]
     [InlineData(Actions.RotateLeft, ActionRule.CanTransform)]
     [InlineData(Actions.RotateRight, ActionRule.CanTransform)]
     [InlineData(Actions.Rotate0, ActionRule.CanTransform)]
@@ -208,6 +239,22 @@ public class ActionRulesTests
     public void RuleOf_UnruledAction_IsAlways(string action)
     {
         Assert.Equal(ActionRule.Always, ActionRules.RuleOf(action));
+    }
+
+    /// <summary>
+    /// A window always opens, and its view follows what its Main Window shows, so no Window Action is ruled.
+    /// </summary>
+    [Fact]
+    public void RuleOf_EveryWindowAction_IsAlways()
+    {
+        var windowActions = typeof(Actions).GetFields()
+            .Where(field => field is { IsLiteral: true, FieldType.Name: nameof(String) })
+            .Select(field => (string)field.GetRawConstantValue()!)
+            .Where(KeybindCategoryDefinition.IsWindowAction)
+            .ToList();
+
+        Assert.Contains(Actions.ConvertWindow, windowActions);
+        Assert.All(windowActions, action => Assert.Equal(ActionRule.Always, ActionRules.RuleOf(action)));
     }
 
     [Fact]

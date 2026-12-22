@@ -58,6 +58,53 @@ public class ZoomPanControlTests
     }
 
     [AvaloniaFact]
+    public void ZoomToFactor_InsideTheDeadzone_RaisesTheExactFactor()
+    {
+        var control = Control(out var raised);
+
+        control.ZoomToFactor(1.03); // DeadzoneTolerance defaults to 0.05
+
+        Assert.Equal([1.03], raised);
+    }
+
+    [AvaloniaFact]
+    public void ZoomToFactor_BelowOneWithAvoidZoomingOut_StaysAtOne()
+    {
+        Settings.Zoom.AvoidZoomingOut = true;
+        var control = Control(out var raised);
+
+        control.ZoomToFactor(0.5);
+
+        Assert.Empty(raised);
+        Assert.Equal(1.0, control.Scale);
+    }
+
+    [AvaloniaFact]
+    public void ZoomToFactor_BelowOneWithoutAvoidZoomingOut_RaisesIt()
+    {
+        Settings.Zoom.AvoidZoomingOut = false;
+        var control = Control(out var raised);
+
+        control.ZoomToFactor(0.5);
+
+        Assert.Equal([0.5], raised);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(double.NaN)]
+    [InlineData(0.0)]
+    [InlineData(-1.0)]
+    public void ZoomToFactor_InvalidFactor_RaisesNothing(double factor)
+    {
+        Settings.Zoom.AvoidZoomingOut = false;
+        var control = Control(out var raised);
+
+        control.ZoomToFactor(factor);
+
+        Assert.Empty(raised);
+    }
+
+    [AvaloniaFact]
     public void ZoomWithPointerWheelCore_In_RaisesOnePlusTheZoomSpeed()
     {
         Settings.Zoom.ZoomSpeed = 0.3;

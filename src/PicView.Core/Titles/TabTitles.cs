@@ -53,7 +53,10 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
             tab.NavigationIndex.Subscribe(_ => Mark()),
             tab.MaxIndex.Subscribe(_ => Mark()),
             tab.IsShowingPair.Skip(1).Subscribe(_ => Mark()),
-            tab.Services?.GlobalSettings.IsShowingFullPathInTitleBar.Skip(1).Subscribe(_ => Mark()) ?? Disposable.Empty);
+            // Once the settings are published; until then the title reads the record
+            tab.Services?.AppSettings.WhenActive(this, static (settings, titles) =>
+                settings.IsShowingFullPathInTitleBar.Skip(1).Subscribe(titles, static (_, t) => t.Mark()))
+            ?? Disposable.Empty);
         SaysLoading = Observable.Create<bool, TabTitles>(this, static (observer, titles) =>
         {
             PropertyChangedEventHandler onChanged = (_, _) => PublishPhase(observer, titles);
@@ -301,7 +304,7 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
             }
 
             // The published value, as a binding reads the titles inside its notification, maybe before the write-through
-            var fullPath = _tab.Services?.GlobalSettings.IsShowingFullPathInTitleBar.CurrentValue
+            var fullPath = _tab.Services?.AppSettings.IsShowingFullPathInTitleBar
                            ?? Settings.UIProperties.ShowFullPathInTitleBar;
             _title = fullPath ? titles.FilePathTitle : titles.BaseTitle;
             _windowTitle = titles.TitleWithAppName;

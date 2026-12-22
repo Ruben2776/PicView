@@ -34,7 +34,7 @@ public class GalleryItemBadgeTests
         {
             _gallerySettings = new GallerySharedSettingsViewModel();
             var mainVm = new MainWindowViewModel(null!, new TranslationViewModel(),
-                StartedSettings.New(), _gallerySettings);
+                GlobalSettingsAccess.Active(StartedSettings.New()), _gallerySettings);
             _itemVm = new GalleryItemViewModel { IsMotionPhoto = { Value = true } };
 
             var window = new Window { DataContext = mainVm };

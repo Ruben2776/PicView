@@ -1,0 +1,110 @@
+<UserControl
+    Height="{CompiledBinding BottombarHeight.Value}"
+    IsVisible="{CompiledBinding IsBottomToolbarShown.Value}"
+    x:Class="PicView.Avalonia.Views.Components.BottomBar"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+
+        <ContextMenu x:Key="BottomMenu">
+            <!--  Hide bottom bar  -->
+            <customControls:StyledMenuItem
+                Command="{Binding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+                Header="{CompiledBinding Translation.HideBottomToolbar.Value,
+                                         Mode=OneWay}">
+                <MenuItem.Icon>
+                    <Image
+                        Height="12"
+                        Source="{StaticResource Panel-Bottom}"
+                        Width="12" />
+                </MenuItem.Icon>
+            </customControls:StyledMenuItem>
+        </ContextMenu>
+
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!--
+            Brushes in a style rather than set on the border, so BorderPulse can tint them and they fade back.
+            The border edges every side in the background color, so the pulse outlines the whole bar without resizing it
+        -->
+        <Style Selector="Border#MainBottomBorder">
+            <Setter Property="Background" Value="{DynamicResource BottomBarBackgroundColor}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BottomBarBackgroundColor}" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Duration="0:0:0.4" Property="BorderBrush" />
+                    <BrushTransition Duration="0:0:0.4" Property="Background" />
+                </Transitions>
+            </Setter>
+        </Style>
+
+        <!--  The toolbar button picker has opened. BottomBarController adds the tinted background and takes both away again  -->
+        <Style Selector="Border#MainBottomBorder.searchPulse">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border
+        BorderThickness="1"
+        ContextMenu="{StaticResource BottomMenu}"
+        Height="{CompiledBinding BottombarHeight.Value,
+                                 Mode=OneWay}"
+        x:Name="MainBottomBorder">
+        <Panel>
+            <customControls:ToolbarHostPanel x:Name="ToolbarHost">
+                <customControls:ResponsiveToolbarPanel
+                    ClipToBounds="True"
+                    DragDrop.AllowDrop="True"
+                    x:Name="ButtonsPanel" />
+                <customControls:IconButton
+                    Background="{DynamicResource BottomBarToolBtnBackground}"
+                    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+                    BorderThickness="1,0"
+                    Classes="BottomBarHover"
+                    Foreground="{DynamicResource BottomBarForegroundColor}"
+                    HorizontalAlignment="Right"
+                    Icon="{StaticResource EllipsisVerticalImage}"
+                    IconHeight="16"
+                    IconWidth="16"
+                    IsRepeatEnabled="False"
+                    IsVisible="False"
+                    Width="30"
+                    x:Name="OverflowButton">
+                    <customControls:IconButton.Flyout>
+                        <MenuFlyout Placement="Top" />
+                    </customControls:IconButton.Flyout>
+                </customControls:IconButton>
+            </customControls:ToolbarHostPanel>
+
+            <Path
+                Data="{StaticResource GripGeometry}"
+                Fill="{DynamicResource BottomBarForegroundColor}"
+                Height="10"
+                HorizontalAlignment="Right"
+                IsVisible="{Binding !IsAutoFit.Value}"
+                Margin="0,0,3,2"
+                Opacity=".7"
+                Stretch="Fill"
+                Stroke="{DynamicResource BottomBarBorderColor}"
+                StrokeThickness="1"
+                VerticalAlignment="Bottom"
+                Width="10"
+                WindowDecorationProperties.ElementRole="ResizeSE"
+                x:Name="ResizeGrip" />
+
+            <Rectangle
+                Fill="{DynamicResource BottomBarBorderColor}"
+                Height="1"
+                HorizontalAlignment="Stretch"
+                IsHitTestVisible="False"
+                VerticalAlignment="Top" />
+        </Panel>
+    </Border>
+</UserControl>

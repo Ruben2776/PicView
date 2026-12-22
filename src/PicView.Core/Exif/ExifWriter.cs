@@ -601,16 +601,23 @@ public static class ExifWriter
     public static Task<bool> RemoveImageMetaData(FileInfo fileInfo) =>
         ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
         {
-            // Strip drops the colour profile too, which would change the colours of a wide-gamut image
-            var colorProfile = magickImage.GetColorProfile();
-            magickImage.Strip();
-            if (colorProfile is not null)
-            {
-                magickImage.SetProfile(colorProfile);
-            }
-
+            StripMetadata(magickImage);
             return true;
         }, nameof(ExifWriter), nameof(RemoveImageMetaData));
+
+    /// <summary>
+    /// Removes the metadata from an image about to be encoded: Exif, XMP, IPTC and comments. The colour profile is kept.
+    /// </summary>
+    internal static void StripMetadata(IMagickImage<byte> image)
+    {
+        // Strip drops the colour profile too, which would change the colours of a wide-gamut image
+        var colorProfile = image.GetColorProfile();
+        image.Strip();
+        if (colorProfile is not null)
+        {
+            image.SetProfile(colorProfile);
+        }
+    }
 
     /// <summary>
     /// Adds authors metadata to the EXIF profile of the specified image file.

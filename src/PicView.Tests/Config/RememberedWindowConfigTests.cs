@@ -1,11 +1,12 @@
 using PicView.Core.Config;
+using PicView.Core.ToolWindows;
 
 namespace PicView.Tests.Config;
 
 public sealed class RememberedWindowConfigTests : IDisposable
 {
     private static readonly string[] Configs =
-        ["BatchResize", "Convert", "Effects", "ImageInfo", "Keybinding", "Print", "Resize", "Settings"];
+        ["BatchResize", "Crop", "Effects", "ImageInfo", "Keybinding", "Print", "Resize", "Settings"];
 
     private static readonly string[] Scenarios =
         ["RoundTrip", "BomFile", "MissingFile", "CorruptFile", "EmptyFile", "NonFiniteSize"];
@@ -48,7 +49,7 @@ public sealed class RememberedWindowConfigTests : IDisposable
         {
             "BatchResize" => Check(new BatchResizeWindowConfig(), () => new BatchResizeWindowConfig(), scenario, null,
                 null),
-            "Convert" => Check(new ConvertWindowConfig(), () => new ConvertWindowConfig(), scenario, null, null),
+            "Crop" => Check(new CropWindowConfig(), () => new CropWindowConfig(), scenario, null, null),
             "Effects" => Check(new EffectsWindowConfig(), () => new EffectsWindowConfig(), scenario, null, null),
             "ImageInfo" => Check(new ImageInfoWindowConfig(), () => new ImageInfoWindowConfig(), scenario, 850, 495),
             "Keybinding" => Check(new KeybindingWindowConfig(), () => new KeybindingWindowConfig(), scenario, null,
@@ -85,15 +86,17 @@ public sealed class RememberedWindowConfigTests : IDisposable
     }
 
     [Fact]
-    public async Task SettingsWindowConfig_SaveThenLoad_KeepsLastTab()
+    public async Task SettingsWindowConfig_SaveThenLoad_KeepsLastTabAndScrollOffset()
     {
         var config = Prepare(new SettingsWindowConfig());
         config.Load();
         config.WindowProperties!.LastTab = 3;
+        config.WindowProperties.ScrollOffset = 1234.5;
         await config.SaveAsync();
 
         var loaded = Reload(config, new SettingsWindowConfig());
         Assert.Equal(3, loaded.WindowProperties!.LastTab);
+        Assert.Equal(1234.5, loaded.WindowProperties.ScrollOffset);
     }
 
     [Fact]
@@ -198,6 +201,63 @@ public sealed class RememberedWindowConfigTests : IDisposable
         Assert.DoesNotContain("CompressionIndex", json);
         Assert.DoesNotContain("ResizeIndex", json);
         Assert.DoesNotContain("GenerateThumbnailsIndex", json);
+    }
+
+    [Fact]
+    public async Task ImageInfoWindowConfig_SaveThenLoad_KeepsToolWindowState()
+    {
+        var config = Prepare(new ImageInfoWindowConfig());
+        config.Load();
+        config.WindowProperties!.State = ToolWindowMode.Docked;
+        config.WindowProperties.DockEdge = ToolWindowEdge.Left;
+        config.WindowProperties.DockedSize = 333;
+        await config.SaveAsync();
+
+        var properties = Reload(config, new ImageInfoWindowConfig()).WindowProperties!;
+        Assert.Equal(ToolWindowMode.Docked, properties.State);
+        Assert.Equal(ToolWindowEdge.Left, properties.DockEdge);
+        Assert.Equal(333, properties.DockedSize);
+    }
+
+    /// <summary>
+    /// A file written before a Tool Window had a state has none of its fields, and reads as Windowed.
+    /// </summary>
+    [Fact]
+    public async Task EffectsWindowConfig_FileWithoutAState_ReadsAsWindowed()
+    {
+        var config = Prepare(new EffectsWindowConfig());
+        await File.WriteAllTextAsync(config.PathOverride!, """
+            {
+              "Top": 30,
+              "Left": 40,
+              "Maximized": false
+            }
+            """);
+
+        config.Load();
+
+        var properties = config.WindowProperties!;
+        Assert.Equal(30, properties.Top);
+        Assert.Equal(ToolWindowMode.Windowed, properties.State);
+        Assert.Null(properties.DockEdge);
+        Assert.Null(properties.DockedSize);
+    }
+
+    /// <summary>
+    /// The tools that work on what their Main Window shows remember a state. Batch Resize and the App Windows
+    /// have none.
+    /// </summary>
+    [Fact]
+    public void ToolWindowProperties_OnlyTheDockableTools_RememberAState()
+    {
+        Assert.IsAssignableFrom<IToolWindowProperties>(new CropWindowConfig.CropWindowProperties());
+        Assert.IsAssignableFrom<IToolWindowProperties>(new EffectsWindowConfig.EffectsWindowProperties());
+        Assert.IsAssignableFrom<IToolWindowProperties>(new ImageInfoWindowConfig.ImageInfoWindowProperties());
+        Assert.IsAssignableFrom<IToolWindowProperties>(new PrintWindowConfig.PrintWindowProperties());
+        Assert.IsAssignableFrom<IToolWindowProperties>(new ResizeWindowConfig.ResizeWindowProperties());
+        Assert.False(new BatchResizeWindowConfig.BatchResizeWindowProperties() is IToolWindowProperties);
+        Assert.False(new SettingsWindowConfig.SettingsWindowProperties() is IToolWindowProperties);
+        Assert.False(new KeybindingWindowConfig.KeybindingWindowProperties() is IToolWindowProperties);
     }
 
     private TConfig Prepare<TConfig>(TConfig config) where TConfig : Core.Config.ConfigFileManagement.ConfigFile

@@ -4,7 +4,6 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
@@ -13,6 +12,7 @@ using PicView.Core.Thumbnailing;
 using PicView.Core.ViewModels;
 using PicView.Tests.Navigation;
 using PicView.Tests.WindowBehavior;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Tests.UI;
 
@@ -52,7 +52,7 @@ internal static class TabViewsHarness
             TestTabServices.For(cache, thumbnails?.Invoke(cache)),
             new NavigationService());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         vm.WindowTabs.SetViewFactory(new TabViews(window));
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
@@ -82,7 +82,21 @@ internal static class TabViewsHarness
         ImageType = ImageType.Bitmap
     };
 
-
+    /// <summary>
+    /// Waits until <paramref name="condition"/> holds, checking every 10 ms, and fails the test after 5 seconds.
+    /// </summary>
+    public static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = Environment.TickCount64 + 5000;
+        while (!condition())
+        {
+            if (Environment.TickCount64 >= deadline)
+            {
+                Assert.Fail("The condition did not hold within 5 seconds.");
+            }
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+    }
 
     private sealed class NoOpModeAdapter : IWindowModeAdapter
     {

@@ -18,7 +18,7 @@ public class TranslationMirrorTests
         ["FileCut"] = "Cut",
         ["Fnumber"] = "FNumber",
         ["Paste"] = "FilePaste",
-        ["ReadAbleAspectRatio"] = "AspectRatio",
+        ["PixelsTitle"] = "Pixels",
         ["ScrollDisabled"] = "ScrollingDisabled",
         ["ScrollEnabled"] = "ScrollingEnabled",
         ["SelectFile"] = "OpenFileDialog",
@@ -27,9 +27,6 @@ public class TranslationMirrorTests
 
     // Change the first letter's case.
     private static readonly HashSet<string> CaseChanged = ["File", "Files"];
-
-    // Derived from a setting, written by LanguageUpdater.
-    private static readonly HashSet<string> Exempt = ["IsShowingFadingUIButtons", "IsUsingTouchpad"];
 
     [Fact]
     public void UpdateLanguage_EveryBindable_ShowsItsOwnKeyOrItsListedAlias()
@@ -52,8 +49,7 @@ public class TranslationMirrorTests
             var wrong = new List<string>();
             foreach (var property in typeof(TranslationViewModel).GetProperties())
             {
-                if (property.PropertyType != typeof(BindableReactiveProperty<string?>) ||
-                    Exempt.Contains(property.Name))
+                if (property.PropertyType != typeof(BindableReactiveProperty<string?>))
                 {
                     continue;
                 }

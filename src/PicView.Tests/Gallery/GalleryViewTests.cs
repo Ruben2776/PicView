@@ -11,7 +11,6 @@ using PicView.Avalonia.Gallery;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Gallery;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Gallery;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -21,6 +20,7 @@ using PicView.Core.ViewModels;
 using PicView.Tests.Navigation;
 using PicView.Tests.WindowBehavior;
 using R3;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 using Orientation = Avalonia.Layout.Orientation;
 
 namespace PicView.Tests.Gallery;
@@ -621,7 +621,7 @@ public class GalleryViewTests
         var core = new CoreViewModel(null, _ => new ImageModel(),
             saveGallerySettings: static () => ValueTask.FromResult(true));
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         var tab = vm.WindowTabs.ActiveTab.Value;
         if (initializeFirst)
@@ -737,7 +737,7 @@ public class GalleryViewTests
             TestTabServices.For(new SharedImageCache(static f => new ImageModel { FileInfo = f })),
             new NavigationService());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         vm.WindowTabs.SetViewFactory(new TabViews(window));
         core.MainWindows.ActiveWindow.Value = vm;

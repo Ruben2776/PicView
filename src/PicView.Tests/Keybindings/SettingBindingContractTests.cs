@@ -5,7 +5,8 @@ namespace PicView.Tests.Keybindings;
 public partial class SettingBindingContractTests
 {
     /// <summary>
-    /// ADR-0020: a binding on a published setting is never TwoWay. A ToggleButton binds
+    /// ADR-0020: a published setting with a toggle Action must have a OneWay binding. That includes the first window's read-only
+    /// scalars on <c>AppSettings</c> (ADR-0057). A ToggleButton binds
     /// IsChecked TwoWay by default, so a TwoWay checkbox beside an Action that also writes
     /// the setting toggles twice. Every such binding, to a shared setting or to a Main Window's own (ADR-0009), must
     /// say <c>Mode=OneWay</c>.
@@ -31,20 +32,31 @@ public partial class SettingBindingContractTests
             {
                 var binding = match.Value;
                 if (!binding.Contains("GlobalSettings.", StringComparison.Ordinal) &&
+                    !binding.Contains("AppSettings.", StringComparison.Ordinal) &&
                     !binding.Contains("WindowSettings.", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                // Stay Centered and Zoom Resizes Window have no Action: each one's control is its one writer, so
-                // its binding is TwoWay on purpose
+                // Stay Centered, Zoom Resizes Window and Scroll to change images have no Action: each one's control
+                // is its one writer, so its binding is TwoWay on purpose
                 if (binding.Contains(StayCenteredBinding, StringComparison.Ordinal) ||
-                    binding.Contains(ZoomResizesWindowBinding, StringComparison.Ordinal))
+                    binding.Contains(ZoomResizesWindowBinding, StringComparison.Ordinal) ||
+                    binding.Contains(ScrollChangingImagesBinding, StringComparison.Ordinal))
                 {
                     continue;
                 }
 
                 if (IsInsideComment(text, match.Index))
+                {
+                    continue;
+                }
+
+                // Crop and Animations have no toggle Actions. Their controls write through the binding (see
+                // CropControlTests and AnimationSettingsViewTests).
+                var start = text.LastIndexOf('<', match.Index);
+                if (DirectSettingRegex().IsMatch(binding) && start >= 0 &&
+                    !text.AsSpan(start, text.IndexOf('>', match.Index) - start).Contains("Command=", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -89,13 +101,15 @@ public partial class SettingBindingContractTests
                 var isChecked = IsCheckedBindingRegex().Match(match.Value);
                 if (!isChecked.Success || IsInsideComment(text, match.Index) ||
                     (!isChecked.Value.Contains("GlobalSettings.", StringComparison.Ordinal) &&
+                     !isChecked.Value.Contains("AppSettings.", StringComparison.Ordinal) &&
                      !isChecked.Value.Contains("WindowSettings.", StringComparison.Ordinal)))
                 {
                     continue;
                 }
 
                 total++;
-                if (!match.Value.Contains("Command=", StringComparison.Ordinal))
+                var hasCommand = match.Value.Contains("Command=", StringComparison.Ordinal);
+                if (hasCommand == DirectSettingRegex().IsMatch(isChecked.Value))
                 {
                     var line = text.AsSpan(0, match.Index).Count('\n') + 1;
                     offenders.Add($"{relative}:{line}");
@@ -104,12 +118,16 @@ public partial class SettingBindingContractTests
         }
 
         Assert.True(total > 0, "No menu item showing a published setting was found; the scan is broken.");
-        Assert.True(offenders.Count == 0, "Menu items that show a toggled setting but run no Action:\n" +
+        Assert.True(offenders.Count == 0, "Menu items that need exactly one writer (an Action or a direct crop binding):\n" +
                                           string.Join("\n", offenders));
     }
 
+    [GeneratedRegex(@"^IsChecked=""\{CompiledBinding GlobalSettings\.(?:ShowCropWindow|ShowSizePreview|HideSizePreviewWhenWindowIsOpen|IsGalleryAnimationDisabled|IsCopyAnimationDisabled|IsFadeAnimationDisabled|IsMenuAnimationDisabled)\.Value,\s*Mode=TwoWay\}""$")]
+    private static partial Regex DirectSettingRegex();
+
     private const string StayCenteredBinding = "WindowSettings.IsStayingCentered.";
     private const string ZoomResizesWindowBinding = "WindowSettings.IsZoomResizingWindow.";
+    private const string ScrollChangingImagesBinding = "GlobalSettings.IsScrollChangingImages.";
 
     private static bool IsInsideComment(string text, int index)
     {

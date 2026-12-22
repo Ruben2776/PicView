@@ -3,11 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Gallery;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
+using HoverBar = PicView.Avalonia.Views.Components.HoverBar;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.UI;
 
@@ -96,26 +97,17 @@ public static class UIHelper
         return textColor is not Color color ? default : color;
     }
 
-    public static SolidColorBrush? GetSolidColorBrush(string resourceName)
+    public static SolidColorBrush GetSolidColorBrush(string resourceName)
     {
-        if (!Application.Current.TryGetResource(resourceName,
-        Application.Current.RequestedThemeVariant, out var textColor))
+        if (Application.Current.TryGetResource(resourceName,
+        Application.Current.RequestedThemeVariant, out var textColor) && textColor is SolidColorBrush brush)
         {
-            return null;
+            return brush;
         }
 
-        return textColor as SolidColorBrush ?? null;
-    }
-
-    public static void SwitchHoverBorderClass(Control control)
-    {
-        control.Classes.Remove("noBorderHover");
-        control.Classes.Add("hover");
+        return new SolidColorBrush(Colors.Transparent);
     }
 
     public static SolidColorBrush GetMenuBackgroundColor() =>
         GetBrush("MenuBackgroundColor");
-    
-    public static SolidColorBrush GetWindowBackgroundColor() =>
-        GetBrush("WindowMainBackgroundColor");
 }

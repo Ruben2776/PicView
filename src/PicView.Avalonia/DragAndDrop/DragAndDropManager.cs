@@ -8,7 +8,6 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.Navigation;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.FileHandling;
@@ -16,6 +15,7 @@ using PicView.Core.Navigation;
 using PicView.Core.Sizing;
 using PicView.Core.Svg;
 using PicView.Core.ViewModels;
+using DragDropView = PicView.Avalonia.Views.UC.Decorations.DragDropView;
 
 namespace PicView.Avalonia.DragAndDrop;
 

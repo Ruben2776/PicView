@@ -1,0 +1,13 @@
+﻿using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Views.Menu;
+
+namespace PicView.Avalonia.Views.UC.Buttons;
+
+public partial class BatchToolbarButton : IconButton
+{
+    public BatchToolbarButton()
+    {
+        InitializeComponent();
+        ToolbarContextMenu.Use<SettingsContextMenu>(this);
+    }
+}

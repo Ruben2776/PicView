@@ -130,27 +130,30 @@ public static class SettingsManager
             FollowSettingsMovedByAnotherInstance();
 
             var mode = Settings.StartUp?.ConfigLocation ?? ConfigLocation.Auto;
-            if (mode is ConfigLocation.Portable or ConfigLocation.Roaming)
+            if (mode is not (ConfigLocation.Portable or ConfigLocation.Roaming))
             {
-                var target = ConfigFolders.FolderFor(mode);
-                var from = ConfigFolders.Current;
-                if (!ConfigFolders.IsSame(target, from) &&
-                    (mode != ConfigLocation.Portable || FileHelper.IsDirectoryWritable(target)))
-                {
-                    ConfigFolders.SetCurrent(target);
-                    if (!await SaveSettingsUnlockedAsync().ConfigureAwait(false))
-                    {
-                        ConfigFolders.SetCurrent(from);
-                        return false;
-                    }
-
-                    await ConfigFolders.MoveAllAsync(from, target, includeSettings: false).ConfigureAwait(false);
-                    DeleteSettingsFile(from);
-                    return true;
-                }
+                return await SaveSettingsUnlockedAsync().ConfigureAwait(false);
             }
 
-            return await SaveSettingsUnlockedAsync().ConfigureAwait(false);
+            var target = ConfigFolders.FolderFor(mode);
+            var from = ConfigFolders.Current;
+            if (ConfigFolders.IsSame(target, from) ||
+                (mode == ConfigLocation.Portable && !FileHelper.IsDirectoryWritable(target)))
+            {
+                return await SaveSettingsUnlockedAsync().ConfigureAwait(false);
+            }
+
+            ConfigFolders.SetCurrent(target);
+            if (!await SaveSettingsUnlockedAsync().ConfigureAwait(false))
+            {
+                ConfigFolders.SetCurrent(from);
+                return false;
+            }
+
+            await ConfigFolders.MoveAllAsync(from, target, includeSettings: false).ConfigureAwait(false);
+            DeleteSettingsFile(from);
+            return true;
+
         }
         finally
         {
@@ -204,11 +207,13 @@ public static class SettingsManager
             }
 
             var ok = true;
-            if (moving)
+            if (!moving)
             {
-                ok = await ConfigFolders.MoveAllAsync(from, target, includeSettings: false).ConfigureAwait(false);
-                DeleteSettingsFile(from);
+                return ok ? ConfigLocationChange.Changed : ConfigLocationChange.MoveIncomplete;
             }
+
+            ok = await ConfigFolders.MoveAllAsync(from, target, includeSettings: false).ConfigureAwait(false);
+            DeleteSettingsFile(from);
 
             return ok ? ConfigLocationChange.Changed : ConfigLocationChange.MoveIncomplete;
         }
@@ -304,6 +309,7 @@ public static class SettingsManager
     {
         Settings = GetDefaults();
         _settingsFileLoaded = false;
+        ComparisonConfig.UseDefaultsIfLoaded();
     }
 
     /// <summary>
@@ -319,13 +325,13 @@ public static class SettingsManager
             UIProperties = GetDefaultUIProperties(),
             Gallery = new Gallery(),
             ImageScaling = new ImageScaling(),
-            Comparison = new ComparisonSettings(),
             Sorting = new Sorting(),
             Theme = new Theme(),
             WindowProperties = new WindowProperties(),
             Zoom = GetDefaultZoom(),
             StartUp = new StartUp(),
             Navigation = new Navigation(),
+            Animation = new AnimationSettings(),
             Version = SettingsConfiguration.CurrentSettingsVersion
         };
 
@@ -370,9 +376,11 @@ public static class SettingsManager
         Zoom zoom;
         if (OperatingSystem.IsMacOS())
         {
+            // A Mac is most likely a MacBook, whose touchpad scrolls at a touch, so scrolling does not change the image
             zoom = new Zoom
             {
-                ZoomSpeed = 0.15
+                ZoomSpeed = 0.15,
+                IsUsingTouchPad = true
             };
         }
         else
@@ -397,6 +405,7 @@ public static class SettingsManager
     {
         var mode = Settings?.StartUp?.ConfigLocation ?? ConfigLocation.Auto;
         SetDefaults();
+        ComparisonConfig.ResetDefaults();
         // A deleted file makes the next start a first run, which matches it too
         Settings!.Theme!.UseSystemAccent = true;
 
@@ -472,13 +481,7 @@ public static class SettingsManager
         existingSettings.StartUp ??= new StartUp();
         if (existingSettings.Version < 3.2)
         {
-            // The two booleans of 3.1 became a startup behavior and an Opening Mode
-            if (existingSettings.StartUp.OpenLastFile is { } openLastFile)
-            {
-                existingSettings.StartUp.Behavior = openLastFile ? StartUpBehavior.OpenLastFile : StartUpBehavior.None;
-                existingSettings.StartUp.OpenLastFile = null;
-            }
-
+            // The boolean of 3.1 became an Opening Mode
             if (existingSettings.UIProperties.OpenInSameWindow is { } openInSameWindow)
             {
                 existingSettings.UIProperties.OpeningMode =
@@ -498,6 +501,12 @@ public static class SettingsManager
             existingSettings.StartUp.Behavior = StartUpBehavior.None;
         }
 
+        // A hand-edited number that is not a double-click behavior loads as Reset zoom
+        if (existingSettings.UIProperties.DoubleClickBehavior is < 0 or > 3)
+        {
+            existingSettings.UIProperties.DoubleClickBehavior = 1;
+        }
+
         // The dock position once had a Closed value (0) that doubled as "not docked"; whether the gallery starts
         // docked is IsGalleryDocked alone now
         if (existingSettings.Gallery.DockPosition is not (GalleryDockPosition.Bottom or GalleryDockPosition.Top
@@ -510,19 +519,19 @@ public static class SettingsManager
         existingSettings.Gallery.ExpandedGalleryDisplayMode =
             GalleryDisplayModes.Validate(existingSettings.Gallery.ExpandedGalleryDisplayMode);
 
+        // A hand-edited number that is not a titlebar style loads as Standard
+        if (!Enum.IsDefined(existingSettings.UIProperties.TitlebarStyle))
+        {
+            existingSettings.UIProperties.TitlebarStyle = TitlebarStyle.Standard;
+        }
+
         existingSettings.Theme ??= new Theme();
         existingSettings.Sorting ??= new Sorting();
         existingSettings.ImageScaling ??= new ImageScaling();
-        existingSettings.Comparison ??= new ComparisonSettings();
-        if (existingSettings.Comparison.BarPosition is not (ComparisonBarPosition.Bottom or ComparisonBarPosition.Top
-            or ComparisonBarPosition.Left or ComparisonBarPosition.Right))
-        {
-            existingSettings.Comparison.BarPosition = ComparisonBarPosition.Bottom;
-        }
-
         existingSettings.WindowProperties ??= new WindowProperties();
         existingSettings.Zoom ??= GetDefaultZoom();
         existingSettings.Navigation ??= new Navigation();
+        existingSettings.Animation ??= new AnimationSettings();
 
         existingSettings.Version = SettingsConfiguration.CurrentSettingsVersion;
         return existingSettings;

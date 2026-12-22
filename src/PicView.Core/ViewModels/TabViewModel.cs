@@ -1,5 +1,6 @@
 using PicView.Core.Animation;
 using PicView.Core.ArchiveHandling;
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.FileHistory;
 using PicView.Core.FileSorting;
@@ -100,9 +101,7 @@ public class TabViewModel : IDisposable
     /// <summary>
     /// The tab's share of the File Order: its Listed Directory and its files kept in that directory's order.
     /// </summary>
-    public TabFileOrder Order => LazyInitializer.EnsureInitialized(ref _order, () => new TabFileOrder(this));
-
-    private TabFileOrder? _order;
+    public TabFileOrder Order => LazyInitializer.EnsureInitialized(ref field, () => new TabFileOrder(this));
 
     /// <summary>
     /// The token of the tab's navigation as it is now, cancelled or not, for work that must end with it.
@@ -247,6 +246,30 @@ public class TabViewModel : IDisposable
             : TabViewKind.StartUpMenu;
     }
 
+    #region Panorama
+
+    /// <summary>
+    /// Whether the 360° sphere is opening or open on this tab. Only <see cref="SetPanoramaOpen"/> writes it.
+    /// </summary>
+    public IReadOnlyBindableReactiveProperty<bool> IsPanoramaOpen => _isPanoramaOpen;
+
+    private readonly BindableReactiveProperty<bool> _isPanoramaOpen = new(false);
+
+    /// <summary>
+    /// Marks the sphere as opening or open, or as gone. Does nothing once the tab is disposed.
+    /// </summary>
+    public void SetPanoramaOpen(bool open)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _isPanoramaOpen.Value = open;
+    }
+
+    #endregion
+
     #region Comparison
 
     /// <summary>
@@ -301,7 +324,6 @@ public class TabViewModel : IDisposable
             if (wanted && _comparison is null)
             {
                 _comparison = new ComparisonViewModel(Model, SecondaryModel,
-                    Services?.GlobalSettings is { } gs ? gs.SaveSoon : static () => { },
                     Services?.Cache is { } cache ? cache.Hold : null);
                 DeriveViewKind();
             }
@@ -309,12 +331,23 @@ public class TabViewModel : IDisposable
             {
                 _comparison = null;
                 DeriveViewKind();
-                old.Dispose();
+                EndComparison(old);
             }
             else if (pairChanged && _comparison is { } comparison)
             {
                 comparison.OnPairChanged(Model, SecondaryModel);
             }
+        }
+    }
+
+    // The preferences the comparison changed are written as it ends, not on every change, as a drag changes them on
+    // every pointer move
+    private void EndComparison(ComparisonViewModel comparison)
+    {
+        comparison.Dispose();
+        if (Services is not null)
+        {
+            _ = ComparisonConfig.SaveAsync();
         }
     }
 
@@ -825,14 +858,17 @@ public class TabViewModel : IDisposable
     private void FollowSettings()
     {
         // A tab closed while its first load ran has disposed what it would subscribe to
-        if (_settingsSubscription is not null || IsDisposed || Services?.GlobalSettings is not { } settings)
+        if (_settingsSubscription is not null || IsDisposed)
         {
             return;
         }
 
-        // The relist reads the stored value, so the write-throughs are notified before the tab
-        settings.InitializeActionSettings();
+        // The window's settings are followed now; the global ones once published, which this never causes: they are
+        // made after the first image has rendered (ADR-0005). Activation starts the write-throughs before it attaches,
+        // so the relist reads the stored value
         _settingsSubscription = Disposable.Combine(
+            Services?.AppSettings.WhenActive(this, static (settings, tab) => tab.FollowGlobalSettings(settings))
+            ?? Disposable.Empty,
             // The first value is not skipped, as a tab whose window had closed hears only its next window's; deriving
             // again from an unchanged looping changes nothing
             FollowWindowSetting(static w => w.IsLooping, WindowSettings.IsLoopingWithoutWindow(Settings))
@@ -846,16 +882,26 @@ public class TabViewModel : IDisposable
                 {
                     await iterator.ReloadAsync(clearCache: false).ConfigureAwait(false);
                 }
-            }),
-            settings.IsIncludingSubdirectories.Skip(1).SubscribeAwait(async (_, x) =>
-            {
-                if (ImageIterator is { Files.Count: > 0 } && FileInfo.CurrentValue is { } file)
-                {
-                    await Task.Run(() => Load.LoadAsync(file.FullName, new LoadOptions(Relist: true)).AsTask(), x).ConfigureAwait(false);
-                }
             }));
+    }
+
+    // Once per tab, when the global settings are published or at once when they already are
+    private IDisposable FollowGlobalSettings(GlobalSettingsViewModel settings)
+    {
+        if (IsDisposed)
+        {
+            return Disposable.Empty;
+        }
+
         // The Date field takes its dates by another rule when following changes (ADR-0052)
         Order.FollowDateRule(settings);
+        return settings.IsIncludingSubdirectories.Skip(1).SubscribeAwait(async (_, x) =>
+        {
+            if (ImageIterator is { Files.Count: > 0 } && FileInfo.CurrentValue is { } file)
+            {
+                await Task.Run(() => Load.LoadAsync(file.FullName, new LoadOptions(Relist: true)).AsTask(), x).ConfigureAwait(false);
+            }
+        });
     }
 
     /// <summary>
@@ -1274,17 +1320,20 @@ public class TabViewModel : IDisposable
     /// <summary>
     /// Closes every other tab of the Main Window that owns this tab.
     /// </summary>
-    public void CloseOtherTabs() => ParentWindowContext.WindowTabs.CloseOtherTabs(this);
+    public void CloseOtherTabs() =>
+        ParentWindowContext.WindowTabs.CloseOtherTabs(this);
 
     /// <summary>
     /// Closes the tabs to the left of this tab in the Main Window that owns it.
     /// </summary>
-    public void CloseTabsToTheLeft() => ParentWindowContext.WindowTabs.CloseTabsToTheLeft(this);
+    public void CloseTabsToTheLeft() =>
+        ParentWindowContext.WindowTabs.CloseTabsToTheLeft(this);
 
     /// <summary>
     /// Closes the tabs to the right of this tab in the Main Window that owns it.
     /// </summary>
-    public void CloseTabsToTheRight() => ParentWindowContext.WindowTabs.CloseTabsToTheRight(this);
+    public void CloseTabsToTheRight() =>
+        ParentWindowContext.WindowTabs.CloseTabsToTheRight(this);
 
     public CancellationTokenSource GetTabCancellation()
     {
@@ -1363,11 +1412,15 @@ public class TabViewModel : IDisposable
         _titles?.Dispose();
         lock (_comparisonGate)
         {
-            _comparison?.Dispose();
-            _comparison = null;
+            if (_comparison is { } comparison)
+            {
+                _comparison = null;
+                EndComparison(comparison);
+            }
         }
         _isShowingPair.Dispose();
         _comparing.Dispose();
+        _isPanoramaOpen.Dispose();
         _viewKind.Dispose();
         _shown.Dispose();
         lock (_busyGate)

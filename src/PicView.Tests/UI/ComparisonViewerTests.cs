@@ -9,9 +9,8 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.Input;
-using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
-using PicView.Core.Config;
+using PicView.Avalonia.Views.Components;
+using PicView.Core.Comparison;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Keybindings;
 using PicView.Core.Models;
@@ -20,7 +19,12 @@ using PicView.Core.ViewModels;
 using PicView.Tests.Input;
 using PicView.Tests.WindowBehavior;
 using static PicView.Tests.UI.TabViewsHarness;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
+using CompareBar = PicView.Avalonia.Views.Components.CompareBar;
+using ComparisonViewer = PicView.Avalonia.Views.Components.ComparisonViewer;
 using MouseButton = Avalonia.Input.MouseButton;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
+using ZoomPreviewer = PicView.Avalonia.Views.Components.ZoomPreviewer;
 
 namespace PicView.Tests.UI;
 
@@ -630,6 +634,80 @@ public class ComparisonViewerTests
     });
 
     [AvaloniaFact]
+    public void DoubleClick_FittedWithToggleZoomTo100_ZoomsTo100WithoutThePreview() => WithWindow((window, vm, tab) =>
+    {
+        Settings.UIProperties.DoubleClickBehavior = 3;
+        var (viewer, actions) = HostInNavigableView(window, vm, tab);
+        tab.Zoom.SetFitScale(0.5);
+        var zoom = Part<ZoomPanControl>(viewer, "ZoomPanControl");
+
+        DoubleClickAt(window, CenterOf(Part<Grid>(viewer, "StackHost"), window), default);
+
+        Assert.Equal(2.0, zoom.Scale, 3);
+        Assert.True(tab.Zoom.IsAtLevel(100));
+        Assert.False(Part<ZoomPreviewer>(viewer, "ZoomPreview").IsVisible);
+        Assert.Empty(actions.Calls);
+    });
+
+    [AvaloniaFact]
+    public void DoubleClick_At100WithToggleZoomTo100_ResetsTheZoom() => WithWindow((window, vm, tab) =>
+    {
+        Settings.UIProperties.DoubleClickBehavior = 3;
+        var (viewer, actions) = HostInNavigableView(window, vm, tab);
+        tab.Zoom.SetFitScale(0.5);
+        var at = CenterOf(Part<Grid>(viewer, "StackHost"), window);
+
+        // Right after the first, so Avalonia counts these clicks as 3 and 4
+        DoubleClickAt(window, at, default);
+        DoubleClickAt(window, at, default);
+
+        Assert.Equal([Actions.ResetZoom], actions.Calls);
+    });
+
+    [AvaloniaFact]
+    public void DoubleClick_TwiceInARow_RunsTheDoubleClickActionTwice() => WithWindow((window, vm, tab) =>
+    {
+        // Avalonia counts the clicks of the second double-click on as 3 and 4 when it follows the first quickly
+        Settings.UIProperties.DoubleClickBehavior = 2;
+        var (viewer, actions) = HostInNavigableView(window, vm, tab);
+        var at = CenterOf(Part<Grid>(viewer, "StackHost"), window);
+
+        DoubleClickAt(window, at, default);
+        DoubleClickAt(window, at, default);
+
+        Assert.Equal(2, actions.Calls.Count(call => call == Actions.ToggleFullscreen));
+    });
+
+    [AvaloniaFact]
+    public void ResetZoomSlim_WhileThePreviewShows_HidesIt() => WithWindow((window, vm, tab) =>
+    {
+        // As Reset Zoom And Rotations resets the zoom
+        var (viewer, _) = HostInNavigableView(window, vm, tab);
+        var zoom = Part<ZoomPanControl>(viewer, "ZoomPanControl");
+        var preview = Part<ZoomPreviewer>(viewer, "ZoomPreview");
+        zoom.ZoomIn();
+        Assert.True(preview.IsVisible);
+
+        zoom.ResetZoomSlim();
+
+        Assert.False(preview.IsVisible);
+    });
+
+    [AvaloniaFact]
+    public void ZoomIn_AfterTheDoubleClickTo100_ShowsThePreviewAgain() => WithWindow((window, vm, tab) =>
+    {
+        Settings.UIProperties.DoubleClickBehavior = 3;
+        var (viewer, _) = HostInNavigableView(window, vm, tab);
+        tab.Zoom.SetFitScale(0.5);
+        var zoom = Part<ZoomPanControl>(viewer, "ZoomPanControl");
+        DoubleClickAt(window, CenterOf(Part<Grid>(viewer, "StackHost"), window), default);
+
+        zoom.ZoomIn();
+
+        Assert.True(Part<ZoomPreviewer>(viewer, "ZoomPreview").IsVisible);
+    });
+
+    [AvaloniaFact]
     public void DoubleClick_WhileAligning_DoesNotToggleFullscreen() => WithWindow((window, vm, tab) =>
     {
         Settings.UIProperties.DoubleClickBehavior = 2;
@@ -760,7 +838,7 @@ public class ComparisonViewerTests
         vm.ImageWidth.Value = 400;
         vm.ImageHeight.Value = 300;
         tab.Display(BitmapModel("a.jpg"), BitmapModel("b.jpg"));
-        var comparison = new ComparisonViewModel(tab.Model, tab.SecondaryModel, static () => { });
+        var comparison = new ComparisonViewModel(tab.Model, tab.SecondaryModel);
         configure?.Invoke(comparison);
         var viewer = new ComparisonViewer(tab, comparison);
         var nav = Assert.IsType<NavigableView>(ViewOf(tab));
@@ -795,7 +873,7 @@ public class ComparisonViewerTests
         window.Width = 800;
         window.Height = 600;
         tab.Display(a ?? BitmapModel("a.jpg"), b ?? BitmapModel("b.jpg"));
-        var comparison = new ComparisonViewModel(tab.Model, tab.SecondaryModel, static () => { });
+        var comparison = new ComparisonViewModel(tab.Model, tab.SecondaryModel);
         configure?.Invoke(comparison);
         var viewer = new ComparisonViewer(tab, comparison);
         beforeHost?.Invoke(viewer);

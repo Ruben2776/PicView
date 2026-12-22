@@ -33,11 +33,12 @@ public static class ConfigFolders
         "SettingsWindow.json",
         "ImageInfoWindow.json",
         "KeybindingWindowConfig.json",
+        "CropWindow.json",
         "EffectsWindow.json",
         "ResizeWindow.json",
         "BatchResizeWindow.json",
-        "ConvertWindow.json",
-        "PrintWindow.json"
+        "PrintWindow.json",
+        "Comparison.json"
     ];
 
     /// <summary>The folder next to the executable.</summary>
@@ -207,8 +208,18 @@ public static class ConfigFolders
             return;
         }
 
-        var current = Current;
-        var other = OtherFolder;
+        AdoptMissingFiles(OtherFolder, Current);
+    }
+
+    // Most installs have only one config folder. Avoid constructing and probing every possible path in the other.
+    internal static void AdoptMissingFiles(string other, string current)
+    {
+        if (!Directory.Exists(other))
+        {
+            return;
+        }
+
+        var ready = false;
         foreach (var name in KnownFileNames)
         {
             if (string.Equals(name, SettingsFileName, StringComparison.Ordinal))
@@ -219,13 +230,23 @@ public static class ConfigFolders
             try
             {
                 var source = Path.Combine(other, name);
-                var target = Path.Combine(current, name);
-                if (!HasContent(source) || HasContent(target))
+                if (!HasContent(source))
                 {
                     continue;
                 }
 
-                Directory.CreateDirectory(current);
+                var target = Path.Combine(current, name);
+                if (HasContent(target))
+                {
+                    continue;
+                }
+
+                if (!ready)
+                {
+                    Directory.CreateDirectory(current);
+                    ready = true;
+                }
+
                 // The target is missing or empty here, so overwriting never replaces a real file
                 File.Copy(source, target, overwrite: true);
             }

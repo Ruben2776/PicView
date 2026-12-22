@@ -64,6 +64,29 @@ public class SettingsSearchIndexTests
     }
 
     [Fact]
+    public void Search_ShowCropWindow_FindsTheCropSection()
+    {
+        var result = Assert.Single(SettingsSearchIndex.Search(BuildIn("a"), "ShowCropWindow-a"));
+        Assert.Equal(SettingKey.ShowCropWindow, result.Key);
+        Assert.Equal(SettingsCategory.Crop, result.Category);
+    }
+
+    [Fact]
+    public void Search_DisableMenuAnimation_FindsTheAnimationsSection()
+    {
+        var result = Assert.Single(SettingsSearchIndex.Search(BuildIn("a"), "DisableMenuAnimation-a"));
+        Assert.Equal(SettingKey.DisableMenuAnimation, result.Key);
+        Assert.Equal(SettingsCategory.Animations, result.Category);
+    }
+
+    [Fact]
+    public void Search_AspectRatio_DoesNotSuggestTheCropWindowToggle()
+    {
+        Assert.DoesNotContain(SettingsSearchIndex.Search(BuildIn("a"), "AspectRatio-a"),
+            result => result.Key == SettingKey.ShowCropWindow);
+    }
+
+    [Fact]
     public void Search_UnrestrictedPanningName_SuggestsTheZoomToggle()
     {
         var found = SettingsSearchIndex.Search(BuildIn("a"), "UnrestrictedPanning-a");
@@ -124,13 +147,13 @@ public class SettingsSearchIndexTests
     {
         List<SettingsSearchItem> items =
         [
-            Setting(SettingKey.GalleryThumbnailStretch, "Gallery thumbnails", "stretch fill"),
+            Setting(SettingKey.GridThumbnailStretch, "Gallery thumbnails", "stretch fill"),
             Setting(SettingKey.ZoomToFit, "Stretch")
         ];
 
         var found = SettingsSearchIndex.Search(items, "stretch");
 
-        Assert.Equal([SettingKey.ZoomToFit, SettingKey.GalleryThumbnailStretch], found.Select(x => x.Key));
+        Assert.Equal([SettingKey.ZoomToFit, SettingKey.GridThumbnailStretch], found.Select(x => x.Key));
     }
 
     [Fact]
@@ -161,5 +184,14 @@ public class SettingsSearchIndexTests
         var found = SettingsSearchIndex.Search(items, "gallery");
 
         Assert.Equal(SettingKey.ShowDockedGallery, Assert.Single(found).Key);
+    }
+    [Fact]
+    public void Build_TitlebarStyle_IsInTheInterfaceCategory()
+    {
+        var items = BuildIn("a");
+
+        var item = Assert.Single(items, item => item.Key == SettingKey.TitlebarStyle);
+        Assert.Equal(SettingsCategory.Interface, item.Category);
+        Assert.False(string.IsNullOrEmpty(item.Name));
     }
 }

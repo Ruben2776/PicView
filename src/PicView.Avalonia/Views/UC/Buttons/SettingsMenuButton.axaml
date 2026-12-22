@@ -46,7 +46,7 @@
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
 
-                <Separator IsVisible="{CompiledBinding GlobalSettings.CanChooseConfigLocation}" />
+                <Separator IsVisible="{CompiledBinding AppSettings.CanChooseConfigLocation}" />
                 <customControls:StyledMenuItem
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.SetConfigLocationAuto}"
@@ -54,9 +54,9 @@
                     GroupName="ConfigLocation"
                     Header="{CompiledBinding Translation.Auto.Value,
                                              Mode=OneWay}"
-                    IsChecked="{CompiledBinding GlobalSettings.IsConfigAuto.Value,
+                    IsChecked="{CompiledBinding AppSettings.IsConfigAuto,
                                                 Mode=OneWay}"
-                    IsVisible="{CompiledBinding GlobalSettings.CanChooseConfigLocation}"
+                    IsVisible="{CompiledBinding AppSettings.CanChooseConfigLocation}"
                     ToggleType="Radio" />
                 <customControls:StyledMenuItem
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
@@ -65,9 +65,9 @@
                     GroupName="ConfigLocation"
                     Header="{CompiledBinding Translation.Portable.Value,
                                              Mode=OneWay}"
-                    IsChecked="{CompiledBinding GlobalSettings.IsConfigPortable.Value,
+                    IsChecked="{CompiledBinding AppSettings.IsConfigPortable,
                                                 Mode=OneWay}"
-                    IsVisible="{CompiledBinding GlobalSettings.CanChooseConfigLocation}"
+                    IsVisible="{CompiledBinding AppSettings.CanChooseConfigLocation}"
                     ToggleType="Radio" />
                 <customControls:StyledMenuItem
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
@@ -76,11 +76,11 @@
                     GroupName="ConfigLocation"
                     Header="{CompiledBinding Translation.Roaming.Value,
                                              Mode=OneWay}"
-                    IsChecked="{CompiledBinding GlobalSettings.IsConfigRoaming.Value,
+                    IsChecked="{CompiledBinding AppSettings.IsConfigRoaming,
                                                 Mode=OneWay}"
-                    IsVisible="{CompiledBinding GlobalSettings.CanChooseConfigLocation}"
+                    IsVisible="{CompiledBinding AppSettings.CanChooseConfigLocation}"
                     ToggleType="Radio" />
-                <Separator IsVisible="{CompiledBinding GlobalSettings.CanChooseConfigLocation}" />
+                <Separator IsVisible="{CompiledBinding AppSettings.CanChooseConfigLocation}" />
 
                 <customControls:StyledMenuItem
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"

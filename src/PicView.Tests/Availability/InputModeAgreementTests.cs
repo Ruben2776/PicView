@@ -15,21 +15,26 @@ public class InputModeAgreementTests
     [InlineData(InputMode.Gallery)]
     [InlineData(InputMode.MotionPhoto)]
     [InlineData(InputMode.AnimatedImage)]
+    [InlineData(InputMode.Panorama)]
     public void DisallowedKeybind_IsUnavailable(InputMode mode)
     {
         var inputs = mode switch
         {
             InputMode.Gallery => Shown() with { IsGalleryExpanded = true },
             InputMode.MotionPhoto => Shown(ImageType.MotionPhoto),
+            InputMode.Panorama => Shown() with { IsPanorama = true, IsPanoramaOpen = true },
             _ => Shown(ImageType.AnimatedGif)
         };
 
-        var transforms = new[]
+        string[] turns = ["RotateLeft", "RotateRight", "Rotate0", "Rotate90", "Rotate180", "Rotate270", "Flip"];
+        string[] transforms = ["ZoomIn", "ZoomOut", "ResetZoom", "ResetZoomAndRotations", "ZoomTo50", "ZoomTo100", "ZoomTo150", "ZoomTo200", .. turns];
+        string[] expected = mode switch
         {
-            "ZoomIn", "ZoomOut", "ResetZoom", "ResetZoomAndRotations", "RotateLeft", "RotateRight", "Rotate0",
-            "Rotate90", "Rotate180", "Rotate270", "Flip"
+            InputMode.Gallery => ["Crop", "Panorama", .. transforms],
+            // The sphere zooms and resets its own view, so only turning, flipping and cropping are left out
+            InputMode.Panorama => ["Crop", .. turns],
+            _ => ["Crop", "Panorama"]
         };
-        string[] expected = mode == InputMode.Gallery ? ["Crop", .. transforms] : ["Crop"];
 
         var disallowed = KeybindCategoryDefinition.ActionNames.Where(a => mode.Disallows(a)).ToArray();
         Assert.Equal(expected.Order(StringComparer.Ordinal), disallowed.Order(StringComparer.Ordinal));

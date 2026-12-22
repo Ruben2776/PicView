@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PicView.Avalonia.Animations;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.SettingsSearch;
@@ -19,13 +20,6 @@ namespace PicView.Avalonia.Controllers;
 /// </summary>
 public class SettingsSearchController(SettingsView view) : IDisposable
 {
-    private const string ClassSearchPulse = "searchPulse";
-    private const string AccentColorKey = "AccentColor";
-    private const double PulseBackgroundOpacity = 0.14;
-
-    // The row's brush transitions take 0.4 s each way, so the pulse is over after about 1.5 s
-    private static readonly TimeSpan PulseHold = TimeSpan.FromMilliseconds(1100);
-
     private readonly Dictionary<SettingKey, Control> _rows = [];
 
     private bool _isScrollingProgrammatically;
@@ -33,8 +27,7 @@ public class SettingsSearchController(SettingsView view) : IDisposable
     private List<KeyValuePair<SettingsCategory, Control>>? _orderedSections;
     private Dictionary<SettingsCategory, Control>? _sectionsMap;
 
-    private Control? _pulsedRow;
-    private IDisposable? _pulseTimer;
+    private readonly BorderPulse _pulse = new();
     private IDisposable? _categorySubscription;
     private IDisposable? _suggestionsSubscription;
 
@@ -64,7 +57,7 @@ public class SettingsSearchController(SettingsView view) : IDisposable
         settings.SetSettingsOnPage(_rows.Keys.ToHashSet(), _sectionsMap!.Keys.ToHashSet());
         _categorySubscription = settings.SelectedCategory.Subscribe(OnViewModelCategoryChanged);
         _suggestionsSubscription = settings.Suggestions.Subscribe(OnSuggestionsChanged);
-        core.GlobalSettings.InitializeExtraSettings();
+        core.AppSettings.Activate().InitializeExtraSettings();
     }
 
     public void Dispose()
@@ -83,7 +76,7 @@ public class SettingsSearchController(SettingsView view) : IDisposable
 
         _categorySubscription?.Dispose();
         _suggestionsSubscription?.Dispose();
-        EndPulse();
+        _pulse.Dispose();
         _rows.Clear();
 
         GC.SuppressFinalize(this);
@@ -107,10 +100,32 @@ public class SettingsSearchController(SettingsView view) : IDisposable
         }
 
         // 2. Scroll to section (unless we are just following the user's scroll)
-        if (!_isUpdatingFromSpy)
+        if (_isUpdatingFromSpy)
+        {
+            return;
+        }
+
+        // On opening, the remembered spot replaces the category's top
+        if (!TryScrollToPendingOffset())
         {
             ScrollToCategory(category);
         }
+    }
+
+    /// <summary>
+    /// Scrolls to where the page was when the window last closed, if that is still waiting. Restoring a category the
+    /// page already shows raises no change, so the window also calls this after restoring.
+    /// </summary>
+    public bool TryScrollToPendingOffset()
+    {
+        if (view.DataContext is not CoreViewModel { SettingsViewModel: { } settings }
+            || !settings.TryTakePendingScrollOffset(out var offset))
+        {
+            return false;
+        }
+
+        PerformProgrammaticScroll(offset);
+        return true;
     }
 
     public void HandleScrollChanged(double offset, double panelSpacing)
@@ -268,7 +283,7 @@ public class SettingsSearchController(SettingsView view) : IDisposable
         }
 
         ScrollToControl(row);
-        Pulse(row);
+        _pulse.Pulse(row);
         FocusSetting(row);
     }
 
@@ -285,38 +300,6 @@ public class SettingsSearchController(SettingsView view) : IDisposable
         }
 
         target.Focus(NavigationMethod.Tab);
-    }
-
-    private void Pulse(Control row)
-    {
-        EndPulse();
-
-        _pulsedRow = row;
-        row.Classes.Add(ClassSearchPulse);
-
-        if (row is Border border &&
-            row.TryFindResource(AccentColorKey, row.ActualThemeVariant, out var resource) &&
-            resource is Color accent)
-        {
-            border.Background = new SolidColorBrush(accent, PulseBackgroundOpacity);
-        }
-
-        _pulseTimer = DispatcherTimer.RunOnce(EndPulse, PulseHold);
-    }
-
-    private void EndPulse()
-    {
-        _pulseTimer?.Dispose();
-        _pulseTimer = null;
-
-        if (_pulsedRow is null)
-        {
-            return;
-        }
-
-        _pulsedRow.Classes.Remove(ClassSearchPulse);
-        _pulsedRow.ClearValue(Border.BackgroundProperty);
-        _pulsedRow = null;
     }
 
     private void InitializeSections()

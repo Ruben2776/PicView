@@ -74,23 +74,23 @@ public class GalleryLayoutTests
     }
 
     [Fact]
-    public void Calculate_Grid_FillsEvenColumnsThatShareTheWidthWhateverTheDetails()
+    public void Calculate_GridItemWidthSet_FillsEvenColumnsWhateverTheDetails()
     {
         var layout = new GalleryLayout();
-        // A cell is at least 90 wide, 100 x 0.9: two fit in 250 with 10 between, and share it, 120 each
+        // Two cells of 120 fit in 250 with 10 between
         layout.Calculate([Item(200, 100), Item(100, 400), new GalleryItemViewModel()],
-            Docked with { IsExpanded = true, ItemSpacing = 10, LineSpacing = 5 }, new Size(250, 1000));
+            Docked with { IsExpanded = true, ItemWidth = 120, ItemSpacing = 10, LineSpacing = 5 }, new Size(250, 1000));
         Assert.Equal([new Rect(0, 0, 120, 100), new Rect(130, 0, 120, 100), new Rect(0, 105, 120, 100)], layout.Bounds);
         Assert.Equal(new Size(250, 205), layout.Extent);
         Assert.True(layout.ScrollsVertically);
     }
 
     [Fact]
-    public void Calculate_GridDetailsRead_MovesNoItem()
+    public void Calculate_GridItemWidthSet_DetailsReadMovesNoItem()
     {
         var items = Squares(8);
         var layout = new GalleryLayout();
-        var options = Docked with { IsExpanded = true, ItemSpacing = 10, LineSpacing = 5 };
+        var options = Docked with { IsExpanded = true, ItemWidth = 100, ItemSpacing = 10, LineSpacing = 5 };
         layout.Calculate(items, options, new Size(500, 1000));
         var before = layout.Bounds.ToArray();
 
@@ -99,6 +99,174 @@ public class GalleryLayoutTests
         layout.Calculate(items, options, new Size(500, 1000));
 
         Assert.Equal(before, layout.Bounds);
+    }
+
+    // Uniform and Uniform to fill leave the item width unset: at 320 that is three columns of 100, 10 apart
+    private static readonly GalleryLayoutOptions SpanGrid =
+        Docked with { IsExpanded = true, ItemSpacing = 10, LineSpacing = 5 };
+
+    [Fact]
+    public void Calculate_SpanGrid_SpansColumnsByAspectAndStretchesTheTileBeforeAWrap()
+    {
+        var layout = new GalleryLayout();
+        layout.Calculate([Item(200, 100), Item(100, 100), Item(100, 100), Item(100, 100), Item(200, 100)],
+            SpanGrid, new Size(320, 1000));
+        Assert.Equal([
+            new Rect(0, 0, 210, 100), new Rect(220, 0, 100, 100),
+            new Rect(0, 105, 100, 100), new Rect(110, 105, 210, 100), // widened: the next one does not fit
+            new Rect(0, 210, 210, 100) // the last row is not stretched
+        ], layout.Bounds);
+        Assert.Equal(new Size(320, 310), layout.Extent);
+    }
+
+    [Fact]
+    public void Calculate_SpanGrid_UnknownAndPortraitSpanOneWideSpansTheRow()
+    {
+        var layout = new GalleryLayout();
+        layout.Calculate([new GalleryItemViewModel(), Item(100, 400), Item(4000, 100)], SpanGrid,
+            new Size(320, 1000));
+        // The wide one asks for four columns, gets all three, and does not fit after the two single ones
+        Assert.Equal([new Rect(0, 0, 100, 100), new Rect(110, 0, 210, 100), new Rect(0, 105, 320, 100)],
+            layout.Bounds);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridNarrowerThanACell_OneColumnAsWideAsTheWidth()
+    {
+        var layout = new GalleryLayout();
+        layout.Calculate([Item(300, 100), Item(100, 100)], SpanGrid, new Size(50, 1000));
+        Assert.Equal([new Rect(0, 0, 50, 100), new Rect(0, 105, 50, 100)], layout.Bounds);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridWithoutAUsableWidth_PlacesOneRowAtNaturalSpans()
+    {
+        var layout = new GalleryLayout();
+        layout.Calculate([Item(200, 100), Item(100, 100)], SpanGrid, new Size(double.PositiveInfinity, 1000));
+        // Columns of 90 with no width to share: 200 / 90 rounds to two columns, 190 wide
+        Assert.Equal([new Rect(0, 0, 190, 100), new Rect(200, 0, 90, 100)], layout.Bounds);
+        Assert.Equal(new Size(290, 100), layout.Extent);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridAtAFractionalScale_EveryEdgeOnADevicePixel()
+    {
+        var layout = new GalleryLayout();
+        layout.Calculate(Varied(40), SpanGrid with { LayoutScale = 1.5 }, new Size(733, 5000));
+        AssertOnDevicePixels(layout.Bounds, 1.5);
+        Assert.Contains(layout.Bounds, bounds => bounds.Width > 200); // some span more than one column
+    }
+
+    [Fact]
+    public void Calculate_SpanGridDetailsRead_PlacesAgain()
+    {
+        var items = Squares(4);
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        ((GalleryItemViewModel)items[0]!).SetDetails(new GalleryFileDetails(200, 100));
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        Assert.Equal(new Rect(0, 0, 210, 100), layout.Bounds[0]);
+        Assert.Equal(new Rect(0, 105, 100, 100), layout.Bounds[2]);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridLockedRow_DetailsArrivingMoveNothingInIt()
+    {
+        var items = Squares(6); // two rows of three at 320
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        layout.KeepPlacedThrough(1); // mid-row: the whole first row is kept
+        var firstRow = layout.Bounds.Take(3).ToArray();
+
+        ((GalleryItemViewModel)items[2]!).SetDetails(new GalleryFileDetails(200, 100));
+        ((GalleryItemViewModel)items[3]!).SetDetails(new GalleryFileDetails(200, 100));
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+
+        Assert.Equal(firstRow, layout.Bounds.Take(3));
+        Assert.Equal(new Rect(0, 105, 210, 100), layout.Bounds[3]); // the unlocked row is placed again
+        Assert.Equal(6, layout.Bounds.Count);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridInvalidateItems_CutsTheLockBackToTheEdit()
+    {
+        var items = Squares(6);
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        layout.KeepPlacedThrough(5);
+        ((GalleryItemViewModel)items[0]!).SetDetails(new GalleryFileDetails(200, 100));
+        layout.InvalidateItems(0);
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        Assert.Equal(new Rect(0, 0, 210, 100), layout.Bounds[0]);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridWithoutAUsableWidthItemAddedAfterALock_GoesOnFromTheLastItem()
+    {
+        var items = new List<object?>(Squares(3));
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(double.PositiveInfinity, 1000));
+        layout.KeepPlacedThrough(2);
+        items.Add(Item(200, 100));
+        layout.InvalidateItems(3);
+        layout.Calculate(items, SpanGrid, new Size(double.PositiveInfinity, 1000));
+        // Three columns of 90, 10 apart, then two more
+        Assert.Equal(new Rect(300, 0, 190, 100), layout.Bounds[3]);
+        Assert.Equal(new Size(490, 100), layout.Extent);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridItemAppendedAfterAShownLastRow_GoesOnInThatRow()
+    {
+        var items = new List<object?>(Squares(4)); // three, then one on the last row
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        layout.KeepPlacedThrough(3);
+        items.Add(Item(100, 100));
+        layout.InvalidateItems(4);
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        Assert.Equal(new Rect(110, 105, 100, 100), layout.Bounds[4]);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridItemRemovedInAShownRow_PlacesTheItemsAfterItByTheirOwnAspect()
+    {
+        var items = new List<object?>(Squares(3)) { Item(300, 100) }; // three squares, then a 3:1 across the row
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        layout.KeepPlacedThrough(3);
+        items.RemoveAt(1);
+        layout.InvalidateItems(1);
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        // The square that moved up does not leave room for the 3:1, so it ends the row
+        Assert.Equal([new Rect(0, 0, 100, 100), new Rect(110, 0, 210, 100), new Rect(0, 105, 320, 100)],
+            layout.Bounds);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridItemInsertedInAShownRow_SpansByItsOwnAspect()
+    {
+        var items = new List<object?>(Squares(3));
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        layout.KeepPlacedThrough(2);
+        items.Insert(1, Item(300, 100));
+        layout.InvalidateItems(1);
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        Assert.Equal(new Rect(0, 105, 320, 100), layout.Bounds[1]);
+        Assert.Equal(new Rect(0, 210, 100, 100), layout.Bounds[2]);
+    }
+
+    [Fact]
+    public void Calculate_SpanGridOtherWidth_PlacesEveryItemAgainWhateverWasLocked()
+    {
+        var items = Squares(6);
+        var layout = new GalleryLayout();
+        layout.Calculate(items, SpanGrid, new Size(320, 1000));
+        layout.KeepPlacedThrough(5);
+        ((GalleryItemViewModel)items[0]!).SetDetails(new GalleryFileDetails(200, 100));
+        layout.Calculate(items, SpanGrid, new Size(430, 1000)); // four columns of 100
+        Assert.Equal(new Rect(0, 0, 210, 100), layout.Bounds[0]);
     }
 
     [Fact]

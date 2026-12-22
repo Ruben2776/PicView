@@ -5,8 +5,7 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Views.Gallery;
-using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Views.Components;
 using PicView.Core.Gallery;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -14,6 +13,7 @@ using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using PicView.Tests.WindowBehavior;
 using R3;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Tests.Gallery;
 
@@ -67,7 +67,7 @@ public class DockedGalleryWindowFitTests
     {
         var core = new CoreViewModel(null, _ => new ImageModel());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         // The window follows the gallery's appearance itself, as the application starts it doing
         using var following = window.WindowFitter.Follow();

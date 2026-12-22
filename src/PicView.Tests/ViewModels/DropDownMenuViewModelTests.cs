@@ -19,7 +19,7 @@ public class DropDownMenuViewModelTests
     {
         var settings = NewSettings();
         settings.IsFileHistoryEnabled.Value = false;
-        var menu = new DropDownMenuViewModel(settings);
+        var menu = new DropDownMenuViewModel(GlobalSettingsAccess.Active(settings));
         Assert.False(menu.IsFileHistoryVisible.Value);
     }
 
@@ -28,7 +28,7 @@ public class DropDownMenuViewModelTests
     {
         var settings = NewSettings();
         settings.IsFileHistoryEnabled.Value = true;
-        var menu = new DropDownMenuViewModel(settings);
+        var menu = new DropDownMenuViewModel(GlobalSettingsAccess.Active(settings));
         Assert.True(menu.IsFileHistoryVisible.Value);
     }
 
@@ -37,7 +37,7 @@ public class DropDownMenuViewModelTests
     {
         var settings = NewSettings();
         settings.IsFileHistoryEnabled.Value = true;
-        var menu = new DropDownMenuViewModel(settings);
+        var menu = new DropDownMenuViewModel(GlobalSettingsAccess.Active(settings));
         menu.OpenGalleryOptions();
         Assert.False(menu.IsFileHistoryVisible.Value);
         menu.CloseToDefault();
@@ -49,7 +49,7 @@ public class DropDownMenuViewModelTests
     {
         var settings = NewSettings();
         settings.IsFileHistoryEnabled.Value = true;
-        var menu = new DropDownMenuViewModel(settings);
+        var menu = new DropDownMenuViewModel(GlobalSettingsAccess.Active(settings));
         menu.IsDropDownMenuVisible.Value = true;
         settings.IsFileHistoryEnabled.Value = false;
         Assert.False(menu.IsFileHistoryVisible.Value);
@@ -62,7 +62,7 @@ public class DropDownMenuViewModelTests
     {
         var settings = NewSettings();
         settings.IsFileHistoryEnabled.Value = true;
-        var menu = new DropDownMenuViewModel(settings);
+        var menu = new DropDownMenuViewModel(GlobalSettingsAccess.Active(settings));
         Assert.True(menu.IsFileHistoryVisible.Value);
 
         menu.Dispose();

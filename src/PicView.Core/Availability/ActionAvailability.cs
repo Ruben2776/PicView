@@ -47,8 +47,10 @@ public sealed class ActionAvailability : IDisposable
     private readonly BindableReactiveProperty<bool> _canCopyImage = new();
     private readonly BindableReactiveProperty<bool> _canSort = new();
     private readonly BindableReactiveProperty<bool> _canZoom = new();
+    private readonly BindableReactiveProperty<bool> _canResetZoom = new();
     private readonly BindableReactiveProperty<bool> _canTransform = new();
     private readonly BindableReactiveProperty<bool> _canCrop = new();
+    private readonly BindableReactiveProperty<bool> _canPanorama = new();
     private readonly BindableReactiveProperty<bool> _canPrint = new();
     private readonly BindableReactiveProperty<bool> _canOptimize = new();
     private readonly BindableReactiveProperty<bool> _showsCloseImage = new();
@@ -68,7 +70,8 @@ public sealed class ActionAvailability : IDisposable
             settings.IsSideBySide.Subscribe(this, static (_, self) => self.Derive()),
             window.IsEditableTitlebarOpen.Subscribe(this, static (_, self) => self.Derive()),
             // Null for a window built with null collaborators (tests), which counts as not following
-            window.GlobalSettings?.IsFollowingSystemSorting.Subscribe(this, static (_, self) => self.Derive())
+            window.AppSettings?.WhenActive(this, static (global, self) =>
+                global.IsFollowingSystemSorting.Skip(1).Subscribe(self, static (_, self) => self.Derive()))
             ?? Disposable.Empty);
     }
 
@@ -87,11 +90,17 @@ public sealed class ActionAvailability : IDisposable
     /// <inheritdoc cref="ActionRule.CanZoom"/>
     public IReadOnlyBindableReactiveProperty<bool> CanZoom => _canZoom;
 
+    /// <inheritdoc cref="ActionRule.CanResetZoom"/>
+    public IReadOnlyBindableReactiveProperty<bool> CanResetZoom => _canResetZoom;
+
     /// <inheritdoc cref="ActionRule.CanTransform"/>
     public IReadOnlyBindableReactiveProperty<bool> CanTransform => _canTransform;
 
     /// <inheritdoc cref="ActionRule.CanCrop"/>
     public IReadOnlyBindableReactiveProperty<bool> CanCrop => _canCrop;
+
+    /// <inheritdoc cref="ActionRule.CanPanorama"/>
+    public IReadOnlyBindableReactiveProperty<bool> CanPanorama => _canPanorama;
 
     /// <inheritdoc cref="ActionRule.CanPrint"/>
     public IReadOnlyBindableReactiveProperty<bool> CanPrint => _canPrint;
@@ -123,6 +132,20 @@ public sealed class ActionAvailability : IDisposable
             var rule => AnswerOf(rule).CurrentValue
         };
 
+    /// <summary>
+    /// Derives every answer again from the inputs as they are now: for an input no subscription follows, such as the
+    /// shown model's panorama, read before a view that shows the answers opens.
+    /// </summary>
+    public void Refresh()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        Derive();
+    }
+
     private BindableReactiveProperty<bool> AnswerOf(ActionRule rule) =>
         rule switch
         {
@@ -131,8 +154,10 @@ public sealed class ActionAvailability : IDisposable
             ActionRule.CanCopyImage => _canCopyImage,
             ActionRule.CanSort => _canSort,
             ActionRule.CanZoom => _canZoom,
+            ActionRule.CanResetZoom => _canResetZoom,
             ActionRule.CanTransform => _canTransform,
             ActionRule.CanCrop => _canCrop,
+            ActionRule.CanPanorama => _canPanorama,
             ActionRule.CanPrint => _canPrint,
             ActionRule.CanOptimize => _canOptimize,
             ActionRule.ShowsCloseImage => _showsCloseImage,
@@ -157,7 +182,8 @@ public sealed class ActionAvailability : IDisposable
                 tab.ImageType.Subscribe(this, static (_, self) => self.Derive()),
                 tab.ViewKind.AsObservable().Subscribe(this, static (_, self) => self.Derive()),
                 tab.IsShowingPair.Subscribe(this, static (_, self) => self.Derive()),
-                tab.Gallery.IsGalleryExpanded.Subscribe(this, static (_, self) => self.Derive()));
+                tab.Gallery.IsGalleryExpanded.Subscribe(this, static (_, self) => self.Derive()),
+                tab.IsPanoramaOpen.AsObservable().Subscribe(this, static (_, self) => self.Derive()));
 
         IDisposable? previous;
         lock (_gate)
@@ -231,8 +257,10 @@ public sealed class ActionAvailability : IDisposable
         _canCopyImage.Value = ActionRules.Answer(ActionRule.CanCopyImage, inputs);
         _canSort.Value = ActionRules.Answer(ActionRule.CanSort, inputs);
         _canZoom.Value = ActionRules.Answer(ActionRule.CanZoom, inputs);
+        _canResetZoom.Value = ActionRules.Answer(ActionRule.CanResetZoom, inputs);
         _canTransform.Value = ActionRules.Answer(ActionRule.CanTransform, inputs);
         _canCrop.Value = ActionRules.Answer(ActionRule.CanCrop, inputs);
+        _canPanorama.Value = ActionRules.Answer(ActionRule.CanPanorama, inputs);
         _canPrint.Value = ActionRules.Answer(ActionRule.CanPrint, inputs);
         _canOptimize.Value = ActionRules.Answer(ActionRule.CanOptimize, inputs);
         _showsCloseImage.Value = ActionRules.Answer(ActionRule.ShowsCloseImage, inputs);
@@ -249,8 +277,8 @@ public sealed class ActionAvailability : IDisposable
             IsSideBySide = settings.IsSideBySide.CurrentValue,
             IsRenaming = window.IsEditableTitlebarOpen.CurrentValue,
             // Following is in effect only where the platform has a file manager to follow, as DateRule reads it
-            IsFollowingSystemSorting = (window.GlobalSettings?.IsFollowingSystemSorting.CurrentValue ?? false) &&
-                                       (window.GlobalSettings?.CanFollowSystemSorting ?? false)
+            IsFollowingSystemSorting = (window.AppSettings?.IsFollowingSystemSorting ?? false) &&
+                                       (window.AppSettings?.CanFollowSystemSorting ?? false)
         };
 
         var tab = window.WindowTabs.ActiveTab.CurrentValue;
@@ -270,7 +298,9 @@ public sealed class ActionAvailability : IDisposable
             ImageType = tab.ImageType.CurrentValue,
             ViewKind = tab.ViewKind.Value,
             IsShowingPair = tab.IsShowingPair.CurrentValue,
-            IsGalleryExpanded = tab.Gallery.IsGalleryExpanded.CurrentValue
+            IsGalleryExpanded = tab.Gallery.IsGalleryExpanded.CurrentValue,
+            IsPanorama = tab.Model.Panorama is not null,
+            IsPanoramaOpen = tab.IsPanoramaOpen.Value
         };
     }
 
@@ -302,7 +332,7 @@ public sealed class ActionAvailability : IDisposable
             return;
         }
 
-        Disposable.Dispose(_hasFile, _hasImage, _canCopyImage, _canSort, _canZoom, _canTransform, _canCrop,
-            _canPrint, _canOptimize, _showsCloseImage);
+        Disposable.Dispose(_hasFile, _hasImage, _canCopyImage, _canSort, _canZoom, _canResetZoom, _canTransform, _canCrop,
+            _canPanorama, _canPrint, _canOptimize, _showsCloseImage);
     }
 }

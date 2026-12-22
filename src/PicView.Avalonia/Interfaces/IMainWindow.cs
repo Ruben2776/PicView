@@ -1,8 +1,8 @@
 using PicView.Avalonia.Clipboard;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Views.UC;
 using R3;
 using R3.Avalonia;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Avalonia.Interfaces;
 

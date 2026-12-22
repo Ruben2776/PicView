@@ -256,7 +256,7 @@ public class TabTitlesTests
         _tab.Display(Model("a.jpg"));
         _ = _tab.Titles.Title;
 
-        _tab.Services!.GlobalSettings.IsShowingFullPathInTitleBar.Value = true;
+        _tab.Services!.AppSettings.Activate().IsShowingFullPathInTitleBar.Value = true;
 
         Assert.Equal(Expected(files[0], 0, 1).FilePathTitle, _tab.Titles.Title);
     }
@@ -266,7 +266,7 @@ public class TabTitlesTests
     {
         var settings = new GlobalSettingsViewModel(static () => ValueTask.FromResult(true));
         var tab = new TabViewModel(null!, TestTabServices.For(
-            new SharedImageCache(f => Model(f.Name)!), globalSettings: settings));
+            new SharedImageCache(f => Model(f.Name)!), globalSettings: GlobalSettingsAccess.Active(settings)));
         // The titles subscribe as they are made, before the write-through starts
         _ = tab.Titles.Title;
         var files = new[] { Model("a.jpg").FileInfo! };

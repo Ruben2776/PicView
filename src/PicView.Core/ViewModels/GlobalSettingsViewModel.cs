@@ -10,7 +10,8 @@ namespace PicView.Core.ViewModels;
 /// The five toggled settings and the Opening Mode publish their changes (ADR-0020): each is a bindable over its stored value, and the
 /// write-through here is the one writer of that stored value, followed by one coalesced save. The constructor
 /// subscribes nothing: the write-throughs start in two groups, <see cref="InitializeActionSettings"/> and
-/// <see cref="InitializeExtraSettings"/>, so a change before them writes and saves nothing.
+/// <see cref="InitializeExtraSettings"/>, so a change before them writes and saves nothing. It is made only through
+/// <see cref="GlobalSettingsAccess.Activate"/>, after the first image has rendered (ADR-0057), never at App Start.
 /// </summary>
 public class GlobalSettingsViewModel
 {
@@ -48,6 +49,31 @@ public class GlobalSettingsViewModel
     /// </summary>
     public BindableReactiveProperty<bool> ShowFadeButtons { get; }
 
+    public BindableReactiveProperty<bool> ShowCropWindow =>
+        field ??= new BindableReactiveProperty<bool>(Settings.UIProperties.ShowCropWindow);
+
+    public BindableReactiveProperty<bool> ShowSizePreview =>
+        field ??= new BindableReactiveProperty<bool>(Settings.UIProperties.ShowSizePreview);
+
+    public BindableReactiveProperty<bool> HideSizePreviewWhenWindowIsOpen =>
+        field ??= new BindableReactiveProperty<bool>(Settings.UIProperties.HideSizePreviewWhenWindowIsOpen);
+
+    /// <summary>Whether the gallery opens, closes and changes mode at once, without its tween.</summary>
+    public BindableReactiveProperty<bool> IsGalleryAnimationDisabled =>
+        field ??= new BindableReactiveProperty<bool>(Settings.Animation!.DisableGalleryAnimation);
+
+    /// <summary>Whether copying skips the dark flash over the image.</summary>
+    public BindableReactiveProperty<bool> IsCopyAnimationDisabled =>
+        field ??= new BindableReactiveProperty<bool>(Settings.Animation!.DisableCopyAnimation);
+
+    /// <summary>Whether the hover bar, click arrows, gallery icon and alt buttons show and hide without fading.</summary>
+    public BindableReactiveProperty<bool> IsFadeAnimationDisabled =>
+        field ??= new BindableReactiveProperty<bool>(Settings.Animation!.DisableFadeAnimation);
+
+    /// <summary>Whether pop-up dialogs, the drop-down menu and tooltips show and hide without animating.</summary>
+    public BindableReactiveProperty<bool> IsMenuAnimationDisabled =>
+        field ??= new BindableReactiveProperty<bool>(Settings.Animation!.DisableMenuAnimation);
+
     /// <summary>
     /// The Screen Margin: the total gap AutoFit keeps free around the window; every Fit reads it.
     /// </summary>
@@ -59,6 +85,14 @@ public class GlobalSettingsViewModel
     public BindableReactiveProperty<bool> IsSideBySideRightToLeft { get; }
 
     /// <summary>
+    /// How every main window's titlebar looks; each window swaps its titlebar when it changes.
+    /// </summary>
+    public BindableReactiveProperty<TitlebarStyle> TitlebarStyle { get; }
+
+    /// <summary>Whether <see cref="TitlebarStyle"/> is <see cref="Config.TitlebarStyle.Simple"/>.</summary>
+    public IReadOnlyBindableReactiveProperty<bool> IsSimpleTitlebar { get; }
+
+    /// <summary>
     /// The margin a negative stored Screen Margin is replaced with, as the first window does before it is sized.
     /// </summary>
     public const double NegativeMarginReplacement = 45;
@@ -68,6 +102,13 @@ public class GlobalSettingsViewModel
     public IReadOnlyBindableReactiveProperty<string?> FileHistoryText => _fileHistoryText;
 
     public BindableReactiveProperty<int> GalleryMouseWheelBehavior { get; } = new((int)Settings.Gallery.GalleryMouseWheelBehavior);
+
+    /// <summary>
+    /// Whether scrolling may change the image. Off, scrolling only zooms, so a touchpad does not change the image by
+    /// accident, and sliders ignore it too. Stored the other way round, as whether a touchpad is in use, so existing
+    /// settings files keep their meaning.
+    /// </summary>
+    public BindableReactiveProperty<bool> IsScrollChangingImages { get; } = new(!Settings.Zoom.IsUsingTouchPad);
 
     // Set by hand, not through a converter (macOS NativeMenu cannot bind a converted radio state)
     public BindableReactiveProperty<bool> IsConfigAuto { get; } = new(false);
@@ -109,6 +150,9 @@ public class GlobalSettingsViewModel
         OpeningModeIndex = new BindableReactiveProperty<int>((int)Settings.UIProperties.OpeningMode);
         ShowFadeButtons = new BindableReactiveProperty<bool>(Settings.UIProperties.ShowAltInterfaceButtons);
         IsSideBySideRightToLeft = new BindableReactiveProperty<bool>(Settings.ImageScaling.IsSideBySideRightToLeft);
+        TitlebarStyle = new BindableReactiveProperty<TitlebarStyle>(Settings.UIProperties.TitlebarStyle);
+        IsSimpleTitlebar = TitlebarStyle.Select(static style => style == Config.TitlebarStyle.Simple)
+            .ToReadOnlyBindableReactiveProperty();
         // Built before the first window rewrites a negative stored margin, so it gives the same margin that window does
         WindowMargin = new BindableReactiveProperty<double>(Settings.WindowProperties.Margin < 0 ? NegativeMarginReplacement : Settings.WindowProperties.Margin);
 
@@ -163,7 +207,7 @@ public class GlobalSettingsViewModel
     }
 
     /// <summary>
-    /// Starts the write-throughs of the extra settings, that are not reached through the main window. Idempotent and
+    /// Starts the write-throughs used by Settings, Keybindings, Crop and Animations. Idempotent and
     /// safe from any thread; a concurrent caller returns only after the subscriptions exist.
     /// </summary>
     public void InitializeExtraSettings()
@@ -176,11 +220,20 @@ public class GlobalSettingsViewModel
             }
 
             Follow(ShowFadeButtons, value => Settings.UIProperties.ShowAltInterfaceButtons = value);
+            Follow(ShowCropWindow, value => Settings.UIProperties.ShowCropWindow = value);
+            Follow(ShowSizePreview, value => Settings.UIProperties.ShowSizePreview = value);
+            Follow(HideSizePreviewWhenWindowIsOpen, value => Settings.UIProperties.HideSizePreviewWhenWindowIsOpen = value);
+            Follow(IsGalleryAnimationDisabled, value => Settings.Animation!.DisableGalleryAnimation = value);
+            Follow(IsCopyAnimationDisabled, value => Settings.Animation!.DisableCopyAnimation = value);
+            Follow(IsFadeAnimationDisabled, value => Settings.Animation!.DisableFadeAnimation = value);
+            Follow(IsMenuAnimationDisabled, value => Settings.Animation!.DisableMenuAnimation = value);
             Follow(WindowMargin, value => Settings.WindowProperties.Margin = value);
             Follow(IsSideBySideRightToLeft, value => Settings.ImageScaling.IsSideBySideRightToLeft = value);
             // Through Follow like the others, so a change is saved; an index outside the enum falls back to Scroll
             Follow(GalleryMouseWheelBehavior, value => Settings.Gallery.GalleryMouseWheelBehavior =
                 Enum.IsDefined((GalleryMouseWheel)value) ? (GalleryMouseWheel)value : GalleryMouseWheel.Scroll);
+            Follow(IsScrollChangingImages, value => Settings.Zoom.IsUsingTouchPad = !value);
+            Follow(TitlebarStyle, value => Settings.UIProperties.TitlebarStyle = value);
             _isExtraSettingsInitialized = true;
         }
     }

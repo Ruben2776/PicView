@@ -8,6 +8,7 @@
     x:DataType="viewModels:CoreViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations;assembly=PicView.Avalonia"
     xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC;assembly=PicView.Avalonia"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -83,7 +84,7 @@
 
         <Panel Background="{DynamicResource WindowMainBackgroundColor}" x:Name="BackgroundPanel">
 
-            <uc:SpinWaiter
+            <decorations:SpinWaiter
                 HorizontalAlignment="Center"
                 IsVisible="{CompiledBinding AssociationsViewModel.IsProcessing.Value,
                                             Mode=OneWay}"

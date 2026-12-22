@@ -39,6 +39,26 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void RestoreLastTab_CategoryWithScrollOffset_LeavesTheOffsetForTheViewOnce()
+    {
+        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+        vm.RestoreLastTab(4, 820);
+
+        Assert.True(vm.TryTakePendingScrollOffset(out var offset));
+        Assert.Equal(820, offset);
+        Assert.False(vm.TryTakePendingScrollOffset(out _));
+    }
+
+    [Fact]
+    public void RestoreLastTab_Overview_LeavesNoScrollOffset()
+    {
+        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+        vm.RestoreLastTab(0, 820);
+
+        Assert.False(vm.TryTakePendingScrollOffset(out _));
+    }
+
+    [Fact]
     public void Navigation_History_Works()
     {
         using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
@@ -87,19 +107,6 @@ public class SettingsViewModelTests
     }
 
     private static GlobalSettingsViewModel NewSettings() => StartedSettings.New();
-
-    [Fact]
-    public void ToggleUsingTouchpadCommand_BeforeTheNextFrame_WritesTheRecordItSaves()
-    {
-        using var backup = new ConfigFileBackup(new SettingsConfiguration());
-        Settings.Zoom.IsUsingTouchPad = false;
-        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
-
-        // The command saves at once, and no frame passes here, so the record holds what the save writes
-        vm.ToggleUsingTouchpadCommand.Execute(Unit.Default);
-
-        Assert.True(Settings.Zoom.IsUsingTouchPad);
-    }
 
     [Fact]
     public void StartUpIndex_StoredContinueSession_IsKeptOnSubscribe()
@@ -181,16 +188,16 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void ToggleFadeButtons_WritesThePublishedSetting()
+    public void SetFadeButtons_WritesThePublishedSetting()
     {
         var settings = NewSettings();
         using var vm = Started(settings);
-        var before = settings.ShowFadeButtons.Value;
+        var show = !settings.ShowFadeButtons.Value;
 
-        vm.ToggleFadeButtonsCommand.Execute(Unit.Default);
+        vm.SetFadeButtonsCommand.Execute(show);
 
-        Assert.Equal(!before, settings.ShowFadeButtons.Value);
-        Assert.Equal(!before, Settings.UIProperties.ShowAltInterfaceButtons);
+        Assert.Equal(show, settings.ShowFadeButtons.Value);
+        Assert.Equal(show, Settings.UIProperties.ShowAltInterfaceButtons);
     }
 
     private static SettingsViewModel Started(GlobalSettingsViewModel settings)

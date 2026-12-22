@@ -1,0 +1,53 @@
+<Window
+    CanResize="False"
+    ExtendClientAreaTitleBarHeightHint="-1"
+    ExtendClientAreaToDecorationsHint="True"
+    SizeToContent="WidthAndHeight"
+    x:Class="PicView.Avalonia.MacOS.Views.CropWindow"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border
+        BorderBrush="{DynamicResource WindowBorderColor}"
+        BorderThickness="1"
+        CornerRadius="8">
+        <Panel>
+
+            <DockPanel
+                Background="{DynamicResource TitleBarBackgroundColor}"
+                Height="{StaticResource TopBorderHeight}"
+                PointerPressed="MoveWindow"
+                VerticalAlignment="Top">
+
+                <customControls:IconButton
+                    Background="{DynamicResource TitleBarBackgroundColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
+                    BorderThickness="1,0,0,0"
+                    Classes="hover"
+                    ClickMode="Release"
+                    DockPanel.Dock="Right"
+                    Foreground="{DynamicResource MainTextColor}"
+                    Icon="{StaticResource GeneralSettingsImage}"
+                    IconHeight="14"
+                    IconWidth="14"
+                    IsRepeatEnabled="False"
+                    ToolTip.Tip="{CompiledBinding Translation.Window.Value}"
+                    Width="35"
+                    x:Name="WindowMenuButton" />
+
+                <TextBlock
+                    Classes="txt"
+                    Text="{CompiledBinding Translation.Crop.Value,
+                                           Mode=OneWay}"
+                    TextAlignment="Center" />
+            </DockPanel>
+
+            <Border
+                Background="{DynamicResource WindowMainBackgroundColor}"
+                Margin="0,28,0,0"
+                x:Name="ToolHost" />
+        </Panel>
+    </Border>
+</Window>

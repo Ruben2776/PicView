@@ -70,5 +70,22 @@ public class DefaultKeybindingsContractTests
         Assert.Equal(contextual, keymap.ResolveContextual(new Keybind(key)));
         Assert.Equal(KeymapResolution.Action(ordinary), keymap.Resolve(new Keybind(key)));
     }
+
+    [Theory]
+    [InlineData(Key.D0, "ResetZoom")]
+    [InlineData(Key.D1, "ZoomTo50")]
+    [InlineData(Key.D2, "ZoomTo100")]
+    [InlineData(Key.D3, "ZoomTo150")]
+    [InlineData(Key.D4, "ZoomTo200")]
+    public void DefaultKeybindings_CommandDigit_ZoomsToAPreset(Key key, string expectedAction)
+    {
+        var keymap = Keymap.FromJson(null, DefaultKeybindings);
+#if MACOS
+        var modifier = KeyModifiers.Meta;
+#else
+        var modifier = KeyModifiers.Control;
+#endif
+        Assert.Equal(KeymapResolution.Action(expectedAction), keymap.Resolve(new Keybind(key, modifier)));
+    }
 }
 #endif

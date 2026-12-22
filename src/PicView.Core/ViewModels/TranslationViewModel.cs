@@ -40,7 +40,9 @@ public class TranslationViewModel
         AllowZoomOut.Value = t.AllowZoomOut;
         Altitude.Value = t.Altitude;
         Animation.Value = t.Animation;
+        Animations.Value = t.Animations;
         Appearance.Value = t.Appearance;
+        AspectRatio.Value = t.AspectRatio;
         ApplicationShortcuts.Value = t.ApplicationShortcuts;
         ApplicationStartup.Value = t.ApplicationStartup;
         Apply.Value = t.Apply;
@@ -48,6 +50,8 @@ public class TranslationViewModel
         Authors.Value = t.Authors;
         AutoFitWindow.Value = t.AutoFitWindow;
         AutoPlayMotionPhotos.Value = t.AutoPlayMotionPhotos;
+        AutoRecognizePanorama.Value = t.AutoRecognizePanorama;
+        AutoRotate.Value = t.AutoRotate;
         BatchResize.Value = t.BatchResize;
         BitDepth.Value = t.BitDepth;
         BlackAndWhite.Value = t.BlackAndWhite;
@@ -57,9 +61,14 @@ public class TranslationViewModel
         Blur.Value = t.Blur;
         Bottom.Value = t.Bottom;
         Custom.Value = t.Custom;
+        CustomizeToolbarButtons.Value = t.CustomizeToolbarButtons;
+        TitlebarStyle.Value = t.TitlebarStyle;
         Difference.Value = t.Difference;
         DockedGalleryItemSize.Value = t.DockedGalleryItemSize;
         DockedGalleryThumbnailStretch.Value = t.DockedGalleryThumbnailStretch;
+        DockedLeft.Value = t.DockedLeft;
+        DockedRight.Value = t.DockedRight;
+        Floating.Value = t.Floating;
         Brightness.Value = t.Brightness;
         CameraMaker.Value = t.CameraMaker;
         CameraModel.Value = t.CameraModel;
@@ -115,7 +124,11 @@ public class TranslationViewModel
         DeleteFile.Value = t.DeleteFile;
         Descending.Value = t.Descending;
         DigitalZoom.Value = t.DigitalZoom;
+        DisableCopyAnimation.Value = t.DisableCopyAnimation;
+        DisableFadeAnimation.Value = t.DisableFadeAnimation;
         DisableFadeInButtonsOnHover.Value = t.DisableFadeInButtonsOnHover;
+        DisableGalleryAnimation.Value = t.DisableGalleryAnimation;
+        DisableMenuAnimation.Value = t.DisableMenuAnimation;
         DoubleClick.Value = t.DoubleClick;
         Downloading.Value = t.Downloading;
         DuplicateFile.Value = t.DuplicateFile;
@@ -152,6 +165,7 @@ public class TranslationViewModel
         Fnumber.Value = t.FNumber;
         FocalLength.Value = t.FocalLength;
         FocalLength35mm.Value = t.FocalLength35mm;
+        ExitPanorama.Value = t.ExitPanorama;
         Folder.Value = t.Folder;
         FollowSystemSorting.Value = t.FollowSystemSorting;
         Forward.Value = t.Forward;
@@ -164,7 +178,7 @@ public class TranslationViewModel
         Gamma.Value = t.Gamma;
         Grid.Value = t.Grid;
         Green.Value = t.Green;
-        GalleryThumbnailStretch.Value = t.GalleryThumbnailStretch;
+        GridThumbnailStretch.Value = t.GridThumbnailStretch;
         GeneralSettings.Value = t.GeneralSettings;
         GeneratedWith.Value = t.GeneratedWith;
         GenerateThumbnails.Value = t.GenerateThumbnails;
@@ -268,6 +282,8 @@ public class TranslationViewModel
         Overlay.Value = t.Overlay;
         Pan.Value = t.Pan;
         PaperSize.Value = t.PaperSize;
+        Panorama.Value = t.Panorama;
+        PanoramaHint.Value = t.PanoramaHint;
         Paste.Value = t.FilePaste;
         PencilSketch.Value = t.PencilSketch;
         Percentage.Value = t.Percentage;
@@ -280,6 +296,8 @@ public class TranslationViewModel
         Pinned.Value = t.Pinned;
         PixelInfo.Value = t.PixelInfo;
         Pixels.Value = t.Pixels;
+        // As a choice on its own, as "Pixels" beside "Percentage"
+        PixelsTitle.Value = string.IsNullOrEmpty(t.Pixels) ? t.Pixels : char.ToUpper(t.Pixels[0], CultureInfo.CurrentCulture) + t.Pixels[1..];
         PlayPause.Value = t.PlayPause;
         PresetDescription.Value = t.PresetDescription;
         Presets.Value = t.Presets;
@@ -303,7 +321,6 @@ public class TranslationViewModel
         Quality.Value = t.Quality;
         Random.Value = t.Random;
         RawMetadata.Value = t.RawMetadata;
-        ReadAbleAspectRatio.Value = t.AspectRatio;
         RecentFiles.Value = t.RecentFiles;
         Red.Value = t.Red;
         Reload.Value = t.Reload;
@@ -315,7 +332,9 @@ public class TranslationViewModel
         Reset.Value = t.Reset;
         ResetButtonText.Value = t.ResetButtonText;
         ResetPreset.Value = t.ResetPreset;
+        ResetSelection.Value = t.ResetSelection;
         ResetZoom.Value = t.ResetZoom;
+        ResetView.Value = t.ResetView;
         ResetZoomOnChange.Value = t.ResetZoomOnChange;
         Resize.Value = t.Resize;
         ResizeImage.Value = t.ResizeImage;
@@ -342,6 +361,8 @@ public class TranslationViewModel
         ScrollDown.Value = t.ScrollDown;
         ScrollEnabled.Value = t.ScrollingEnabled;
         ScrollToBottom.Value = t.ScrollToBottom;
+        ScrollToChangeImages.Value = t.ScrollToChangeImages;
+        ScrollToChangeImagesInfo.Value = t.ScrollToChangeImagesInfo;
         ScrollToTop.Value = t.ScrollToTop;
         ScrollToZoom.Value = t.ScrollToZoom;
         ScrollUp.Value = t.ScrollUp;
@@ -361,6 +382,10 @@ public class TranslationViewModel
         Sharpen.Value = t.Sharpen;
         Sharpness.Value = t.Sharpness;
         ShowAllSettingsWindow.Value = t.ShowAllSettingsWindow;
+        ShowCropWindow.Value = t.ShowCropWindow;
+        ShowSizePreview.Value = t.ShowSizePreview;
+        HideSizePreviewWhenWindowIsOpen.Value = t.HideSizePreviewWhenWindowIsOpen;
+        Freeform.Value = t.Freeform;
         ShowDockedGallery.Value = t.ShowDockedGallery;
         ShowDockedGalleryAtBottom.Value = t.ShowDockedGalleryAtBottom;
         ShowDockedGalleryAtTop.Value = t.ShowDockedGalleryAtTop;
@@ -415,8 +440,10 @@ public class TranslationViewModel
         ToggleLooping.Value = t.ToggleLooping;
         ToggleScroll.Value = t.ToggleScroll;
         ToggleTaskbarProgress.Value = t.ToggleTaskbarProgress;
+        ToggleZoomTo100.Value = t.ToggleZoomTo100;
         Tonal.Value = t.Tonal;
         ToolWindows.Value = t.ToolWindows;
+        ToolbarButtonPickerHint.Value = t.ToolbarButtonPickerHint;
         Top.Value = t.Top;
         Transparent.Value = t.Transparent;
         TwoPointAlign.Value = t.TwoPointAlign;
@@ -428,8 +455,6 @@ public class TranslationViewModel
         UnrestrictedPanning.Value = t.UnrestrictedPanning;
         UnselectAll.Value = t.UnselectAll;
         UseAnimatedZoom.Value = t.UseAnimatedZoom;
-        UsingMouse.Value = t.UsingMouse;
-        UsingTouchpad.Value = t.UsingTouchpad;
         Version.Value = t.Version;
         VerticalSplit.Value = t.VerticalSplit;
         Vibrance.Value = t.Vibrance;
@@ -479,7 +504,9 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> AllowZoomOut { get; } = new();
     public BindableReactiveProperty<string?> Altitude { get; } = new();
     public BindableReactiveProperty<string?> Animation { get; } = new();
+    public BindableReactiveProperty<string?> Animations { get; } = new();
     public BindableReactiveProperty<string?> Appearance { get; } = new();
+    public BindableReactiveProperty<string?> AspectRatio { get; } = new();
     public BindableReactiveProperty<string?> ApplicationShortcuts { get; } = new();
     public BindableReactiveProperty<string?> ApplicationStartup { get; } = new();
     public BindableReactiveProperty<string?> Apply { get; } = new();
@@ -487,6 +514,9 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Authors { get; } = new();
     public BindableReactiveProperty<string?> AutoFitWindow { get; } = new();
     public BindableReactiveProperty<string?> AutoPlayMotionPhotos { get; } = new();
+
+    public BindableReactiveProperty<string?> AutoRecognizePanorama { get; } = new();
+    public BindableReactiveProperty<string?> AutoRotate { get; } = new();
     public BindableReactiveProperty<string?> BatchResize { get; } = new();
     public BindableReactiveProperty<string?> BitDepth { get; } = new();
     public BindableReactiveProperty<string?> BlackAndWhite { get; } = new();
@@ -496,9 +526,14 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Blur { get; } = new();
     public BindableReactiveProperty<string?> Bottom { get; } = new();
     public BindableReactiveProperty<string?> Custom { get; } = new();
+    public BindableReactiveProperty<string?> CustomizeToolbarButtons { get; } = new();
+    public BindableReactiveProperty<string?> TitlebarStyle { get; } = new();
     public BindableReactiveProperty<string?> Difference { get; } = new();
     public BindableReactiveProperty<string?> DockedGalleryItemSize { get; } = new();
     public BindableReactiveProperty<string?> DockedGalleryThumbnailStretch { get; } = new();
+    public BindableReactiveProperty<string?> DockedLeft { get; } = new();
+    public BindableReactiveProperty<string?> DockedRight { get; } = new();
+    public BindableReactiveProperty<string?> Floating { get; } = new();
     public BindableReactiveProperty<string?> Brightness { get; } = new();
     public BindableReactiveProperty<string?> CameraMaker { get; } = new();
     public BindableReactiveProperty<string?> CameraModel { get; } = new();
@@ -554,7 +589,11 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> DeleteFile { get; } = new();
     public BindableReactiveProperty<string?> Descending { get; } = new();
     public BindableReactiveProperty<string?> DigitalZoom { get; } = new();
+    public BindableReactiveProperty<string?> DisableCopyAnimation { get; } = new();
+    public BindableReactiveProperty<string?> DisableFadeAnimation { get; } = new();
     public BindableReactiveProperty<string?> DisableFadeInButtonsOnHover { get; } = new();
+    public BindableReactiveProperty<string?> DisableGalleryAnimation { get; } = new();
+    public BindableReactiveProperty<string?> DisableMenuAnimation { get; } = new();
     public BindableReactiveProperty<string?> DoubleClick { get; } = new();
     public BindableReactiveProperty<string?> Downloading { get; } = new();
     public BindableReactiveProperty<string?> DuplicateFile { get; } = new();
@@ -577,6 +616,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> FileManagement { get; } = new();
     public BindableReactiveProperty<string?> FileName { get; } = new();
     public BindableReactiveProperty<string?> FileProperties { get; } = new();
+    public BindableReactiveProperty<string?> ExitPanorama { get; } = new();
     public BindableReactiveProperty<string?> Files { get; } = new();
     public BindableReactiveProperty<string?> FileSize { get; } = new();
     public BindableReactiveProperty<string?> Fill { get; } = new();
@@ -600,7 +640,6 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> GalleryDisplayMode { get; } = new();
     public BindableReactiveProperty<string?> GalleryMouseWheel { get; } = new();
     public BindableReactiveProperty<string?> GallerySettings { get; } = new();
-    public BindableReactiveProperty<string?> GalleryThumbnailStretch { get; } = new();
     public BindableReactiveProperty<string?> Gamma { get; } = new();
     public BindableReactiveProperty<string?> GeneralSettings { get; } = new();
     public BindableReactiveProperty<string?> GeneratedWith { get; } = new();
@@ -611,6 +650,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> GoBackBy10Images { get; } = new();
     public BindableReactiveProperty<string?> Grid { get; } = new();
     public BindableReactiveProperty<string?> Green { get; } = new();
+    public BindableReactiveProperty<string?> GridThumbnailStretch { get; } = new();
     public BindableReactiveProperty<string?> Height { get; } = new();
     public BindableReactiveProperty<string?> Help { get; } = new();
     public BindableReactiveProperty<string?> HideDockedGallery { get; } = new();
@@ -707,6 +747,8 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Overlay { get; } = new();
     public BindableReactiveProperty<string?> Pan { get; } = new();
     public BindableReactiveProperty<string?> PaperSize { get; } = new();
+    public BindableReactiveProperty<string?> Panorama { get; } = new();
+    public BindableReactiveProperty<string?> PanoramaHint { get; } = new();
     public BindableReactiveProperty<string?> Paste { get; } = new();
     public BindableReactiveProperty<string?> PencilSketch { get; } = new();
     public BindableReactiveProperty<string?> Percentage { get; } = new();
@@ -719,6 +761,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Pinned { get; } = new();
     public BindableReactiveProperty<string?> PixelInfo { get; } = new();
     public BindableReactiveProperty<string?> Pixels { get; } = new();
+    public BindableReactiveProperty<string?> PixelsTitle { get; } = new();
     public BindableReactiveProperty<string?> PlayPause { get; } = new();
     public BindableReactiveProperty<string?> Posterize { get; } = new();
     public BindableReactiveProperty<string?> Auto { get; } = new();
@@ -742,7 +785,6 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Quality { get; } = new();
     public BindableReactiveProperty<string?> Random { get; } = new();
     public BindableReactiveProperty<string?> RawMetadata { get; } = new();
-    public BindableReactiveProperty<string?> ReadAbleAspectRatio { get; } = new();
     public BindableReactiveProperty<string?> RecentFiles { get; } = new();
     public BindableReactiveProperty<string?> Red { get; } = new();
     public BindableReactiveProperty<string?> Reload { get; } = new();
@@ -754,7 +796,9 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Reset { get; } = new();
     public BindableReactiveProperty<string?> ResetButtonText { get; } = new();
     public BindableReactiveProperty<string?> ResetPreset { get; } = new();
+    public BindableReactiveProperty<string?> ResetSelection { get; } = new();
     public BindableReactiveProperty<string?> ResetZoom { get; } = new();
+    public BindableReactiveProperty<string?> ResetView { get; } = new();
     public BindableReactiveProperty<string?> ResetZoomOnChange { get; } = new();
     public BindableReactiveProperty<string?> Resize { get; } = new();
     public BindableReactiveProperty<string?> ResizeImage { get; } = new();
@@ -781,6 +825,8 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> ScrollDown { get; } = new();
     public BindableReactiveProperty<string?> ScrollEnabled { get; } = new();
     public BindableReactiveProperty<string?> ScrollToBottom { get; } = new();
+    public BindableReactiveProperty<string?> ScrollToChangeImages { get; } = new();
+    public BindableReactiveProperty<string?> ScrollToChangeImagesInfo { get; } = new();
     public BindableReactiveProperty<string?> ScrollToTop { get; } = new();
     public BindableReactiveProperty<string?> ScrollToZoom { get; } = new();
     public BindableReactiveProperty<string?> ScrollUp { get; } = new();
@@ -800,6 +846,10 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Sharpen { get; } = new();
     public BindableReactiveProperty<string?> Sharpness { get; } = new();
     public BindableReactiveProperty<string?> ShowAllSettingsWindow { get; } = new();
+    public BindableReactiveProperty<string?> ShowCropWindow { get; } = new();
+    public BindableReactiveProperty<string?> ShowSizePreview { get; } = new();
+    public BindableReactiveProperty<string?> HideSizePreviewWhenWindowIsOpen { get; } = new();
+    public BindableReactiveProperty<string?> Freeform { get; } = new();
     public BindableReactiveProperty<string?> ShowDockedGallery { get; } = new();
     public BindableReactiveProperty<string?> ShowDockedGalleryAtBottom { get; } = new();
     public BindableReactiveProperty<string?> ShowDockedGalleryAtTop { get; } = new();
@@ -854,8 +904,10 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> ToggleLooping { get; } = new();
     public BindableReactiveProperty<string?> ToggleScroll { get; } = new();
     public BindableReactiveProperty<string?> ToggleTaskbarProgress { get; } = new();
+    public BindableReactiveProperty<string?> ToggleZoomTo100 { get; } = new();
     public BindableReactiveProperty<string?> Tonal { get; } = new();
     public BindableReactiveProperty<string?> ToolWindows { get; } = new();
+    public BindableReactiveProperty<string?> ToolbarButtonPickerHint { get; } = new();
     public BindableReactiveProperty<string?> Top { get; } = new();
     public BindableReactiveProperty<string?> Transparent { get; } = new();
     public BindableReactiveProperty<string?> TwoPointAlign { get; } = new();
@@ -867,8 +919,6 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> UnrestrictedPanning { get; } = new();
     public BindableReactiveProperty<string?> UnselectAll { get; } = new();
     public BindableReactiveProperty<string?> UseAnimatedZoom { get; } = new();
-    public BindableReactiveProperty<string?> UsingMouse { get; } = new();
-    public BindableReactiveProperty<string?> UsingTouchpad { get; } = new();
     public BindableReactiveProperty<string?> Version { get; } = new();
     public BindableReactiveProperty<string?> VerticalSplit { get; } = new();
     public BindableReactiveProperty<string?> Vibrance { get; } = new();
@@ -891,12 +941,4 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> ZoomResizesWindow { get; } = new();
     public BindableReactiveProperty<string?> ZoomToFit { get; } = new();
     #endregion strings
-
-    #region Dynamic Translation strings
-
-    public BindableReactiveProperty<string?> IsShowingFadingUIButtons { get; } = new();
-
-    public BindableReactiveProperty<string?> IsUsingTouchpad { get; } = new();
-
-    #endregion
-}
+}

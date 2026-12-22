@@ -1,8 +1,10 @@
-using System.Diagnostics;
 using Avalonia;
+using Avalonia.Controls;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Linux.WindowImpl;
+using PicView.Avalonia.Views.Components;
+using PicView.Core.Config;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Linux.Views;
@@ -21,17 +23,22 @@ public partial class LinuxMainWindow : MainWindow
             return;
         }
 
-        Debug.Assert(core.GlobalSettings != null);
-        var mainWindowViewModel = new MainWindowViewModel(core, core.Translation, core.GlobalSettings, core.GallerySettings, firstTab, windowSettings);
+        var mainWindowViewModel = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings, firstTab, windowSettings);
         DataContext = mainWindowViewModel;
 
         InitializeComponent();
         
         SharedBottomBar = BottomBar;
-        SharedTitleBar = Titlebar;
+        ShowTitleBar(CreateTitleBar(mainWindowViewModel.AppSettings.TitlebarStyle));
         SharedMainView = MainView;
+        SharedToolDock = ToolDock;
         UIHelper.Initialize(this);
     }
+
+    protected override Decorator TitleBarHost => TitlebarHost;
+
+    protected override MainTitleBar CreateTitleBar(TitlebarStyle style) =>
+        style == TitlebarStyle.Simple ? new SimpleTitleBar() : new CustomTitleBar();
 
     protected override IWindowProvider CreateWindowProvider() => new LinuxWindowProvider();
 }

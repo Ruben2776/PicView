@@ -1,3 +1,5 @@
+using PicView.Core.Config;
+using PicView.Core.Config.ConfigFileManagement;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.ViewModels;
@@ -10,7 +12,7 @@ namespace PicView.Tests.Navigation;
 /// Comparison Tab View.
 /// </summary>
 [Collection("Sequential")]
-public class TabComparisonTests
+public class TabComparisonTests : IDisposable
 {
     private readonly TabViewModel _tab;
 
@@ -18,7 +20,17 @@ public class TabComparisonTests
     {
         ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
         SetDefaults();
+        ComparisonConfig.ResetDefaults();
         _tab = NewTab(TestTabServices.For(Cache()));
+    }
+
+    // A test that unloads the preferences or saves them must not hand its file or its choices to the next test
+    public void Dispose()
+    {
+        ConfigFolders.Gate.Wait();
+        ConfigFolders.Gate.Release();
+        ComparisonConfig.ResetDefaults();
+        File.Delete(Path.Combine(ConfigFolders.Current, "Comparison.json"));
     }
 
     private static SharedImageCache Cache() => new(f => Model(f.Name)!);
@@ -222,7 +234,7 @@ public class TabComparisonTests
     }
 
     [Fact]
-    public async Task Mode_ChangedThroughATabsComparison_SavesThroughTheGlobalSettings()
+    public async Task Mode_ChangedThroughATabsComparison_IsSavedToComparisonJsonOnlyWhenTheComparisonEnds()
     {
         var saves = 0;
         var settings = new GlobalSettingsViewModel(() =>
@@ -230,17 +242,48 @@ public class TabComparisonTests
             saves++;
             return ValueTask.FromResult(true);
         });
-        var tab = NewTab(TestTabServices.For(Cache(), globalSettings: settings));
+        var path = Path.Combine(ConfigFolders.Current, "Comparison.json");
+        File.Delete(path);
+        var tab = NewTab(TestTabServices.For(Cache(), globalSettings: GlobalSettingsAccess.Active(settings)));
         tab.Display(Model("a.jpg"), Model("b.jpg"));
         tab.SetComparing(true);
         var mode = ComparisonViewModel.Next(tab.Comparison!.Mode.Value);
 
         tab.Comparison.SetMode(mode);
+        Assert.False(File.Exists(path));
+
+        tab.SetComparing(false);
+        // The save took the gate as the comparison ended, so the gate is free once it has written
+        await ConfigFolders.Gate.WaitAsync();
+        ConfigFolders.Gate.Release();
         await settings.Saving;
 
-        Assert.Equal(1, saves);
-        Assert.Equal(mode, Settings.Comparison!.Mode);
+        Assert.Equal(0, saves);
+        Assert.Equal(mode, ComparisonConfig.Load(path).Mode);
     }
+
+#if DEBUG
+    [Fact]
+    public void Display_WithoutComparing_DoesNotReadTheComparisonPreferences()
+    {
+        ComparisonConfig.Unload();
+
+        _tab.Display(Model("a.jpg"), Model("b.jpg"));
+
+        Assert.False(ComparisonConfig.IsLoaded);
+    }
+
+    [Fact]
+    public void SetComparing_On_ReadsTheComparisonPreferences()
+    {
+        ComparisonConfig.Unload();
+        _tab.Display(Model("a.jpg"), Model("b.jpg"));
+
+        _tab.SetComparing(true);
+
+        Assert.True(ComparisonConfig.IsLoaded);
+    }
+#endif
 
     private sealed class MockFrameProvider : FrameProvider
     {

@@ -2,9 +2,9 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Data;
 using PicView.Avalonia.Converters;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Localization;
 using static PicView.Tests.UI.TabViewsHarness;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
 
 namespace PicView.Tests.UI;
 
@@ -58,7 +58,7 @@ public class SideBySideOrderTests
             Assert.Equal(Dock.Left, DockPanel.GetDock(first));
             Assert.Equal(Dock.Right, DockPanel.GetDock(second));
 
-            vm.GlobalSettings.IsSideBySideRightToLeft.Value = true;
+            vm.AppSettings.Activate().IsSideBySideRightToLeft.Value = true;
             Settle(window);
 
             Assert.Equal(Dock.Right, DockPanel.GetDock(first));

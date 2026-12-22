@@ -4,7 +4,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using PicView.Avalonia.ColorManagement;
-using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Views.Components;
 using PicView.Core.ColorHandling;
 
 namespace PicView.Tests.ColorManagement;

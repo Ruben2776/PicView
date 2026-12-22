@@ -26,11 +26,11 @@ public class SettingsSearchViewTests
 
     private static (CoreViewModel Core, SettingsView View, Window Window) Create()
     {
-        var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
-        var main = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
+        var main = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(main);
         core.MainWindows.ActiveWindow.Value = main;
-        core.SettingsViewModel = new SettingsViewModel(core.Translation, core.GlobalSettings!);
+        core.SettingsViewModel = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
         var view = new SettingsView { DataContext = core };
         // Headless has no popup windows, so the suggestions open in a popup overlay layer. The theme's window has
         // none, and Avalonia keeps the switch for one internal.

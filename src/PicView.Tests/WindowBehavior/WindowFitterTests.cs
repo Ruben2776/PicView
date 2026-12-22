@@ -4,18 +4,20 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
+using PicView.Core.Comparison;
 using PicView.Core.Config;
 using PicView.Core.Gallery;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Sizing;
+using PicView.Core.ToolWindows;
 using PicView.Core.ViewModels;
 using PicView.Tests.Config;
 using PicView.Tests.Navigation;
 using R3;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Tests.WindowBehavior;
 
@@ -34,7 +36,7 @@ public class WindowFitterTests
         Settings.WindowProperties.AutoFit = false;
         Settings.ImageScaling.ZoomToFit = false;
         _core = new CoreViewModel(null, _ => new ImageModel(),
-            StartedSettings.New());
+            GlobalSettingsAccess.Active(StartedSettings.New()));
     }
 
     [AvaloniaFact]
@@ -222,7 +224,7 @@ public class WindowFitterTests
     public void Follow_SideBySideTurnsOff_FitsTheOneImage()
     {
         // The window follows whether the shown tab shows a pair, which follows its window's Side-by-Side
-        _core.InitializeNavigation(TestTabServices.For(_core.SharedCache, globalSettings: _core.GlobalSettings),
+        _core.InitializeNavigation(TestTabServices.For(_core.SharedCache, globalSettings: _core.AppSettings),
             new NavigationService());
         var (fitter, vm, window) = CreateShownWindow(800, 600);
         using var following = fitter.Follow();
@@ -456,13 +458,13 @@ public class WindowFitterTests
         Settings.WindowProperties.AutoFit = true;
         var (fitter, vm, _) = CreateWindow(() => Screen(1280, 3000));
         using var following = fitter.Follow();
-        vm.GlobalSettings.WindowMargin.Value = 0;
+        vm.AppSettings.Activate().WindowMargin.Value = 0;
         vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 4000, 3000));
         Dispatcher.UIThread.RunJobs();
         var widthBefore = vm.ImageWidth.Value;
         vm.ImageWidth.Value = double.NaN;
 
-        vm.GlobalSettings.WindowMargin.Value = 200;
+        vm.AppSettings.Activate().WindowMargin.Value = 200;
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(widthBefore - 200, vm.ImageWidth.Value, precision: 6);
@@ -909,7 +911,7 @@ public class WindowFitterTests
     [AvaloniaFact]
     public void GetReservedSpace_ComparingWithBarAtBottom_AddsItsThickness()
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         var (_, vm, window) = CreateWindow();
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Display(Model("a.jpg", 400, 300), Model("b.jpg", 400, 300));
@@ -926,7 +928,7 @@ public class WindowFitterTests
     [AvaloniaFact]
     public void GetReservedSpace_NotComparing_ReservesNoBar()
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         var (_, vm, window) = CreateWindow();
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Display(Model("a.jpg", 400, 300), Model("b.jpg", 400, 300));
@@ -944,7 +946,7 @@ public class WindowFitterTests
     [AvaloniaFact]
     public void Follow_BarExtentChanges_Fits()
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         var (fitter, vm, window) = CreateShownWindow(800, 600);
         using var following = fitter.Follow();
         var tab = vm.WindowTabs.ActiveTab.Value;
@@ -2001,6 +2003,190 @@ public class WindowFitterTests
 
     #endregion
 
+    #region Docked Tool Windows
+
+    [AvaloniaFact]
+    public void Follow_ToolWindowDocks_AutoFitWindowGrowsByItAndTheImageKeepsItsSize()
+    {
+        var (fitter, vm, window, dock) = CreateShownAutoFitWindowWithDock(() => Screen(1920, 1040));
+        using var following = fitter.Follow();
+        vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 1000, 500));
+        Dispatcher.UIThread.RunJobs();
+        var fits = new List<Fitted>();
+        using var listening = fitter.Fits.Subscribe(fits.Add);
+        var before = window.ClientSize;
+        Assert.Equal(1000, vm.ImageWidth.Value);
+
+        dock.Dock(new Border(), ToolWindowEdge.Right, 200, canResize: true);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains(fits, static fitted => fitted.Cause is FitCause.Input);
+        Assert.Equal(1000, vm.ImageWidth.Value);
+        Assert.Equal(before.Width + 200, window.ClientSize.Width, precision: 6);
+        Assert.Equal(before.Height, window.ClientSize.Height, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Follow_ToolWindowDocksBesideAnImageAsWideAsTheScreen_TheImageGivesUpItsWidth()
+    {
+        var (fitter, vm, window, dock) = CreateShownAutoFitWindowWithDock(() => Screen(1280, 760));
+        using var following = fitter.Follow();
+        vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 4000, 2000));
+        Dispatcher.UIThread.RunJobs();
+        var widthBefore = vm.ImageWidth.Value;
+        var windowWidthBefore = window.ClientSize.Width;
+
+        var view = new Border();
+        dock.Dock(view, ToolWindowEdge.Left, 200, canResize: true);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(widthBefore - 200, vm.ImageWidth.Value, precision: 6);
+        Assert.Equal(windowWidthBefore, window.ClientSize.Width, precision: 6);
+
+        dock.Undock(view);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(widthBefore, vm.ImageWidth.Value, precision: 6);
+        window.Close();
+    }
+
+    private static readonly DockedWidth InfoWidth = new(980, 400, 980);
+
+    [AvaloniaFact]
+    public void Follow_ToolWithADockedWidthBesideAnAutoFitWindow_TakesTheScreensUnusedSpace()
+    {
+        var (fitter, vm, window, dock) = CreateShownAutoFitWindowWithDock(() => Screen(1920, 1040));
+        using var following = fitter.Follow();
+        vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 600, 400));
+        Dispatcher.UIThread.RunJobs();
+
+        dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, InfoWidth);
+        Dispatcher.UIThread.RunJobs();
+
+        // Up to its most, and the image keeps its size
+        Assert.Equal(980 + ToolWindowDock.EdgeLineThickness, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(600, vm.ImageWidth.Value, precision: 6);
+        Assert.Equal(600 + 980 + ToolWindowDock.EdgeLineThickness, window.ClientSize.Width, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Follow_AutoFitNavigationToAWideImage_FitsTheImageOnceBesideTheNarrowedTool()
+    {
+        var (fitter, vm, window, dock) = CreateShownAutoFitWindowWithDock(() => Screen(1920, 1040));
+        using var following = fitter.Follow();
+        vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 600, 400));
+        Dispatcher.UIThread.RunJobs();
+        dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, InfoWidth);
+        Dispatcher.UIThread.RunJobs();
+        var widths = new List<double>();
+        using var listening = vm.ImageWidth.Skip(1).Subscribe(widths.Add);
+
+        vm.WindowTabs.ActiveTab.Value.Display(Model("b.jpg", 4000, 1000));
+        Dispatcher.UIThread.RunJobs();
+
+        // No room left on the screen: the tool keeps its least width, and the image fits beside it the first time
+        var margin = vm.AppSettings.Activate().WindowMargin.CurrentValue;
+        var least = 400 + ToolWindowDock.EdgeLineThickness;
+        Assert.Equal(least, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(1920 - margin - least, vm.ImageWidth.Value, precision: 6);
+        Assert.All(widths, width => Assert.Equal(vm.ImageWidth.Value, width, precision: 6));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Follow_ToolWithADockedWidthBesideAnAutoFitWindow_LeavesTheOtherSidesTool()
+    {
+        var (fitter, vm, window, dock) = CreateShownAutoFitWindowWithDock(() => Screen(1920, 1040));
+        using var following = fitter.Follow();
+        vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 800, 400));
+        Dispatcher.UIThread.RunJobs();
+        dock.Dock(new Border(), ToolWindowEdge.Left, 200, canResize: true);
+        Dispatcher.UIThread.RunJobs();
+
+        dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, InfoWidth);
+        Dispatcher.UIThread.RunJobs();
+
+        var margin = vm.AppSettings.Activate().WindowMargin.CurrentValue;
+        Assert.Equal(800, vm.ImageWidth.Value, precision: 6);
+        Assert.Equal(Math.Min(1920 - margin - 800, 200 + 980 + ToolWindowDock.EdgeLineThickness),
+            dock.ReservedWidth.CurrentValue, precision: 6);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Follow_ToolWithADockedWidthBesideAWindowThatKeepsItsSize_TakesTheUnusedSpaceBesideTheImage()
+    {
+        Border? content = null;
+        var (fitter, vm, window) = CreateWindow(() => Screen(1920, 1040),
+            () => content?.Bounds.Size ?? default);
+        content = new Border();
+        var dock = new ToolWindowDock();
+        dock.Children.Add(content);
+        window.Content = dock;
+        window.SharedToolDock = dock;
+        window.Width = 1200;
+        window.Height = 700;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        using var following = fitter.Follow();
+        vm.WindowTabs.ActiveTab.Value.Display(Model("a.jpg", 400, 300));
+        Dispatcher.UIThread.RunJobs();
+
+        dock.Dock(new Border(), ToolWindowEdge.Right, null, canResize: false, InfoWidth);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(1200 - 400, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(400, vm.ImageWidth.Value, precision: 6);
+
+        // A wider image leaves less: the tool narrows to its least, and the image fits beside it the first time
+        var widths = new List<double>();
+        using var listening = vm.ImageWidth.Skip(1).Subscribe(widths.Add);
+        vm.WindowTabs.ActiveTab.Value.Display(Model("b.jpg", 1000, 300));
+        Dispatcher.UIThread.RunJobs();
+
+        var least = 400 + ToolWindowDock.EdgeLineThickness;
+        Assert.Equal(least, dock.ReservedWidth.CurrentValue, precision: 6);
+        Assert.Equal(1200 - least, vm.ImageWidth.Value, precision: 6);
+        Assert.All(widths, width => Assert.Equal(vm.ImageWidth.Value, width, precision: 6));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void GetReservedSpace_WithDockedTools_ReservesThem()
+    {
+        var (_, vm, window) = CreateWindow();
+
+        var reserved = WindowFitter.GetReservedSpace(vm, 240);
+
+        Assert.Equal(240, reserved.ToolWidth);
+        Assert.Equal(0, WindowFitter.GetReservedSpace(vm).ToolWidth);
+        window.Close();
+    }
+
+    // As CreateShownAutoFitWindow, with the content inside a dock, as a platform's Main Window has it
+    private (WindowFitter Fitter, MainWindowViewModel Vm, MainWindow Window, ToolWindowDock Dock)
+        CreateShownAutoFitWindowWithDock(Func<ScreenSize> readScreen)
+    {
+        var (fitter, vm, window) = CreateWindow(readScreen);
+        vm.WindowModeState.Value = vm.WindowModeState.Value.SetAutoFit(true);
+        var content = new Border { Width = 400, Height = 300 };
+        vm.ImageWidth.Subscribe(width => content.Width = double.IsNaN(width) ? 400 : width).AddTo(window.Disposables);
+        vm.ImageHeight.Subscribe(height => content.Height = double.IsNaN(height) ? 300 : height)
+            .AddTo(window.Disposables);
+        var dock = new ToolWindowDock();
+        dock.Children.Add(content);
+        window.Content = dock;
+        window.SharedToolDock = dock;
+        window.SizeToContent = SizeToContent.WidthAndHeight;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (fitter, vm, window, dock);
+    }
+
+    #endregion
+
     private static PixelPoint CenterOf(Window window) =>
         new(window.Position.X + (int)window.ClientSize.Width / 2, window.Position.Y + (int)window.ClientSize.Height / 2);
 
@@ -2027,7 +2213,7 @@ public class WindowFitterTests
     {
         core ??= _core;
         var window = new TestMainWindow(new NativeStateAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!,
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings,
             core.GallerySettings);
         window.DataContext = vm;
         vm.WindowTabs.SetViewFactory(new TabViews(window));

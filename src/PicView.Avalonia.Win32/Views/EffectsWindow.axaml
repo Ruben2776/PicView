@@ -3,8 +3,9 @@
     CanResize="False"
     SizeToContent="WidthAndHeight"
     x:Class="PicView.Avalonia.Win32.Views.EffectsWindow"
-    x:DataType="viewModels:CoreViewModel"
+    x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters;assembly=PicView.Avalonia"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
     xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
@@ -78,10 +79,30 @@
                 <customControls:IconButton.Flyout>
                     <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
                         <customControls:StyledMenuItem
-                            Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                            Header="{CompiledBinding Translation.Window.Value, Mode=OneWay}"
+                            IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Windowed}"
+                            MinWidth="180"
+                            ToggleType="Radio" />
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.Floating.Value, Mode=OneWay}"
+                            IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Floating}"
+                            ToggleType="Radio" />
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.DockedLeft.Value, Mode=OneWay}"
+                            IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                            IsEnabled="{Binding Effects.CanDockLeft.Value}"
+                            ToggleType="Radio" />
+                        <customControls:StyledMenuItem
+                            Header="{CompiledBinding Translation.DockedRight.Value, Mode=OneWay}"
+                            IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                            IsEnabled="{Binding Effects.CanDockRight.Value}"
+                            ToggleType="Radio" />
+                        <Separator />
+                        <customControls:StyledMenuItem
+                            Command="{Binding RunActionCommand}"
                             CommandParameter="{x:Static keybindings:Actions.Save}"
                             Header="{Binding Translation.Save.Value, Mode=OneWay}"
-                            IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
+                            IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                             <MenuItem.Icon>
                                 <Path
                                     Data="{StaticResource SaveGeometry}"
@@ -92,10 +113,10 @@
                             </MenuItem.Icon>
                         </customControls:StyledMenuItem>
                         <customControls:StyledMenuItem
-                            Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                            Command="{Binding RunActionCommand}"
                             CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                             Header="{Binding Translation.SaveAs.Value, Mode=OneWay}"
-                            IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
+                            IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                             <MenuItem.Icon>
                                 <Path
                                     Data="{StaticResource SaveGeometry}"
@@ -106,10 +127,10 @@
                             </MenuItem.Icon>
                         </customControls:StyledMenuItem>
                         <customControls:StyledMenuItem
-                            Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                            Command="{Binding RunActionCommand}"
                             CommandParameter="{x:Static keybindings:Actions.CopyImage}"
                             Header="{Binding Translation.CopyImage.Value, Mode=OneWay}"
-                            IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.CanCopyImage.Value, Mode=OneWay}">
+                            IsEnabled="{CompiledBinding Availability.CanCopyImage.Value, Mode=OneWay}">
                             <MenuItem.Icon>
                                 <Path
                                     Data="{StaticResource CopyGeometry}"
@@ -121,10 +142,10 @@
                         </customControls:StyledMenuItem>
                         <Separator />
                         <customControls:StyledMenuItem
-                            Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                            Command="{Binding RunActionCommand}"
                             CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFilled}"
                             Header="{Binding Translation.SetAsWallpaper.Value, Mode=OneWay}"
-                            IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
+                            IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                             <MenuItem.Icon>
                                 <Image Classes="WallpaperImage" />
                             </MenuItem.Icon>
@@ -159,9 +180,6 @@
             Height="1"
             x:Name="BorderRectangle" />
 
-        <main:EffectsView
-            Background="{DynamicResource WindowMainBackgroundColor}"
-            Focusable="True"
-            x:Name="EffectsView" />
+        <Border Background="{DynamicResource WindowMainBackgroundColor}" x:Name="ToolHost" />
     </StackPanel>
 </Window>

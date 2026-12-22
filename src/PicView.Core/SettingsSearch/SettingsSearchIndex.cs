@@ -14,8 +14,8 @@ public static class SettingsSearchIndex
     {
         var t = TranslationManager.Translation;
         var list = new List<SettingsSearchItem>(80);
-        string? categoryName = null;
-        var category = SettingsCategory.General;
+        string? categoryName;
+        SettingsCategory category;
 
         // General
         StartCategory(SettingsCategory.General, t.GeneralSettings);
@@ -58,6 +58,21 @@ public static class SettingsSearchIndex
             t.DisableFadeInButtonsOnHover, "Interface UI Buttons Fade");
         Add(SettingKey.HoverNavigationBar, t.ShowHoverNavigationBar,
             "Interface UI Hover Navigation");
+        Add(SettingKey.CustomizeToolbar, t.CustomizeToolbarButtons,
+            "Interface UI Toolbar Buttons Customize Customise Add Rearrange Reorder Toolbox", t.Edit, t.Remove);
+        Add(SettingKey.TitlebarStyle, t.TitlebarStyle,
+            "Interface UI Title Titlebar Simple Minimal Standard Buttons Window");
+
+        // Animations
+        StartCategory(SettingsCategory.Animations, t.Animations);
+        Add(SettingKey.DisableGalleryAnimation, t.DisableGalleryAnimation,
+            t.Animation, "Animation Motion Gallery");
+        Add(SettingKey.DisableCopyAnimation, t.DisableCopyAnimation,
+            t.Animation, "Animation Motion Copy Clipboard Flash");
+        Add(SettingKey.DisableFadeAnimation, t.DisableFadeAnimation,
+            t.Animation, "Animation Motion Fade Hover Buttons");
+        Add(SettingKey.DisableMenuAnimation, t.DisableMenuAnimation,
+            t.Animation, "Animation Motion Menu Popup Pop-up Dialog Tooltip");
 
         // Image
         StartCategory(SettingsCategory.Image, t.Image);
@@ -69,6 +84,8 @@ public static class SettingsSearchIndex
             t.LeftToRight, t.RightToLeft, "SideBySide Order Reverse Manga Right Left");
         Add(SettingKey.AutoPlayMotionPhotos, t.AutoPlayMotionPhotos,
             t.MotionPhoto, "Motion Photo Live Photo Video Autoplay");
+        Add(SettingKey.AutoRecognizePanorama, t.AutoRecognizePanorama,
+            t.Panorama, t.PanoramaHint, "Panorama Sphere 360 Equirectangular Pano");
         Add(SettingKey.ImageAliasing, t.ImageAliasing,
             t.HighQuality, t.NearestNeighbor, "Scaling Pixelated Nearest Neighbor");
 
@@ -97,7 +114,9 @@ public static class SettingsSearchIndex
             t.ShowDockedGalleryAtBottom, t.ShowDockedGalleryAtTop, t.ShowDockedGalleryToTheLeft,
             t.ShowDockedGalleryToTheRight, t.Bottom, t.Top, t.Left, t.Right, "Position Dock");
         Add(SettingKey.ShowDockedGallery, t.ShowDockedGallery,
-            t.HideDockedGallery, t.ShowDockedGalleryWhenUiIsHidden, "Hide Docked");
+            t.ShowDockedGalleryWhenUiIsHidden, "Show Open Docked Dock Strip");
+        Add(SettingKey.HideDockedGallery, t.HideDockedGallery,
+            t.Close, "Hide Close Remove Docked Dock Strip");
         Add(SettingKey.MotionPhotoBadges, t.ShowMotionPhotoBadges,
             t.MotionPhoto, "Badge Live Photo");
         Add(SettingKey.DockedGalleryItemSize, t.DockedGalleryItemSize,
@@ -110,12 +129,12 @@ public static class SettingsSearchIndex
             "Margin Padding Gap");
         Add(SettingKey.GalleryDisplayMode, t.GalleryDisplayMode,
             t.Grid, t.Masonry, t.Rows, "Justified Waterfall Mosaic Tiles Layout");
-        Add(SettingKey.GalleryThumbnailStretch, t.GalleryThumbnailStretch,
-            t.Uniform, t.UniformToFill, t.Square, t.FillSquare, "Crop");
+        Add(SettingKey.GridThumbnailStretch, t.GridThumbnailStretch,
+            t.Grid, t.Uniform, t.UniformToFill, t.Square, t.FillSquare);
         Add(SettingKey.DockedGalleryThumbnailStretch, t.DockedGalleryThumbnailStretch,
-            t.Uniform, t.UniformToFill, t.Square, t.FillSquare, "Crop");
+            t.Uniform, t.UniformToFill, t.Square, t.FillSquare);
         Add(SettingKey.GalleryMouseWheel, t.GalleryMouseWheel,
-            t.Mouse, t.MouseWheel, "Scroll");
+            t.Mouse, t.MouseWheel, t.Scroll);
 
         // Navigation
         StartCategory(SettingsCategory.Navigation, t.Navigation);
@@ -151,12 +170,17 @@ public static class SettingsSearchIndex
         Add(SettingKey.ZoomSpeed, t.AdjustTimingForZoom,
             "Time Duration");
 
+        StartCategory(SettingsCategory.Crop, t.Crop);
+        Add(SettingKey.ShowCropWindow, t.ShowCropWindow, "Crop tool window");
+        Add(SettingKey.ShowSizePreview, t.ShowSizePreview, "Crop size preview");
+        Add(SettingKey.HideSizePreviewWhenWindowIsOpen, t.HideSizePreviewWhenWindowIsOpen, "Hide crop size preview");
+
         // Mouse
         StartCategory(SettingsCategory.Mouse, t.Mouse);
         Add(SettingKey.DoubleClick, t.DoubleClick,
-            t.ResetZoom, t.ToggleFullscreen, t.None, "Click");
-        Add(SettingKey.Touchpad, t.UsingTouchpad,
-            t.UsingMouse, "Trackpad");
+            t.ResetZoom, t.ToggleFullscreen, t.ToggleZoomTo100, t.None, "Click 100% 1:1 Actual size");
+        Add(SettingKey.Touchpad, t.ScrollToChangeImages,
+            t.ScrollToChangeImagesInfo, "Touchpad Trackpad Mouse Wheel Navigate");
 
         // A category that is one row has no setting of its own: the category leads to it
         StartCategory(SettingsCategory.Language, t.Language, "Translate Translation Locale");

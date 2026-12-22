@@ -2,13 +2,13 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Views.Components;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Tests.WindowBehavior;
 
@@ -28,8 +28,8 @@ public class MainWindowResizeTests
     [AvaloniaFact]
     public void Resize_AnotherMainWindowNarrow_LeavesThisWindowsButtonsAlone()
     {
-        var (window, titleBar, bottomBar) = CreateShownWindow();
-        var (other, otherTitleBar, otherBottomBar) = CreateShownWindow();
+        var (window, titleBar, _) = CreateShownWindow();
+        var (other, otherTitleBar, _) = CreateShownWindow();
         // A window skips the first size change it hears; this one is too wide to change any buttons
         other.Width = 700;
         Dispatcher.UIThread.RunJobs();
@@ -38,9 +38,7 @@ public class MainWindowResizeTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(otherTitleBar.SharedDropDownMenuButton!.IsVisible, "The narrowed window hides its own buttons");
-        Assert.False(otherBottomBar.ResetZoomButton.IsVisible);
         Assert.True(titleBar.SharedDropDownMenuButton!.IsVisible);
-        Assert.True(bottomBar.ResetZoomButton.IsVisible);
         other.Close();
         window.Close();
     }
@@ -48,7 +46,7 @@ public class MainWindowResizeTests
     private (MainWindow Window, MainTitleBar TitleBar, BottomBar BottomBar) CreateShownWindow()
     {
         var window = new TestMainWindow(new NativeStateAdapter());
-        window.DataContext = new MainWindowViewModel(_core, _core.Translation, _core.GlobalSettings!,
+        window.DataContext = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings,
             _core.GallerySettings);
         var titleBar = new CustomTitleBar();
         var bottomBar = new BottomBar();

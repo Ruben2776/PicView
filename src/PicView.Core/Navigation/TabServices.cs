@@ -16,7 +16,7 @@ public sealed record TabServices(
     IFileWatcherService Watcher,
     IImageModelLoader ImageLoader,
     IPlatformSpecificService Platform,
-    GlobalSettingsViewModel GlobalSettings)
+    GlobalSettingsAccess AppSettings)
 {
     /// <summary>
     /// The File Order of each Listed Directory, which the tabs made with these services share.

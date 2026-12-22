@@ -1,9 +1,10 @@
 using Avalonia.Controls;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Gallery;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Navigation;
 using PicView.Core.ViewModels;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.Input;
 
@@ -84,6 +85,11 @@ public sealed class ContextualActionHandler(MainWindow window, MainWindowViewMod
                 // A stopped motion photo leaves Cancel to the next mode
                 return imageViewer.StopMotionPhotoIfPlaying();
 
+            // The sphere claims the turning, the drift and Escape while it is up, and only Escape while it opens
+            case (InputMode.Panorama, PlayPause or Left or Right or Up or Down or Cancel)
+                when activeTab.CurrentView.Value is NavigableView { Viewer: ImageViewer imageViewer }:
+                return RunPanorama(imageViewer, contextualAction);
+
             // An animated image claims these and nothing else, so its other Keybinds fall through as usual
             case (InputMode.AnimatedImage, PlayPause or NextFrame or PrevFrame or SpeedUp or SlowDown or ResetSpeed):
                 return AnimatedImageActions.TryRun(window, vm, contextualAction);
@@ -120,6 +126,49 @@ public sealed class ContextualActionHandler(MainWindow window, MainWindowViewMod
                 return true;
             // Cancel in the Normal mode closes what Escape closes, which the KeybindRouter decides
 
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>How far one press of the arrow keys turns the view inside the sphere, in degrees.</summary>
+    private const double PanoramaStepDegrees = 10;
+
+    /// <summary>
+    /// Gives the sphere the Contextual Actions it claims: the arrows turn the view, Space starts or stops its drift
+    /// and Escape closes it. While it is opening only the flat image is up, so it claims Escape alone, which stops the
+    /// open, and the arrows and Space mean what they mean there.
+    /// </summary>
+    private static bool RunPanorama(ImageViewer viewer, string contextualAction)
+    {
+        if (contextualAction is Cancel)
+        {
+            viewer.ClosePanoramaByUser();
+            return true;
+        }
+
+        if (!viewer.IsPanoramaShown)
+        {
+            return false;
+        }
+
+        switch (contextualAction)
+        {
+            case PlayPause:
+                viewer.TogglePanoramaAutoRotate();
+                return true;
+            case Left:
+                viewer.RotatePanorama(-PanoramaStepDegrees, 0);
+                return true;
+            case Right:
+                viewer.RotatePanorama(PanoramaStepDegrees, 0);
+                return true;
+            case Up:
+                viewer.RotatePanorama(0, PanoramaStepDegrees);
+                return true;
+            case Down:
+                viewer.RotatePanorama(0, -PanoramaStepDegrees);
+                return true;
             default:
                 return false;
         }

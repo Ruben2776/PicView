@@ -3,16 +3,8 @@ using PicView.Avalonia.Crop;
 
 namespace PicView.Tests.Crop;
 
-/// <summary>
-/// A crop opens with its selection in the middle of the part of the image the view shows, so a crop started on a
-/// zoomed image has its selection on screen (ADR-0027).
-/// </summary>
 public class CropLayoutManagerTests
 {
-    [Fact]
-    public void DefaultSelection_OnAWholeLargeImage_IsTwoHundredSquareInItsCentre()
-        => Assert.Equal(new Rect(400, 275, 200, 200), CropLayoutManager.DefaultSelection(new Rect(0, 0, 1000, 750)));
-
     private static readonly Rect Image = new(0, 0, 1000, 750);
 
     // What a view zoomed four times shows; a handle is then 5 wide on the canvas and the label a quarter of its size
@@ -48,20 +40,6 @@ public class CropLayoutManagerTests
         => Assert.Equal(expected, CropLayoutManager.ShowsHandle(new Point(x, y), Zoomed));
 
     [Fact]
-    public void SnapInward_ToWholeImagePixels_NeverReachesOutsideTheView()
-    {
-        // The selection sits on whole image pixels, so what it may reach is the whole pixels inside the view
-        Assert.Equal(new Rect(300.5, 212.5, 99.75, 75),
-            CropLayoutManager.SnapInward(new Rect(300.3, 212.5, 100, 75), 0.25));
-        Assert.Equal(new Rect(301, 213, 99, 74), CropLayoutManager.SnapInward(new Rect(300.3, 212.5, 100, 75), 1));
-        Assert.Equal(Image, CropLayoutManager.SnapInward(Image, 0.25));
-    }
-
-    [Fact]
-    public void SnapInward_WithNoWholePixelInView_IsTheViewItself()
-        => Assert.Equal(new Rect(0.2, 0.2, 0.5, 0.5), CropLayoutManager.SnapInward(new Rect(0.2, 0.2, 0.5, 0.5), 1));
-
-    [Fact]
     public void PlaceLabel_AwayFromTheEdges_SitsAboveAndBesideTheHandle()
         => Assert.Equal(new Point(112, 70), CropLayoutManager.PlaceLabel(new Point(100, 100), Label, Image, 1));
 
@@ -79,8 +57,4 @@ public class CropLayoutManagerTests
     public void PlaceLabel_AtTheRightOfAZoomedView_StaysInsideTheView()
         => Assert.Equal(new Point(370, 230),
             CropLayoutManager.PlaceLabel(new Point(397.5, 260), Label, Zoomed, 4));
-
-    [Fact]
-    public void DefaultSelection_OnASmallVisiblePart_IsHalfOfItInItsCentre()
-        => Assert.Equal(new Rect(175, 100, 150, 100), CropLayoutManager.DefaultSelection(new Rect(100, 50, 300, 200)));
 }

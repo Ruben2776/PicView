@@ -42,7 +42,7 @@ public class TabServicesTests
         core.InitializeNavigation(ServicesFor(core), navigation: null!);
         var tab = new MainWindowViewModel(core, null!, null!, null!).WindowTabs.CreateTab();
 
-        Assert.Same(core.GlobalSettings, tab.Services!.GlobalSettings);
+        Assert.Same(core.AppSettings, tab.Services!.AppSettings);
     }
 
     [Fact]
@@ -102,11 +102,11 @@ public class TabServicesTests
 
     private static CoreViewModel CreateCore() =>
         new(new MockPlatformSpecificService(), file => new ImageModel { FileInfo = file },
-            StartedSettings.New());
+            GlobalSettingsAccess.Active(StartedSettings.New()));
 
     private static TabServices ServicesFor(CoreViewModel core) =>
         new(core.SharedCache, TestTabServices.NoThumbnails(core.SharedCache), new MockFileWatcherService(),
-            new MockImageModelLoader(), core.PlatformService!, core.GlobalSettings);
+            new MockImageModelLoader(), core.PlatformService!, core.AppSettings);
 
     private static NavigationService NavigationFor(CoreViewModel core, TabServices services) =>
         new();

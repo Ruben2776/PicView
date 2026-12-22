@@ -1,5 +1,11 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Config;
 using PicView.Core.Gallery;
@@ -7,6 +13,12 @@ using PicView.Core.Models;
 using PicView.Core.ViewModels;
 using PicView.Tests.Config;
 using R3;
+using GalleryDockedStretchPreview = PicView.Avalonia.Views.UC.Previews.GalleryDockedStretchPreview;
+using GalleryDockPreview = PicView.Avalonia.Views.UC.Previews.GalleryDockPreview;
+using GalleryGridPreview = PicView.Avalonia.Views.UC.Previews.GalleryGridPreview;
+using GalleryGridStretchPreview = PicView.Avalonia.Views.UC.Previews.GalleryGridStretchPreview;
+using GalleryMasonryPreview = PicView.Avalonia.Views.UC.Previews.GalleryMasonryPreview;
+using GalleryRowsPreview = PicView.Avalonia.Views.UC.Previews.GalleryRowsPreview;
 
 namespace PicView.Tests.Views;
 
@@ -36,11 +48,15 @@ public class GallerySettingsViewTests
         // Executions of either window's look commands
         public required Func<int> Commands { get; init; }
 
-        public ComboBox DockedStretch => View.FindControl<ComboBox>("DockedGalleryComboBox")!;
-        public ComboBox ExpandedStretch => View.FindControl<ComboBox>("FullGalleryComboBox")!;
-        public ComboBox DisplayMode => View.FindControl<ComboBox>("DisplayModeComboBox")!;
+        public Button DockedStretchButton(GalleryStretchMode stretch) =>
+            View.FindControl<Button>($"DockedStretch{stretch}Button")!;
+        public Button GridStretchButton(GalleryStretchMode stretch) =>
+            View.FindControl<Button>($"GridStretch{stretch}Button")!;
+        public Button DisplayModeButton(GalleryDisplayMode mode) =>
+            View.FindControl<Button>($"DisplayMode{mode}Button")!;
         public CustomSlider DockedSize => View.FindControl<CustomSlider>("DockedGallerySlider")!;
         public CustomSlider ExpandedSize => View.FindControl<CustomSlider>("ExpandedGallerySlider")!;
+        public Button DockButton(string side) => View.FindControl<Button>($"Show{side}DockedGalleryButton")!;
 
         public void Activate(MainWindowViewModel? window)
         {
@@ -58,7 +74,7 @@ public class GallerySettingsViewTests
             saves++;
             return ValueTask.FromResult(true);
         };
-        var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New(save),
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New(save)),
             save);
         core.GallerySettings.Start();
         var a = NewWindow(core);
@@ -91,7 +107,7 @@ public class GallerySettingsViewTests
     // A Main Window with its gallery settings started, as an opened window's are
     private static MainWindowViewModel NewWindow(CoreViewModel core)
     {
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         vm.WindowSettings.Gallery.Start();
         core.MainWindows.MainWindows.Add(vm);
         return vm;
@@ -123,21 +139,44 @@ public class GallerySettingsViewTests
             record.DockedGalleryItemSize, record.ExpandedGalleryItemSize);
     }
 
-    private static object? Selected<T>(ComboBox comboBox) =>
-        comboBox.SelectedItem is ComboBoxItem { Tag: T tag } ? tag : null;
+    private static readonly GalleryDisplayMode[] DisplayModes =
+        [GalleryDisplayMode.Grid, GalleryDisplayMode.Masonry, GalleryDisplayMode.Rows];
 
-    private static void Select<T>(ComboBox comboBox, T value)
+    private static readonly GalleryStretchMode[] GridStretches =
+    [
+        GalleryStretchMode.Uniform, GalleryStretchMode.UniformToFill, GalleryStretchMode.Square,
+        GalleryStretchMode.FillSquare
+    ];
+
+    // The Grid thumbnail stretch buttons marked current
+    private static GalleryStretchMode[] CurrentGridStretches(Page page) =>
+        GridStretches.Where(stretch => page.GridStretchButton(stretch).Classes.Contains("current")).ToArray();
+
+    // The docked thumbnail stretch buttons marked current
+    private static GalleryStretchMode[] CurrentDockedStretches(Page page) =>
+        GridStretches.Where(stretch => page.DockedStretchButton(stretch).Classes.Contains("current")).ToArray();
+
+    // The display mode buttons marked current
+    private static GalleryDisplayMode[] CurrentDisplayModes(Page page) =>
+        DisplayModes.Where(mode => page.DisplayModeButton(mode).Classes.Contains("current")).ToArray();
+
+    // As a click does: the button's command runs only while the button is enabled
+    private static void Click(Button button)
     {
-        comboBox.SelectedItem = comboBox.Items.OfType<ComboBoxItem>().Single(x => Equals(x.Tag, value));
+        if (button.IsEffectivelyEnabled && button.Command is { } command && command.CanExecute(button.CommandParameter))
+        {
+            command.Execute(button.CommandParameter);
+        }
+
         Dispatcher.UIThread.RunJobs();
     }
 
     private static void AssertShows(Page page, MainWindowViewModel window)
     {
         var (docked, expanded, displayMode, dockedSize, expandedSize) = LookOf(window);
-        Assert.Equal(docked, Selected<GalleryStretchMode>(page.DockedStretch));
-        Assert.Equal(expanded, Selected<GalleryStretchMode>(page.ExpandedStretch));
-        Assert.Equal(displayMode, Selected<GalleryDisplayMode>(page.DisplayMode));
+        Assert.Equal([docked], CurrentDockedStretches(page));
+        Assert.Equal([expanded], CurrentGridStretches(page));
+        Assert.Equal([displayMode], CurrentDisplayModes(page));
         Assert.Equal(dockedSize, page.DockedSize.Value);
         Assert.Equal(expandedSize, page.ExpandedSize.Value);
     }
@@ -168,7 +207,7 @@ public class GallerySettingsViewTests
     }
 
     [AvaloniaFact]
-    public void Page_ActiveMainWindowsStretchHasNoItem_SelectsNothing_AndIssuesNoCommand()
+    public void Page_ActiveMainWindowsStretchHasNoButton_MarksNothing_AndIssuesNoCommand()
     {
         var page = Show();
         try
@@ -179,7 +218,7 @@ public class GallerySettingsViewTests
 
             page.Activate(page.B);
 
-            Assert.Null(page.DockedStretch.SelectedItem);
+            Assert.Empty(CurrentDockedStretches(page));
             Assert.Equal(0, page.Commands());
             Assert.Equal(removed, page.B.WindowSettings.Gallery.DockedGalleryStretchMode.Value);
         }
@@ -233,9 +272,10 @@ public class GallerySettingsViewTests
             page.Activate(page.B);
 
             // The first window's values, which the page must not still be showing
-            Select(page.DockedStretch, GalleryStretchMode.Uniform);
-            Select(page.ExpandedStretch, GalleryStretchMode.Square);
-            Select(page.DisplayMode, GalleryDisplayMode.Grid);
+            Click(page.DockedStretchButton(GalleryStretchMode.Uniform));
+            // Grid first: the Grid thumbnail stretch is disabled in the other display modes
+            Click(page.DisplayModeButton(GalleryDisplayMode.Grid));
+            Click(page.GridStretchButton(GalleryStretchMode.Square));
 
             Assert.Equal(GalleryStretchMode.Uniform, page.B.WindowSettings.Gallery.DockedGalleryStretchMode.Value);
             Assert.Equal(GalleryStretchMode.Square, page.B.WindowSettings.Gallery.ExpandedGalleryStretchMode.Value);
@@ -292,9 +332,9 @@ public class GallerySettingsViewTests
 
             var exception = Record.Exception(() =>
             {
-                Select(page.DockedStretch, GalleryStretchMode.Square);
-                Select(page.ExpandedStretch, GalleryStretchMode.FillSquare);
-                Select(page.DisplayMode, GalleryDisplayMode.Masonry);
+                Click(page.DockedStretchButton(GalleryStretchMode.Square));
+                Click(page.GridStretchButton(GalleryStretchMode.FillSquare));
+                Click(page.DisplayModeButton(GalleryDisplayMode.Masonry));
                 page.DockedSize.Value = 140;
                 page.ExpandedSize.Value = 240;
                 Dispatcher.UIThread.RunJobs();
@@ -373,11 +413,366 @@ public class GallerySettingsViewTests
             Assert.Equal(0, page.Commands());
             Assert.Equal(b, LookOf(page.B));
 
-            Select(page.DisplayMode, GalleryDisplayMode.Masonry);
+            Click(page.DisplayModeButton(GalleryDisplayMode.Masonry));
             Assert.Equal(GalleryDisplayMode.Masonry, page.B.WindowSettings.Gallery.ExpandedGalleryDisplayMode.Value);
             Assert.Equal(1, page.Commands());
             Assert.Equal(record, RecordLook());
             Assert.Equal(0, page.Saves());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    private static readonly string[] Sides = ["Bottom", "Top", "Right", "Left"];
+
+    // As the gallery view model does once the docked gallery shows at that edge of the active tab
+    private static void ShowDockedAt(MainWindowViewModel window, GalleryDockPosition position)
+    {
+        var gallery = window.WindowTabs.ActiveTab.Value.Gallery;
+        gallery.Initialize(window.GallerySettings);
+        window.WindowSettings.Gallery.DockPosition.Value = position;
+        gallery.Switcher.Start(docked: true);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // The buttons of the current dock position: marked current, and disabled, as docking there again does nothing
+    private static string[] CurrentSides(Page page) =>
+        Sides.Where(side => page.DockButton(side).Classes.Contains("current")).ToArray();
+
+    private static string[] DisabledSides(Page page) =>
+        Sides.Where(side => !page.DockButton(side).IsEffectivelyEnabled).ToArray();
+
+    [AvaloniaFact]
+    public void DockButtons_EachShowAPreviewOfTheirPosition()
+    {
+        var page = Show();
+        try
+        {
+            foreach (var (side, position) in new[]
+                     {
+                         ("Bottom", GalleryDockPosition.Bottom), ("Top", GalleryDockPosition.Top),
+                         ("Right", GalleryDockPosition.Right), ("Left", GalleryDockPosition.Left)
+                     })
+            {
+                var preview = page.DockButton(side).GetVisualDescendants().OfType<GalleryDockPreview>().Single();
+                Assert.Equal(position, preview.Position);
+            }
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CurrentDockPosition_IsTheOnlyOneMarkedCurrent_AndDisabled()
+    {
+        var page = Show();
+        try
+        {
+            ShowDockedAt(page.A, GalleryDockPosition.Bottom);
+            Assert.Equal(["Bottom"], CurrentSides(page));
+            Assert.Equal(["Bottom"], DisabledSides(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ClickingLeftPreview_DocksLeft()
+    {
+        var page = Show();
+        try
+        {
+            ShowDockedAt(page.A, GalleryDockPosition.Bottom);
+            var gallery = page.A.WindowTabs.ActiveTab.Value.Gallery;
+            GalleryDockPosition? docked = null;
+            gallery.DockAtCommand.Subscribe(position => docked = position);
+
+            // On the preview in the middle of the button, which must not take the click from it
+            var left = page.DockButton("Left");
+            Assert.True(left.IsEffectivelyEnabled);
+            var center = left.TranslatePoint(new Point(left.Bounds.Width / 2, left.Bounds.Height / 2), page.Window)!.Value;
+            page.Window.MouseDown(center, MouseButton.Left);
+            page.Window.MouseUp(center, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(GalleryDockPosition.Left, docked);
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ActiveWindowChange_MovesTheCurrentPosition()
+    {
+        var page = Show();
+        try
+        {
+            ShowDockedAt(page.A, GalleryDockPosition.Bottom);
+            ShowDockedAt(page.B, GalleryDockPosition.Top);
+
+            page.Activate(page.B);
+
+            Assert.Equal(["Top"], CurrentSides(page));
+            Assert.Equal(["Top"], DisabledSides(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void NoActiveWindow_NoButtonIsMarkedCurrent()
+    {
+        var page = Show();
+        try
+        {
+            ShowDockedAt(page.A, GalleryDockPosition.Bottom);
+
+            page.Activate(null);
+
+            // Every button is disabled, as their command has nothing to run, yet none is the current one
+            Assert.Empty(CurrentSides(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void DisplayModeButtons_EachShowAPreviewOfTheirMode()
+    {
+        var page = Show();
+        try
+        {
+            Assert.Single(page.DisplayModeButton(GalleryDisplayMode.Grid).GetVisualDescendants()
+                .OfType<GalleryGridPreview>());
+            Assert.Single(page.DisplayModeButton(GalleryDisplayMode.Masonry).GetVisualDescendants()
+                .OfType<GalleryMasonryPreview>());
+            Assert.Single(page.DisplayModeButton(GalleryDisplayMode.Rows).GetVisualDescendants()
+                .OfType<GalleryRowsPreview>());
+            Assert.All(DisplayModes, mode => Assert.NotNull(page.DisplayModeButton(mode).GetVisualDescendants()
+                .OfType<GalleryLayoutPreview>().Single().Icon));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CurrentDisplayMode_IsTheOnlyOneMarkedCurrent_AndDisabled()
+    {
+        var page = Show();
+        try
+        {
+            Assert.Equal([GalleryDisplayMode.Grid], CurrentDisplayModes(page));
+            Assert.Equal([GalleryDisplayMode.Grid],
+                DisplayModes.Where(mode => !page.DisplayModeButton(mode).IsEnabled).ToArray());
+
+            page.Activate(page.B);
+
+            Assert.Equal([GalleryDisplayMode.Rows], CurrentDisplayModes(page));
+            Assert.Equal([GalleryDisplayMode.Rows],
+                DisplayModes.Where(mode => !page.DisplayModeButton(mode).IsEnabled).ToArray());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ClickingTheCurrentDisplayMode_RunsNoCommand()
+    {
+        var page = Show();
+        try
+        {
+            Click(page.DisplayModeButton(GalleryDisplayMode.Grid));
+
+            Assert.Equal(0, page.Commands());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void DockedStretchButtons_EachShowAOneRowPreviewOfTheirStretch()
+    {
+        var page = Show();
+        try
+        {
+            Assert.All(GridStretches, stretch => Assert.Equal(stretch,
+                page.DockedStretchButton(stretch).GetVisualDescendants().OfType<GalleryDockedStretchPreview>().Single()
+                    .StretchMode));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CurrentDockedStretch_IsTheOnlyOneMarkedCurrent_AndDisabled_AndFollowsTheWindow()
+    {
+        var page = Show();
+        try
+        {
+            Assert.Equal([GalleryStretchMode.Uniform], CurrentDockedStretches(page));
+            Assert.Equal([GalleryStretchMode.Uniform],
+                GridStretches.Where(stretch => !page.DockedStretchButton(stretch).IsEffectivelyEnabled).ToArray());
+
+            page.Activate(page.B);
+
+            Assert.Equal([GalleryStretchMode.FillSquare], CurrentDockedStretches(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(GalleryStretchMode.UniformToFill)]
+    [InlineData(GalleryStretchMode.Square)]
+    [InlineData(GalleryStretchMode.FillSquare)]
+    public void ClickingADockedStretchButton_SetsThatStretchOnTheActiveWindow(GalleryStretchMode stretch)
+    {
+        var page = Show();
+        try
+        {
+            var record = RecordLook();
+
+            Click(page.DockedStretchButton(stretch));
+
+            Assert.Equal(stretch, page.A.WindowSettings.Gallery.DockedGalleryStretchMode.Value);
+            Assert.Equal([stretch], CurrentDockedStretches(page));
+            Assert.Equal(1, page.Commands());
+            // The Active Main Window's, which it stores only when it closes
+            Assert.Equal(record, RecordLook());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void GridStretchButtons_EachShowAPreviewOfTheirStretch()
+    {
+        var page = Show();
+        try
+        {
+            Assert.All(GridStretches, stretch => Assert.Equal(stretch,
+                page.GridStretchButton(stretch).GetVisualDescendants().OfType<GalleryGridStretchPreview>().Single().StretchMode));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CurrentGridStretch_IsTheOnlyOneMarkedCurrent_AndDisabled()
+    {
+        var page = Show();
+        try
+        {
+            Assert.Equal([GalleryStretchMode.Square], CurrentGridStretches(page));
+            Assert.Equal([GalleryStretchMode.Square],
+                GridStretches.Where(stretch => !page.GridStretchButton(stretch).IsEffectivelyEnabled).ToArray());
+
+            page.A.WindowSettings.Gallery.SetExpandedStretchModeCommand.Execute(GalleryStretchMode.Uniform);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal([GalleryStretchMode.Uniform], CurrentGridStretches(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void GridStretchButtons_OutsideGrid_AreAllDisabled_AndStillMarkTheCurrentOne()
+    {
+        var page = Show();
+        try
+        {
+            // The second window shows Rows, where the Grid thumbnail stretch does nothing
+            page.Activate(page.B);
+
+            Assert.Equal([GalleryStretchMode.UniformToFill], CurrentGridStretches(page));
+            Assert.All(GridStretches, stretch => Assert.False(page.GridStretchButton(stretch).IsEffectivelyEnabled));
+
+            Click(page.GridStretchButton(GalleryStretchMode.Uniform));
+            Assert.Equal(0, page.Commands());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(GalleryStretchMode.Uniform)]
+    [InlineData(GalleryStretchMode.UniformToFill)]
+    [InlineData(GalleryStretchMode.FillSquare)]
+    public void ClickingAGridStretchButton_SetsThatStretchOnTheActiveWindow(GalleryStretchMode stretch)
+    {
+        var page = Show();
+        try
+        {
+            var record = RecordLook();
+
+            Click(page.GridStretchButton(stretch));
+
+            Assert.Equal(stretch, page.A.WindowSettings.Gallery.ExpandedGalleryStretchMode.Value);
+            Assert.Equal([stretch], CurrentGridStretches(page));
+            Assert.Equal(1, page.Commands());
+            // The Active Main Window's, which it stores only when it closes
+            Assert.Equal(record, RecordLook());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    // A brush that shows: a solid color that is not fully transparent
+    private static bool IsVisible(IBrush? brush) => brush is ISolidColorBrush { Color.A: > 0 };
+
+    [AvaloniaFact]
+    public void HoveringAnEnabledDockButton_ShowsItsHoverBackground_AndPreviewsHaveAFrame()
+    {
+        var page = Show();
+        try
+        {
+            ShowDockedAt(page.A, GalleryDockPosition.Bottom);
+            var left = page.DockButton("Left");
+            Assert.True(left.IsEffectivelyEnabled);
+            var presenter = left.GetVisualDescendants().OfType<ContentPresenter>()
+                .First(static p => p.Name == "PART_ContentPresenter");
+            Assert.False(IsVisible(presenter.Background));
+
+            var center = left.TranslatePoint(new Point(left.Bounds.Width / 2, left.Bounds.Height / 2), page.Window)!.Value;
+            page.Window.MouseMove(center);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(IsVisible(presenter.Background));
+            var frame = left.GetVisualDescendants().OfType<GalleryDockPreview>().Single().FindControl<Border>("Frame")!;
+            Assert.True(IsVisible(frame.BorderBrush));
         }
         finally
         {

@@ -37,38 +37,27 @@ public class AboutViewModelTests
         Assert.NotNull(vm.UpdateVersionNumber.Value);
     }
 
-    [Fact]
-    public async Task UpdateCurrentVersion_SetsAndResetsLoadingState()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateCurrentVersion_WhilePending_DisablesInputUntilCompletion(bool available)
     {
-        // UpdateManager.UpdateCurrentVersion will attempt network download,
-        // fail, and return false. The finally block should reset loading state.
-        var mockUpdate = new MockPlatformSpecificUpdate();
-        using var vm = new AboutViewModel(mockUpdate);
+        var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var vm = new AboutViewModel(() => pending.Task);
 
-        await vm.UpdateCurrentVersion();
+        var checking = vm.UpdateCurrentVersion().AsTask();
+        Assert.True(vm.IsLoading.Value);
+        Assert.False(vm.IsHitTestVisible.Value);
+        Assert.Equal(0.2, vm.WindowOpacity.Value);
 
-        // After completion, loading state should be reset
+        pending.SetResult(available);
+        await checking.WaitAsync(TestContext.Current.CancellationToken);
+
         Assert.False(vm.IsLoading.Value);
         Assert.True(vm.IsHitTestVisible.Value);
         Assert.Equal(1.0, vm.WindowOpacity.Value);
-    }
-
-    [Fact]
-    public async Task UpdateCurrentVersion_NoUpdateAvailable_SetsUpdateAvailableToFalse()
-    {
-        // When no update is found (download fails or version is current),
-        // UpdateManager returns false and IsUpdateAvailable should be false
-        var mockUpdate = new MockPlatformSpecificUpdate();
-        using var vm = new AboutViewModel(mockUpdate);
-
-#if DEBUG
-        UpdateManager.ForceUpdate = false;
-#endif
-        await vm.UpdateCurrentVersion();
-
-        Assert.False(vm.IsUpdateAvailable.Value);
-        // UpdateStatusText is set to TranslationManager.Translation.NoUpdateFound
-        Assert.Equal(TranslationManager.Translation.NoUpdateFound, vm.UpdateStatusText.Value);
+        Assert.Equal(available, vm.IsUpdateAvailable.Value);
+        Assert.Equal(available ? null : TranslationManager.Translation.NoUpdateFound, vm.UpdateStatusText.Value);
     }
 
     [Fact]

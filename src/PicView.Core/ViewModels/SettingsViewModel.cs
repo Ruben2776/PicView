@@ -38,7 +38,9 @@ public class SettingsViewModel : IDisposable
             new SettingsCategoryItem(translation.GeneralSettings, "GeneralSettingsImage", SettingsCategory.General),
             new SettingsCategoryItem(translation.Appearance, "PaletteImage", SettingsCategory.Appearance),
             new SettingsCategoryItem(translation.InterfaceConfiguration, "ColumnsSettingsImage", SettingsCategory.Interface),
+            new SettingsCategoryItem(translation.Animations, "MonitorActivityImage", SettingsCategory.Animations),
             new SettingsCategoryItem(translation.Image, "ImageSettingImage", SettingsCategory.Image),
+            new SettingsCategoryItem(translation.Crop, "CropImage", SettingsCategory.Crop),
             new SettingsCategoryItem(translation.Navigation, "SignPostImage", SettingsCategory.Navigation),
             new SettingsCategoryItem(translation.GallerySettings, "GalleryImage", SettingsCategory.Gallery),
             new SettingsCategoryItem(translation.Window, "WindowImage", SettingsCategory.Window),
@@ -71,36 +73,14 @@ public class SettingsViewModel : IDisposable
         // Navigation Properties
         IsRespectingArchiveStructure.Subscribe(x => Settings.Navigation.IsRespectingArchiveStructure = x).AddTo(ref _disposables);
         
-        ToggleUsingTouchpadCommand = new ReactiveCommand(_ =>
-        {
-            if (IsUsingTouchpad.Value)
-            {
-                IsUsingTouchpad.Value = false;
-                translation.IsUsingTouchpad.Value = TranslationManager.Translation.UsingMouse;
-            }
-            else
-            {
-                IsUsingTouchpad.Value = true;
-                translation.IsUsingTouchpad.Value = TranslationManager.Translation.UsingTouchpad;
-            }
-
-            // The save below runs before the per-frame poll would write the record, so it is written here first
-            Settings.Zoom.IsUsingTouchPad = IsUsingTouchpad.Value;
-        }).AddTo(ref _disposables);
-        ToggleUsingTouchpadCommand.SubscribeAwait(async (_, _) =>
-        {
-            await SaveSettingsAsync().ConfigureAwait(false);
-        });
         
         // The published setting writes the record and saves (ADR-0020); only the text is this window's
-        ToggleFadeButtonsCommand = new ReactiveCommand(_ =>
-        {
-            var show = !globalSettings.ShowFadeButtons.Value;
-            globalSettings.ShowFadeButtons.Value = show;
-            translation.IsShowingFadingUIButtons.Value = show
-                ? TranslationManager.Translation.DisableFadeInButtonsOnHover
-                : TranslationManager.Translation.ShowFadeInButtonsOnHover;
-        }).AddTo(ref _disposables);
+        SetFadeButtonsCommand = new ReactiveCommand<bool>(show => globalSettings.ShowFadeButtons.Value = show)
+            .AddTo(ref _disposables);
+
+        // The published setting writes the record and saves, and every main window swaps its titlebar
+        SetTitlebarStyleCommand = new ReactiveCommand<TitlebarStyle>(style => globalSettings.TitlebarStyle.Value = style)
+            .AddTo(ref _disposables);
 
         // Search Initialization
         _allSuggestions = SettingsSearchIndex.Build();
@@ -187,6 +167,32 @@ public class SettingsViewModel : IDisposable
 
     public SettingsWindowConfig? SettingsWindowConfig { get; set; }
 
+    /// <summary>
+    /// How far the settings page is scrolled down. The view keeps it current, and it is saved when the window closes.
+    /// </summary>
+    public double ScrollOffset { get; set; }
+
+    /// <summary>
+    /// Where the page was scrolled when the window last closed, until the view scrolls there. The view scrolls to it
+    /// in place of the restored category's top, so opening the window scrolls once.
+    /// </summary>
+    public double? PendingScrollOffset { get; private set; }
+
+    /// <summary>
+    /// Gives the remembered scroll offset to the view, once. False when there is none.
+    /// </summary>
+    public bool TryTakePendingScrollOffset(out double offset)
+    {
+        offset = PendingScrollOffset ?? 0;
+        if (PendingScrollOffset is null)
+        {
+            return false;
+        }
+
+        PendingScrollOffset = null;
+        return true;
+    }
+
     private static int StartUpIndexFor(bool isFileHistoryEnabled) =>
         isFileHistoryEnabled ? (int)Settings.StartUp.Behavior : (int)StartUpBehavior.None;
 
@@ -235,6 +241,9 @@ public class SettingsViewModel : IDisposable
 
     public BindableReactiveProperty<bool> IsRecyclingOnSave { get; } = new(Settings.UIProperties.RecycleOnSave);
 
+    public BindableReactiveProperty<bool> IsAutoRecognizingPanoramas { get; } =
+        new(Settings.UIProperties.AutoRecognizePanorama);
+
 
     public BindableReactiveProperty<bool> IsShowingConfirmationOnEsc { get; } =
         new(Settings.UIProperties.ShowConfirmationOnEsc);
@@ -242,7 +251,6 @@ public class SettingsViewModel : IDisposable
     public BindableReactiveProperty<bool> IsEscLeavingFullscreen { get; } =
         new(Settings.WindowProperties.EscLeavesFullscreen);
 
-    public BindableReactiveProperty<bool> IsUsingTouchpad { get; } = new(Settings.Zoom.IsUsingTouchPad);
 
     public BindableReactiveProperty<bool> IsAvoidingZoomingOut { get; } = new(Settings.Zoom.AvoidZoomingOut);
     public BindableReactiveProperty<bool> IsPanningUnrestricted { get; } = new(Settings.Zoom.IsPanningUnrestricted);
@@ -267,8 +275,11 @@ public class SettingsViewModel : IDisposable
     // Commands for simple toggles or actions
     public ReactiveCommand<ColorOptions> SetColorThemeCommand { get; } = new();
     public ReactiveCommand<BackgroundType> SetBackgroundCommand { get; } = new();
-    public ReactiveCommand ToggleUsingTouchpadCommand { get; }
-    public ReactiveCommand ToggleFadeButtonsCommand { get; }
+    /// <summary>Shows or disables the buttons that fade in on mouse hover, in every main window.</summary>
+    public ReactiveCommand<bool> SetFadeButtonsCommand { get; }
+
+    /// <summary>Sets the <see cref="TitlebarStyle"/> of every main window.</summary>
+    public ReactiveCommand<TitlebarStyle> SetTitlebarStyleCommand { get; }
 
     
     public BindableReactiveProperty<bool> IsSearchVisible { get; } = new(false);
@@ -297,7 +308,7 @@ public class SettingsViewModel : IDisposable
             IsShowingPermanentDeletionDialog,
             IsShowingRecycleDialog,
             IsRecyclingOnSave,
-            IsUsingTouchpad,
+            IsAutoRecognizingPanoramas,
             NavSpeed,
             ZoomSpeed,
             MouseDoubleClickBehaviorIndex,
@@ -317,11 +328,9 @@ public class SettingsViewModel : IDisposable
             IsRespectingArchiveStructure,
             SetColorThemeCommand,
             SetBackgroundCommand,
-            ToggleUsingTouchpadCommand,
             SearchQuery,
             IsSearchVisible,
             ClearSearchCommand,
-            ToggleFadeButtonsCommand,
             IsNavigatingByClicking
             );
     }
@@ -372,6 +381,14 @@ public class SettingsViewModel : IDisposable
             }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
 
+        Observable.EveryValueChanged(this, x => x.IsAutoRecognizingPanoramas.CurrentValue)
+            .SubscribeAwait(async (x, _) =>
+            {
+                Settings.UIProperties.AutoRecognizePanorama = x;
+                await SaveSettingsAsync().ConfigureAwait(false);
+            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
+
         Observable.EveryValueChanged(this, x => x.IsResettingZoomOnImageChange.CurrentValue)
             .Subscribe(x => Settings.Zoom.ResetZoomOnChange = x).AddTo(ref _disposables);
 
@@ -403,9 +420,6 @@ public class SettingsViewModel : IDisposable
 
         Observable.EveryValueChanged(this, x => x.IsShowingZoomPreviewer.CurrentValue)
             .Subscribe(x => Settings.Zoom.IsShowingZoomPreviewer = x).AddTo(ref _disposables);
-
-        Observable.EveryValueChanged(this, x => x.IsUsingTouchpad.CurrentValue)
-            .Subscribe(x => Settings.Zoom.IsUsingTouchPad = x).AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsShowingConfirmationOnEsc.CurrentValue)
             .Subscribe(x => Settings.UIProperties.ShowConfirmationOnEsc = x).AddTo(ref _disposables);
@@ -535,11 +549,17 @@ public class SettingsViewModel : IDisposable
     public ReactiveCommand GoForwardCommand { get; }
     public ReactiveCommand GoBackCommand { get; }
 
-    public void RestoreLastTab(int lastTab)
+    /// <param name="lastTab">The tab id from <see cref="GetLastTabId" />.</param>
+    /// <param name="scrollOffset">Where the page was scrolled. When the tab is a category and this is above zero, the view
+    /// scrolls here instead of to the category's top.</param>
+    public void RestoreLastTab(int lastTab, double scrollOffset = 0)
     {
         _isNavigatingHistory = true;
         try
         {
+            // Set before the category, whose change makes the view scroll
+            PendingScrollOffset = lastTab > 0 && scrollOffset > 0 ? scrollOffset : null;
+
             if (lastTab <= 0)
             {
                 IsOverviewVisible.Value = true;
@@ -554,6 +574,7 @@ public class SettingsViewModel : IDisposable
                 }
                 else
                 {
+                    PendingScrollOffset = null;
                     IsOverviewVisible.Value = true;
                 }
             }
@@ -688,7 +709,10 @@ public enum SettingsCategory
     Mouse,
     Language,
     Keybindings,
-    FileAssociations
+    FileAssociations,
+    // Append categories so existing LastTab values keep their meaning.
+    Crop,
+    Animations
 }
 
 public record SettingsCategoryItem(BindableReactiveProperty<string?> Name, string Icon, SettingsCategory Category);

@@ -24,11 +24,17 @@ public enum ActionRule
     /// <summary>An image is shown, and zooming is neither replaced by scrolling nor covered by the gallery.</summary>
     CanZoom,
 
+    /// <summary>The zoom can be reset.</summary>
+    CanResetZoom,
+
     /// <summary>The image can be reset, turned or flipped.</summary>
     CanTransform,
 
     /// <summary>The image can be cropped.</summary>
     CanCrop,
+
+    /// <summary>The image is a 360° panorama that can be shown as a sphere.</summary>
+    CanPanorama,
 
     /// <summary>The image can be printed or saved as a PDF.</summary>
     CanPrint,

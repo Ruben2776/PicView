@@ -44,7 +44,7 @@
         <Setter Property="CornerRadius" Value="2" />
     </Style>
 
-    <Style Selector="TextBox.TStyle, CalendarDatePicker.TStyle, customControls|DateTimeInput">
+    <Style Selector="TextBox.TStyle, CalendarDatePicker.TStyle">
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
         <Setter Property="FontFamily" Value="/Assets/Fonts/Roboto-Medium.ttf#Roboto" />
@@ -90,6 +90,25 @@
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
+    </Style>
+
+    <!--
+        A gallery dock position with its preview. The current one is disabled, as docking there again does nothing, and
+        fades like any disabled button; with no Main Window open, every one is disabled and none is current
+    -->
+    <Style Selector="Button.galleryDockButton">
+        <Setter Property="Padding" Value="0,10" />
+        <Setter Property="Width" Value="300" />
+        <Setter Property="Margin" Value="0,0,0,10" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
+
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MenuItemHoverBackground}" />
+        </Style>
+
     </Style>
 
     <Style Selector="Button.btn, RepeatButton.btn">
@@ -316,8 +335,8 @@
     </Style>
 
     <Style Selector="Path.Xl">
-        <Setter Property="Height" Value="15" />
-        <Setter Property="Width" Value="15" />
+        <Setter Property="Height" Value="19" />
+        <Setter Property="Width" Value="19" />
         <Setter Property="Stretch" Value="Fill" />
     </Style>
 </Styles>

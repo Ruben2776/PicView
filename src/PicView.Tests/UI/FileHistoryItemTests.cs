@@ -3,7 +3,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.ImageHandling;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -11,6 +10,8 @@ using PicView.Core.Svg;
 using PicView.Core.Thumbnailing;
 using PicView.Core.ViewModels;
 using static PicView.Tests.UI.TabViewsHarness;
+using FileHistoryItem = PicView.Avalonia.Views.UC.Interactable.FileHistoryItem;
+using FileThumbnailToolTip = PicView.Avalonia.Views.UC.Decorations.FileThumbnailToolTip;
 
 namespace PicView.Tests.UI;
 

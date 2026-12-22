@@ -4,9 +4,11 @@ using Avalonia.Layout;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Main;
 using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ViewModels;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 using DropDownMenu = PicView.Avalonia.Views.Menu.DropDownMenu;
+using EditableTitlebar = PicView.Avalonia.Views.UC.Interactable.EditableTitlebar;
+using ToolTipMessage = PicView.Avalonia.Views.UC.Decorations.ToolTipMessage;
 
 namespace PicView.Avalonia.UI;
 
@@ -20,8 +22,6 @@ public class UIControlHelper
     public BottomBar? GetBottomBar { get; private set; }
     public DropDownMenu? GetDropDownMenu { get; private set; }
     public ToolTipMessage? GetToolTipMessage { get; private set; }
-    public FileMenu? GetFileMenu { get; private set; }
-    public SettingsMenu? GetSettingsMenu { get; private set; }
 
     public void Initialize(MainWindow mainWindow)
     {
@@ -34,8 +34,27 @@ public class UIControlHelper
         GetMainTabControl = GetMainView.MainTabControl;
     }
     
+    /// <summary>
+    /// Points <see cref="GetTitlebar"/> and <see cref="GetEditableTitlebar"/> at <paramref name="titleBar"/>, the
+    /// titlebar the window shows now.
+    /// </summary>
+    public void SetTitlebar(MainTitleBar titleBar)
+    {
+        GetTitlebar = titleBar;
+        GetEditableTitlebar = titleBar.SharedEditableTitlebar;
+    }
+
+    /// <summary>
+    /// Adds the drop-down menu to the main view, once: a window with the simple titlebar has none until it switches
+    /// to the standard one.
+    /// </summary>
     public void AddDropDownMenu(MainWindow mainWindow)
     {
+        if (GetDropDownMenu is not null || GetMainView is null)
+        {
+            return;
+        }
+
         var dropDownMenu = new DropDownMenu(mainWindow)
         {
             Name = "DropDownMenu",
@@ -47,37 +66,5 @@ public class UIControlHelper
         };
         GetMainView.MainPanel.Children.Add(dropDownMenu);
         GetDropDownMenu = dropDownMenu;
-    }
-
-    public void AddFileMenu(MainWindowViewModel vm)
-    {
-        var fileMenu = new FileMenu
-        {
-            Name = "FileMenu",
-            VerticalAlignment = VerticalAlignment.Bottom,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0,0,147,0),
-            IsVisible = false,
-            DataContext = vm,
-            ZIndex = 9
-        };
-        GetMainView.MainPanel.Children.Add(fileMenu);
-        GetFileMenu = fileMenu;
-    }
-    
-    public void AddSettingsMenu(MainWindowViewModel vm)
-    {
-        var settingsMenu = new SettingsMenu
-        {
-            Name = "SettingsMenu",
-            VerticalAlignment = VerticalAlignment.Bottom,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0,0,-102,0),
-            IsVisible = false,
-            DataContext = vm,
-            ZIndex = 9
-        };
-        GetMainView.MainPanel.Children.Add(settingsMenu);
-        GetSettingsMenu = settingsMenu;
     }
 }

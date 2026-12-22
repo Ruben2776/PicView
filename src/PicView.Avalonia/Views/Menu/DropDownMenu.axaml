@@ -5,8 +5,8 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:gallery="clr-namespace:PicView.Core.Gallery;assembly=PicView.Core"
+    xmlns:interactable="clr-namespace:PicView.Avalonia.Views.UC.Interactable"
     xmlns:keybindings="using:PicView.Core.Keybindings"
-    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
@@ -277,7 +277,7 @@
                 DockPanel.Dock="Top"
                 Focusable="True"
                 Foreground="{DynamicResource MainTextColor}"
-                Icon="{StaticResource BatchResizeImage}"
+                Icon="{StaticResource UpscaleImage}"
                 IconHeight="14"
                 IconMargin="0,0,7,0"
                 IconWidth="14"
@@ -347,6 +347,32 @@
                 Padding="15,7,15,7"
                 Text="{Binding Translation.Crop.Value}"
                 x:Name="CropButton" />
+            <!--  Panorama  -->
+            <customControls:TextIconButton
+                Background="Transparent"
+                Classes="hover"
+                Click="Close_OnClick"
+                Command="{Binding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.Panorama}"
+                DockPanel.Dock="Top"
+                Focusable="True"
+                Foreground="{DynamicResource MainTextColor}"
+                Icon="{StaticResource PanoramaImage}"
+                IconHeight="14"
+                IconMargin="0,0,7,0"
+                IconWidth="14"
+                IsTabStop="True"
+                Padding="15,7,15,7"
+                Text="{Binding Translation.Panorama.Value}"
+                ToolTip.Tip="{Binding Translation.PanoramaHint.Value}"
+                x:Name="PanoramaButton">
+                <customControls:TextIconButton.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}" FallbackValue="False">
+                        <Binding Path="TopTitlebarViewModel.DropDownMenu.IsExtraButtonsVisible.Value" />
+                        <Binding Path="Availability.CanPanorama.Value" />
+                    </MultiBinding>
+                </customControls:TextIconButton.IsVisible>
+            </customControls:TextIconButton>
 
             <!--  Comparison  -->
             <customControls:TextIconButton
@@ -686,7 +712,7 @@
                     <ItemsControl x:Name="FavoritesCollection">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="viewModels:FavoritesEntryViewModel">
-                                <uc:FavoriteItem />
+                                <interactable:FavoriteItem />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -788,7 +814,7 @@
                             </ListBox.Styles>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <uc:FileHistoryItem Focusable="True" IsTabStop="True" />
+                                    <interactable:FileHistoryItem Focusable="True" IsTabStop="True" />
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
@@ -809,7 +835,7 @@
                             </ListBox.Styles>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <uc:FileHistoryItem />
+                                    <interactable:FileHistoryItem />
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>

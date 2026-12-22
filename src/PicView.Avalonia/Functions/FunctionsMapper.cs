@@ -4,6 +4,7 @@ using PicView.Avalonia.Clipboard;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.Comparison;
 using PicView.Avalonia.Crop;
+using PicView.Avalonia.Panorama;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.ImageHandling;
@@ -15,6 +16,7 @@ using PicView.Avalonia.SettingsManagement;
 using PicView.Avalonia.StartUp;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.WindowBehavior;
+using PicView.Core.Comparison;
 using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.Favorites;
@@ -124,6 +126,10 @@ public class FunctionsMapper : IActionRunner
             Actions.ZoomIn => ZoomIn,
             Actions.ZoomOut => ZoomOut,
             Actions.ResetZoom => ResetZoom,
+            Actions.ZoomTo50 => ZoomTo50,
+            Actions.ZoomTo100 => ZoomTo100,
+            Actions.ZoomTo150 => ZoomTo150,
+            Actions.ZoomTo200 => ZoomTo200,
             Actions.ResetZoomAndRotations => ResetZoomAndRotations,
 
             // Toggles
@@ -204,6 +210,7 @@ public class FunctionsMapper : IActionRunner
             // Image functions
             Actions.ResizeImage => ResizeImage,
             Actions.Crop => Crop,
+            Actions.Panorama => Panorama,
             Actions.Flip => Flip,
             Actions.OptimizeImage => OptimizeImage,
             Actions.ZoomToFit => ZoomToFit,
@@ -397,6 +404,14 @@ public class FunctionsMapper : IActionRunner
 
     private ValueTask ZoomOut() => ViewerActions.ZoomOut(_vm);
 
+    private ValueTask ZoomTo50() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo50, 50);
+
+    private ValueTask ZoomTo100() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo100, 100);
+
+    private ValueTask ZoomTo150() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo150, 150);
+
+    private ValueTask ZoomTo200() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo200, 200);
+
     private ValueTask ResetZoomAndRotations()
     {
         RotationManager.ResetZoomAndRotations(_vm, _mainWindow);
@@ -483,7 +498,7 @@ public class FunctionsMapper : IActionRunner
         PlatformActions.CheckForUpdates(_mainWindow);
 
     private ValueTask ConvertWindow() =>
-        _mainWindow.MainWindowInitializer.ShowConvertWindow();
+        _mainWindow.MainWindowInitializer.ShowSingleImageResizeWindow(toConvert: true);
 
     private ValueTask KeybindingsWindow()
     {
@@ -786,11 +801,11 @@ public class FunctionsMapper : IActionRunner
 
     private ValueTask ComparisonModeNext() =>
         SetComparisonMode(ComparisonViewModel.Next(
-            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? Settings.Comparison!.Mode));
+            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? ComparisonConfig.Settings.Mode));
 
     private ValueTask ComparisonModePrev() =>
         SetComparisonMode(ComparisonViewModel.Previous(
-            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? Settings.Comparison!.Mode));
+            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? ComparisonConfig.Settings.Mode));
 
     private ValueTask ComparisonModeOverlay() => SetComparisonMode(ComparisonMode.Overlay);
     private ValueTask ComparisonModeSplit() => SetComparisonMode(ComparisonMode.Split);
@@ -805,7 +820,7 @@ public class FunctionsMapper : IActionRunner
     private ValueTask SetComparisonMode(ComparisonMode mode)
     {
         var tab = _vm.WindowTabs.ActiveTab.CurrentValue;
-        Settings.Comparison!.Mode = mode;
+        ComparisonConfig.Settings.Mode = mode;
         tab.Comparison?.SetMode(mode);
         tab.SetComparing(true);
         return ValueTask.CompletedTask;
@@ -821,6 +836,10 @@ public class FunctionsMapper : IActionRunner
     /// <inheritdoc cref="CropManager.StartCropControlAsync(MainWindowViewModel, MainWindow)" />
     private async ValueTask Crop() =>
         await CropManager.StartCropControlAsync(_vm, _mainWindow).ConfigureAwait(false);
+
+    /// <inheritdoc cref="PanoramaManager.ToggleAsync(MainWindowViewModel)" />
+    private async ValueTask Panorama() =>
+        await PanoramaManager.ToggleAsync(_vm).ConfigureAwait(false);
 
     /// <inheritdoc cref="ImageOptimizer.OptimizeImageAsync(MainWindowViewModel)" />
     private async ValueTask OptimizeImage() =>
@@ -955,27 +974,8 @@ public class FunctionsMapper : IActionRunner
         }
     }
 
-    /// <inheritdoc cref="SettingsManager.SetConfigLocationAsync" />
-    private async ValueTask SetConfigLocation(ConfigLocation mode)
-    {
-        var result = await SetConfigLocationAsync(mode).ConfigureAwait(false);
-
-        // Always resync, so a radio the user clicked snaps back to the mode in use
-        await Dispatcher.UIThread.InvokeAsync(() => _vm.GlobalSettings.SyncConfigLocation(Settings.StartUp.ConfigLocation));
-
-        var message = result switch
-        {
-            ConfigLocationChange.PortableNotWritable => TranslationManager.Translation.PortableNotWritable,
-            ConfigLocationChange.SaveFailed or ConfigLocationChange.MoveIncomplete => TranslationManager.Translation.UnexpectedError,
-            _ => null
-        };
-        if (message is not null)
-        {
-            // Not awaited: the tooltip stays up for seconds and must not keep the action command busy
-            Dispatcher.UIThread.Post(() =>
-                _ = TooltipHelper.ShowTooltipMessageAsync(message, true, _mainWindow, TimeSpan.FromSeconds(4)));
-        }
-    }
+    private ValueTask SetConfigLocation(ConfigLocation mode) =>
+        SettingsUpdater.SetConfigLocation(_mainWindow, _vm, mode);
 
     /// <inheritdoc cref="AppLifecycle.RestartAsync" />
     private async ValueTask Restart()
@@ -994,13 +994,12 @@ public class FunctionsMapper : IActionRunner
 
     private ValueTask ShowFavoritesFile() => PlatformActions.ShowFile(_vm, FavoritesManager.CurrentFavoritesFile);
 
-    private ValueTask ToggleFileHistory() => ToggleHelper.Toggle(_vm.GlobalSettings.IsFileHistoryEnabled);
+    private ValueTask ToggleFileHistory() => ToggleHelper.ToggleFileHistory(_vm);
 
-    private ValueTask ToggleShowFullPathInTitleBar() => ToggleHelper.Toggle(_vm.GlobalSettings.IsShowingFullPathInTitleBar);
+    private ValueTask ToggleShowFullPathInTitleBar() => ToggleHelper.ToggleShowFullPathInTitleBar(_vm);
 
     #endregion
     
     #endregion
 }
-
 

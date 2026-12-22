@@ -69,7 +69,7 @@ public sealed class GalleryLayout
     private bool _searchesByTop;
 
     /// <summary>
-    ///     Whether the bounds are a Masonry or Rows placement that the next <see cref="Calculate" /> can keep. Scrolling
+    ///     Whether the bounds are a Masonry, Rows or spanning Grid placement that the next <see cref="Calculate" /> can keep. Scrolling
     ///     measures the panel at every step and moves no tile, so such a placement is kept for as long as what it was
     ///     made from stays the same: <see cref="_placedItems" />, <see cref="_placedOptions" />,
     ///     <see cref="_placedMode" /> and <see cref="_placedDetailsVersion" />.
@@ -91,8 +91,8 @@ public sealed class GalleryLayout
     private bool _itemsInvalidated;
 
     /// <summary>
-    ///     How many Masonry items from the start keep their bounds whatever details they are given: the items the panel
-    ///     has shown, and every one before them, since an item's place depends on the heights before it. Set by
+    ///     How many Masonry or spanning Grid items from the start keep their bounds whatever details they are given: the
+    ///     items the panel has shown, and every one before them, since an item's place depends on the items before it. Set by
     ///     <see cref="KeepPlacedThrough" />, cut back to an edit by <see cref="InvalidateItems" />, and back to 0
     ///     whenever the placement is made from scratch: other options, another display mode or list, or none kept.
     /// </summary>
@@ -126,15 +126,17 @@ public sealed class GalleryLayout
     /// <summary>
     ///     Places every item, replacing the earlier bounds and extent. Masonry and Rows keep the earlier placement when
     ///     nothing it was made from changed: the same list with as many items, the same options and wrap width, no
-    ///     <see cref="InvalidateItems" /> and no item given details since. Masonry places again only from the first
-    ///     item whose height changed, and never before the items <see cref="KeepPlacedThrough" /> locked.
+    ///     <see cref="InvalidateItems" /> and no item given details since. The Grid keeps its placement the same way
+    ///     when it spans items across columns. Masonry places again only from the first item whose height changed, and
+    ///     neither it nor the spanning Grid ever before the items <see cref="KeepPlacedThrough" /> locked.
     /// </summary>
     /// <param name="items">
     ///     The items in order. Each is <see cref="GalleryLayoutOptions.ItemWidth" /> wide when that is set. Otherwise a
     ///     <see cref="GalleryItemViewModel" /> that has its details takes its width from their aspect ratio, and any
     ///     other item is a square. Each width is rounded to whole device pixels. The Expanded Gallery's Masonry and Rows
     ///     ignore <see cref="GalleryLayoutOptions.ItemWidth" /> and clamp the aspect ratio from 1/3 to 4. Its Grid
-    ///     gives every item a cell of the same size, whatever its details.
+    ///     gives every item a cell of the same size, whatever its details, when the item width is set; otherwise each
+    ///     item spans whole columns by its clamped aspect ratio (see <see cref="GridSpanPlacement" />).
     /// </param>
     /// <param name="options">The panel's layout properties.</param>
     /// <param name="availableSize">The size the panel was given.</param>
@@ -146,7 +148,7 @@ public sealed class GalleryLayout
         var wrapWidth = double.IsNaN(options.WrapWidthOverride) || options.WrapWidthOverride <= 0
             ? availableSize.Width
             : options.WrapWidthOverride;
-        if (options.IsExpanded && GalleryDisplayModes.ShowsTiles(options.DisplayMode))
+        if (options.IsExpanded && (GalleryDisplayModes.ShowsTiles(options.DisplayMode) || SpansColumns(options)))
         {
             var placement = new GalleryPlacementOptions(wrapWidth, options.ItemHeight, options.ItemSpacing,
                 options.LineSpacing, _scale);
@@ -168,6 +170,10 @@ public sealed class GalleryLayout
             {
                 _bounds.Clear();
                 Extent = RowsPlacement.Place(items, placement, _bounds);
+            }
+            else if (options.DisplayMode is GalleryDisplayMode.Grid)
+            {
+                Extent = GridSpanPlacement.Place(items, placement, _bounds, _lockedCount);
             }
             else
             {
@@ -218,13 +224,12 @@ public sealed class GalleryLayout
     }
 
     /// <summary>
-    ///     Places the Expanded Gallery's Grid: cells of one size in even columns, filled row by row, whatever the items'
-    ///     details. <see cref="GalleryLayoutOptions.ItemSpacing" /> is between the columns and
-    ///     <see cref="GalleryLayoutOptions.LineSpacing" /> between the rows. A cell is
-    ///     <see cref="GalleryLayoutOptions.ItemWidth" /> wide when that is set, as for a square. Otherwise as many
-    ///     columns as fit at <see cref="GalleryDefaults.GridCellWidthFactor" /> times the item height share the whole
-    ///     wrap width. All maths is in whole device pixels and divided by the scale only when a <see cref="Rect" /> is
-    ///     made, so every edge is on a device pixel.
+    ///     Places the Expanded Gallery's Grid when the item width is set (Square and Fill square): cells of
+    ///     <see cref="GalleryLayoutOptions.ItemWidth" /> by the item height in even columns, filled row by row, whatever
+    ///     the items' details; what is left of the width stays free at the right.
+    ///     <see cref="GalleryLayoutOptions.ItemSpacing" /> is between the columns and
+    ///     <see cref="GalleryLayoutOptions.LineSpacing" /> between the rows. All maths is in whole device pixels and
+    ///     divided by the scale only when a <see cref="Rect" /> is made, so every edge is on a device pixel.
     /// </summary>
     /// <returns>The extent: the wrap width, or the one row without a usable one, by the bottom of the last row.</returns>
     private Size PlaceGrid(IReadOnlyList<object?> items, GalleryLayoutOptions options, double wrapWidth)
@@ -237,9 +242,7 @@ public sealed class GalleryLayout
         var columnGap = Math.Round(options.ItemSpacing * _scale);
         var rowGap = Math.Round(options.LineSpacing * _scale);
         var rowHeight = Math.Max(1, Math.Round(options.ItemHeight * _scale));
-        var hasFixedWidth = !double.IsNaN(options.ItemWidth);
-        var cellWidth = Math.Max(1, Math.Round(
-            (hasFixedWidth ? options.ItemWidth : options.ItemHeight * GalleryDefaults.GridCellWidthFactor) * _scale));
+        var cellWidth = Math.Max(1, Math.Round(options.ItemWidth * _scale));
 
         // Without a usable width nothing is ever wider than it: one row
         var wraps = double.IsFinite(wrapWidth) && wrapWidth > 0;
@@ -248,11 +251,6 @@ public sealed class GalleryLayout
         {
             var width = Math.Floor(wrapWidth * _scale + GalleryPlacementOptions.PixelTolerance);
             columns = Math.Max(1, (int)Math.Floor((width + columnGap) / (cellWidth + columnGap)));
-            if (!hasFixedWidth)
-            {
-                // The columns share the width; a part of a pixel a column is left over at the right
-                cellWidth = Math.Max(1, Math.Floor((width - (columns - 1) * columnGap) / columns));
-            }
         }
 
         for (var i = 0; i < items.Count; i++)
@@ -267,6 +265,13 @@ public sealed class GalleryLayout
         return new Size(wraps ? wrapWidth : (columns * cellWidth + (columns - 1) * columnGap) / _scale,
             (rows * rowHeight + (rows - 1) * rowGap) / _scale);
     }
+
+    /// <summary>
+    ///     Whether the Expanded Grid spans items across columns: its item width is not set, as for Uniform and
+    ///     Uniform to fill.
+    /// </summary>
+    private static bool SpansColumns(GalleryLayoutOptions options) =>
+        options.DisplayMode is GalleryDisplayMode.Grid && double.IsNaN(options.ItemWidth);
 
     /// <summary>
     ///     The item's width in whole device pixels: <see cref="GalleryLayoutOptions.ItemWidth" /> when that is set,
@@ -291,7 +296,7 @@ public sealed class GalleryLayout
     ///     placement of the same list with as many items. Details given to an item need no call.
     /// </summary>
     /// <param name="firstChangedIndex">
-    ///     The first index the change touched. The Masonry items before it stay locked; the lock ends there.
+    ///     The first index the change touched. The Masonry or spanning Grid items before it stay locked; the lock ends there.
     /// </param>
     public void InvalidateItems(int firstChangedIndex = 0)
     {
@@ -300,15 +305,26 @@ public sealed class GalleryLayout
     }
 
     /// <summary>
-    ///     Keeps the Masonry items up to and including <paramref name="lastIndex" /> where they are now, whatever details
-    ///     they are given later, as the panel does for the items it shows. The lock only grows, until the placement is
-    ///     made again from scratch. Does nothing outside Masonry.
+    ///     Keeps the Masonry items, or the spanning Grid's rows, up to and including <paramref name="lastIndex" /> where
+    ///     they are now, whatever details they are given later, as the panel does for the items it shows. The lock only
+    ///     grows, until the placement is made again from scratch. Does nothing in other layouts.
     /// </summary>
     public void KeepPlacedThrough(int lastIndex)
     {
-        if (_hasPlacement && _placedMode is GalleryDisplayMode.Masonry && lastIndex >= 0)
+        if (_hasPlacement && _placedMode is (GalleryDisplayMode.Masonry or GalleryDisplayMode.Grid) && lastIndex >= 0)
         {
-            _lockedCount = Math.Max(_lockedCount, Math.Min(lastIndex + 1, _bounds.Count));
+            var locked = Math.Min(lastIndex + 1, _bounds.Count);
+            if (_placedMode is GalleryDisplayMode.Grid && locked > 0)
+            {
+                // The rest of a shown row is shown too: widening or moving a tile beside a shown one would move it
+                var rowTop = _bounds[locked - 1].Y;
+                while (locked < _bounds.Count && _bounds[locked].Y == rowTop)
+                {
+                    locked++;
+                }
+            }
+
+            _lockedCount = Math.Max(_lockedCount, locked);
         }
     }
 

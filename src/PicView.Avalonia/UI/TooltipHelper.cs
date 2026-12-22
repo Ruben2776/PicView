@@ -106,7 +106,14 @@ public static class TooltipHelper
             }, DispatcherPriority.Normal, cts.Token);
 
             await Task.Delay(interval, cts.Token).ConfigureAwait(true);
-            await endAnimation.RunAsync(mainWindow.UIHelper.GetToolTipMessage, cts.Token).ConfigureAwait(true);
+            if (Settings.Animation!.DisableMenuAnimation)
+            {
+                mainWindow.UIHelper.GetToolTipMessage?.Opacity = 0;
+            }
+            else
+            {
+                await endAnimation.RunAsync(mainWindow.UIHelper.GetToolTipMessage, cts.Token).ConfigureAwait(true);
+            }
         }
         catch (OperationCanceledException)
         {

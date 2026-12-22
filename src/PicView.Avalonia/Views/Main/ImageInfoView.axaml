@@ -4,10 +4,12 @@
     x:Class="PicView.Avalonia.Views.Main.ImageInfoView"
     x:DataType="coreVm:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
     xmlns:coreVm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations"
+    xmlns:interactable="clr-namespace:PicView.Avalonia.Views.UC.Interactable"
     xmlns:keybindings="using:PicView.Core.Keybindings"
-    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Styles>
         <Styles>
@@ -40,7 +42,9 @@
                 CommandParameter="{x:Static keybindings:Actions.Save}"
                 Header="{CompiledBinding Translation.Save.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="SavePath" />
                 </MenuItem.Icon>
@@ -52,7 +56,9 @@
                 CommandParameter="{x:Static keybindings:Actions.SaveAs}"
                 Header="{CompiledBinding Translation.SaveAs.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="SavePath" />
                 </MenuItem.Icon>
@@ -65,7 +71,9 @@
                 CommandParameter="{x:Static keybindings:Actions.Print}"
                 Header="{CompiledBinding Translation.Print.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.CanPrint.Value, FallbackValue=False, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.CanPrint.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}"
                 x:Name="PrintMenuItem">
                 <MenuItem.Icon>
                     <Path Classes="PrintPath" />
@@ -78,7 +86,9 @@
                 CommandParameter="{x:Static keybindings:Actions.OpenWith}"
                 Header="{CompiledBinding Translation.OpenWith.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}"
                 x:Name="OpenWithMenuItem">
                 <MenuItem.Icon>
                     <Image Classes="OpenWithImage" />
@@ -91,7 +101,9 @@
                 CommandParameter="{x:Static keybindings:Actions.OpenInExplorer}"
                 Header="{CompiledBinding Translation.ShowInFolder.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="ShowInFolderPath" />
                 </MenuItem.Icon>
@@ -119,7 +131,9 @@
             <customControls:StyledMenuItem
                 Header="{CompiledBinding Translation.SetAsWallpaper.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}"
+                IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}"
                 x:Name="WallpaperMenuItem">
                 <MenuItem.Icon>
                     <Image Classes="WallpaperImage" />
@@ -131,7 +145,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFilled}"
                     Header="{CompiledBinding Translation.Fill.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -143,7 +159,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFitted}"
                     Header="{CompiledBinding Translation.Fit.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -155,7 +173,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperStretched}"
                     Header="{CompiledBinding Translation.Stretch.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -168,7 +188,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperCentered}"
                     Header="{CompiledBinding Translation.Center.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -180,7 +202,9 @@
                     CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperTiled}"
                     Header="{CompiledBinding Translation.Tile.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Image Classes="WallpaperImage" />
                     </MenuItem.Icon>
@@ -193,7 +217,9 @@
                 CommandParameter="{x:Static keybindings:Actions.ShowFileProperties}"
                 Header="{CompiledBinding Translation.FileProperties.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image
                         Height="12"
@@ -209,7 +235,8 @@
                 CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
                 Header="{CompiledBinding Translation.OptimizeImage.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.CanOptimize.Value, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.CanOptimize.Value,
+                                            Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image
                         Height="12"
@@ -223,8 +250,7 @@
                 Command="{CompiledBinding RunActionCommand}"
                 CommandParameter="{x:Static keybindings:Actions.ConvertWindow}"
                 Header="{CompiledBinding Translation.ConvertTo.Value,
-                                         Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                                         Mode=OneWay}">
                 <MenuItem.Icon>
                     <Image
                         Height="12"
@@ -242,7 +268,9 @@
                 CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
                 Header="{CompiledBinding Translation.DeleteFile.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                            FallbackValue=False,
+                                            Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path Classes="RecyclePath" />
                 </MenuItem.Icon>
@@ -253,7 +281,7 @@
             <!--  Copy  -->
             <customControls:StyledMenuItem Header="{CompiledBinding Translation.Copy.Value, Mode=OneWay}">
                 <MenuItem.Icon>
-                    <Path Classes="CopyPath Xl" />
+                    <Path Classes="CopyPath" />
                 </MenuItem.Icon>
 
                 <!--  Copy file  -->
@@ -262,9 +290,11 @@
                     CommandParameter="{x:Static keybindings:Actions.CopyFile}"
                     Header="{CompiledBinding Translation.CopyFile.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
-                        <Path Classes="CopyPath Xl" />
+                        <Path Classes="CopyPath" />
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
 
@@ -274,9 +304,11 @@
                     CommandParameter="{x:Static keybindings:Actions.CopyImage}"
                     Header="{CompiledBinding Translation.CopyImage.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.CanCopyImage.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.CanCopyImage.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
-                        <Path Classes="CopyPath Xl" />
+                        <Path Classes="CopyPath" />
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
 
@@ -285,9 +317,11 @@
                     Command="{CompiledBinding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.CopyFilePath}"
                     Header="{Binding Translation.FileCopyPath.Value, Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
-                        <Path Classes="CopyPath Xl" />
+                        <Path Classes="CopyPath" />
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
 
@@ -295,7 +329,9 @@
                 <customControls:StyledMenuItem
                     Command="{CompiledBinding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.CopyBase64}"
-                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Header>
                         <TextBlock>
                             <Run Text="{CompiledBinding Translation.Copy.Value, Mode=OneWay}" />
@@ -303,7 +339,7 @@
                         </TextBlock>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Path Classes="CopyPath Xl" />
+                        <Path Classes="CopyPath" />
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
 
@@ -315,13 +351,48 @@
                     CommandParameter="{x:Static keybindings:Actions.DuplicateFile}"
                     Header="{CompiledBinding Translation.DuplicateFile.Value,
                                              Mode=OneWay}"
-                    IsEnabled="{CompiledBinding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                                FallbackValue=False,
+                                                Mode=OneWay}">
                     <MenuItem.Icon>
                         <Path Classes="DuplicatePath" />
                     </MenuItem.Icon>
                 </customControls:StyledMenuItem>
 
             </customControls:StyledMenuItem>
+
+            <Separator />
+
+            <!--  Window  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.Window.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Windowed}"
+                MinWidth="180"
+                ToggleType="Radio" />
+
+            <!--  Floating  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.Floating.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Floating}"
+                ToggleType="Radio" />
+
+            <!--  Docked  Left  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.DockedLeft.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}"
+                IsEnabled="{Binding InfoWindow.CanDockLeft.Value}"
+                ToggleType="Radio" />
+
+            <!--  Docked  Right  -->
+            <customControls:StyledMenuItem
+                Header="{CompiledBinding Translation.DockedRight.Value,
+                                         Mode=OneWay}"
+                IsChecked="{Binding InfoWindow.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}"
+                IsEnabled="{Binding InfoWindow.CanDockRight.Value}"
+                ToggleType="Radio" />
 
             <Separator />
 
@@ -335,8 +406,9 @@
         </ContextMenu>
     </UserControl.ContextMenu>
 
-    <Panel>
-        <uc:SpinWaiter
+    <!--  Pop-ups, such as the date and time picker, open in here, over Image Info only  -->
+    <Panel x:Name="PopUpHost">
+        <decorations:SpinWaiter
             HorizontalAlignment="Center"
             IsVisible="False"
             VerticalAlignment="Center"
@@ -611,7 +683,7 @@
                             <TextBlock
                                 Classes="txt"
                                 Margin="0,8,0,0"
-                                Text="{CompiledBinding Translation.ReadAbleAspectRatio.Value,
+                                Text="{CompiledBinding Translation.AspectRatio.Value,
                                                        Mode=OneWay}"
                                 Width="{CompiledBinding InfoWindow.TextWidth,
                                                         FallbackValue=0}" />
@@ -760,7 +832,7 @@
                                                        Mode=OneWay}"
                                 Width="{CompiledBinding InfoWindow.TextWidth,
                                                         FallbackValue=0}" />
-                            <customControls:DateTimePickerButtons
+                            <interactable:DateTimePickerButtons
                                 Background="{DynamicResource ToolWindowButtonBackground}"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -790,7 +862,7 @@
                                 Text="{CompiledBinding Translation.Modified.Value,
                                                        Mode=OneWay}"
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
-                            <customControls:DateTimePickerButtons
+                            <interactable:DateTimePickerButtons
                                 Background="{DynamicResource ToolWindowButtonBackground}"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -819,7 +891,7 @@
                                 Text="{CompiledBinding Translation.LastAccessTime.Value,
                                                        Mode=OneWay}"
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
-                            <customControls:DateTimePickerButtons
+                            <interactable:DateTimePickerButtons
                                 Background="{DynamicResource ToolWindowButtonBackground}"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -847,7 +919,7 @@
                     <StackPanel IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value}">
 
                         <StackPanel
-                            Height="20"
+                            Height="{StaticResource ImageInfoSectionIconSize}"
                             HorizontalAlignment="Center"
                             Margin="15,20"
                             Orientation="Horizontal">
@@ -880,7 +952,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth,
                                                             FallbackValue=0}" />
-                                <customControls:DateTimePickerButtons
+                                <interactable:DateTimePickerButtons
                                     Background="{DynamicResource ToolWindowButtonBackground}"
                                     Command="{CompiledBinding Exif.SetDateTakenCommand}"
                                     CommandParameter="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value}"
@@ -1102,7 +1174,7 @@
                     <!--  Gps  -->
                     <StackPanel IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value}">
                         <StackPanel
-                            Height="20"
+                            Height="{StaticResource ImageInfoSectionIconSize}"
                             HorizontalAlignment="Center"
                             Margin="15,20"
                             Orientation="Horizontal">
@@ -1133,7 +1205,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetLatitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
@@ -1162,7 +1234,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxTextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetLongitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
@@ -1191,7 +1263,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetAltitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
@@ -1247,7 +1319,7 @@
                     <!--  Color  -->
                     <StackPanel IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value}">
                         <StackPanel
-                            Height="20"
+                            Height="{StaticResource ImageInfoSectionIconSize}"
                             HorizontalAlignment="Center"
                             Margin="15,20"
                             Orientation="Horizontal">
@@ -1275,7 +1347,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.ColorRepresentation.Choices}"
@@ -1307,7 +1379,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.ResolutionUnit.Choices}"
@@ -1371,7 +1443,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetCompressedBitsPixelCommand}"
                                     CommandParameter="{Binding $self.Text}"
@@ -1397,7 +1469,7 @@
                     <!--  AI Metadata  -->
                     <StackPanel IsEnabled="{CompiledBinding Exif.IsSdMetadataAvailable.Value}" x:Name="SdMetadataPanel">
                         <StackPanel
-                            Height="20"
+                            Height="{StaticResource ImageInfoSectionIconSize}"
                             HorizontalAlignment="Center"
                             Margin="15,20"
                             Orientation="Horizontal">
@@ -1602,7 +1674,7 @@
                     <!--  Camera info  -->
                     <StackPanel IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value}">
                         <StackPanel
-                            Height="20"
+                            Height="{StaticResource ImageInfoSectionIconSize}"
                             HorizontalAlignment="Center"
                             Margin="15,20"
                             Orientation="Horizontal">
@@ -1797,7 +1869,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.ExposureProgram.Choices}"
@@ -1939,7 +2011,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.MeteringMode.Choices}"
@@ -1972,7 +2044,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.Contrast.Choices}"
@@ -2004,7 +2076,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.Saturation.Choices}"
@@ -2037,7 +2109,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.Sharpness.Choices}"
@@ -2069,7 +2141,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.WhiteBalance.Choices}"
@@ -2129,7 +2201,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.FlashMode.Choices}"
@@ -2161,7 +2233,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.LightSource.Choices}"
@@ -2220,7 +2292,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <ComboBox
-                                    Background="{DynamicResource DisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes="CStyle x"
                                     CornerRadius="2"
                                     ItemsSource="{CompiledBinding Exif.PhotometricInterpretation.Choices}"

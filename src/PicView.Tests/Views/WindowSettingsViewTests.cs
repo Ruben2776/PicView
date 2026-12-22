@@ -19,9 +19,9 @@ public class WindowSettingsViewTests
     private static (CoreViewModel Core, MainWindowViewModel A, MainWindowViewModel B, TextToggleButton StayCentered,
         Window Window) Create()
     {
-        var core = new CoreViewModel(null, _ => new ImageModel(), StartedSettings.New());
-        var a = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
-        var b = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
+        var a = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
+        var b = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(a);
         core.MainWindows.MainWindows.Add(b);
         a.WindowSettings.IsStayingCentered.Value = true;

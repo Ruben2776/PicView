@@ -2,11 +2,12 @@
     x:Class="PicView.Avalonia.Linux.Views.EffectsWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters;assembly=PicView.Avalonia"
     xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
-    x:DataType="viewModels:CoreViewModel"
+    x:DataType="viewModels:MainWindowViewModel"
     BorderThickness="1"
     CanResize="False"
     SizeToContent="WidthAndHeight">
@@ -82,7 +83,12 @@
                     IconWidth="16">
                     <customControls:IconButton.Flyout>
                         <MenuFlyout FlyoutPresenterClasses="noCornerRadius" Placement="Bottom">
-                            <MenuItem Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.Save}" Header="{Binding Translation.Save.Value, Mode=OneWay}" IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
+                            <MenuItem Header="{CompiledBinding Translation.Window.Value, Mode=OneWay}" IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Windowed}" MinWidth="180" ToggleType="Radio" />
+                            <MenuItem Header="{CompiledBinding Translation.Floating.Value, Mode=OneWay}" IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=Floating}" ToggleType="Radio" />
+                            <MenuItem Header="{CompiledBinding Translation.DockedLeft.Value, Mode=OneWay}" IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}" IsEnabled="{Binding Effects.CanDockLeft.Value}" ToggleType="Radio" />
+                            <MenuItem Header="{CompiledBinding Translation.DockedRight.Value, Mode=OneWay}" IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}" IsEnabled="{Binding Effects.CanDockRight.Value}" ToggleType="Radio" />
+                            <Separator />
+                            <MenuItem Command="{Binding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.Save}" Header="{Binding Translation.Save.Value, Mode=OneWay}" IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                                 <MenuItem.Icon>
                                     <Path
                                         Width="12"
@@ -92,7 +98,7 @@
                                         Stretch="Fill" />
                                 </MenuItem.Icon>
                             </MenuItem>
-                            <MenuItem Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.SaveAs}" Header="{Binding Translation.SaveAs.Value, Mode=OneWay}" IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
+                            <MenuItem Command="{Binding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.SaveAs}" Header="{Binding Translation.SaveAs.Value, Mode=OneWay}" IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                                 <MenuItem.Icon>
                                     <Path
                                         Width="12"
@@ -102,7 +108,7 @@
                                         Stretch="Fill" />
                                 </MenuItem.Icon>
                             </MenuItem>
-                            <MenuItem Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.CopyImage}" Header="{Binding Translation.CopyImage.Value, Mode=OneWay}" IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.CanCopyImage.Value, Mode=OneWay}">
+                            <MenuItem Command="{Binding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.CopyImage}" Header="{Binding Translation.CopyImage.Value, Mode=OneWay}" IsEnabled="{CompiledBinding Availability.CanCopyImage.Value, Mode=OneWay}">
                                 <MenuItem.Icon>
                                     <Path
                                         Width="12"
@@ -114,9 +120,9 @@
                             </MenuItem>
                             <Separator />
                             <MenuItem
-                                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFilled}"
+                                Command="{Binding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFilled}"
                                 Header="{Binding Translation.SetAsWallpaper.Value, Mode=OneWay}"
-                                IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.Availability.HasImage.Value, Mode=OneWay}">
+                                IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
                                 <MenuItem.Icon>
                                     <Image Classes="WallpaperImage" />
                                 </MenuItem.Icon>
@@ -150,10 +156,7 @@
                 Height="1"
                 Fill="{DynamicResource WindowBorderColor}" />
 
-            <main:EffectsView
-                x:Name="EffectsView"
-                Background="{DynamicResource NoisyTexture}"
-                Focusable="True" />
+            <Border Background="{DynamicResource NoisyTexture}" x:Name="ToolHost" />
         </StackPanel>
     </Border>
 </Window>

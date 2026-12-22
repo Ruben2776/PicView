@@ -2,7 +2,7 @@ namespace PicView.Core.Config;
 
 public sealed class PrintWindowConfig() : RememberedWindowConfig<PrintWindowConfig.PrintWindowProperties>("PrintWindow.json")
 {
-    public class PrintWindowProperties : RememberedWindowProperties
+    public class PrintWindowProperties : RememberedToolWindowProperties
     {
         public PrintWindowProperties()
         {

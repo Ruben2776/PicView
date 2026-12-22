@@ -12,14 +12,14 @@ public static class ActionRules
 {
     /// <summary>
     /// The rule that decides whether <paramref name="action"/> can run, or <see cref="ActionRule.Always"/> when it
-    /// has none.
+    /// has none. A Window Action has none: its window always opens, and follows what its Main Window shows.
     /// </summary>
     public static ActionRule RuleOf(string action) =>
         action switch
         {
             Actions.CopyFile or Actions.CopyFilePath or Actions.CopyBase64 or Actions.OpenWith
                 or Actions.OpenInExplorer or Actions.DeleteFile or Actions.DuplicateFile or Actions.Rename
-                or Actions.Reload or Actions.ShowFileProperties or Actions.Search or Actions.ConvertWindow
+                or Actions.Reload or Actions.ShowFileProperties or Actions.Search
                 or Actions.NextFolder or Actions.PrevFolder or Actions.NextArchive or Actions.PrevArchive
                 => ActionRule.HasFile,
 
@@ -37,13 +37,18 @@ public static class ActionRules
                 or Actions.SortFilesAscending or Actions.SortFilesDescending
                 => ActionRule.CanSort,
 
-            Actions.ZoomIn or Actions.ZoomOut => ActionRule.CanZoom,
+            Actions.ZoomIn or Actions.ZoomOut or Actions.ZoomTo50 or Actions.ZoomTo100 or Actions.ZoomTo150
+                or Actions.ZoomTo200 => ActionRule.CanZoom,
 
-            Actions.ResetZoom or Actions.ResetZoomAndRotations or Actions.RotateLeft or Actions.RotateRight
+            Actions.ResetZoom or Actions.ResetZoomAndRotations => ActionRule.CanResetZoom,
+
+            Actions.RotateLeft or Actions.RotateRight
                 or Actions.Rotate0 or Actions.Rotate90 or Actions.Rotate180 or Actions.Rotate270 or Actions.Flip
                 => ActionRule.CanTransform,
 
             Actions.Crop => ActionRule.CanCrop,
+
+            Actions.Panorama => ActionRule.CanPanorama,
 
             Actions.Print or Actions.SaveAsPDF => ActionRule.CanPrint,
 
@@ -72,11 +77,17 @@ public static class ActionRules
             ActionRule.HasImage => inputs.HasImage && !(inputs.IsSvgDrawing && inputs.FilePath is null),
             ActionRule.CanCopyImage => CanCopyImage(inputs),
             ActionRule.CanSort => !inputs.IsFollowingSystemSorting,
-            ActionRule.CanZoom => inputs.HasImage && !inputs.IsScrollingEnabled && !inputs.IsGalleryExpanded,
-            ActionRule.CanTransform => inputs.HasImage && !inputs.IsGalleryExpanded,
+            ActionRule.CanZoom => inputs.HasImage && !inputs.IsGalleryExpanded &&
+                                  (!inputs.IsScrollingEnabled || inputs.IsPanoramaOpen),
+            ActionRule.CanResetZoom => inputs.HasImage && !inputs.IsGalleryExpanded,
+            ActionRule.CanTransform => inputs.HasImage && !inputs.IsGalleryExpanded && !inputs.IsPanoramaOpen,
             ActionRule.CanCrop => inputs.ImageType == ImageType.Bitmap && !inputs.IsShowingPair &&
                                   inputs.ViewKind != TabViewKind.Crop && !inputs.IsRenaming &&
-                                  !inputs.IsGalleryExpanded,
+                                  !inputs.IsGalleryExpanded && !inputs.IsPanoramaOpen,
+            // Only the image viewer draws the sphere: not the crop, and not the comparison viewer
+            ActionRule.CanPanorama => inputs.ImageType == ImageType.Bitmap && inputs.IsPanorama &&
+                                      !inputs.IsShowingPair && inputs.ViewKind is TabViewKind.ImageViewer &&
+                                      !inputs.IsRenaming && !inputs.IsGalleryExpanded,
             ActionRule.CanPrint => CanCopyImage(inputs) && !inputs.IsSideBySide,
             ActionRule.CanOptimize => CanOptimize(inputs.FilePath),
             ActionRule.ShowsCloseImage => inputs.ViewKind is TabViewKind.ImageViewer or TabViewKind.Comparison,

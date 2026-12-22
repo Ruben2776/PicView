@@ -1288,7 +1288,7 @@ public class TabLoadTests : IDisposable
         await tab.Load.LoadAsync(a);
         Assert.Equal([a], tab.ImageIterator!.Files.Select(f => f.FullName));
 
-        tab.Services!.GlobalSettings.IsIncludingSubdirectories.Value = true;
+        tab.Services!.AppSettings.Activate().IsIncludingSubdirectories.Value = true;
 
         await WaitUntil(() => tab.ImageIterator!.Files.Count == 2, () => "the relist");
         Assert.Equal([a, c], tab.ImageIterator!.Files.Select(f => f.FullName));
@@ -1296,15 +1296,25 @@ public class TabLoadTests : IDisposable
     }
 
     [Fact]
-    public async Task Subdirectories_ToggledOnUnstartedSettings_RelistsWithTheNewStoredValue()
+    public async Task Subdirectories_SettingsPublishedAfterTheLoad_RelistsWithTheNewStoredValue()
     {
         var a = await WriteImageAsync("a.jpg");
         Directory.CreateDirectory(Path.Combine(_testDirectory, "sub"));
         await WriteImageAsync(Path.Combine("sub", "c.jpg"));
-        // Nothing else starts the write-throughs, so only the tab can
-        var settings = new GlobalSettingsViewModel(static () => ValueTask.FromResult(true));
-        var tab = CreateTab(_testDirectory, globalSettings: settings);
+        var made = 0;
+        var access = new GlobalSettingsAccess(() =>
+        {
+            Interlocked.Increment(ref made);
+            return new GlobalSettingsViewModel(static () => ValueTask.FromResult(true));
+        });
+        var tab = CreateTab(_testDirectory, access: access);
         await tab.Load.LoadAsync(a);
+        // The load made its iterator and followed its window's settings, but made no global settings (ADR-0005)
+        Assert.Equal(0, Volatile.Read(ref made));
+        Assert.Null(access.Current);
+
+        // Activation starts the write-throughs before it attaches the tab, so the relist reads the stored value
+        var settings = access.Activate();
         var storedWhenRelisted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _mockFileWatcherService.OnWatch = _ => storedWhenRelisted.TrySetResult(Settings.Sorting.IncludeSubDirectories);
 
@@ -1534,7 +1544,7 @@ public class TabLoadTests : IDisposable
         }
         else
         {
-            tab.Services!.GlobalSettings.IsIncludingSubdirectories.Value = true;
+            tab.Services!.AppSettings.Activate().IsIncludingSubdirectories.Value = true;
         }
         await Task.Delay(EarlyEndWait, TestContext.Current.CancellationToken);
 
@@ -1554,8 +1564,8 @@ public class TabLoadTests : IDisposable
         var watches = 0;
         _mockFileWatcherService.OnWatch = _ => Interlocked.Increment(ref watches);
 
-        tab.Services!.GlobalSettings.IsIncludingSubdirectories.Value = true;
-        tab.Services.GlobalSettings.IsIncludingSubdirectories.Value = false;
+        tab.Services!.AppSettings.Activate().IsIncludingSubdirectories.Value = true;
+        tab.Services.AppSettings.Activate().IsIncludingSubdirectories.Value = false;
 
         // One relist per change, in order, so the second lists without the subdirectory
         await WaitUntil(() => Volatile.Read(ref watches) == 2, () => "two relists");
@@ -1573,7 +1583,7 @@ public class TabLoadTests : IDisposable
         var watches = 0;
         _mockFileWatcherService.OnWatch = _ => Interlocked.Increment(ref watches);
 
-        tab.Services!.GlobalSettings.IsIncludingSubdirectories.Value = true;
+        tab.Services!.AppSettings.Activate().IsIncludingSubdirectories.Value = true;
 
         await WaitUntil(() => Volatile.Read(ref watches) >= 1, () => "the relist");
         await Task.Delay(EarlyEndWait, TestContext.Current.CancellationToken);
@@ -1590,7 +1600,7 @@ public class TabLoadTests : IDisposable
         _mockFileWatcherService.OnWatch = _ => Interlocked.Increment(ref watches);
         tab.Dispose();
 
-        tab.Services!.GlobalSettings.IsIncludingSubdirectories.Value = true;
+        tab.Services!.AppSettings.Activate().IsIncludingSubdirectories.Value = true;
         await Task.Delay(EarlyEndWait, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, Volatile.Read(ref watches));
@@ -1849,10 +1859,10 @@ public class TabLoadTests : IDisposable
         var a = await WriteImageAsync("a.jpg");
         var platform = new MockPlatformSpecificService();
         var core = new CoreViewModel(platform, file => new ImageModel { FileInfo = file },
-            StartedSettings.New());
+            GlobalSettingsAccess.Active(StartedSettings.New()));
         core.InitializeNavigation(
             new TabServices(core.SharedCache, TestTabServices.NoThumbnails(core.SharedCache), _mockFileWatcherService,
-                _mockImageModelLoader, platform, core.GlobalSettings),
+                _mockImageModelLoader, platform, core.AppSettings),
             new NavigationService());
         var vm = new MainWindowViewModel(core, null!, null!, null!);
         var first = vm.WindowTabs.ActiveTab.Value;
@@ -1966,12 +1976,12 @@ public class TabLoadTests : IDisposable
     // A tab with the fakes as its services, so its Load works. Without an iterator it is a tab that never opened a source
     private TabViewModel CreateTab(string directory, MainWindowViewModel? parentVm = null, SharedImageCache? cache = null,
         IArchiveEntryWriter? writer = null, IPlatformSpecificService? platform = null, IFileWatcherService? watcher = null,
-        bool withIterator = true, GlobalSettingsViewModel? globalSettings = null)
+        bool withIterator = true, GlobalSettingsViewModel? globalSettings = null, GlobalSettingsAccess? access = null)
     {
         var dummyParent = parentVm ?? new MainWindowViewModel(null!, null!, null!, null!);
         var services = new TabServices(cache ?? _cache, TestTabServices.NoThumbnails(cache ?? _cache),
             watcher ?? _mockFileWatcherService, _mockImageModelLoader, platform ?? new MockPlatformSpecificService(),
-            globalSettings ?? StartedSettings.New());
+            access ?? GlobalSettingsAccess.Active(globalSettings ?? StartedSettings.New()));
         var tab = new TabViewModel(dummyParent, services, writer);
         if (withIterator)
         {

@@ -28,5 +28,9 @@ public sealed class DisplayableConverter : IValueConverter
         _ => null
     };
 
+    internal static bool Represents(object source, object model) =>
+        ReferenceEquals(source, model) ||
+        (model is SvgDrawing drawing && Built.TryGetValue(drawing, out var image) && ReferenceEquals(source, image));
+
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => null;
 }

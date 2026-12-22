@@ -117,10 +117,6 @@
             <DependentUpon>NavigationDialog.axaml</DependentUpon>
             <SubType>Code</SubType>
         </Compile>
-        <Compile Update="CustomControls\DateTimePickerButtons.axaml.cs">
-            <DependentUpon>DateTimePickerButtons.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
         <Compile Update="Views\Main\PrintPreviewView.axaml.cs">
             <DependentUpon>PrintPreviewView.axaml</DependentUpon>
         </Compile>
@@ -132,13 +128,12 @@
             <DependentUpon>InterfaceConfigurationView.axaml</DependentUpon>
             <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\Config\AnimationSettingsView.axaml.cs">
+            <DependentUpon>AnimationSettingsView.axaml</DependentUpon>
+            <SubType>Code</SubType>
+        </Compile>
         <Compile Update="Views\UC\Menus\DropDownMenu.axaml.cs">
             <DependentUpon>DropDownMenu.axaml</DependentUpon>
-        </Compile>
-
-        <Compile Update="Views\UC\DragDropView.axaml.cs">
-            <DependentUpon>DragDropView.axaml</DependentUpon>
-            <SubType>Code</SubType>
         </Compile>
         <Compile Update="Views\Config\KeybindingsView.axaml.cs">
             <DependentUpon>KeybindingsView.axaml</DependentUpon>
@@ -152,29 +147,323 @@
           <DependentUpon>DropDownMenu.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\Menu\FileMenu.axaml.cs">
-          <DependentUpon>FileMenu.axaml</DependentUpon>
-          <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\Menu\SettingsMenu.axaml.cs">
-          <DependentUpon>SettingsMenu.axaml</DependentUpon>
-          <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\UC\MotionPhotoView.axaml.cs">
-          <DependentUpon>MotionPhotoView.axaml</DependentUpon>
-          <SubType>Code</SubType>
-        </Compile>
         <Compile Update="Views\UC\PopUps\FavoriteDialog.axaml.cs">
           <DependentUpon>FavoriteDialog.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\UC\FavoriteItem.axaml.cs">
+        <Compile Update="Views\Components\CustomTitleBar.axaml.cs">
+          <DependentUpon>CustomTitleBar.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ZoomOutToolbarButton.axaml.cs">
+          <DependentUpon>ZoomOutToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ZoomInToolbarButton.axaml.cs">
+          <DependentUpon>ZoomInToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ResetZoomToolbarButton.axaml.cs">
+          <DependentUpon>ResetZoomToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\PreviousToolbarButton.axaml.cs">
+          <DependentUpon>PreviousToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\NextToolbarButton.axaml.cs">
+          <DependentUpon>NextToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\RotateLeftToolbarButton.axaml.cs">
+          <DependentUpon>RotateLeftToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\RotateRightToolbarButton.axaml.cs">
+          <DependentUpon>RotateRightToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\FlipToolbarButton.axaml.cs">
+          <DependentUpon>FlipToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SettingsToolbarButton.axaml.cs">
+          <DependentUpon>SettingsToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\GoogleMapsToolbarButton.axaml.cs">
+          <DependentUpon>GoogleMapsToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\BingMapsToolbarButton.axaml.cs">
+          <DependentUpon>BingMapsToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\PrintToolbarButton.axaml.cs">
+          <DependentUpon>PrintToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\TopMostToolbarButton.axaml.cs">
+          <DependentUpon>TopMostToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\AutoFitToolbarButton.axaml.cs">
+          <DependentUpon>AutoFitToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\LoopingToolbarButton.axaml.cs">
+          <DependentUpon>LoopingToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ScrollToolbarButton.axaml.cs">
+          <DependentUpon>ScrollToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SideBySideToolbarButton.axaml.cs">
+          <DependentUpon>SideBySideToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\PreviousArchiveToolbarButton.axaml.cs">
+          <DependentUpon>PreviousArchiveToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\NextArchiveToolbarButton.axaml.cs">
+          <DependentUpon>NextArchiveToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\LastToolbarButton.axaml.cs">
+          <DependentUpon>LastToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\FirstToolbarButton.axaml.cs">
+          <DependentUpon>FirstToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\GalleryToolbarButton.axaml.cs">
+          <DependentUpon>GalleryToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ImageInfoToolbarButton.axaml.cs">
+          <DependentUpon>ImageInfoToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\BatchToolbarButton.axaml.cs">
+          <DependentUpon>BatchToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ResizeToolbarButton.axaml.cs">
+          <DependentUpon>ResizeToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\CropToolbarButton.axaml.cs">
+          <DependentUpon>CropToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\CompareToolbarButton.axaml.cs">
+          <DependentUpon>CompareToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\EffectsToolbarButton.axaml.cs">
+          <DependentUpon>EffectsToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\CopyFileToolbarButton.axaml.cs">
+          <DependentUpon>CopyToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\CopyImageToolbarButton.axaml.cs">
+          <DependentUpon>CopyImageToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\DuplicateFileToolbarButton.axaml.cs">
+          <DependentUpon>DuplicateFileToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ShowInFolderToolbarButton.axaml.cs">
+          <DependentUpon>ShowInFolderToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SmallPreviousToolbarButton.axaml.cs">
+          <DependentUpon>SmallPreviousToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SmallNextToolbarButton.axaml.cs">
+          <DependentUpon>SmallNextToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\OneToOneToolbarButton.axaml.cs">
+          <DependentUpon>OneToOneToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\ZoomToolbarButton.axaml.cs">
+          <DependentUpon>ZoomToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\Next10ToolbarButton.axaml.cs">
+          <DependentUpon>Next10ToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\Next100ToolbarButton.axaml.cs">
+          <DependentUpon>Next100ToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\Previous10ToolbarButton.axaml.cs">
+          <DependentUpon>Previous10ToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\Previous100ToolbarButton.axaml.cs">
+          <DependentUpon>Previous100ToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\RecycleToolbarButton.axaml.cs">
+          <DependentUpon>RecycleToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\DeletePermanentlyToolbarButton.axaml.cs">
+          <DependentUpon>DeletePermanentlyToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SaveToolbarButton.axaml.cs">
+          <DependentUpon>SaveToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SaveAsToolbarButton.axaml.cs">
+          <DependentUpon>SaveAsToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Buttons\SaveAsPdfToolbarButton.axaml.cs">
+          <DependentUpon>SaveAsPdfToolbarButton.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Previews\GalleryRowsPreview.axaml.cs">
+          <DependentUpon>GalleryRowsPreview.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Previews\GalleryMasonryPreview.axaml.cs">
+          <DependentUpon>GalleryMasonryPreview.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Previews\GalleryGridStretchPreview.axaml.cs">
+          <DependentUpon>GalleryGridStretchPreview.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Previews\GalleryGridPreview.axaml.cs">
+          <DependentUpon>GalleryGridPreview.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Previews\GalleryDockPreview.axaml.cs">
+          <DependentUpon>GalleryDockPreview.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Previews\GalleryDockedStretchPreview.axaml.cs">
+          <DependentUpon>GalleryDockedStretchPreview.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Interactable\AnalogClock.axaml.cs">
+          <DependentUpon>AnalogClock.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Interactable\DateTimePickerButtons.axaml.cs">
+          <DependentUpon>DateTimePickerButtons.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Interactable\DateTimePopup.axaml.cs">
+          <DependentUpon>DateTimePopup.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Decorations\AutoScrollSign.axaml.cs">
+          <DependentUpon>AutoScrollSign.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Interactable\CropControl.axaml.cs">
+          <DependentUpon>CropControl.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Interactable\EditableTitlebar.axaml.cs">
+          <DependentUpon>EditableTitlebar.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Decorations\DirectoryIcon.axaml.cs">
+          <DependentUpon>DirectoryIcon.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Decorations\DragDropView.axaml.cs">
+          <DependentUpon>DragDropView.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Decorations\ZipIcon.axaml.cs">
+          <DependentUpon>ZipIcon.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Decorations\ToolTipMessage.axaml.cs">
+          <DependentUpon>ToolTipMessage.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Decorations\LinkChain.axaml.cs">
+          <DependentUpon>LinkChain.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Decorations\SpinWaiter.axaml.cs">
+          <DependentUpon>SpinWaiter.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\Components\BottomBar.axaml.cs">
+          <DependentUpon>BottomBar.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\Components\CompareBar.axaml.cs">
+          <DependentUpon>CompareBar.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\Components\ComparisonViewer.axaml.cs">
+          <DependentUpon>ComparisonViewer.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\Components\HoverBar.axaml.cs">
+          <DependentUpon>HoverBar.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\Components\ImageViewer.axaml.cs">
+          <DependentUpon>ImageViewer.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\Components\MotionPhotoView.axaml.cs">
+          <DependentUpon>MotionPhotoView.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\Components\NavigableView.axaml.cs">
+          <DependentUpon>NavigableView.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\Components\StartUpMenu.axaml.cs">
+          <DependentUpon>StartUpMenu.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\Components\ZoomPreviewer.axaml.cs">
+          <DependentUpon>ZoomPreviewer.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Decorations\FileThumbnailToolTip.axaml.cs">
+          <DependentUpon>FileThumbnailToolTip.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Interactable\FileHistoryItem.axaml.cs">
+          <DependentUpon>FileHistoryItem.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Interactable\TitleTextbox.axaml.cs">
+          <DependentUpon>TitleTextbox.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Views\UC\Interactable\FavoriteItem.axaml.cs">
           <DependentUpon>FavoriteItem.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\Menu\CustomTitleBar.axaml.cs">
-          <DependentUpon>CustomTitleBar.axaml</DependentUpon>
-          <SubType>Code</SubType>
+        <Compile Update="Views\Config\CropSettingsView.axaml.cs">
+          <DependentUpon>CropSettingsView.axaml</DependentUpon>
+        </Compile>
+        <Compile Update="Views\Components\CropView.axaml.cs">
+          <DependentUpon>CropView.axaml</DependentUpon>
         </Compile>
     </ItemGroup>
 
@@ -227,9 +516,6 @@
         <Compile Update="Views\UC\Buttons\StarOutlineButtons.axaml.cs">
             <DependentUpon>StarOutlineButtons.axaml</DependentUpon>
         </Compile>
-        <Compile Update="Views\UC\ImageViewer.axaml.cs">
-            <DependentUpon>ImageViewer.axaml</DependentUpon>
-        </Compile>
         <Compile Update="Views\UC\Menus\ToolsMenu.axaml.cs">
             <DependentUpon>ToolsMenu.axaml</DependentUpon>
         </Compile>
@@ -238,12 +524,6 @@
         </Compile>
         <Compile Update="Views\UC\Menus\ImageMenu.axaml.cs">
             <DependentUpon>ImageMenu.axaml</DependentUpon>
-        </Compile>
-        <Compile Update="Views\UC\SpinWaiter.axaml.cs">
-            <DependentUpon>SpinWaiter.axaml</DependentUpon>
-        </Compile>
-        <Compile Update="Views\UC\TitleTextbox.axaml.cs">
-            <DependentUpon>TitleTextBox.axaml</DependentUpon>
         </Compile>
         <Compile Update="Views\Config\AppearanceView.axaml.cs">
             <DependentUpon>AppearanceView.axaml</DependentUpon>

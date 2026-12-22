@@ -26,14 +26,16 @@
                                     x:Name="TickMark"
                                     Width="18"
                                     Height="18"
-                                    IsVisible="False"
+                                    IsHitTestVisible="False"
+                                    Opacity="0"
                                     Source="{StaticResource SquareCheckImage}" />
 
                                 <Image
                                     x:Name="indeterminateMark"
                                     Width="18"
                                     Height="18"
-                                    IsVisible="False"
+                                    IsHitTestVisible="False"
+                                    Opacity="0"
                                     Source="{StaticResource SquareImage}"
                                     Stretch="Fill" />
 
@@ -41,7 +43,8 @@
                                     x:Name="CrossMark"
                                     Width="18"
                                     Height="18"
-                                    IsVisible="False"
+                                    IsHitTestVisible="False"
+                                    Opacity="0"
                                     Source="{StaticResource SquareXImage}"
                                     Stretch="Fill" />
                             </Canvas>
@@ -61,37 +64,37 @@
 
         <Style Selector="^:checked">
             <Style Selector="^ /template/ Image#TickMark">
-                <Setter Property="IsVisible" Value="True" />
+                <Setter Property="Opacity" Value="1" />
             </Style>
             <Style Selector="^ /template/ Image#CrossMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
             <Style Selector="^ /template/ Image#indeterminateMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
         </Style>
 
         <Style Selector="^:unchecked">
             <Style Selector="^ /template/ Image#TickMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
             <Style Selector="^ /template/ Image#CrossMark">
-                <Setter Property="IsVisible" Value="True" />
+                <Setter Property="Opacity" Value="1" />
             </Style>
             <Style Selector="^ /template/ Image#indeterminateMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
         </Style>
 
         <Style Selector="^:indeterminate">
             <Style Selector="^ /template/ Image#TickMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
             <Style Selector="^ /template/ Image#CrossMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
             <Style Selector="^ /template/ Image#indeterminateMark">
-                <Setter Property="IsVisible" Value="True" />
+                <Setter Property="Opacity" Value="1" />
             </Style>
         </Style>
 

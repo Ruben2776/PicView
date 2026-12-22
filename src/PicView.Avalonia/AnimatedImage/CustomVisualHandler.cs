@@ -17,8 +17,18 @@ public class CustomVisualHandler : CompositionCustomVisualHandler
         StartMessage = new(),
         CloseMessage = new();
 
+    /// <summary>
+    ///     Asks the handler to report the next frame it draws, once, for the image that sent it (App Start publishes
+    ///     the global settings after the first real frame).
+    /// </summary>
+    internal sealed class DrawnSignal(CustomControls.PicBox image)
+    {
+        public CustomControls.PicBox Image { get; } = image;
+    }
+
     private TimeSpan? _lastServerTime;
     private AnimationPlayer? _player;
+    private DrawnSignal? _drawnSignal;
     private bool _running;
 
     public override void OnMessage(object message)
@@ -46,6 +56,11 @@ public class CustomVisualHandler : CompositionCustomVisualHandler
             {
                 Invalidate();
             }
+        }
+        else if (message is DrawnSignal signal)
+        {
+            _drawnSignal = signal;
+            Invalidate();
         }
         else if (message is AnimationPlayer player)
         {
@@ -88,6 +103,12 @@ public class CustomVisualHandler : CompositionCustomVisualHandler
             if (bitmap is not null)
             {
                 drawingContext.DrawBitmap(bitmap, new Rect(_player.Size.ToSize(1)), GetRenderBounds());
+                // Reported from the render thread; the report itself posts to the UI thread
+                if (_drawnSignal is { } signal)
+                {
+                    _drawnSignal = null;
+                    StartUp.FirstFrameActivation.ReportDrawn(signal.Image);
+                }
             }
         }
         catch (Exception e)

@@ -142,6 +142,21 @@
             <Setter Property="CornerRadius" Value="0" />
         </Style>
 
+        <!--  Each item rounded on its own, with a subtle highlight, as in a split button's flyout  -->
+        <Style Selector="^.rounded">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="^.rounded /template/ Border#root">
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="^.rounded:selected /template/ Border#root">
+            <Setter Property="Background" Value="{DynamicResource MenuItemHoverBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource MenuItemHoverBackground}" />
+        </Style>
+        <Style Selector="^.rounded:selected /template/ ContentPresenter#PART_HeaderPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource ContextMenuForegroundColor}" />
+        </Style>
+
         <Style Selector="^:empty /template/ Path#rightArrow">
             <Setter Property="IsVisible" Value="False" />
         </Style>

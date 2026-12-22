@@ -52,7 +52,7 @@ public static class KeybindCategoryDefinition
     /// Actions that need a still image, which non-blocking Input Modes such as a playing motion photo disallow.
     /// Tool windows are not among them, since they follow the current image as it changes.
     /// </summary>
-    private static readonly string[] StillImageActionNames = ["Crop"];
+    private static readonly string[] StillImageActionNames = ["Crop", "Panorama"];
 
     /// <summary>
     /// Whether <paramref name="action"/> needs a still image.
@@ -67,8 +67,18 @@ public static class KeybindCategoryDefinition
     /// <remarks>A pattern rather than a lookup, since it runs on every Keybind and must not allocate.</remarks>
     public static bool TransformsImage(string action) =>
         Canonicalize(action) is Actions.ZoomIn or Actions.ZoomOut or Actions.ResetZoom or Actions.ResetZoomAndRotations
+            or Actions.ZoomTo50 or Actions.ZoomTo100 or Actions.ZoomTo150 or Actions.ZoomTo200
             or Actions.RotateLeft or Actions.RotateRight or Actions.Rotate0 or Actions.Rotate90 or Actions.Rotate180
             or Actions.Rotate270 or Actions.Flip;
+
+    /// <summary>
+    /// Whether <paramref name="action"/> turns, flips or crops the shown image, which the open sphere disallows
+    /// since it shows the image wrapped around the viewer rather than flat.
+    /// </summary>
+    /// <remarks>A pattern rather than a lookup, since it runs on every Keybind and must not allocate.</remarks>
+    public static bool TurnsOrCropsImage(string action) =>
+        Canonicalize(action) is Actions.RotateLeft or Actions.RotateRight or Actions.Rotate0 or Actions.Rotate90
+            or Actions.Rotate180 or Actions.Rotate270 or Actions.Flip or Actions.Crop;
 
     /// <summary>
     /// Whether <paramref name="action"/> is a Window Action: its only effect is to open a window of its own, or
@@ -167,6 +177,10 @@ public static class KeybindCategoryDefinition
         (Actions.ZoomIn, t.ZoomIn ?? string.Empty),
         (Actions.ZoomOut, t.ZoomOut ?? string.Empty),
         (Actions.ResetZoom, t.ResetZoom ?? string.Empty),
+        (Actions.ZoomTo50, $"{t.Zoom ?? "Zoom"} 50%"),
+        (Actions.ZoomTo100, $"{t.Zoom ?? "Zoom"} 100%"),
+        (Actions.ZoomTo150, $"{t.Zoom ?? "Zoom"} 150%"),
+        (Actions.ZoomTo200, $"{t.Zoom ?? "Zoom"} 200%"),
     ];
 
     public static List<(string FunctionName, string DisplayName)> GetImageControlEntries(LanguageModel t) =>
@@ -187,6 +201,7 @@ public static class KeybindCategoryDefinition
         (Actions.ZoomToFit, t.ZoomToFit ?? string.Empty),
         (Actions.Flip, t.Flip ?? string.Empty),
         (Actions.Crop, t.Crop ?? string.Empty),
+        (Actions.Panorama, t.Panorama ?? string.Empty),
         (Actions.ChangeBackground, t.ChangeBackground ?? string.Empty),
         (Actions.OptimizeImage, t.OptimizeImage ?? string.Empty),
     ];

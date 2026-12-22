@@ -50,7 +50,14 @@ public class GlobalSettingsViewModelTests
                 all.Add(row);
             }
             all.Add("FadeButtons", s => s.ShowFadeButtons, () => Settings.UIProperties.ShowAltInterfaceButtons);
+            all.Add("ShowCropWindow", s => s.ShowCropWindow, () => Settings.UIProperties.ShowCropWindow);
+            all.Add("ShowSizePreview", s => s.ShowSizePreview, () => Settings.UIProperties.ShowSizePreview);
+            all.Add("HideSizePreviewWhenWindowIsOpen", s => s.HideSizePreviewWhenWindowIsOpen, () => Settings.UIProperties.HideSizePreviewWhenWindowIsOpen);
             all.Add("SideBySideRightToLeft", s => s.IsSideBySideRightToLeft, () => Settings.ImageScaling.IsSideBySideRightToLeft);
+            all.Add("GalleryAnimation", s => s.IsGalleryAnimationDisabled, () => Settings.Animation!.DisableGalleryAnimation);
+            all.Add("CopyAnimation", s => s.IsCopyAnimationDisabled, () => Settings.Animation!.DisableCopyAnimation);
+            all.Add("FadeAnimation", s => s.IsFadeAnimationDisabled, () => Settings.Animation!.DisableFadeAnimation);
+            all.Add("MenuAnimation", s => s.IsMenuAnimationDisabled, () => Settings.Animation!.DisableMenuAnimation);
             return all;
         }
     }
@@ -367,9 +374,54 @@ public class GlobalSettingsViewModelTests
         Assert.Equal(GalleryMouseWheel.Scroll, Settings.Gallery.GalleryMouseWheelBehavior);
     }
 
+    [Fact]
+    public void IsScrollChangingImages_StartsAsTheOppositeOfTheStoredTouchpadSetting()
+    {
+        Settings.Zoom.IsUsingTouchPad = true;
+
+        Assert.False(Unstarted().IsScrollChangingImages.Value);
+    }
+
+    [Fact]
+    public void InitializeExtraSettings_ScrollChangingImagesTurnedOff_StoresTouchpadAndSavesOnce()
+    {
+        Settings.Zoom.IsUsingTouchPad = false;
+        var settings = New();
+        settings.InitializeExtraSettings();
+        var before = _saves;
+
+        settings.IsScrollChangingImages.Value = false;
+
+        Assert.True(Settings.Zoom.IsUsingTouchPad);
+        Assert.Equal(before + 1, _saves);
+    }
+
     private sealed class MockFrameProvider : FrameProvider
     {
         public override long GetFrameCount() => 0;
         public override void Register(IFrameRunnerWorkItem callback) => callback.MoveNext(0);
+    }
+
+    [Fact]
+    public void TitlebarStyle_WritesTheRecord_AndSavesOnce()
+    {
+        var settings = New();
+
+        settings.TitlebarStyle.Value = TitlebarStyle.Simple;
+
+        Assert.Equal(TitlebarStyle.Simple, Settings.UIProperties.TitlebarStyle);
+        Assert.Equal(1, _saves);
+        Assert.True(settings.IsSimpleTitlebar.Value);
+    }
+
+    [Fact]
+    public void TitlebarStyle_BeforeExtraSettingsStart_WritesNothing()
+    {
+        var settings = Unstarted();
+
+        settings.TitlebarStyle.Value = TitlebarStyle.Simple;
+
+        Assert.Equal(TitlebarStyle.Standard, Settings.UIProperties.TitlebarStyle);
+        Assert.Equal(0, _saves);
     }
 }

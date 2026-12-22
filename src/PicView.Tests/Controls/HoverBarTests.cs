@@ -1,11 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
 using PicView.Tests.Config;
 using R3;
+using HoverBar = PicView.Avalonia.Views.Components.HoverBar;
 
 namespace PicView.Tests.Controls;
 
@@ -55,19 +55,19 @@ public class HoverBarTests
     public void IsHitTestVisible_FollowsTheFadeButtonsSetting()
     {
         var core = new CoreViewModel(null, _ => new ImageModel(),
-            StartedSettings.New());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings, core.GallerySettings);
+            GlobalSettingsAccess.Active(StartedSettings.New()));
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         var bar = new HoverBar { DataContext = vm.WindowTabs.ActiveTab.Value };
         var window = new Window { Width = 900, Height = 600, Content = bar };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.True(bar.IsHitTestVisible);
 
-        core.GlobalSettings.ShowFadeButtons.Value = false;
+        core.AppSettings.Activate().ShowFadeButtons.Value = false;
         Dispatcher.UIThread.RunJobs();
         Assert.False(bar.IsHitTestVisible);
 
-        core.GlobalSettings.ShowFadeButtons.Value = true;
+        core.AppSettings.Activate().ShowFadeButtons.Value = true;
         Dispatcher.UIThread.RunJobs();
         Assert.True(bar.IsHitTestVisible);
         window.Close();
@@ -93,6 +93,42 @@ public class HoverBarTests
 
         Assert.Equal(160, bar.Height);
         Assert.Equal(61.5, bar.BottomBorder.Margin.Bottom);
+    }
+
+    [AvaloniaFact]
+    public void ApplyDetectionArea_ShortcutOverADockedGallery_SitsJustAboveTheShortcut()
+    {
+        var bar = new HoverBar();
+        bar.SetShortcutBelow(47);
+
+        bar.ApplyDetectionArea(isDockedGalleryShown: true);
+
+        Assert.Equal(47 + 6, bar.BottomBorder.Margin.Bottom);
+        Assert.Equal(45, bar.Height - bar.BottomBorder.Height - bar.BottomBorder.Margin.Bottom);
+    }
+
+    [AvaloniaFact]
+    public void ApplyDetectionArea_ShortcutWithoutADockedGallery_KeepsTheBarWhereItWas()
+    {
+        var bar = new HoverBar();
+        bar.SetShortcutBelow(47);
+
+        bar.ApplyDetectionArea(isDockedGalleryShown: false);
+
+        Assert.Equal(160, bar.Height);
+        Assert.Equal(61.5, bar.BottomBorder.Margin.Bottom);
+    }
+
+    [AvaloniaFact]
+    public void ApplyDetectionArea_ShortcutHidden_ComesBackDown()
+    {
+        var bar = new HoverBar();
+        bar.SetShortcutBelow(47);
+        bar.SetShortcutBelow(0);
+
+        bar.ApplyDetectionArea(isDockedGalleryShown: true);
+
+        Assert.Equal(6, bar.BottomBorder.Margin.Bottom);
     }
 
     private sealed class MockFrameProvider : FrameProvider

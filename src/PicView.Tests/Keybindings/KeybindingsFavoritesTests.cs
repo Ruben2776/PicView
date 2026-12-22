@@ -75,7 +75,7 @@ public class KeybindingsFavoritesTests : IDisposable
         core.Keybindings = new KeybindingsViewModel();
         mainWindowVm = new MainWindowViewModel(
             core,
-            core.Translation, core.GlobalSettings!,
+            core.Translation, core.AppSettings,
             core.GallerySettings);
         core.MainWindows.MainWindows.Add(mainWindowVm);
         core.MainWindows.ActiveWindow.Value = mainWindowVm;

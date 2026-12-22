@@ -15,7 +15,14 @@ public class MainWindowViewModel : IDisposable
     public FavoritesViewModel? Favorites { get; set; }
     public TranslationViewModel Translation { get;  } 
     public GallerySharedSettingsViewModel GallerySettings { get; }
-    public GlobalSettingsViewModel GlobalSettings { get; }
+    /// <summary>The one access to the settings every window shares; the first window reads its scalars.</summary>
+    public GlobalSettingsAccess AppSettings { get; }
+
+    /// <summary>
+    /// The published settings, null until activated. For the Settings editors, Keybindings and Crop, which activate
+    /// them before they are made; the first window binds to <see cref="AppSettings"/> instead.
+    /// </summary>
+    public GlobalSettingsViewModel? GlobalSettings => AppSettings.Current;
     public TopTitlebarViewModel TopTitlebarViewModel { get; }
     public TabOverviewViewModel WindowTabs { get; }
     public ToolTipViewModel? ToolTip { get; set; }
@@ -23,6 +30,7 @@ public class MainWindowViewModel : IDisposable
     public ImageInfoWindowViewModel? InfoWindow { get; set; } 
     public ExifViewModel? Exif { get; set; }
     public ResizeImageViewModel? ResizeImageViewModel { get; set; }
+    public EffectsViewModel? Effects { get; set; }
 
     #region Window state
     public ClickedButton ClickedButton { get; set; }
@@ -141,13 +149,13 @@ public class MainWindowViewModel : IDisposable
 
     /// <param name="firstTab">A tab moved out of another Main Window, for a window that opens with it.</param>
     /// <param name="windowSettings">The Window Settings the window starts with; the record's when none is given.</param>
-    public MainWindowViewModel(CoreViewModel core, TranslationViewModel translations, GlobalSettingsViewModel globalSettings, GallerySharedSettingsViewModel gallerySettings, TabViewModel? firstTab = null, WindowSettings? windowSettings = null)
+    public MainWindowViewModel(CoreViewModel core, TranslationViewModel translations, GlobalSettingsAccess globalSettings, GallerySharedSettingsViewModel gallerySettings, TabViewModel? firstTab = null, WindowSettings? windowSettings = null)
     {
         WindowSettings = windowSettings ?? WindowSettings.FromRecord(Settings, translations);
         WindowModeState = new(Sizing.WindowModeState.Opening(WindowSettings.StartingMode.AutoFit));
         Core = core;
         Translation = translations;
-        GlobalSettings = globalSettings;
+        AppSettings = globalSettings;
         TopTitlebarViewModel = new(globalSettings);
         GallerySettings = gallerySettings;
         WindowTabs = new TabOverviewViewModel(this, firstTab);
@@ -206,6 +214,7 @@ public class MainWindowViewModel : IDisposable
     {
         // Null until the dialog first opens
         ResizeImageViewModel?.Dispose();
+        Effects?.Dispose();
         Availability.Dispose();
         Disposable.Dispose(
             ScrollViewerWidth,

@@ -27,12 +27,15 @@ public enum SettingKey
     ShowInterface,
     FadeInButtons,
     HoverNavigationBar,
+    CustomizeToolbar,
+    TitlebarStyle,
 
     // Image
     Scrolling,
     SideBySide,
     SideBySideOrder,
     AutoPlayMotionPhotos,
+    AutoRecognizePanorama,
     ImageAliasing,
 
     // Window
@@ -48,13 +51,14 @@ public enum SettingKey
     // Gallery
     GalleryDockPosition,
     ShowDockedGallery,
+    HideDockedGallery,
     MotionPhotoBadges,
     DockedGalleryItemSize,
     ExpandedGalleryItemSize,
     GalleryItemSpacing,
     GalleryLineSpacing,
     GalleryDisplayMode,
-    GalleryThumbnailStretch,
+    GridThumbnailStretch,
     DockedGalleryThumbnailStretch,
     GalleryMouseWheel,
 
@@ -78,5 +82,16 @@ public enum SettingKey
 
     // Mouse
     DoubleClick,
-    Touchpad
+    Touchpad,
+
+    // Crop
+    ShowCropWindow,
+    ShowSizePreview,
+    HideSizePreviewWhenWindowIsOpen,
+
+    // Animations
+    DisableGalleryAnimation,
+    DisableCopyAnimation,
+    DisableFadeAnimation,
+    DisableMenuAnimation
 }

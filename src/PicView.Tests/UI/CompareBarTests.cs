@@ -10,7 +10,7 @@ using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Functions;
 using PicView.Avalonia.Input;
-using PicView.Avalonia.Views.UC;
+using PicView.Core.Comparison;
 using PicView.Core.Config;
 using PicView.Core.Gallery;
 using PicView.Core.Localization;
@@ -18,6 +18,10 @@ using PicView.Core.ViewModels;
 using PicView.Tests.WindowBehavior;
 using R3;
 using static PicView.Tests.UI.TabViewsHarness;
+using CompareBar = PicView.Avalonia.Views.Components.CompareBar;
+using ComparisonViewer = PicView.Avalonia.Views.Components.ComparisonViewer;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Tests.UI;
 
@@ -51,7 +55,7 @@ public class CompareBarTests
     public void CompareBar_Border_IsOnTheEdgeFacingTheImage(ComparisonBarPosition position, double left, double top,
         double right, double bottom) => WithWindow((window, _, tab) =>
     {
-        Settings.Comparison!.BarPosition = position;
+        ComparisonConfig.Settings.BarPosition = position;
         var bar = Compare(window, tab);
 
         Assert.Equal(new Thickness(left, top, right, bottom), Assert.IsType<Border>(bar.Content).BorderThickness);
@@ -65,7 +69,7 @@ public class CompareBarTests
     public void CompareBar_PositionMenu_OpensAwayFromTheDockedEdge(ComparisonBarPosition position,
         PlacementMode placement, double iconLeft, double iconRight) => WithWindow((window, _, tab) =>
     {
-        Settings.Comparison!.BarPosition = position;
+        ComparisonConfig.Settings.BarPosition = position;
         var bar = Compare(window, tab);
         // Wide enough for the labels at the top and bottom, where a narrow bar takes the icon's gap away
         window.Width = 1600;
@@ -174,7 +178,7 @@ public class CompareBarTests
     public void CompareBar_SplitOrBlink_KeepsItsThickness(ComparisonBarPosition position) =>
         WithWindow((window, _, tab) =>
         {
-            Settings.Comparison!.BarPosition = position;
+            ComparisonConfig.Settings.BarPosition = position;
             var bar = Compare(window, tab, ComparisonMode.Overlay);
             window.Width = 1600;
             window.Height = 1200;
@@ -204,7 +208,7 @@ public class CompareBarTests
     public void CompareBar_PositionButton_IsPaddedAndFillsTheBar(ComparisonBarPosition position) =>
         WithWindow((window, _, tab) =>
         {
-            Settings.Comparison!.BarPosition = position;
+            ComparisonConfig.Settings.BarPosition = position;
             var bar = Compare(window, tab);
             var button = Assert.IsType<TextIconButton>(bar.FindControl<TextIconButton>("BarPositionButton"));
             var panel = Assert.IsType<DockPanel>(button.Parent);
@@ -270,7 +274,7 @@ public class CompareBarTests
     public void CompareBar_CloseButton_SitsAtTheEndOfTheBar(ComparisonBarPosition position, Dock dock)
         => WithWindow((window, _, tab) =>
         {
-            Settings.Comparison!.BarPosition = position;
+            ComparisonConfig.Settings.BarPosition = position;
             var bar = Compare(window, tab);
             var close = bar.GetVisualDescendants().OfType<Control>()
                 .Single(c => string.Equals(c.Name, "CloseButton", StringComparison.Ordinal));
@@ -295,7 +299,7 @@ public class CompareBarTests
     public void CompareBar_PositionButton_SitsRightBeforeTheCloseButton(ComparisonBarPosition position)
         => WithWindow((window, _, tab) =>
         {
-            Settings.Comparison!.BarPosition = position;
+            ComparisonConfig.Settings.BarPosition = position;
             var bar = Compare(window, tab);
             var button = Assert.IsType<TextIconButton>(bar.FindControl<TextIconButton>("BarPositionButton"));
             var close = Assert.IsAssignableFrom<Button>(bar.FindControl<Button>("CloseButton"));
@@ -410,7 +414,7 @@ public class CompareBarTests
     [AvaloniaFact]
     public void CompareBar_AtTheSidePixelInfo_KeepsItsThickness() => WithWindow((window, _, tab) =>
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Left;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Left;
         var bar = Compare(window, tab, ComparisonMode.Overlay);
         TallEnoughNotToScroll(window);
         var comparison = tab.Comparison!;
@@ -455,7 +459,7 @@ public class CompareBarTests
     public void CompareBar_EachPosition_DocksTheHostAndShrinksTheContent(ComparisonBarPosition position, Dock dock)
         => WithWindow((window, _, tab) =>
         {
-            Settings.Comparison!.BarPosition = position;
+            ComparisonConfig.Settings.BarPosition = position;
             var bar = Compare(window, tab);
             // Wide enough for the whole row at the top and bottom, so it is shorter than the edge it docks to
             window.Width = 1600;
@@ -483,7 +487,7 @@ public class CompareBarTests
     [AvaloniaFact]
     public void CompareBar_PositionChanged_MovesTheHost() => WithWindow((window, _, tab) =>
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         Compare(window, tab);
         var nav = Assert.IsType<NavigableView>(ViewOf(tab));
 
@@ -497,7 +501,7 @@ public class CompareBarTests
     public void CompareBar_SameSideAsGallery_TouchesTheGallerysInnerEdge() => WithWindow((window, vm, tab) =>
     {
         Settings.Gallery!.DockPosition = GalleryDockPosition.Bottom;
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         tab.Gallery.Initialize(vm.GallerySettings);
         Compare(window, tab);
         var nav = Assert.IsType<NavigableView>(ViewOf(tab));
@@ -514,8 +518,8 @@ public class CompareBarTests
     {
         vm.WindowSettings.ShowBottomBar.Value = false;
         vm.WindowSettings.ShowHoverBar.Value = true;
-        vm.GlobalSettings.ShowFadeButtons.Value = true;
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        vm.AppSettings.Activate().ShowFadeButtons.Value = true;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         Compare(window, tab);
         var nav = Assert.IsType<NavigableView>(ViewOf(tab));
 
@@ -547,7 +551,7 @@ public class CompareBarTests
     [InlineData(ComparisonBarPosition.Left)]
     public void CompareBar_Docked_ReportsItsThickness(ComparisonBarPosition position) => WithWindow((window, _, tab) =>
     {
-        Settings.Comparison!.BarPosition = position;
+        ComparisonConfig.Settings.BarPosition = position;
         Compare(window, tab);
         var nav = Assert.IsType<NavigableView>(ViewOf(tab));
 
@@ -694,7 +698,7 @@ public class CompareBarTests
     public void CompareBar_AtTheSide_StacksItsGroupsVertically(ComparisonBarPosition position)
         => WithWindow((window, _, tab) =>
         {
-            Settings.Comparison!.BarPosition = position;
+            ComparisonConfig.Settings.BarPosition = position;
             var bar = Compare(window, tab, ComparisonMode.Overlay);
 
             AssertGroupsAndSlider(bar, Orientation.Vertical);
@@ -708,7 +712,7 @@ public class CompareBarTests
     [AvaloniaFact]
     public void CompareBar_AtTheBottom_StacksItsGroupsHorizontally() => WithWindow((window, _, tab) =>
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         var bar = Compare(window, tab, ComparisonMode.Overlay);
 
         AssertGroupsAndSlider(bar, Orientation.Horizontal);
@@ -722,7 +726,7 @@ public class CompareBarTests
     [AvaloniaFact]
     public void CompareBar_PositionItemClicked_SetsTheBarPositionAndSaves() => WithWindow((window, _, tab) =>
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         var bar = Compare(window, tab);
         var button = Assert.IsAssignableFrom<Button>(bar.FindControl<Button>("BarPositionButton"));
         var menu = Assert.IsType<MenuFlyout>(button.Flyout);
@@ -732,7 +736,7 @@ public class CompareBarTests
         Settle(window);
 
         Assert.Equal(ComparisonBarPosition.Left, tab.Comparison!.BarPosition.Value);
-        Assert.Equal(ComparisonBarPosition.Left, Settings.Comparison!.BarPosition);
+        Assert.Equal(ComparisonBarPosition.Left, ComparisonConfig.Settings.BarPosition);
         var nav = Assert.IsType<NavigableView>(ViewOf(tab));
         Assert.Equal(Dock.Left, DockPanel.GetDock(nav.BarHost));
     });
@@ -743,7 +747,7 @@ public class CompareBarTests
     public void CompareBar_AtTheSide_OpacityRunsFromAAtTheTopToBAtTheBottom(double opacity)
         => WithWindow((window, _, tab) =>
         {
-            Settings.Comparison!.BarPosition = ComparisonBarPosition.Left;
+            ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Left;
             var bar = Compare(window, tab, ComparisonMode.Overlay);
             tab.Comparison!.OverlayOpacity.Value = opacity;
             Settle(window);
@@ -765,7 +769,7 @@ public class CompareBarTests
     [AvaloniaFact]
     public void CompareBar_AtTheSideAligning_KeepsItsThickness() => WithWindow((window, _, tab) =>
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Left;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Left;
         var bar = Compare(window, tab, ComparisonMode.Overlay);
         TallEnoughNotToScroll(window);
         var comparison = tab.Comparison!;
@@ -787,7 +791,7 @@ public class CompareBarTests
     [AvaloniaFact]
     public void CompareBar_AtTheSideCustomBlink_KeepsItsThickness() => WithWindow((window, _, tab) =>
     {
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Left;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Left;
         var bar = Compare(window, tab, ComparisonMode.Blink);
         TallEnoughNotToScroll(window);
         var comparison = tab.Comparison!;
@@ -809,7 +813,7 @@ public class CompareBarTests
         // The hint shows only once there is a translation for it, here the English one
         Assert.True(TranslationManager.LoadLanguage("en"));
         tab.ParentWindowContext.Translation.UpdateLanguage();
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         var bar = Compare(window, tab, ComparisonMode.Overlay);
         var hint = Assert.IsType<TextBlock>(bar.FindControl<TextBlock>("AlignHintText"));
 
@@ -827,7 +831,7 @@ public class CompareBarTests
     public void CompareBar_WheelOverAnOverflowingBar_ScrollsAlongIt(ComparisonBarPosition position) =>
         WithWindow((window, _, tab) =>
         {
-            Settings.Comparison!.BarPosition = position;
+            ComparisonConfig.Settings.BarPosition = position;
             var bar = Compare(window, tab);
             var vertical = position is ComparisonBarPosition.Left;
             // Too small for the bar's row, so it scrolls along it
@@ -888,7 +892,7 @@ public class CompareBarTests
         WithWindow((window, _, tab) =>
         {
             LoadEnglish(tab);
-            Settings.Comparison!.BarPosition = position;
+            ComparisonConfig.Settings.BarPosition = position;
             var bar = Compare(window, tab);
             window.Width = 600;
             Settle(window);
@@ -961,7 +965,7 @@ public class CompareBarTests
     public void CompareBar_NarrowThenDockedLeft_ShowsLabelsWithSideMargins() => WithWindow((window, _, tab) =>
     {
         LoadEnglish(tab);
-        Settings.Comparison!.BarPosition = ComparisonBarPosition.Bottom;
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
         var bar = Compare(window, tab);
         window.Width = 600;
         Settle(window);
@@ -1005,7 +1009,7 @@ public class CompareBarTests
         WithWindow((window, _, tab) =>
         {
             LoadEnglish(tab);
-            Settings.Comparison!.BarPosition = position;
+            ComparisonConfig.Settings.BarPosition = position;
             var bar = Compare(window, tab);
             var button = Assert.IsType<TextIconButton>(bar.FindControl<TextIconButton>("BarPositionButton"));
             var tr = tab.ParentWindowContext.Translation;

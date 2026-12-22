@@ -9,7 +9,9 @@ namespace PicView.Avalonia.SettingsManagement;
 public static class ToggleHelper
 {
     /// <summary>
-    /// Toggles an App Setting. Whatever stores the setting saves it, and what reacts to it subscribes (ADR-0020).
+    /// Toggles an App Setting. Whatever stores the setting saves it, and what reacts to it subscribes (ADR-0020). A
+    /// toggle is an explicit demand: the caller activates the settings first, so a toggle made before the first image
+    /// has rendered publishes them early and is neither lost nor doubled (ADR-0034).
     /// </summary>
     public static ValueTask Toggle(BindableReactiveProperty<bool> setting)
     {
@@ -77,23 +79,29 @@ public static class ToggleHelper
     public static ValueTask ToggleHoverBar(MainWindowViewModel vm) =>
         Toggle(vm.WindowSettings, static s => s.ShowHoverBar);
 
+    public static ValueTask ToggleFileHistory(MainWindowViewModel vm) =>
+        Toggle(vm.AppSettings.Activate().IsFileHistoryEnabled);
+
+    public static ValueTask ToggleShowFullPathInTitleBar(MainWindowViewModel vm) =>
+        Toggle(vm.AppSettings.Activate().IsShowingFullPathInTitleBar);
+
     public static ValueTask ToggleSubdirectories(MainWindowViewModel vm) =>
-        Toggle(vm.GlobalSettings.IsIncludingSubdirectories);
+        Toggle(vm.AppSettings.Activate().IsIncludingSubdirectories);
 
     /// <summary>
     /// Does nothing where there is no file manager to follow, as on Linux: turned on there, it would disable the
     /// sort options with no menu item to turn it off again.
     /// </summary>
     public static ValueTask ToggleFollowSystemSorting(MainWindowViewModel vm) =>
-        vm.GlobalSettings.CanFollowSystemSorting
-            ? Toggle(vm.GlobalSettings.IsFollowingSystemSorting)
+        vm.AppSettings.CanFollowSystemSorting
+            ? Toggle(vm.AppSettings.Activate().IsFollowingSystemSorting)
             : ValueTask.CompletedTask;
 
     public static ValueTask ToggleBottomToolbar(MainWindowViewModel vm) =>
         Toggle(vm.WindowSettings, static s => s.ShowBottomBar);
 
     public static ValueTask ToggleTaskbarProgress(MainWindowViewModel vm) =>
-        Toggle(vm.GlobalSettings.IsShowingTaskbarProgress);
+        Toggle(vm.AppSettings.Activate().IsShowingTaskbarProgress);
 
     public static ValueTask ToggleConstrainBackgroundColor(MainWindowViewModel vm) => 
         Toggle(vm.WindowSettings, static s => s.IsConstrainingBackgroundColor);

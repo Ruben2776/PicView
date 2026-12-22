@@ -19,6 +19,8 @@ namespace PicView.Core.Availability;
 /// <param name="IsRenaming">The title bar is being edited to rename the file.</param>
 /// <param name="IsFollowingSystemSorting">The file order follows the file manager's: Follow System Sorting is on and
 /// the platform has a file manager to follow.</param>
+/// <param name="IsPanorama">The image is a 360° panorama that can be shown as a sphere.</param>
+/// <param name="IsPanoramaOpen">The sphere is opening or open.</param>
 public readonly record struct AvailabilityInputs(
     string? FilePath,
     bool HasImage,
@@ -31,4 +33,6 @@ public readonly record struct AvailabilityInputs(
     bool IsScrollingEnabled,
     bool IsSideBySide,
     bool IsRenaming,
-    bool IsFollowingSystemSorting);
+    bool IsFollowingSystemSorting,
+    bool IsPanorama = false,
+    bool IsPanoramaOpen = false);

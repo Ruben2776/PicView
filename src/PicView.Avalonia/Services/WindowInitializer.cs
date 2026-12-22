@@ -1,9 +1,12 @@
 using Avalonia.Controls;
+using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Printing;
+using PicView.Avalonia.Views.Components;
+using PicView.Avalonia.Views.Main;
 using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
@@ -11,6 +14,8 @@ using PicView.Core.ImageEffects;
 using PicView.Core.IPlatform;
 using PicView.Core.Localization;
 using PicView.Core.Printing;
+using PicView.Core.Sizing;
+using PicView.Core.ToolWindows;
 using PicView.Core.Update;
 using PicView.Core.ViewModels;
 using R3;
@@ -26,8 +31,13 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     private readonly SecondaryWindowOpener _toolWindows = new(() => mainWindow, provider, () => mainWindow);
 
     /// <summary>
-    /// Opens the App Windows, shared by every Main Window, and Effects. A window opened outside the lifecycle, as in
-    /// some tests, opens them as its own.
+    /// Shows this Main Window's Tool Windows that have a Tool Window State: Windowed, Floating or Docked.
+    /// </summary>
+    public ToolWindows ToolWindows => field ??= new ToolWindows(mainWindow, _toolWindows);
+
+    /// <summary>
+    /// Opens the App Windows, shared by every Main Window. A window opened outside the lifecycle, as in some tests,
+    /// opens them as its own.
     /// </summary>
     private SecondaryWindowOpener AppWindows => mainWindow.Lifecycle?.AppWindows ?? _toolWindows;
 
@@ -46,7 +56,11 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     /// <summary>
     /// Closes this window's Tool Windows, as it closes.
     /// </summary>
-    public void CloseToolWindows() => _toolWindows.CloseAll();
+    public void CloseToolWindows()
+    {
+        _toolWindows.CloseAll();
+        ToolWindows.CloseDocked();
+    }
 
     public async Task HandlePlatformUpdate(UpdateInfo updateInfo, string tempPath)
     {
@@ -86,24 +100,57 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         return StringExtensions.CombineWithAppName(TranslationManager.Translation.About);
     }
 
+    // Docked, Image Info has no splitter. It takes the Unused Space beside the image, down to the least width of its
+    // window. Beside an AutoFit window it is at most wide enough for its two columns, which its rows wrap into from a
+    // 960 wide view; with no image to go by it takes that width too, so it keeps its width as the image comes and goes
+    internal static readonly DockedWidth ImageInfoDockedWidth = new(
+        Preferred: SizeDefaults.DockedAutoFitMaximumWidth,
+        Minimum: 400,
+        AutoFitMaximum: SizeDefaults.DockedAutoFitMaximumWidth);
+
     public void ShowImageInfoWindow(MainWindowViewModel vm)
     {
-        vm.InfoWindow ??= new ImageInfoWindowViewModel(vm);
-        if (vm.InfoWindow.ImageInfoWindowConfig?.WindowProperties is null)
+        var infoVm = vm.InfoWindow ??= new ImageInfoWindowViewModel(vm);
+        if (infoVm.ImageInfoWindowConfig?.WindowProperties is null)
         {
-            vm.InfoWindow.ImageInfoWindowConfig = new ImageInfoWindowConfig();
-            vm.InfoWindow.ImageInfoWindowConfig.Load();
+            infoVm.ImageInfoWindowConfig = new ImageInfoWindowConfig();
+            infoVm.ImageInfoWindowConfig.Load();
         }
 
         vm.Exif ??= new ExifViewModel(vm.Translation.LanguageChanged);
-        var config = vm.InfoWindow.ImageInfoWindowConfig;
-        _ = _toolWindows.OpenAsync(SecondaryWindowKind.ImageInfo, new SecondaryWindowSpec(
-            factory => factory.CreateImageInfoWindow(vm))
+        var config = infoVm.ImageInfoWindowConfig;
+        const SecondaryWindowKind kind = SecondaryWindowKind.ImageInfo;
+
+        // The state the menu asks for, while the tool is open
+        IDisposable? stateRequests = null;
+        _ = ToolWindows.OpenAsync(new ToolWindowSpec(
+            kind,
+            () => new ImageInfoView
+            {
+                CloseRequested = () => _ = ToolWindows.CloseAsync(kind)
+            },
+            provider => provider.CreateImageInfoWindow(vm),
+            config.WindowProperties!,
+            config.SaveAsync)
         {
             Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.ImageInfo),
-            Placement = new SecondaryWindowPlacement.Remembered(config.WindowProperties!, config.SaveAsync),
+            DataContext = vm,
+            DockedWidth = ImageInfoDockedWidth,
+            OnStateChanged = state => infoVm.State.Value = state,
+            OnDockableEdgesChanged = (left, right) =>
+            {
+                infoVm.CanDockLeft.Value = left;
+                infoVm.CanDockRight.Value = right;
+            },
+            OnOpened = _ =>
+            {
+                // Not once it has closed again, which would leave nothing to dispose it
+                stateRequests = ToolWindows.IsOpen(kind) ? FollowStateRequests(kind, infoVm.State) : null;
+                return Task.CompletedTask;
+            },
             OnClosing = _ =>
             {
+                stateRequests?.Dispose();
                 vm.Exif?.Dispose();
                 vm.Exif = null;
                 vm.InfoWindow?.Dispose();
@@ -120,6 +167,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             return;
         }
 
+        // Opening it is an explicit demand, which may publish the settings before the first image (ADR-0034)
+        core.AppSettings.Activate();
         if (core.Keybindings is null)
         {
             core.Keybindings = new KeybindingsViewModel();
@@ -153,7 +202,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
 
         if (core.SettingsViewModel is null)
         {
-            core.SettingsViewModel = new SettingsViewModel(core.Translation, core.GlobalSettings);
+            // Opening it is an explicit demand, which may publish the settings before the first image (ADR-0034)
+            core.SettingsViewModel = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
             core.SettingsViewModel.Initialize(new ThemeService(core.MainWindows), new LanguageService(), new ImageSettingsService());
         }
 
@@ -174,59 +224,237 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             {
                 window.Hide();
                 config.WindowProperties!.LastTab = core.SettingsViewModel.GetLastTabId();
+                config.WindowProperties.ScrollOffset = core.SettingsViewModel.ScrollOffset;
                 await SaveSettingsAsync().ConfigureAwait(false);
             }
         }).ConfigureAwait(false);
     }
 
-    public async Task ShowEffectsWindow()
+    /// <summary>
+    /// Follows the preference only while this crop is on screen. Closing the tool hides it for the rest of this crop
+    /// and leaves the preference alone; turning the preference on again shows it. Unloading the surface (including a
+    /// tab switch) leaves the preference alone.
+    /// </summary>
+    internal IDisposable FollowCropWindow(TabViewModel tab, CropViewModel crop)
     {
-        if (CurrentCore() is not { } core)
+        const SecondaryWindowKind kind = SecondaryWindowKind.Crop;
+        // A crop is asked for, so the settings may be published for it
+        var settings = tab.ParentWindowContext.AppSettings.Activate();
+        settings.InitializeExtraSettings();
+        var attached = true;
+        // Turning the preference on again brings back a tool closed during this crop. Skips the current value, so a
+        // tab switch back to this crop keeps it closed
+        var reopen = settings.ShowCropWindow.Skip(1).Where(show => show).Subscribe(_ => crop.WindowClosed.Value = false,
+            DebugHelper.LogError(nameof(WindowInitializer), nameof(FollowCropWindow)));
+        var visibility = settings.ShowCropWindow
+            .CombineLatest(crop.WindowClosed, (show, closed) => show && !closed)
+            .DistinctUntilChanged()
+            .Subscribe(show =>
+            {
+                if (show)
+                {
+                    Open();
+                }
+                else
+                {
+                    Hide();
+                }
+            }, DebugHelper.LogError(nameof(WindowInitializer), nameof(FollowCropWindow)));
+
+        return Disposable.Create(() =>
         {
-            return;
+            attached = false;
+            reopen.Dispose();
+            visibility.Dispose();
+            Hide();
+        });
+
+        void Hide()
+        {
+            if (ReferenceEquals(ToolWindows.ViewOf(kind)?.DataContext, tab))
+            {
+                _ = ToolWindows.CloseAsync(kind);
+            }
         }
 
-        core.Effects ??= new EffectsViewModel(
-            core.MainWindows.ActiveWindow
-                .Select(window => window?.WindowTabs.ActiveTab.AsObservable() ?? Observable.Return<TabViewModel>(null!))
-                .Switch()
-                .Select(tab => tab?.FileInfo.AsObservable() ?? Observable.Return<FileInfo?>(null))
-                .Switch(),
-            ImageEffectsHelper.ApplyEffects);
-        if (core.Effects.WindowConfig is null)
+        void Open()
         {
-            core.Effects.WindowConfig = new EffectsWindowConfig();
-            core.Effects.WindowConfig.Load();
+            var config = new CropWindowConfig();
+            config.Load();
+            IDisposable? stateRequests = null;
+            _ = ToolWindows.OpenAsync(new ToolWindowSpec(kind, () => new CropView(),
+                factory => factory.CreateCropWindow(tab.ParentWindowContext), config.WindowProperties!, config.SaveAsync)
+            {
+                Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.Crop),
+                WindowedOwner = WindowOwner.MainWindowExceptMacOS,
+                CanResize = false,
+                // It opens by itself as a crop starts, so the Main Window keeps the crop's keys
+                ShowActivated = false,
+                DataContext = tab,
+                OnStateChanged = state => crop.State.Value = state,
+                OnDockableEdgesChanged = (left, right) =>
+                {
+                    crop.CanDockLeft.Value = left;
+                    crop.CanDockRight.Value = right;
+                },
+                OnOpened = view =>
+                {
+                    if (attached && ReferenceEquals(ToolWindows.ViewOf(kind), view))
+                    {
+                        stateRequests = FollowStateRequests(kind, crop.State);
+                    }
+                    return Task.CompletedTask;
+                },
+                OnClosing = _ =>
+                {
+                    stateRequests?.Dispose();
+                    // A Main Window is hidden before its tools close during shutdown.
+                    if (attached && mainWindow.IsVisible && ReferenceEquals(tab.Crop, crop))
+                    {
+                        crop.WindowClosed.Value = true;
+                    }
+                    return Task.CompletedTask;
+                }
+            });
         }
-
-        var config = core.Effects.WindowConfig;
-        // Effects works on the Active Main Window, so like the App Windows there is one for the whole app, owned by no
-        // Main Window, and it closes with the last one
-        await AppWindows.OpenAsync(SecondaryWindowKind.Effects, new SecondaryWindowSpec(
-            factory => factory.CreateEffectsWindow())
-        {
-            Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.Effects),
-            Placement = new SecondaryWindowPlacement.Remembered(config.WindowProperties!, config.SaveAsync),
-            Configure = window => window.DataContext = core
-        }).ConfigureAwait(false);
     }
 
-    public async ValueTask ShowSingleImageResizeWindow()
+    public async Task ShowEffectsWindow()
     {
         if (mainWindow.ViewModel is not { } vm)
         {
             return;
         }
 
-        vm.ResizeImageViewModel ??= new ResizeImageViewModel();
+        var effects = vm.Effects ??= new EffectsViewModel(
+            vm.WindowTabs.ActiveTab.Select(tab => tab.FileInfo.AsObservable()).Switch(),
+            ImageEffectsHelper.ApplyEffects);
+        if (effects.WindowConfig is null)
+        {
+            effects.WindowConfig = new EffectsWindowConfig();
+            effects.WindowConfig.Load();
+        }
+
+        IDisposable? stateRequests = null;
+        var config = effects.WindowConfig;
+        await ToolWindows.OpenAsync(new ToolWindowSpec(
+            SecondaryWindowKind.Effects,
+            () => new EffectsView
+            {
+                CloseRequested = () => _ = ToolWindows.CloseAsync(SecondaryWindowKind.Effects)
+            },
+            factory => factory.CreateEffectsWindow(vm),
+            config.WindowProperties!,
+            config.SaveAsync)
+        {
+            Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.Effects),
+            WindowedOwner = WindowOwner.MainWindowExceptMacOS,
+            CanResize = false,
+            DataContext = vm,
+            OnStateChanged = state => effects.State.Value = state,
+            OnDockableEdgesChanged = (left, right) =>
+            {
+                effects.CanDockLeft.Value = left;
+                effects.CanDockRight.Value = right;
+            },
+            OnOpened = _ =>
+            {
+                stateRequests = ToolWindows.IsOpen(SecondaryWindowKind.Effects)
+                    ? FollowStateRequests(SecondaryWindowKind.Effects, effects.State)
+                    : null;
+                return Task.CompletedTask;
+            },
+            OnClosing = view =>
+            {
+                stateRequests?.Dispose();
+                ((EffectsView)view).Teardown();
+                return Task.CompletedTask;
+            }
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Shows the Resize tool. To convert, it is set not to resize and Convert To is pulsed, to show where the format is
+    /// picked.
+    /// </summary>
+    public async ValueTask ShowSingleImageResizeWindow(bool toConvert = false)
+    {
+        if (mainWindow.ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        var resizeVm = vm.ResizeImageViewModel ??= new ResizeImageViewModel();
+        if (toConvert)
+        {
+            resizeVm.IsNoResize.Value = true;
+        }
+
+        // The state the menu asks for, while the tool is open
+        IDisposable? stateRequests = null;
+
         var config = new ResizeWindowConfig();
         config.Load();
-        await _toolWindows.OpenAsync(SecondaryWindowKind.SingleImageResize, new SecondaryWindowSpec(
-            factory => factory.CreateSingleImageResizeWindow(vm), WindowOwner.MainWindowExceptMacOS)
+        await ToolWindows.OpenAsync(new ToolWindowSpec(
+            SecondaryWindowKind.SingleImageResize,
+            () => new SingleImageResizeView
+            {
+                CloseRequested = () => _ = ToolWindows.CloseAsync(SecondaryWindowKind.SingleImageResize)
+            },
+            provider => provider.CreateSingleImageResizeWindow(vm),
+            config.WindowProperties!,
+            config.SaveAsync)
         {
             Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.Resize),
-            Placement = new SecondaryWindowPlacement.Remembered(config.WindowProperties!, config.SaveAsync)
-        }).ConfigureAwait(false);
+            WindowedOwner = WindowOwner.MainWindowExceptMacOS,
+            CanResize = false,
+            DataContext = vm,
+            OnStateChanged = state => resizeVm.State.Value = state,
+            OnDockableEdgesChanged = (left, right) =>
+            {
+                resizeVm.CanDockLeft.Value = left;
+                resizeVm.CanDockRight.Value = right;
+            },
+            OnOpened = _ =>
+            {
+                // Not once it has closed again, which would leave nothing to dispose it
+                stateRequests = ToolWindows.IsOpen(SecondaryWindowKind.SingleImageResize)
+                    ? FollowStateRequests(SecondaryWindowKind.SingleImageResize, resizeVm.State)
+                    : null;
+                return Task.CompletedTask;
+            },
+            OnClosing = view =>
+            {
+                stateRequests?.Dispose();
+                ((SingleImageResizeView)view).Teardown();
+                return Task.CompletedTask;
+            }
+        }).ConfigureAwait(true);
+
+        if (toConvert && ToolWindows.ViewOf(SecondaryWindowKind.SingleImageResize) is SingleImageResizeView view)
+        {
+            view.PulseConversion();
+        }
+    }
+
+    // Moves the open tool of this kind each time its menu asks for another state, until disposed. Once the menu has
+    // closed, since the change moves the menu's own view to another window
+    private IDisposable FollowStateRequests(SecondaryWindowKind kind, BindableReactiveProperty<ToolWindowState> state) =>
+        state.Skip(1).Subscribe(requested => Dispatcher.UIThread.Post(() => _ = MoveToolAsync(kind, state, requested)));
+
+    // A state the tool cannot take, as a side another Tool Window holds, leaves it where it is, and the menu shows
+    // that again
+    private async Task MoveToolAsync(SecondaryWindowKind kind, BindableReactiveProperty<ToolWindowState> state,
+        ToolWindowState requested)
+    {
+        var (mode, edge) = ToolWindowDocking.ModeOf(requested);
+        if (await ToolWindows.ChangeStateAsync(kind, mode, edge).ConfigureAwait(true) ||
+            ToolWindows.ModeOf(kind) is not { } actual)
+        {
+            return;
+        }
+
+        state.Value = ToolWindowDocking.StateOf(actual, ToolWindows.EdgeOf(kind) ?? default);
     }
 
     public async ValueTask ShowBatchResizeWindow()
@@ -307,19 +535,6 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
                 : listing.AroundAsync(file, null, PicView.Core.FileSorting.ListingReuse.Any, CancellationToken.None)).AsTask())
             .ConfigureAwait(false);
         return listed.Files;
-    }
-
-    public async ValueTask ShowConvertWindow()
-    {
-        var config = new ConvertWindowConfig();
-        config.Load();
-        await _toolWindows.OpenAsync(SecondaryWindowKind.Convert, new SecondaryWindowSpec(
-            factory => factory.CreateConvertWindow(), WindowOwner.MainWindowExceptMacOS)
-        {
-            Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.FileConversion),
-            Placement = new SecondaryWindowPlacement.Remembered(config.WindowProperties!, config.SaveAsync),
-            Configure = window => window.DataContext = mainWindow.DataContext
-        }).ConfigureAwait(false);
     }
 
     public void ShowFileAssociationsWindow()

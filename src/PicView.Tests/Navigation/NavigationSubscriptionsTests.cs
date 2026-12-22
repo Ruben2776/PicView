@@ -8,7 +8,6 @@ using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Navigation;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -16,6 +15,10 @@ using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using PicView.Tests.WindowBehavior;
 using R3;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using MotionPhotoView = PicView.Avalonia.Views.Components.MotionPhotoView;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Tests.Navigation;
 
@@ -33,7 +36,7 @@ public class NavigationSubscriptionsTests
     {
         var core = new CoreViewModel(null, _ => new ImageModel());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         var hookups = new NavigationSubscriptions(window, vm);
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
@@ -348,7 +351,7 @@ public class NavigationSubscriptionsTests
     {
         var core = new CoreViewModel(null, _ => new ImageModel());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
         vm.WindowTabs.SetViewFactory(new TabViews(window));
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;

@@ -4,6 +4,7 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -17,9 +18,8 @@ using PicView.Avalonia.Navigation;
 using PicView.Avalonia.Printing;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.StartUp;
+using PicView.Avalonia.Views.Components;
 using PicView.Avalonia.Views.Gallery;
-using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.ColorHandling;
@@ -47,6 +47,10 @@ using PicView.Tests.FileHistory;
 using PicView.Tests.Navigation;
 using PicView.Tests.WindowBehavior;
 using R3;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Tests.StartUp;
 
@@ -58,7 +62,7 @@ public class AppLifecycleTests : IAsyncDisposable
     private readonly FileHistoryFileBackup _fileHistoryBackup = new();
     private readonly ConfigFileBackup _batchResizeConfigBackup = new(new BatchResizeWindowConfig());
     private readonly ConfigFileBackup _effectsConfigBackup = new(new EffectsWindowConfig());
-    private readonly ConfigFileBackup _convertConfigBackup = new(new ConvertWindowConfig());
+    private readonly ConfigFileBackup _imageInfoConfigBackup = new(new ImageInfoWindowConfig());
     private readonly List<AppLifecycle> _apps = [];
     private readonly string _folder;
     private readonly CoreViewModel _core;
@@ -125,7 +129,7 @@ public class AppLifecycleTests : IAsyncDisposable
                 file.Extension.Equals(".tif", StringComparison.OrdinalIgnoreCase)
                     ? ThreePageTiff(file)
                     : new ImageModel { FileInfo = file };
-        }, new GlobalSettingsViewModel(CountingGlobalSave),
+        }, new GlobalSettingsAccess(() => new GlobalSettingsViewModel(CountingGlobalSave)),
             saveGallerySettings: CountingGallerySave);
         _provider = new LifecycleWindowProvider(_core);
         _sharedFiles = new FolderSharedFiles(_folder);
@@ -162,7 +166,7 @@ public class AppLifecycleTests : IAsyncDisposable
         _fileHistoryBackup.Dispose();
         _batchResizeConfigBackup.Dispose();
         _effectsConfigBackup.Dispose();
-        _convertConfigBackup.Dispose();
+        _imageInfoConfigBackup.Dispose();
     }
 
     [AvaloniaFact]
@@ -205,8 +209,11 @@ public class AppLifecycleTests : IAsyncDisposable
         await app.StartAsync(settingsExists: true, []);
         await WaitUntilOpenedAsync(app.MainWindows.Open[0]);
 
-        var toggled = !_core.GlobalSettings.IsShowingFullPathInTitleBar.Value;
-        _core.GlobalSettings.IsShowingFullPathInTitleBar.Value = toggled;
+        var toggled = !Settings.UIProperties.ShowFullPathInTitleBar;
+        var vm = ViewModelOf(app.MainWindows.Open[0]);
+        await vm.ActionRunner!.Run(Actions.ToggleShowFullPathInTitleBar);
+
+        Assert.True(vm.AppSettings.IsActive);
         Assert.Equal(toggled, Settings.UIProperties.ShowFullPathInTitleBar);
     }
 
@@ -444,13 +451,13 @@ public class AppLifecycleTests : IAsyncDisposable
         _core.InitializeNavigation(
             TestTabServices.For(_core.SharedCache, null,
                 new RecordingWatcher(), platform: new NoPlatform(),
-                globalSettings: _core.GlobalSettings) with
+                globalSettings: _core.AppSettings) with
             {
                 Orders = new DirectoryOrders(fileManager)
             },
             new NavigationService());
         // The item is shown where there is a file manager to ask
-        Assert.True(_core.GlobalSettings.CanFollowSystemSorting);
+        Assert.True(_core.AppSettings.Activate().CanFollowSystemSorting);
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
         await WaitUntilOpenedAsync(app.MainWindows.Open[0]);
@@ -463,14 +470,14 @@ public class AppLifecycleTests : IAsyncDisposable
         await vm.ActionRunner!.Run(Actions.ToggleFollowSystemSorting);
 
         Assert.True(Settings.Sorting.FollowSystemSorting);
-        Assert.True(_core.GlobalSettings.IsFollowingSystemSorting.Value);
+        Assert.True(_core.AppSettings.Activate().IsFollowingSystemSorting.Value);
         await WaitUntilAsync(() => fileManager.Asked.Contains(folder));
 
         fileManager.Asked.Clear();
         await vm.ActionRunner.Run(Actions.ToggleFollowSystemSorting);
 
         Assert.False(Settings.Sorting.FollowSystemSorting);
-        Assert.False(_core.GlobalSettings.IsFollowingSystemSorting.Value);
+        Assert.False(_core.AppSettings.Activate().IsFollowingSystemSorting.Value);
         Assert.Empty(fileManager.Asked);
     }
 
@@ -481,7 +488,7 @@ public class AppLifecycleTests : IAsyncDisposable
         _core.InitializeNavigation(
             TestTabServices.For(_core.SharedCache, null,
                 new RecordingWatcher(), platform: new NoPlatform(),
-                globalSettings: _core.GlobalSettings) with
+                globalSettings: _core.AppSettings) with
             {
                 Orders = new DirectoryOrders(fileManager)
             },
@@ -492,17 +499,17 @@ public class AppLifecycleTests : IAsyncDisposable
         var vm = ViewModelOf(app.MainWindows.Open[0]);
         vm.WindowTabs.ActiveTab.Value.Order.Record(DirectoryOrders.KeyOf(Path.GetTempPath())!);
         _core.MainWindows.ActiveWindow.Value = vm;
-        vm.ToolTip ??= new PicView.Core.ViewModels.ToolTipViewModel();
+        vm.ToolTip ??= new ToolTipViewModel();
         // The window takes each message as it comes, so they are kept here
-        var shown = new System.Collections.Concurrent.ConcurrentQueue<string?>();
+        var shown = new ConcurrentQueue<string?>();
         using var showing = vm.ToolTip.ToolTipMessageSource.Subscribe(shown.Enqueue);
         await WaitUntilAsync(() =>
-            PicView.Core.Localization.TranslationManager.Translation.FollowSystemSortingNotAllowed is { Length: > 0 });
+            TranslationManager.Translation.FollowSystemSortingNotAllowed is { Length: > 0 });
 
         await vm.ActionRunner!.Run(Actions.ToggleFollowSystemSorting);
 
         await WaitUntilAsync(() => shown.Contains(
-            PicView.Core.Localization.TranslationManager.Translation.FollowSystemSortingNotAllowed));
+            TranslationManager.Translation.FollowSystemSortingNotAllowed));
         Assert.Equal(1, fileManager.AccessRequests);
         Assert.Empty(fileManager.Asked);
         // The setting stays on: a refusal reads as no answer
@@ -513,7 +520,7 @@ public class AppLifecycleTests : IAsyncDisposable
     {
         private int _accessRequests;
 
-        public System.Collections.Concurrent.ConcurrentQueue<string> Asked { get; } = new();
+        public ConcurrentQueue<string> Asked { get; } = new();
 
         public bool Allows { get; init; } = true;
 
@@ -539,16 +546,16 @@ public class AppLifecycleTests : IAsyncDisposable
         _core.InitializeNavigation(
             TestTabServices.For(_core.SharedCache, null,
                 watcher, platform: new NoPlatform(),
-                globalSettings: _core.GlobalSettings),
+                globalSettings: _core.AppSettings),
             new NavigationService());
         // No file manager to ask, so nothing to follow
-        Assert.False(_core.GlobalSettings.CanFollowSystemSorting);
+        Assert.False(_core.AppSettings.Activate().CanFollowSystemSorting);
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
         await WaitUntilOpenedAsync(app.MainWindows.Open[0]);
 
-        var toggled = !_core.GlobalSettings.IsIncludingSubdirectories.Value;
-        _core.GlobalSettings.IsIncludingSubdirectories.Value = toggled;
+        var toggled = !_core.AppSettings.Activate().IsIncludingSubdirectories.Value;
+        _core.AppSettings.Activate().IsIncludingSubdirectories.Value = toggled;
 
         Assert.Equal(toggled, Settings.Sorting.IncludeSubDirectories);
         Assert.Equal(1, watcher.Restarts);
@@ -563,7 +570,7 @@ public class AppLifecycleTests : IAsyncDisposable
         await WaitUntilOpenedAsync(app.MainWindows.Open[0]);
         var margin = Settings.WindowProperties.Margin;
 
-        _core.GlobalSettings.WindowMargin.Value = 42;
+        _core.AppSettings.Activate().WindowMargin.Value = 42;
 
         Assert.Equal(margin, Settings.WindowProperties.Margin);
     }
@@ -727,6 +734,49 @@ public class AppLifecycleTests : IAsyncDisposable
 
         // The start-up menu's Open last file finds it however fast it is clicked
         Assert.Equal(a, lastFileWhenWindowMade);
+    }
+
+    [AvaloniaFact]
+    public async Task StartUpMenu_ReattachedAfterAViewer_OpensTheLastFileOnce()
+    {
+        Settings.StartUp.Behavior = StartUpBehavior.None;
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var window = app.MainWindows.Open[0];
+        await WaitUntilOpenedAsync(window);
+        var tab = ViewModelOf(window).WindowTabs.ActiveTab.Value;
+        var menu = Assert.IsType<StartUpMenu>(ViewOf(window));
+        var host = new ContentControl { Content = menu };
+        window.Content = host;
+        await WaitUntilAsync(() => menu.IsLoaded);
+
+        var ticket = tab.SetLoading();
+        Assert.IsType<NavigableView>(ViewOf(window));
+        host.Content = null;
+        Assert.False(menu.IsLoaded);
+        tab.EndLoading(ticket);
+        Assert.Same(menu, ViewOf(window));
+        host.Content = menu;
+        await WaitUntilAsync(() => menu.IsLoaded);
+
+        var path = WritePng("last.png");
+        FileHistoryManager.LastFile = path;
+        var previous = Application.Current!.DataContext;
+        Application.Current.DataContext = _core;
+        try
+        {
+            var version = tab.BeginLoad();
+            Assert.True(menu.OpenLastFileButton.IsEffectivelyEnabled);
+            menu.OpenLastFileButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            await WaitUntilAsync(() => string.Equals(ShownFileOf(window), path, StringComparison.Ordinal) &&
+                                       !tab.Load.IsLoading.Value);
+            Assert.True(tab.IsLatestLoad(version + 1));
+        }
+        finally
+        {
+            Application.Current.DataContext = previous;
+        }
     }
 
     [AvaloniaFact]
@@ -1834,7 +1884,7 @@ public class AppLifecycleTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
-    public async Task ShowEffectsWindow_FromTwoMainWindows_OpensOneEffectsWindow()
+    public async Task ShowEffectsWindow_FromTwoMainWindows_OpensAnEffectsWindowForEach()
     {
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
@@ -1844,22 +1894,26 @@ public class AppLifecycleTests : IAsyncDisposable
         await first.MainWindowInitializer.ShowEffectsWindow();
         await second.MainWindowInitializer.ShowEffectsWindow();
 
-        Assert.Single(_provider.EffectsWindows);
+        Assert.Equal(2, _provider.EffectsWindows.Count);
     }
 
     [AvaloniaFact]
-    public async Task CloseAsync_MainWindowEffectsWasOpenedFrom_KeepsEffectsOpenForTheOtherMainWindow()
+    public async Task CloseAsync_MainWindow_ClosesItsEffectsAndKeepsTheOtherOpen()
     {
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
         var first = app.MainWindows.Open[0];
-        await app.MainWindows.OpenNewAsync(app.MainWindows.Open[0]);
+        var second = await app.MainWindows.OpenNewAsync(app.MainWindows.Open[0]);
         await first.MainWindowInitializer.ShowEffectsWindow();
-        var effects = Assert.Single(_provider.EffectsWindows);
+        await second.MainWindowInitializer.ShowEffectsWindow();
+        Assert.Equal(2, _provider.EffectsWindows.Count);
+        var firstEffects = _provider.EffectsWindows[0];
+        var secondEffects = _provider.EffectsWindows[1];
 
         await app.MainWindows.CloseAsync(first);
 
-        Assert.True(effects.IsVisible);
+        Assert.False(firstEffects.IsVisible);
+        Assert.True(secondEffects.IsVisible);
     }
 
     [AvaloniaFact]
@@ -1883,11 +1937,11 @@ public class AppLifecycleTests : IAsyncDisposable
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
         var second = await app.MainWindows.OpenNewAsync(app.MainWindows.Open[0]);
-        await second.MainWindowInitializer.ShowConvertWindow();
+        second.MainWindowInitializer.ShowImageInfoWindow(second.ViewModel!);
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-        var convert = Assert.Single(_provider.ConvertWindows);
+        var imageInfo = Assert.Single(_provider.ImageInfoWindows);
         var closed = false;
-        convert.Closed += (_, _) => closed = true;
+        imageInfo.Closed += (_, _) => closed = true;
 
         await app.MainWindows.CloseAsync(second);
 
@@ -4069,13 +4123,13 @@ public class AppLifecycleTests : IAsyncDisposable
         public int AboutWindowsCreated => AboutWindows.Count;
         public List<Window> AboutWindows { get; } = [];
         public List<Window> BatchResizeWindows { get; } = [];
-        public List<Window> ConvertWindows { get; } = [];
+        public List<Window> ImageInfoWindows { get; } = [];
         public List<Window> EffectsWindows { get; } = [];
 
         public MainWindow CreateMainWindow(TabViewModel? firstTab = null, WindowSettings? windowSettings = null)
         {
             var window = new TestMainWindow(new NoOpModeAdapter(), this);
-            window.DataContext = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!,
+            window.DataContext = new MainWindowViewModel(core, core.Translation, core.AppSettings,
                 core.GallerySettings, firstTab, windowSettings);
             Created.Add(window);
             if (GivesBars)
@@ -4110,24 +4164,35 @@ public class AppLifecycleTests : IAsyncDisposable
             return window;
         }
         public Window CreateFileAssociationsWindow() => Track(new Window());
-        public Window CreateConvertWindow()
-        {
-            var window = Track(new Window());
-            ConvertWindows.Add(window);
-            return window;
-        }
 
-        public Window CreateEffectsWindow()
+        public Window CreateCropWindow(MainWindowViewModel vm) => Track(new ToolShellWindow());
+        public Window CreateEffectsWindow(MainWindowViewModel vm)
         {
-            var window = Track(new Window());
+            var window = Track(new ToolShellWindow());
             EffectsWindows.Add(window);
             return window;
         }
-        public Window CreateImageInfoWindow(MainWindowViewModel vm) => Track(new Window());
+        public Window CreateImageInfoWindow(MainWindowViewModel vm)
+        {
+            var window = Track(new ToolShellWindow());
+            ImageInfoWindows.Add(window);
+            return window;
+        }
+
         public Window CreateKeybindingsWindow() => Track(new Window());
         public Window CreateSettingsWindow(SettingsWindowConfig config) => Track(new Window());
-        public Window CreateSingleImageResizeWindow(MainWindowViewModel vm) => Track(new Window());
+        public Window CreateSingleImageResizeWindow(MainWindowViewModel vm) => Track(new ToolShellWindow());
         public Window CreatePrintPreviewWindow() => Track(new Window());
+
+        // The Windowed host of a Tool Window that has a Tool Window State, which shows the tool's view
+        private sealed class ToolShellWindow : Window, IToolWindowShell
+        {
+            public Control? ToolView
+            {
+                get => Content as Control;
+                set => Content = value;
+            }
+        }
 
         public ISystemPrinters CreateSystemPrinters() => throw new NotSupportedException();
 

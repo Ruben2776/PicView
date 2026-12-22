@@ -1,4 +1,6 @@
+using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Printing;
@@ -12,9 +14,30 @@ namespace PicView.Tests.WindowBehavior;
 /// A main window for headless tests, whose platform only supplies <paramref name="adapter"/>, or everything
 /// <paramref name="provider"/> creates when one is given.
 /// </summary>
-internal sealed class TestMainWindow(IWindowModeAdapter adapter, IWindowProvider? provider = null) : MainWindow
+internal class TestMainWindow(IWindowModeAdapter adapter, IWindowProvider? provider = null) : MainWindow
 {
     protected override IWindowProvider CreateWindowProvider() => provider ?? new TestWindowProvider(adapter);
+
+    private sealed class CropShell : Window, IToolWindowShell
+    {
+        private readonly VisualLayerManager _layers = new() { EnableOverlayLayer = true };
+
+        public CropShell()
+        {
+            // Headless opens the state menu on an overlay, as in RotationContextMenuTests.
+            typeof(VisualLayerManager)
+                .GetProperty("EnablePopupOverlayLayer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(_layers, true);
+            Content = _layers;
+            ShowActivated = false;
+        }
+
+        public Control? ToolView
+        {
+            get => _layers.Child;
+            set => _layers.Child = value;
+        }
+    }
 
     private sealed class TestWindowProvider(IWindowModeAdapter adapter) : IWindowProvider
     {
@@ -23,8 +46,8 @@ internal sealed class TestMainWindow(IWindowModeAdapter adapter, IWindowProvider
         public Window CreateAboutWindow() => throw new NotSupportedException();
         public Window CreateBatchResizeWindow() => throw new NotSupportedException();
         public Window CreateFileAssociationsWindow() => throw new NotSupportedException();
-        public Window CreateConvertWindow() => throw new NotSupportedException();
-        public Window CreateEffectsWindow() => throw new NotSupportedException();
+        public Window CreateCropWindow(MainWindowViewModel vm) => new CropShell();
+        public Window CreateEffectsWindow(MainWindowViewModel vm) => throw new NotSupportedException();
         public Window CreateImageInfoWindow(MainWindowViewModel vm) => throw new NotSupportedException();
         public Window CreateKeybindingsWindow() => throw new NotSupportedException();
         public Window CreateSettingsWindow(SettingsWindowConfig config) => throw new NotSupportedException();

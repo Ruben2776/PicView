@@ -2,10 +2,10 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.IPlatform;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.WindowBehavior;
 

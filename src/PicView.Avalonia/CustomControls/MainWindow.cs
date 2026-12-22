@@ -16,15 +16,16 @@ using PicView.Avalonia.StartUp;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Gallery;
 using PicView.Avalonia.Views.Main;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.IPlatform;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
 using R3.Avalonia;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Avalonia.CustomControls;
 
@@ -51,6 +52,11 @@ public abstract class MainWindow : Window, IMainWindow
     public BottomBar? SharedBottomBar { get; set; }
     public MainTitleBar? SharedTitleBar { get; set; }
     public MainView? SharedMainView { get; set; }
+
+    /// <summary>
+    /// Holds the main view and this window's Docked Tool Windows around it.
+    /// </summary>
+    public ToolWindowDock? SharedToolDock { get; set; }
     public AvaloniaRenderingFrameProvider FrameProvider { get; set; }
     public UIControlHelper UIHelper { get; }
     public ClipboardCopyService? ClipboardCopyService { get; private set; }
@@ -104,6 +110,22 @@ public abstract class MainWindow : Window, IMainWindow
         base.OnDataContextChanged(e);
         _systemDecorations?.Dispose();
         _systemDecorations = DataContext is MainWindowViewModel vm ? SystemDecorationsFollower.Follow(this, vm) : null;
+    }
+
+    /// <summary>
+    /// Keeps the window at least as wide as its dock needs for the Docked Tool Windows, and grows a window narrower than
+    /// that, since the platform only holds the least width at its next resize. Followed once a Tool Window is first
+    /// shown, so a window that never shows one does no work for it.
+    /// </summary>
+    internal void KeepDockedToolsLeastWidth(double dockLeastWidth)
+    {
+        var least = Math.Max(SizeDefaults.WindowMinSize, dockLeastWidth);
+        MinWidth = least;
+        if (WindowState is WindowState.Normal && SizeToContent is SizeToContent.Manual && Bounds.Width > 0 &&
+            Bounds.Width < least)
+        {
+            Width = least;
+        }
     }
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
@@ -171,6 +193,16 @@ public abstract class MainWindow : Window, IMainWindow
     /// Creates the provider for this platform's windows.
     /// </summary>
     protected abstract IWindowProvider CreateWindowProvider();
+
+    /// <summary>
+    /// Where this platform's window puts its titlebar; null for a window without one.
+    /// </summary>
+    protected virtual Decorator? TitleBarHost => null;
+
+    /// <summary>
+    /// Creates this platform's titlebar of <paramref name="style"/>; null for a window without one.
+    /// </summary>
+    protected virtual MainTitleBar? CreateTitleBar(TitlebarStyle style) => null;
 
     /// <summary>
     /// Minimizes the window, which does not change its Window Mode.
@@ -463,11 +495,67 @@ public abstract class MainWindow : Window, IMainWindow
 
     #endregion
 
+    #region Titlebar
+
+    /// <summary>
+    /// Shows <paramref name="titleBar"/> in <see cref="TitleBarHost"/> and points <see cref="SharedTitleBar"/> and
+    /// <see cref="UIHelper"/> at it.
+    /// </summary>
+    protected void ShowTitleBar(MainTitleBar titleBar)
+    {
+        TitleBarHost?.Child = titleBar;
+        SharedTitleBar = titleBar;
+        UIHelper.SetTitlebar(titleBar);
+    }
+
+    /// <summary>
+    /// Swaps the titlebar for the one of <paramref name="style"/>, unless it is shown already. An open rename, main
+    /// menu or drop-down menu is closed first, and the drop-down menu is made the first time the standard titlebar
+    /// is shown.
+    /// </summary>
+    public void ApplyTitlebarStyle(TitlebarStyle style)
+    {
+        var isSimple = style == TitlebarStyle.Simple;
+        if (TitleBarHost is null || SharedTitleBar?.IsSimple == isSimple)
+        {
+            return;
+        }
+
+        SharedTitleBar?.SharedEditableTitlebar?.CloseTitlebar();
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.IsEditableTitlebarOpen.Value = false;
+            vm.TopTitlebarViewModel.CloseMenu();
+            vm.TopTitlebarViewModel.CloseDropDownMenu();
+        }
+
+        if (CreateTitleBar(style) is not { } titleBar)
+        {
+            return;
+        }
+
+        ShowTitleBar(titleBar);
+        if (titleBar.IsSimple)
+        {
+            return;
+        }
+
+        UIHelper.AddDropDownMenu(this);
+        SetLayoutSizeAndVisibility(Bounds.Width);
+    }
+
+    #endregion
+
     #region Sizing
 
     public void SetLayoutSizeAndVisibility(double width)
     {
-        SharedBottomBar.ResponsiveNavigationBtnSize(width);
+        // The simple titlebar has none of the buttons, and its window no drop-down menu to fit
+        if (SharedTitleBar is null or { IsSimple: true })
+        {
+            return;
+        }
+
         SharedTitleBar.SharedDropDownMenuButton.IsVisible = width > SizeDefaults.MainTitleDropDownBtnBp;
         SharedTitleBar.SharedSearchButton.IsVisible = width > SizeDefaults.MainTitleDropDownBtnBp;
         
@@ -480,15 +568,9 @@ public abstract class MainWindow : Window, IMainWindow
         {
             switch (width)
             {
-                case < SizeDefaults.FullBtnBp and > SizeDefaults.SearchResetAndRotateBtnBp:
-                    UIHelper.GetFileMenu.Margin = new Thickness(0, 0, 115, 0);
-                    break;
                 case <= SizeDefaults.BottomMenusBp:
                     vm.TopTitlebarViewModel.DropDownMenu.IsFileMenuVisible.Value = false;
                     AddQuickEditingDialog();
-                    break;
-                default:
-                    UIHelper.GetFileMenu.Margin = new Thickness(0, 0, 147, 0);
                     break;
             }
         }
@@ -500,15 +582,9 @@ public abstract class MainWindow : Window, IMainWindow
 
         switch (width)
         {
-            case < SizeDefaults.FullBtnBp and > SizeDefaults.SearchResetAndRotateBtnBp:
-                UIHelper.GetSettingsMenu.Margin = new Thickness(0, 0, -102, 0);
-                break;
             case <= SizeDefaults.BottomMenusBp:
                 vm.TopTitlebarViewModel.DropDownMenu.IsSettingsMenuVisible.Value = false;
                 AddQuickSettingsDialog();
-                break;
-            default:
-                UIHelper.GetSettingsMenu.Margin = new Thickness(0, 0, -40, 0);
                 break;
         }
     }

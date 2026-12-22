@@ -1,16 +1,16 @@
+using System.Text.Json;
 using PicView.Core.Config;
 
 namespace PicView.Tests.Config;
 
 public class SettingsMigrationTests
 {
-    private static AppSettings Version31(bool? openLastFile = null, bool? openInSameWindow = null)
+    private static AppSettings Version31(bool? openInSameWindow = null)
     {
         var settings = new AppSettings
         {
             Version = 3.1,
-            UIProperties = new UIProperties { OpenInSameWindow = openInSameWindow },
-            StartUp = new PicView.Core.Config.StartUp { OpenLastFile = openLastFile }
+            UIProperties = new UIProperties { OpenInSameWindow = openInSameWindow }
         };
         return settings;
     }
@@ -39,22 +39,26 @@ public class SettingsMigrationTests
         Assert.Equal(StartUpBehavior.None, settings.StartUp!.Behavior);
     }
 
-    [Fact]
-    public void EnsureSettings_FromVersion31_MapsOpenLastFileTrue_ToOpenLastFileBehavior()
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(4)]
+    public void EnsureSettings_DoubleClickBehaviorOutOfRange_FallsBackToResetZoom(int behavior)
     {
-        var settings = SettingsManager.EnsureSettings(Version31(openLastFile: true));
+        var settings = new AppSettings { UIProperties = new UIProperties { DoubleClickBehavior = behavior } };
 
-        Assert.Equal(StartUpBehavior.OpenLastFile, settings.StartUp!.Behavior);
-        Assert.Null(settings.StartUp.OpenLastFile);
+        settings = SettingsManager.EnsureSettings(settings);
+
+        Assert.Equal(1, settings.UIProperties.DoubleClickBehavior);
     }
 
     [Fact]
-    public void EnsureSettings_FromVersion31_MapsOpenLastFileFalse_ToNone()
+    public void EnsureSettings_DoubleClickBehaviorToggleZoomTo100_IsKept()
     {
-        var settings = SettingsManager.EnsureSettings(Version31(openLastFile: false));
+        var settings = new AppSettings { UIProperties = new UIProperties { DoubleClickBehavior = 3 } };
 
-        Assert.Equal(StartUpBehavior.None, settings.StartUp!.Behavior);
-        Assert.Null(settings.StartUp.OpenLastFile);
+        settings = SettingsManager.EnsureSettings(settings);
+
+        Assert.Equal(3, settings.UIProperties.DoubleClickBehavior);
     }
 
     [Fact]
@@ -97,5 +101,55 @@ public class SettingsMigrationTests
         var expected = OperatingSystem.IsMacOS() ? OpeningMode.SameWindow : OpeningMode.NewWindow;
 
         Assert.Equal(expected, SettingsManager.GetDefaultUIProperties().OpeningMode);
+    }
+
+    [Fact]
+    public void DefaultZoom_IsUsingTouchPad_IsOnlyOnMacOs()
+    {
+        Assert.Equal(OperatingSystem.IsMacOS(), SettingsManager.GetDefaultZoom().IsUsingTouchPad);
+    }
+
+    [Fact]
+    public void EnsureSettings_TitlebarStyleOutOfRange_FallsBackToStandard()
+    {
+        var settings = new AppSettings { Version = 3.2, UIProperties = new UIProperties { TitlebarStyle = (TitlebarStyle)7 } };
+
+        settings = SettingsManager.EnsureSettings(settings);
+
+        Assert.Equal(TitlebarStyle.Standard, settings.UIProperties.TitlebarStyle);
+    }
+
+    [Fact]
+    public void EnsureSettings_AnimationMissing_LoadsAllAnimationsOn()
+    {
+        const string json = """{"Version":3.2,"UIProperties":{}}""";
+        var loaded = SettingsManager.EnsureSettings(
+            JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings)!);
+
+        Assert.NotNull(loaded.Animation);
+        Assert.False(loaded.Animation.DisableGalleryAnimation);
+        Assert.False(loaded.Animation.DisableCopyAnimation);
+        Assert.False(loaded.Animation.DisableFadeAnimation);
+        Assert.False(loaded.Animation.DisableMenuAnimation);
+    }
+
+    [Fact]
+    public void EnsureSettings_StoredAnimation_IsKept()
+    {
+        const string json = """{"Version":3.2,"Animation":{"DisableMenuAnimation":true}}""";
+        var loaded = SettingsManager.EnsureSettings(
+            JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings)!);
+
+        Assert.True(loaded.Animation!.DisableMenuAnimation);
+        Assert.False(loaded.Animation.DisableGalleryAnimation);
+    }
+
+    [Fact]
+    public void GetDefaults_Animation_AllOn()
+    {
+        var defaults = SettingsManager.GetDefaults();
+
+        Assert.NotNull(defaults.Animation);
+        Assert.False(defaults.Animation.DisableFadeAnimation);
     }
 }

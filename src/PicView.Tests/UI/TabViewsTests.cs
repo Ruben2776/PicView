@@ -11,10 +11,9 @@ using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Views.Components;
 using PicView.Avalonia.WindowBehavior;
-using PicView.Core.Config;
+using PicView.Core.Comparison;
 using PicView.Core.Keybindings;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -24,6 +23,12 @@ using PicView.Tests.Input;
 using PicView.Tests.WindowBehavior;
 using MouseButton = Avalonia.Input.MouseButton;
 using static PicView.Tests.UI.TabViewsHarness;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
+using ComparisonViewer = PicView.Avalonia.Views.Components.ComparisonViewer;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Tests.UI;
 
@@ -261,39 +266,6 @@ public class TabViewsTests
             Assert.IsType<StartUpMenu>(ViewOf(tab!));
         });
     }
-
-    [AvaloniaFact]
-    public void StartUpMenu_ReattachedAfterAViewer_HandlesAClickOnce()
-        => WithWindow((window, _, tab) =>
-        {
-            // The test window has no main view, so a host presents whatever the tab shows, as the main view does
-            var host = new ContentControl();
-            window.Content = host;
-            var menu = Assert.IsType<StartUpMenu>(ViewOf(tab));
-            host.Content = menu;
-            Settle(window);
-            Assert.True(menu.IsLoaded);
-
-            // The viewer replaces the menu, which detaches it; ending the load on a fresh tab shows the same menu again
-            var ticket = tab.SetLoading();
-            Assert.IsType<NavigableView>(ViewOf(tab));
-            Assert.IsType<ImageViewer>(ViewerOf(tab));
-            // The viewer's own Loaded needs the full window, so the host is left empty while it shows
-            host.Content = null;
-            Settle(window);
-            Assert.False(menu.IsLoaded);
-            tab.EndLoading(ticket);
-            host.Content = ViewOf(tab);
-            Settle(window);
-            Assert.Same(menu, ViewOf(tab));
-            Assert.True(menu.IsLoaded);
-
-            // The click's effect opens the last file, so count what the button holds for Click instead
-            Assert.Equal(1, ClickHandlerCount(menu.OpenLastFileButton));
-        });
-
-    // Interactive keeps its routed event handlers in a dictionary keyed by event
-    private static int ClickHandlerCount(Button button) => HandlerCount(button, Button.ClickEvent);
 
     private static int HandlerCount(Interactive control, RoutedEvent routedEvent)
     {

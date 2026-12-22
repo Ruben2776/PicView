@@ -117,7 +117,7 @@ public class SystemDecorationsFollowerTests
     {
         var adapter = new NoOpAdapter();
         var window = new TestMainWindow(adapter);
-        var vm = new MainWindowViewModel(_core, _core.Translation, _core.GlobalSettings!, _core.GallerySettings);
+        var vm = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings);
         window.DataContext = vm;
         return (window, vm, new WindowModeSwitcher(window, adapter));
     }

@@ -1,21 +1,33 @@
+using System.Reflection;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PicView.Avalonia.Crop;
+using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.CustomControls.Zoom;
 using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Input;
-using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Services;
+using PicView.Avalonia.Views.Components;
+using PicView.Avalonia.Views.Config;
+using PicView.Core.Config;
 using PicView.Core.ImageTransformations;
 using PicView.Core.Localization;
+using PicView.Core.ToolWindows;
 using PicView.Core.ViewModels;
+using PicView.Tests.WindowBehavior;
 using R3;
 using Orientation = PicView.Core.ImageTransformations.Orientation;
-using PicView.Tests.WindowBehavior;
 using static PicView.Tests.UI.TabViewsHarness;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
+using MouseButton = Avalonia.Input.MouseButton;
 
 namespace PicView.Tests.Crop;
 
@@ -31,6 +43,368 @@ public class CropControlTests
         SetDefaults();
         TranslationManager.Init();
     }
+
+    [AvaloniaFact]
+    public void CropTool_UsesTheCropCommandsAndUpdatesTheSelectionAndCanvas()
+        => WithLaidOutCrop((window, _, tab, surface) =>
+        {
+            var tools = window.MainWindowInitializer.ToolWindows;
+            var view = Assert.IsType<CropView>(tools.ViewOf(SecondaryWindowKind.Crop));
+            var crop = tab.Crop!;
+            Assert.Same(crop.CropImageCommand, view.CropButton.Command);
+            Assert.Same(crop.CopyCropImageCommand, view.CopyButton.Command);
+            var actions = view.GetVisualDescendants().OfType<IconButton>().ToArray();
+            Assert.Equal(6, actions.Length);
+            Assert.All(actions, button =>
+            {
+                Assert.Same(tab.ParentWindowContext.RunActionCommand, button.Command);
+                Assert.True(button.IsEffectivelyEnabled);
+            });
+            crop.SetSelection(20, 30, 320, 240);
+            var preset = Assert.Single(view.PresetButtons, b => AutomationProperties.GetName(b) == "16:9");
+            preset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(new PixelArea(20, 60, 320, 180), crop.SourceSelection);
+            Assert.Equal(60, Canvas.GetTop(surface.MainRectangle));
+
+            var host = Assert.IsType<ContentControl>(window.Content);
+            host.Content = null;
+            Settle(window);
+            Assert.False(tools.IsOpen(SecondaryWindowKind.Crop));
+            Assert.Same(crop, tab.Crop);
+            host.Content = surface;
+            Settle(window);
+            Assert.True(tools.IsOpen(SecondaryWindowKind.Crop));
+            Assert.Equal(new PixelArea(20, 60, 320, 180), crop.SourceSelection);
+        });
+
+    [AvaloniaFact]
+    public void CropTool_ChoosingPresetAndFreeform_MarksOnlyTheActiveMode()
+        => WithLaidOutCrop((window, _, tab, _) =>
+        {
+            var view = Assert.IsType<CropView>(window.MainWindowInitializer.ToolWindows.ViewOf(SecondaryWindowKind.Crop));
+            var crop = tab.Crop!;
+            crop.SetSelection(20, 30, 320, 240);
+            var index = Array.FindIndex(view.PresetButtons, b => AutomationProperties.GetName(b) == "16:9");
+            var preset = view.PresetButtons[index];
+            Assert.Contains("selected", view.FreeformButton.Classes);
+            preset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+            Assert.Equal(index, crop.LockedPreset.Value);
+            Assert.Equal(new PixelArea(20, 60, 320, 180), crop.SourceSelection);
+            Assert.DoesNotContain("selected", view.FreeformButton.Classes);
+            Assert.Same(preset, Assert.Single(view.PresetButtons, b => b.Classes.Contains("selected")));
+
+            view.FreeformButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+            Assert.Equal(-1, crop.LockedPreset.Value);
+            Assert.Contains("selected", view.FreeformButton.Classes);
+            Assert.DoesNotContain(view.PresetButtons, b => b.Classes.Contains("selected"));
+        });
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ResetSelection_FromMenuOrWindow_SelectsFullImageInFreeform(bool fromMenu)
+        => WithLaidOutCrop((window, _, tab, surface) =>
+        {
+            var view = Assert.IsType<CropView>(window.MainWindowInitializer.ToolWindows.ViewOf(SecondaryWindowKind.Crop));
+            var crop = tab.Crop!;
+            crop.SetSelection(160, 120, 80, 60);
+            view.PresetButtons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(0, crop.LockedPreset.Value);
+
+            if (fromMenu)
+            {
+                surface.ResetSelectionItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            }
+            else
+            {
+                view.ResetSelectionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+
+            Settle(window);
+            Assert.Equal(new PixelArea(0, 0, 400, 300), crop.SourceSelection);
+            Assert.Equal(-1, crop.LockedPreset.Value);
+            Assert.Contains("selected", view.FreeformButton.Classes);
+            Assert.Equal(0, Canvas.GetLeft(surface.MainRectangle));
+            Assert.Equal(0, Canvas.GetTop(surface.MainRectangle));
+            Assert.Equal(2, surface.ZoomPanControl.Scale);
+
+            // The next preset uses the whole image, even after resetting a smaller selection.
+            crop.ChoosePreset(0);
+            Assert.Equal(new PixelArea(50, 0, 300, 300), crop.SourceSelection);
+        }, openingZoom: 2);
+
+    [AvaloniaFact]
+    public void CropTool_MenuSelection_MatchesTheOutlinedPresetAndFreeform()
+        => WithLaidOutCrop((window, _, tab, surface) =>
+        {
+            var view = Assert.IsType<CropView>(window.MainWindowInitializer.ToolWindows.ViewOf(SecondaryWindowKind.Crop));
+            for (var i = 0; i < view.PresetButtons.Length; i++)
+            {
+                var (across, down) = CropViewModel.AspectRatios[i];
+                var shape = Assert.Single(view.PresetButtons[i].GetVisualDescendants().OfType<Border>(),
+                    b => b.Classes.Contains("ratioShape"));
+                Assert.Equal((double)across / down, shape.Width / shape.Height, 6);
+            }
+
+            var item = Assert.Single(surface.AspectRatioItem.Items.OfType<MenuItem>(), m => m.Header is "4:3");
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Settle(window);
+            var active = Assert.Single(view.PresetButtons, b => b.Classes.Contains("selected"));
+            Assert.Equal("4:3", AutomationProperties.GetName(active));
+            surface.FreeformItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Settle(window);
+            Assert.Equal(-1, tab.Crop!.LockedPreset.Value);
+            Assert.Contains("selected", view.FreeformButton.Classes);
+        });
+
+    [AvaloniaFact]
+    public void DragInsideSelection_AtQuarterSize_MovesWithoutResizing()
+        => WithLaidOutCrop((window, _, tab, crop) =>
+        {
+            tab.Crop!.SetSelection(20, 30, 100, 80);
+            crop.UpdateSelectionLayout();
+            window.UpdateLayout();
+
+            Drag(window, crop.MainRectangle, 22, -10);
+
+            Assert.Equal(new PixelArea(168, 80, 400, 320), tab.Crop.SourceSelection);
+        }, fitScale: 0.25);
+
+    [AvaloniaFact]
+    public void RightHandle_AtQuarterSize_LeavesOneImagePixel()
+        => WithLaidOutCrop((window, _, tab, crop) =>
+        {
+            tab.Crop!.SetSelection(20, 30, 320, 240);
+            crop.UpdateSelectionLayout();
+            window.UpdateLayout();
+
+            Drag(window, crop.RightMiddleButton, -319.75, 0);
+
+            Assert.Equal(new PixelArea(80, 120, 1, 960), tab.Crop.SourceSelection);
+        }, fitScale: 0.25);
+
+    [AvaloniaFact]
+    public void ShiftCorner_AtBottomEdge_StaysSquareAndKeepsTheOppositeCorner()
+        => WithLaidOutCrop((window, _, tab, crop) =>
+        {
+            tab.Crop!.SetSelection(100, 200, 80, 80);
+            crop.UpdateSelectionLayout();
+            window.UpdateLayout();
+
+            Drag(window, crop.BottomRightButton, 40, 0, RawInputModifiers.Shift);
+
+            Assert.Equal(new PixelArea(100, 200, 100, 100), tab.Crop.SourceSelection);
+        });
+
+    [AvaloniaFact]
+    public void BottomRightHandle_DraggedWhileLocked_KeepsTheRatioInExactPixels()
+        => WithLaidOutCrop((window, _, tab, crop) =>
+        {
+            tab.Crop!.SetSelection(20, 30, 320, 240);
+            tab.Crop.ChoosePreset(5);
+            crop.UpdateSelectionLayout();
+            window.UpdateLayout();
+            Drag(window, crop.BottomRightButton, 48, 0);
+
+            // 320×180 widened by 48: 368 / 16 → 23 units, the top-left corner staying put
+            Assert.Equal(new PixelArea(20, 60, 368, 207), tab.Crop.SourceSelection);
+        });
+
+    [AvaloniaFact]
+    public void ViewChanged_ZoomedInsideALockedSelection_KeepsItsRatio()
+        => WithLaidOutCrop((tab, crop) =>
+        {
+            tab.Crop!.SetSelection(250, 150, 160, 90);
+            tab.Crop.ChoosePreset(5);
+
+            crop.ZoomPanControl.ShowChildAt(4, new Point(350, 250));
+
+            var selection = tab.Crop.SourceSelection;
+            Assert.True(selection.Width < 160);
+            Assert.Equal(selection.Width * 9, selection.Height * 16);
+        });
+
+    [AvaloniaFact]
+    public async Task CropTool_ChangingHostsAndClosing_LeavesTheCropOpen()
+    {
+        using var backup = new ConfigFileBackup(new CropWindowConfig());
+        await WithWindowAsync(async (window, vm, tab) =>
+        {
+            const SecondaryWindowKind kind = SecondaryWindowKind.Crop;
+            var tools = window.MainWindowInitializer.ToolWindows;
+            var host = new ContentControl();
+            var dock = new ToolWindowDock();
+            dock.Children.Add(host);
+            window.SharedToolDock = dock;
+            window.Content = dock;
+            using var follow = tab.CurrentView.AsObservable().Subscribe(view => host.Content = view);
+            tab.Display(BitmapModel("a.jpg"));
+            var service = new CropService(tab, window);
+            tab.CropService = service;
+            await service.StartCropControlAsync();
+            Settle(window);
+            var crop = Assert.IsType<CropViewModel>(tab.Crop);
+            var view = Assert.IsType<CropView>(tools.ViewOf(kind));
+            Assert.Equal(ToolWindowMode.Windowed, tools.ModeOf(kind));
+            Assert.False(Assert.IsAssignableFrom<Window>(TopLevel.GetTopLevel(view)).ShowActivated);
+
+            // The platform title bar opens the menu attached to the shared view.
+            view.ContextMenu!.Open();
+            Settle(window);
+            Assert.True(view.CropWindowMenu.IsOpen);
+            var floating = Assert.IsAssignableFrom<MenuItem>(view.CropWindowMenu.Items[1]);
+            floating.IsChecked = true;
+            view.CropWindowMenu.Close();
+            Settle(window);
+            Assert.Equal(ToolWindowMode.Floating, tools.ModeOf(kind));
+            // It opens by itself as a crop starts, so it must not take the Main Window's keys
+            Assert.False(Assert.IsType<FloatingToolWindow>(TopLevel.GetTopLevel(view)).ShowActivated);
+            Assert.True(await tools.ChangeStateAsync(kind, ToolWindowMode.Docked, ToolWindowEdge.Left));
+            Assert.Equal(ToolWindowState.DockedLeft, crop.State.Value);
+            Assert.True(await tools.ChangeStateAsync(kind, ToolWindowMode.Docked, ToolWindowEdge.Right));
+            Assert.Equal(ToolWindowState.DockedRight, crop.State.Value);
+            Assert.Same(view, tools.ViewOf(kind));
+            Assert.Same(crop, tab.Crop);
+
+            // Closing hides the tool for this crop only
+            await tools.CloseAsync(kind);
+            Settle(window);
+            Assert.Same(crop, tab.Crop);
+            Assert.True(service.IsCropping);
+            Assert.False(tools.IsOpen(kind));
+            Assert.True(vm.AppSettings.Activate().ShowCropWindow.Value);
+            Assert.Empty(dock.TakenEdges);
+            service.CloseCropControl();
+            await service.StartCropControlAsync();
+            Settle(window);
+            Assert.True(tools.IsOpen(kind));
+            Assert.Equal(ToolWindowEdge.Right, tools.EdgeOf(kind));
+            service.CloseCropControl();
+            Settle(window);
+            Assert.False(tools.IsOpen(kind));
+            Assert.True(vm.AppSettings.Activate().ShowCropWindow.Value);
+            Assert.Empty(dock.TakenEdges);
+        });
+    }
+
+    [AvaloniaFact]
+    public void CropTool_ContextMenuAndSettings_FollowTheWindowWithoutChangingTheSelection()
+        => WithWindow((window, vm, tab) =>
+        {
+            const SecondaryWindowKind kind = SecondaryWindowKind.Crop;
+            var tools = window.MainWindowInitializer.ToolWindows;
+            tab.Display(BitmapModel("a.jpg"));
+            using var crop = new CropViewModel(tab.Zoom, 400, 300);
+            tab.Crop = crop;
+            var surface = Assert.IsType<CropControl>(ViewOf(tab));
+            var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = surface };
+            typeof(VisualLayerManager)
+                .GetProperty("EnablePopupOverlayLayer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(layers, true);
+            window.Content = layers;
+            Settle(window);
+            crop.SetSelection(20, 30, 320, 180);
+
+            var settings = new CropSettingsView { DataContext = vm.Core };
+            var settingsWindow = new Window { Content = settings };
+            settingsWindow.Show();
+            try
+            {
+                var toggle = settings.ShowCropWindowToggleButton;
+                Assert.True(toggle.IsChecked);
+                Assert.False(surface.SizeBorder.IsVisible);
+                var hide = settings.HideSizePreviewWhenWindowIsOpenToggleButton;
+                Assert.True(hide.IsEnabled);
+                hide.IsChecked = false;
+                Settle(window);
+                Assert.True(surface.SizeBorder.IsVisible);
+                Assert.False(Settings.UIProperties.HideSizePreviewWhenWindowIsOpen);
+                hide.IsChecked = true;
+                Settle(window);
+                Assert.False(surface.SizeBorder.IsVisible);
+                Assert.IsAssignableFrom<Window>(TopLevel.GetTopLevel(tools.ViewOf(kind))).Close();
+                Settle(window);
+                Assert.False(tools.IsOpen(kind));
+                Assert.True(surface.SizeBorder.IsVisible);
+                Assert.True(toggle.IsChecked);
+                Assert.True(Settings.UIProperties.ShowCropWindow);
+                Assert.Same(crop, tab.Crop);
+
+                // Closing the window hides it for this crop. One click in the crop menu should reopen it.
+                surface.CropContextMenu.Open(surface);
+                Settle(window);
+                var actions = surface.CropContextMenu.Items.OfType<MenuItem>()
+                    .Where(item => item.CommandParameter is string).ToArray();
+                Assert.Equal(6, actions.Length);
+                Assert.All(actions, item => Assert.True(item.IsEffectivelyEnabled));
+                var show = surface.ShowCropWindowItem;
+                Assert.False(show.IsChecked);
+                ClickShowCropWindow();
+                Assert.True(toggle.IsChecked);
+                Assert.True(tools.IsOpen(kind));
+                Assert.True(show.IsChecked);
+                Assert.False(surface.SizeBorder.IsVisible);
+
+                // Ordinary menu clicks still update the preference in Settings.
+                ClickShowCropWindow();
+                Assert.False(tools.IsOpen(kind));
+                Assert.False(toggle.IsChecked);
+                Assert.False(show.IsChecked);
+                ClickShowCropWindow();
+                Assert.True(tools.IsOpen(kind));
+                Assert.True(toggle.IsChecked);
+                Assert.True(show.IsChecked);
+
+                toggle.IsChecked = false;
+                Settle(window);
+                Assert.False(tools.IsOpen(kind));
+                Assert.True(surface.SizeBorder.IsVisible);
+                Assert.False(hide.IsEnabled);
+                settings.ShowSizePreviewToggleButton.IsChecked = false;
+                Settle(window);
+                Assert.False(surface.SizeBorder.IsVisible);
+                Assert.False(Settings.UIProperties.ShowSizePreview);
+                settings.ShowSizePreviewToggleButton.IsChecked = true;
+                toggle.IsChecked = true;
+                Settle(window);
+                Assert.True(tools.IsOpen(kind));
+                Assert.False(surface.SizeBorder.IsVisible);
+                var view = Assert.IsType<CropView>(tools.ViewOf(kind));
+                view.CropWindowMenu.Open();
+                Settle(window);
+                var close = Assert.IsAssignableFrom<MenuItem>(view.CropWindowMenu.Items.Last());
+                close.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                Settle(window);
+                Assert.False(tools.IsOpen(kind));
+                Assert.False(show.IsChecked);
+                Assert.True(toggle.IsChecked);
+                Assert.Same(crop, tab.Crop);
+                Assert.Equal(new PixelArea(20, 30, 320, 180), crop.SourceSelection);
+
+                void ClickShowCropWindow()
+                {
+                    if (!surface.CropContextMenu.IsOpen)
+                    {
+                        surface.CropContextMenu.Open(surface);
+                        Settle(window);
+                    }
+
+                    var center = new Point(show.Bounds.Width / 2, show.Bounds.Height / 2);
+                    var point = show.TranslatePoint(center, window)!.Value;
+                    window.MouseDown(point, MouseButton.Left);
+                    window.MouseUp(point, MouseButton.Left);
+                    Settle(window);
+                }
+            }
+            finally
+            {
+                settingsWindow.Close();
+                window.Content = null;
+                tab.Crop = null;
+            }
+        });
 
     [AvaloniaFact]
     public void ScaleChanged_ToTwo_HalvesTheHandlesAndTheBorder()
@@ -163,6 +537,8 @@ public class CropControlTests
         => WithLaidOutCrop((tab, crop) =>
         {
             // The view shows 100 by 75 of the image from 300, 212.5, and the selection touches its top
+            tab.Crop!.WindowClosed.Value = true;
+            crop.UpdateLayout();
             tab.Crop!.SetSelection(320, 213, 40, 30);
 
             crop.ZoomPanControl.ShowChildAt(4, new Point(350, 250));
@@ -333,9 +709,8 @@ public class CropControlTests
 
             var selection = new Rect(tab.Crop.SelectionX.Value, tab.Crop.SelectionY.Value,
                 tab.Crop.SelectionWidth.Value, tab.Crop.SelectionHeight.Value);
-            var bounds = crop.SelectionBounds();
-            Assert.True(bounds.Contains(selection.TopLeft) && bounds.Contains(selection.BottomRight),
-                $"{selection} {bounds}");
+            Assert.True(visible.Contains(selection.TopLeft) && visible.Contains(selection.BottomRight),
+                $"{selection} {visible}");
             Assert.Equal(new Size(30, 40), selection.Size);
         });
 
@@ -418,12 +793,40 @@ public class CropControlTests
             Assert.True(tab.Orientation.Current.CurrentValue.IsFlipped);
         });
 
+    [AvaloniaTheory]
+    [InlineData(1, 300)]
+    [InlineData(4, 300)]
+    [InlineData(1, 600)]
+    public void OpeningCrop_SelectsEverySourcePixel(double zoom, int height)
+        => WithLaidOutCrop((_, _, tab, surface) =>
+        {
+            Assert.Equal(new PixelArea(0, 0, 400, (uint)height), tab.Crop!.SourceSelection);
+            Assert.Equal(400 / zoom, surface.VisibleSurfaceRect().Width, 5);
+        }, height, zoom);
+
     private static void WithLaidOutCrop(Action<TabViewModel, CropControl> test, double imageHeight = 300)
         => WithLaidOutCrop((_, _, tab, crop) => test(tab, crop), imageHeight);
 
-    // A crop of a 400 by 300 image shown at its pixel size in a view of the same size, hosted and laid out
+    private static void Drag(TestMainWindow window, Control handle, double dx, double dy,
+        RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        var from = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+        var to = new Point(from.X + dx, from.Y + dy);
+        window.MouseDown(from, MouseButton.Left, modifiers);
+        Dispatcher.UIThread.RunJobs();
+        modifiers |= RawInputModifiers.LeftMouseButton;
+        window.MouseMove(new Point(from.X + dx / 2, from.Y + dy / 2), modifiers);
+        Dispatcher.UIThread.RunJobs();
+        window.MouseMove(to, modifiers);
+        Dispatcher.UIThread.RunJobs();
+        window.MouseUp(to, MouseButton.Left, modifiers);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // A crop fitted to a width of 400 in a 400 by 300 view, hosted and laid out
     private static void WithLaidOutCrop(
-        Action<TestMainWindow, MainWindowViewModel, TabViewModel, CropControl> test, double imageHeight = 300)
+        Action<TestMainWindow, MainWindowViewModel, TabViewModel, CropControl> test, double imageHeight = 300,
+        double openingZoom = 1, double fitScale = 1)
         => WithWindow((window, vm, tab) =>
         {
             vm.ImageWidth.Value = 400;
@@ -431,9 +834,14 @@ public class CropControlTests
             vm.ScrollViewerWidth.Value = 400;
             vm.ScrollViewerHeight.Value = 300;
             tab.Display(BitmapModel("a.jpg"));
-            tab.Zoom.SetFitScale(1);
-            tab.Crop = new CropViewModel(tab.Zoom, 400, (uint)imageHeight, tab.Orientation);
+            tab.Zoom.SetFitScale(fitScale);
+            tab.Crop = new CropViewModel(tab.Zoom, (uint)(400 / fitScale), (uint)(imageHeight / fitScale), tab.Orientation);
             var crop = Assert.IsType<CropControl>(ViewOf(tab));
+            if (openingZoom > 1)
+            {
+                crop.SetZoomView(new ZoomView(openingZoom, 0.5, 0.5));
+            }
+
             window.Content = new ContentControl { Content = crop };
             Settle(window);
             Assert.True(crop.IsLoaded);

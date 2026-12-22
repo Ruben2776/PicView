@@ -41,7 +41,7 @@ What `Confirm` does in the Dialog Input Mode: the top dialog's main button, such
 _Avoid_: Enter action, OK button
 
 **Non-blocking Input Mode**:
-An Input Mode that overrides specific Actions, disallows Actions that need a still image (such as `Crop`), and lets every other Keybind work as usual. Motion Photo, Animated Image and Gallery are non-blocking.
+An Input Mode that overrides specific Actions, disallows Actions that need a still image (such as `Crop` and `Panorama`), and lets every other Keybind work as usual. Motion Photo, Animated Image, Gallery and Panorama are non-blocking. Panorama ranks below Gallery and disallows turning, flipping and `Crop`, since the sphere is not the flat picture.
 _Avoid_: Overlay mode, passive mode
 
 **Window Action**:
@@ -62,6 +62,22 @@ _Avoid_: Current window, focused window
 **Tool Window**:
 A window that works on images. Most work on what their Main Window shows: Print, Image Information, Resize Image and Convert. A Main Window has at most one of each, and they close with it. Effects works on the active tab of the Active Main Window instead, following it as the user switches windows: PicView has at most one, and it stays open until it is closed or the last Main Window closes. Batch Resize works on files the user picks: PicView has at most one, it belongs to no Main Window, and it stays open when the Main Window it was opened from closes.
 _Avoid_: Secondary window, child window, dialog
+
+**Tool Window State**:
+How a Tool Window that works on what its Main Window shows is presented: **Windowed**, **Floating**, or **Docked** at one side. The user changes it from the Tool Window's right-click menu, which also closes it. Each tool remembers its state for the whole app and opens in it; with nothing remembered it opens Windowed. Changing the state of an open Tool Window changes only that one: the same tool open in another Main Window stays as it is. Batch Resize and the App Windows have no state and are always decorated windows.
+_Avoid_: Dock mode, view mode, window mode (that is a Main Window's Window Mode)
+
+**Windowed**:
+The Tool Window State where the tool is a window of its own with its title bar.
+_Avoid_: Normal (that is a Window Mode), standalone, undocked
+
+**Floating**:
+The Tool Window State where the tool is a window with no title bar and no window decorations, owned by its Main Window on every platform, so it stays above it. It is moved by dragging its empty background. It shares its remembered size and position with Windowed.
+_Avoid_: Popup, overlay, undocked
+
+**Docked**:
+The Tool Window State where the tool sits inside its Main Window at one side, left or right, the whole height of the window, with no title bar. A side holds at most one Tool Window, and a taken side cannot be chosen. It spans every tab and sits outside a Docked Gallery at the same side. A splitter sets its width, remembered per tool; a tool that cannot resize takes the width of its content; a tool with a docked width, such as Image Information, takes the Unused Space, down to its least width, which the Main Window then cannot be narrowed below. It is Reserved Space, and it stays shown in fullscreen and when the interface is hidden. A tool remembered as Docked whose side is taken opens Windowed that once and stays remembered as Docked.
+_Avoid_: Pinned, attached, side panel
 
 **Interface Visibility**:
 Which of a Main Window's bars show, their heights, and whether the hover bar may show. Derived from the window's own three interface settings and its Window Mode: fullscreen hides every bar; otherwise the titlebar follows the interface setting, the bottom bar shows only when the interface shows and its setting is on, and the hover bar may show when its setting is on and no bottom bar shows. The window derives it; nothing sets it.
@@ -143,6 +159,10 @@ _Avoid_: TabFileHistory, restored tabs, workspace
 
 ## Images
 
+**Crop Selection**:
+The rectangle of whole image pixels a **Tab** will save or copy when cropping, measured as the image appears in its current **Orientation**. It starts as the whole image, even when zoomed in, and can be as small as one pixel in freeform.
+_Avoid_: Crop box, visible area
+
 **Side-by-Side Pair**:
 Two images a tab shows beside each other when its Main Window's Side-by-Side is on: the shown image and its partner, the next image in the list. Going to the last image, whether by opening it, jumping to it, reloading it or turning Side-by-Side on, shows the pair that ends with it: the image before it and the last image. With looping, the last image pairs with the first instead. Only a list of one image shows alone. Paired navigation moves by two images at a time and always ends on a full pair. The gallery marks both images of the pair.
 _Avoid_: Dual view, two-up, double view
@@ -170,6 +190,10 @@ _Avoid_: Frame rate, frame delay, animation speed
 **Frame Step**:
 Pausing an animated image and moving it one frame forward or back, `NextFrame` and `PrevFrame`. It wraps from the last frame to the first and back.
 _Avoid_: Frame advance, fast-forward, rewind, seek
+
+**Panorama**:
+A 360 photo, stored as an equirectangular image in which the whole sphere is flattened into a 2:1 picture. A Tab shows one as a sphere the view is turned inside of, drawn from a copy of the shown image. Dragging turns it, the wheel and the zoom Actions (`ZoomIn`, `ZoomOut`) widen or narrow the view, `ResetZoom` resets it, `PlayPause` starts a slow drift, the arrow keys step it, and `Panorama` or Escape closes it. Showing another image, switching Tabs, side-by-side, comparison, `Crop` and Close image close it. A close the user asked for is remembered until another image is shown, and opening the sphere again by hand takes it back. Only a file whose `GPano` XMP packet says it is a panorama opens by itself; the 2:1 shape is still recognized, but only makes the picture openable with `Panorama`.
+_Avoid_: 360 viewer, VR photo, spherical photo, panorama mode
 
 **AI Metadata**:
 What an AI image generator stored in the image about how it made it: the prompt, the negative prompt, the generation settings and the raw text or JSON they came from. Automatic1111 and its forks, ComfyUI, NovelAI and InvokeAI write it, in a PNG text chunk, the Exif UserComment, the JPEG comment, or hidden in the pixels. Only the Automatic1111 kind in a PNG's `parameters` chunk or a JPEG's or WebP's UserComment can be edited.
@@ -298,8 +322,12 @@ The setting that lets an image scale past its native pixel size to fill the Avai
 _Avoid_: Stretch, upscale
 
 **Reserved Space**:
-The parts of the window that are not the image: titlebar, tab strip, bottom bar and a Docked Gallery. It is taken away before the image is fitted. The tab strip is part of it only while the window has two or more tabs, so the window is fitted again whenever the strip shows or hides, with AutoFit on or off.
+The parts of the window that are not the image: titlebar, tab strip, bottom bar, a Docked Gallery and every Docked Tool Window. It is taken away before the image is fitted. The tab strip is part of it only while the window has two or more tabs, so the window is fitted again whenever the strip shows or hides, with AutoFit on or off.
 _Avoid_: UI size, chrome, container
+
+**Unused Space**:
+The width a Main Window has beyond what the image uses when its width is not limited: the image at the scale its height gives it, with the scrollbar and a Docked Gallery at the side. With AutoFit, the width of the Work Area, less the Screen Margin, beyond the window AutoFit would size with no Docked Tool Window. A Docked Tool Window with a docked width takes it.
+_Avoid_: Free space, empty space, leftover width
 
 **Available Area**:
 The largest area the image may fill: the screen in fullscreen, the work area minus the Screen Margin with AutoFit, else the window's current size, each minus the Reserved Space.

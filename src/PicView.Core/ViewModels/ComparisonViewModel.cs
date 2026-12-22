@@ -10,11 +10,11 @@ namespace PicView.Core.ViewModels;
 /// <summary>
 /// A tab's comparison: which two images show as A and B, and the per-tab swap, pin, overrides and alignment.
 /// A is the override for A or else the primary, B the override for B or else the secondary; a swap exchanges them.
-/// The comparison preferences write through to <see cref="AppSettings.Comparison"/>, each followed by a save.
+/// The comparison preferences write through to <see cref="ComparisonConfig.Settings"/>, which the tab saves as the
+/// comparison ends.
 /// </summary>
 public sealed class ComparisonViewModel : IDisposable
 {
-    private readonly Action _save;
     private readonly Func<ImageModel, IDisposable?>? _hold;
 
     private ImageModel _primary;
@@ -107,15 +107,14 @@ public sealed class ComparisonViewModel : IDisposable
     /// when the image is not cached: the tab's <see cref="Navigation.SharedImageCache.Hold"/>. A pinned primary is
     /// held, since the tab browses away from it.
     /// </param>
-    public ComparisonViewModel(ImageModel primary, ImageModel? secondary, Action save,
+    public ComparisonViewModel(ImageModel primary, ImageModel? secondary,
         Func<ImageModel, IDisposable?>? hold = null)
     {
         _primary = primary;
         _secondary = secondary;
-        _save = save;
         _hold = hold;
 
-        var saved = Settings.Comparison!;
+        var saved = ComparisonConfig.Settings;
         Mode = new BindableReactiveProperty<ComparisonMode>(saved.Mode);
         OverlayOpacity = new BindableReactiveProperty<double>(saved.OverlayOpacity);
         SplitRatio = new BindableReactiveProperty<double>(saved.SplitRatio);
@@ -125,14 +124,14 @@ public sealed class ComparisonViewModel : IDisposable
         IsStretchFill = new BindableReactiveProperty<bool>(saved.IsStretchFill);
         BarPosition = new BindableReactiveProperty<ComparisonBarPosition>(saved.BarPosition);
 
-        Follow(Mode, static value => Settings.Comparison!.Mode = value);
-        Follow(OverlayOpacity, static value => Settings.Comparison!.OverlayOpacity = value);
-        Follow(SplitRatio, static value => Settings.Comparison!.SplitRatio = value);
-        Follow(BlinkInterval, static value => Settings.Comparison!.BlinkInterval = value);
-        Follow(IsSplitHorizontal, static value => Settings.Comparison!.IsSplitHorizontal = value);
-        Follow(IsBlinkFast, static value => Settings.Comparison!.IsBlinkFast = value);
-        Follow(IsStretchFill, static value => Settings.Comparison!.IsStretchFill = value);
-        Follow(BarPosition, static value => Settings.Comparison!.BarPosition = value);
+        Follow(Mode, static value => ComparisonConfig.Settings.Mode = value);
+        Follow(OverlayOpacity, static value => ComparisonConfig.Settings.OverlayOpacity = value);
+        Follow(SplitRatio, static value => ComparisonConfig.Settings.SplitRatio = value);
+        Follow(BlinkInterval, static value => ComparisonConfig.Settings.BlinkInterval = value);
+        Follow(IsSplitHorizontal, static value => ComparisonConfig.Settings.IsSplitHorizontal = value);
+        Follow(IsBlinkFast, static value => ComparisonConfig.Settings.IsBlinkFast = value);
+        Follow(IsStretchFill, static value => ComparisonConfig.Settings.IsStretchFill = value);
+        Follow(BarPosition, static value => ComparisonConfig.Settings.BarPosition = value);
 
         IsOverlay = Is(ComparisonMode.Overlay);
         IsSplit = Is(ComparisonMode.Split);
@@ -366,11 +365,7 @@ public sealed class ComparisonViewModel : IDisposable
 
     private void Follow<T>(BindableReactiveProperty<T> preference, Action<T> write)
     {
-        preference.Skip(1).Subscribe(value =>
-        {
-            write(value);
-            _save();
-        }, DebugHelper.LogError(nameof(ComparisonViewModel), nameof(Follow)));
+        preference.Skip(1).Subscribe(write, DebugHelper.LogError(nameof(ComparisonViewModel), nameof(Follow)));
     }
 
     private void ReleaseOverrides()

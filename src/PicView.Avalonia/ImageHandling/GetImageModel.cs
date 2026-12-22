@@ -11,6 +11,7 @@ using PicView.Core.ImageDecoding;
 using PicView.Core.Models;
 using PicView.Core.MotionPhoto;
 using PicView.Core.Navigation.Tiff;
+using PicView.Core.Panorama;
 using PicView.Core.Svg;
 using PicView.Core.ViewModels;
 
@@ -565,7 +566,37 @@ public static class GetImageModel
                 break;
         }
 
-        TryDetectMotionPhoto(fileInfo, magickImage, imageModel);
+        var xmpPacket = ReadXmpPacket(fileInfo, magickImage, imageModel);
+        TryDetectMotionPhoto(fileInfo, xmpPacket, imageModel);
+        TryDetectPanorama(magickImage, xmpPacket, imageModel);
+    }
+
+    /// <summary>
+    /// Reads the XMP packet of a decoded bitmap once, for the detectors to share. Only the camera formats are
+    /// read, since only they carry motion photo or panorama metadata; any other file gets none.
+    /// </summary>
+    private static string? ReadXmpPacket(FileInfo fileInfo, MagickImage magickImage, ImageModel imageModel)
+    {
+        if (imageModel.ImageType is not ImageType.Bitmap)
+        {
+            return null;
+        }
+
+        if (!MotionPhotoDetector.IsMotionPhotoExtension(fileInfo.Extension))
+        {
+            return null;
+        }
+
+        try
+        {
+            var xmpProfile = magickImage.GetXmpProfile();
+            return xmpProfile is null ? null : Encoding.UTF8.GetString(xmpProfile.ToByteArray());
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(GetImageModel), nameof(ReadXmpPacket), e);
+            return null;
+        }
     }
 
     internal static bool IsAnimatedGif(FileInfo fileInfo)
@@ -607,7 +638,7 @@ public static class GetImageModel
     /// Only the video location metadata is recorded here; the video bytes are extracted
     /// on demand when playback starts.
     /// </summary>
-    private static void TryDetectMotionPhoto(FileInfo fileInfo, MagickImage magickImage, ImageModel imageModel)
+    private static void TryDetectMotionPhoto(FileInfo fileInfo, string? xmpPacket, ImageModel imageModel)
     {
         if (imageModel.ImageType is not ImageType.Bitmap)
         {
@@ -619,20 +650,6 @@ public static class GetImageModel
             return;
         }
 
-        string? xmpPacket = null;
-        try
-        {
-            var xmpProfile = magickImage.GetXmpProfile();
-            if (xmpProfile is not null)
-            {
-                xmpPacket = Encoding.UTF8.GetString(xmpProfile.ToByteArray());
-            }
-        }
-        catch (Exception e)
-        {
-            DebugHelper.LogDebug(nameof(GetImageModel), nameof(TryDetectMotionPhoto), e);
-        }
-
         var info = MotionPhotoDetector.TryDetect(fileInfo, xmpPacket);
         if (info is null)
         {
@@ -641,6 +658,29 @@ public static class GetImageModel
 
         imageModel.ImageType = ImageType.MotionPhoto;
         imageModel.MotionPhoto = info;
+    }
+
+    /// <summary>
+    /// Checks whether a decoded still image is a 360° panorama, from its GPano metadata or else from the
+    /// 2:1 shape one always has, and records the geometry so the viewer can open it as a sphere.
+    /// </summary>
+    private static void TryDetectPanorama(MagickImage magickImage, string? xmpPacket, ImageModel imageModel)
+    {
+        if (imageModel.ImageType is not ImageType.Bitmap)
+        {
+            return;
+        }
+
+        // Upright already: an image whose EXIF orientation turns it is decoded by ImageMagick into this same instance,
+        // which AutoOrient turns in place, so its size is the shown bitmap's and not the pinged one
+        var width = magickImage.Width;
+        var height = magickImage.Height;
+        if (width is 0 || height is 0)
+        {
+            return;
+        }
+
+        imageModel.Panorama = PanoramaDetector.TryDetect(width, height, xmpPacket);
     }
 
     #endregion

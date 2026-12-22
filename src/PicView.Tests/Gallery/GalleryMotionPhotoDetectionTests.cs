@@ -86,7 +86,7 @@ public sealed class GalleryMotionPhotoDetectionTests : IDisposable
         {
             Width = 800,
             Height = 200,
-            DataContext = new MainWindowViewModel(null!, new TranslationViewModel(), StartedSettings.New(),
+            DataContext = new MainWindowViewModel(null!, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
                 gallerySettings),
             Content = viewer
         };

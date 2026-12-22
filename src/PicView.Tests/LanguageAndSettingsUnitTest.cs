@@ -47,6 +47,18 @@ public class LanguageAndSettingsUnitTest
     }
 
     [Fact]
+    public void DoubleClickBehavior_ToggleZoomTo100_StaysAfterSavingAndLoading()
+    {
+        var settings = GetDefaults();
+        settings.UIProperties!.DoubleClickBehavior = 3;
+
+        var json = JsonSerializer.Serialize(settings, SettingsGenerationContext.Default.AppSettings);
+        var loaded = JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings);
+
+        Assert.Equal(3, EnsureSettings(loaded!).UIProperties!.DoubleClickBehavior);
+    }
+
+    [Fact]
     public void EscLeavesFullscreen_MissingFromSavedSettings_IsOn()
     {
         const string json = """{ "WindowProperties": { "Fullscreen": true } }""";

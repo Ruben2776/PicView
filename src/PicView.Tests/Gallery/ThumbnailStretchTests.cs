@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 using PicView.Avalonia.Gallery;
 using PicView.Avalonia.Views.Config;
 using PicView.Core.Config;
@@ -48,56 +49,59 @@ public class ThumbnailStretchTests
     }
 
     [AvaloniaTheory]
-    [InlineData("DockedGalleryComboBox", "DockedGallerySquareItem", GalleryStretchMode.Square)]
-    [InlineData("DockedGalleryComboBox", "DockedGalleryFillSquareItem", GalleryStretchMode.FillSquare)]
-    [InlineData("FullGalleryComboBox", "FullGallerySquareItem", GalleryStretchMode.Square)]
-    [InlineData("FullGalleryComboBox", "FullGalleryFillSquareItem", GalleryStretchMode.FillSquare)]
-    public void SettingsComboBox_PickingAnItem_SetsThatThumbnailStretch(string comboBoxName, string itemName,
-        GalleryStretchMode expected)
+    [InlineData(GalleryStretchMode.Square)]
+    [InlineData(GalleryStretchMode.FillSquare)]
+    public void DockedStretchButton_Clicked_SetsThatThumbnailStretch(GalleryStretchMode expected)
     {
         var (gallerySettings, view) = ShowGallerySettings();
-        var isDocked = comboBoxName == "DockedGalleryComboBox";
         var stored = (Settings.Gallery.DockedGalleryStretchMode, Settings.Gallery.ExpandedGalleryStretchMode);
+        var button = view.FindControl<Button>($"DockedStretch{expected}Button")!;
 
-        view.FindControl<ComboBox>(comboBoxName)!.SelectedItem = view.FindControl<ComboBoxItem>(itemName);
+        button.Command!.Execute(button.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
 
         // The Active Main Window's, which it stores only when it closes
         Assert.Equal(stored, (Settings.Gallery.DockedGalleryStretchMode, Settings.Gallery.ExpandedGalleryStretchMode));
-        if (isDocked)
-        {
-            Assert.Equal(expected, gallerySettings.DockedGalleryStretchMode.Value);
-            Assert.Equal(expected == GalleryStretchMode.Square, gallerySettings.IsDockedStretchSquare.Value);
-            Assert.Equal(expected == GalleryStretchMode.FillSquare, gallerySettings.IsDockedStretchSquareFill.Value);
-        }
-        else
-        {
-            Assert.Equal(expected, gallerySettings.ExpandedGalleryStretchMode.Value);
-            Assert.Equal(expected == GalleryStretchMode.Square, gallerySettings.IsExpandedStretchSquare.Value);
-            Assert.Equal(expected == GalleryStretchMode.FillSquare, gallerySettings.IsExpandedStretchSquareFill.Value);
-        }
+        Assert.Equal(expected, gallerySettings.DockedGalleryStretchMode.Value);
+        Assert.Equal(expected == GalleryStretchMode.Square, gallerySettings.IsDockedStretchSquare.Value);
+        Assert.Equal(expected == GalleryStretchMode.FillSquare, gallerySettings.IsDockedStretchSquareFill.Value);
     }
 
     [AvaloniaTheory]
-    [InlineData("DockedGalleryComboBox", "DockedGallerySquareItem", GalleryStretchMode.Square)]
-    [InlineData("DockedGalleryComboBox", "DockedGalleryFillSquareItem", GalleryStretchMode.FillSquare)]
-    [InlineData("DockedGalleryComboBox", "DockedGalleryUniformItem", GalleryStretchMode.Uniform)]
-    [InlineData("FullGalleryComboBox", "FullGallerySquareItem", GalleryStretchMode.Square)]
-    [InlineData("FullGalleryComboBox", "FullGalleryFillSquareItem", GalleryStretchMode.FillSquare)]
-    [InlineData("FullGalleryComboBox", "FullGalleryUniformToFillItem", GalleryStretchMode.UniformToFill)]
-    public void SettingsComboBox_GalleryMenuSetsStretch_ShowsIt(string comboBoxName, string itemName,
-        GalleryStretchMode mode)
+    [InlineData(GalleryStretchMode.Square)]
+    [InlineData(GalleryStretchMode.FillSquare)]
+    [InlineData(GalleryStretchMode.Uniform)]
+    public void DockedStretchButton_GalleryMenuSetsStretch_MarksItCurrent(GalleryStretchMode mode)
     {
         var (gallerySettings, view) = ShowGallerySettings();
-        var comboBox = view.FindControl<ComboBox>(comboBoxName)!;
 
-        // Pick something else in the combo box first, so it has to follow the menu rather than keep its selection
-        comboBox.SelectedIndex = mode is GalleryStretchMode.Uniform ? 1 : 0;
-        var command = comboBoxName == "DockedGalleryComboBox"
-            ? gallerySettings.SetDockedStretchModeCommand
-            : gallerySettings.SetExpandedStretchModeCommand;
-        command.Execute(mode);
+        // Another stretch first, so the buttons have to follow the menu
+        gallerySettings.SetDockedStretchModeCommand.Execute(mode is GalleryStretchMode.Uniform
+            ? GalleryStretchMode.Square
+            : GalleryStretchMode.Uniform);
+        gallerySettings.SetDockedStretchModeCommand.Execute(mode);
+        Dispatcher.UIThread.RunJobs();
 
-        Assert.Same(view.FindControl<ComboBoxItem>(itemName), comboBox.SelectedItem);
+        Assert.True(view.FindControl<Button>($"DockedStretch{mode}Button")!.Classes.Contains("current"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(GalleryStretchMode.Square)]
+    [InlineData(GalleryStretchMode.FillSquare)]
+    public void GridStretchButton_GalleryMenuSetsStretch_MarksItCurrent(GalleryStretchMode mode)
+    {
+        var (gallerySettings, view) = ShowGallerySettings();
+        gallerySettings.SetExpandedDisplayModeCommand.Execute(GalleryDisplayMode.Grid);
+
+        gallerySettings.SetExpandedStretchModeCommand.Execute(mode);
+        Dispatcher.UIThread.RunJobs();
+
+        var button = view.FindControl<Button>($"GridStretch{mode}Button")!;
+        Assert.True(button.Classes.Contains("current"));
+        Assert.Equal(mode, gallerySettings.ExpandedGalleryStretchMode.Value);
+        Assert.True(mode is GalleryStretchMode.Square
+            ? gallerySettings.IsExpandedStretchSquare.Value
+            : gallerySettings.IsExpandedStretchSquareFill.Value);
     }
 
     [Theory]
@@ -129,7 +133,7 @@ public class ThumbnailStretchTests
         var core = new CoreViewModel(null, _ => new ImageModel(),
             saveGallerySettings: static () => ValueTask.FromResult(true));
         core.GallerySettings.Start();
-        var vm = new MainWindowViewModel(core, core.Translation, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         vm.WindowSettings.Gallery.Start();
         core.MainWindows.MainWindows.Add(vm);
         core.MainWindows.ActiveWindow.Value = vm;
