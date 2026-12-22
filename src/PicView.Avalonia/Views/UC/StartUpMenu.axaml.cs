@@ -45,29 +45,31 @@ public partial class StartUpMenu : UserControl
         OpenLastFileButton.Click += OpenLastFileButtonOnClick;
 
         // The last file is part of File History, so the button follows it
-        if (TopLevel.GetTopLevel(this) is MainWindow { ViewModel: { } viewModel })
+        if (TopLevel.GetTopLevel(this) is not MainWindow { DataContext: MainWindowViewModel viewModel })
         {
-            // A tab that has not opened a source yet still takes the dock commands, so docking from the menu sets how
-            // the gallery shows once the ImageViewer opens; the tab's first open calls it again, which does nothing
-            if (DataContext is TabViewModel tab)
-            {
-                tab.Gallery.Initialize(viewModel.GallerySettings);
-            }
-
-            _fileHistorySubscription?.Dispose();
-            _fileHistorySubscription = viewModel.GlobalSettings.IsFileHistoryEnabled.Subscribe(isEnabled =>
-                {
-                    if (Dispatcher.UIThread.CheckAccess())
-                    {
-                        OpenLastFileButton.IsEnabled = isEnabled;
-                    }
-                    else
-                    {
-                        Dispatcher.UIThread.Post(() => OpenLastFileButton.IsEnabled = isEnabled);
-                    }
-                },
-                DebugHelper.LogError(nameof(StartUpMenu), nameof(StartUpMenu_Loaded)));
+            return;
         }
+        
+        // A tab that has not opened a source yet still takes the dock commands, so docking from the menu sets how
+        // the gallery shows once the ImageViewer opens; the tab's first open calls it again, which does nothing
+        if (DataContext is TabViewModel tab)
+        {
+            tab.Gallery.Initialize(viewModel.GallerySettings);
+        }
+
+        _fileHistorySubscription?.Dispose();
+        _fileHistorySubscription = viewModel.GlobalSettings.IsFileHistoryEnabled.Subscribe(isEnabled =>
+            {
+                if (Dispatcher.UIThread.CheckAccess())
+                {
+                    OpenLastFileButton.IsEnabled = isEnabled;
+                }
+                else
+                {
+                    Dispatcher.UIThread.Post(() => OpenLastFileButton.IsEnabled = isEnabled);
+                }
+            },
+            DebugHelper.LogError(nameof(StartUpMenu), nameof(StartUpMenu_Loaded)));
 
         PasteButton.PointerEntered += PasteButtonOnPointerEntered;
         PasteButton.PointerExited += PasteButtonOnPointerExited;

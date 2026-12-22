@@ -3,8 +3,17 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
-    x:DataType="viewModels:TabViewModel"
-    Background="{DynamicResource StartUpMenuBackground}">
+    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
+    x:DataType="viewModels:TabViewModel">
+    <UserControl.Styles>
+        <Style Selector="uc|StartUpMenu">
+            <Setter Property="Background" Value="{DynamicResource StartUpMenuBackground}" />
+        </Style>
+        <!--  The class ThemeManager.ApplyBackdrop sets on the window, so the menu follows the backdrop setting  -->
+        <Style Selector=":is(Window).backdrop-transparent uc|StartUpMenu">
+            <Setter Property="Background" Value="{DynamicResource StartUpMenuBackgroundNoTransparency}" />
+        </Style>
+    </UserControl.Styles>
     <UserControl.Resources>
         <SolidColorBrush x:Key="SelectFileBrush" Color="{DynamicResource StartUpMenuForeground}" />
         <SolidColorBrush x:Key="OpenLastFileBrush" Color="{DynamicResource StartUpMenuForeground}" />

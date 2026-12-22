@@ -21,18 +21,6 @@ namespace PicView.Avalonia.Views.Main;
 
 public partial class MainView : UserControl
 {
-    /// <summary>
-    /// Runs the Contextual Action an item of the Animation menu names in its <c>Tag</c>, as its Keybind would on an
-    /// animated image.
-    /// </summary>
-    private void AnimationMenuItem_OnClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm && sender is MenuItem { Tag: string contextualAction })
-        {
-            AnimatedImageActions.TryRun(TopLevel.GetTopLevel(this) as MainWindow, vm, contextualAction);
-        }
-    }
-
     public MainView()
     {
         InitializeComponent();
@@ -66,7 +54,7 @@ public partial class MainView : UserControl
             PointerPressed += PointerPressedBehavior;
 
             MainTabControl.SelectionChanged += MainTabControlOnSelectionChanged;
-
+    
             if (TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
             {
                 return;
@@ -82,6 +70,18 @@ public partial class MainView : UserControl
                 Dispatcher.UIThread.Post(() => AltButtonsPanel.Margin =
                     shown ? new Thickness(0, SizeDefaults.TabHeight, 0, 0) : new Thickness(0))));
         };
+    }
+    
+    /// <summary>
+    /// Runs the Contextual Action an item of the Animation menu names in its <c>Tag</c>, as its Keybind would on an
+    /// animated image.
+    /// </summary>
+    private void AnimationMenuItem_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm && sender is MenuItem { Tag: string contextualAction })
+        {
+            AnimatedImageActions.TryRun(TopLevel.GetTopLevel(this) as MainWindow, vm, contextualAction);
+        }
     }
 
     private void MainTabControlOnSelectionChanged(object? sender, SelectionChangedEventArgs e)

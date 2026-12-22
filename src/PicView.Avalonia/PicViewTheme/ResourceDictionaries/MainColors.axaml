@@ -122,6 +122,12 @@
                 Stretch="Fill"
                 TileMode="FlipXY"
                 x:Key="StartUpMenuBackground" />
+            <ImageBrush
+                DestinationRect="0,0,200,200"
+                Source="/PicViewTheme/Resources/noisy-texture-200x200-o4-d31-c-161616-t0.png"
+                Stretch="Fill"
+                TileMode="FlipXY"
+                x:Key="StartUpMenuBackgroundNoTransparency" />
             <Color x:Key="StartUpMenuForeground">#DDDDDD</Color>
 
             <!--  PopUp  -->
@@ -295,6 +301,7 @@
 
             <!--  StartUpMenu  -->
             <Color x:Key="StartUpMenuBackground">#fff</Color>
+            <Color x:Key="StartUpMenuBackgroundNoTransparency">#fff</Color>
             <Color x:Key="StartUpMenuForeground">#FF616161</Color>
 
             <!--  PopUp  -->

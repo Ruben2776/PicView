@@ -1,7 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using PicView.Avalonia.ColorManagement;
+using PicView.Avalonia.Views.UC;
 using PicView.Core.ColorHandling;
 
 namespace PicView.Tests.ColorManagement;
@@ -157,5 +160,53 @@ public class ThemeManagerBackdropTests
         WindowBackdrops.Write(Settings.Theme, WindowBackdrop.None);
         var underNone = Assert.IsType<SolidColorBrush>(BackgroundManager.DetermineAndGetTransparentBg());
         Assert.NotEqual(Colors.Transparent, underNone.Color);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StartUpMenu_FollowsTheBackdropWhileShown(bool dark)
+    {
+        var application = Application.Current!;
+        var previousTheme = application.RequestedThemeVariant;
+        var theme = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        application.RequestedThemeVariant = theme;
+        WindowBackdrops.Write(Settings.Theme, WindowBackdrop.Blur);
+        var menu = new StartUpMenu();
+        var window = new Window { Content = menu };
+        ThemeManager.ApplyBackdrop(window);
+        window.Show();
+        try
+        {
+            AssertBackground("StartUpMenuBackground");
+
+            WindowBackdrops.Write(Settings.Theme, WindowBackdrop.Transparent);
+            ThemeManager.ApplyBackdrop(window);
+            AssertBackground("StartUpMenuBackgroundNoTransparency");
+
+            WindowBackdrops.Write(Settings.Theme, WindowBackdrop.None);
+            ThemeManager.ApplyBackdrop(window);
+            AssertBackground("StartUpMenuBackground");
+        }
+        finally
+        {
+            window.Close();
+            application.RequestedThemeVariant = previousTheme;
+        }
+
+        return;
+
+        void AssertBackground(string key)
+        {
+            Assert.True(application.TryGetResource(key, theme, out var expected));
+            if (expected is Color color)
+            {
+                Assert.Equal(color, Assert.IsAssignableFrom<ISolidColorBrush>(menu.Background).Color);
+            }
+            else
+            {
+                Assert.Same(expected, menu.Background);
+            }
+        }
     }
 }
