@@ -75,20 +75,22 @@ public static class NaturalStringComparer
                     return caseCompare;
                 }
 
-                if (ca != cb)
-                {
-                    int ordinalCompare = ca.CompareTo(cb);
-                    if (ordinalCompare != 0)
-                    {
-                        return ordinalCompare;
-                    }
-                }
-
                 i++;
                 j++;
             }
         }
 
-        return a.Length.CompareTo(b.Length);
+        if (i < a.Length)
+        {
+            return 1;
+        }
+
+        if (j < b.Length)
+        {
+            return -1;
+        }
+
+        int finalLengthCompare = a.Length.CompareTo(b.Length);
+        return finalLengthCompare != 0 ? finalLengthCompare : string.CompareOrdinal(a, b);
     }
 }
