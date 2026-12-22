@@ -200,8 +200,8 @@ public static class ExifFunctions
         if (input.Contains('/'))
         {
             var parts = input.Split('/');
-            if (parts.Length == 2 && double.TryParse(parts[0], CultureInfo.InvariantCulture, out var num) &&
-                double.TryParse(parts[1], CultureInfo.InvariantCulture, out var den))
+            if (parts.Length == 2 && TryParseNumber(parts[0], out var num) &&
+                TryParseNumber(parts[1], out var den))
             {
                 if (den == 0)
                 {
@@ -229,7 +229,7 @@ public static class ExifFunctions
         }
 
         // Handle decimal format
-        if (!double.TryParse(input, CultureInfo.InvariantCulture, out var val))
+        if (!TryParseNumber(input, out var val) || val < 0)
         {
             return false;
         }
@@ -271,12 +271,30 @@ public static class ExifFunctions
         }
 
         // Handle decimal format
-        if (!double.TryParse(input, CultureInfo.InvariantCulture, out var val))
+        if (!TryParseNumber(input, out var val))
         {
             return false;
         }
 
         result = new SignedRational(val);
         return true;
+    }
+
+    // NumberStyles.Float leaves out AllowThousands, so a comma in "2,8" is not read as 28.
+    private static bool TryParseNumber(string text, out double value)
+    {
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+        {
+            return double.IsFinite(value);
+        }
+
+        if (!string.Equals(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator, ".", StringComparison.Ordinal) &&
+            double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value))
+        {
+            return double.IsFinite(value);
+        }
+
+        value = 0;
+        return false;
     }
 }
