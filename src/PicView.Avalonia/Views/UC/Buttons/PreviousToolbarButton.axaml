@@ -6,6 +6,7 @@
     Command="{CompiledBinding RunActionCommand}"
     CommandParameter="{x:Static keybindings:Actions.Prev}"
     Data="{StaticResource FilledArrowLeftGeometry}"
+    IsIconDirectional="True"
     Foreground="{DynamicResource BottomBarForegroundColor}"
     Height="{CompiledBinding BottombarHeight.Value}"
     IconHeight="16"

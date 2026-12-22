@@ -68,6 +68,7 @@
                     Padding="8"
                     Classes="TStyle"
                     DockPanel.Dock="Left"
+                    FlowDirection="LeftToRight"
                     Focusable="True"
                     FontFamily="/Assets/Fonts/Roboto-Regular.ttf#Roboto"
                     Foreground="{DynamicResource MainTextColor}"

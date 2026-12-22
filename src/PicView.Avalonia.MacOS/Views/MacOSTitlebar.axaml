@@ -14,68 +14,71 @@
 
     <DockPanel
         Background="{DynamicResource TitleBarBackgroundColor}"
+        FlowDirection="LeftToRight"
         LastChildFill="True"
         x:Name="TopWindowBorder">
 
-        <!--  Traffic lights reserved  -->
+        <!--  Traffic lights reserved: macOS keeps them at the left in a right to left interface too  -->
         <Rectangle DockPanel.Dock="Left" Width="72" />
 
-        <customControls:IconButton
-            Background="Transparent"
-            BorderBrush="{DynamicResource TitleBarBorderColor}"
-            BorderThickness="0"
-            Classes="AltHover"
-            Command="{CompiledBinding TopTitlebarViewModel.ToggleDropDownMenuCommand}"
-            DockPanel.Dock="Right"
-            Foreground="{DynamicResource TitleBarForeground}"
-            Icon="{StaticResource ChevronDownImage}"
-            IconHeight="13"
-            IconWidth="13"
-            IsRepeatEnabled="False"
-            IsTabStop="False"
-            Width="30"
-            x:Name="DropDownMenuButton" />
+        <DockPanel FlowDirection="{DynamicResource InterfaceFlowDirection}" LastChildFill="True">
+            <customControls:IconButton
+                Background="Transparent"
+                BorderBrush="{DynamicResource TitleBarBorderColor}"
+                BorderThickness="0"
+                Classes="AltHover"
+                Command="{CompiledBinding TopTitlebarViewModel.ToggleDropDownMenuCommand}"
+                DockPanel.Dock="Right"
+                Foreground="{DynamicResource TitleBarForeground}"
+                Icon="{StaticResource ChevronDownImage}"
+                IconHeight="13"
+                IconWidth="13"
+                IsRepeatEnabled="False"
+                IsTabStop="False"
+                Width="30"
+                x:Name="DropDownMenuButton" />
 
-        <customControls:IconButton
-            Background="Transparent"
-            BorderBrush="{DynamicResource TitleBarBorderColor}"
-            BorderThickness="0"
-            Classes="AltHover"
-            Command="{CompiledBinding RunActionCommand}"
-            CommandParameter="{x:Static keybindings:Actions.NewTab}"
-            DockPanel.Dock="Right"
-            Foreground="{DynamicResource MainTextColor}"
-            Icon="{StaticResource PlusImage}"
-            IconHeight="13"
-            IconWidth="13"
-            IsRepeatEnabled="False"
-            IsTabStop="False"
-            Margin="0"
-            Width="30"
-            x:Name="CreateTabButton" />
+            <customControls:IconButton
+                Background="Transparent"
+                BorderBrush="{DynamicResource TitleBarBorderColor}"
+                BorderThickness="0"
+                Classes="AltHover"
+                Command="{CompiledBinding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.NewTab}"
+                DockPanel.Dock="Right"
+                Foreground="{DynamicResource MainTextColor}"
+                Icon="{StaticResource PlusImage}"
+                IconHeight="13"
+                IconWidth="13"
+                IsRepeatEnabled="False"
+                IsTabStop="False"
+                Margin="0"
+                Width="30"
+                x:Name="CreateTabButton" />
 
-        <customControls:IconButton
-            Background="Transparent"
-            BorderBrush="{DynamicResource TitleBarBorderColor}"
-            BorderThickness="0"
-            Classes="AltHover"
-            Command="{Binding RunActionCommand}"
-            CommandParameter="{x:Static keybindings:Actions.Search}"
-            DockPanel.Dock="Right"
-            Foreground="{DynamicResource TitleBarForeground}"
-            Icon="{StaticResource SearchImage}"
-            IconHeight="13"
-            IconWidth="13"
-            IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}"
-            IsRepeatEnabled="False"
-            IsTabStop="False"
-            Margin="0"
-            Width="30"
-            x:Name="SearchButton" />
+            <customControls:IconButton
+                Background="Transparent"
+                BorderBrush="{DynamicResource TitleBarBorderColor}"
+                BorderThickness="0"
+                Classes="AltHover"
+                Command="{Binding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.Search}"
+                DockPanel.Dock="Right"
+                Foreground="{DynamicResource TitleBarForeground}"
+                Icon="{StaticResource SearchImage}"
+                IconHeight="13"
+                IconWidth="13"
+                IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}"
+                IsRepeatEnabled="False"
+                IsTabStop="False"
+                Margin="0"
+                Width="30"
+                x:Name="SearchButton" />
 
-        <interactable:EditableTitlebar
-            Background="Transparent"
-            Foreground="{DynamicResource EditableTitlebarForeground}"
-            x:Name="EditableTitlebar" />
+            <interactable:EditableTitlebar
+                Background="Transparent"
+                Foreground="{DynamicResource EditableTitlebarForeground}"
+                x:Name="EditableTitlebar" />
+        </DockPanel>
     </DockPanel>
 </customControls:MainTitleBar>

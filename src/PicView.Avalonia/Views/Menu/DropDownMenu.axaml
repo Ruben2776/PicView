@@ -43,6 +43,7 @@
                             Command="{CompiledBinding TopTitlebarViewModel.DropDownMenu.OpenGalleryOptions}"
                             CornerRadius="0,8,0,0"
                             Data="{StaticResource FilledArrowRightGeometry}"
+                            IsIconDirectional="True"
                             DockPanel.Dock="Right"
                             Focusable="True"
                             Foreground="{DynamicResource DropDownMenuButtonForeground}"
@@ -79,6 +80,7 @@
                                 Command="{CompiledBinding TopTitlebarViewModel.DropDownMenu.CloseGalleryOptions}"
                                 CornerRadius="8,0,0,0"
                                 Data="{StaticResource FilledArrowLeftGeometry}"
+                                IsIconDirectional="True"
                                 Focusable="True"
                                 Foreground="{DynamicResource DropDownMenuButtonForeground}"
                                 HorizontalAlignment="Left"
@@ -442,6 +444,7 @@
                             Classes="hover"
                             Command="{CompiledBinding TopTitlebarViewModel.DropDownMenu.OpenSettingsOptions}"
                             Data="{StaticResource FilledArrowRightGeometry}"
+                            IsIconDirectional="True"
                             DockPanel.Dock="Right"
                             Focusable="True"
                             Foreground="{DynamicResource DropDownMenuButtonForeground}"
@@ -482,6 +485,7 @@
                                 Command="{CompiledBinding TopTitlebarViewModel.DropDownMenu.CloseSettingsOptions}"
                                 CornerRadius="8,0,0,0"
                                 Data="{StaticResource FilledArrowLeftGeometry}"
+                                IsIconDirectional="True"
                                 Focusable="True"
                                 Foreground="{DynamicResource MainTextColor}"
                                 HorizontalAlignment="Left"
@@ -703,7 +707,7 @@
                         Classes="txt medium"
                         DockPanel.Dock="Left"
                         FontSize="12"
-                        Padding="15,5,0,5"
+                        Margin="15,5,0,5"
                         Text="{CompiledBinding Translation.Favorites.Value}" />
 
                 </DockPanel>
@@ -788,7 +792,7 @@
                         Classes="txt medium"
                         DockPanel.Dock="Left"
                         FontSize="12"
-                        Padding="15,5,0,5"
+                        Margin="15,5,0,5"
                         Text="{CompiledBinding Translation.RecentFiles.Value}" />
 
                 </DockPanel>

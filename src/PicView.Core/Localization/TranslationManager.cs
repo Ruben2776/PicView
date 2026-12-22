@@ -23,6 +23,12 @@ public static class TranslationManager
     public static LanguageModel Translation { get; private set; } = new();
 
     /// <summary>
+    /// Whether the loaded language is written right to left, as Hebrew and Arabic are. It is the language of the file
+    /// that was loaded, so a language with no translation is laid out as the English it falls back to.
+    /// </summary>
+    public static bool IsRightToLeft { get; private set; }
+
+    /// <summary>
     /// Initializes the language model by setting all strings to empty.
     /// </summary>
     /// <remarks>
@@ -111,6 +117,29 @@ public static class TranslationManager
         if (JsonSerializer.Deserialize(jsonString, typeof(LanguageModel), LanguageSourceGenerationContext.Default) is LanguageModel language)
         {
             Translation = language;
+            IsRightToLeft = IsRightToLeftLanguage(Path.GetFileNameWithoutExtension(filePath));
+        }
+    }
+
+    /// <summary>
+    /// Whether the language of <paramref name="isoLanguageCode"/> is written right to left. False when there is no such
+    /// language.
+    /// </summary>
+    public static bool IsRightToLeftLanguage(string? isoLanguageCode)
+    {
+        if (string.IsNullOrEmpty(isoLanguageCode))
+        {
+            return false;
+        }
+
+        try
+        {
+            return CultureInfo.GetCultureInfo(isoLanguageCode).TextInfo.IsRightToLeft;
+        }
+        catch (CultureNotFoundException)
+        {
+            // A stored language that was edited by hand, which loads as English
+            return false;
         }
     }
     

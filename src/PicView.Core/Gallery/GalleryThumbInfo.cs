@@ -15,7 +15,7 @@ public static class GalleryThumbInfo
 
     /// <summary>A file size text, labeled in the current language: "File size: 100 B".</summary>
     public static string LabeledFileSizeText(string fileSize) =>
-        Labeled(TranslationManager.Translation.FileSize, fileSize);
+        Labeled(TranslationManager.Translation.FileSize, LeftToRightText.Isolate(fileSize));
 
     /// <summary>The file's modified time, labeled in the current language and culture: "Modified: 10/31/2026 12:30:45".</summary>
     public static string FileDateText(FileInfo file) =>

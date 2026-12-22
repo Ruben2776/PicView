@@ -1,5 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ControlTheme TargetType="Window" x:Key="{x:Type Window}">
+        <!--  The direction of PicView's language, set by InterfaceDirection. Everything in the window inherits it  -->
+        <Setter Property="FlowDirection" Value="{DynamicResource InterfaceFlowDirection}" />
         <Setter Property="Background" Value="Transparent" />
         <!--  Painted into PART_TransparencyFallback when the window gets no transparency, as with the None backdrop  -->
         <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource WindowFallbackColor}" />

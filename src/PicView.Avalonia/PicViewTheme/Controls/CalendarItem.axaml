@@ -56,6 +56,7 @@
                                 Background="Transparent"
                                 Classes="CalendarHeader CalendarNavigation MenuItemHover"
                                 Icon="{StaticResource PrevImage}"
+                                IsIconDirectional="True"
                                 IconHeight="12"
                                 IconWidth="12"
                                 IsVisible="False" />
@@ -81,6 +82,7 @@
                                 Background="Transparent"
                                 Classes="CalendarHeader CalendarNavigation MenuItemHover"
                                 Icon="{StaticResource NextImage}"
+                                IsIconDirectional="True"
                                 IconHeight="12"
                                 IconWidth="12"
                                 IsVisible="False" />

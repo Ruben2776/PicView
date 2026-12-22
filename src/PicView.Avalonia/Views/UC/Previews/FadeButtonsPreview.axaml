@@ -31,8 +31,11 @@
                     <Image Source="{StaticResource LogoImage}" x:Name="Logo" />
                 </Viewbox>
 
-                <!--  The buttons that fade in on mouse hover, while the interface is hidden  -->
-                <Panel x:Name="FadeButtons">
+                <!--
+                    The buttons that fade in on mouse hover, while the interface is hidden. As in the window, only the
+                    title and the hover bar follow the direction of the interface
+                -->
+                <Panel FlowDirection="LeftToRight" x:Name="FadeButtons">
 
                     <!--  The title and window buttons along the top, with one border under them all  -->
                     <Border
@@ -42,36 +45,7 @@
                         VerticalAlignment="Top"
                         x:Name="AltTitlebar">
                         <DockPanel>
-                            <StackPanel
-                                DockPanel.Dock="Right"
-                                Orientation="Horizontal"
-                                x:Name="WindowButtons">
-                                <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
-                                    <Path
-                                        Data="{StaticResource MinimizeGeometry}"
-                                        Fill="{DynamicResource MainTextColor}"
-                                        Height="1"
-                                        Stretch="Fill"
-                                        Width="6" />
-                                </Border>
-                                <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
-                                    <Path
-                                        Data="{StaticResource FullscreenGeometry}"
-                                        Fill="{DynamicResource MainTextColor}"
-                                        Height="6"
-                                        Stretch="Uniform"
-                                        Width="6" />
-                                </Border>
-                                <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
-                                    <Path
-                                        Data="{StaticResource CloseGeometry}"
-                                        Fill="{DynamicResource MainTextColor}"
-                                        Height="5"
-                                        Stretch="Uniform"
-                                        Width="5" />
-                                </Border>
-                            </StackPanel>
-                            <!--  On macOS the window buttons sit on the left, in the system's look  -->
+                            <!--  On macOS the window buttons sit on the left, in the system's look, in every language  -->
                             <Border
                                 Background="{DynamicResource PopUpBackgroundColor}"
                                 DockPanel.Dock="Left"
@@ -95,15 +69,46 @@
                                         Width="6" />
                                 </StackPanel>
                             </Border>
-                            <Border Background="{DynamicResource PopUpBackgroundColor}" x:Name="AltTitle">
-                                <!--  The title, a bar in place of text, so it reads the same in every language  -->
-                                <Border
-                                    Background="{DynamicResource MainTextColor}"
-                                    CornerRadius="2"
-                                    Height="3"
-                                    Opacity="0.6"
-                                    Width="80" />
-                            </Border>
+                            <DockPanel FlowDirection="{DynamicResource InterfaceFlowDirection}">
+                                <StackPanel
+                                    DockPanel.Dock="Right"
+                                    Orientation="Horizontal"
+                                    x:Name="WindowButtons">
+                                    <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
+                                        <Path
+                                            Data="{StaticResource MinimizeGeometry}"
+                                            Fill="{DynamicResource MainTextColor}"
+                                            Height="1"
+                                            Stretch="Fill"
+                                            Width="6" />
+                                    </Border>
+                                    <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
+                                        <Path
+                                            Data="{StaticResource FullscreenGeometry}"
+                                            Fill="{DynamicResource MainTextColor}"
+                                            Height="6"
+                                            Stretch="Uniform"
+                                            Width="6" />
+                                    </Border>
+                                    <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
+                                        <Path
+                                            Data="{StaticResource CloseGeometry}"
+                                            Fill="{DynamicResource MainTextColor}"
+                                            Height="5"
+                                            Stretch="Uniform"
+                                            Width="5" />
+                                    </Border>
+                                </StackPanel>
+                                <Border Background="{DynamicResource PopUpBackgroundColor}" x:Name="AltTitle">
+                                    <!--  The title, a bar in place of text, so it reads the same in every language  -->
+                                    <Border
+                                        Background="{DynamicResource MainTextColor}"
+                                        CornerRadius="2"
+                                        Height="3"
+                                        Opacity="0.6"
+                                        Width="80" />
+                                </Border>
+                            </DockPanel>
                         </DockPanel>
                     </Border>
 
@@ -149,6 +154,7 @@
                         BorderBrush="{DynamicResource HoverBarBorderColor}"
                         BorderThickness="1"
                         CornerRadius="3"
+                        FlowDirection="{DynamicResource InterfaceFlowDirection}"
                         Height="14"
                         Margin="0,0,0,8"
                         VerticalAlignment="Bottom"
@@ -173,12 +179,14 @@
                                     Source="{StaticResource ZoomImage}"
                                     Width="8" />
                                 <Path
+                                    Classes="notMirrored"
                                     Data="{StaticResource RotateRightGeometry}"
                                     Fill="{DynamicResource MainTextColor}"
                                     Height="7"
                                     Stretch="Uniform"
                                     Width="7" />
                                 <Path
+                                    Classes="notMirrored"
                                     Data="{StaticResource RotateLeftGeometry}"
                                     Fill="{DynamicResource MainTextColor}"
                                     Height="7"

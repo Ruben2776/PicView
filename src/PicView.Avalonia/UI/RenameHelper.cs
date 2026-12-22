@@ -70,7 +70,8 @@ public static class RenameHelper
         }
 
         TooltipHelper.ShowTooltipMessage(vm,
-            TranslationManager.Translation.FileAlreadyExists + Environment.NewLine + Path.GetFileName(newPath), true);
+            TranslationManager.Translation.FileAlreadyExists + Environment.NewLine +
+            LeftToRightText.Isolate(Path.GetFileName(newPath)), true);
         return true;
     }
 

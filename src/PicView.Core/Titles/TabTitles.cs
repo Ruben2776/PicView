@@ -332,7 +332,9 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
     {
         _title = text;
         _titleTooltip = text;
-        _tabTitle = text;
+        // The tab strip shows its text left to right, as it is mostly a file name. The mark, which is invisible, keeps
+        // the dots of a Hebrew "Loading..." after the word
+        _tabTitle = TranslationManager.IsRightToLeft ? text + "\u200F" : text;
         _windowTitle = StringExtensions.CombineWithAppName(text);
     }
 

@@ -70,11 +70,10 @@
 
                 <TextBlock
                     Background="{DynamicResource WindowButtonBackgroundColor}"
-                    Classes="txt"
+                    Classes="txt windowTitle"
                     Foreground="{DynamicResource MainTextColor}"
                     Height="28"
                     LineHeight="28"
-                    Padding="30,0,0,0"
                     Text="{CompiledBinding Translation.Print.Value,
                                            Mode=OneWay}"
                     TextAlignment="Center"

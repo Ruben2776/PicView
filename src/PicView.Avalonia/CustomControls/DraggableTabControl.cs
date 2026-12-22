@@ -849,7 +849,10 @@ public class DraggableTabControl : TabControl
         _ghostWindow = null;
     }
 
-    private static Bitmap? CaptureVisual(Visual? visual)
+    /// <summary>
+    /// Takes a picture of <paramref name="visual"/> as it looks on the screen.
+    /// </summary>
+    internal static Bitmap? CaptureVisual(Visual? visual)
     {
         if (visual == null)
         {
@@ -867,12 +870,36 @@ public class DraggableTabControl : TabControl
             var pixelSize = new PixelSize((int)bounds.Width, (int)bounds.Height);
             var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96, 96));
             bitmap.Render(visual);
-            return bitmap;
+            if (!IsMirrored(visual.GetVisualParent()))
+            {
+                return bitmap;
+            }
+
+            // Rendered apart from its parents, it lacks their mirroring, which a right to left interface has
+            using (bitmap)
+            {
+                return Mirror(bitmap);
+            }
         }
         catch
         {
             return null;
         }
+    }
+
+    private static bool IsMirrored(Visual? visual) =>
+        TopLevel.GetTopLevel(visual) is { } topLevel && visual?.TransformToVisual(topLevel) is { M11: < 0 };
+
+    private static RenderTargetBitmap Mirror(RenderTargetBitmap bitmap)
+    {
+        var mirrored = new RenderTargetBitmap(bitmap.PixelSize, bitmap.Dpi);
+        using var context = mirrored.CreateDrawingContext();
+        using (context.PushTransform(new Matrix(-1, 0, 0, 1, bitmap.Size.Width, 0)))
+        {
+            context.DrawImage(bitmap, new Rect(bitmap.Size));
+        }
+
+        return mirrored;
     }
 
     #endregion

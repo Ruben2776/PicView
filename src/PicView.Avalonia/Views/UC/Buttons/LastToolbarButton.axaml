@@ -8,6 +8,7 @@
     Foreground="{DynamicResource BottomBarForegroundColor}"
     Height="{CompiledBinding BottombarHeight.Value}"
     Icon="{StaticResource LastImage}"
+    IsIconDirectional="True"
     IconHeight="16"
     IconWidth="16"
     IsTabStop="False"

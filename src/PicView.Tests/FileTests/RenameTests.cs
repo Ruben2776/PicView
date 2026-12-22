@@ -1,6 +1,7 @@
 using ImageMagick;
 using PicView.Avalonia.UI;
 using PicView.Core.FileHandling;
+using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.ViewModels;
@@ -99,6 +100,27 @@ public class RenameTests : IDisposable
         Assert.Equal(targetBytes, await File.ReadAllBytesAsync(target, TestContext.Current.CancellationToken));
         Assert.Equal(source, tab.FileInfo.CurrentValue!.FullName);
         Assert.Contains("b.", vm.ToolTip!.ToolTipMessageSource.CurrentValue);
+    }
+
+    [Fact]
+    public async Task RenameAction_NameTakenInARightToLeftLanguage_KeepsTheNameInOrder()
+    {
+        var source = WriteImage("a.png", MagickColors.Red);
+        WriteImage("1.png", MagickColors.Blue);
+        var (vm, _) = CreateTab(source);
+
+        TranslationManager.LoadLanguage("he");
+        try
+        {
+            Assert.False(await RenameHelper.RenameAction(vm, "1.png"));
+        }
+        finally
+        {
+            TranslationManager.LoadLanguage("en");
+        }
+
+        // Without the marks around it, which are invisible, the name would read "png.1"
+        Assert.EndsWith("\u20661.png\u2069", vm.ToolTip!.ToolTipMessageSource.CurrentValue, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -65,11 +65,10 @@
 
                 <TextBlock
                     Background="{DynamicResource TitleBarBackgroundColor}"
-                    Classes="txt"
+                    Classes="txt windowTitle"
                     Foreground="{DynamicResource MainTextColor}"
                     Height="28"
                     LineHeight="28"
-                    Padding="30,0,0,0"
                     Text="{Binding Translation.About.Value, Mode=OneWay}"
                     TextAlignment="Center"
                     x:Name="TitleText" />

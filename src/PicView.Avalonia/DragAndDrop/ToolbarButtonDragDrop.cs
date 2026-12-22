@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Core.Config;
@@ -33,9 +34,12 @@ public static class ToolbarButtonDragDrop
         }
 
         ghost.IsHitTestVisible = false;
+        ghost.FlowDirection = source.FlowDirection;
         var popup = new Popup
         {
             Child = ghost,
+            // Placed from the window's left, where the pointer's position is measured from
+            FlowDirection = FlowDirection.LeftToRight,
             PlacementTarget = topLevel,
             Placement = PlacementMode.AnchorAndGravity,
             PlacementAnchor = PopupAnchor.TopLeft,

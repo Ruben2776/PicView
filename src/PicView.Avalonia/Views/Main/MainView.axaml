@@ -30,7 +30,7 @@
                     <!--  Each tab gets its own menu, built from the template  -->
                     <Setter Property="ContextMenu">
                         <Template>
-                            <ContextMenu Opening="TabContextMenuOpening" x:DataType="viewModels:TabViewModel">
+                            <ContextMenu Opened="TabContextMenuOpened" x:DataType="viewModels:TabViewModel">
                                 <!--  Close  -->
                                 <customControls:StyledMenuItem
                                     Command="{CompiledBinding CloseTab}"
@@ -49,15 +49,15 @@
                                     </MenuItem.Icon>
                                 </customControls:StyledMenuItem>
 
-                                <!--  Close tabs to the left  -->
-                                <customControls:StyledMenuItem Command="{CompiledBinding CloseTabsToTheLeft}" Header="{CompiledBinding ParentWindowContext.Translation.CloseTabsToTheLeft.Value, Mode=OneWay}">
+                                <!--  Close the tabs before this one: to its left, or its right when the tabs run right to left  -->
+                                <customControls:StyledMenuItem Command="{CompiledBinding CloseTabsToTheLeft}">
                                     <MenuItem.Icon>
                                         <Path Classes="ClosePath" />
                                     </MenuItem.Icon>
                                 </customControls:StyledMenuItem>
 
-                                <!--  Close tabs to the right  -->
-                                <customControls:StyledMenuItem Command="{CompiledBinding CloseTabsToTheRight}" Header="{CompiledBinding ParentWindowContext.Translation.CloseTabsToTheRight.Value, Mode=OneWay}">
+                                <!--  Close the tabs after this one  -->
+                                <customControls:StyledMenuItem Command="{CompiledBinding CloseTabsToTheRight}">
                                     <MenuItem.Icon>
                                         <Path Classes="ClosePath" />
                                     </MenuItem.Icon>
@@ -85,6 +85,8 @@
                             Padding="9,0" />
                         <TextBlock
                             Classes="txt"
+                            FlowDirection="LeftToRight"
+                            HorizontalAlignment="Left"
                             Margin="7,0,0,0"
                             Text="{CompiledBinding Titles.TabTitle,
                                                    Mode=OneWay}"
@@ -94,6 +96,7 @@
                                 <TextBlock
                                     Classes="txt bold"
                                     DockPanel.Dock="Top"
+                                    FlowDirection="LeftToRight"
                                     FontSize="12"
                                     HorizontalAlignment="Center"
                                     MaxWidth="135"
@@ -166,6 +169,7 @@
                     x:Name="AltTitleBorder">
                     <TextBlock
                         Classes="txt"
+                        FlowDirection="{DynamicResource InterfaceFlowDirection}"
                         Text="{Binding WindowTabs.ActiveTab.Value.Titles.Title}"
                         TextAlignment="Center" />
                 </Border>

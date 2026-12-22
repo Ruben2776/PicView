@@ -37,11 +37,15 @@
                                         Margin="0,5"
                                         Background="Transparent"
                                         Classes="txt"
+                                        FlowDirection="LeftToRight"
+                                        HorizontalAlignment="Left"
                                         Text="{Binding FileName}" />
                                     <TextBlock
                                         Grid.Column="1"
                                         Background="Transparent"
                                         Classes="txt"
+                                        FlowDirection="LeftToRight"
+                                        HorizontalAlignment="Left"
                                         Foreground="Red"
                                         Text="{Binding OldSize}"
                                         TextDecorations="StrikeThrough" />
@@ -49,6 +53,8 @@
                                         Grid.Column="2"
                                         Background="Transparent"
                                         Classes="txt"
+                                        FlowDirection="LeftToRight"
+                                        HorizontalAlignment="Left"
                                         Foreground="ForestGreen"
                                         Text="{Binding NewSize}" />
                                 </Grid>
@@ -361,6 +367,8 @@
                                             <TextBlock
                                                 Margin="10,0"
                                                 Classes="txt"
+                                                FlowDirection="LeftToRight"
+                                                HorizontalAlignment="Left"
                                                 Text="{Binding Name}" />
                                         </Button>
                                     </DockPanel>
@@ -395,6 +403,8 @@
                                             <TextBlock
                                                 Margin="10,0"
                                                 Classes="txt"
+                                                FlowDirection="LeftToRight"
+                                                HorizontalAlignment="Left"
                                                 Text="{Binding Name}" />
                                         </Button>
                                     </DockPanel>
@@ -445,6 +455,7 @@
                     MinWidth="252"
                     Classes="TStyle"
                     DockPanel.Dock="Left"
+                    FlowDirection="LeftToRight"
                     Text="{CompiledBinding BatchResize.OutputFolder.Value,
                                            Mode=TwoWay}" />
             </DockPanel>
@@ -889,6 +900,7 @@
         </DockPanel>
 
         <Path
+            Classes="resizeGrip"
             Width="12"
             Height="12"
             Margin="0,0,5,-22"
@@ -898,8 +910,7 @@
             Fill="{DynamicResource BottomBarForegroundColor}"
             Stretch="Fill"
             Stroke="{DynamicResource BottomBarBorderColor}"
-            StrokeThickness="1"
-            WindowDecorationProperties.ElementRole="ResizeSE" />
+            StrokeThickness="1" />
     </Panel>
 
 </UserControl>

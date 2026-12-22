@@ -11,7 +11,9 @@
         Padding="15,20,15,15"
         x:Name="OuterBorder">
 
+        <!--  A clock runs clockwise in every language  -->
         <Panel
+            FlowDirection="LeftToRight"
             Height="300"
             Width="300"
             x:Name="ClockContainer">

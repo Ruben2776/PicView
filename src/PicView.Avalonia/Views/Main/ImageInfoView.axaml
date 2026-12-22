@@ -436,6 +436,7 @@
                                                         FallbackValue=0}" />
                             <customControls:FuncTextBox
                                 Classes="TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull},
                                                             FallbackValue=False}"
@@ -465,6 +466,7 @@
                                                         FallbackValue=0}" />
                             <customControls:FuncTextBox
                                 Classes="TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull},
                                                             FallbackValue=False}"
@@ -496,6 +498,7 @@
                                                         FallbackValue='0'}" />
                             <customControls:FuncTextBox
                                 Classes="TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull},
                                                             FallbackValue=False}"
@@ -607,10 +610,12 @@
                                 x:Name="ResolutionTextBlock" />
                             <customControls:FuncTextBox
                                 Classes=" TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsReadOnly="True"
                                 Text="{CompiledBinding Exif.Resolution.Value,
                                                        Mode=OneWay}"
-                                Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}" />
+                                Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"
+                                x:Name="ResolutionTextBox" />
                             <customControls:CopyButton
                                 Classes="ToolButtonHover ToolWindowBorderStyle"
                                 CopyText="{CompiledBinding Exif.Resolution.Value,
@@ -632,6 +637,7 @@
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
                             <customControls:FuncTextBox
                                 Classes=" TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsReadOnly="True"
                                 Text="{CompiledBinding Exif.PrintSizeCm.Value,
                                                        Mode=OneWay}"
@@ -658,6 +664,7 @@
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
                             <customControls:FuncTextBox
                                 Classes=" TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsReadOnly="True"
                                 Text="{CompiledBinding Exif.PrintSizeInch.Value,
                                                        Mode=OneWay,
@@ -808,6 +815,7 @@
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
                             <customControls:FuncTextBox
                                 Classes="TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsReadOnly="True"
                                 Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"
                                 x:Name="FileSizeBox" />
@@ -930,6 +938,7 @@
                                 Width="{CompiledBinding InfoWindow.HalfLineWidth.Value,
                                                         FallbackValue=0}" />
                             <Path
+                                Classes="notMirrored"
                                 Data="{StaticResource AtGeometry}"
                                 Fill="{DynamicResource MainTextColor}"
                                 Stretch="Uniform" />
@@ -1207,6 +1216,7 @@
                                 <customControls:FuncTextBox
                                     Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
+                                    FlowDirection="LeftToRight"
                                     Command="{CompiledBinding Exif.SetLatitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
                                     IsReadOnly="True"
@@ -1236,6 +1246,7 @@
                                 <customControls:FuncTextBox
                                     Background="{DynamicResource TextBoxTextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
+                                    FlowDirection="LeftToRight"
                                     Command="{CompiledBinding Exif.SetLongitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
                                     IsReadOnly="True"
@@ -1292,6 +1303,7 @@
                                     Margin="117,0,15,0"
                                     x:Name="GoogleLinkButton">
                                     <Path
+                                        Classes="notMirrored"
                                         Data="{StaticResource GoogleGeometry}"
                                         Fill="{DynamicResource MainTextColor}"
                                         Height="20"
@@ -1304,6 +1316,7 @@
                                                               Mode=OneWay}"
                                     x:Name="BingLinkButton">
                                     <Path
+                                        Classes="notMirrored"
                                         Data="{StaticResource BingGeometry}"
                                         Fill="{DynamicResource MainTextColor}"
                                         Height="20"
@@ -1815,6 +1828,7 @@
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
                                     Classes=" TStyle x"
+                                    FlowDirection="LeftToRight"
                                     Command="{CompiledBinding Exif.SetExposureBiasCommand}"
                                     CommandParameter="{Binding $self.Text}"
                                     Text="{CompiledBinding Exif.ExposureBias.Value,
@@ -2266,6 +2280,7 @@
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
                                     Classes=" TStyle x"
+                                    FlowDirection="LeftToRight"
                                     Command="{CompiledBinding Exif.SetBrightnessCommand}"
                                     CommandParameter="{Binding $self.Text}"
                                     Text="{CompiledBinding Exif.Brightness.Value,
@@ -2352,6 +2367,7 @@
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
                                     Classes=" TStyle x"
+                                    FlowDirection="LeftToRight"
                                     Command="{CompiledBinding Exif.SetLensModelCommand}"
                                     CommandParameter="{Binding $self.Text}"
                                     Text="{CompiledBinding Exif.LensModel.Value,

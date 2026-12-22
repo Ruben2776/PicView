@@ -41,6 +41,9 @@ public class TextIconButton : Button
     public static readonly StyledProperty<Thickness> TextMarginProperty =
         AvaloniaProperty.Register<TextIconButton, Thickness>(nameof(TextMargin));
 
+    public static readonly StyledProperty<bool> IsIconDirectionalProperty =
+        IconButton.IsIconDirectionalProperty.AddOwner<TextIconButton>();
+
     // --- Internal Controls & State ---
 
     private readonly TextBlock _textBlock;
@@ -130,6 +133,13 @@ public class TextIconButton : Button
         set => SetValue(TextMarginProperty, value);
     }
 
+    /// <inheritdoc cref="IconButton.IsIconDirectional"/>
+    public bool IsIconDirectional
+    {
+        get => GetValue(IsIconDirectionalProperty);
+        set => SetValue(IsIconDirectionalProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -175,6 +185,10 @@ public class TextIconButton : Button
         {
             _iconImage.Margin = IconMargin;
             _pathIcon.Margin = IconMargin;
+        }
+        else if (change.Property == IsIconDirectionalProperty || change.Property == FlowDirectionProperty)
+        {
+            IconButton.MirrorIcon(_iconImage, _pathIcon, IsIconDirectional, FlowDirection);
         }
         else if (change.Property == IsPressedProperty && !change.GetNewValue<bool>())
         {

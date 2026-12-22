@@ -207,6 +207,31 @@ public class ResizeImageViewModelSaveTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveImage_NameTakenInARightToLeftLanguage_KeepsTheNameInOrder()
+    {
+        var path = WriteImage("1.png", 4, 2);
+        WriteImage("1.webp", 3, 3);
+        var (_, resizeVm, _) = await CreateAsync(path);
+        var messages = new List<string>();
+        resizeVm.ShowMessageAction = messages.Add;
+        AskFor(resizeVm, 2, 1);
+        // WebP
+        resizeVm.SelectedConversionIndex.Value = 3;
+        TranslationManager.LoadLanguage("he");
+        try
+        {
+            await resizeVm.SaveImage();
+        }
+        finally
+        {
+            TranslationManager.LoadLanguage("en");
+        }
+
+        // Without the marks around it, which are invisible, the name would read "webp.1"
+        Assert.EndsWith(Environment.NewLine + "\u20661.webp\u2069", Assert.Single(messages), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task SaveImage_TabSwitchedDuringWrite_ShowsInTheWritingTab()
     {
         var path = WriteImage("a.png", 4, 2);

@@ -453,6 +453,8 @@ public sealed class AppLifecycle
         ComposeServices();
         // Before the language worker starts; the settings subscribe once they are made, and rephrase then
         _core.AppSettings.FollowLanguage(_core.Translation.LanguageChanged);
+        // Before the first window is made, so it is not shown left to right and then mirrored
+        _ = InterfaceDirection.Start(_core.Translation.LanguageChanged, settingsExists);
         _ = Task.Run(() =>
         {
 #pragma warning disable MA0042

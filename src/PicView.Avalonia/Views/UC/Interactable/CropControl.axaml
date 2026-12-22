@@ -1,5 +1,6 @@
 ﻿<UserControl
     ClipToBounds="True"
+    FlowDirection="LeftToRight"
     Height="{CompiledBinding ParentWindowContext.ScrollViewerHeight.Value,
                              Mode=OneWay}"
     Margin="0"

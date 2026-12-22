@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -6,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using PicView.Avalonia.UI;
 using PicView.Core.ToolWindows;
 using R3;
 
@@ -16,6 +18,10 @@ namespace PicView.Avalonia.CustomControls;
 /// beside the content. A Docked Tool Window that can resize has a splitter at its inner side; one that cannot takes
 /// the width of its content.
 /// </summary>
+/// <remarks>
+/// Left and right are the screen's in every language, so the dock is laid out left to right. The content and the tools
+/// inside it follow the interface (ADR-0058).
+/// </remarks>
 public sealed class ToolWindowDock : Panel
 {
     /// <summary>
@@ -53,6 +59,7 @@ public sealed class ToolWindowDock : Panel
 
     public ToolWindowDock()
     {
+        FlowDirection = FlowDirection.LeftToRight;
         var fill = new Border
         {
             Opacity = 0.3,
@@ -73,6 +80,22 @@ public sealed class ToolWindowDock : Panel
         PointerReleased += OnTearOffReleased;
         PointerCaptureLost += OnTearOffCaptureLost;
     }
+
+    protected override void ChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        base.ChildrenChanged(sender, e);
+        foreach (var child in e.NewItems?.OfType<Control>() ?? [])
+        {
+            // A slot is the dock's own, with its splitter at its inner side
+            if (child is not Slot && !ReferenceEquals(child, _preview))
+            {
+                FollowInterface(child);
+            }
+        }
+    }
+
+    private static void FollowInterface(Control control) =>
+        control[!FlowDirectionProperty] = new DynamicResourceExtension(InterfaceDirection.ResourceKey);
 
     /// <summary>
     /// Whether each Docked Tool Window has a Drag Handle, which tears it off its edge. Set before a tool is docked.
@@ -671,6 +694,7 @@ public sealed class ToolWindowDock : Panel
 
             // The view fills the slot; the handle lies over its top, so the view's scrollbar reaches the top
             _content = new Panel();
+            FollowInterface(_content);
             _content.Children.Add(view);
             if (dock.ShowsHandles)
             {

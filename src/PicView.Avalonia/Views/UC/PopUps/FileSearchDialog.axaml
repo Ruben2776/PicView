@@ -112,6 +112,8 @@
                                         Padding="5,10">
                                         <customControls:HighlightableTextBlock
                                             Classes="txt"
+                                            FlowDirection="LeftToRight"
+                                            HorizontalAlignment="Left"
                                             HighlightBrush="{DynamicResource AccentColor}"
                                             HighlightEnd="{Binding MatchEndIndex}"
                                             HighlightStart="{Binding MatchStartIndex}"

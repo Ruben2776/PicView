@@ -41,6 +41,7 @@
 
             <customControls:FuncTextBox
                 Classes="TStyle"
+                FlowDirection="LeftToRight"
                 Focusable="True"
                 FontFamily="/Assets/Fonts/Roboto-Regular.ttf#Roboto"
                 Foreground="{DynamicResource MainTextColor}"

@@ -1,4 +1,5 @@
 using System.Globalization;
+using PicView.Core.Gallery;
 using PicView.Core.Localization;
 using PicView.Core.ViewModels;
 
@@ -44,6 +45,21 @@ public class GalleryItemTextsTests : IDisposable
         finally
         {
             CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    [Fact]
+    public void FileSizeLabeled_RightToLeftLanguage_KeepsTheSizeInOrder()
+    {
+        TranslationManager.LoadLanguage("he");
+        try
+        {
+            // Without the marks around it, which are invisible, the size would read "B 100"
+            Assert.EndsWith(": \u2066100 B\u2069", GalleryThumbInfo.LabeledFileSizeText("100 B"), StringComparison.Ordinal);
+        }
+        finally
+        {
+            TranslationManager.LoadLanguage("en");
         }
     }
 

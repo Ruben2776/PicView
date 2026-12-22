@@ -91,6 +91,7 @@
 
                 <customControls:TextIconButton
                     Background="Transparent"
+                    Classes="leftToRightText"
                     Command="{CompiledBinding OpenCommand}"
                     Data="{StaticResource FolderGeometry}"
                     DockPanel.Dock="Left"
@@ -100,8 +101,11 @@
                     IconWidth="12"
                     Padding="5,6"
                     Text="{CompiledBinding FolderName.Value}"
-                    ToolTip.Tip="{CompiledBinding FilePath.Value}"
-                    x:Name="MainButton" />
+                    x:Name="MainButton">
+                    <ToolTip.Tip>
+                        <TextBlock FlowDirection="LeftToRight" Text="{CompiledBinding FilePath.Value}" />
+                    </ToolTip.Tip>
+                </customControls:TextIconButton>
 
             </DockPanel>
 

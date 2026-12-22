@@ -225,6 +225,49 @@
         <Setter Property="Stretch" Value="Fill" />
     </Style>
 
+    <!--
+        Right to left, layout mirrors every shape and no image. An image that points where its item goes, as the arrow of
+        Next, is mirrored by hand, and the shapes of menu items, such as a turning arrow, are not
+    -->
+    <Style Selector="Image.directional[FlowDirection=RightToLeft]">
+        <Setter Property="RenderTransform" Value="scaleX(-1)" />
+    </Style>
+    <Style Selector="MenuItem &gt; Path, Path.notMirrored">
+        <Setter Property="FlowDirection" Value="LeftToRight" />
+    </Style>
+
+    <!--  A button that shows a name or a signed number, as "+10", which would read "10+" right to left  -->
+    <Style Selector="Button.leftToRightText TextBlock">
+        <Setter Property="FlowDirection" Value="LeftToRight" />
+    </Style>
+
+    <!--
+        The title of a tool window, centered between its icon and its two buttons by a padding at the icon's side. A
+        text's own padding is not mirrored with the layout
+    -->
+    <Style Selector="TextBlock.windowTitle">
+        <Setter Property="Padding" Value="30,0,0,0" />
+        <Style Selector="^[FlowDirection=RightToLeft]">
+            <Setter Property="Padding" Value="0,0,30,0" />
+        </Style>
+    </Style>
+
+    <!--
+        A right to left line that wraps keeps the space it wraps at, which can push its first letter out of the text by
+        the space's width. It is shown rather than cut off
+    -->
+    <Style Selector="TextBlock[TextWrapping=Wrap][FlowDirection=RightToLeft]">
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+
+    <!--  The grip in a window's bottom corner, at the left in a right to left interface  -->
+    <Style Selector="Path.resizeGrip">
+        <Setter Property="WindowDecorationProperties.ElementRole" Value="ResizeSE" />
+        <Style Selector="^[FlowDirection=RightToLeft]">
+            <Setter Property="WindowDecorationProperties.ElementRole" Value="ResizeSW" />
+        </Style>
+    </Style>
+
     <Style Selector="Path.ClosePath">
         <Setter Property="Data" Value="{StaticResource CloseGeometry}" />
         <Setter Property="Fill" Value="{DynamicResource MainTextColor}" />

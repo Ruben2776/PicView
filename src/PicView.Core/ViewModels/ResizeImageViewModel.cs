@@ -495,7 +495,7 @@ public class ResizeImageViewModel : IDisposable
         if (result.Outcome is WriteOutcome.NameTaken && destination is WriteDestination.Replace replace)
         {
             ShowMessageAction?.Invoke(TranslationManager.Translation.FileAlreadyExists + Environment.NewLine +
-                                      Path.GetFileName(replace.NewPath));
+                                      LeftToRightText.Isolate(Path.GetFileName(replace.NewPath)));
             return;
         }
 

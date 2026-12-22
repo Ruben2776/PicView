@@ -66,11 +66,10 @@
 
             <TextBlock
                 Background="{DynamicResource TitleBarBackgroundColor}"
-                Classes="txt"
+                Classes="txt windowTitle"
                 Foreground="{DynamicResource MainTextColor}"
                 Height="28"
                 LineHeight="28"
-                Padding="30,0,0,0"
                 Text="{CompiledBinding Translation.FileAssociations.Value,
                                        Mode=OneWay}"
                 TextAlignment="Center"
@@ -112,8 +111,7 @@
                     Classes="txt"
                     DockPanel.Dock="Top"
                     HorizontalAlignment="Left"
-                    Margin="10,01"
-                    Padding="0,5,10,15"
+                    Margin="10,6,20,16"
                     Text="{CompiledBinding Translation.SelectFileTypesToAssociate.Value,
                                            Mode=OneWay}" />
 

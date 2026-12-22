@@ -4,6 +4,8 @@
     x:ClassModifier="internal">
 
     <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu">
+        <!--  The interface's direction, also when opened from the image area, which stays left to right  -->
+        <Setter Property="FlowDirection" Value="{DynamicResource InterfaceFlowDirection}" />
         <Setter Property="Background" Value="{DynamicResource ContextMenuBackgroundColor}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ContextMenuBorderColor}" />
         <Setter Property="BorderThickness" Value="1" />

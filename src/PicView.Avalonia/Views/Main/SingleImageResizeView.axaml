@@ -525,7 +525,8 @@
                                             HorizontalAlignment="Right"
                                             Orientation="Horizontal"
                                             Spacing="4">
-                                            <TextBlock Classes="txt">
+                                            <!--  Left to right in every language, or the numbers change places  -->
+                                            <TextBlock Classes="txt" FlowDirection="LeftToRight">
                                                 <Run Text="{Binding ResizeImageViewModel.OriginalPixelWidth.Value}" />
                                                 <Run Text=" x " />
                                                 <Run Text="{Binding ResizeImageViewModel.OriginalPixelHeight.Value}" />
@@ -534,6 +535,7 @@
                                         </StackPanel>
                                         <TextBlock
                                             Classes="txt"
+                                            FlowDirection="LeftToRight"
                                             Grid.Column="1"
                                             HorizontalAlignment="Right"
                                             Text="{Binding ResizeImageViewModel.OriginalFileSize.Value}" />
@@ -558,7 +560,8 @@
                                             HorizontalAlignment="Right"
                                             Orientation="Horizontal"
                                             Spacing="4">
-                                            <TextBlock Classes="txt">
+                                            <!--  Left to right in every language, or the numbers change places  -->
+                                            <TextBlock Classes="txt" FlowDirection="LeftToRight">
                                                 <Run Text="{Binding ResizeImageViewModel.DesiredPixelWidth.Value}" />
                                                 <Run Text=" x " />
                                                 <Run Text="{Binding ResizeImageViewModel.DesiredPixelHeight.Value}" />
@@ -567,6 +570,7 @@
                                         </StackPanel>
                                         <TextBlock
                                             Classes="txt"
+                                            FlowDirection="LeftToRight"
                                             Grid.Column="1"
                                             HorizontalAlignment="Right"
                                             Text="{Binding ResizeImageViewModel.OutputFileSize.Value}" />

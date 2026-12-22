@@ -75,6 +75,63 @@ public sealed class ImageTitleFormatterTests : IDisposable
     }
 
     [Fact]
+    public void Titles_RightToLeftLanguage_KeepTheSizeInOrder()
+    {
+        TranslationManager.LoadLanguage("he");
+        try
+        {
+            var info = new ImageTitleInfo(CreateFile("photo.jpg", 1536), 1920, 1080, 2, 10);
+            var titles = ImageTitleFormatter.GenerateTitleStrings(info, 100);
+            var sideBySide = ImageTitleFormatter.GenerateTitleForSideBySide(info, info, 100, [info.FileInfo]);
+            var single = ImageTitleFormatter.GenerateTitleForSingleImage(1920, 1080, "תמונה", 100);
+
+            // After a Hebrew word the width takes its direction, unless a left-to-right mark comes before it
+            const string size = "(\u200E1920 x 1080, 16:9)";
+            Assert.All([titles.BaseTitle, titles.TitleWithAppName, titles.FilePathTitle, single.BaseTitle],
+                static title => Assert.Contains(size, title, StringComparison.Ordinal));
+            Assert.Equal(3, sideBySide.BaseTitle.Split(size).Length);
+        }
+        finally
+        {
+            TranslationManager.LoadLanguage("en");
+        }
+    }
+
+    [Fact]
+    public void Titles_RightToLeftLanguage_KeepNamesAndPathsInOrder()
+    {
+        TranslationManager.LoadLanguage("he");
+        try
+        {
+            // Without the marks around it, which are invisible, the name would read "jpg.001"
+            const string name = "\u2066001.jpg\u2069";
+            const string secondName = "\u2066002.jpg\u2069";
+            var info = new ImageTitleInfo(CreateFile("001.jpg", 1536), 1920, 1080, 2, 10);
+            var second = new ImageTitleInfo(CreateFile("002.jpg", 1536), 1920, 1080, 3, 10);
+            var path = $"\u2066{info.FileInfo.FullName}\u2069";
+            var titles = ImageTitleFormatter.GenerateTitleStrings(info, 100);
+            var tiff = ImageTitleFormatter.GenerateTiffTitleStrings(info, 100, 1, 5);
+            var sideBySide = ImageTitleFormatter.GenerateTitleForSideBySide(info, second, 100, [info.FileInfo]);
+            var single = ImageTitleFormatter.GenerateTitleForSingleImage(1920, 1080, "001.jpg", 100);
+
+            Assert.StartsWith(name + " ", titles.BaseTitle, StringComparison.Ordinal);
+            Assert.StartsWith(name + " ", titles.TitleWithAppName, StringComparison.Ordinal);
+            Assert.StartsWith(path + " ", titles.FilePathTitle, StringComparison.Ordinal);
+            Assert.StartsWith("\u2066001.jpg [2/5]\u2069 ", tiff.BaseTitle, StringComparison.Ordinal);
+            Assert.StartsWith($"\u2066{info.FileInfo.FullName} [2/5]\u2069 ", tiff.FilePathTitle, StringComparison.Ordinal);
+            Assert.StartsWith(name + " ", single.BaseTitle, StringComparison.Ordinal);
+            Assert.StartsWith(name + " ", sideBySide.BaseTitle, StringComparison.Ordinal);
+            Assert.Contains($" {secondName} ", sideBySide.BaseTitle, StringComparison.Ordinal);
+            Assert.StartsWith(path + " ", sideBySide.FilePathTitle, StringComparison.Ordinal);
+            Assert.Contains($" \u2066{second.FileInfo.FullName}\u2069 ", sideBySide.FilePathTitle, StringComparison.Ordinal);
+        }
+        finally
+        {
+            TranslationManager.LoadLanguage("en");
+        }
+    }
+
+    [Fact]
     public void GenerateTitleStrings_AspectRatioOutsideLimits_IsLeftOut()
     {
         var file = CreateFile("wide.png", 3 * 1024 * 1024);

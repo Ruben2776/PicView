@@ -334,6 +334,7 @@
             </StackPanel>
 
             <Path
+                Classes="resizeGrip"
                 Data="{StaticResource GripGeometry}"
                 Fill="{DynamicResource MainTextColor}"
                 Height="12"
@@ -343,8 +344,7 @@
                 Stroke="{DynamicResource ToolWindowButtonBorderColor}"
                 StrokeThickness="1"
                 VerticalAlignment="Bottom"
-                Width="12"
-                WindowDecorationProperties.ElementRole="ResizeSE" />
+                Width="12" />
         </Panel>
 
     </Panel>

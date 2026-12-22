@@ -63,6 +63,8 @@
             <StackPanel MaxWidth="600">
                 <TextBlock
                     Classes="txt bold"
+                    FlowDirection="LeftToRight"
+                    HorizontalAlignment="Left"
                     Foreground="{DynamicResource MainTextColor}"
                     Margin="2,0,2,6"
                     Text="{CompiledBinding FileName}"
@@ -70,6 +72,8 @@
                     x:Name="FileName" />
                 <TextBlock
                     Classes="txt"
+                    FlowDirection="LeftToRight"
+                    HorizontalAlignment="Left"
                     Margin="2,0,2,2"
                     Text="{CompiledBinding FileLocation}"
                     TextWrapping="NoWrap"
@@ -88,6 +92,8 @@
                     x:Name="FileDate" />
                 <TextBlock
                     Classes="txt"
+                    FlowDirection="LeftToRight"
+                    HorizontalAlignment="Left"
                     Margin="2,0,2,4"
                     Text="{CompiledBinding ImageSize.Value}"
                     TextWrapping="NoWrap"

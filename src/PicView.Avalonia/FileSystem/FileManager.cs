@@ -82,7 +82,8 @@ public static class FileManager
                 var msg = recycle
                     ? TranslationManager.Translation.SentFileToRecycleBin
                     : TranslationManager.Translation.DeletedFile;
-                TooltipHelper.ShowTooltipMessage(mainWindow.ViewModel!, msg + Environment.NewLine + Path.GetFileName(path));
+                TooltipHelper.ShowTooltipMessage(mainWindow.ViewModel!, msg + Environment.NewLine +
+                    LeftToRightText.Isolate(Path.GetFileName(path)));
             }
             else if (File.Exists(path))
             {

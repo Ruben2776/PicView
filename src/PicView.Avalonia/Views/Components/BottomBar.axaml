@@ -84,6 +84,7 @@
             </customControls:ToolbarHostPanel>
 
             <Path
+                Classes="resizeGrip"
                 Data="{StaticResource GripGeometry}"
                 Fill="{DynamicResource BottomBarForegroundColor}"
                 Height="10"
@@ -96,7 +97,6 @@
                 StrokeThickness="1"
                 VerticalAlignment="Bottom"
                 Width="10"
-                WindowDecorationProperties.ElementRole="ResizeSE"
                 x:Name="ResizeGrip" />
 
             <Rectangle

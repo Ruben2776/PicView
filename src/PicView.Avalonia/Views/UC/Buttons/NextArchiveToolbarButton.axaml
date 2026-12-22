@@ -2,7 +2,7 @@
     Background="{DynamicResource BottomBarNavBtnBackground}"
     BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
     BorderThickness="1"
-    Classes="BottomBarHover"
+    Classes="BottomBarHover leftToRightText"
     Command="{CompiledBinding RunActionCommand}"
     CommandParameter="{x:Static keybindings:Actions.NextArchive}"
     IsEnabled="{CompiledBinding Availability.HasFile.Value}"
