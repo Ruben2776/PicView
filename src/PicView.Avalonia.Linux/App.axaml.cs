@@ -11,6 +11,7 @@ using PicView.Core.Keybindings;
 using PicView.Core.Linux;
 using PicView.Core.Linux.Cursor;
 using PicView.Core.Linux.FileFunctions;
+using PicView.Core.Linux.FileHandling;
 using PicView.Core.Linux.Wallpaper;
 using PicView.Core.ProcessHandling;
 using PicView.Core.ViewModels;
@@ -115,9 +116,9 @@ public class App : Application, IPlatformSpecificService
         return Task.Run(() => LinuxWallpaper.SetLockScreen(path));
     }
 
-    public async Task<bool> ExtractWithLocalSoftwareAsync(string path, string tempDirectory)
+    public Task<bool> ExtractWithLocalSoftwareAsync(string path, string tempDirectory)
     {
-        return false;
+        return ArchiveExtractionHelper.ExtractWithLocalSoftwareAsync(path, tempDirectory);
     }
 
     public string DefaultJsonKeyMap()
