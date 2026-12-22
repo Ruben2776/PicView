@@ -280,6 +280,8 @@ public class LanguageAndSettingsUnitTest
     [InlineData("en-GB", "en")]
     [InlineData("ar-SA", "ar")]
     [InlineData("ar-EG", "ar")]
+    [InlineData("fa-IR", "fa")]
+    [InlineData("fa-AF", "fa")]
     // Unsupported/custom cultures fallback to English
     [InlineData("fi-FI", "en")]
     [InlineData("is-IS", "en")]
