@@ -193,13 +193,15 @@ public class InterfaceConfigurationViewTests
     }
 
     [AvaloniaFact]
-    public void ShowInterface_EachButtonShowsItsPreview_AndTheCurrentStateIsMarked()
+    public void ShowInterface_EachButtonShowsItsPreviewAndLabel_AndTheCurrentStateIsMarked()
     {
         var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
         var main = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(main);
         main.WindowSettings.ShowInterface.Value = true;
         core.MainWindows.ActiveWindow.Value = main;
+        core.Translation.ShowUI.Value = "show ui";
+        core.Translation.HideUI.Value = "hide ui";
         var view = new InterfaceConfigurationView { DataContext = core };
         var window = new Window { Width = 900, Height = 900, Content = view };
         window.Show();
@@ -208,8 +210,10 @@ public class InterfaceConfigurationViewTests
         {
             var show = view.FindControl<Button>("ShowUIButton")!;
             var hide = view.FindControl<Button>("HideUIButton")!;
-            Assert.IsType<InterfacePreview>(show.Content);
-            Assert.IsType<BlankPreview>(hide.Content);
+            Assert.Single(show.GetVisualDescendants().OfType<InterfacePreview>());
+            Assert.Single(hide.GetVisualDescendants().OfType<BlankPreview>());
+            Assert.Equal("show ui", Label(show));
+            Assert.Equal("hide ui", Label(hide));
             Assert.Contains("current", show.Classes);
             Assert.True(hide.IsEnabled);
 
@@ -238,6 +242,8 @@ public class InterfaceConfigurationViewTests
         Settings.UIProperties.ShowAltInterfaceButtons = true;
         var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
         core.SettingsViewModel = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
+        core.Translation.ShowFadeInButtonsOnHover.Value = "show fade";
+        core.Translation.DisableFadeInButtonsOnHover.Value = "disable fade";
         var view = new InterfaceConfigurationView { DataContext = core };
         var window = new Window { Width = 900, Height = 900, Content = view };
         window.Show();
@@ -251,10 +257,11 @@ public class InterfaceConfigurationViewTests
             Assert.DoesNotContain("current", disable.Classes);
             Assert.True(disable.IsEnabled);
 
-            // Each button shows only its preview, with no label
-            Assert.False(Assert.IsType<FadeButtonsPreview>(show.Content).IsCrossedOut);
-            Assert.True(Assert.IsType<FadeButtonsPreview>(disable.Content).IsCrossedOut);
-            Assert.Empty(disable.GetVisualDescendants().OfType<TextBlock>());
+            // Each button shows its preview with a label beneath
+            Assert.False(show.GetVisualDescendants().OfType<FadeButtonsPreview>().Single().IsCrossedOut);
+            Assert.True(disable.GetVisualDescendants().OfType<FadeButtonsPreview>().Single().IsCrossedOut);
+            Assert.Equal("show fade", Label(show));
+            Assert.Equal("disable fade", Label(disable));
 
             disable.Command!.Execute(disable.CommandParameter);
             Dispatcher.UIThread.RunJobs();
@@ -277,4 +284,7 @@ public class InterfaceConfigurationViewTests
             core.SettingsViewModel.Dispose();
         }
     }
+
+    private static string? Label(Button button) =>
+        button.GetVisualDescendants().OfType<TextBlock>().Single().Text;
 }
