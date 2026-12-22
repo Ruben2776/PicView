@@ -37,17 +37,17 @@
                 <Animation Duration="{StaticResource ButtonHoverAnimationDuration}" IterationCount="1">
                     <KeyFrame>
                         <Setter Property="Background">
-                            <SolidColorBrush Color="{DynamicResource SecondaryBackgroundColor}" />
+                            <SolidColorBrush Color="{DynamicResource ToolWindowButtonBackground}" />
                         </Setter>
                     </KeyFrame>
                     <KeyFrame Cue="1">
                         <Setter Property="Background">
-                            <SolidColorBrush Color="{DynamicResource AltBackgroundHoverColor}" />
+                            <SolidColorBrush Color="{DynamicResource ToolWindowButtonHover}" />
                         </Setter>
                     </KeyFrame>
                 </Animation>
             </Style.Animations>
-            <Setter Property="Background" Value="{DynamicResource AltBackgroundHoverColor}" />
+            <Setter Property="Background" Value="{DynamicResource ToolWindowButtonHover}" />
         </Style>
 
     </ControlTheme>

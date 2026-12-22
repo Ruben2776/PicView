@@ -1234,7 +1234,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
-                                    Background="{DynamicResource TextBoxTextBoxDisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetLongitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
