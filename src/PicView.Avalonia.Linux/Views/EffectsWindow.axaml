@@ -21,14 +21,14 @@
                 x:Name="TitleBarPanel"
                 Height="28"
                 Margin="0,-1,-1,0"
-                Background="{DynamicResource WindowSecondaryBackgroundColor}"
+                Background="{DynamicResource WindowTitleBackgroundColor}"
                 LastChildFill="True"
                 PointerPressed="MoveWindow">
 
                 <Border
                     x:Name="IconBorder"
                     Background="{DynamicResource WindowButtonBackgroundColor}"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     DockPanel.Dock="Left">
                     <Image
@@ -58,7 +58,7 @@
                     x:Name="MinimizeButton"
                     Width="30"
                     Background="{DynamicResource WindowButtonBackgroundColor}"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="1,0,1,0"
                     Classes="hover"
                     Click="Minimize"
@@ -71,7 +71,7 @@
 
                 <customControls:IconButton
                     Width="30"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="1,0,0,0"
                     Classes="noBorderHover"
                     ClickMode="Press"
