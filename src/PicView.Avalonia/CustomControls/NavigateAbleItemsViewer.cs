@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using PicView.Avalonia.Views.Gallery;
+using PicView.Core.DebugTools;
 using PicView.Core.Gallery;
 using PicView.Core.ViewModels;
 using R3;
@@ -93,7 +94,9 @@ public class NavigateAbleItemsViewer : ItemsControl
             _badgesSubscription = window.GallerySettings.ShowMotionPhotoBadges
                 .Skip(1)
                 .Where(static show => show)
-                .Subscribe(this, static (_, viewer) => Dispatcher.UIThread.Post(viewer.DetectShownMotionPhotos));
+                .Subscribe(this, static (_, viewer) => Dispatcher.UIThread.Post(viewer.DetectShownMotionPhotos),
+                    DebugHelper.LogError<NavigateAbleItemsViewer>(
+                        nameof(NavigateAbleItemsViewer), nameof(DetectShownMotionPhotos)));
         }
     }
 

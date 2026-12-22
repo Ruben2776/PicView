@@ -65,172 +65,134 @@ public partial class NavigationDialog : AnimatedPopUp
     {
         Observable.FromEventHandler<RoutedEventArgs>(h => NextButton.Click += h,
                 h => NextButton.Click -= h)
-            .SubscribeAwait(async (s, c) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                });
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.WindowTabs.NextFile().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(NextButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(NextButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => PrevButton.Click += h,
                 h => PrevButton.Click -= h)
-            .SubscribeAwait(async (s, c) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.WindowTabs.PrevFile().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(PrevButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(PrevButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => Next10Button.Click += h,
                 h => Next10Button.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.WindowTabs.Next10().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(Next10Button)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(Next10Button)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => Next100Button.Click += h,
                 h => Next100Button.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.WindowTabs.Next100().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(Next100Button)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(Next100Button)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => Prev10Button.Click += h,
                 h => Prev10Button.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.WindowTabs.Prev10().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(Prev10Button)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(Prev10Button)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => Prev100Button.Click += h,
                 h => Prev100Button.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.WindowTabs.Prev100().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(PrevFolderButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(PrevFolderButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => FirstImageButton.Click += h,
                 h => FirstImageButton.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.WindowTabs.FirstFile().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(FirstImageButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(FirstImageButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => LastImageButton.Click += h,
                 h => LastImageButton.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.WindowTabs.LastFile().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(LastImageButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(LastImageButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => NextFolderButton.Click += h,
                 h => NextFolderButton.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.ActionRunner.Run(Actions.NextFolder).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(NextFolderButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(NextFolderButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => PrevFolderButton.Click += h,
                 h => PrevFolderButton.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.ActionRunner.Run(Actions.PrevFolder).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(PrevFolderButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(PrevFolderButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
 
 
         Observable.FromEventHandler<RoutedEventArgs>(h => NextArchiveButton.Click += h,
                 h => NextArchiveButton.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.ActionRunner.Run(Actions.NextArchive).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(NextArchiveButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(NextArchiveButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
 
         Observable.FromEventHandler<RoutedEventArgs>(h => PrevArchiveButton.Click += h,
                 h => PrevArchiveButton.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _ = AnimatedClosing();
-                }); 
-                var vm = await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
-
+                var vm = await self.CloseAndGetViewModel().ConfigureAwait(true);
                 await vm.ActionRunner.Run(Actions.PrevArchive).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(Components.ImageViewer), nameof(PrevArchiveButton)), AwaitOperation.Drop)
+            }, DebugHelper.LogError<NavigationDialog>(
+                nameof(Components.ImageViewer), nameof(PrevArchiveButton)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
+    }
+
+    // Starts closing the dialog and gives the view model of its window. Works from any thread
+    private async Task<MainWindowViewModel?> CloseAndGetViewModel()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            _ = AnimatedClosing();
+        });
+        return await Dispatcher.UIThread.InvokeAsync(() => DataContext as MainWindowViewModel);
     }
 
     protected override void OnDetachedFromLogicalTree(LogicalTreeAttachmentEventArgs e)

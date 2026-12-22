@@ -61,8 +61,9 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
             vm.WindowTabs.ActiveTab
                 .Select(static tab => Observable.Merge(Observable.Return(Unit.Default), tab.Shown.AsUnitObservable()))
                 .Switch()
-                .SubscribeAwait(async (_, ct) =>
+                .SubscribeAwait((View: view, ViewModel: vm), static async (_, state, ct) =>
                 {
+                    var (view, vm) = state;
                     var model = vm.WindowTabs.ActiveTab.CurrentValue.Model;
                     await vm.InfoWindow.UpdateValuesAsync(model, ct).ConfigureAwait(false);
                     await Dispatcher.UIThread.InvokeAsync(() =>
@@ -76,7 +77,8 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
                         view.GoogleLinkButton.IsEnabled = !string.IsNullOrWhiteSpace(vm.Exif?.GoogleLink?.CurrentValue);
                         view.BingLinkButton.IsEnabled = !string.IsNullOrWhiteSpace(vm.Exif?.BingLink?.CurrentValue);
                     });
-                }, DebugHelper.LogError(nameof(ImageInfoViewController), nameof(TabViewModel.Shown)))
+                }, DebugHelper.LogError<(ImageInfoView View, MainWindowViewModel ViewModel)>(
+                    nameof(ImageInfoViewController), nameof(TabViewModel.Shown)))
                 .AddTo(ref _disposables);
 
             vm.InfoWindow.IsLoading.Value = false;

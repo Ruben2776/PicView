@@ -5,6 +5,7 @@ using Avalonia.Media;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.UI;
+using PicView.Core.DebugTools;
 using PicView.Core.FileAssociations;
 using PicView.Core.Localization;
 using PicView.Core.ViewModels;
@@ -65,14 +66,20 @@ public partial class FileAssociationWindow : GenericWindow
 
         // Subscribe to changes in the filter text
         Observable.EveryValueChanged(core.AssociationsViewModel, x => x.FilterText.Value)
-            .Subscribe(FilterCheckBoxes)
+            .Subscribe(FilterCheckBoxes, DebugHelper.LogError(nameof(FileAssociationWindow), nameof(FilterCheckBoxes)))
             .AddTo(_disposables);
 
-        core.AssociationsViewModel.ResetCommand.Subscribe(UpdateCheckBoxesFromViewModel).AddTo(_disposables);
-        core.AssociationsViewModel.SelectAllCommand.Subscribe(UpdateCheckBoxesFromViewModel).AddTo(_disposables);
-        core.AssociationsViewModel.UnselectAllCommand.Subscribe(UpdateCheckBoxesFromViewModel).AddTo(_disposables);
+        var logUpdate = DebugHelper.LogError(nameof(FileAssociationWindow), nameof(UpdateCheckBoxesFromViewModel));
+        core.AssociationsViewModel.ResetCommand.Subscribe(UpdateCheckBoxesFromViewModel, logUpdate)
+            .AddTo(_disposables);
+        core.AssociationsViewModel.SelectAllCommand.Subscribe(UpdateCheckBoxesFromViewModel, logUpdate)
+            .AddTo(_disposables);
+        core.AssociationsViewModel.UnselectAllCommand.Subscribe(UpdateCheckBoxesFromViewModel, logUpdate)
+            .AddTo(_disposables);
 
         // Create checkboxes for each file type group and item
+        var logCheckBox = DebugHelper.LogError<FileTypeCheckBox>(
+            nameof(FileAssociationWindow), nameof(InitializeCheckBoxesCollection));
         foreach (var fileTypeGroup in core.AssociationsViewModel.FileTypeGroups)
         {
             if (fileTypeGroup.Name is null)
@@ -127,7 +134,8 @@ public partial class FileAssociationWindow : GenericWindow
 
             // Subscribe to changes in the file type group's IsSelected property
             Observable.EveryValueChanged(fileTypeGroup, x => x.IsSelected.Value)
-                .Subscribe(isSelected => { groupCheckBox.IsChecked = isSelected; })
+                .Subscribe(groupCheckBox, static (isSelected, checkBox) => checkBox.IsChecked = isSelected,
+                    logCheckBox)
                 .AddTo(_disposables);
 
             // Handle group checkbox changes to update all items in the group
@@ -181,12 +189,14 @@ public partial class FileAssociationWindow : GenericWindow
 
                 // Subscribe to changes in the file type's IsSelected property
                 Observable.EveryValueChanged(fileType, x => x.IsSelected.Value)
-                    .Subscribe(isSelected => { fileCheckBox.IsChecked = isSelected; })
+                    .Subscribe(fileCheckBox, static (isSelected, checkBox) => checkBox.IsChecked = isSelected,
+                        logCheckBox)
                     .AddTo(_disposables);
 
                 // Subscribe to changes in the file type's IsVisible property
                 Observable.EveryValueChanged(fileType, x => x.IsVisible.Value)
-                    .Subscribe(isVisible => { fileCheckBox.IsVisible = isVisible; })
+                    .Subscribe(fileCheckBox, static (isVisible, checkBox) => checkBox.IsVisible = isVisible,
+                        logCheckBox)
                     .AddTo(_disposables);
             }
 

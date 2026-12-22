@@ -54,14 +54,16 @@ public static class TooltipHelper
     public static IDisposable FollowMessages(ToolTipViewModel toolTip, Func<string, bool, TimeSpan, Task> show) =>
         toolTip.ToolTipMessageSource
             .Where(static message => message is not null)
-            .Subscribe(message =>
+            .Subscribe((ToolTip: toolTip, Show: show), static (message, state) =>
             {
+                var (toolTip, show) = state;
                 // ShowTooltipMessage sets these before the message
                 var center = toolTip.ToolTipMessageCentered.CurrentValue;
                 var interval = toolTip.ToolTipMessageInterval.CurrentValue;
                 toolTip.ToolTipMessageSource.Value = null;
                 Dispatcher.UIThread.Post(() => _ = show(message!, center, interval));
-            }, DebugHelper.LogError(nameof(TooltipHelper), nameof(FollowMessages)));
+            }, DebugHelper.LogError<(ToolTipViewModel ToolTip, Func<string, bool, TimeSpan, Task> Show)>(
+                nameof(TooltipHelper), nameof(FollowMessages)));
 
     public static async Task ShowTooltipMessageAsync(object message, bool center, MainWindow mainWindow, TimeSpan interval)
     {

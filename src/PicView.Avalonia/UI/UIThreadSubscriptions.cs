@@ -16,7 +16,18 @@ internal static class UIThreadSubscriptions
     /// </summary>
     public static IDisposable SubscribeOnUIThread<T>(this Observable<T> source, Action show,
         Action<Result> onCompleted) =>
-        source.Subscribe(_ => RunOnUIThread(show), onCompleted);
+        source.Subscribe((Show: show, OnCompleted: onCompleted), static (_, state) => RunOnUIThread(state.Show),
+            static (result, state) => state.OnCompleted(result));
+
+    /// <summary>
+    /// Like the overload above, and hands <paramref name="state"/> to both handlers, so they can be static and capture
+    /// nothing.
+    /// </summary>
+    public static IDisposable SubscribeOnUIThread<T, TState>(this Observable<T> source, TState state,
+        Action<TState> show, Action<Result, TState> onCompleted) =>
+        source.Subscribe((State: state, Show: show, OnCompleted: onCompleted),
+            static (_, x) => RunOnUIThread(x.Show, x.State),
+            static (result, x) => x.OnCompleted(result, x.State));
 
     private static void RunOnUIThread(Action action)
     {
@@ -28,4 +39,19 @@ internal static class UIThreadSubscriptions
 
         Dispatcher.UIThread.Post(action, DispatcherPriority.Send);
     }
+
+    private static void RunOnUIThread<TState>(Action<TState> action, TState state)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            action(state);
+            return;
+        }
+
+        Post(action, state);
+    }
+
+    // On its own, since its closure is made as the method starts: a value on the UI thread then makes none
+    private static void Post<TState>(Action<TState> action, TState state) =>
+        Dispatcher.UIThread.Post(() => action(state), DispatcherPriority.Send);
 }

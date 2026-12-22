@@ -193,8 +193,8 @@ public class GlobalSettingsViewModel
     /// </summary>
     public void FollowLanguage(Observable<Unit> languageChanged)
     {
-        languageChanged.Subscribe(_ => Rephrase(),
-            DebugHelper.LogError(nameof(GlobalSettingsViewModel), nameof(FollowLanguage)));
+        languageChanged.Subscribe(this, static (_, self) => self.Rephrase(),
+            DebugHelper.LogError<GlobalSettingsViewModel>(nameof(GlobalSettingsViewModel), nameof(FollowLanguage)));
     }
 
     /// <summary>
@@ -240,15 +240,16 @@ public class GlobalSettingsViewModel
 
     private void Follow<T>(BindableReactiveProperty<T> setting, Action<T> write, bool rephrases = false)
     {
-        setting.Skip(1).Subscribe(value =>
+        setting.Skip(1).Subscribe((Self: this, Write: write, Rephrases: rephrases), static (value, state) =>
         {
-            write(value);
-            if (rephrases)
+            state.Write(value);
+            if (state.Rephrases)
             {
-                Rephrase();
+                state.Self.Rephrase();
             }
-            SaveSoon();
-        }, DebugHelper.LogError(nameof(GlobalSettingsViewModel), nameof(Follow)));
+            state.Self.SaveSoon();
+        }, DebugHelper.LogError<(GlobalSettingsViewModel Self, Action<T> Write, bool Rephrases)>(
+            nameof(GlobalSettingsViewModel), nameof(Follow)));
     }
 
     internal void SaveSoon() => _coalescedSave.Soon();

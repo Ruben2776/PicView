@@ -376,14 +376,14 @@ public sealed class TabFileOrder : IDisposable
             return;
         }
 
-        _ruleSubscription = settings.IsFollowingSystemSorting.Skip(1).SubscribeAwait(async (_, _) =>
+        _ruleSubscription = settings.IsFollowingSystemSorting.Skip(1).SubscribeAwait(this, static async (_, self, _) =>
         {
-            if (_tab.ImageIterator is { Files.Count: > 0, Ordering.Order.By: SortFilesBy.Date })
+            if (self._tab.ImageIterator is { Files.Count: > 0, Ordering.Order.By: SortFilesBy.Date })
             {
-                await Request(reshuffle: false, checksPair: false, redate: true).ConfigureAwait(false);
-                ReadDates();
+                await self.Request(reshuffle: false, checksPair: false, redate: true).ConfigureAwait(false);
+                self.ReadDates();
             }
-        });
+        }, DebugHelper.LogError<TabFileOrder>(nameof(TabFileOrder), nameof(FollowDateRule)));
     }
 
     #endregion

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -48,7 +49,7 @@ public partial class StarOutlineButtons : UserControl
         }
 
         _disposable = Observable.EveryValueChanged(vm.Exif, x => x.ExifRating.Value)
-            .Subscribe(SetStars);
+            .Subscribe(SetStars, DebugHelper.LogError(nameof(StarOutlineButtons), nameof(SetStars)));
     }
 
     private void SetStars(uint rating)

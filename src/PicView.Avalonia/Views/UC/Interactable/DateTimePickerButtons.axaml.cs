@@ -160,8 +160,8 @@ public partial class DateTimePickerButtons : UserControl
         popup.DetachedFromVisualTree += OnPopupDetached;
         _imageChangesSubscription = (ImageChanges ?? ActiveImageChanges())?
             // A tab publishes Shown on the thread that showed the image, often a pool thread
-            .Subscribe(_ => Dispatcher.UIThread.Post(popup.Cancel),
-                DebugHelper.LogError(nameof(DateTimePickerButtons), nameof(ImageChanges)));
+            .Subscribe(popup, static (_, popup) => Dispatcher.UIThread.Post(popup.Cancel),
+                DebugHelper.LogError<DateTimePopup>(nameof(DateTimePickerButtons), nameof(ImageChanges)));
         OpenPopup = popup;
         host.Children.Add(popup);
     }

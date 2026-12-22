@@ -66,46 +66,49 @@ public class GallerySharedSettingsViewModel
             }
 
             // The write-throughs subscribe first, so a later subscriber that reads the record sees the new value (ADR-0020)
-            GalleryItemSpacing.Skip(1).Subscribe(spacing =>
+            GalleryItemSpacing.Skip(1).Subscribe(this, static (spacing, self) =>
             {
                 // A spacing below the minimum is not accepted: the slider is put back on the accepted one
                 var accepted = GalleryDefaults.AcceptedItemSpacing(spacing);
                 if (Math.Abs(accepted - spacing) > 0.001)
                 {
-                    GalleryItemSpacing.Value = accepted;
+                    self.GalleryItemSpacing.Value = accepted;
                 }
 
                 if (Math.Abs(Settings.Gallery.ItemSpacing - accepted) > 0.001)
                 {
                     Settings.Gallery.ItemSpacing = accepted;
-                    _coalescedSave.Soon();
+                    self._coalescedSave.Soon();
                 }
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(GalleryItemSpacing)));
+            }, DebugHelper.LogError<GallerySharedSettingsViewModel>(
+                nameof(GallerySharedSettingsViewModel), nameof(GalleryItemSpacing)));
 
-            GalleryLineSpacing.Skip(1).Subscribe(spacing =>
+            GalleryLineSpacing.Skip(1).Subscribe(this, static (spacing, self) =>
             {
                 // A spacing below the minimum is not accepted: the slider is put back on the accepted one
                 var accepted = GalleryDefaults.AcceptedLineSpacing(spacing);
                 if (Math.Abs(accepted - spacing) > 0.001)
                 {
-                    GalleryLineSpacing.Value = accepted;
+                    self.GalleryLineSpacing.Value = accepted;
                 }
 
                 if (Math.Abs(Settings.Gallery.LineSpacing - accepted) > 0.001)
                 {
                     Settings.Gallery.LineSpacing = accepted;
-                    _coalescedSave.Soon();
+                    self._coalescedSave.Soon();
                 }
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(GalleryLineSpacing)));
+            }, DebugHelper.LogError<GallerySharedSettingsViewModel>(
+                nameof(GallerySharedSettingsViewModel), nameof(GalleryLineSpacing)));
 
-            ShowMotionPhotoBadges.Skip(1).Subscribe(show =>
+            ShowMotionPhotoBadges.Skip(1).Subscribe(this, static (show, self) =>
             {
                 if (Settings.Gallery.ShowMotionPhotoBadges != show)
                 {
                     Settings.Gallery.ShowMotionPhotoBadges = show;
-                    _coalescedSave.Soon();
+                    self._coalescedSave.Soon();
                 }
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(ShowMotionPhotoBadges)));
+            }, DebugHelper.LogError<GallerySharedSettingsViewModel>(
+                nameof(GallerySharedSettingsViewModel), nameof(ShowMotionPhotoBadges)));
 
             _isStarted = true;
         }

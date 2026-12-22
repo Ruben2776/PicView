@@ -106,16 +106,17 @@ public class EffectsViewModel : IDisposable
         SelectedPreset
             .Skip(1)
             .WhereNotNull()
-            .Subscribe(preset => preset.Apply())
+            .Subscribe(static preset => preset.Apply(),
+                DebugHelper.LogError(nameof(EffectsViewModel), nameof(SelectedPreset)))
             .AddTo(ref _disposables);
         InitPipeline();
         // TODO: add a setting to choose whether to warn with a popup before discarding effects
         target
-            .Subscribe(file =>
+            .Subscribe(this, static (file, self) =>
             {
-                _target = file;
-                DiscardEffects();
-            })
+                self._target = file;
+                self.DiscardEffects();
+            }, DebugHelper.LogError<EffectsViewModel>(nameof(EffectsViewModel), nameof(DiscardEffects)))
             .AddTo(ref _disposables);
     }
 
@@ -159,7 +160,8 @@ public class EffectsViewModel : IDisposable
     private void InitPipeline()
     {
         ValueChanges()
-            .Subscribe(_ => IsResetVisible.Value = !IsDefault())
+            .Subscribe(this, static (_, self) => self.IsResetVisible.Value = !self.IsDefault(),
+                DebugHelper.LogError<EffectsViewModel>(nameof(EffectsViewModel), nameof(IsResetVisible)))
             .AddTo(ref _disposables);
 
         ValueChanges()
@@ -182,20 +184,20 @@ public class EffectsViewModel : IDisposable
                 var magick = await _render(file, config, ct).ConfigureAwait(false);
                 return (Magick: magick, File: (FileInfo?)file, IsDefault: isDefault, Discards: discards);
             }, AwaitOperation.Switch)
-            .Subscribe(result =>
+            .Subscribe(this, static (result, self) =>
             {
-                if (result.Discards != Volatile.Read(ref _discards))
+                if (result.Discards != Volatile.Read(ref self._discards))
                 {
                     result.Magick?.Dispose();
                 }
                 else if (result.Magick is not null)
                 {
-                    lock (_effectsRenderLock)
+                    lock (self._effectsRenderLock)
                     {
                         // Back at the defaults, the render only shows the file as it is, so it is not kept
-                        SetEffectsRender(result.IsDefault ? null : result.Magick, result.File);
+                        self.SetEffectsRender(result.IsDefault ? null : result.Magick, result.File);
                         // Inside the lock, so a discard cannot dispose it while subscribers read it
-                        _rendered.OnNext(result.Magick);
+                        self._rendered.OnNext(result.Magick);
                     }
 
                     if (result.IsDefault)
@@ -203,8 +205,8 @@ public class EffectsViewModel : IDisposable
                         result.Magick.Dispose();
                     }
                 }
-                IsLoading.Value = false;
-            }, DebugHelper.LogError(nameof(EffectsViewModel), nameof(InitPipeline)))
+                self.IsLoading.Value = false;
+            }, DebugHelper.LogError<EffectsViewModel>(nameof(EffectsViewModel), nameof(InitPipeline)))
             .AddTo(ref _disposables);
     }
 

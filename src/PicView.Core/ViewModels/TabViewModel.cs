@@ -132,7 +132,9 @@ public class TabViewModel : IDisposable
     {
         _viewsSubscription?.Dispose();
         Views = views;
-        _viewsSubscription = views?.View.AsObservable().Subscribe(view => _currentView.Value = view);
+        _viewsSubscription = views?.View.AsObservable().Subscribe(this,
+            static (view, self) => self._currentView.Value = view,
+            DebugHelper.LogError<TabViewModel>(nameof(TabViewModel), nameof(SetViews)));
         if (views is null)
         {
             _currentView.Value = null;
@@ -749,7 +751,9 @@ public class TabViewModel : IDisposable
                     var openings = new ArchiveOpenings(this, _archiveEntryWriter);
                     // Replays the current state at once, while _archives is still null: that first derive reads "not
                     // extracting", which the initial state is anyway
-                    _archiveStateSubscription = openings.State.AsObservable().Subscribe(_ => DeriveCanNavigate());
+                    _archiveStateSubscription = openings.State.AsObservable().Subscribe(this,
+                        static (_, self) => self.DeriveCanNavigate(),
+                        DebugHelper.LogError<TabViewModel>(nameof(TabViewModel), nameof(DeriveCanNavigate)));
                     return openings;
                 });
             }
@@ -873,16 +877,17 @@ public class TabViewModel : IDisposable
             // again from an unchanged looping changes nothing
             FollowWindowSetting(static w => w.IsLooping, WindowSettings.IsLoopingWithoutWindow(Settings))
                 .DistinctUntilChanged()
-                .Subscribe(_ => DeriveCanNavigate()),
+                .Subscribe(this, static (_, self) => self.DeriveCanNavigate(),
+                    DebugHelper.LogError<TabViewModel>(nameof(TabViewModel), nameof(DeriveCanNavigate))),
             // The pair is derived from the files, so the shown file is iterated to again, as a pair or alone
-            IsShowingPair.Skip(1).SubscribeAwait(async (_, _) =>
+            IsShowingPair.Skip(1).SubscribeAwait(this, static async (_, self, _) =>
             {
-                DeriveCanNavigate();
-                if (ImageIterator is { Files.Count: > 0 } iterator)
+                self.DeriveCanNavigate();
+                if (self.ImageIterator is { Files.Count: > 0 } iterator)
                 {
                     await iterator.ReloadAsync(clearCache: false).ConfigureAwait(false);
                 }
-            }));
+            }, DebugHelper.LogError<TabViewModel>(nameof(TabViewModel), nameof(IsShowingPair))));
     }
 
     // Once per tab, when the global settings are published or at once when they already are
@@ -895,13 +900,13 @@ public class TabViewModel : IDisposable
 
         // The Date field takes its dates by another rule when following changes (ADR-0052)
         Order.FollowDateRule(settings);
-        return settings.IsIncludingSubdirectories.Skip(1).SubscribeAwait(async (_, x) =>
+        return settings.IsIncludingSubdirectories.Skip(1).SubscribeAwait(this, static async (_, self, x) =>
         {
-            if (ImageIterator is { Files.Count: > 0 } && FileInfo.CurrentValue is { } file)
+            if (self.ImageIterator is { Files.Count: > 0 } && self.FileInfo.CurrentValue is { } file)
             {
-                await Task.Run(() => Load.LoadAsync(file.FullName, new LoadOptions(Relist: true)).AsTask(), x).ConfigureAwait(false);
+                await Task.Run(() => self.Load.LoadAsync(file.FullName, new LoadOptions(Relist: true)).AsTask(), x).ConfigureAwait(false);
             }
-        });
+        }, DebugHelper.LogError<TabViewModel>(nameof(TabViewModel), nameof(FollowGlobalSettings)));
     }
 
     /// <summary>

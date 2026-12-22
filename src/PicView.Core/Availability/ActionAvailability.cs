@@ -63,15 +63,18 @@ public sealed class ActionAvailability : IDisposable
     {
         _window = window;
         var settings = window.WindowSettings;
+        var logDerive = DebugHelper.LogError<ActionAvailability>(nameof(ActionAvailability), nameof(Derive));
         // Each subscription derives once with the current value as it subscribes, so the answers start current
         _windowInputs = Disposable.Combine(
-            window.WindowTabs.ActiveTab.Subscribe(this, static (tab, self) => self.FollowTab(tab)),
-            settings.IsScrollingEnabled.Subscribe(this, static (_, self) => self.Derive()),
-            settings.IsSideBySide.Subscribe(this, static (_, self) => self.Derive()),
-            window.IsEditableTitlebarOpen.Subscribe(this, static (_, self) => self.Derive()),
+            window.WindowTabs.ActiveTab.Subscribe(this, static (tab, self) => self.FollowTab(tab),
+                DebugHelper.LogError<ActionAvailability>(nameof(ActionAvailability), nameof(FollowTab))),
+            settings.IsScrollingEnabled.Subscribe(this, static (_, self) => self.Derive(), logDerive),
+            settings.IsSideBySide.Subscribe(this, static (_, self) => self.Derive(), logDerive),
+            window.IsEditableTitlebarOpen.Subscribe(this, static (_, self) => self.Derive(), logDerive),
             // Null for a window built with null collaborators (tests), which counts as not following
             window.AppSettings?.WhenActive(this, static (global, self) =>
-                global.IsFollowingSystemSorting.Skip(1).Subscribe(self, static (_, self) => self.Derive()))
+                global.IsFollowingSystemSorting.Skip(1).Subscribe(self, static (_, self) => self.Derive(),
+                    DebugHelper.LogError<ActionAvailability>(nameof(ActionAvailability), nameof(Derive))))
             ?? Disposable.Empty);
     }
 
@@ -172,18 +175,19 @@ public sealed class ActionAvailability : IDisposable
             return;
         }
 
+        var logDerive = DebugHelper.LogError<ActionAvailability>(nameof(ActionAvailability), nameof(Derive));
         // Subscribed outside the gate, since each subscription derives once with the Tab's current value as it
         // subscribes. Image is only the signal: Derive reads the shown model's image, which a Stand-in leaves alone
         var inputs = tab is null || tab.IsDisposed
             ? null
             : Disposable.Combine(
-                tab.FileInfo.Subscribe(this, static (_, self) => self.Derive()),
-                tab.Image.Subscribe(this, static (_, self) => self.Derive()),
-                tab.ImageType.Subscribe(this, static (_, self) => self.Derive()),
-                tab.ViewKind.AsObservable().Subscribe(this, static (_, self) => self.Derive()),
-                tab.IsShowingPair.Subscribe(this, static (_, self) => self.Derive()),
-                tab.Gallery.IsGalleryExpanded.Subscribe(this, static (_, self) => self.Derive()),
-                tab.IsPanoramaOpen.AsObservable().Subscribe(this, static (_, self) => self.Derive()));
+                tab.FileInfo.Subscribe(this, static (_, self) => self.Derive(), logDerive),
+                tab.Image.Subscribe(this, static (_, self) => self.Derive(), logDerive),
+                tab.ImageType.Subscribe(this, static (_, self) => self.Derive(), logDerive),
+                tab.ViewKind.AsObservable().Subscribe(this, static (_, self) => self.Derive(), logDerive),
+                tab.IsShowingPair.Subscribe(this, static (_, self) => self.Derive(), logDerive),
+                tab.Gallery.IsGalleryExpanded.Subscribe(this, static (_, self) => self.Derive(), logDerive),
+                tab.IsPanoramaOpen.AsObservable().Subscribe(this, static (_, self) => self.Derive(), logDerive));
 
         IDisposable? previous;
         lock (_gate)

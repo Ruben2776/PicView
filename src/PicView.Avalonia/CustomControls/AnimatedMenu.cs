@@ -24,23 +24,23 @@ public class AnimatedMenu : UserControl, IDisposable
         // Subscribe to changes in the IsOpen property
         _disposable = this.GetObservable(IsOpenProperty).ToObservable()
             .Skip(1)
-            .SubscribeAwait(async (isOpen, _) =>
+            .SubscribeAwait(this, static async (isOpen, self, _) =>
             {
                 // Make sure it is visible before starting the animation
-                if (!IsVisible && isOpen)
+                if (!self.IsVisible && isOpen)
                 {
-                    IsVisible = true;
+                    self.IsVisible = true;
                 }
 
-                await DoAnimation(isOpen).ConfigureAwait(true);
+                await self.DoAnimation(isOpen).ConfigureAwait(true);
 
                 // Set the visibility so that it is not interactable while closed
                 if (!isOpen)
                 {
-                    IsVisible = false;
+                    self.IsVisible = false;
                 }
                 
-            }, DebugHelper.LogError(nameof(AnimatedMenu), nameof(IsOpenProperty)));
+            }, DebugHelper.LogError<AnimatedMenu>(nameof(AnimatedMenu), nameof(IsOpenProperty)));
     }
     
     /// <summary>

@@ -12,6 +12,7 @@ using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Menu;
 using PicView.Avalonia.WindowBehavior;
+using PicView.Core.DebugTools;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
@@ -71,9 +72,10 @@ public partial class MainView : UserControl
                 return;
             }
             // The buttons sit below the tab strip while it shows
-            mainWindow.Disposables.Add(vm.WindowTabs.IsTabStripShown.Subscribe(shown =>
-                Dispatcher.UIThread.Post(() => AltButtonsPanel.Margin =
-                    shown ? new Thickness(0, SizeDefaults.TabHeight, 0, 0) : new Thickness(0))));
+            mainWindow.Disposables.Add(vm.WindowTabs.IsTabStripShown.Subscribe(this, static (shown, self) =>
+                Dispatcher.UIThread.Post(() => self.AltButtonsPanel.Margin =
+                    shown ? new Thickness(0, SizeDefaults.TabHeight, 0, 0) : new Thickness(0)),
+                DebugHelper.LogError<MainView>(nameof(MainView), nameof(AltButtonsPanel))));
         };
     }
 

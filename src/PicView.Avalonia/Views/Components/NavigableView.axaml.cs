@@ -82,10 +82,10 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
             // Follows the comparison the bar belongs to, which changes on the thread that shows the tab's next pair
             if (viewer is ComparisonViewer { Comparison: var comparison })
             {
-                var position = comparison.BarPosition;
-                _barPosition = position.SubscribeOnUIThread(
-                    () => DockPanel.SetDock(BarHost, DockFor(position.Value)),
-                    DebugHelper.LogError(nameof(NavigableView), nameof(Show)));
+                _barPosition = comparison.BarPosition.SubscribeOnUIThread((Self: this, Comparison: comparison),
+                    static state => DockPanel.SetDock(state.Self.BarHost, DockFor(state.Comparison.BarPosition.Value)),
+                    DebugHelper.LogError<(NavigableView Self, ComparisonViewModel Comparison)>(
+                        nameof(NavigableView), nameof(Show)));
             }
         }
     }
@@ -123,10 +123,10 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
                 handler => (_, index) => handler(index),
                 handler => HoverBar.ProgressBar.ClickedOnTrack += handler,
                 handler => HoverBar.ProgressBar.ClickedOnTrack -= handler)
-            .SubscribeAwait(async (x, _) =>
+            .SubscribeAwait(this, static async (x, self, _) =>
             {
-                await _tab.ImageIterator.SkipToIndexAsync(x, _tab.GetTabCancellation()).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(NavigableView), nameof(OnLoaded)), AwaitOperation.Drop)
+                await self._tab.ImageIterator.SkipToIndexAsync(x, self._tab.GetTabCancellation()).ConfigureAwait(false);
+            }, DebugHelper.LogError<NavigableView>(nameof(NavigableView), nameof(OnLoaded)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
         // Correspond to change when index dragged on track
         // wait for a 25ms pause in changes (debounce), and then emit the last value.
@@ -135,18 +135,20 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
                 handler => HoverBar.ProgressBar.DraggedOnTrack += handler,
                 handler => HoverBar.ProgressBar.DraggedOnTrack -= handler)
             .Debounce(TimeSpan.FromMilliseconds(25)) // Debounce handles rapid events during drag
-            .SubscribeAwait(async (x, _) =>
+            .SubscribeAwait(this, static async (x, self, _) =>
             {
-                await _tab.ImageIterator.SkipToIndexAsync(x, _tab.GetTabCancellation()).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(NavigableView), nameof(OnLoaded)), AwaitOperation.Drop)
+                await self._tab.ImageIterator.SkipToIndexAsync(x, self._tab.GetTabCancellation()).ConfigureAwait(false);
+            }, DebugHelper.LogError<NavigableView>(nameof(NavigableView), nameof(OnLoaded)), AwaitOperation.Drop)
             .AddTo(ref _disposables);
 
         _disposables.Add(new HoverFadeButtonHandler(GalleryShortcut, GalleryShortcut.InnerButton));
 
         // Both sit at the bottom of the content panel, so the hover bar keeps just above the shortcut while it shows
         GalleryShortcut.GetObservable(IsVisibleProperty).ToObservable()
-            .Subscribe(isVisible => HoverBar.SetShortcutBelow(isVisible ? GalleryShortcut.InnerButton.Height : 0),
-                DebugHelper.LogError(nameof(NavigableView), nameof(OnLoaded)))
+            .Subscribe(this,
+                static (isVisible, self) => self.HoverBar.SetShortcutBelow(
+                    isVisible ? self.GalleryShortcut.InnerButton.Height : 0),
+                DebugHelper.LogError<NavigableView>(nameof(NavigableView), nameof(OnLoaded)))
             .AddTo(ref _disposables);
     }
 

@@ -70,7 +70,11 @@ public partial class FileSearchDialog : AnimatedPopUp
         SearchBox.Focus();
         AddHandler(KeyDownEvent, KeysDownAsync, RoutingStrategies.Tunnel);
 
-        LoadFromStringCommand.Subscribe(_ => CloseMenu(sender, e)).AddTo(ref _disposables);
+        LoadFromStringCommand.Subscribe((Self: this, Sender: sender, E: e),
+                static (_, state) => state.Self.CloseMenu(state.Sender, state.E),
+                DebugHelper.LogError<(FileSearchDialog Self, object? Sender, RoutedEventArgs E)>(
+                    nameof(FileSearchDialog), nameof(LoadFromStringCommand)))
+            .AddTo(ref _disposables);
         
         if (OperatingSystem.IsMacOS())
         {
@@ -156,31 +160,31 @@ public partial class FileSearchDialog : AnimatedPopUp
             // Wait for X ms of inactivity before processing to avoid searching on every keystroke.
             .Debounce(TimeSpan.FromMilliseconds(50))
             // Subscribe to the results and update the UI collection.
-            .SubscribeAwait(async (text, ct) =>
+            .SubscribeAwait((Self: this, Tabs: tabs), static async (text, state, ct) =>
                 {
                     if (string.IsNullOrWhiteSpace(text))
                     {
-                        FilteredFileInfos.Value?.Clear();
+                        state.Self.FilteredFileInfos.Value?.Clear();
                         return;
                     }
 
                     const int batchSize = 25;
 
                     // A tab showing a single image has no files to search
-                    var tab = tabs.ActiveTab.CurrentValue;
+                    var tab = state.Tabs.ActiveTab.CurrentValue;
                     if (tab.ImageIterator is not { } iterator)
                     {
-                        FilteredFileInfos.Value?.Clear();
+                        state.Self.FilteredFileInfos.Value?.Clear();
                         return;
                     }
 
-                    var thumbnails = tabs.SharedThumbnails;
+                    var thumbnails = state.Tabs.SharedThumbnails;
                     var fileSearchResults = await Task.Run(
                         () => FileSearcher.GetFileSearchResults(iterator.Files, text)
                             .Select(result => new FileSearchItem(result, thumbnails, tab.Id))
                             .ToArray(), ct).ConfigureAwait(false);
 
-                    FilteredFileInfos.Value =
+                    state.Self.FilteredFileInfos.Value =
                         new ObservableCollection<FileSearchItem>(fileSearchResults.Take(batchSize));
                     if (fileSearchResults.Length < batchSize)
                     {
@@ -199,11 +203,12 @@ public partial class FileSearchDialog : AnimatedPopUp
                             ct.ThrowIfCancellationRequested();
                             if (!ct.IsCancellationRequested)
                             {
-                                FilteredFileInfos.Value.Add(item);
+                                state.Self.FilteredFileInfos.Value.Add(item);
                             }
                         }
                     }
-                }, DebugHelper.LogError(nameof(FileSearchDialog), nameof(SetupSearchSubscription)),
+                }, DebugHelper.LogError<(FileSearchDialog Self, TabOverviewViewModel Tabs)>(
+                    nameof(FileSearchDialog), nameof(SetupSearchSubscription)),
                 AwaitOperation.Switch, false)
             .AddTo(ref _disposables);
     }

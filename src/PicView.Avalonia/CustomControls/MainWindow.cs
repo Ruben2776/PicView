@@ -152,8 +152,10 @@ public abstract class MainWindow : Window, IMainWindow
 
         // The cursor goes back on the button whose click resized the window, once the fitter has placed it
         WindowFitter.Placed
-            .Subscribe(size => SetCursorOnButton.AfterResize(this, vm, size.Width),
-                DebugHelper.LogError(nameof(MainWindow), nameof(WindowFitter.Placed)))
+            .Subscribe((Self: this, ViewModel: vm),
+                static (size, state) => SetCursorOnButton.AfterResize(state.Self, state.ViewModel, size.Width),
+                DebugHelper.LogError<(MainWindow Self, MainWindowViewModel ViewModel)>(
+                    nameof(MainWindow), nameof(WindowFitter.Placed)))
             .AddTo(Disposables);
 
         // Changes the user makes with the operating system's own window controls
@@ -163,8 +165,8 @@ public abstract class MainWindow : Window, IMainWindow
             windowStates = windowStates.Skip(1);
         }
         windowStates
-            .Subscribe(state => WindowModeSwitcher.OnNativeStateAsync(state),
-                DebugHelper.LogError(nameof(MainWindow), nameof(WindowState)))
+            .Subscribe(this, static (state, self) => self.WindowModeSwitcher.OnNativeStateAsync(state),
+                DebugHelper.LogError<MainWindow>(nameof(MainWindow), nameof(WindowState)))
             .AddTo(Disposables);
 
         // Close the editable title bar and the dropdown menu when clicking outside of them

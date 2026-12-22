@@ -52,18 +52,19 @@ public partial class StartUpMenu : UserControl
 
             _fileHistorySubscription?.Dispose();
             // The record's value until the settings are published, as the menu shows before they are
-            _fileHistorySubscription = viewModel.AppSettings.ObserveFileHistory().Subscribe(isEnabled =>
+            _fileHistorySubscription = viewModel.AppSettings.ObserveFileHistory().Subscribe(this,
+                static (isEnabled, self) =>
                 {
                     if (Dispatcher.UIThread.CheckAccess())
                     {
-                        OpenLastFileButton.IsEnabled = isEnabled;
+                        self.OpenLastFileButton.IsEnabled = isEnabled;
                     }
                     else
                     {
-                        Dispatcher.UIThread.Post(() => OpenLastFileButton.IsEnabled = isEnabled);
+                        Dispatcher.UIThread.Post(() => self.OpenLastFileButton.IsEnabled = isEnabled);
                     }
                 },
-                DebugHelper.LogError(nameof(StartUpMenu), nameof(StartUpMenu_Loaded)));
+                DebugHelper.LogError<StartUpMenu>(nameof(StartUpMenu), nameof(StartUpMenu_Loaded)));
         }
 
         PasteButton.PointerEntered += PasteButtonOnPointerEntered;

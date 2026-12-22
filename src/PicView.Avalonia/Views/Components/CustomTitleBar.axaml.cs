@@ -64,25 +64,28 @@ public partial class CustomTitleBar : MainTitleBar
         _menuSubscription = Observable.EveryValueChanged(vm.TopTitlebarViewModel.IsMainMenuVisible, x => x.Value,
                 mainWindow.FrameProvider)
             .Skip(1)
-            .Subscribe( isVisible =>
+            .Subscribe((Self: this, ViewModel: vm), static (isVisible, state) =>
             {
+                var (self, vm) = state;
                 if (isVisible)
                 {
                     // Overflow buttons if the window is too small
-                    if (Bounds.Width - SearchButton.Bounds.Width - CreateTabButton.Bounds.Width < SizeDefaults.MainTitleDropDownBtnBp)
+                    if (self.Bounds.Width - self.SearchButton.Bounds.Width - self.CreateTabButton.Bounds.Width <
+                        SizeDefaults.MainTitleDropDownBtnBp)
                     {
-                        OpenTruncatedMenu(vm);
+                        self.OpenTruncatedMenu(vm);
                     }
                     else
                     {
-                        OpenRegularSizedMenu(vm);
+                        self.OpenRegularSizedMenu(vm);
                     }
                 }
                 else
                 {
-                    ClosedMenu(vm);
+                    self.ClosedMenu(vm);
                 }
-            }, DebugHelper.LogError(nameof(CustomTitleBar), nameof(InitializeEventHandlers)));
+            }, DebugHelper.LogError<(CustomTitleBar Self, MainWindowViewModel ViewModel)>(
+                nameof(CustomTitleBar), nameof(InitializeEventHandlers)));
     }
 
     /// <summary>

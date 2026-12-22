@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -48,14 +49,16 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
     internal TabTitles(TabViewModel tab)
     {
         _tab = tab;
+        var logMark = DebugHelper.LogError<TabTitles>(nameof(TabTitles), nameof(Mark));
         _subscriptions = Disposable.Combine(
-            tab.Zoom.Level.Subscribe(_ => Mark()),
-            tab.NavigationIndex.Subscribe(_ => Mark()),
-            tab.MaxIndex.Subscribe(_ => Mark()),
-            tab.IsShowingPair.Skip(1).Subscribe(_ => Mark()),
+            tab.Zoom.Level.Subscribe(this, static (_, self) => self.Mark(), logMark),
+            tab.NavigationIndex.Subscribe(this, static (_, self) => self.Mark(), logMark),
+            tab.MaxIndex.Subscribe(this, static (_, self) => self.Mark(), logMark),
+            tab.IsShowingPair.Skip(1).Subscribe(this, static (_, self) => self.Mark(), logMark),
             // Once the settings are published; until then the title reads the record
             tab.Services?.AppSettings.WhenActive(this, static (settings, titles) =>
-                settings.IsShowingFullPathInTitleBar.Skip(1).Subscribe(titles, static (_, t) => t.Mark()))
+                settings.IsShowingFullPathInTitleBar.Skip(1).Subscribe(titles, static (_, t) => t.Mark(),
+                    DebugHelper.LogError<TabTitles>(nameof(TabTitles), nameof(Mark))))
             ?? Disposable.Empty);
         SaysLoading = Observable.Create<bool, TabTitles>(this, static (observer, titles) =>
         {

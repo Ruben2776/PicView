@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.CustomControls.Zoom;
+using PicView.Core.DebugTools;
 using PicView.Core.IPlatform;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
@@ -41,7 +42,8 @@ public sealed class TabViews(MainWindow window) : ITabViewFactory
         public Set(MainWindow window, TabViewModel tab)
         {
             _tab = tab;
-            _following = tab.ViewKind.AsObservable().Subscribe(_ => Show());
+            _following = tab.ViewKind.AsObservable().Subscribe(this, static (_, self) => self.Show(),
+                DebugHelper.LogError<Set>(nameof(TabViews), nameof(Show)));
         }
 
         public IReadOnlyBindableReactiveProperty<object?> View => _view;

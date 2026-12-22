@@ -67,15 +67,16 @@ public partial class DropDownMenu : AnimatedMenu
             return;
         }
         
-        vm.Favorites.AddFavoritesDialogCommand.Subscribe(_ =>
+        vm.Favorites.AddFavoritesDialogCommand.Subscribe(this, static (_, self) =>
             {
-                _mainWindow.AddFavoriteDialog();
-            }, DebugHelper.LogError(nameof(DropDownMenu), nameof(vm.Favorites.AddFavoritesDialogCommand)))
+                self._mainWindow.AddFavoriteDialog();
+            }, DebugHelper.LogError<DropDownMenu>(nameof(DropDownMenu), nameof(vm.Favorites.AddFavoritesDialogCommand)))
             .AddTo(ref _disposables);
-        vm.Favorites.EditFavoritesDialogCommand.Subscribe(entry =>
+        vm.Favorites.EditFavoritesDialogCommand.Subscribe(this, static (entry, self) =>
             {
-                _mainWindow.AddFavoriteDialog(entry.FilePath);
-            }, DebugHelper.LogError(nameof(DropDownMenu), nameof(vm.Favorites.EditFavoritesDialogCommand)))
+                self._mainWindow.AddFavoriteDialog(entry.FilePath);
+            }, DebugHelper.LogError<DropDownMenu>(
+                nameof(DropDownMenu), nameof(vm.Favorites.EditFavoritesDialogCommand)))
             .AddTo(ref _disposables);
         
         // The lists are moved, inserted into and removed from in place, so the views follow them change by change and
@@ -87,23 +88,24 @@ public partial class DropDownMenu : AnimatedMenu
 
         Observable.EveryValueChanged(this, x => x.IsVisible)
             .Skip(1)
-            .SubscribeOn(_mainWindow.FrameProvider).Subscribe(isVisible =>
+            .SubscribeOn(_mainWindow.FrameProvider).Subscribe((Self: this, ViewModel: vm), static (isVisible, state) =>
             {
                 if (isVisible)
                 {
-                    vm.TopTitlebarViewModel.DropDownMenu.CloseMenus(Unit.Default);
+                    state.ViewModel.TopTitlebarViewModel.DropDownMenu.CloseMenus(Unit.Default);
                     // The shown model's panorama is set without a notification, so its answer is read again here
-                    vm.Availability.Refresh();
-                    MaxHeight = _mainWindow.UIHelper.GetMainView.Bounds.Height - 1;
-                    vm.FileHistory.UpdateHistory();
-                    vm.Favorites.ShowFavorites();
+                    state.ViewModel.Availability.Refresh();
+                    state.Self.MaxHeight = state.Self._mainWindow.UIHelper.GetMainView.Bounds.Height - 1;
+                    state.ViewModel.FileHistory.UpdateHistory();
+                    state.ViewModel.Favorites.ShowFavorites();
                 }
                 else
                 {
                     // Reset it, so that it opens in default state the next time it opens
-                    vm.TopTitlebarViewModel.DropDownMenu.CloseToDefault();
+                    state.ViewModel.TopTitlebarViewModel.DropDownMenu.CloseToDefault();
                 }
-            }, DebugHelper.LogError(nameof(DropDownMenu), nameof(IsVisible)))
+            }, DebugHelper.LogError<(DropDownMenu Self, MainWindowViewModel ViewModel)>(
+                nameof(DropDownMenu), nameof(IsVisible)))
             .AddTo(ref _disposables);
     }
 

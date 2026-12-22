@@ -1,4 +1,5 @@
-﻿using PicView.Core.ImageTransformations;
+﻿using PicView.Core.DebugTools;
+using PicView.Core.ImageTransformations;
 using PicView.Core.Sizing;
 using PicView.Core.ToolWindows;
 using R3;
@@ -53,7 +54,8 @@ public class CropViewModel : IDisposable
         Orientation = orientation?.Current.CurrentValue ?? Orientation.Upright;
         (ShownPixelWidth, ShownPixelHeight) = OrientedRect.ShownSize(Orientation, imagePixelWidth, imagePixelHeight);
         ResetSelection();
-        _orientationSubscription = orientation?.Current.Subscribe(Follow);
+        _orientationSubscription = orientation?.Current.Subscribe(Follow,
+            DebugHelper.LogError(nameof(CropViewModel), nameof(Follow)));
     }
 
     public ReactiveCommand CropImageCommand { get; } = new();

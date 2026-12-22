@@ -42,10 +42,13 @@ public class GalleryViewModel : IDisposable
         Appearance = _appearance;
 
         // Derived from the switcher before Initialize, so a tab started docked shows it from the start
-        Switcher.ShownMode.Subscribe(OnShownModeChanged).AddTo(ref _disposables);
+        Switcher.ShownMode.Subscribe(OnShownModeChanged,
+                DebugHelper.LogError(nameof(GalleryViewModel), nameof(OnShownModeChanged)))
+            .AddTo(ref _disposables);
 
         // The dock flags follow the window's edge, as the appearance does
-        _look.Subscribe(_ => UpdateDockFlags(), DebugHelper.LogError(nameof(GalleryViewModel), nameof(UpdateDockFlags)))
+        _look.Subscribe(this, static (_, self) => self.UpdateDockFlags(),
+            DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(UpdateDockFlags)))
             .AddTo(ref _disposables);
 
         // A tab can start docked, and its view can load, before Initialize: the appearance follows the mode and the
@@ -72,17 +75,17 @@ public class GalleryViewModel : IDisposable
             return;
         }
 
-        _lookFollower = look.Subscribe(x =>
+        _lookFollower = look.Subscribe(this, static (x, self) =>
         {
             try
             {
-                _look.Value = x;
+                self._look.Value = x;
             }
             catch (ObjectDisposedException)
             {
                 // A window's change on another thread that arrived as the tab closed
             }
-        }, DebugHelper.LogError(nameof(GalleryViewModel), nameof(FollowLook)));
+        }, DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(FollowLook)));
     }
 
     /// <summary>
@@ -172,27 +175,32 @@ public class GalleryViewModel : IDisposable
         // Accepted line spacing, for the reason given at the item spacing above
         shared.GalleryLineSpacing
             .Select(GalleryDefaults.AcceptedLineSpacing)
-            .Subscribe(x => LineSpacing.Value = x, DebugHelper.LogError(nameof(GalleryViewModel), nameof(Initialize)))
+            .Subscribe(this, static (x, self) => self.LineSpacing.Value = x,
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(Initialize)))
             .AddTo(ref _disposables);
 
-        ToggleExpandedCommand.Subscribe(_ => Switcher.ToggleExpanded(),
-                DebugHelper.LogError(nameof(GalleryViewModel), nameof(ToggleExpandedCommand)))
+        ToggleExpandedCommand.Subscribe(this, static (_, self) => self.Switcher.ToggleExpanded(),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(ToggleExpandedCommand)))
             .AddTo(ref _disposables);
 
-        ToggleDockedCommand.SubscribeAwait(async (_, _) => await Switcher.ToggleDocked().ConfigureAwait(false),
-                DebugHelper.LogError(nameof(GalleryViewModel), nameof(ToggleDockedCommand)))
+        ToggleDockedCommand.SubscribeAwait(this,
+                static async (_, self, _) => await self.Switcher.ToggleDocked().ConfigureAwait(false),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(ToggleDockedCommand)))
             .AddTo(ref _disposables);
 
-        ContractCommand.SubscribeAwait(async (_, _) => await Switcher.Contract().ConfigureAwait(false),
-                DebugHelper.LogError(nameof(GalleryViewModel), nameof(ContractCommand)))
+        ContractCommand.SubscribeAwait(this,
+                static async (_, self, _) => await self.Switcher.Contract().ConfigureAwait(false),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(ContractCommand)))
             .AddTo(ref _disposables);
 
-        CloseCommand.SubscribeAwait(async (_, _) => await Switcher.Close().ConfigureAwait(false),
-                DebugHelper.LogError(nameof(GalleryViewModel), nameof(CloseCommand)))
+        CloseCommand.SubscribeAwait(this,
+                static async (_, self, _) => await self.Switcher.Close().ConfigureAwait(false),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(CloseCommand)))
             .AddTo(ref _disposables);
 
-        DockAtCommand.SubscribeAwait(async (position, _) => await Switcher.DockAt(position).ConfigureAwait(false),
-                DebugHelper.LogError(nameof(GalleryViewModel), nameof(DockAtCommand)))
+        DockAtCommand.SubscribeAwait(this,
+                static async (position, self, _) => await self.Switcher.DockAt(position).ConfigureAwait(false),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(DockAtCommand)))
             .AddTo(ref _disposables);
     }
 

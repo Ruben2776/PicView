@@ -57,13 +57,7 @@ public partial class SimpleTitleBar : MainTitleBar
         _menuSubscription = vm.TopTitlebarViewModel.IsMainMenuVisible
             .Skip(1)
             .Subscribe(this, static (isVisible, self) => Dispatcher.UIThread.Post(() => self.ShowMainMenu(isVisible)),
-                static (result, _) =>
-                {
-                    if (result is { IsFailure: true, Exception: not null })
-                    {
-                        DebugHelper.LogDebug(nameof(SimpleTitleBar), nameof(FollowMainMenu), result.Exception);
-                    }
-                });
+                DebugHelper.LogError<SimpleTitleBar>(nameof(SimpleTitleBar), nameof(FollowMainMenu)));
     }
 
     private void ShowMainMenu(bool isVisible)

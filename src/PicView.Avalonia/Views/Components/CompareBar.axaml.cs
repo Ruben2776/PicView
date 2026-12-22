@@ -73,18 +73,20 @@ public partial class CompareBar : UserControl, IDisposable
 
         // The tab's zoom and comparison may change on the thread that shows the tab's next image
         tab.Zoom.FactorPercent
-            .SubscribeOnUIThread(() =>
+            .SubscribeOnUIThread((Self: this, Tab: tab), static state =>
             {
-                ZoomPercentText.Text = $"{tab.Zoom.FactorPercent.CurrentValue}%";
-                ShowZoomOutButton(tab);
-            }, DebugHelper.LogError(nameof(CompareBar), nameof(TabZoom.FactorPercent)))
+                state.Self.ZoomPercentText.Text = $"{state.Tab.Zoom.FactorPercent.CurrentValue}%";
+                state.Self.ShowZoomOutButton(state.Tab);
+            }, DebugHelper.LogError<(CompareBar Self, TabViewModel Tab)>(
+                nameof(CompareBar), nameof(TabZoom.FactorPercent)))
             .AddTo(ref _subscriptions);
 
         // Its window's zoom answer, which already takes in scrolling: the bar is attached again, and so subscribes
         // again, when its tab moves window
         tab.ParentWindowContext?.Availability.CanZoom.AsObservable()
-            .SubscribeOnUIThread(() => ShowZoomOutButton(tab),
-                DebugHelper.LogError(nameof(CompareBar), nameof(ShowZoomOutButton)))
+            .SubscribeOnUIThread((Self: this, Tab: tab), static state => state.Self.ShowZoomOutButton(state.Tab),
+                DebugHelper.LogError<(CompareBar Self, TabViewModel Tab)>(
+                    nameof(CompareBar), nameof(ShowZoomOutButton)))
             .AddTo(ref _subscriptions);
 
         if (tab.Comparison is not { } comparison)
@@ -116,10 +118,10 @@ public partial class CompareBar : UserControl, IDisposable
             .AddTo(ref _subscriptions);
 
         comparison.AlignmentStep.AsObservable()
-            .SubscribeOnUIThread(() =>
+            .SubscribeOnUIThread((Self: this, Tab: tab, Comparison: comparison), static state =>
             {
-                var tr = tab.ParentWindowContext.Translation;
-                AlignHintText.Text = comparison.AlignmentStep.Value switch
+                var tr = state.Tab.ParentWindowContext.Translation;
+                state.Self.AlignHintText.Text = state.Comparison.AlignmentStep.Value switch
                 {
                     1 => tr.AlignStepA1.Value,
                     2 => tr.AlignStepB1.Value,
@@ -127,21 +129,23 @@ public partial class CompareBar : UserControl, IDisposable
                     4 => tr.AlignStepB2.Value,
                     _ => string.Empty
                 };
-            }, DebugHelper.LogError(nameof(CompareBar), nameof(ComparisonViewModel.AlignmentStep)))
+            }, DebugHelper.LogError<(CompareBar Self, TabViewModel Tab, ComparisonViewModel Comparison)>(
+                nameof(CompareBar), nameof(ComparisonViewModel.AlignmentStep)))
             .AddTo(ref _subscriptions);
 
         // Stacks the groups into a column at the sides, and names the current side on the position button
         comparison.BarPosition
-            .SubscribeOnUIThread(() =>
+            .SubscribeOnUIThread((Self: this, Tab: tab, Comparison: comparison), static state =>
             {
+                var (self, tab, comparison) = state;
                 var position = comparison.BarPosition.Value;
-                Classes.Set("vertical", position is ComparisonBarPosition.Left or ComparisonBarPosition.Right);
-                Classes.Set("dockTop", position is ComparisonBarPosition.Top);
-                Classes.Set("dockLeft", position is ComparisonBarPosition.Left);
-                Classes.Set("dockRight", position is ComparisonBarPosition.Right);
+                self.Classes.Set("vertical", position is ComparisonBarPosition.Left or ComparisonBarPosition.Right);
+                self.Classes.Set("dockTop", position is ComparisonBarPosition.Top);
+                self.Classes.Set("dockLeft", position is ComparisonBarPosition.Left);
+                self.Classes.Set("dockRight", position is ComparisonBarPosition.Right);
 
                 // The position menu opens toward the image, away from the edge the bar is docked to
-                if (BarPositionButton.Flyout is PopupFlyoutBase flyout)
+                if (self.BarPositionButton.Flyout is PopupFlyoutBase flyout)
                 {
                     flyout.Placement = position switch
                     {
@@ -152,10 +156,10 @@ public partial class CompareBar : UserControl, IDisposable
                     };
                 }
 
-                UpdateLabels(force: true);
+                self.UpdateLabels(force: true);
 
                 var tr = tab.ParentWindowContext.Translation;
-                BarPositionButton.Text = position switch
+                self.BarPositionButton.Text = position switch
                 {
                     ComparisonBarPosition.Top => tr.Top.Value,
                     ComparisonBarPosition.Left => tr.Left.Value,
@@ -163,14 +167,18 @@ public partial class CompareBar : UserControl, IDisposable
                     _ => tr.Bottom.Value
                 };
                 // Names the side while the bar is too narrow for the label
-                ToolTip.SetTip(BarPositionButton, BarPositionButton.Text);
-            }, DebugHelper.LogError(nameof(CompareBar), nameof(ComparisonViewModel.BarPosition)))
+                ToolTip.SetTip(self.BarPositionButton, self.BarPositionButton.Text);
+            }, DebugHelper.LogError<(CompareBar Self, TabViewModel Tab, ComparisonViewModel Comparison)>(
+                nameof(CompareBar), nameof(ComparisonViewModel.BarPosition)))
             .AddTo(ref _subscriptions);
 
         // Reports its thickness across its edge for the window fit to reserve. Layout raises this on the UI
         // thread; a hidden bar raises nothing, so its reserve is kept while the gallery is expanded
         Observable.FromEventHandler<SizeChangedEventArgs>(h => SizeChanged += h, h => SizeChanged -= h)
-            .Subscribe(_ => ReportExtent(comparison))
+            .Subscribe((Self: this, Comparison: comparison),
+                static (_, state) => state.Self.ReportExtent(state.Comparison),
+                DebugHelper.LogError<(CompareBar Self, ComparisonViewModel Comparison)>(
+                    nameof(CompareBar), nameof(ReportExtent)))
             .AddTo(ref _subscriptions);
     }
 
@@ -181,8 +189,10 @@ public partial class CompareBar : UserControl, IDisposable
     private void HoverUnlessActive(Button button, IReadOnlyBindableReactiveProperty<bool> state,
         bool activeWhen = true) =>
         state.AsObservable()
-            .SubscribeOnUIThread(() => button.Classes.Set(HoverClass, state.Value != activeWhen),
-                DebugHelper.LogError(nameof(CompareBar), nameof(HoverUnlessActive)))
+            .SubscribeOnUIThread((Button: button, State: state, ActiveWhen: activeWhen),
+                static x => x.Button.Classes.Set(HoverClass, x.State.Value != x.ActiveWhen),
+                DebugHelper.LogError<(Button Button, IReadOnlyBindableReactiveProperty<bool> State, bool ActiveWhen)>(
+                    nameof(CompareBar), nameof(HoverUnlessActive)))
             .AddTo(ref _subscriptions);
 
     private readonly TextIconButton[] _labelledButtons;

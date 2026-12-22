@@ -53,7 +53,7 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
         gallery.GalleryItems.CollectionChanged += onItemsChanged;
         Disposable.Create(() => gallery.GalleryItems.CollectionChanged -= onItemsChanged)
             .AddTo(ref _disposables);
-        gallery.NavigateGalleryCommand.Subscribe(x =>
+        gallery.NavigateGalleryCommand.Subscribe(this, static (x, self) =>
         {
             var direction = x switch
             {
@@ -65,20 +65,21 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
                 NavigateTo.Down => NavigationDirection.Down,
                 _ => throw new ArgumentOutOfRangeException(nameof(x), x, null)
             };
-            GalleryItemsControl.Navigate(direction);
-        }, DebugHelper.LogError(nameof(GalleryView), nameof(gallery.NavigateGalleryCommand)))
+            self.GalleryItemsControl.Navigate(direction);
+        }, DebugHelper.LogError<GalleryView>(nameof(GalleryView), nameof(gallery.NavigateGalleryCommand)))
             .AddTo(ref _disposables);
 
-        gallery.LineSpacing.Subscribe(_ =>
+        gallery.LineSpacing.Subscribe((Self: this, Gallery: gallery), static (_, state) =>
         {
-            RecalculateGalleryIfNeeded(gallery);
-        }, DebugHelper.LogError(nameof(GalleryView), nameof(gallery.LineSpacing)))
+            state.Self.RecalculateGalleryIfNeeded(state.Gallery);
+        }, DebugHelper.LogError<(GalleryView Self, GalleryViewModel Gallery)>(
+            nameof(GalleryView), nameof(gallery.LineSpacing)))
         .AddTo(ref _disposables);
 
-        gallery.SizesChanged.Subscribe(_ =>
+        gallery.SizesChanged.Subscribe(this, static (_, self) =>
         {
-            PostRelayout();
-        }, DebugHelper.LogError(nameof(GalleryView), nameof(gallery.SizesChanged)))
+            self.PostRelayout();
+        }, DebugHelper.LogError<GalleryView>(nameof(GalleryView), nameof(gallery.SizesChanged)))
         .AddTo(ref _disposables);
     }
 

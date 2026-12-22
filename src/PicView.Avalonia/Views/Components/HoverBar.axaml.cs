@@ -87,35 +87,19 @@ public partial class HoverBar : UserControl, IDisposable
 
             Observable.FromEventHandler<RoutedEventArgs>(h => NextButton.Click += h,
                     h => NextButton.Click -= h)
-                .SubscribeAwait(async (_, c) =>
+                .SubscribeAwait(vm, static async (_, vm, _) =>
                 {
                     vm.ClickedButton = ClickedButton.HoverbarNext;
                     await vm.ActionRunner.Run(Actions.Next).ConfigureAwait(false);
-                }, static result =>
-                {
-#if DEBUG
-                    if (result is { IsFailure: true, Exception: not null })
-                    {
-                        DebugHelper.LogDebug(nameof(HoverBar), nameof(OnLoaded), result.Exception);
-                    }
-#endif
-                })
+                }, DebugHelper.LogError<MainWindowViewModel>(nameof(HoverBar), nameof(OnLoaded)))
                 .AddTo(ref _disposables);
             Observable.FromEventHandler<RoutedEventArgs>(h => PreviousButton.Click += h,
                     h => PreviousButton.Click -= h)
-                .SubscribeAwait(async (_, c) =>
+                .SubscribeAwait(vm, static async (_, vm, _) =>
                 {
                     vm.ClickedButton = ClickedButton.HoverbarPrevious;
                     await vm.ActionRunner.Run(Actions.Prev).ConfigureAwait(false);
-                }, static result =>
-                {
-#if DEBUG
-                    if (result is { IsFailure: true, Exception: not null })
-                    {
-                        DebugHelper.LogDebug(nameof(HoverBar), nameof(OnLoaded), result.Exception);
-                    }
-#endif
-                })
+                }, DebugHelper.LogError<MainWindowViewModel>(nameof(HoverBar), nameof(OnLoaded)))
                 .AddTo(ref _disposables);
 
             // Stay above the active tab's Docked Gallery while it shows
@@ -123,19 +107,11 @@ public partial class HoverBar : UserControl, IDisposable
                 .Select(static tab => tab.Gallery.IsDockedGalleryVisible.AsObservable())
                 .Switch()
                 .Skip(1)
-                .Subscribe(_ =>
+                .Subscribe(this, static (_, self) =>
                 {
                     // A Single Image can hide the gallery from a background thread
-                    Dispatcher.UIThread.Post(() => ApplyResponsiveResize(Bounds.Width));
-                }, static result =>
-                {
-#if DEBUG
-                    if (result is { IsFailure: true, Exception: not null })
-                    {
-                        DebugHelper.LogDebug(nameof(HoverBar), nameof(OnLoaded), result.Exception);
-                    }
-#endif
-                })
+                    Dispatcher.UIThread.Post(() => self.ApplyResponsiveResize(self.Bounds.Width));
+                }, DebugHelper.LogError<HoverBar>(nameof(HoverBar), nameof(OnLoaded)))
                 .AddTo(ref _disposables);
         }, priority: DispatcherPriority.ContextIdle);
     }

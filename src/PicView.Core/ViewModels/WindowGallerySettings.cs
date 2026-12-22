@@ -210,59 +210,66 @@ public sealed class WindowGallerySettings : IDisposable
             }
 
             // The follower of the mode subscribes first, so a later subscriber sees RowsWasLastUsedDisplayMode up to date
-            ExpandedGalleryDisplayMode.Skip(1).Subscribe(mode =>
+            ExpandedGalleryDisplayMode.Skip(1).Subscribe(this, static (mode, self) =>
             {
                 if (GalleryDisplayModes.ShowsTiles(mode))
                 {
-                    _rowsWasLastUsedDisplayMode = mode is GalleryDisplayMode.Rows;
+                    self._rowsWasLastUsedDisplayMode = mode is GalleryDisplayMode.Rows;
                 }
-            }, DebugHelper.LogError(nameof(WindowGallerySettings), nameof(ExpandedGalleryDisplayMode)));
+            }, DebugHelper.LogError<WindowGallerySettings>(
+                nameof(WindowGallerySettings), nameof(ExpandedGalleryDisplayMode)));
 
             // A size outside its limits is not accepted: the slider is put back on the accepted one
-            DockedGalleryItemSize.Skip(1).Subscribe(size =>
+            DockedGalleryItemSize.Skip(1).Subscribe(this, static (size, self) =>
             {
                 var accepted = AcceptedDockedSize(size);
                 if (Math.Abs(accepted - size) > 0.001)
                 {
-                    DockedGalleryItemSize.Value = accepted;
+                    self.DockedGalleryItemSize.Value = accepted;
                 }
-            }, DebugHelper.LogError(nameof(WindowGallerySettings), nameof(DockedGalleryItemSize)));
+            }, DebugHelper.LogError<WindowGallerySettings>(
+                nameof(WindowGallerySettings), nameof(DockedGalleryItemSize)));
 
-            ExpandedGalleryItemSize.Skip(1).Subscribe(size =>
+            ExpandedGalleryItemSize.Skip(1).Subscribe(this, static (size, self) =>
             {
                 var accepted = AcceptedExpandedSize(size);
                 if (Math.Abs(accepted - size) > 0.001)
                 {
-                    ExpandedGalleryItemSize.Value = accepted;
+                    self.ExpandedGalleryItemSize.Value = accepted;
                 }
-            }, DebugHelper.LogError(nameof(WindowGallerySettings), nameof(ExpandedGalleryItemSize)));
+            }, DebugHelper.LogError<WindowGallerySettings>(
+                nameof(WindowGallerySettings), nameof(ExpandedGalleryItemSize)));
 
-            SetExpandedDisplayModeCommand.Subscribe(mode =>
+            SetExpandedDisplayModeCommand.Subscribe(this, static (mode, self) =>
             {
-                ExpandedGalleryDisplayMode.Value = GalleryDisplayModes.Validate(mode);
-            }, DebugHelper.LogError(nameof(WindowGallerySettings), nameof(SetExpandedDisplayModeCommand)));
+                self.ExpandedGalleryDisplayMode.Value = GalleryDisplayModes.Validate(mode);
+            }, DebugHelper.LogError<WindowGallerySettings>(
+                nameof(WindowGallerySettings), nameof(SetExpandedDisplayModeCommand)));
 
-            ToggleExpandedDisplayModeCommand.Subscribe(_ =>
+            ToggleExpandedDisplayModeCommand.Subscribe(this, static (_, self) =>
             {
-                ExpandedGalleryDisplayMode.Value = GalleryDisplayModes.Toggle(ExpandedGalleryDisplayMode.Value,
-                    _rowsWasLastUsedDisplayMode);
-            }, DebugHelper.LogError(nameof(WindowGallerySettings), nameof(ToggleExpandedDisplayModeCommand)));
+                self.ExpandedGalleryDisplayMode.Value = GalleryDisplayModes.Toggle(
+                    self.ExpandedGalleryDisplayMode.Value, self._rowsWasLastUsedDisplayMode);
+            }, DebugHelper.LogError<WindowGallerySettings>(
+                nameof(WindowGallerySettings), nameof(ToggleExpandedDisplayModeCommand)));
 
-            SetDockedStretchModeCommand.Subscribe(mode =>
+            SetDockedStretchModeCommand.Subscribe(this, static (mode, self) =>
             {
                 if (Enum.IsDefined(mode))
                 {
-                    DockedGalleryStretchMode.Value = mode;
+                    self.DockedGalleryStretchMode.Value = mode;
                 }
-            }, DebugHelper.LogError(nameof(WindowGallerySettings), nameof(SetDockedStretchModeCommand)));
+            }, DebugHelper.LogError<WindowGallerySettings>(
+                nameof(WindowGallerySettings), nameof(SetDockedStretchModeCommand)));
 
-            SetExpandedStretchModeCommand.Subscribe(mode =>
+            SetExpandedStretchModeCommand.Subscribe(this, static (mode, self) =>
             {
                 if (Enum.IsDefined(mode))
                 {
-                    ExpandedGalleryStretchMode.Value = mode;
+                    self.ExpandedGalleryStretchMode.Value = mode;
                 }
-            }, DebugHelper.LogError(nameof(WindowGallerySettings), nameof(SetExpandedStretchModeCommand)));
+            }, DebugHelper.LogError<WindowGallerySettings>(
+                nameof(WindowGallerySettings), nameof(SetExpandedStretchModeCommand)));
 
             _isStarted = true;
         }

@@ -124,26 +124,30 @@ public partial class CropControl : UserControl, IZoomScrollTarget
 
         // The Fit Scale changes with the fitted size, as when the window is resized: the selection stays on its pixels
         var window = tab.ParentWindowContext;
-        window.ImageWidth.Subscribe(_ => Refit(),
-                DebugHelper.LogError(nameof(CropControl), nameof(Refit)))
+        window.ImageWidth.Subscribe(this, static (_, self) => self.Refit(),
+                DebugHelper.LogError<CropControl>(nameof(CropControl), nameof(Refit)))
             .AddTo(ref _disposables);
-        window.ImageHeight.Subscribe(_ => Refit(),
-                DebugHelper.LogError(nameof(CropControl), nameof(Refit)))
+        window.ImageHeight.Subscribe(this, static (_, self) => self.Refit(),
+                DebugHelper.LogError<CropControl>(nameof(CropControl), nameof(Refit)))
             .AddTo(ref _disposables);
-        window.ScrollViewerWidth.Subscribe(_ => SizeViewPanel(window),
-                DebugHelper.LogError(nameof(CropControl), nameof(SizeViewPanel)))
+        window.ScrollViewerWidth.Subscribe((Self: this, Window: window),
+                static (_, state) => state.Self.SizeViewPanel(state.Window),
+                DebugHelper.LogError<(CropControl Self, MainWindowViewModel Window)>(
+                    nameof(CropControl), nameof(SizeViewPanel)))
             .AddTo(ref _disposables);
-        window.ScrollViewerHeight.Subscribe(_ => SizeViewPanel(window),
-                DebugHelper.LogError(nameof(CropControl), nameof(SizeViewPanel)))
+        window.ScrollViewerHeight.Subscribe((Self: this, Window: window),
+                static (_, state) => state.Self.SizeViewPanel(state.Window),
+                DebugHelper.LogError<(CropControl Self, MainWindowViewModel Window)>(
+                    nameof(CropControl), nameof(SizeViewPanel)))
             .AddTo(ref _disposables);
 
         // The tab turned: the crop has remapped the selection to the image as shown, so refit at once and pull it
         // into view once the turn has been fitted
-        tab.Crop?.Turned.Subscribe(_ =>
+        tab.Crop?.Turned.Subscribe(this, static (_, self) =>
             {
-                Refit();
-                PullBackAfterTheFit();
-            }, DebugHelper.LogError(nameof(CropControl), nameof(Refit)))
+                self.Refit();
+                self.PullBackAfterTheFit();
+            }, DebugHelper.LogError<CropControl>(nameof(CropControl), nameof(Refit)))
             .AddTo(ref _disposables);
 
         if (tab.Crop is not { } crop || TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
@@ -157,8 +161,8 @@ public partial class CropControl : UserControl, IZoomScrollTarget
             .Do(open => ShowCropWindowItem.IsChecked = open)
             .CombineLatest(settings.HideSizePreviewWhenWindowIsOpen, (open, hide) => open && hide)
             .CombineLatest(settings.ShowSizePreview, (hidden, enabled) => enabled && !hidden)
-            .Subscribe(visible => SizeBorder.IsVisible = visible,
-                DebugHelper.LogError(nameof(CropControl), nameof(OnControlLoaded)))
+            .Subscribe(this, static (visible, self) => self.SizeBorder.IsVisible = visible,
+                DebugHelper.LogError<CropControl>(nameof(CropControl), nameof(OnControlLoaded)))
             .AddTo(ref _disposables);
     }
 

@@ -41,8 +41,9 @@ public partial class EffectsView : UserControl
         CloseItem.Click += (_, _) => CloseRequested?.Invoke();
 
         effects.Rendered
-            .Subscribe(magick => mainVm.WindowTabs.ActiveTab.Value.ShowStandIn(magick.ToWriteableBitmap()),
-                DebugHelper.LogError(nameof(EffectsView), nameof(effects.Rendered)))
+            .Subscribe(mainVm,
+                static (magick, mainVm) => mainVm.WindowTabs.ActiveTab.Value.ShowStandIn(magick.ToWriteableBitmap()),
+                DebugHelper.LogError<MainWindowViewModel>(nameof(EffectsView), nameof(effects.Rendered)))
             .AddTo(ref _disposables);
     }
 

@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using PicView.Avalonia.UI;
+using PicView.Core.DebugTools;
 using R3;
 using CompositeDisposable = R3.CompositeDisposable;
 
@@ -210,9 +211,10 @@ public class AutoScrollViewer : ScrollViewer
         var autoScrollSign = e.NameScope.Find<Views.UC.Decorations.AutoScrollSign>("PART_AutoScrollSign");
 
         _autoScrollingSubject
-            .Subscribe(isAutoScrolling =>
+            .Subscribe((Self: this, Sign: autoScrollSign), static (isAutoScrolling, state) =>
             {
-                var canScroll = CanScroll();
+                var autoScrollSign = state.Sign;
+                var canScroll = state.Self.CanScroll();
                 switch (canScroll)
                 {
                     default:
@@ -232,7 +234,8 @@ public class AutoScrollViewer : ScrollViewer
                         Canvas.SetLeft(autoScrollSign, AutoScrollOrigin.X);
                         break;
                 }
-            })
+            }, DebugHelper.LogError<(AutoScrollViewer Self, Views.UC.Decorations.AutoScrollSign? Sign)>(
+                nameof(AutoScrollViewer), nameof(OnApplyTemplate)))
             .AddTo(ref _disposables);
 
         // Handle all types of focus loss events to end auto-scrolling
@@ -300,7 +303,8 @@ public class AutoScrollViewer : ScrollViewer
 
         Observable.Interval(TimeSpan.FromMilliseconds(16))
             .TakeUntil(_autoScrollingSubject.Where(isScrolling => !isScrolling))
-            .Subscribe(_ => PerformAutoScroll())
+            .Subscribe(this, static (_, self) => self.PerformAutoScroll(),
+                DebugHelper.LogError<AutoScrollViewer>(nameof(AutoScrollViewer), nameof(PerformAutoScroll)))
             .AddTo(ref _disposables);
     }
 

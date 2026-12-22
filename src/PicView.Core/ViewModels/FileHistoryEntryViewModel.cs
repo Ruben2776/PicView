@@ -1,3 +1,4 @@
+using PicView.Core.DebugTools;
 using PicView.Core.FileHistory;
 using PicView.Core.Thumbnailing;
 using R3;
@@ -47,10 +48,10 @@ public class FileHistoryEntryViewModel : IDisposable
         IsCurrentItem.Value = isCurrentItem;
         Index.Value = index;
 
-        OpenCommand.SubscribeAwait(Open);
-        PinCommand.Subscribe(Pin);
-        UnpinCommand.Subscribe(Unpin);
-        RemoveCommand.Subscribe(Remove);
+        OpenCommand.SubscribeAwait(Open, DebugHelper.LogError(nameof(FileHistoryEntryViewModel), nameof(Open)));
+        PinCommand.Subscribe(Pin, DebugHelper.LogError(nameof(FileHistoryEntryViewModel), nameof(Pin)));
+        UnpinCommand.Subscribe(Unpin, DebugHelper.LogError(nameof(FileHistoryEntryViewModel), nameof(Unpin)));
+        RemoveCommand.Subscribe(Remove, DebugHelper.LogError(nameof(FileHistoryEntryViewModel), nameof(Remove)));
     }
 
     private async ValueTask Open(Unit unit, CancellationToken cancellationToken)

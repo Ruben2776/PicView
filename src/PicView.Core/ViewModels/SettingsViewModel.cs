@@ -54,15 +54,19 @@ public class SettingsViewModel : IDisposable
         StartUpIndex = new BindableReactiveProperty<int>(StartUpIndexFor(globalSettings.IsFileHistoryEnabled.Value));
 
         NavigateToCategoryCommand = new ReactiveCommand<SettingsCategory>();
-        NavigateToCategoryCommand.Subscribe(category =>
+        NavigateToCategoryCommand.Subscribe(this, static (category, self) =>
         {
-            SelectedCategory.Value = category;
-            IsOverviewVisible.Value = false;
-        }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(NavigateToCategoryCommand)))
+            self.SelectedCategory.Value = category;
+            self.IsOverviewVisible.Value = false;
+        }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(NavigateToCategoryCommand)))
         .AddTo(ref _disposables);
 
-        IsOverviewVisible.Subscribe(_ => OnStateChanged(), DebugHelper.LogError(nameof(SettingsViewModel), nameof(IsOverviewVisible))).AddTo(ref _disposables);
-        SelectedCategory.Subscribe(_ => OnStateChanged(), DebugHelper.LogError(nameof(SettingsViewModel), nameof(SelectedCategory))).AddTo(ref _disposables);
+        IsOverviewVisible.Subscribe(this, static (_, self) => self.OnStateChanged(),
+            DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(IsOverviewVisible)))
+            .AddTo(ref _disposables);
+        SelectedCategory.Subscribe(this, static (_, self) => self.OnStateChanged(),
+            DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SelectedCategory)))
+            .AddTo(ref _disposables);
 
         _currentState = GetCurrentState();
 
@@ -71,7 +75,9 @@ public class SettingsViewModel : IDisposable
         GoHomeCommand = IsHome.ToReactiveCommand(_ => GoHome()).AddTo(ref _disposables);
         
         // Navigation Properties
-        IsRespectingArchiveStructure.Subscribe(x => Settings.Navigation.IsRespectingArchiveStructure = x).AddTo(ref _disposables);
+        IsRespectingArchiveStructure.Subscribe(static x => Settings.Navigation.IsRespectingArchiveStructure = x,
+                DebugHelper.LogError(nameof(SettingsViewModel), nameof(IsRespectingArchiveStructure)))
+            .AddTo(ref _disposables);
         
         
         // The published setting writes the record and saves (ADR-0020); only the text is this window's
@@ -91,8 +97,8 @@ public class SettingsViewModel : IDisposable
         .AddTo(ref _disposables);
 
         // The suggestions are text this window keeps, so they are rebuilt when the language changes
-        translation.LanguageChanged.Subscribe(_ => Retranslate(),
-                DebugHelper.LogError(nameof(SettingsViewModel), nameof(Retranslate)))
+        translation.LanguageChanged.Subscribe(this, static (_, self) => self.Retranslate(),
+                DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(Retranslate)))
             .AddTo(ref _disposables);
 
         UpdateNavigationProperties();
@@ -343,22 +349,22 @@ public class SettingsViewModel : IDisposable
     public void SubscriptionSettingsUpdate()
     {
         Observable.EveryValueChanged(this, x => x.NavSpeed.CurrentValue)
-            .Subscribe(x =>
+            .Subscribe(this, static (x, self) =>
             {
                 Settings.UIProperties.NavSpeed = x;
-                GetNavSpeed.Value = Math.Round(Settings.UIProperties.NavSpeed, 2);
-            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+                self.GetNavSpeed.Value = Math.Round(Settings.UIProperties.NavSpeed, 2);
+            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
         Observable.EveryValueChanged(this, x => x.ZoomSpeed.CurrentValue)
-            .Subscribe(x =>
+            .Subscribe(this, static (x, self) =>
             {
                 Settings.Zoom.ZoomSpeed = x;
-                GetZoomSpeed.Value = Math.Round(Settings.Zoom.ZoomSpeed, 2);
-            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+                self.GetZoomSpeed.Value = Math.Round(Settings.Zoom.ZoomSpeed, 2);
+            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsShowingPermanentDeletionDialog.CurrentValue)
-            .SubscribeAwait(async (x, _) =>
+            .SubscribeAwait(static async (x, _) =>
             {
                 Settings.UIProperties.ShowPermanentDeletionConfirmation = x;
                 await SaveSettingsAsync().ConfigureAwait(false);
@@ -366,7 +372,7 @@ public class SettingsViewModel : IDisposable
             .AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsShowingRecycleDialog.CurrentValue)
-            .SubscribeAwait(async (x, _) =>
+            .SubscribeAwait(static async (x, _) =>
             {
                 Settings.UIProperties.ShowRecycleConfirmation = x;
                 await SaveSettingsAsync().ConfigureAwait(false);
@@ -374,7 +380,7 @@ public class SettingsViewModel : IDisposable
             .AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsRecyclingOnSave.CurrentValue)
-            .SubscribeAwait(async (x, _) =>
+            .SubscribeAwait(static async (x, _) =>
             {
                 Settings.UIProperties.RecycleOnSave = x;
                 await SaveSettingsAsync().ConfigureAwait(false);
@@ -382,7 +388,7 @@ public class SettingsViewModel : IDisposable
             .AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsAutoRecognizingPanoramas.CurrentValue)
-            .SubscribeAwait(async (x, _) =>
+            .SubscribeAwait(static async (x, _) =>
             {
                 Settings.UIProperties.AutoRecognizePanorama = x;
                 await SaveSettingsAsync().ConfigureAwait(false);
@@ -390,14 +396,18 @@ public class SettingsViewModel : IDisposable
             .AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsResettingZoomOnImageChange.CurrentValue)
-            .Subscribe(x => Settings.Zoom.ResetZoomOnChange = x).AddTo(ref _disposables);
+            .Subscribe(static x => Settings.Zoom.ResetZoomOnChange = x,
+                DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsAvoidingZoomingOut.CurrentValue)
-            .Subscribe(x => Settings.Zoom.AvoidZoomingOut = x).AddTo(ref _disposables);
+            .Subscribe(static x => Settings.Zoom.AvoidZoomingOut = x,
+                DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
 
         // Unrestricted panning takes the left press and zooming out of the way, so it turns off what would conflict
         IsPanningUnrestricted
-            .Subscribe(x =>
+            .Subscribe(this, static (x, self) =>
             {
                 Settings.Zoom.IsPanningUnrestricted = x;
                 if (!x)
@@ -405,46 +415,60 @@ public class SettingsViewModel : IDisposable
                     return;
                 }
 
-                IsNavigatingByClicking.Value = false;
-                IsAvoidingZoomingOut.Value = false;
+                self.IsNavigatingByClicking.Value = false;
+                self.IsAvoidingZoomingOut.Value = false;
                 Settings.Navigation.IsNavigatingByClicking = false;
                 Settings.Zoom.AvoidZoomingOut = false;
-            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsZoomAnimated.CurrentValue)
-            .Subscribe(x => Settings.Zoom.IsZoomAnimated = x).AddTo(ref _disposables);
-
-        Observable.EveryValueChanged(this, x => x.IsShowingZoomPercentagePopup.CurrentValue)
-            .Subscribe(x => Settings.Zoom.IsShowingZoomPercentagePopup = x).AddTo(ref _disposables);
-
-        Observable.EveryValueChanged(this, x => x.IsShowingZoomPreviewer.CurrentValue)
-            .Subscribe(x => Settings.Zoom.IsShowingZoomPreviewer = x).AddTo(ref _disposables);
-
-        Observable.EveryValueChanged(this, x => x.IsShowingConfirmationOnEsc.CurrentValue)
-            .Subscribe(x => Settings.UIProperties.ShowConfirmationOnEsc = x).AddTo(ref _disposables);
-
-        Observable.EveryValueChanged(this, x => x.IsEscLeavingFullscreen.CurrentValue)
-            .Subscribe(x => Settings.WindowProperties.EscLeavesFullscreen = x).AddTo(ref _disposables);
-
-        Observable.EveryValueChanged(this, x => x.MouseDoubleClickBehaviorIndex.CurrentValue)
-            .Subscribe(x => Settings.UIProperties.DoubleClickBehavior = x).AddTo(ref _disposables);
-        
-        Observable.EveryValueChanged(this, x => x.IsNavigatingByClicking.CurrentValue)
-            .Subscribe(x => Settings.Navigation.IsNavigatingByClicking = x).AddTo(ref _disposables);
-        
-        // General
-        _globalSettings.IsFileHistoryEnabled
-            .Subscribe(isEnabled => StartUpIndex.Value = StartUpIndexFor(isEnabled),
+            .Subscribe(static x => Settings.Zoom.IsZoomAnimated = x,
                 DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
 
+        Observable.EveryValueChanged(this, x => x.IsShowingZoomPercentagePopup.CurrentValue)
+            .Subscribe(static x => Settings.Zoom.IsShowingZoomPercentagePopup = x,
+                DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
+
+        Observable.EveryValueChanged(this, x => x.IsShowingZoomPreviewer.CurrentValue)
+            .Subscribe(static x => Settings.Zoom.IsShowingZoomPreviewer = x,
+                DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
+
+        Observable.EveryValueChanged(this, x => x.IsShowingConfirmationOnEsc.CurrentValue)
+            .Subscribe(static x => Settings.UIProperties.ShowConfirmationOnEsc = x,
+                DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
+
+        Observable.EveryValueChanged(this, x => x.IsEscLeavingFullscreen.CurrentValue)
+            .Subscribe(static x => Settings.WindowProperties.EscLeavesFullscreen = x,
+                DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
+
+        Observable.EveryValueChanged(this, x => x.MouseDoubleClickBehaviorIndex.CurrentValue)
+            .Subscribe(static x => Settings.UIProperties.DoubleClickBehavior = x,
+                DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
+        
+        Observable.EveryValueChanged(this, x => x.IsNavigatingByClicking.CurrentValue)
+            .Subscribe(static x => Settings.Navigation.IsNavigatingByClicking = x,
+                DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
+        
+        // General
+        _globalSettings.IsFileHistoryEnabled
+            .Subscribe(this, static (isEnabled, self) => self.StartUpIndex.Value = StartUpIndexFor(isEnabled),
+                DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .AddTo(ref _disposables);
+
         StartUpIndex
-            .SubscribeAwait(async (x, _) =>
+            .SubscribeAwait(this, static async (x, self, _) =>
             {
                 // History off shows None and stores nothing, so a stored choice survives until history is back on. An
                 // index with no behavior, as -1 when the combobox has no selection, stores nothing either
-                if (!_globalSettings.IsFileHistoryEnabled.Value || x == (int)Settings.StartUp.Behavior ||
+                if (!self._globalSettings.IsFileHistoryEnabled.Value || x == (int)Settings.StartUp.Behavior ||
                     !Enum.IsDefined((StartUpBehavior)x))
                 {
                     return;
@@ -452,29 +476,29 @@ public class SettingsViewModel : IDisposable
 
                 Settings.StartUp.Behavior = (StartUpBehavior)x;
                 await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.DeletionIndex.CurrentValue)
-             .SubscribeAwait(async (x, _) => {
-                 IsNavigatingBackwardsWhenDeleting.Value = x == 1;
+             .SubscribeAwait(this, static async (x, self, _) => {
+                 self.IsNavigatingBackwardsWhenDeleting.Value = x == 1;
                  Settings.Navigation.IsNavigatingBackwardsWhenDeleting = x == 1;
                  await SaveSettingsAsync().ConfigureAwait(false);
-             }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+             }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
              .AddTo(ref _disposables);
         
         // Appearance
         Observable.EveryValueChanged(this, x => x.ThemeIndex.CurrentValue)
-            .SubscribeAwait(async (x, _) =>
+            .SubscribeAwait(this, static async (x, self, _) =>
             {
-                _themeService?.SetTheme(x);
+                self._themeService?.SetTheme(x);
                 await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
             
         WindowBackdropIndex
             .Skip(1)
-            .SubscribeAwait(async (x, _) =>
+            .SubscribeAwait(this, static async (x, self, _) =>
             {
                 // -1, as the combobox gives with no selection, stores nothing
                 var backdrop = (WindowBackdrop)x;
@@ -484,38 +508,38 @@ public class SettingsViewModel : IDisposable
                 }
 
                 WindowBackdrops.Write(Settings.Theme, backdrop);
-                _themeService?.SetBackdrop(backdrop);
+                self._themeService?.SetBackdrop(backdrop);
                 await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
 
         SetColorThemeCommand
-            .Subscribe(x => {
-            ColorThemeIndex.Value = (int)x;
-            _themeService?.SetColorTheme((int)x);
-        }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .Subscribe(this, static (x, self) => {
+            self.ColorThemeIndex.Value = (int)x;
+            self._themeService?.SetColorTheme((int)x);
+        }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
         .AddTo(ref _disposables);
 
         // The palette's one writer: the Active Main Window's own choice, which the palette shows
         SetBackgroundCommand
-            .Subscribe(x => {
-            _themeService?.SetBackground((int)x);
-        }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            .Subscribe(this, static (x, self) => {
+            self._themeService?.SetBackground((int)x);
+        }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
         .AddTo(ref _disposables);
 
         // Image
         Observable.EveryValueChanged(this, x => x.ImageScalingIndex.CurrentValue)
-            .SubscribeAwait(async (x, _) => {
+            .SubscribeAwait(this, static async (x, self, _) => {
                 var isNearestNeighbor = x == 1;
-                IsScalingSetToNearestNeighbor.Value = isNearestNeighbor;
+                self.IsScalingSetToNearestNeighbor.Value = isNearestNeighbor;
                 Settings.ImageScaling.IsScalingSetToNearestNeighbor = isNearestNeighbor;
-                _imageSettingsService?.TriggerScalingModeUpdate(isNearestNeighbor);
+                self._imageSettingsService?.TriggerScalingModeUpdate(isNearestNeighbor);
                 await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
 
         Observable.EveryValueChanged(this, x => x.IsAutoPlayingMotionPhotos.CurrentValue)
-            .SubscribeAwait(async (x, _) => {
+            .SubscribeAwait(static async (x, _) => {
                 Settings.UIProperties.AutoPlayMotionPhotos = x;
                 await SaveSettingsAsync().ConfigureAwait(false);
             }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
@@ -525,15 +549,15 @@ public class SettingsViewModel : IDisposable
             
         // Language
         Observable.EveryValueChanged(this, x => x.UserLanguage.CurrentValue)
-            .SubscribeAwait(async (x, _) => {
+            .SubscribeAwait(this, static async (x, self, _) => {
                 if (!string.Equals(Settings.UIProperties.UserLanguage, x, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (_languageService != null)
+                    if (self._languageService != null)
                     {
-                        await _languageService.UpdateLanguageAsync(x).ConfigureAwait(false);
+                        await self._languageService.UpdateLanguageAsync(x).ConfigureAwait(false);
                     }
                 }
-            }, DebugHelper.LogError(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
     }
     

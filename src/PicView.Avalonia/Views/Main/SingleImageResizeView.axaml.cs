@@ -8,6 +8,7 @@ using PicView.Avalonia.Animations;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.UI;
+using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -117,10 +118,19 @@ public partial class SingleImageResizeView : AdaptiveView
         var vm = mainVm.ResizeImageViewModel!;
 
         // VM -> UI sync
-        vm.IsLoading.Subscribe(SetLoadingState).AddTo(ref _disposables);
-        vm.IsKeepingAspectRatio.Subscribe(ToggleLinkChain).AddTo(ref _disposables);
-        vm.IsPercentage.Subscribe(_ => SyncUnitRadioButtons(vm)).AddTo(ref _disposables);
-        vm.IsNoResize.Subscribe(_ => SyncUnitRadioButtons(vm)).AddTo(ref _disposables);
+        var state = (Self: this, Vm: vm);
+        var logUnit = DebugHelper.LogError<(SingleImageResizeView Self, ResizeImageViewModel Vm)>(
+            nameof(SingleImageResizeView), nameof(SyncUnitRadioButtons));
+        vm.IsLoading.Subscribe(SetLoadingState,
+                DebugHelper.LogError(nameof(SingleImageResizeView), nameof(SetLoadingState)))
+            .AddTo(ref _disposables);
+        vm.IsKeepingAspectRatio.Subscribe(ToggleLinkChain,
+                DebugHelper.LogError(nameof(SingleImageResizeView), nameof(ToggleLinkChain)))
+            .AddTo(ref _disposables);
+        vm.IsPercentage.Subscribe(state, static (_, s) => s.Self.SyncUnitRadioButtons(s.Vm), logUnit)
+            .AddTo(ref _disposables);
+        vm.IsNoResize.Subscribe(state, static (_, s) => s.Self.SyncUnitRadioButtons(s.Vm), logUnit)
+            .AddTo(ref _disposables);
 
         // UI -> VM: the group unchecks the other, so only a check is acted on
         PixelsRadioButton.IsCheckedChanged += (_, _) =>

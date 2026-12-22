@@ -1,5 +1,5 @@
 using PicView.Core.Config;
-using PicView.Core.FileSorting;
+using PicView.Core.DebugTools;
 using PicView.Core.Sizing;
 using R3;
 
@@ -225,7 +225,8 @@ public sealed class WindowSettings : IDisposable
             {
                 try
                 {
-                    return state.Pick(state.Settings).Subscribe(observer.OnNext);
+                    return state.Pick(state.Settings).Subscribe(observer.OnNext,
+                        DebugHelper.LogError(nameof(WindowSettings), nameof(Follow)));
                 }
                 catch (ObjectDisposedException)
                 {

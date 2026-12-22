@@ -40,20 +40,20 @@ public class CropService(TabViewModel tabViewModel, MainWindow mainWindow) : ICr
 
         if (tabViewModel.Crop is not null)
         {
-            tabViewModel.Crop.CloseCropCommand.Subscribe(_ =>
+            tabViewModel.Crop.CloseCropCommand.Subscribe(this, static (_, self) =>
             {
-                CloseCropControl();
-            },DebugHelper.LogError(nameof(CropService), nameof(CloseCropControl)));
+                self.CloseCropControl();
+            }, DebugHelper.LogError<CropService>(nameof(CropService), nameof(CloseCropControl)));
             
-            tabViewModel.Crop.CopyCropImageCommand.SubscribeAwait(async (_, _) =>
+            tabViewModel.Crop.CopyCropImageCommand.SubscribeAwait(this, static async (_, self, _) =>
             {
-                await CopyCroppedImageAsync().ConfigureAwait(false);
-            },DebugHelper.LogError(nameof(CropService), nameof(CloseCropControl)));
+                await self.CopyCroppedImageAsync().ConfigureAwait(false);
+            }, DebugHelper.LogError<CropService>(nameof(CropService), nameof(CloseCropControl)));
             
-            tabViewModel.Crop.CropImageCommand.SubscribeAwait(async (_, _) =>
+            tabViewModel.Crop.CropImageCommand.SubscribeAwait(this, static async (_, self, _) =>
             {
-                await SaveCropAsAsync().ConfigureAwait(false);
-            },DebugHelper.LogError(nameof(CropService), nameof(CloseCropControl)));
+                await self.SaveCropAsAsync().ConfigureAwait(false);
+            }, DebugHelper.LogError<CropService>(nameof(CropService), nameof(CloseCropControl)));
         }
     }
 

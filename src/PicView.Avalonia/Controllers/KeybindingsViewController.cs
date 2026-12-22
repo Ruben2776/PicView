@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Views.Main;
+using PicView.Core.DebugTools;
 using PicView.Core.Favorites;
 using PicView.Core.Keybindings;
 using PicView.Core.Localization;
@@ -78,7 +79,8 @@ public class KeybindingsViewController(KeybindingsView view) : IDisposable
         _filterSubscription?.Dispose();
         if (core.Keybindings is not null)
         {
-            _filterSubscription = core.Keybindings.FilterText.Subscribe(ApplyFilter);
+            _filterSubscription = core.Keybindings.FilterText.Subscribe(ApplyFilter,
+                DebugHelper.LogError(nameof(KeybindingsViewController), nameof(ApplyFilter)));
         }
 
         // Defer button setup until after the window has been shown

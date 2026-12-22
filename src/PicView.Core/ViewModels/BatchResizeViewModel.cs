@@ -138,19 +138,27 @@ public sealed class BatchResizeViewModel : IDisposable
             _disposables.Add(command);
         }
 
-        Width.Skip(1).Subscribe(width => LinkSize(fromWidth: true, width)).AddTo(ref _disposables);
-        Height.Skip(1).Subscribe(height => LinkSize(fromWidth: false, height)).AddTo(ref _disposables);
-        IsKeepingAspectRatio.Where(static isKeeping => isKeeping).Subscribe(_ =>
-        {
-            if (Width.Value > 0 && Height.Value > 0)
-            {
-                _aspectRatio = (double)Width.Value / Height.Value;
-            }
-        }).AddTo(ref _disposables);
-        ThumbnailAmount.Skip(1).Subscribe(amount => SetThumbnails(BatchThumbnail.Defaults(amount)))
+        Width.Skip(1).Subscribe(this, static (width, self) => self.LinkSize(fromWidth: true, width),
+                DebugHelper.LogError<BatchResizeViewModel>(nameof(BatchResizeViewModel), nameof(LinkSize)))
             .AddTo(ref _disposables);
-        FilterText.Skip(1).Subscribe(_ => UpdateFilteredFiles(),
-            DebugHelper.LogError(nameof(BatchResizeViewModel), nameof(UpdateFilteredFiles))).AddTo(ref _disposables);
+        Height.Skip(1).Subscribe(this, static (height, self) => self.LinkSize(fromWidth: false, height),
+                DebugHelper.LogError<BatchResizeViewModel>(nameof(BatchResizeViewModel), nameof(LinkSize)))
+            .AddTo(ref _disposables);
+        IsKeepingAspectRatio.Where(static isKeeping => isKeeping).Subscribe(this, static (_, self) =>
+        {
+            if (self.Width.Value > 0 && self.Height.Value > 0)
+            {
+                self._aspectRatio = (double)self.Width.Value / self.Height.Value;
+            }
+        }, DebugHelper.LogError<BatchResizeViewModel>(nameof(BatchResizeViewModel), nameof(IsKeepingAspectRatio)))
+        .AddTo(ref _disposables);
+        ThumbnailAmount.Skip(1).Subscribe(this,
+                static (amount, self) => self.SetThumbnails(BatchThumbnail.Defaults(amount)),
+                DebugHelper.LogError<BatchResizeViewModel>(nameof(BatchResizeViewModel), nameof(SetThumbnails)))
+            .AddTo(ref _disposables);
+        FilterText.Skip(1).Subscribe(this, static (_, self) => self.UpdateFilteredFiles(),
+            DebugHelper.LogError<BatchResizeViewModel>(nameof(BatchResizeViewModel), nameof(UpdateFilteredFiles)))
+            .AddTo(ref _disposables);
     }
 
     public IReadOnlyList<Choice<ConversionTarget>> ConversionChoices { get; }

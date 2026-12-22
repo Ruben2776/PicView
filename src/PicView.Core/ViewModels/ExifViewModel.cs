@@ -20,8 +20,8 @@ public class ExifViewModel : IDisposable
     /// </param>
     public ExifViewModel(Observable<Unit>? languageChanged = null)
     {
-        _languageSubscription = languageChanged?.Subscribe(_ => Rephrase(),
-            DebugHelper.LogError(nameof(ExifViewModel), nameof(Rephrase)));
+        _languageSubscription = languageChanged?.Subscribe(this, static (_, self) => self.Rephrase(),
+            DebugHelper.LogError<ExifViewModel>(nameof(ExifViewModel), nameof(Rephrase)));
 
         OpenGoogleLinkCommand = new ReactiveCommand(OpenGoogleMaps);
         OpenBingLinkCommand = new ReactiveCommand(OpenBingMaps);

@@ -199,7 +199,7 @@ public static class BackgroundManager
     public static IDisposable Follow(WindowSettings settings)
     {
         return settings.BackgroundChoice.CombineLatest(settings.IsConstrainingBackgroundColor, static (_, _) => Unit.Default)
-            .Subscribe(_ =>
+            .Subscribe(settings, static (_, settings) =>
             {
                 if (Dispatcher.UIThread.CheckAccess())
                 {
@@ -207,9 +207,9 @@ public static class BackgroundManager
                 }
                 else
                 {
-                    Dispatcher.UIThread.Post(() => Paint(settings));
+                    Dispatcher.UIThread.Post(static state => Paint((WindowSettings)state!), settings);
                 }
-            }, DebugHelper.LogError(nameof(BackgroundManager), nameof(Follow)));
+            }, DebugHelper.LogError<WindowSettings>(nameof(BackgroundManager), nameof(Follow)));
     }
 
     /// <summary>

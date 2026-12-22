@@ -36,12 +36,15 @@ public sealed class NavigationSubscriptions : ITabHookups
 
     public IDisposable Attach(TabViewModel tabViewModel)
     {
+        // Made once here, so each image shown posts the same delegate instead of making a closure
+        Action showProgress = () => UpdateImage.SetTaskbarProgress(_mainWindowViewModel, tabViewModel);
         return Dispatcher.UIThread.Invoke(() => Disposable.Combine(
             // Posted, never invoked: the thread that showed the image does not wait for the window
             tabViewModel.Shown
-                .Subscribe(_ => Dispatcher.UIThread.Post(() =>
-                        UpdateImage.SetTaskbarProgress(_mainWindowViewModel, tabViewModel), DispatcherPriority.Send),
-                    DebugHelper.LogError(nameof(NavigationSubscriptions), nameof(UpdateImage.SetTaskbarProgress)))));
+                .Subscribe(showProgress,
+                    static (_, showProgress) => Dispatcher.UIThread.Post(showProgress, DispatcherPriority.Send),
+                    DebugHelper.LogError<Action>(
+                        nameof(NavigationSubscriptions), nameof(UpdateImage.SetTaskbarProgress)))));
     }
 
     // Fits publish on the UI thread. The tab reset its Zoom Factor when it published the image; the control's

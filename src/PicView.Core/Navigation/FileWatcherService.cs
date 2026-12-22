@@ -137,17 +137,22 @@ public class FileWatcherService(
                 watch.Deleted.Select(static e => (Kind: FolderChangeKind.Deleted, e.FullPath, OldFullPath: (string?)null)),
                 watch.Renamed.Select(static e => (Kind: FolderChangeKind.Renamed, e.FullPath, OldFullPath: (string?)e.OldFullPath)),
                 watch.Changed.Select(static e => (Kind: FolderChangeKind.Changed, e.FullPath, OldFullPath: (string?)null)))
-            .SubscribeAwait(async (e, ct) =>
-                    await HandleAsync(directory, e.Kind, e.FullPath, e.OldFullPath, ct).ConfigureAwait(false),
-                DebugHelper.LogError(nameof(FileWatcherService), nameof(HandleAsync)));
+            .SubscribeAwait((Self: this, Directory: directory), static async (e, state, ct) =>
+                    await state.Self.HandleAsync(state.Directory, e.Kind, e.FullPath, e.OldFullPath, ct)
+                        .ConfigureAwait(false),
+                DebugHelper.LogError<(FileWatcherService Self, string Directory)>(
+                    nameof(FileWatcherService), nameof(HandleAsync)));
 
-        var folderGoneSub = watch.Gone.SubscribeAwait(async (_, _) =>
-                await FolderGoneAsync(directory).ConfigureAwait(false),
-            DebugHelper.LogError(nameof(FileWatcherService), nameof(FolderGoneAsync)));
+        var folderGoneSub = watch.Gone.SubscribeAwait((Self: this, Directory: directory), static async (_, state, _) =>
+                await state.Self.FolderGoneAsync(state.Directory).ConfigureAwait(false),
+            DebugHelper.LogError<(FileWatcherService Self, string Directory)>(
+                nameof(FileWatcherService), nameof(FolderGoneAsync)));
 
-        var folderMovedSub = watch.Moved.SubscribeAwait(async (newDirectory, _) =>
-                await FolderRenamedAsync(directory, newDirectory).ConfigureAwait(false),
-            DebugHelper.LogError(nameof(FileWatcherService), nameof(FolderRenamedAsync)));
+        var folderMovedSub = watch.Moved.SubscribeAwait((Self: this, Directory: directory),
+            static async (newDirectory, state, _) =>
+                await state.Self.FolderRenamedAsync(state.Directory, newDirectory).ConfigureAwait(false),
+            DebugHelper.LogError<(FileWatcherService Self, string Directory)>(
+                nameof(FileWatcherService), nameof(FolderRenamedAsync)));
 
         return (watch, Disposable.Combine(fileSub, folderGoneSub, folderMovedSub));
     }

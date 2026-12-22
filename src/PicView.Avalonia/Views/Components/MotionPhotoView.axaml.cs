@@ -184,7 +184,9 @@ public partial class MotionPhotoView : UserControl, IDisposable
             return;
         }
 
-        _uiShownSubscription = tab.ParentWindowContext.IsUIShown.AsObservable().Subscribe(_ => UpdateBadgeInset());
+        _uiShownSubscription = tab.ParentWindowContext.IsUIShown.AsObservable().Subscribe(this,
+            static (_, self) => self.UpdateBadgeInset(),
+            DebugHelper.LogError<MotionPhotoView>(nameof(MotionPhotoView), nameof(UpdateBadgeInset)));
     }
 
     /// <summary>

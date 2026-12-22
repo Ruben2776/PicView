@@ -149,12 +149,13 @@ public sealed class ComparisonViewModel : IDisposable
 
         // The synced layout and Pixel Info hide the stacked pair the points are picked on and the button that stops
         // picking them, so entering either stops picking; an alignment already made is kept
-        IsStacked.AsObservable().Where(static stacked => !stacked).Subscribe(_ => _alignmentStep.Value = 0,
-            DebugHelper.LogError(nameof(ComparisonViewModel), nameof(IsStacked)));
+        IsStacked.AsObservable().Where(static stacked => !stacked).Subscribe(this,
+            static (_, self) => self._alignmentStep.Value = 0,
+            DebugHelper.LogError<ComparisonViewModel>(nameof(ComparisonViewModel), nameof(IsStacked)));
 
-        Mode.Where(static mode => mode is not ComparisonMode.PixelInfo).Subscribe(
-            mode => _modeBeforePixelInfo = mode,
-            DebugHelper.LogError(nameof(ComparisonViewModel), nameof(TogglePixelInfo)));
+        Mode.Where(static mode => mode is not ComparisonMode.PixelInfo).Subscribe(this,
+            static (mode, self) => self._modeBeforePixelInfo = mode,
+            DebugHelper.LogError<ComparisonViewModel>(nameof(ComparisonViewModel), nameof(TogglePixelInfo)));
 
         UpdateShown();
     }

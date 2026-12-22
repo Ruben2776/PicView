@@ -99,8 +99,10 @@ public class GalleryAnimationControl : UserControl
         // an animation is dropped, since the animation catches up when it ends
         tab.Gallery.Switcher.Changes
             .ObserveOnUIThreadDispatcher()
-            .SubscribeAwait(async (change, _) => await OnGalleryModeChanged(change).ConfigureAwait(true),
-                DebugHelper.LogError(nameof(GalleryAnimationControl), nameof(OnGalleryModeChanged)),
+            .SubscribeAwait(this,
+                static async (change, self, _) => await self.OnGalleryModeChanged(change).ConfigureAwait(true),
+                DebugHelper.LogError<GalleryAnimationControl>(
+                    nameof(GalleryAnimationControl), nameof(OnGalleryModeChanged)),
                 AwaitOperation.Drop)
             .AddTo(ref _disposables);
 

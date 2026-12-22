@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
+using PicView.Core.DebugTools;
 using PicView.Core.Gallery;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
@@ -214,91 +215,100 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
 
         // A window followed once it is shown has opened already
         _hasOpened = window.IsVisible;
+        var state = (Fitter: this, Vm: vm);
+        var logFit = DebugHelper.LogError<WindowFitter>(nameof(WindowFitter), nameof(FitSoon));
+        var logFollow = DebugHelper.LogError<(WindowFitter Fitter, MainWindowViewModel Vm)>(
+            nameof(WindowFitter), nameof(Follow));
         return Disposable.Combine(
             Observable.FromEventHandler(h => window.Opened += h, h => window.Opened -= h)
-                .Subscribe(_ => _hasOpened = true),
+                .Subscribe(this, static (_, fitter) => fitter._hasOpened = true,
+                    DebugHelper.LogError<WindowFitter>(nameof(WindowFitter), nameof(Follow))),
             FollowEveryTabsImages(vm),
-            vm.WindowTabs.ActiveTab.Skip(1).Subscribe(_ => FitSoon()),
+            vm.WindowTabs.ActiveTab.Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             // Only the shown tab's Orientation, so turning a tab in the background fits nothing
             vm.WindowTabs.ActiveTab.Select(static tab => tab.Orientation.Current.Skip(1)).Switch()
-                .Subscribe(_ => FitSoon()),
-            vm.WindowTabs.IsTabStripShown.Skip(1).Subscribe(_ => FitSoon()),
-            vm.Interface.AsObservable().Skip(1).Subscribe(_ => FitSoon()),
-            vm.WindowModeState.Skip(1).Subscribe(_ => FitSoon()),
-            vm.WindowModeState.Pairwise().Subscribe(pair => PlaceWhenAutoFitTakesOver(vm, pair.Previous,
-                pair.Current)),
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.WindowTabs.IsTabStripShown.Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.Interface.AsObservable().Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.WindowModeState.Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.WindowModeState.Pairwise().Subscribe(state, static (pair, s) =>
+                s.Fitter.PlaceWhenAutoFitTakesOver(s.Vm, pair.Previous, pair.Current), logFollow),
             // The window's own Zoom to Fit and scrolling; another window's toggle fits nothing here
-            vm.WindowSettings.IsZoomedToFit.Skip(1).Subscribe(_ => FitSoon()),
-            vm.WindowSettings.IsScrollingEnabled.Skip(1).Subscribe(_ => FitSoon()),
+            vm.WindowSettings.IsZoomedToFit.Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.WindowSettings.IsScrollingEnabled.Skip(1)
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             // Zoom Resizes Window (ADR-0047): the setting, and only the shown tab's Zoom Factor while the window
             // follows it, so a zoom step in any other window fits nothing. The tab may reset its factor off the UI
             // thread as it shows another image, which FitSoon allows
-            vm.WindowSettings.IsZoomResizingWindow.Skip(1).Subscribe(_ => FitSoon()),
+            vm.WindowSettings.IsZoomResizingWindow.Skip(1)
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             vm.WindowTabs.ActiveTab.Select(static tab => tab.Zoom.FactorValue.Skip(1)).Switch()
-                .Subscribe(_ =>
+                .Subscribe(state, static (_, s) =>
                 {
-                    if (vm.WindowSettings.IsZoomResizingWindow.CurrentValue &&
-                        vm.WindowModeState.CurrentValue.FitMode is FitMode.AutoFit)
+                    if (s.Vm.WindowSettings.IsZoomResizingWindow.CurrentValue &&
+                        s.Vm.WindowModeState.CurrentValue.FitMode is FitMode.AutoFit)
                     {
-                        FitSoon();
+                        s.Fitter.FitSoon();
                     }
-                }),
+                }, logFollow),
             // Only the shown tab's pair
             vm.WindowTabs.ActiveTab.Select(static t => t.IsShowingPair.Skip(1)).Switch()
-                .Subscribe(_ => FitSoon()),
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             // Whether the shown tab's comparison lays its pair out beside each other: a comparison made or dropped
             // changes the kind, and the synced mode puts the pair side by side
             vm.WindowTabs.ActiveTab.Select(static t => t.ViewKind.AsObservable()
                     .Select(_ => t.Comparison?.IsSynced.AsObservable() ?? Observable.Return(false)).Switch())
                 .Switch().Skip(1)
-                .Subscribe(_ => FitSoon()),
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             // Only the shown tab's docked compare bar: its thickness and its side change the Reserved Space
             vm.WindowTabs.ActiveTab.Select(static t => t.ViewKind.AsObservable()
                     .Select(_ => t.Comparison is { } c
                         ? c.BarExtent.CombineLatest(c.BarPosition, static (_, _) => Unit.Default)
                         : Observable.Return(Unit.Default)).Switch())
                 .Switch().Skip(1)
-                .Subscribe(_ => FitSoon()),
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             // Once the settings are published; until then every Fit reads the stored margin, which they start from,
             // so publishing them fits nothing again
             vm.AppSettings.WhenActive(this, static (settings, fitter) =>
-                settings.WindowMargin.Skip(1).Subscribe(fitter, static (_, f) => f.FitSoon())),
+                settings.WindowMargin.Skip(1).Subscribe(fitter, static (_, f) => f.FitSoon(),
+                    DebugHelper.LogError<WindowFitter>(nameof(WindowFitter), nameof(FitSoon)))),
             // Only the shown tab's gallery, so a gallery docking in a background tab fits nothing. It may change off the
             // UI thread, as FitSoon allows
             vm.WindowTabs.ActiveTab.Select(static tab => tab.Gallery.Appearance.AsObservable().Skip(1)).Switch()
-                .Subscribe(_ => FitSoon()),
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             // An Expanded Gallery reserves the docked thickness it returns to, so choosing whether it returns to docked
             // changes the Reserved Space without changing its appearance
             vm.WindowTabs.ActiveTab.Select(static tab => tab.Gallery.Switcher.IsDocked.Skip(1)).Switch()
-                .Subscribe(_ => FitSoon()),
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             // Only the shown tab's Tab View. A crop hides the docked gallery, so it changes the Reserved Space. The kind
             // may change off the UI thread, as a load does, which FitSoon allows. The Fit posts at Normal, before the
             // crop control lays out at Render, so the control meets its size
             vm.WindowTabs.ActiveTab.Select(static tab => tab.ViewKind.AsObservable().Skip(1)).Switch()
-                .Subscribe(_ => FitSoon()),
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             FollowContentBounds(vm),
             // A Tool Window docks, leaves its edge or is resized by its splitter, which changes the Reserved Space
-            window.SharedToolDock?.ReservedWidth.Skip(1).Subscribe(_ => FitSoon()) ?? Disposable.Empty,
+            window.SharedToolDock?.ReservedWidth.Skip(1)
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit) ?? Disposable.Empty,
             // Only this window's size, as it changes on the UI thread
             window.GetPropertyChangedObservable(Window.ClientSizeProperty).ToObservable()
-                .Subscribe(change =>
-                    PlaceAfterResizeSoon(vm, ((AvaloniaPropertyChangedEventArgs<Size>)change).OldValue
-                        .GetValueOrDefault())),
+                .Subscribe(state, static (change, s) =>
+                    s.Fitter.PlaceAfterResizeSoon(s.Vm, ((AvaloniaPropertyChangedEventArgs<Size>)change).OldValue
+                        .GetValueOrDefault()), logFollow),
             // Where it was last settled in Normal, which AutoFit gives back as it returns to Normal
             Observable.Merge(
                     window.GetPropertyChangedObservable(Window.ClientSizeProperty).ToObservable()
                         .Select(static _ => Unit.Default),
                     Observable.FromEventHandler<PixelPointEventArgs>(h => window.PositionChanged += h,
                         h => window.PositionChanged -= h).Select(static _ => Unit.Default))
-                .Subscribe(_ => RememberNormalCenterSoon(vm)),
+                .Subscribe(state, static (_, s) => s.Fitter.RememberNormalCenterSoon(s.Vm), logFollow),
             // A move within the same screen fits nothing; a drag to another monitor or a scaling change does
-            (screenChanges ?? ScreenChangesOf(window)).Subscribe(_ =>
+            (screenChanges ?? ScreenChangesOf(window)).Subscribe(this, static (_, fitter) =>
             {
-                if (IsOnAnotherScreen())
+                if (fitter.IsOnAnotherScreen())
                 {
-                    FitSoon();
+                    fitter.FitSoon();
                 }
-            }));
+            }, logFit));
     }
 
     // When AutoFit takes a window over, as it turns on in Normal or as the window returns to Normal from fullscreen or
@@ -399,17 +409,13 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     // another size. An AutoFit window's content follows the window it sized itself, so it never listens
     private IDisposable FollowContentBounds(MainWindowViewModel vm)
     {
-        void FitIfFixedWindow()
-        {
-            if (vm.WindowModeState.CurrentValue.FitMode is FitMode.FixedWindow)
-            {
-                FitSoon();
-            }
-        }
+        var state = (Fitter: this, Vm: vm);
+        var logFit = DebugHelper.LogError<(WindowFitter Fitter, MainWindowViewModel Vm)>(
+            nameof(WindowFitter), nameof(FitIfFixedWindow));
 
         if (contentBounds is not null)
         {
-            return contentBounds.Subscribe(_ => FitIfFixedWindow());
+            return contentBounds.Subscribe(state, static (_, s) => s.Fitter.FitIfFixedWindow(s.Vm), logFit);
         }
 
         var subscription = new SerialDisposable();
@@ -418,7 +424,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             if (window.UIHelper.GetMainView is { } view)
             {
                 subscription.Disposable = view.GetObservable(Visual.BoundsProperty).ToObservable()
-                    .Subscribe(_ => FitIfFixedWindow());
+                    .Subscribe(state, static (_, s) => s.Fitter.FitIfFixedWindow(s.Vm), logFit);
             }
         }
 
@@ -439,6 +445,14 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         return Disposable.Combine(subscription, Disposable.Create(() => window.Opened -= OnOpened));
     }
 
+    private void FitIfFixedWindow(MainWindowViewModel vm)
+    {
+        if (vm.WindowModeState.CurrentValue.FitMode is FitMode.FixedWindow)
+        {
+            FitSoon();
+        }
+    }
+
     // Every tab of the window, not only the active one: a tab that shows a new image in the background, as when the
     // folder watcher replaces its shown file, reset its Zoom Factor, so its viewer must reset when it is shown again.
     // Tabs come and go on the UI thread, as the tab strip shows them
@@ -454,13 +468,14 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                 return;
             }
 
-            watched[tab] = tab.Shown.Subscribe(change =>
+            watched[tab] = tab.Shown.Subscribe((Fitter: this, Vm: vm, Tab: tab), static (change, s) =>
             {
                 if (change is ShownChange.Image)
                 {
-                    OnNewImage(vm, tab);
+                    s.Fitter.OnNewImage(s.Vm, s.Tab);
                 }
-            });
+            }, DebugHelper.LogError<(WindowFitter Fitter, MainWindowViewModel Vm, TabViewModel Tab)>(
+                nameof(WindowFitter), nameof(OnNewImage)));
         }
 
         // Later, not as the tab is removed: a reorder removes a tab and inserts it again, and keeps what it owes

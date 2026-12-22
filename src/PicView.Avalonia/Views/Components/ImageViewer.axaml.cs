@@ -54,13 +54,16 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
         // A pair, a comparison, a crop and the start-up menu each hide the sphere, and the way back may open it again
         _session = new PanoramaSession(this);
         tab.IsShowingPair.Skip(1)
-            .Subscribe(_ => UpdatePanorama(_tab), DebugHelper.LogError(nameof(ImageViewer), nameof(UpdatePanorama)))
+            .Subscribe(this, static (_, self) => self.UpdatePanorama(self._tab),
+                DebugHelper.LogError<ImageViewer>(nameof(ImageViewer), nameof(UpdatePanorama)))
             .AddTo(ref _disposables);
         tab.IsComparing.AsObservable().Skip(1)
-            .Subscribe(_ => UpdatePanorama(_tab), DebugHelper.LogError(nameof(ImageViewer), nameof(UpdatePanorama)))
+            .Subscribe(this, static (_, self) => self.UpdatePanorama(self._tab),
+                DebugHelper.LogError<ImageViewer>(nameof(ImageViewer), nameof(UpdatePanorama)))
             .AddTo(ref _disposables);
         tab.ViewKind.AsObservable().Skip(1)
-            .Subscribe(_ => UpdatePanorama(_tab), DebugHelper.LogError(nameof(ImageViewer), nameof(UpdatePanorama)))
+            .Subscribe(this, static (_, self) => self.UpdatePanorama(self._tab),
+                DebugHelper.LogError<ImageViewer>(nameof(ImageViewer), nameof(UpdatePanorama)))
             .AddTo(ref _disposables);
     }
 
@@ -117,16 +120,16 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
 
                 return (X: zoom.Scale, Y: zoom.TranslateX, Z: zoom.TranslateY);
             }, mainWindow.FrameProvider)
-            .Subscribe(_ => UpdateMotionPhotoBadgePositions(),
-                DebugHelper.LogError(nameof(ImageViewer), nameof(OnLoaded)))
+            .Subscribe(this, static (_, self) => self.UpdateMotionPhotoBadgePositions(),
+                DebugHelper.LogError<ImageViewer>(nameof(ImageViewer), nameof(OnLoaded)))
             .AddTo(ref _disposables);
 
         // The flip animates the RenderTransform of MainTransform without triggering layout
         Observable.EveryValueChanged<LayoutTransformControl, double>(MainTransform,
                 transform => (transform.RenderTransform as ScaleTransform)?.ScaleX ?? 1d,
                 mainWindow.FrameProvider)
-            .Subscribe(_ => UpdateMotionPhotoBadgePositions(),
-                DebugHelper.LogError(nameof(ImageViewer), nameof(OnLoaded)))
+            .Subscribe(this, static (_, self) => self.UpdateMotionPhotoBadgePositions(),
+                DebugHelper.LogError<ImageViewer>(nameof(ImageViewer), nameof(OnLoaded)))
             .AddTo(ref _disposables);
 
         // Zoom/pan is locked for the duration of motion photo playback
@@ -510,18 +513,19 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
         if (TopLevel.GetTopLevel(this) is MainWindow { ViewModel: { } vm })
         {
             // Its window's scrolling: a tab moved to another window gets viewers made there
-            vm.WindowSettings.IsScrollingEnabled.Subscribe(isScrolling =>
+            vm.WindowSettings.IsScrollingEnabled.Subscribe(this, static (isScrolling, self) =>
             {
-                ImageScrollViewer.VerticalScrollBarVisibility = isScrolling ?
+                self.ImageScrollViewer.VerticalScrollBarVisibility = isScrolling ?
                     ScrollBarVisibility.Visible : ScrollBarVisibility.Disabled;
-            }, DebugHelper.LogError(nameof(ImageViewer), nameof(InitializeImageTransformer))).AddTo(ref _disposables);
+            }, DebugHelper.LogError<ImageViewer>(nameof(ImageViewer), nameof(InitializeImageTransformer)))
+            .AddTo(ref _disposables);
         }
         
         tab.Orientation.Current
             .Select(static orientation => orientation.IsFlipped)
             .DistinctUntilChanged()
-            .Subscribe(_ => ShowFlip(),
-            DebugHelper.LogError(nameof(ImageViewer), nameof(ShowFlip)))
+            .Subscribe(this, static (_, self) => self.ShowFlip(),
+            DebugHelper.LogError<ImageViewer>(nameof(ImageViewer), nameof(ShowFlip)))
             .AddTo(ref _disposables);
     }
 

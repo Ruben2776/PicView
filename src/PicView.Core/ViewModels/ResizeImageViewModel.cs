@@ -108,54 +108,57 @@ public class ResizeImageViewModel : IDisposable
                 DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
             .AddTo(ref _disposables);
 
-        DesiredPixelWidth.Subscribe(_ =>
+        DesiredPixelWidth.Subscribe(this, static (_, self) =>
         {
-            AdjustAspectRatio(isWidth: true);
-        }, DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
+            self.AdjustAspectRatio(isWidth: true);
+        }, DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
         .AddTo(ref _disposables);
 
-        DesiredPixelHeight.Subscribe(_ =>
+        DesiredPixelHeight.Subscribe(this, static (_, self) =>
         {
-            AdjustAspectRatio(isWidth: false);
-        }, DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
+            self.AdjustAspectRatio(isWidth: false);
+        }, DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
         .AddTo(ref _disposables);
 
-        PercentWidth.Subscribe(_ => ApplyPercentage(isWidth: true),
-                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(ApplyPercentage)))
+        PercentWidth.Subscribe(this, static (_, self) => self.ApplyPercentage(isWidth: true),
+                DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(ApplyPercentage)))
             .AddTo(ref _disposables);
 
-        PercentHeight.Subscribe(_ => ApplyPercentage(isWidth: false),
-                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(ApplyPercentage)))
+        PercentHeight.Subscribe(this, static (_, self) => self.ApplyPercentage(isWidth: false),
+                DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(ApplyPercentage)))
             .AddTo(ref _disposables);
 
         // The percentages start from the pixels asked for so far
-        IsPercentage.Where(static isPercentage => isPercentage).Subscribe(_ => SyncPercentagesFromPixels(),
-                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(SyncPercentagesFromPixels)))
+        IsPercentage.Where(static isPercentage => isPercentage).Subscribe(this,
+                static (_, self) => self.SyncPercentagesFromPixels(),
+                DebugHelper.LogError<ResizeImageViewModel>(
+                    nameof(ResizeImageViewModel), nameof(SyncPercentagesFromPixels)))
             .AddTo(ref _disposables);
 
         // Not resizing, the output is the image's own size
-        IsNoResize.Where(static isNoResize => isNoResize).Subscribe(_ => KeepOriginalSize(),
-                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(KeepOriginalSize)))
+        IsNoResize.Where(static isNoResize => isNoResize).Subscribe(this, static (_, self) => self.KeepOriginalSize(),
+                DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(KeepOriginalSize)))
             .AddTo(ref _disposables);
 
-        SelectedConversionIndex.Subscribe(_ =>
+        SelectedConversionIndex.Subscribe(this, static (_, self) =>
         {
-            UpdateOutputExtension();
-            ReAdjustQualitySliderFromConversion();
-        }, DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(ReAdjustQualitySliderFromConversion)))
+            self.UpdateOutputExtension();
+            self.ReAdjustQualitySliderFromConversion();
+        }, DebugHelper.LogError<ResizeImageViewModel>(
+            nameof(ResizeImageViewModel), nameof(ReAdjustQualitySliderFromConversion)))
         .AddTo(ref _disposables);
 
-        Quality.Subscribe(_ => ShowReset.Value = true,
-                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(Quality)))
+        Quality.Subscribe(this, static (_, self) => self.ShowReset.Value = true,
+                DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(Quality)))
             .AddTo(ref _disposables);
 
         // Skip the current value, so only a change the user makes shows Reset
-        IsRemovingMetadata.Skip(1).Subscribe(_ => ShowReset.Value = true,
-                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(IsRemovingMetadata)))
+        IsRemovingMetadata.Skip(1).Subscribe(this, static (_, self) => self.ShowReset.Value = true,
+                DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(IsRemovingMetadata)))
             .AddTo(ref _disposables);
 
-        Compression.Skip(1).Subscribe(_ => ShowReset.Value = true,
-                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(Compression)))
+        Compression.Skip(1).Subscribe(this, static (_, self) => self.ShowReset.Value = true,
+                DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(Compression)))
             .AddTo(ref _disposables);
 
         Observable.Merge(
@@ -168,12 +171,12 @@ public class ResizeImageViewModel : IDisposable
         )
         .Do(_ => CancelOutputFileSize())
         .Debounce(OutputFileSizeDelay)
-        .SubscribeAwait(async (_, _) =>
+        .SubscribeAwait(this, static async (_, self, _) =>
         {
             // The source made by the last request, which the debounce let through
-            var token = Volatile.Read(ref _outputFileSizeCts).Token;
-            await UpdateOutputFileSizeAsync(token).ConfigureAwait(false);
-        }, DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(UpdateOutputFileSizeAsync)))
+            var token = Volatile.Read(ref self._outputFileSizeCts).Token;
+            await self.UpdateOutputFileSizeAsync(token).ConfigureAwait(false);
+        }, DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(UpdateOutputFileSizeAsync)))
         .AddTo(ref _disposables);
     }
 

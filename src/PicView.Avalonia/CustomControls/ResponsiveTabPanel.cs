@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
+using PicView.Core.DebugTools;
 using R3;
 
 namespace PicView.Avalonia.CustomControls;
@@ -37,7 +38,8 @@ public class ResponsiveTabPanel : Panel
                 .GetObservable(ScrollViewer.ViewportProperty)
                 .ToObservable()
                 .Debounce(TimeSpan.FromMilliseconds(16))
-                .Subscribe(_ => InvalidateMeasure());
+                .Subscribe(this, static (_, self) => self.InvalidateMeasure(),
+                    DebugHelper.LogError<ResponsiveTabPanel>(nameof(ResponsiveTabPanel), nameof(InvalidateMeasure)));
         }
     }
 

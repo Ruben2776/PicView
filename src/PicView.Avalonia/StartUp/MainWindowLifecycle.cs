@@ -485,9 +485,11 @@ public sealed class MainWindowLifecycle
         var vm = ViewModelOf(window);
         return Disposable.Combine(
             // Not Skip(1), so a new window takes its top most as it is seeded
-            vm.WindowSettings.IsTopMost.Subscribe(topMost => Dispatcher.UIThread.Post(() => window.Topmost = topMost)),
+            vm.WindowSettings.IsTopMost.Subscribe(window,
+                static (topMost, window) => Dispatcher.UIThread.Post(() => window.Topmost = topMost),
+                DebugHelper.LogError<MainWindow>(nameof(MainWindowLifecycle), nameof(FollowSettings))),
             vm.AppSettings.WhenActive(vm, static (settings, vm) =>
-                settings.IsShowingTaskbarProgress.Skip(1).Subscribe(shown => Dispatcher.UIThread.Post(() =>
+                settings.IsShowingTaskbarProgress.Skip(1).Subscribe(vm, static (shown, vm) => Dispatcher.UIThread.Post(() =>
                 {
                     if (shown)
                     {
@@ -497,11 +499,12 @@ public sealed class MainWindowLifecycle
                     {
                         vm.Core.PlatformService?.StopTaskbarProgress();
                     }
-                }))),
+                }), DebugHelper.LogError<MainWindowViewModel>(nameof(MainWindowLifecycle), nameof(FollowSettings)))),
             // The titlebar was built in the style of the time; a later change swaps it
             vm.AppSettings.WhenActive(window, static (settings, window) =>
-                settings.TitlebarStyle.Skip(1).Subscribe(style =>
-                    Dispatcher.UIThread.Post(() => window.ApplyTitlebarStyle(style)))));
+                settings.TitlebarStyle.Skip(1).Subscribe(window, static (style, window) =>
+                    Dispatcher.UIThread.Post(() => window.ApplyTitlebarStyle(style)),
+                    DebugHelper.LogError<MainWindow>(nameof(MainWindowLifecycle), nameof(FollowSettings)))));
     }
 
     /// <summary>

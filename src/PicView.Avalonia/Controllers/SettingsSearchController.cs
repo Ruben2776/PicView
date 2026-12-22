@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using PicView.Avalonia.Animations;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Main;
+using PicView.Core.DebugTools;
 using PicView.Core.SettingsSearch;
 using PicView.Core.ViewModels;
 using R3;
@@ -55,8 +56,10 @@ public class SettingsSearchController(SettingsView view) : IDisposable
         }
 
         settings.SetSettingsOnPage(_rows.Keys.ToHashSet(), _sectionsMap!.Keys.ToHashSet());
-        _categorySubscription = settings.SelectedCategory.Subscribe(OnViewModelCategoryChanged);
-        _suggestionsSubscription = settings.Suggestions.Subscribe(OnSuggestionsChanged);
+        _categorySubscription = settings.SelectedCategory.Subscribe(OnViewModelCategoryChanged,
+            DebugHelper.LogError(nameof(SettingsSearchController), nameof(OnViewModelCategoryChanged)));
+        _suggestionsSubscription = settings.Suggestions.Subscribe(OnSuggestionsChanged,
+            DebugHelper.LogError(nameof(SettingsSearchController), nameof(OnSuggestionsChanged)));
         core.AppSettings.Activate().InitializeExtraSettings();
     }
 

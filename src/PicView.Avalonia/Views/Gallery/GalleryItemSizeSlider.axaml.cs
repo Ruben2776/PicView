@@ -36,12 +36,14 @@ public partial class GalleryItemSizeSlider : AnimatedPopUp
         MainSlider.Value = size.Value;
         // Each step of a drag, as it happens; the first is the seed, which sets nothing new
         _disposable = MainSlider.GetObservable(RangeBase.ValueProperty).ToObservable()
-            .Subscribe(x =>
+            .Subscribe((Self: this, Settings: settings, Size: size), static (x, state) =>
                 {
-                    SetSize(settings, size, x);
-                    ValueTextBlock.Text = x.ToString(CultureInfo.InvariantCulture);
+                    SetSize(state.Settings, state.Size, x);
+                    state.Self.ValueTextBlock.Text = x.ToString(CultureInfo.InvariantCulture);
                 },
-                DebugHelper.LogError(nameof(GalleryItemSizeSlider), nameof(MainSlider)));
+                DebugHelper.LogError<(GalleryItemSizeSlider Self, WindowGallerySettings Settings,
+                    BindableReactiveProperty<double> Size)>(
+                    nameof(GalleryItemSizeSlider), nameof(MainSlider)));
     }
 
     // A window that closed while its slider was open takes no change (ADR-0038)

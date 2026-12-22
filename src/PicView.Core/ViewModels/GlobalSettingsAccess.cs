@@ -174,7 +174,8 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
         }).DistinctUntilChanged();
 
     private static IDisposable FollowHistory(GlobalSettingsViewModel settings, Observer<bool> observer) =>
-        settings.IsFileHistoryEnabled.Subscribe(observer, static (value, target) => target.OnNext(value));
+        settings.IsFileHistoryEnabled.Subscribe(observer, static (value, target) => target.OnNext(value),
+            DebugHelper.LogError<Observer<bool>>(nameof(GlobalSettingsAccess), nameof(FollowHistory)));
 
     private void Remove(Attachment attachment)
     {
@@ -278,13 +279,8 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
         var args = new PropertyChangedEventArgs(name);
         setting.Skip(1).Subscribe((Owner: this, Args: args),
             static (_, state) => state.Owner.PropertyChanged?.Invoke(state.Owner, state.Args),
-            static (result, state) =>
-            {
-                if (result is { IsFailure: true, Exception: not null })
-                {
-                    DebugHelper.LogDebug(nameof(GlobalSettingsAccess), state.Args.PropertyName!, result.Exception);
-                }
-            });
+            DebugHelper.LogError<(GlobalSettingsAccess Owner, PropertyChangedEventArgs Args)>(
+                nameof(GlobalSettingsAccess), name));
     }
 
     #endregion

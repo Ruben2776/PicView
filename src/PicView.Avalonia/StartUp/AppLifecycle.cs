@@ -21,6 +21,7 @@ using PicView.Core.FileHistory;
 using PicView.Core.FileSorting;
 using PicView.Core.Localization;
 using PicView.Core.Navigation;
+using PicView.Core.Navigation.Interfaces;
 using PicView.Core.ProcessHandling;
 using PicView.Core.Thumbnailing;
 using PicView.Core.ViewModels;
@@ -505,15 +506,20 @@ public sealed class AppLifecycle
     {
         var watches = _core.SharedFileWatcher is { } fileWatcher
             // Every tab's watch follows the setting
-            ? settings.IsIncludingSubdirectories.Skip(1).Subscribe(_ => fileWatcher.RestartWatches())
+            ? settings.IsIncludingSubdirectories.Skip(1).Subscribe(fileWatcher,
+                static (_, watcher) => watcher.RestartWatches(),
+                DebugHelper.LogError<IFileWatcherService>(nameof(AppLifecycle), nameof(FollowGlobalSettings)))
             : Disposable.Empty;
         var following = _core.Services?.Orders is { } orders
             // Turned on, every folder a tab lists takes the order the file manager shows it in now. Turned off, each
             // keeps the order it has
             ? settings.IsFollowingSystemSorting.Skip(1).Where(static following => following)
-                .SubscribeAwait(async (_, ct) => await Task.Run(() => FollowFileManagerAsync(orders, ct), ct)
+                .SubscribeAwait((Self: this, Orders: orders),
+                    static async (_, state, ct) =>
+                        await Task.Run(() => state.Self.FollowFileManagerAsync(state.Orders, ct), ct)
                         .ConfigureAwait(false),
-                    DebugHelper.LogError(nameof(AppLifecycle), nameof(FollowSharedSettings)))
+                    DebugHelper.LogError<(AppLifecycle Self, DirectoryOrders Orders)>(
+                        nameof(AppLifecycle), nameof(FollowSharedSettings)))
             : Disposable.Empty;
         return Disposable.Combine(watches, following);
     }

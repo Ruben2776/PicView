@@ -244,8 +244,9 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         var attached = true;
         // Turning the preference on again brings back a tool closed during this crop. Skips the current value, so a
         // tab switch back to this crop keeps it closed
-        var reopen = settings.ShowCropWindow.Skip(1).Where(show => show).Subscribe(_ => crop.WindowClosed.Value = false,
-            DebugHelper.LogError(nameof(WindowInitializer), nameof(FollowCropWindow)));
+        var reopen = settings.ShowCropWindow.Skip(1).Where(show => show).Subscribe(crop,
+            static (_, crop) => crop.WindowClosed.Value = false,
+            DebugHelper.LogError<CropViewModel>(nameof(WindowInitializer), nameof(FollowCropWindow)));
         var visibility = settings.ShowCropWindow
             .CombineLatest(crop.WindowClosed, (show, closed) => show && !closed)
             .DistinctUntilChanged()
@@ -440,7 +441,12 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     // Moves the open tool of this kind each time its menu asks for another state, until disposed. Once the menu has
     // closed, since the change moves the menu's own view to another window
     private IDisposable FollowStateRequests(SecondaryWindowKind kind, BindableReactiveProperty<ToolWindowState> state) =>
-        state.Skip(1).Subscribe(requested => Dispatcher.UIThread.Post(() => _ = MoveToolAsync(kind, state, requested)));
+        state.Skip(1).Subscribe((Self: this, Kind: kind, State: state),
+            static (requested, s) =>
+                Dispatcher.UIThread.Post(() => _ = s.Self.MoveToolAsync(s.Kind, s.State, requested)),
+            DebugHelper.LogError<(WindowInitializer Self, SecondaryWindowKind Kind,
+                BindableReactiveProperty<ToolWindowState> State)>(
+                nameof(WindowInitializer), nameof(FollowStateRequests)));
 
     // A state the tool cannot take, as a side another Tool Window holds, leaves it where it is, and the menu shows
     // that again
