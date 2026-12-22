@@ -23,6 +23,8 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
     /// </summary>
     private int _isRelayoutPosted;
 
+    private bool _isDisposed;
+
     /// <summary>
     /// The one context menu the Gallery Items of this view share, created when one is first right-clicked.
     /// </summary>
@@ -53,6 +55,11 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
         gallery.GalleryItems.CollectionChanged += onItemsChanged;
         Disposable.Create(() => gallery.GalleryItems.CollectionChanged -= onItemsChanged)
             .AddTo(ref _disposables);
+        // A tab moved from another window has its items already, which no change reports. They are taken between two
+        // changes: a change holds the list's lock while it waits for the UI thread, so reading the list here could
+        // wait on itself
+        tab.GalleryCoordinator?.RunBetweenChanges(() =>
+            RunOnUI(() => ShowCurrentItems(gallery), DispatcherPriority.Render));
         gallery.NavigateGalleryCommand.Subscribe(this, static (x, self) =>
         {
             var direction = x switch
@@ -81,6 +88,17 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
             self.PostRelayout();
         }, DebugHelper.LogError<GalleryView>(nameof(GalleryView), nameof(gallery.SizesChanged)))
         .AddTo(ref _disposables);
+    }
+
+    private void ShowCurrentItems(GalleryViewModel gallery)
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _galleryItems.Clear();
+        _galleryItems.AddRange(gallery.GalleryItems.ToArray());
     }
 
     private void RecalculateGalleryIfNeeded(GalleryViewModel gallery)
@@ -253,6 +271,7 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
     /// </summary>
     public void Dispose()
     {
+        _isDisposed = true;
         _disposables.Dispose();
         GC.SuppressFinalize(this);
     } 

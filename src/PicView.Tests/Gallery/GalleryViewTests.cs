@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ObservableCollections;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Gallery;
 using PicView.Avalonia.Interfaces;
@@ -18,6 +19,7 @@ using PicView.Core.Navigation;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using PicView.Tests.Navigation;
+using PicView.Tests.UI;
 using PicView.Tests.WindowBehavior;
 using R3;
 using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
@@ -138,6 +140,43 @@ public class GalleryViewTests
 
             Assert.Equal([a, b], viewer.Items.Cast<GalleryItemViewModel>());
             Assert.Equal(-1, viewer.SelectedItemIndex);
+        });
+    }
+
+    // The gallery's list raises a change while it holds its lock, and the view of the window the tab leaves copies it to
+    // the UI thread, which moves the tab meanwhile. A new view that read the list on the UI thread would wait on itself,
+    // and one that only followed later changes would miss this one
+    [AvaloniaFact]
+    public async Task MovedToAnotherWindow_WhileItsItemsAreAdded_ShowsThemThere()
+    {
+        await WithTabAsync(static vm => vm.WindowTabs.CreateTab(), async (tab, vm) =>
+        {
+            FileInfo[] files = [new("a.jpg"), new("b.jpg"), new("c.jpg")];
+            using var adding = new ManualResetEventSlim();
+            // Heard before the view hears it, so the test knows the view is about to be told
+            tab.Gallery.GalleryItems.CollectionChanged +=
+                (in NotifyCollectionChangedEventArgs<GalleryItemViewModel> _) => adding.Set();
+            tab.GalleryCoordinator!.ReadDetails = static _ => new GalleryFileDetails(100, 100);
+            tab.SetLoading();
+            // The view this makes takes the items there are, none, on the UI thread, which is blocked below
+            await tab.GalleryCoordinator.Idle;
+            tab.Gallery.Switcher.Start(docked: true);
+            tab.ImageIterator!.Initialize(files);
+            // Blocks the UI thread, so the items stay half added until the tab has moved
+            Assert.True(adding.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+            var other = new TestMainWindow(new NoOpModeAdapter());
+            var otherVm = new MainWindowViewModel(vm.Core, vm.Core.Translation, vm.Core.AppSettings,
+                vm.Core.GallerySettings);
+            other.DataContext = otherVm;
+            otherVm.WindowTabs.SetViewFactory(new TabViews(other));
+
+            vm.WindowTabs.MoveTab(tab, otherVm.WindowTabs);
+
+            var view = Assert.IsType<NavigableView>(tab.CurrentView.Value).GalleryView;
+            await TabViewsHarness.WaitUntilAsync(() => tab.Gallery.LoadingState is GalleryLoadingState.Loaded);
+            var viewer = view.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl")!;
+            Assert.Equal(files, viewer.Items.Cast<GalleryItemViewModel>().Select(static item => item.FileInfo));
+            other.Close();
         });
     }
 
@@ -728,9 +767,17 @@ public class GalleryViewTests
             test(tab, nav, nav.GalleryView.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl")!);
         });
 
-    // The gallery view loads its XAML only when the application's DataContext is a CoreViewModel
     private static void WithTab(Func<MainWindowViewModel, TabViewModel> tabOf,
-        Action<TabViewModel, MainWindowViewModel> test)
+        Action<TabViewModel, MainWindowViewModel> test) =>
+        WithTabAsync(tabOf, (tab, vm) =>
+        {
+            test(tab, vm);
+            return Task.CompletedTask;
+        }).GetAwaiter().GetResult();
+
+    // The gallery view loads its XAML only when the application's DataContext is a CoreViewModel
+    private static async Task WithTabAsync(Func<MainWindowViewModel, TabViewModel> tabOf,
+        Func<TabViewModel, MainWindowViewModel, Task> test)
     {
         var core = new CoreViewModel(null, _ => new ImageModel());
         core.InitializeNavigation(
@@ -749,7 +796,7 @@ public class GalleryViewTests
         application.DataContext = core;
         try
         {
-            test(tab, vm);
+            await test(tab, vm);
         }
         finally
         {

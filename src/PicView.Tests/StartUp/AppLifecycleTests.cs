@@ -1869,6 +1869,46 @@ public class AppLifecycleTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task OpenForMovedTabAsync_TabWithALoadedDockedGallery_ShowsItsItemsInTheNewWindow()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var first = app.MainWindows.Open[0];
+        var a = await WriteImageAsync("a.jpg");
+        var b = await WriteImageAsync("b.jpg");
+        // The gallery view loads its XAML only when the application has the core, as it does in PicView
+        Application.Current!.DataContext = _core;
+        try
+        {
+            var tab = ViewModelOf(first).WindowTabs.CreateTab();
+            await SourceOpener.OpenAsync(first, _core, a, tab: tab);
+            await tab.Gallery.Switcher.DockAt(GalleryDockPosition.Bottom);
+            await WaitUntilAsync(() => tab.Gallery.LoadingState is GalleryLoadingState.Loaded);
+
+            ViewModelOf(first).WindowTabs.MoveOut(tab);
+            var moved = await app.MainWindows.OpenForMovedTabAsync(tab, new PixelPoint(40, 40), 800, 600);
+            // A headless window has no content of its own, so it is given what its tab strip would show
+            moved.Content = ViewOf(moved);
+            var gallery = Assert.IsType<NavigableView>(ViewOf(moved)).GalleryView;
+            await WaitUntilAsync(() => gallery.IsLoaded);
+            await tab.GalleryCoordinator!.Idle;
+            Dispatcher.UIThread.RunJobs();
+            moved.UpdateLayout();
+
+            Assert.True(gallery.IsVisible);
+            Assert.Equal(GalleryDefaults.GetDockedGalleryHeight(Settings.Gallery.DockedGalleryItemSize),
+                gallery.Height);
+            var viewer = gallery.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl")!;
+            Assert.Equal([a, b], viewer.Items.Cast<GalleryItemViewModel>().Select(static item => item.FileLocation));
+            Assert.Equal(2, Assert.IsType<VirtualizingGallery>(viewer.ItemsPanelRoot).RealizedItems.Count);
+        }
+        finally
+        {
+            Application.Current.DataContext = null;
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ShowAboutWindow_FromTwoMainWindows_OpensOneAboutWindow()
     {
         var app = CreateApp();
