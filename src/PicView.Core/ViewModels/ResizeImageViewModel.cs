@@ -8,6 +8,7 @@ using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Saving;
+using PicView.Core.Svg;
 using PicView.Core.ToolWindows;
 using R3;
 
@@ -62,6 +63,18 @@ public class ResizeImageViewModel : IDisposable
 
     /// <summary>The file type a save writes: the image's own, or the one it is converted to.</summary>
     public BindableReactiveProperty<string> OutputExtension { get; } = new(string.Empty, StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether the file type picked can be saved. An SVG that states no size cannot be resized as an SVG, only in another
+    /// format.
+    /// </summary>
+    public BindableReactiveProperty<bool> CanSave { get; } = new(true);
+
+    /// <summary>
+    /// Whether <see cref="IsRemovingMetadata"/> and <see cref="Compression"/> are applied. They are for pixels, so a save
+    /// that writes an SVG goes without them; what was picked is kept for another format.
+    /// </summary>
+    public BindableReactiveProperty<bool> AreEncodeOptionsEnabled { get; } = new(true);
 
     /// <summary>Whether a save removes the image metadata from the file it wrote, as Image Info's command does.</summary>
     public BindableReactiveProperty<bool> IsRemovingMetadata { get; } = new();
@@ -356,6 +369,10 @@ public class ResizeImageViewModel : IDisposable
         OutputExtension.Value = SelectedConversionIndex.Value is 0
             ? OriginalExtension.Value
             : ToFileType(GetExtensionFromSelectedItem());
+
+        var isSvg = SvgFileReader.HasSvgExtension("." + OutputExtension.Value);
+        AreEncodeOptionsEnabled.Value = !isSvg;
+        CanSave.Value = !isSvg || _mainVm?.WindowTabs.ActiveTab.CurrentValue?.Model.IsSvgWithoutSize is not true;
     }
 
     // ".jpg" as "JPG"
@@ -570,8 +587,10 @@ public class ResizeImageViewModel : IDisposable
         try
         {
             // The options are written in the same encode, so the file is written once and shown as it ends up
+            var isSvg = SvgFileReader.HasSvgExtension(ext);
             var edits = new WriteEdits(Width: w, Height: h, Quality: GetQualityValue(ext, path),
-                StripMetadata: IsRemovingMetadata.Value, Compression: Compression.Value,
+                StripMetadata: !isSvg && IsRemovingMetadata.Value,
+                Compression: isSvg ? CompressionMode.None : Compression.Value,
                 IgnoreAspectRatio: !IsKeepingAspectRatio.CurrentValue);
             return await _mainVm.Core.Writer
                 .WriteAsync(tab, new ShownFileWrite(WriteSource.SaveSource, edits, destination))
@@ -583,15 +602,18 @@ public class ResizeImageViewModel : IDisposable
         }
     }
 
-    // Tells the user a save that failed, as the file was left as it was, and keeps the dialog open to try again
+    // Tells the user a save that failed or was refused, as the file was left as it was, and keeps the dialog open to try
+    // again
     private bool ShowIfFailed(WriteResult result)
     {
-        if (result.Outcome is not WriteOutcome.Failed)
+        if (result.Outcome is not (WriteOutcome.Failed or WriteOutcome.SvgHasNoSize or WriteOutcome.SvgNotRasterized))
         {
             return false;
         }
 
-        ShowMessageAction?.Invoke(TranslationManager.Translation.UnexpectedError ?? string.Empty);
+        ShowMessageAction?.Invoke((result.Outcome is WriteOutcome.SvgHasNoSize
+            ? TranslationManager.Translation.SvgWithoutSizeNotSaved
+            : TranslationManager.Translation.UnexpectedError) ?? string.Empty);
         return true;
     }
 
@@ -827,6 +849,8 @@ public class ResizeImageViewModel : IDisposable
         OriginalExtension.Dispose();
         OutputExtension.Dispose();
         IsRemovingMetadata.Dispose();
+        CanSave.Dispose();
+        AreEncodeOptionsEnabled.Dispose();
         Compression.Dispose();
         State.Dispose();
         CanDockLeft.Dispose();

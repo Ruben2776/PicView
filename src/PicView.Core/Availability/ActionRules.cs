@@ -23,7 +23,9 @@ public static class ActionRules
                 or Actions.NextFolder or Actions.PrevFolder or Actions.NextArchive or Actions.PrevArchive
                 => ActionRule.HasFile,
 
-            Actions.Save or Actions.SaveAs or Actions.SetAsWallpaper or Actions.SetAsWallpaperTiled
+            Actions.Save => ActionRule.CanSave,
+
+            Actions.SaveAs or Actions.SetAsWallpaper or Actions.SetAsWallpaperTiled
                 or Actions.SetAsWallpaperCentered or Actions.SetAsWallpaperStretched
                 or Actions.SetAsWallpaperFitted or Actions.SetAsWallpaperFilled or Actions.SetAsLockScreen
                 or Actions.SetAsLockscreenCentered
@@ -74,7 +76,8 @@ public static class ActionRules
         {
             ActionRule.Always => true,
             ActionRule.HasFile => inputs.FilePath is not null,
-            ActionRule.HasImage => inputs.HasImage && !(inputs.IsSvgDrawing && inputs.FilePath is null),
+            ActionRule.HasImage => HasImage(inputs),
+            ActionRule.CanSave => HasImage(inputs) && !inputs.IsSvgWithoutSize,
             ActionRule.CanCopyImage => CanCopyImage(inputs),
             ActionRule.CanSort => !inputs.IsFollowingSystemSorting,
             ActionRule.CanZoom => inputs.HasImage && !inputs.IsGalleryExpanded &&
@@ -93,6 +96,9 @@ public static class ActionRules
             ActionRule.ShowsCloseImage => inputs.ViewKind is TabViewKind.ImageViewer or TabViewKind.Comparison,
             _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "The Tab answers this rule.")
         };
+
+    private static bool HasImage(in AvailabilityInputs inputs) =>
+        inputs.HasImage && !(inputs.IsSvgDrawing && inputs.FilePath is null);
 
     private static bool CanCopyImage(in AvailabilityInputs inputs) =>
         inputs.HasImage && (!inputs.IsSvgDrawing || inputs.HasSvgPath);

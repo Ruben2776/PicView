@@ -102,7 +102,7 @@
                             Command="{Binding RunActionCommand}"
                             CommandParameter="{x:Static keybindings:Actions.Save}"
                             Header="{Binding Translation.Save.Value, Mode=OneWay}"
-                            IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
+                            IsEnabled="{CompiledBinding Availability.CanSave.Value, Mode=OneWay}">
                             <MenuItem.Icon>
                                 <Path
                                     Data="{StaticResource SaveGeometry}"

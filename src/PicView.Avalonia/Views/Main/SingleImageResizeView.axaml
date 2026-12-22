@@ -232,6 +232,7 @@
                         CornerRadius="4"
                         Height="35"
                         HorizontalAlignment="Stretch"
+                        IsEnabled="{Binding ResizeImageViewModel.CanSave.Value}"
                         x:Name="SaveButton">
                         <TextBlock
                             Classes="txt"
@@ -477,12 +478,16 @@
                                     CornerRadius="4"
                                     Foreground="{DynamicResource MainTextColor}"
                                     IsChecked="{Binding ResizeImageViewModel.IsRemovingMetadata.Value, Mode=TwoWay}"
+                                    IsEnabled="{Binding ResizeImageViewModel.AreEncodeOptionsEnabled.Value}"
                                     Margin="0,0,0,14"
                                     Text="{Binding Translation.RemoveImageData.Value, Mode=OneWay}"
                                     VerticalAlignment="Bottom"
                                     x:Name="RemoveMetadataButton" />
 
-                                <StackPanel Classes="field" x:Name="CompressionPanel">
+                                <StackPanel
+                                    Classes="field"
+                                    IsEnabled="{Binding ResizeImageViewModel.AreEncodeOptionsEnabled.Value}"
+                                    x:Name="CompressionPanel">
                                     <TextBlock
                                         Classes="txt bold label"
                                         Foreground="{DynamicResource MainTextColor}"

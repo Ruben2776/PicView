@@ -8,6 +8,7 @@ using PicView.Core.ImageDecoding;
 using PicView.Core.ImageTransformations;
 using PicView.Core.IPlatform;
 using PicView.Core.Navigation;
+using PicView.Core.Svg;
 using PicView.Core.ViewModels;
 using Orientation = PicView.Core.ImageTransformations.Orientation;
 
@@ -69,6 +70,7 @@ public sealed class ShownFileWriter
         {
             var file = tab.FileInfo.CurrentValue;
             var isSvg = tab.ImageType.CurrentValue is ImageType.Svg;
+            var svgPath = isSvg ? tab.SvgPath : null;
             var orientation = tab.Orientation.Current.CurrentValue;
             if (job.Destination is WriteDestination.Copy copy && file is not null &&
                 string.Equals(Path.GetFullPath(copy.Path), file.FullName, StringComparison.OrdinalIgnoreCase))
@@ -77,7 +79,7 @@ public sealed class ShownFileWriter
                 job = job with { Destination = new WriteDestination.OverItself() };
             }
 
-            return await Task.Run(() => WriteCoreAsync(tab, job, file, isSvg, orientation)).ConfigureAwait(false);
+            return await Task.Run(() => WriteCoreAsync(tab, job, file, isSvg, svgPath, orientation)).ConfigureAwait(false);
         }
         catch (Exception e)
         {
@@ -91,7 +93,7 @@ public sealed class ShownFileWriter
     }
 
     private async Task<WriteResult> WriteCoreAsync(TabViewModel tab, ShownFileWrite job, FileInfo? file, bool isSvg,
-        Orientation orientation)
+        string? svgPath, Orientation orientation)
     {
         var overItself = job.Destination is WriteDestination.OverItself;
         var destination = job.Destination switch
@@ -113,13 +115,15 @@ public sealed class ShownFileWriter
             return new WriteResult(WriteOutcome.NameTaken, null, false, false);
         }
 
-        if (WouldRasterizeSvg(job, isSvg, orientation, destination))
+        // An SVG written to a file with an SVG extension stays one; in any other format it is written as pixels
+        var staysSvg = isSvg && SvgFileReader.HasSvgExtension(destination);
+        if (staysSvg && NeedsPixels(job.Edits))
         {
             return new WriteResult(WriteOutcome.SvgNotRasterized, null, false, false);
         }
 
         WriteResult result;
-        if (overItself && IsUnchanged(tab, job, file!, isSvg, orientation))
+        if (overItself && IsUnchanged(tab, job, file!, isSvg, staysSvg, orientation))
         {
             // Encoding the file again would only lose quality and add a Recycle Bin copy; the follow-up forgets the
             // cached image and thumbnail
@@ -137,6 +141,15 @@ public sealed class ShownFileWriter
             OptimizeOver(destination);
             result = new WriteResult(WriteOutcome.Written, destination, false, false);
         }
+        else if (staysSvg)
+        {
+            result = await WriteSvgAsync(tab, job.Edits, svgPath, destination, overItself, orientation)
+                .ConfigureAwait(false);
+            if (result.Outcome is not WriteOutcome.Written)
+            {
+                return result;
+            }
+        }
         else
         {
             using var image = Read(tab, job.Source, file, isSvg, out var effectsApplied);
@@ -151,7 +164,8 @@ public sealed class ShownFileWriter
                 await BackUpToRecycleBinAsync(tab.Services?.Platform, destination).ConfigureAwait(false);
             }
 
-            await EncodeThroughTempAsync(image, destination, job.Edits).ConfigureAwait(false);
+            await WriteThroughTempAsync(destination, temp => EncodeAsync(image, temp, job.Edits))
+                .ConfigureAwait(false);
 
             result = new WriteResult(WriteOutcome.Written, destination, turned && orientation != Orientation.Upright,
                 effectsApplied);
@@ -169,30 +183,51 @@ public sealed class ShownFileWriter
         return result;
     }
 
-    // Whether the write would encode a turned, flipped or edited SVG as pixels into a file with an SVG extension, such
-    // as over the user's own vector file. ImageMagick reads an SVG as a raster, so the file would keep its name but lose
-    // its vectors. A copy to another format, such as PNG, still writes.
-    // TODO: write the turn and flip into the SVG itself, so Save keeps it vector: wrap the root element's children in
-    // <g transform="..."> with rotate(90|180|270) about the centre and scale(-1, 1) for a flip, swap width and height
-    // (and the viewBox) for a quarter turn, and leave other edits refused.
-    private static bool WouldRasterizeSvg(ShownFileWrite job, bool isSvg, Orientation orientation, string destination)
+    // Whether the edits ask for something only pixels take, which would cost an SVG its vectors. Quality and compression
+    // are left out: an SVG is written without them, as they change how pixels are encoded and nothing in the image
+    private static bool NeedsPixels(WriteEdits edits) =>
+        edits.Cut is not null || edits.StripMetadata || edits.LosslessOptimize;
+
+    // Writes the turn, flip and size into the SVG at svgPath and the result to destination, as text: ImageMagick reads an
+    // SVG as pixels
+    private static async Task<WriteResult> WriteSvgAsync(TabViewModel tab, WriteEdits edits, string? svgPath,
+        string destination, bool overItself, Orientation orientation)
     {
-        if (!isSvg || (orientation == Orientation.Upright && job.Edits == default))
+        if (svgPath is null)
         {
-            return false;
+            return new WriteResult(WriteOutcome.NothingToWrite, null, false, false);
         }
 
-        var extension = Path.GetExtension(destination);
-        return extension.Equals(".svg", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".svgz", StringComparison.OrdinalIgnoreCase);
+        var file = await File.ReadAllBytesAsync(svgPath).ConfigureAwait(false);
+        var gzip = Path.GetExtension(destination).Equals(".svgz", StringComparison.OrdinalIgnoreCase);
+        if (!SvgRewriter.TryRewrite(file, orientation, edits.Width, edits.Height, edits.IgnoreAspectRatio, gzip,
+                out var written))
+        {
+            return new WriteResult(WriteOutcome.SvgHasNoSize, null, false, false);
+        }
+
+        // Asked for the size it has: there is nothing to write over itself
+        if (!overItself || !ReferenceEquals(written, file))
+        {
+            if (File.Exists(destination))
+            {
+                await BackUpToRecycleBinAsync(tab.Services?.Platform, destination).ConfigureAwait(false);
+            }
+
+            await WriteThroughTempAsync(destination, temp => File.WriteAllBytesAsync(temp, written))
+                .ConfigureAwait(false);
+        }
+
+        return new WriteResult(WriteOutcome.Written, destination, orientation != Orientation.Upright, false);
     }
 
     // Whether a write over the file itself would write the file as it is: no turn or flip, no edits and no Effects
-    // Render. The format is the file's own, as the path is
-    private bool IsUnchanged(TabViewModel tab, ShownFileWrite job, FileInfo file, bool isSvg,
+    // Render. The format is the file's own, as the path is. Of the edits, an SVG that stays one takes only the size
+    private bool IsUnchanged(TabViewModel tab, ShownFileWrite job, FileInfo file, bool isSvg, bool staysSvg,
         Orientation orientation)
     {
-        if (job.Edits != default || orientation != Orientation.Upright)
+        var isEdited = staysSvg ? job.Edits.Width > 0 || job.Edits.Height > 0 : job.Edits != default;
+        if (isEdited || orientation != Orientation.Upright)
         {
             return false;
         }
@@ -428,15 +463,15 @@ public sealed class ShownFileWriter
         return turned;
     }
 
-    // Encodes the image to a temp file, then copies it to path. A failed encode leaves path as it was, or absent, rather
-    // than a partial file in a watched folder; and the folder watcher sees only the file change: a temp file in path's
-    // folder would join the tab's file list
-    private static async Task EncodeThroughTempAsync(MagickImage image, string path, WriteEdits edits)
+    // Has a temp file written, then copies it to path. A failed write leaves path as it was, or absent, rather than a
+    // partial file in a watched folder; and the folder watcher sees only the file change: a temp file in path's folder
+    // would join the tab's file list
+    private static async Task WriteThroughTempAsync(string path, Func<string, Task> write)
     {
         var temp = TempFileManager.GetNewTempFilePath(Path.GetFileName(path));
         try
         {
-            await EncodeAsync(image, temp, edits).ConfigureAwait(false);
+            await write(temp).ConfigureAwait(false);
             // Not atomic: the Recycle Bin copy is the net for a failure part-way
             File.Copy(temp, path, overwrite: true);
         }
@@ -446,7 +481,7 @@ public sealed class ShownFileWriter
         }
     }
 
-    // Optimizes the file at path losslessly through a temp copy, as EncodeThroughTempAsync writes
+    // Optimizes the file at path losslessly through a temp copy, as WriteThroughTempAsync writes
     private static void OptimizeOver(string path)
     {
         var temp = TempFileManager.GetNewTempFilePath(Path.GetFileName(path));

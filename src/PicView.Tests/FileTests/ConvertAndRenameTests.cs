@@ -1,6 +1,8 @@
 using ImageMagick;
 using PicView.Avalonia.UI;
 using PicView.Core.FileHandling;
+using PicView.Core.ImageDecoding;
+using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Saving;
@@ -168,6 +170,33 @@ public class ConvertAndRenameTests : IDisposable
         AssertSize(newPath, 1, 2);
         Assert.Equal(newPath, tab.Model.FileInfo?.FullName);
         Assert.Equal(Orientation.Upright, tab.Orientation.Current.CurrentValue);
+    }
+
+    [Theory]
+    [InlineData("width=\"2\" height=\"1\"", true)]
+    [InlineData("", false)]
+    public async Task RenameConvert_TurnedSvgToSvgz_NeedsAStatedSize(string size, bool expected)
+    {
+        var source = Path.Combine(_testDirectory, "a.svg");
+        await File.WriteAllTextAsync(source,
+            $"""<svg xmlns="http://www.w3.org/2000/svg" {size}><rect width="2" height="1" fill="red"/></svg>""",
+            TestContext.Current.CancellationToken);
+        var (vm, tab) = CreateTabInCore(source);
+        tab.ImageType.Value = ImageType.Svg;
+        tab.Orientation.TurnRight();
+        var previous = TranslationManager.Swap(new LanguageModel { SvgWithoutSizeNotSaved = "No size" });
+        try
+        {
+            Assert.Equal(expected, await RenameHelper.RenameAction(vm, "b.svgz"));
+        }
+        finally
+        {
+            TranslationManager.Swap(previous);
+        }
+
+        Assert.Equal(expected, File.Exists(Path.Combine(_testDirectory, "b.svgz")));
+        Assert.Equal(!expected, File.Exists(source));
+        Assert.Equal(!expected, vm.ToolTip!.ToolTipMessageSource.Value is "No size");
     }
 
     private (MainWindowViewModel Vm, TabViewModel Tab) CreateTabInCore(string path)

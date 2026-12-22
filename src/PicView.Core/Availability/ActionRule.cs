@@ -15,6 +15,10 @@ public enum ActionRule
     /// <summary>The Tab has an image the save module can write.</summary>
     HasImage,
 
+    /// <summary>The save module can write the image over its file. An SVG that states no size can only be saved as
+    /// another format.</summary>
+    CanSave,
+
     /// <summary>The image can be copied to the clipboard.</summary>
     CanCopyImage,
 

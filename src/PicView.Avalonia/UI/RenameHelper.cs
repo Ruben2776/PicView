@@ -1,5 +1,6 @@
 ﻿using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.FileSystem;
 using PicView.Core.DebugTools;
 using PicView.Core.FileHandling;
 using PicView.Core.Localization;
@@ -101,6 +102,7 @@ public static class RenameHelper
         var result = await vm.Core.Writer.WriteAsync(tab,
             new ShownFileWrite(WriteSource.SaveSource, default, new WriteDestination.Replace(newPath)))
             .ConfigureAwait(false);
+        FileSavingService.ShowIfSvgHasNoSize(vm, result);
         return result.Outcome is WriteOutcome.Written;
     }
 }

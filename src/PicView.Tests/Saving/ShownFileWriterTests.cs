@@ -6,6 +6,7 @@ using PicView.Core.ImageTransformations;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Saving;
+using PicView.Core.Svg;
 using PicView.Core.ViewModels;
 using PicView.Tests.Navigation;
 using R3;
@@ -266,38 +267,140 @@ public class ShownFileWriterTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task OverItself_TurnedOrFlippedSvg_KeepsTheVectorFile(bool turn, bool flip)
+    [InlineData(true, false, 1, 2)]
+    [InlineData(false, true, 2, 1)]
+    [InlineData(true, true, 1, 2)]
+    public async Task OverItself_TurnedOrFlippedSvg_WritesItIntoTheVectors(bool turn, bool flip, uint width, uint height)
     {
         var source = WriteSvg("drawing.svg");
-        var tab = SvgTab(source, turn, flip);
-        var old = await File.ReadAllBytesAsync(source, TestContext.Current.CancellationToken);
+        var tab = await LoadSvgTabAsync(source, turn, flip);
 
         var result = await new ShownFileWriter(() => null).WriteAsync(tab, OverItself());
 
-        Assert.Equal(WriteOutcome.SvgNotRasterized, result.Outcome);
-        Assert.Null(result.WrittenPath);
+        Assert.Equal(new WriteResult(WriteOutcome.Written, source, TurnApplied: true, EffectsApplied: false), result);
+        await AssertVectorsAsync(source, "<g transform=");
+        AssertSize(source, width, height);
+        Assert.Single(_platform.Deleted);
+        Assert.Equal(Orientation.Upright, tab.Orientation.Current.CurrentValue);
+    }
+
+    [Fact]
+    public async Task OverItself_ResizedSvg_WritesTheSizeIntoTheVectors()
+    {
+        var source = WriteSvg("drawing.svg");
+        var tab = await LoadSvgTabAsync(source, turn: true, flip: false);
+
+        // Quality and compression are for pixels, so an SVG is written without them
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, OverItself(new WriteEdits(Height: 20,
+            Quality: 50, Compression: CompressionMode.Lossless)));
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        await AssertVectorsAsync(source, "width=\"10\" height=\"20\"");
+        AssertSize(source, 10, 20);
+        Assert.Equal(Orientation.Upright, tab.Orientation.Current.CurrentValue);
+    }
+
+    [Theory]
+    // Not resizing in the Resize tool, with its other options on
+    [InlineData(0, 0)]
+    // The size the SVG has
+    [InlineData(2, 1)]
+    public async Task OverItself_SvgWithNothingToChange_WritesNothing(uint width, uint height)
+    {
+        var source = WriteSvg("drawing.svg");
+        var tab = SvgTab(source, turn: false, flip: false);
+        var written = File.GetLastWriteTimeUtc(source);
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, OverItself(new WriteEdits(Width: width,
+            Height: height, IgnoreAspectRatio: true, Compression: CompressionMode.Lossy)));
+
+        Assert.Equal(new WriteResult(WriteOutcome.Written, source, false, false), result);
+        Assert.Equal(written, File.GetLastWriteTimeUtc(source));
+        Assert.Empty(_platform.Deleted);
+    }
+
+    [Fact]
+    public async Task Replace_TurnedSvgWithAnSvgz_WritesTheVectorsGzipped()
+    {
+        var source = WriteSvg("drawing.svg");
+        var tab = SvgTab(source, turn: true, flip: false);
+        var destination = Path.Combine(_testDirectory, "drawing.svgz");
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, ReplaceWith(destination));
+
+        Assert.Equal(new WriteResult(WriteOutcome.Written, destination, TurnApplied: true, EffectsApplied: false),
+            result);
+        Assert.Equal([0x1F, 0x8B],
+            (await File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken))[..2]);
+        await AssertVectorsAsync(destination, "<g transform=");
+        Assert.Equal(source, Assert.Single(_platform.Deleted).Path);
+    }
+
+    [Theory]
+    [InlineData("copy.svg")]
+    [InlineData("copy.SVGZ")]
+    public async Task Copy_UprightSvgToSvg_KeepsTheVectors(string name)
+    {
+        // It states no size, which a copy does not need
+        var source = WriteSvg("drawing.svg", string.Empty);
+        var tab = SvgTab(source, turn: false, flip: false);
+        var destination = Path.Combine(_testDirectory, name);
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, CopyTo(destination));
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        Assert.Equal(await SvgFileReader.ReadAsync(source, TestContext.Current.CancellationToken),
+            await SvgFileReader.ReadAsync(destination, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 20)]
+    public async Task OverItself_SvgThatStatesNoSize_IsRefused(bool turn, uint width)
+    {
+        var source = WriteSvg("drawing.svg", string.Empty);
+        var tab = SvgTab(source, turn, flip: false);
+        var old = await File.ReadAllBytesAsync(source, TestContext.Current.CancellationToken);
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, OverItself(new WriteEdits(Width: width)));
+
+        Assert.Equal(new WriteResult(WriteOutcome.SvgHasNoSize, null, false, false), result);
         Assert.Equal(old, await File.ReadAllBytesAsync(source, TestContext.Current.CancellationToken));
-        Assert.StartsWith("<svg", await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken),
-            StringComparison.Ordinal);
+        Assert.Empty(_platform.Deleted);
+        Assert.Equal(turn ? 1 : 0, tab.Orientation.Current.CurrentValue.QuarterTurns);
+    }
+
+    public static TheoryData<WriteEdits> EditsAnSvgCannotTake =>
+        [new WriteEdits(Cut: new PixelArea(0, 0, 1, 1)), new WriteEdits(Width: 20, StripMetadata: true)];
+
+    [Theory]
+    [MemberData(nameof(EditsAnSvgCannotTake))]
+    public async Task OverItself_SvgWithAnEditOnlyPixelsTake_KeepsTheVectorFile(WriteEdits edits)
+    {
+        var source = WriteSvg("drawing.svg");
+        var tab = SvgTab(source, turn: true, flip: false);
+        var old = await File.ReadAllBytesAsync(source, TestContext.Current.CancellationToken);
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, OverItself(edits));
+
+        Assert.Equal(new WriteResult(WriteOutcome.SvgNotRasterized, null, false, false), result);
+        Assert.Equal(old, await File.ReadAllBytesAsync(source, TestContext.Current.CancellationToken));
         Assert.Empty(_platform.Deleted);
         Assert.NotEqual(Orientation.Upright, tab.Orientation.Current.CurrentValue);
     }
 
     [Fact]
-    public async Task Replace_TurnedSvgWithAnotherSvg_KeepsTheVectorFile()
+    public async Task OverItself_MalformedSvg_FailsAndKeepsTheFile()
     {
-        var source = WriteSvg("drawing.svg");
+        var source = Path.Combine(_testDirectory, "broken.svg");
+        const string svg = """<svg xmlns="http://www.w3.org/2000/svg" width="2" height="1"><g></svg>""";
+        await File.WriteAllTextAsync(source, svg, TestContext.Current.CancellationToken);
         var tab = SvgTab(source, turn: true, flip: false);
-        var destination = Path.Combine(_testDirectory, "other.svg");
 
-        var result = await new ShownFileWriter(() => null).WriteAsync(tab, ReplaceWith(destination));
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, OverItself());
 
-        Assert.Equal(WriteOutcome.SvgNotRasterized, result.Outcome);
-        Assert.False(File.Exists(destination));
-        Assert.True(File.Exists(source));
+        Assert.Equal(WriteOutcome.Failed, result.Outcome);
+        Assert.Equal(svg, await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken));
         Assert.Empty(_platform.Deleted);
     }
 
@@ -807,8 +910,8 @@ public class ShownFileWriterTests : IDisposable
     private static ShownFileWrite ReplaceWith(string newPath) =>
         new(WriteSource.SaveSource, default, new WriteDestination.Replace(newPath));
 
-    private static ShownFileWrite OverItself() =>
-        new(WriteSource.SaveSource, default, new WriteDestination.OverItself());
+    private static ShownFileWrite OverItself(WriteEdits edits = default) =>
+        new(WriteSource.SaveSource, edits, new WriteDestination.OverItself());
 
     // A tab that loaded the file at path, so it shows it with an iterator over its folder
     private async Task<TabViewModel> LoadTabAsync(string path)
@@ -862,18 +965,32 @@ public class ShownFileWriterTests : IDisposable
     }
 
     // A 2x1 SVG: a red rectangle
-    private string WriteSvg(string name)
+    private string WriteSvg(string name, string size = "width=\"2\" height=\"1\"")
     {
         var path = Path.Combine(_testDirectory, name);
         File.WriteAllText(path,
-            """<svg xmlns="http://www.w3.org/2000/svg" width="2" height="1"><rect width="2" height="1" fill="red"/></svg>""");
+            $"""<svg xmlns="http://www.w3.org/2000/svg" {size}><rect width="2" height="1" fill="red"/></svg>""");
         return path;
     }
 
-    // A tab showing the SVG at path, turned right and flipped as asked
-    private TabViewModel SvgTab(string path, bool turn, bool flip)
+    // The file is an SVG with text and its shapes, not pixels in an SVG
+    private static async Task AssertVectorsAsync(string path, string text)
     {
-        var tab = CreateTab(path);
+        var svg = await SvgFileReader.ReadAsync(path, TestContext.Current.CancellationToken);
+        Assert.Contains(text, svg, StringComparison.Ordinal);
+        Assert.Contains("<rect width=\"2\"", svg, StringComparison.Ordinal);
+        Assert.DoesNotContain("<image", svg, StringComparison.Ordinal);
+    }
+
+    // A tab showing the SVG at path, turned right and flipped as asked
+    private TabViewModel SvgTab(string path, bool turn, bool flip) => AsSvg(CreateTab(path), turn, flip);
+
+    // As SvgTab, with the file loaded, so the tab shows it again after a write
+    private async Task<TabViewModel> LoadSvgTabAsync(string path, bool turn, bool flip) =>
+        AsSvg(await LoadTabAsync(path), turn, flip);
+
+    private static TabViewModel AsSvg(TabViewModel tab, bool turn, bool flip)
+    {
         tab.ImageType.Value = ImageType.Svg;
         if (turn)
         {

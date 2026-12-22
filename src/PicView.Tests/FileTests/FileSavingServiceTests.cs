@@ -254,34 +254,55 @@ public class FileSavingServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task SaveAsync_TurnedSvg_KeepsTheFileAndTellsTheUser()
+    public async Task SaveAsync_TurnedSvg_WritesTheTurnIntoIt()
     {
-        var source = Path.Combine(_tempDir, "drawing.svg");
-        const string svg =
-            """<svg xmlns="http://www.w3.org/2000/svg" width="2" height="1"><rect width="2" height="1" fill="red"/></svg>""";
-        await File.WriteAllTextAsync(source, svg, TestContext.Current.CancellationToken);
-        var vm = new MainWindowViewModel(null!, null!, null!, null!);
-        var tab = new TabViewModel(vm);
-        tab.FileInfo.Value = new FileInfo(source);
-        vm.ToolTip = new ToolTipViewModel();
-        tab.ImageType.Value = ImageType.Svg;
-        tab.Orientation.TurnTo(1);
-        var picker = new StubSavePathPicker(null);
-        var service = new FileSavingService(picker, SavingTestWriter.Create(null));
-        var previous = TranslationManager.Swap(new LanguageModel { TurnedSvgNotSaved = "Not saved" });
+        var (service, tab, vm) = await TurnedSvgAsync("width=\"2\" height=\"1\"");
+
+        Assert.True(await service.SaveAsync(tab));
+
+        Assert.Contains("width=\"1\" height=\"2\"",
+            await File.ReadAllTextAsync(tab.FileInfo.Value!.FullName, TestContext.Current.CancellationToken),
+            StringComparison.Ordinal);
+        Assert.NotEqual("No size", vm.ToolTip!.ToolTipMessageSource.Value);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Save_TurnedSvgThatStatesNoSize_KeepsTheFileAndTellsTheUser(bool isSaveAs)
+    {
+        var (service, tab, vm) = await TurnedSvgAsync(string.Empty);
+        var source = tab.FileInfo.Value!.FullName;
+        var copy = Path.Combine(_tempDir, "copy.svg");
+        var svg = await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken);
+        var previous = TranslationManager.Swap(new LanguageModel { SvgWithoutSizeNotSaved = "No size" });
         try
         {
-            var isSaved = await service.SaveAsync(tab);
+            Assert.False(isSaveAs ? await service.SaveToAsync(tab, copy) : await service.SaveAsync(tab));
 
-            Assert.False(isSaved);
+            Assert.Equal("No size", vm.ToolTip!.ToolTipMessageSource.Value);
             Assert.Equal(svg, await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken));
-            Assert.Equal("Not saved", vm.ToolTip.ToolTipMessageSource.Value);
-            Assert.Null(picker.SuggestedName);
+            Assert.False(File.Exists(copy));
         }
         finally
         {
             TranslationManager.Swap(previous);
         }
+    }
+
+    // A tab showing a turned SVG with the size given by its root's attributes, and a service that saves it
+    private async Task<(FileSavingService Service, TabViewModel Tab, MainWindowViewModel Vm)> TurnedSvgAsync(string size)
+    {
+        var source = Path.Combine(_tempDir, "drawing.svg");
+        await File.WriteAllTextAsync(source,
+            $"""<svg xmlns="http://www.w3.org/2000/svg" {size}><rect width="2" height="1" fill="red"/></svg>""",
+            TestContext.Current.CancellationToken);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!) { ToolTip = new ToolTipViewModel() };
+        var tab = new TabViewModel(vm);
+        tab.FileInfo.Value = new FileInfo(source);
+        tab.ImageType.Value = ImageType.Svg;
+        tab.Orientation.TurnTo(1);
+        return (new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(null)), tab, vm);
     }
 
     [AvaloniaFact]

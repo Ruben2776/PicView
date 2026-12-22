@@ -321,6 +321,25 @@ public class ActionAvailabilityTests
     }
 
     [Fact]
+    public void SvgThatStatesNoSize_SavesAsButDoesNotSave()
+    {
+        using var vm = NewWindow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+
+        tab.Display(new ImageModel
+        {
+            FileInfo = new FileInfo("a.svg"), Image = new object(), ImageType = ImageType.Svg, IsSvgWithoutSize = true
+        });
+
+        Assert.False(vm.Availability.Allows(Actions.Save));
+        Assert.True(vm.Availability.Allows(Actions.SaveAs));
+
+        ShowFile(tab);
+
+        Assert.True(vm.Availability.CanSave.Value);
+    }
+
+    [Fact]
     public void Allows_ReadsTheRuleOrTheTabsNavigation()
     {
         using var vm = NewWindow();

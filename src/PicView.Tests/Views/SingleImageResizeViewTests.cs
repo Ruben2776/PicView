@@ -6,6 +6,7 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.Sizing;
 using PicView.Core.ToolWindows;
+using PicView.Core.ViewModels;
 using Presenter = PicView.Avalonia.Services.ToolWindows;
 
 namespace PicView.Tests.Views;
@@ -301,6 +302,29 @@ public class SingleImageResizeViewTests
         var footer = view.FindControl<Panel>("BottomBorder")!;
         Assert.True(form.Extent.Height > form.Viewport.Height);
         Assert.Equal(view.Bounds.Height, footer.TranslatePoint(default, view)!.Value.Y + footer.Bounds.Height, 3);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SvgOutput_DisablesSaveAndTheOptionsForPixels()
+    {
+        var (view, window) = Show(600, 900, Presenter.WindowedPseudoClass);
+        using var resize = new ResizeImageViewModel();
+        view.DataContext = new MainWindowViewModel(null!, null!, null!, null!) { ResizeImageViewModel = resize };
+        Dispatcher.UIThread.RunJobs();
+        var save = view.FindControl<Control>("SaveButton")!;
+        Control[] options = [MetadataToggle(view), view.FindControl<Control>("CompressionComboBox")!];
+
+        Assert.True(save.IsEffectivelyEnabled);
+        Assert.All(options, static option => Assert.True(option.IsEffectivelyEnabled));
+
+        resize.CanSave.Value = false;
+        resize.AreEncodeOptionsEnabled.Value = false;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(save.IsEffectivelyEnabled);
+        Assert.All(options, static option => Assert.False(option.IsEffectivelyEnabled));
 
         window.Close();
     }

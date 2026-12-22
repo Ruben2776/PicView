@@ -1,8 +1,11 @@
 using ImageMagick;
+using PicView.Core.BatchResize;
+using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Saving;
+using PicView.Core.Svg;
 using PicView.Core.ViewModels;
 using PicView.Tests.Config;
 using PicView.Tests.Navigation;
@@ -257,6 +260,80 @@ public class ResizeImageViewModelSaveTests : IDisposable
         Assert.Equal(1, tab.Orientation.Current.CurrentValue.QuarterTurns);
     }
 
+    [Fact]
+    public async Task SaveImage_Svg_StaysOneWithoutTheOptionsForPixels()
+    {
+        var path = WriteSvg("a.svg", "width=\"4\" height=\"2\"");
+        var (_, resizeVm, tab) = await CreateAsync(path);
+        tab.ImageType.Value = ImageType.Svg;
+        var closed = false;
+        resizeVm.CloseAction = () => closed = true;
+        resizeVm.IsRemovingMetadata.Value = true;
+        resizeVm.Compression.Value = CompressionMode.Lossless;
+        AskFor(resizeVm, 40, 20);
+
+        await resizeVm.SaveImage();
+
+        Assert.True(closed);
+        Assert.Contains("width=\"40\" height=\"20\"",
+            await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EncodeOptions_SvgOutput_AreOffWithTheChoiceKept()
+    {
+        var (_, resizeVm, _) = await CreateAsync(WriteSvg("a.svg", "width=\"4\" height=\"2\""));
+        resizeVm.IsRemovingMetadata.Value = true;
+
+        Assert.False(resizeVm.AreEncodeOptionsEnabled.Value);
+        Assert.True(resizeVm.CanSave.Value);
+
+        // To PNG and back
+        resizeVm.SelectedConversionIndex.Value = 1;
+        Assert.True(resizeVm.AreEncodeOptionsEnabled.Value);
+        resizeVm.SelectedConversionIndex.Value = 0;
+        Assert.False(resizeVm.AreEncodeOptionsEnabled.Value);
+        Assert.True(resizeVm.IsRemovingMetadata.Value);
+    }
+
+    [Fact]
+    public async Task CanSave_SvgThatStatesNoSize_OnlyInAnotherFormat()
+    {
+        var (_, resizeVm, _) = await CreateAsync(WriteSvg("a.svg", string.Empty));
+
+        Assert.False(resizeVm.CanSave.Value);
+
+        resizeVm.SelectedConversionIndex.Value = 1;
+
+        Assert.True(resizeVm.CanSave.Value);
+    }
+
+    [Fact]
+    public async Task SaveImage_SvgThatStatesNoSize_TellsTheUserAndStaysOpen()
+    {
+        // Enter in a size box saves without the button
+        var path = WriteSvg("a.svg", string.Empty);
+        var (_, resizeVm, tab) = await CreateAsync(path);
+        tab.ImageType.Value = ImageType.Svg;
+        var closed = false;
+        resizeVm.CloseAction = () => closed = true;
+        string? message = null;
+        resizeVm.ShowMessageAction = text => message = text;
+        AskFor(resizeVm, 40, 20);
+        var previous = TranslationManager.Swap(new LanguageModel { SvgWithoutSizeNotSaved = "No size" });
+        try
+        {
+            await resizeVm.SaveImage();
+        }
+        finally
+        {
+            TranslationManager.Swap(previous);
+        }
+
+        Assert.False(closed);
+        Assert.Equal("No size", message);
+    }
+
     // A Main Window whose active tab loaded the file at path, or shows no file when it is null, and a resize dialog
     // for it. The cache reads each file's size, as a decode would
     private async Task<(MainWindowViewModel MainVm, ResizeImageViewModel ResizeVm, TabViewModel Tab)> CreateAsync(
@@ -265,7 +342,13 @@ public class ResizeImageViewModelSaveTests : IDisposable
         var core = new CoreViewModel(null, file =>
         {
             var info = new MagickImageInfo(file);
-            return new ImageModel { FileInfo = file, PixelWidth = info.Width, PixelHeight = info.Height };
+            var isSvg = SvgFileReader.HasSvgExtension(file.Name);
+            return new ImageModel
+            {
+                FileInfo = file, PixelWidth = info.Width, PixelHeight = info.Height,
+                ImageType = isSvg ? ImageType.Svg : ImageType.Bitmap,
+                IsSvgWithoutSize = isSvg && !SvgRewriter.StatesSize(File.ReadAllText(file.FullName))
+            };
         });
         core.InitializeNavigation(TestTabServices.For(core.SharedCache), new NavigationService());
         var mainVm = new MainWindowViewModel(core, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
@@ -307,6 +390,14 @@ public class ResizeImageViewModelSaveTests : IDisposable
 
         await published.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
         return effects;
+    }
+
+    private string WriteSvg(string name, string size)
+    {
+        var path = Path.Combine(_testDirectory, name);
+        File.WriteAllText(path,
+            $"""<svg xmlns="http://www.w3.org/2000/svg" {size}><rect width="4" height="2" fill="red"/></svg>""");
+        return path;
     }
 
     private string WriteImage(string name, uint width, uint height)

@@ -42,7 +42,7 @@
                 CommandParameter="{x:Static keybindings:Actions.Save}"
                 Header="{CompiledBinding Translation.Save.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                IsEnabled="{CompiledBinding Availability.CanSave.Value,
                                             FallbackValue=False,
                                             Mode=OneWay}">
                 <MenuItem.Icon>
@@ -524,6 +524,8 @@
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
                             <customControls:NumTextBox
                                 Classes="TStyle x"
+                                IsEnabled="{CompiledBinding Availability.CanSave.Value,
+                                                            Mode=OneWay}"
                                 Text="{CompiledBinding Exif.PixelWidth.Value,
                                                        Mode=OneWay}"
                                 ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
@@ -551,6 +553,8 @@
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
                             <customControls:NumTextBox
                                 Classes="TStyle x"
+                                IsEnabled="{CompiledBinding Availability.CanSave.Value,
+                                                            Mode=OneWay}"
                                 Text="{CompiledBinding Exif.PixelHeight.Value,
                                                        Mode=OneWay}"
                                 ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,

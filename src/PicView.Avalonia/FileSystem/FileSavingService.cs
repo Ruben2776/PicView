@@ -19,8 +19,7 @@ public class FileSavingService(ISavePathPicker pathPicker, ShownFileWriter write
     private static readonly char[] InvalidFileNameChars = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 
     /// <summary>
-    /// Saves the tab's image over its file, or asks where to save it when it is not a file. A turned or flipped SVG is
-    /// not saved over itself, which would replace its vectors with pixels; the user is told so instead.
+    /// Saves the tab's image over its file, or asks where to save it when it is not a file.
     /// </summary>
     public async ValueTask<bool> SaveAsync(TabViewModel tab)
     {
@@ -31,12 +30,7 @@ public class FileSavingService(ISavePathPicker pathPicker, ShownFileWriter write
             return await SaveAsAsync(tab).ConfigureAwait(false);
         }
 
-        if (result.Outcome is WriteOutcome.SvgNotRasterized && tab.ParentWindowContext is { ToolTip: not null } vm &&
-            TranslationManager.Translation.TurnedSvgNotSaved is { } message)
-        {
-            TooltipHelper.ShowTooltipMessage(vm, message, center: true);
-        }
-
+        ShowIfSvgHasNoSize(tab.ParentWindowContext, result);
         return result.Outcome is WriteOutcome.Written;
     }
 
@@ -62,7 +56,21 @@ public class FileSavingService(ISavePathPicker pathPicker, ShownFileWriter write
     {
         var result = await writer.WriteAsync(tab, new ShownFileWrite(WriteSource.SaveSource, default,
             new WriteDestination.Copy(destination))).ConfigureAwait(false);
+        ShowIfSvgHasNoSize(tab.ParentWindowContext, result);
         return result.Outcome is WriteOutcome.Written;
+    }
+
+    /// <summary>
+    /// Tells the user when <paramref name="result"/> is an SVG that was not saved as one because it states no size. The
+    /// extension is only known once a path is picked or typed, so no control can be disabled for it beforehand.
+    /// </summary>
+    internal static void ShowIfSvgHasNoSize(MainWindowViewModel? vm, WriteResult result)
+    {
+        if (result.Outcome is WriteOutcome.SvgHasNoSize && vm is { ToolTip: not null } &&
+            TranslationManager.Translation.SvgWithoutSizeNotSaved is { } message)
+        {
+            TooltipHelper.ShowTooltipMessage(vm, message, center: true);
+        }
     }
 
     /// <summary>

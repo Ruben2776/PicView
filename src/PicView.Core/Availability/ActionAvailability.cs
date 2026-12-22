@@ -44,6 +44,7 @@ public sealed class ActionAvailability : IDisposable
 
     private readonly BindableReactiveProperty<bool> _hasFile = new();
     private readonly BindableReactiveProperty<bool> _hasImage = new();
+    private readonly BindableReactiveProperty<bool> _canSave = new();
     private readonly BindableReactiveProperty<bool> _canCopyImage = new();
     private readonly BindableReactiveProperty<bool> _canSort = new();
     private readonly BindableReactiveProperty<bool> _canZoom = new();
@@ -83,6 +84,9 @@ public sealed class ActionAvailability : IDisposable
 
     /// <inheritdoc cref="ActionRule.HasImage"/>
     public IReadOnlyBindableReactiveProperty<bool> HasImage => _hasImage;
+
+    /// <inheritdoc cref="ActionRule.CanSave"/>
+    public IReadOnlyBindableReactiveProperty<bool> CanSave => _canSave;
 
     /// <inheritdoc cref="ActionRule.CanCopyImage"/>
     public IReadOnlyBindableReactiveProperty<bool> CanCopyImage => _canCopyImage;
@@ -154,6 +158,7 @@ public sealed class ActionAvailability : IDisposable
         {
             ActionRule.HasFile => _hasFile,
             ActionRule.HasImage => _hasImage,
+            ActionRule.CanSave => _canSave,
             ActionRule.CanCopyImage => _canCopyImage,
             ActionRule.CanSort => _canSort,
             ActionRule.CanZoom => _canZoom,
@@ -258,6 +263,7 @@ public sealed class ActionAvailability : IDisposable
     {
         _hasFile.Value = ActionRules.Answer(ActionRule.HasFile, inputs);
         _hasImage.Value = ActionRules.Answer(ActionRule.HasImage, inputs);
+        _canSave.Value = ActionRules.Answer(ActionRule.CanSave, inputs);
         _canCopyImage.Value = ActionRules.Answer(ActionRule.CanCopyImage, inputs);
         _canSort.Value = ActionRules.Answer(ActionRule.CanSort, inputs);
         _canZoom.Value = ActionRules.Answer(ActionRule.CanZoom, inputs);
@@ -304,7 +310,8 @@ public sealed class ActionAvailability : IDisposable
             IsShowingPair = tab.IsShowingPair.CurrentValue,
             IsGalleryExpanded = tab.Gallery.IsGalleryExpanded.CurrentValue,
             IsPanorama = tab.Model.Panorama is not null,
-            IsPanoramaOpen = tab.IsPanoramaOpen.Value
+            IsPanoramaOpen = tab.IsPanoramaOpen.Value,
+            IsSvgWithoutSize = tab.Model.IsSvgWithoutSize
         };
     }
 
@@ -336,7 +343,7 @@ public sealed class ActionAvailability : IDisposable
             return;
         }
 
-        Disposable.Dispose(_hasFile, _hasImage, _canCopyImage, _canSort, _canZoom, _canResetZoom, _canTransform, _canCrop,
-            _canPanorama, _canPrint, _canOptimize, _showsCloseImage);
+        Disposable.Dispose(_hasFile, _hasImage, _canSave, _canCopyImage, _canSort, _canZoom, _canResetZoom,
+            _canTransform, _canCrop, _canPanorama, _canPrint, _canOptimize, _showsCloseImage);
     }
 }

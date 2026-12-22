@@ -415,7 +415,8 @@ public static class GetImageModel
                 break;
 
             case Decoder.Svg:
-                SetSvgProperties(SvgImageLoader.Load(fileInfo, magickImage.Width, magickImage.Height), imageModel, magickImage);
+                SetSvgProperties(fileInfo, SvgImageLoader.Load(fileInfo, magickImage.Width, magickImage.Height), imageModel,
+                    magickImage);
                 break;
         }
     }
@@ -449,10 +450,11 @@ public static class GetImageModel
     private static async ValueTask DecodeSvgAsync(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
     {
         var image = await SvgImageLoader.LoadAsync(fileInfo, magickImage.Width, magickImage.Height).ConfigureAwait(false);
-        SetSvgProperties(image, imageModel, magickImage);
+        SetSvgProperties(fileInfo, image, imageModel, magickImage);
     }
 
-    private static void SetSvgProperties(object? image, ImageModel imageModel, MagickImage magickImage)
+    private static void SetSvgProperties(FileInfo fileInfo, object? image, ImageModel imageModel,
+        MagickImage magickImage)
     {
         if (image is SvgDrawing drawing)
         {
@@ -463,10 +465,26 @@ public static class GetImageModel
         {
             imageModel.PixelWidth = magickImage.Width;
             imageModel.PixelHeight = magickImage.Height;
+            // A drawing always has a size, as the parser needs one
+            imageModel.IsSvgWithoutSize = image is not null && !StatesSize(fileInfo);
         }
 
         imageModel.Image = image;
         imageModel.ImageType = image is not null ? ImageType.Svg : ImageType.Invalid;
+    }
+
+    // True when the file cannot be read, so its image is shown as before and a save finds out
+    private static bool StatesSize(FileInfo fileInfo)
+    {
+        try
+        {
+            return SvgRewriter.StatesSize(SvgFileReader.Read(fileInfo.FullName));
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(GetImageModel), nameof(StatesSize), e);
+            return true;
+        }
     }
 
     /// <summary>

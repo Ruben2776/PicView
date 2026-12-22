@@ -33,6 +33,19 @@ public class ActionRulesTests
     }
 
     [Fact]
+    public void CanSave_SvgThatStatesNoSize_IsOffButStillSavesAs()
+    {
+        var sized = Shown("a.svg", ImageType.Svg);
+        var unsized = sized with { IsSvgWithoutSize = true };
+
+        Assert.True(Answer(ActionRule.CanSave, Shown()));
+        Assert.True(Answer(ActionRule.CanSave, sized));
+        Assert.False(Answer(ActionRule.CanSave, unsized));
+        Assert.True(Answer(ActionRule.HasImage, unsized));
+        Assert.False(Answer(ActionRule.CanSave, Nothing));
+    }
+
+    [Fact]
     public void CanCopyImage_SvgNeedsItsTextOnDisk()
     {
         Assert.True(Answer(ActionRule.CanCopyImage, Shown()));
@@ -177,7 +190,7 @@ public class ActionRulesTests
     [InlineData(Actions.PrevFolder, ActionRule.HasFile)]
     [InlineData(Actions.NextArchive, ActionRule.HasFile)]
     [InlineData(Actions.PrevArchive, ActionRule.HasFile)]
-    [InlineData(Actions.Save, ActionRule.HasImage)]
+    [InlineData(Actions.Save, ActionRule.CanSave)]
     [InlineData(Actions.SaveAs, ActionRule.HasImage)]
     [InlineData(Actions.SetAsWallpaper, ActionRule.HasImage)]
     [InlineData(Actions.SetAsWallpaperTiled, ActionRule.HasImage)]
