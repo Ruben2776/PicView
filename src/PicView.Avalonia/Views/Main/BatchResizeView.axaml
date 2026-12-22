@@ -588,11 +588,11 @@
                                                        Mode=TwoWay}" />
                         </StackPanel>
 
-                        <Image
-                            Width="12"
-                            Height="12"
+                        <TextBlock
                             Margin="15,0"
-                            Source="{StaticResource PercentageIcon}" />
+                            VerticalAlignment="Center"
+                            Classes="txt"
+                            Text="%" />
                     </StackPanel>
 
                     <!--  Width and height adjustment  -->
@@ -613,7 +613,6 @@
                                 Height="35"
                                 MinWidth="100"
                                 Margin="0"
-                                Background="{DynamicResource SecondaryBackgroundColor}"
                                 Classes="hover TStyle"
                                 CornerRadius="4"
                                 Foreground="{DynamicResource MainTextColor}"
@@ -658,7 +657,6 @@
                                 Height="35"
                                 MinWidth="100"
                                 Margin="0"
-                                Background="{DynamicResource SecondaryBackgroundColor}"
                                 Classes="hover TStyle"
                                 CornerRadius="4"
                                 Foreground="{DynamicResource MainTextColor}"
@@ -685,7 +683,6 @@
                             Height="35"
                             MinWidth="60"
                             Margin="0"
-                            Background="{DynamicResource SecondaryBackgroundColor}"
                             Classes="hover TStyle"
                             CornerRadius="4"
                             Foreground="{DynamicResource MainTextColor}"
@@ -711,7 +708,6 @@
                             Height="35"
                             MinWidth="60"
                             Margin="0"
-                            Background="{DynamicResource SecondaryBackgroundColor}"
                             Classes="hover TStyle"
                             CornerRadius="4"
                             Foreground="{DynamicResource MainTextColor}"

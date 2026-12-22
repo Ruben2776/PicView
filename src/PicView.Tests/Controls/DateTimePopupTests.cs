@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
@@ -46,6 +48,18 @@ public class DateTimePopupTests
         var (_, popup) = Show(new DateTimePopup(Value));
 
         Assert.True(popup.Clock.DigitalTime.Bounds.Width > 0);
+    }
+
+    [AvaloniaFact]
+    public void Clock_ShowsTheRemainingTimeArcs()
+    {
+        // In the morning, when the remaining hours are drawn in the border color instead of the accent color
+        var (_, popup) = Show(new DateTimePopup(Value.Date.AddHours(9)));
+
+        var arcs = popup.Clock.GetVisualDescendants().OfType<Arc>()
+            .Where(x => x.Name is "remainingHoursArc" or "remainingMinutesArc").ToList();
+        Assert.Equal(2, arcs.Count);
+        Assert.All(arcs, x => Assert.NotEqual(0, Assert.IsType<SolidColorBrush>(x.Stroke).Color.A));
     }
 
     [AvaloniaFact]
