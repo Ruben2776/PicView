@@ -317,7 +317,8 @@ public class ResizeImageViewModel : IDisposable
         IsLoading.Value = true;
         try
         {
-            var edits = new WriteEdits(Width: w, Height: h, Quality: GetQualityValue(ext, path));
+            var edits = new WriteEdits(Width: w, Height: h, Quality: GetQualityValue(ext, path),
+                IgnoreAspectRatio: !IsKeepingAspectRatio.CurrentValue);
             return await _mainVm.Core.Writer
                 .WriteAsync(tab, new ShownFileWrite(WriteSource.SaveSource, edits, destination))
                 .ConfigureAwait(false);
@@ -446,7 +447,7 @@ public class ResizeImageViewModel : IDisposable
                 magickImage.Flop();
             }
 
-            magickImage.Resize(w, h);
+            magickImage.Resize(new MagickGeometry(w, h) { IgnoreAspectRatio = !IsKeepingAspectRatio.CurrentValue });
             await magickImage.WriteAsync(tempFilePath).ConfigureAwait(false);
 
             var tempFileInfo = new FileInfo(tempFilePath);
@@ -498,9 +499,7 @@ public class ResizeImageViewModel : IDisposable
 
         if (IsKeepingAspectRatio.Value)
         {
-            _isInternalChange = true;
             AdjustAspectRatio(true);
-            _isInternalChange = false;
         }
         else
         {

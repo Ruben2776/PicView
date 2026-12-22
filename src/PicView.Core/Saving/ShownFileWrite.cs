@@ -23,12 +23,15 @@ public enum WriteSource
 /// <param name="Height">The height to resize to; 0 keeps the aspect from <paramref name="Width"/>. Both 0 is no resize.</param>
 /// <param name="Quality">The encoder quality, or null for the format's default.</param>
 /// <param name="LosslessOptimize">Optimize the written file losslessly; applies no turn. Over itself it ignores the other edits.</param>
+/// <param name="IgnoreAspectRatio">Stretch to <paramref name="Width"/> by <paramref name="Height"/> when both are
+/// greater than 0, instead of fitting within them.</param>
 public readonly record struct WriteEdits(
     PixelArea? Cut = null,
     uint Width = 0,
     uint Height = 0,
     uint? Quality = null,
-    bool LosslessOptimize = false);
+    bool LosslessOptimize = false,
+    bool IgnoreAspectRatio = false);
 
 /// <summary>
 /// Where a write lands.
