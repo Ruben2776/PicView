@@ -57,7 +57,8 @@ tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
 ## Status and known limitations
 
 - Verified on X11 (including under Xvfb); Wayland has not been tested yet.
-- In-app updating is not implemented on Linux (`LinuxUpdateHelper` is a stub).
+- In-app updating is not implemented on Linux yet. When a newer version is found, Check for updates opens
+  https://picview.org/download instead.
 - Desktop integration implemented on Linux:
   - Delete (move to the freedesktop.org trash, following `XDG_DATA_HOME`) and permanent delete.
   - **Open with**: lists installed applications that declare the file's MIME type in their `.desktop` entry

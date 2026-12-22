@@ -38,6 +38,14 @@ public sealed class ExifFileDatesTests : IDisposable
         return path;
     }
 
+    private string WriteDng(string name, string? dateTaken)
+    {
+        var path = Path.Combine(_folder, name);
+        DngTestFile.Write(path, dateTaken);
+        File.SetCreationTimeUtc(path, Created);
+        return path;
+    }
+
     private string WriteFile(string name, string content)
     {
         var path = Path.Combine(_folder, name);
@@ -98,6 +106,24 @@ public sealed class ExifFileDatesTests : IDisposable
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void DateOf_CameraRawWithADate_IsThatDateAsUtc_TakenAsLocalTime()
+    {
+        var path = WriteDng("taken.dng", "2019:07:14 15:16:17");
+
+        var date = new ExifFileDates().DateOf(path);
+
+        Assert.Equal(new DateTime(2019, 7, 14, 15, 16, 17, DateTimeKind.Local).ToUniversalTime(), date);
+    }
+
+    [Fact]
+    public void DateOf_CameraRawWithoutADate_IsItsCreationTimeAsUtc()
+    {
+        var path = WriteDng("untaken.dng", null);
+
+        Assert.Equal(Created, new ExifFileDates().DateOf(path));
     }
 
     [Fact]

@@ -41,6 +41,28 @@ public class MetadataReaderTests
     }
 
     [Fact]
+    public void Read_CameraRaw_HasItsDateTakenAndCamera_AndIsNotWritable()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".dng");
+        try
+        {
+            DngTestFile.Write(path, "2021:02:03 04:05:06");
+
+            var snapshot = MetadataReader.Read(new FileInfo(path));
+
+            Assert.Equal(MagickFormat.Dng, snapshot.Format);
+            Assert.False(snapshot.IsExifWritable);
+            Assert.NotNull(snapshot.Profile);
+            Assert.Equal(Taken, ExifReader.GetDateTaken(snapshot.Profile));
+            Assert.Equal(DngTestFile.Model, snapshot.Profile.GetValue(ExifTag.Model)?.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Read_LegacyBigEndianComment_Decodes()
     {
         var path = SdTestFiles.WriteJpegWithBigEndianUnicodeUserComment("中文");
