@@ -1,20 +1,12 @@
 name: Release PicView Linux (preview)
-run-name: Linux preview tarballs${{ inputs.release-tag && format(' for {0}', inputs.release-tag) || '' }}
+run-name: Release build on Linux
 
 # Builds the portable PicView-v<version>-linux-<platform>.tar.gz files for a release, without the
 # version suffix, as ReleaseSignWindows.yaml and NotarizeMacOS.yml do for the other platforms.
 # BuildLinux.yml builds and smoke tests every push to dev; this one only makes the release files.
 #
-# The tarballs are always uploaded to the workflow run. With a release tag they are also attached to
-# that GitHub release, which must already exist (a draft works). A file that is already attached is
-# not overwritten: delete it from the release first.
-on:
-  workflow_dispatch:
-    inputs:
-      release-tag:
-        description: 'Release to attach the tarballs to (e.g. 5.3.1). Leave empty to only build them'
-        required: false
-        type: string
+# The tarballs are uploaded to the workflow run.
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -33,9 +25,6 @@ jobs:
             runner: ubuntu-24.04-arm
 
     runs-on: ${{ matrix.runner }}
-
-    permissions:
-      contents: write # to attach the tarball to the release
 
     steps:
       - name: Checkout repository
@@ -88,11 +77,3 @@ jobs:
           if-no-files-found: error
           path: ${{ github.workspace }}/Build/PicView-v${{ steps.get-version.outputs.version }}-linux-${{ matrix.platform }}.tar.gz
           retention-days: 14
-
-      - name: Attach the tarball to the release
-        if: inputs.release-tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-          TARBALL: ${{ github.workspace }}/Build/PicView-v${{ steps.get-version.outputs.version }}-linux-${{ matrix.platform }}.tar.gz
-        run: gh release upload "$RELEASE_TAG" "$TARBALL"
