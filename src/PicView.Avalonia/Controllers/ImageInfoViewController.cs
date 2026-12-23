@@ -58,13 +58,11 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
 
             // Whatever the active tab shows: a file, a clipboard, base64 or URL image, a renamed file, and the tab
             // switched to, also when the window was opened from a blank tab, whose empty model clears the values
-            vm.WindowTabs.ActiveTab
-                .Select(static tab => Observable.Merge(Observable.Return(Unit.Default), tab.Shown.AsUnitObservable()))
-                .Switch()
-                .SubscribeAwait((View: view, ViewModel: vm), static async (_, state, ct) =>
+            vm.WindowTabs.ActiveTabShown
+                .SubscribeAwait((View: view, ViewModel: vm), static async (tab, state, ct) =>
                 {
                     var (view, vm) = state;
-                    var model = vm.WindowTabs.ActiveTab.CurrentValue.Model;
+                    var model = tab.Model;
                     await vm.InfoWindow.UpdateValuesAsync(model, ct).ConfigureAwait(false);
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
@@ -78,7 +76,7 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
                         view.BingLinkButton.IsEnabled = !string.IsNullOrWhiteSpace(vm.Exif?.BingLink?.CurrentValue);
                     });
                 }, DebugHelper.LogError<(ImageInfoView View, MainWindowViewModel ViewModel)>(
-                    nameof(ImageInfoViewController), nameof(TabViewModel.Shown)))
+                    nameof(ImageInfoViewController), nameof(TabOverviewViewModel.ActiveTabShown)))
                 .AddTo(ref _disposables);
 
             vm.InfoWindow.IsLoading.Value = false;

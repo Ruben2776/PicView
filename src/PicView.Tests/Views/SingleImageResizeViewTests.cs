@@ -4,6 +4,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Main;
+using PicView.Core.Models;
+using PicView.Core.Saving;
 using PicView.Core.Sizing;
 using PicView.Core.ToolWindows;
 using PicView.Core.ViewModels;
@@ -310,8 +312,15 @@ public class SingleImageResizeViewTests
     public void SvgOutput_DisablesSaveAndTheOptionsForPixels()
     {
         var (view, window) = Show(600, 900, Presenter.WindowedPseudoClass);
-        using var resize = new ResizeImageViewModel();
-        view.DataContext = new MainWindowViewModel(null!, null!, null!, null!) { ResizeImageViewModel = resize };
+        var mainVm = new MainWindowViewModel(null!, null!, null!, null!);
+        mainVm.WindowTabs.ActiveTab.Value.Display(new ImageModel
+        {
+            Image = new Border(), PixelWidth = 4, PixelHeight = 2
+        });
+        using var resize = new ResizeImageViewModel(mainVm.WindowTabs.ActiveTabShown, mainVm.EffectsRenderChanged,
+            new ShownFileWriter(static () => null), static (_, _) => Task.FromResult<string?>(null), static _ => { }, static () => { });
+        mainVm.ResizeImageViewModel = resize;
+        view.DataContext = mainVm;
         Dispatcher.UIThread.RunJobs();
         var save = view.FindControl<Control>("SaveButton")!;
         Control[] options = [MetadataToggle(view), view.FindControl<Control>("CompressionComboBox")!];

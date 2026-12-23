@@ -263,7 +263,12 @@
                 x:Name="FormScrollViewer">
                 <Border BorderBrush="{DynamicResource ToolWindowButtonBorderColor}" x:Name="MainBorder">
                     <StackPanel>
-                        <StackPanel Margin="16,14,16,4" MaxWidth="{x:Static main:SingleImageResizeView.MaximumContentWidth}">
+                        <!--  Nothing to set while the Main Window shows no image  -->
+                        <StackPanel
+                            IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                                        Mode=OneWay}"
+                            Margin="16,14,16,4"
+                            MaxWidth="{x:Static main:SingleImageResizeView.MaximumContentWidth}">
 
                             <!--  Whether the size is asked for in pixels or as a percentage of the image's  -->
                             <StackPanel
@@ -528,6 +533,8 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel
                                             HorizontalAlignment="Right"
+                                            IsVisible="{CompiledBinding Availability.HasImage.Value,
+                                                                        Mode=OneWay}"
                                             Orientation="Horizontal"
                                             Spacing="4">
                                             <TextBlock Classes="txt">
@@ -561,6 +568,8 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel
                                             HorizontalAlignment="Right"
+                                            IsVisible="{CompiledBinding Availability.HasImage.Value,
+                                                                        Mode=OneWay}"
                                             Orientation="Horizontal"
                                             Spacing="4">
                                             <TextBlock Classes="txt">

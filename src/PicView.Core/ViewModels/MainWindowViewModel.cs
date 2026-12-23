@@ -29,8 +29,26 @@ public class MainWindowViewModel : IDisposable
     public PrintPreviewViewModel? PrintPreview { get; set; }
     public ImageInfoWindowViewModel? InfoWindow { get; set; } 
     public ExifViewModel? Exif { get; set; }
+
+    /// <summary>The Resize tool's, while that is open.</summary>
     public ResizeImageViewModel? ResizeImageViewModel { get; set; }
-    public EffectsViewModel? Effects { get; set; }
+
+    private readonly ReactiveProperty<EffectsViewModel?> _effects = new();
+
+    /// <summary>The Effects tool's, made when that first opens and kept from then on.</summary>
+    public EffectsViewModel? Effects
+    {
+        get => _effects.Value;
+        set => _effects.Value = value;
+    }
+
+    /// <summary>
+    /// Emits each time the Effects Render a save would write changes, also once the Effects tool first opens. On any
+    /// thread.
+    /// </summary>
+    public Observable<Unit> EffectsRenderChanged => _effects
+        .Select(static effects => effects?.RenderChanged ?? Observable.Empty<Unit>())
+        .Switch();
 
     #region Window state
     public ClickedButton ClickedButton { get; set; }
@@ -212,9 +230,10 @@ public class MainWindowViewModel : IDisposable
 
     public void Dispose()
     {
-        // Null until the dialog first opens
+        // Null unless the tool is open
         ResizeImageViewModel?.Dispose();
         Effects?.Dispose();
+        _effects.Dispose();
         Availability.Dispose();
         Disposable.Dispose(
             ScrollViewerWidth,

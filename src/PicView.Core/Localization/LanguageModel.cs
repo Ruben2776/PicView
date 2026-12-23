@@ -195,6 +195,7 @@ public class LanguageModel
     public string? FilePaste { get; set; }
     public string? FileProperties { get; set; }
     public string? Files { get; set; }
+    public string? FileSaved { get; set; }
     public string? FileSize { get; set; }
     public string? Fill { get; set; }
     public string? FillHeight { get; set; }

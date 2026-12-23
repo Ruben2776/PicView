@@ -249,6 +249,10 @@ _Avoid_: Source file, input path
 `ShownFileWriter`, in Core: every in-process write of a tab's shown image goes through it. A writer describes the job (what to read, what to change, where to write) and the module reads the Save Source or the file on disk, writes it off the UI thread with the tab Busy, and shows the result by where it went. Over itself, it shows the file again with its cached image and thumbnail forgotten and resets the turn and effects that were written into it; replacing the original, it shows the new file and then recycles the original (keeping it when the recycle fails, deleting it only on a drive with no Recycle Bin), and writes nothing when the new name is taken; a copy elsewhere changes nothing in the tab, and a copy onto the Shown File counts as over itself. A Single Image has no file, so over itself and replace become Save As; the Info-window resize does nothing for one. Batch resize is outside it.
 _Avoid_: Saver, save service (for the Core module)
 
+**Size Estimate**:
+The size of the file a save would write with the settings as they are, shown in the Resize tool before saving. It is the exact size, compression included: the Save Module takes the steps the save would take, and changes nothing. When the save would change nothing, it is the size the file has. It is blank until it has been worked out, which can take as long as the save, and when there is nothing to save, so an old size never stands beside newer settings.
+_Avoid_: Output size, approximate size, preview size
+
 **Recycle Bin Backup**:
 The copy the Save Module makes of a file before it writes over it. The copy is made in PicView's temp folder, not beside the original, and recycled quietly from there, with no question asked, so the Recycle Bin's Restore puts it in the temp folder. When the temp folder's drive has no Recycle Bin or the recycle fails, there is no backup: the failure is logged and the write goes ahead.
 _Avoid_: Undo copy, .bak file

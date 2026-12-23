@@ -5,6 +5,7 @@ using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Printing;
+using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Components;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.Config;
@@ -385,7 +386,14 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             return;
         }
 
-        var resizeVm = vm.ResizeImageViewModel ??= new ResizeImageViewModel();
+        // Made for the time the tool is open. It follows the tab on the UI thread, as an image is shown on any thread
+        var resizeVm = vm.ResizeImageViewModel ??= new ResizeImageViewModel(
+            vm.WindowTabs.ActiveTabShown.ObserveOnUIThreadDispatcher(),
+            vm.EffectsRenderChanged,
+            vm.Core.Writer,
+            FilePicker.PickFileForSavingAsync,
+            message => TooltipHelper.ShowTooltipMessage(vm, message, true),
+            () => _ = ToolWindows.CloseAsync(SecondaryWindowKind.SingleImageResize));
         if (toConvert)
         {
             resizeVm.IsNoResize.Value = true;
@@ -428,6 +436,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             {
                 stateRequests?.Dispose();
                 ((SingleImageResizeView)view).Teardown();
+                resizeVm.Dispose();
+                vm.ResizeImageViewModel = null;
                 return Task.CompletedTask;
             }
         }).ConfigureAwait(true);

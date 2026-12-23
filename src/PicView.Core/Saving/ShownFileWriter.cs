@@ -64,22 +64,12 @@ public sealed class ShownFileWriter
     public async ValueTask<WriteResult> WriteAsync(TabViewModel tab, ShownFileWrite job)
     {
         using var busy = tab.ClaimBusy();
-        var gate = WriteGates.GetValue(tab, static _ => new SemaphoreSlim(1, 1));
+        var gate = GateOf(tab);
         await gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            var file = tab.FileInfo.CurrentValue;
-            var isSvg = tab.ImageType.CurrentValue is ImageType.Svg;
-            var svgPath = isSvg ? tab.SvgPath : null;
-            var orientation = tab.Orientation.Current.CurrentValue;
-            if (job.Destination is WriteDestination.Copy copy && file is not null &&
-                string.Equals(Path.GetFullPath(copy.Path), file.FullName, StringComparison.OrdinalIgnoreCase))
-            {
-                // A copy onto the shown file is a write over itself, so the tab shows it again
-                job = job with { Destination = new WriteDestination.OverItself() };
-            }
-
-            return await Task.Run(() => WriteCoreAsync(tab, job, file, isSvg, svgPath, orientation)).ConfigureAwait(false);
+            var shown = ShownImage.Of(tab);
+            return await Task.Run(() => WriteCoreAsync(tab, job, shown)).ConfigureAwait(false);
         }
         catch (Exception e)
         {
@@ -92,95 +82,236 @@ public sealed class ShownFileWriter
         }
     }
 
-    private async Task<WriteResult> WriteCoreAsync(TabViewModel tab, ShownFileWrite job, FileInfo? file, bool isSvg,
-        string? svgPath, Orientation orientation)
+    /// <summary>
+    /// The Size Estimate of <paramref name="job"/>: the size in bytes of the file it would write, or of the file as it is
+    /// when it would change nothing. Null when it would write nothing, fails or is cancelled.
+    /// </summary>
+    /// <remarks>
+    /// It takes the steps of <see cref="WriteAsync"/> into a temp file, off the UI thread, and changes nothing: the tab is
+    /// not Busy, no Recycle Bin copy is made and the tab shows what it did. Whether a name is taken is not asked, as only
+    /// the format of a new path matters. A compression cannot be stopped, so a cancelled estimate may end late.
+    /// </remarks>
+    public async Task<long?> EstimateSizeAsync(TabViewModel tab, ShownFileWrite job, CancellationToken cancellationToken)
     {
-        var overItself = job.Destination is WriteDestination.OverItself;
-        var destination = job.Destination switch
+        try
         {
-            WriteDestination.Copy copy => copy.Path,
-            WriteDestination.OverItself => file?.FullName,
-            WriteDestination.Replace replace when file is not null => Path.GetFullPath(replace.NewPath),
-            WriteDestination.Replace => null,
-            _ => throw new NotSupportedException($"{job.Destination.GetType().Name} is not written yet")
-        };
-        if (destination is null)
+            return await Task.Run(() => EstimateCoreAsync(tab, job, cancellationToken), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(ShownFileWriter), nameof(EstimateSizeAsync), e);
+            return null;
+        }
+    }
+
+    private static SemaphoreSlim GateOf(TabViewModel tab) =>
+        WriteGates.GetValue(tab, static _ => new SemaphoreSlim(1, 1));
+
+    // What the tab shows as a write or an estimate starts, read once the tab's gate is entered
+    private readonly record struct ShownImage(FileInfo? File, bool IsSvg, string? SvgPath, Orientation Orientation)
+    {
+        public static ShownImage Of(TabViewModel tab)
+        {
+            var isSvg = tab.ImageType.CurrentValue is ImageType.Svg;
+            return new ShownImage(tab.FileInfo.CurrentValue, isSvg, isSvg ? tab.SvgPath : null,
+                tab.Orientation.Current.CurrentValue);
+        }
+    }
+
+    // A write ready to encode: the source is read and the edits are applied
+    private sealed record PreparedWrite(WriteOutcome Outcome) : IDisposable
+    {
+        /// <summary>Encodes the result to a path; null when the file is already what the write would make.</summary>
+        public Func<string, CancellationToken, Task>? Encode { get; init; }
+
+        public bool TurnApplied { get; init; }
+        public bool EffectsApplied { get; init; }
+
+        /// <summary>The pixels <see cref="Encode"/> reads, if any.</summary>
+        public MagickImage? Image { get; init; }
+
+        public void Dispose() => Image?.Dispose();
+    }
+
+    private async Task<WriteResult> WriteCoreAsync(TabViewModel tab, ShownFileWrite job, ShownImage shown)
+    {
+        job = OverItselfWhenOntoTheShownFile(job, shown.File);
+        if (DestinationOf(job, shown.File) is not { } destination)
         {
             // Over itself or replacing with no file; the caller saves it as a new file instead
             return new WriteResult(WriteOutcome.NothingToWrite, null, false, false);
         }
 
-        if (job.Destination is WriteDestination.Replace && FileHelper.IsNameTaken(file!.FullName, destination))
+        if (job.Destination is WriteDestination.Replace && FileHelper.IsNameTaken(shown.File!.FullName, destination))
         {
             return new WriteResult(WriteOutcome.NameTaken, null, false, false);
         }
 
-        // An SVG written to a file with an SVG extension stays one; in any other format it is written as pixels
-        var staysSvg = isSvg && SvgFileReader.HasSvgExtension(destination);
-        if (staysSvg && NeedsPixels(job.Edits))
-        {
-            return new WriteResult(WriteOutcome.SvgNotRasterized, null, false, false);
-        }
-
         WriteResult result;
-        if (overItself && IsUnchanged(tab, job, file!, isSvg, staysSvg, orientation))
+        // Let go of the pixels before the follow-up, which decodes the image again
+        using (var prepared = await PrepareAsync(tab, job, shown, destination, CancellationToken.None)
+                   .ConfigureAwait(false))
         {
-            // Encoding the file again would only lose quality and add a Recycle Bin copy; the follow-up forgets the
-            // cached image and thumbnail
-            result = new WriteResult(WriteOutcome.Written, destination, false, false);
-        }
-        else if (overItself && job.Edits.LosslessOptimize)
-        {
-            // Optimizes the file's own bytes; encoding it again would not be lossless
-            if (!new ImageOptimizer().IsSupported(destination))
+            if (prepared.Outcome is not WriteOutcome.Written)
             {
-                return new WriteResult(WriteOutcome.NothingToWrite, null, false, false);
+                return new WriteResult(prepared.Outcome, null, false, false);
             }
 
-            await BackUpToRecycleBinAsync(tab.Services?.Platform, destination).ConfigureAwait(false);
-            OptimizeOver(destination);
-            result = new WriteResult(WriteOutcome.Written, destination, false, false);
-        }
-        else if (staysSvg)
-        {
-            result = await WriteSvgAsync(tab, job.Edits, svgPath, destination, overItself, orientation)
-                .ConfigureAwait(false);
-            if (result.Outcome is not WriteOutcome.Written)
+            if (prepared.Encode is { } encode)
             {
-                return result;
-            }
-        }
-        else
-        {
-            using var image = Read(tab, job.Source, file, isSvg, out var effectsApplied);
-            if (image is null)
-            {
-                return new WriteResult(WriteOutcome.NothingToWrite, null, false, false);
+                if (File.Exists(destination))
+                {
+                    await BackUpToRecycleBinAsync(tab.Services?.Platform, destination).ConfigureAwait(false);
+                }
+
+                await WriteThroughTempAsync(destination, encode).ConfigureAwait(false);
             }
 
-            var turned = ApplyEdits(image, job.Edits, orientation);
-            if (File.Exists(destination))
-            {
-                await BackUpToRecycleBinAsync(tab.Services?.Platform, destination).ConfigureAwait(false);
-            }
-
-            await WriteThroughTempAsync(destination, temp => EncodeAsync(image, temp, job.Edits))
-                .ConfigureAwait(false);
-
-            result = new WriteResult(WriteOutcome.Written, destination, turned && orientation != Orientation.Upright,
-                effectsApplied);
+            result = new WriteResult(WriteOutcome.Written, destination, prepared.TurnApplied, prepared.EffectsApplied);
         }
 
-        if (overItself)
+        if (job.Destination is WriteDestination.OverItself)
         {
             await FollowUpOverItselfAsync(tab, job.Edits, result, destination).ConfigureAwait(false);
         }
         else if (job.Destination is WriteDestination.Replace)
         {
-            await FollowUpReplaceAsync(tab, result, file!.FullName, destination).ConfigureAwait(false);
+            await FollowUpReplaceAsync(tab, result, shown.File!.FullName, destination).ConfigureAwait(false);
         }
 
         return result;
+    }
+
+    private async Task<long?> EstimateCoreAsync(TabViewModel tab, ShownFileWrite job, CancellationToken cancellationToken)
+    {
+        string? destination;
+        PreparedWrite prepared;
+        // Read between writes, so neither a file half written nor a turn that a write is about to reset is read. Let go
+        // of before the encode, so a save does not wait for it
+        var gate = GateOf(tab);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var shown = ShownImage.Of(tab);
+            job = OverItselfWhenOntoTheShownFile(job, shown.File);
+            destination = DestinationOf(job, shown.File);
+            if (destination is null)
+            {
+                return null;
+            }
+
+            prepared = await PrepareAsync(tab, job, shown, destination, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        using (prepared)
+        {
+            if (prepared.Outcome is not WriteOutcome.Written)
+            {
+                return null;
+            }
+
+            if (prepared.Encode is not { } encode)
+            {
+                return new FileInfo(destination).Length;
+            }
+
+            var temp = TempFileManager.GetNewTempFilePath(Path.GetFileName(destination));
+            try
+            {
+                await encode(temp, cancellationToken).ConfigureAwait(false);
+                return new FileInfo(temp).Length;
+            }
+            finally
+            {
+                DeleteTemp(temp);
+            }
+        }
+    }
+
+    // A copy onto the shown file is a write over itself, so the tab shows it again
+    private static ShownFileWrite OverItselfWhenOntoTheShownFile(ShownFileWrite job, FileInfo? file) =>
+        job.Destination is WriteDestination.Copy copy && file is not null &&
+        string.Equals(Path.GetFullPath(copy.Path), file.FullName, StringComparison.OrdinalIgnoreCase)
+            ? job with { Destination = new WriteDestination.OverItself() }
+            : job;
+
+    // The path the job writes; null over itself or in the place of a file when there is no file
+    private static string? DestinationOf(ShownFileWrite job, FileInfo? file) => job.Destination switch
+    {
+        WriteDestination.Copy copy => copy.Path,
+        WriteDestination.OverItself => file?.FullName,
+        WriteDestination.Replace replace when file is not null => Path.GetFullPath(replace.NewPath),
+        WriteDestination.Replace => null,
+        _ => throw new NotSupportedException($"{job.Destination.GetType().Name} is not written yet")
+    };
+
+    // Reads the source and applies the turn, flip and edits. What it returns is encoded to the destination by a write,
+    // and only measured by an estimate
+    private async Task<PreparedWrite> PrepareAsync(TabViewModel tab, ShownFileWrite job, ShownImage shown,
+        string destination, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var overItself = job.Destination is WriteDestination.OverItself;
+        // An SVG written to a file with an SVG extension stays one; in any other format it is written as pixels
+        var staysSvg = shown.IsSvg && SvgFileReader.HasSvgExtension(destination);
+        if (staysSvg && NeedsPixels(job.Edits))
+        {
+            return new PreparedWrite(WriteOutcome.SvgNotRasterized);
+        }
+
+        if (overItself && IsUnchanged(tab, job, shown.File!, shown.IsSvg, staysSvg, shown.Orientation))
+        {
+            // Encoding the file again would only lose quality and add a Recycle Bin copy; the follow-up forgets the
+            // cached image and thumbnail
+            return new PreparedWrite(WriteOutcome.Written);
+        }
+
+        if (overItself && job.Edits.LosslessOptimize)
+        {
+            // Optimizes the file's own bytes; encoding it again would not be lossless
+            return new ImageOptimizer().IsSupported(destination)
+                ? new PreparedWrite(WriteOutcome.Written) { Encode = (path, _) => OptimizeInto(destination, path) }
+                : new PreparedWrite(WriteOutcome.NothingToWrite);
+        }
+
+        if (staysSvg)
+        {
+            return await PrepareSvgAsync(job.Edits, shown, destination, overItself, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        var image = Read(tab, job.Source, shown.File, shown.IsSvg, out var effectsApplied);
+        if (image is null)
+        {
+            return new PreparedWrite(WriteOutcome.NothingToWrite);
+        }
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var turned = ApplyEdits(image, job.Edits, shown.Orientation);
+            return new PreparedWrite(WriteOutcome.Written)
+            {
+                Image = image,
+                Encode = (path, token) => EncodeAsync(image, path, job.Edits, token),
+                TurnApplied = turned && shown.Orientation != Orientation.Upright,
+                EffectsApplied = effectsApplied
+            };
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
 
     // Whether the edits ask for something only pixels take, which would cost an SVG its vectors. Quality and compression
@@ -188,37 +319,31 @@ public sealed class ShownFileWriter
     private static bool NeedsPixels(WriteEdits edits) =>
         edits.Cut is not null || edits.StripMetadata || edits.LosslessOptimize;
 
-    // Writes the turn, flip and size into the SVG at svgPath and the result to destination, as text: ImageMagick reads an
-    // SVG as pixels
-    private static async Task<WriteResult> WriteSvgAsync(TabViewModel tab, WriteEdits edits, string? svgPath,
-        string destination, bool overItself, Orientation orientation)
+    // Writes the turn, flip and size into the SVG the tab shows, as text: ImageMagick reads an SVG as pixels
+    private static async Task<PreparedWrite> PrepareSvgAsync(WriteEdits edits, ShownImage shown, string destination,
+        bool overItself, CancellationToken cancellationToken)
     {
-        if (svgPath is null)
+        if (shown.SvgPath is not { } svgPath)
         {
-            return new WriteResult(WriteOutcome.NothingToWrite, null, false, false);
+            return new PreparedWrite(WriteOutcome.NothingToWrite);
         }
 
-        var file = await File.ReadAllBytesAsync(svgPath).ConfigureAwait(false);
+        var file = await File.ReadAllBytesAsync(svgPath, cancellationToken).ConfigureAwait(false);
         var gzip = Path.GetExtension(destination).Equals(".svgz", StringComparison.OrdinalIgnoreCase);
-        if (!SvgRewriter.TryRewrite(file, orientation, edits.Width, edits.Height, edits.IgnoreAspectRatio, gzip,
+        if (!SvgRewriter.TryRewrite(file, shown.Orientation, edits.Width, edits.Height, edits.IgnoreAspectRatio, gzip,
                 out var written))
         {
-            return new WriteResult(WriteOutcome.SvgHasNoSize, null, false, false);
+            return new PreparedWrite(WriteOutcome.SvgHasNoSize);
         }
 
-        // Asked for the size it has: there is nothing to write over itself
-        if (!overItself || !ReferenceEquals(written, file))
+        return new PreparedWrite(WriteOutcome.Written)
         {
-            if (File.Exists(destination))
-            {
-                await BackUpToRecycleBinAsync(tab.Services?.Platform, destination).ConfigureAwait(false);
-            }
-
-            await WriteThroughTempAsync(destination, temp => File.WriteAllBytesAsync(temp, written))
-                .ConfigureAwait(false);
-        }
-
-        return new WriteResult(WriteOutcome.Written, destination, orientation != Orientation.Upright, false);
+            // Asked for the size it has: there is nothing to write over itself
+            Encode = overItself && ReferenceEquals(written, file)
+                ? null
+                : (path, token) => File.WriteAllBytesAsync(path, written, token),
+            TurnApplied = shown.Orientation != Orientation.Upright
+        };
     }
 
     // Whether a write over the file itself would write the file as it is: no turn or flip, no edits and no Effects
@@ -466,12 +591,12 @@ public sealed class ShownFileWriter
     // Has a temp file written, then copies it to path. A failed write leaves path as it was, or absent, rather than a
     // partial file in a watched folder; and the folder watcher sees only the file change: a temp file in path's folder
     // would join the tab's file list
-    private static async Task WriteThroughTempAsync(string path, Func<string, Task> write)
+    private static async Task WriteThroughTempAsync(string path, Func<string, CancellationToken, Task> write)
     {
         var temp = TempFileManager.GetNewTempFilePath(Path.GetFileName(path));
         try
         {
-            await write(temp).ConfigureAwait(false);
+            await write(temp, CancellationToken.None).ConfigureAwait(false);
             // Not atomic: the Recycle Bin copy is the net for a failure part-way
             File.Copy(temp, path, overwrite: true);
         }
@@ -481,27 +606,17 @@ public sealed class ShownFileWriter
         }
     }
 
-    // Optimizes the file at path losslessly through a temp copy, as WriteThroughTempAsync writes
-    private static void OptimizeOver(string path)
+    // Copies the file at source to path and optimizes the copy losslessly
+    private static Task OptimizeInto(string source, string path)
     {
-        var temp = TempFileManager.GetNewTempFilePath(Path.GetFileName(path));
-        try
+        File.Copy(source, path);
+        var optimizer = new ImageOptimizer { OptimalCompression = true };
+        if (optimizer.IsSupported(path))
         {
-            File.Copy(path, temp);
-            var optimizer = new ImageOptimizer { OptimalCompression = true };
-            if (!optimizer.IsSupported(temp))
-            {
-                return;
-            }
+            optimizer.LosslessCompress(path);
+        }
 
-            optimizer.LosslessCompress(temp);
-            // Not atomic: the Recycle Bin copy is the net for a failure part-way
-            File.Copy(temp, path, overwrite: true);
-        }
-        finally
-        {
-            DeleteTemp(temp);
-        }
+        return Task.CompletedTask;
     }
 
     // Deletes a temp file with the folder GetNewTempFilePath made for it
@@ -518,11 +633,14 @@ public sealed class ShownFileWriter
     }
 
     // Encodes the image to path, in the format of its extension, then compresses it as the edits ask
-    private static async Task EncodeAsync(MagickImage image, string path, WriteEdits edits)
+    private static async Task EncodeAsync(MagickImage image, string path, WriteEdits edits,
+        CancellationToken cancellationToken)
     {
         image.Format = SaveImageFileHelper.FormatFor(Path.GetExtension(path), image.Format);
-        await image.WriteAsync(path).ConfigureAwait(false);
+        await image.WriteAsync(path, cancellationToken).ConfigureAwait(false);
 
+        // The last chance to stop, as a compression runs to its end
+        cancellationToken.ThrowIfCancellationRequested();
         var compression = edits.LosslessOptimize ? CompressionMode.Lossless : edits.Compression;
         BatchResizer.Compress(path, compression);
     }
