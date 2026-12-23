@@ -1,6 +1,7 @@
 #if LINUX
 using System.Buffers.Binary;
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using PicView.Core.Linux.Imaging;
 
@@ -80,11 +81,67 @@ public class FreedesktopThumbnailCacheTests : IDisposable
     {
         var thumbnail = WriteCachedThumbnail("large");
 
+        Assert.Equal(thumbnail, FreedesktopThumbnailCache.FindThumbnail(_imagePath, 100));
+        Assert.Equal(thumbnail, FreedesktopThumbnailCache.FindThumbnail(_imagePath, 128));
         Assert.Equal(thumbnail, FreedesktopThumbnailCache.FindThumbnail(_imagePath, 129));
         Assert.Equal(thumbnail, FreedesktopThumbnailCache.FindThumbnail(_imagePath, 256));
-        Assert.Null(FreedesktopThumbnailCache.FindThumbnail(_imagePath, 128));
         Assert.Null(FreedesktopThumbnailCache.FindThumbnail(_imagePath, 257));
         Assert.Null(FreedesktopThumbnailCache.FindThumbnail(_imagePath, 2048));
+    }
+
+    [Fact]
+    public void FindThumbnail_FallsBackToLargerFoldersWhenSmallerThumbnailIsStale()
+    {
+        var modified = GetModifiedSeconds(_imagePath);
+        WriteCachedThumbnail("normal", modifiedSeconds: modified - 1);
+        var large = WriteCachedThumbnail("large");
+
+        Assert.Equal(large, FreedesktopThumbnailCache.FindThumbnail(_imagePath, 100));
+    }
+
+    [Fact]
+    public void FindThumbnail_PrefersSmallestValidFolder()
+    {
+        var normal = WriteCachedThumbnail("normal");
+        WriteCachedThumbnail("large");
+
+        Assert.Equal(normal, FreedesktopThumbnailCache.FindThumbnail(_imagePath, 100));
+    }
+
+    [Theory]
+    [InlineData("tEXt")]
+    [InlineData("zTXt")]
+    [InlineData("iTXt")]
+    [InlineData("iTXt-compressed")]
+    public void FindThumbnail_ReadsAllPngTextChunkVariants(string textChunkKind)
+    {
+        var thumbnail = WriteCachedThumbnail("large", textChunkKind: textChunkKind);
+
+        Assert.Equal(thumbnail, FreedesktopThumbnailCache.FindThumbnail(_imagePath, 200));
+    }
+
+    [Fact]
+    public void FindThumbnail_AcceptsFractionalModificationTime()
+    {
+        var modified = GetModifiedSeconds(_imagePath);
+        var thumbnail = WriteCachedThumbnail("large",
+            modifiedTimeText: modified.ToString(CultureInfo.InvariantCulture) + ".123456");
+
+        Assert.Equal(thumbnail, FreedesktopThumbnailCache.FindThumbnail(_imagePath, 200));
+    }
+
+    [Fact]
+    public void FindThumbnail_ChecksFileSizeWhenThumbnailRecordsIt()
+    {
+        Assert.Null(FreedesktopThumbnailCache.FindThumbnail(_imagePath, 200));
+        WriteCachedThumbnail("large", storedSize: "2");
+        Assert.Null(FreedesktopThumbnailCache.FindThumbnail(_imagePath, 200));
+
+        WriteCachedThumbnail("large", storedSize: "not-a-size");
+        Assert.Null(FreedesktopThumbnailCache.FindThumbnail(_imagePath, 200));
+
+        var matching = WriteCachedThumbnail("large", storedSize: new FileInfo(_imagePath).Length.ToString(CultureInfo.InvariantCulture));
+        Assert.Equal(matching, FreedesktopThumbnailCache.FindThumbnail(_imagePath, 200));
     }
 
     [Fact]
@@ -140,7 +197,8 @@ public class FreedesktopThumbnailCacheTests : IDisposable
     }
 
     private string WriteCachedThumbnail(string sizeDirectory, string? imagePath = null, long? modifiedSeconds = null,
-        string? storedUri = null, bool includeModificationTime = true)
+        string? storedUri = null, bool includeModificationTime = true, string? modifiedTimeText = null,
+        string? storedSize = null, string textChunkKind = "tEXt")
     {
         var path = imagePath ?? _imagePath;
         var fullPath = Path.GetFullPath(path);
@@ -157,18 +215,24 @@ public class FreedesktopThumbnailCacheTests : IDisposable
         };
         if (includeModificationTime)
         {
-            entries.Add(("Thumb::MTime", modified.ToString(CultureInfo.InvariantCulture)));
+            entries.Add(("Thumb::MTime",
+                modifiedTimeText ?? modified.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        if (storedSize is not null)
+        {
+            entries.Add(("Thumb::Size", storedSize));
         }
 
         entries.Add(("Software", "PicView.Tests"));
-        File.WriteAllBytes(thumbnailPath, CreatePngWithText(entries));
+        File.WriteAllBytes(thumbnailPath, CreatePngWithText(entries, textChunkKind));
         return thumbnailPath;
     }
 
     private static long GetModifiedSeconds(string path) =>
         new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeSeconds();
 
-    private static byte[] CreatePngWithText(IEnumerable<(string Key, string Value)> entries)
+    private static byte[] CreatePngWithText(IEnumerable<(string Key, string Value)> entries, string textChunkKind)
     {
         using var stream = new MemoryStream();
         stream.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
@@ -177,15 +241,70 @@ public class FreedesktopThumbnailCacheTests : IDisposable
         {
             var keyBytes = Encoding.Latin1.GetBytes(key);
             var valueBytes = Encoding.Latin1.GetBytes(value);
-            var data = new byte[keyBytes.Length + 1 + valueBytes.Length];
-            keyBytes.CopyTo(data, 0);
-            data[keyBytes.Length] = 0;
-            valueBytes.CopyTo(data, keyBytes.Length + 1);
-            WriteChunk(stream, "tEXt", data);
+            byte[] data;
+            var chunkType = textChunkKind;
+            switch (textChunkKind)
+            {
+                case "zTXt":
+                {
+                    data = new byte[keyBytes.Length + 2];
+                    keyBytes.CopyTo(data, 0);
+                    data[keyBytes.Length] = 0; // keyword separator
+                    data[keyBytes.Length + 1] = 0; // compression method
+                    data = [..data, ..Compress(Encoding.Latin1.GetBytes(value))];
+                    break;
+                }
+                case "iTXt":
+                {
+                    data = BuildInternationalTextData(keyBytes, valueBytes, compressed: false);
+                    break;
+                }
+                case "iTXt-compressed":
+                {
+                    chunkType = "iTXt";
+                    data = BuildInternationalTextData(keyBytes, Encoding.UTF8.GetBytes(value), compressed: true);
+                    break;
+                }
+                default:
+                {
+                    chunkType = "tEXt";
+                    data = new byte[keyBytes.Length + 1 + valueBytes.Length];
+                    keyBytes.CopyTo(data, 0);
+                    data[keyBytes.Length] = 0;
+                    valueBytes.CopyTo(data, keyBytes.Length + 1);
+                    break;
+                }
+            }
+
+            WriteChunk(stream, chunkType, data);
         }
 
         WriteChunk(stream, "IEND", []);
         return stream.ToArray();
+    }
+
+    private static byte[] BuildInternationalTextData(byte[] keyBytes, byte[] valueBytes, bool compressed)
+    {
+        using var stream = new MemoryStream();
+        stream.Write(keyBytes);
+        stream.WriteByte(0); // keyword separator
+        stream.WriteByte((byte)(compressed ? 1 : 0)); // compression flag
+        stream.WriteByte(0); // compression method
+        stream.WriteByte(0); // empty language tag
+        stream.WriteByte(0); // empty translated keyword
+        stream.Write(compressed ? Compress(valueBytes) : valueBytes);
+        return stream.ToArray();
+    }
+
+    private static byte[] Compress(byte[] data)
+    {
+        using var output = new MemoryStream();
+        using (var zlib = new ZLibStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            zlib.Write(data);
+        }
+
+        return output.ToArray();
     }
 
     private static void WriteChunk(Stream stream, string type, byte[] data)
