@@ -87,8 +87,8 @@ internal sealed unsafe class PngAnimationDecoder : IAnimationDecoder
     }
 
     /// <summary>
-    ///     Whether nothing drawn before the frame can be seen in it: it replaces the whole picture, or the frame before
-    ///     it clears the whole picture behind itself.
+    ///     Whether nothing drawn before the frame is needed: it replaces the whole picture and does not bring the one
+    ///     before it back, or the frame before it clears the whole picture behind itself.
     /// </summary>
     private bool StandsAlone(int index)
     {
@@ -99,7 +99,8 @@ internal sealed unsafe class PngAnimationDecoder : IAnimationDecoder
 
         var frame = _file.Frames[index];
         var previous = _file.Frames[index - 1];
-        return (CoversCanvas(frame) && frame.Blend is ApngBlend.Source) ||
+        return (CoversCanvas(frame) && frame.Blend is ApngBlend.Source &&
+                frame.Disposal is not ApngDisposal.Previous) ||
                (CoversCanvas(previous) && previous.Disposal is ApngDisposal.Background);
     }
 

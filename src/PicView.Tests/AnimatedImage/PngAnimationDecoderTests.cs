@@ -91,6 +91,22 @@ public class PngAnimationDecoderTests : IDisposable
         Assert.Equal(Lime, Pixel(frame, 0, 0));
     }
 
+    // The full frame hides the picture beneath it, but the next frame needs that picture back
+    [AvaloniaTheory]
+    [InlineData(new[] { 0, 1, 2 })]
+    [InlineData(new[] { 2 })]
+    [InlineData(new[] { 1, 2 })]
+    public void RenderFrame_AfterAFullFrameDisposedToPrevious_ShowsThePictureBeforeIt(int[] order)
+    {
+        var path = Write(new ApngTestFrame(MagickColors.Red), new ApngTestFrame(MagickColors.Blue, Disposal: 2),
+            new ApngTestFrame(MagickColors.Lime, 0, 0, 4, 4));
+
+        var frame = RenderFrom(path, order);
+
+        Assert.Equal(Lime, Pixel(frame, 0, 0));
+        Assert.Equal(Red, Pixel(frame, 10, 10));
+    }
+
     [AvaloniaFact]
     public void RenderFrame_AnyOrder_MatchesPlayingInOrder()
     {
@@ -118,6 +134,95 @@ public class PngAnimationDecoderTests : IDisposable
         {
             decoder.RenderFrame(index, target);
             Assert.Equal(inOrder[index], Pixels(target));
+        }
+    }
+
+    // The expected pixels are put together here on their own, so a rule the decoder gets wrong cannot agree with itself
+    [AvaloniaFact]
+    public void RenderFrame_RandomAnimations_FollowTheRulesOfTheFormat()
+    {
+        const int animations = 150;
+        var random = new Random(1);
+        for (var animation = 0; animation < animations; animation++)
+        {
+            var frames = RandomFrames(random);
+            var expected = Compose(frames);
+            using var stream = File.OpenRead(Write(frames));
+            using var decoder = new PngAnimationDecoder(stream);
+            using var target = Target(decoder);
+            var order = Enumerable.Range(0, frames.Length)
+                .Concat(Enumerable.Range(0, 8).Select(_ => random.Next(frames.Length))).ToArray();
+            foreach (var index in order)
+            {
+                decoder.RenderFrame(index, target);
+                Assert.True(expected[index].AsSpan().SequenceEqual(Pixels(target)),
+                    $"Animation {animation}, frame {index}: {string.Join(" | ", frames.Select(frame => frame.ToString()))}");
+            }
+        }
+    }
+
+    private static ApngTestFrame[] RandomFrames(Random random)
+    {
+        MagickColor[] colors = [MagickColors.Red, MagickColors.Lime, MagickColors.Blue, new(0, 0, 0, 0)];
+        var frames = new ApngTestFrame[random.Next(2, 7)];
+        for (var i = 0; i < frames.Length; i++)
+        {
+            var color = colors[random.Next(colors.Length)];
+            var disposal = (byte)random.Next(3);
+            var blend = (byte)random.Next(2);
+            if (i is 0 || random.Next(2) is 0)
+            {
+                frames[i] = new ApngTestFrame(color, Disposal: disposal, Blend: blend);
+                continue;
+            }
+
+            var x = random.Next(12);
+            var y = random.Next(12);
+            frames[i] = new ApngTestFrame(color, x, y, (uint)random.Next(1, 17 - x), (uint)random.Next(1, 17 - y),
+                Disposal: disposal, Blend: blend);
+        }
+
+        return frames;
+    }
+
+    /// <summary>The picture at each frame. Every color is opaque or fully transparent, so nothing has to be mixed.</summary>
+    private static byte[][] Compose(ApngTestFrame[] frames)
+    {
+        var pictures = new byte[frames.Length][];
+        var canvas = new byte[16 * 16 * 4];
+        for (var i = 0; i < frames.Length; i++)
+        {
+            var frame = frames[i];
+            var before = canvas.ToArray();
+            var color = frame.Color;
+            byte[] pixel = [(byte)color.B, (byte)color.G, (byte)color.R, (byte)color.A];
+            if (frame.Blend is 0 || color.A > 0)
+            {
+                Fill(canvas, frame, pixel);
+            }
+
+            pictures[i] = canvas.ToArray();
+            if (frame.Disposal is 1)
+            {
+                Fill(canvas, frame, Transparent);
+            }
+            else if (frame.Disposal is 2)
+            {
+                canvas = before;
+            }
+        }
+
+        return pictures;
+    }
+
+    private static void Fill(byte[] canvas, ApngTestFrame frame, byte[] pixel)
+    {
+        for (var y = frame.Y; y < frame.Y + frame.Height; y++)
+        {
+            for (var x = frame.X; x < frame.X + frame.Width; x++)
+            {
+                pixel.CopyTo(canvas, (y * 16 + x) * 4);
+            }
         }
     }
 
