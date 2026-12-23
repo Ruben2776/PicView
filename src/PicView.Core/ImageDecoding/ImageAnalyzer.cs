@@ -46,8 +46,8 @@ public static class ImageAnalyzer
     }
     
     /// <summary>
-    /// Determines if the specified image file is animated. A WebP, GIF or AVIF answers from its header; the ImageMagick
-    /// ping, which decodes every frame of an animation to count them, is only for what the header cannot settle.
+    /// Determines if the specified image file is animated. A WebP, GIF, AVIF or PNG answers from its header; the
+    /// ImageMagick ping, which decodes every frame of an animation to count them, is only for what the header cannot settle.
     /// </summary>
     /// <param name="fileInfo">File information for the image</param>
     /// <returns>True if the image is animated; otherwise, false</returns>
@@ -82,6 +82,11 @@ public static class ImageAnalyzer
             {
                 stream.Position = 6;
                 return IsAnimatedGif(stream);
+            }
+
+            if (header.StartsWith(PngTextChunkReader.Signature))
+            {
+                return ReadPngFrameCount(stream) > 1;
             }
 
             if (header[4..8].SequenceEqual("ftyp"u8))
@@ -270,15 +275,21 @@ public static class ImageAnalyzer
         brand.SequenceEqual("avis"u8) || brand.SequenceEqual("msf1"u8);
 
     /// <summary>
-    /// Whether <paramref name="stream"/> holds an animated PNG: one with an acTL chunk, which comes before the image
-    /// data. Apart from <see cref="IsAnimated"/>, which says whether PicView plays a file: it shows an animated PNG as
-    /// a still, and so does ImageMagick, whose frame count does not tell either.
+    /// Whether <paramref name="stream"/> holds an animated PNG, even one of a single frame, whose animation chunks a
+    /// rewrite would drop. Apart from <see cref="IsAnimated"/>, which says whether there is more than one frame to
+    /// play. ImageMagick reads only the first image, so its frame count does not tell.
     /// </summary>
-    internal static bool IsAnimatedPng(Stream stream)
+    internal static bool IsAnimatedPng(Stream stream) => ReadPngFrameCount(stream) is not null;
+
+    /// <summary>
+    /// Reads how many frames a PNG states in its acTL chunk, which comes before the image data.
+    /// </summary>
+    /// <returns>Null when it has no such chunk, or is no PNG.</returns>
+    private static uint? ReadPngFrameCount(Stream stream)
     {
         if (!PngTextChunkReader.IsPng(stream))
         {
-            return false;
+            return null;
         }
 
         stream.Position = PngTextChunkReader.Signature.Length;
@@ -288,20 +299,21 @@ public static class ImageAnalyzer
             ReadOnlySpan<byte> type = chunk[4..];
             if (type.SequenceEqual("acTL"u8))
             {
-                return true;
+                Span<byte> frames = stackalloc byte[4];
+                return TryRead(stream, frames) ? BinaryPrimitives.ReadUInt32BigEndian(frames) : 0;
             }
 
             // A CRC of 4 bytes follows every chunk's data
             var length = BinaryPrimitives.ReadUInt32BigEndian(chunk) + 4L;
             if (type.SequenceEqual("IDAT"u8) || length > stream.Length - stream.Position)
             {
-                return false;
+                return null;
             }
 
             stream.Position += length;
         }
 
-        return false;
+        return null;
     }
 
     private static bool TryRead(Stream stream, Span<byte> buffer) =>

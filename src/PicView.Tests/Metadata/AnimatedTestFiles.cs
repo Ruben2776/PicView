@@ -106,6 +106,21 @@ internal static class AnimatedTestFiles
         SdTestFiles.WriteChunk(stream, "IEND", []);
     }
 
+    /// <summary>
+    /// Makes the still PNG at <paramref name="path"/> state <paramref name="frames"/> animation frames, right after its
+    /// header.
+    /// </summary>
+    internal static void InsertAnimationControl(string path, uint frames)
+    {
+        // The signature, then the 13 bytes of IHDR with its length, type and CRC
+        const int headerEnd = SignatureLength + 25;
+        var png = File.ReadAllBytes(path);
+        using var stream = File.Create(path);
+        stream.Write(png, 0, headerEnd);
+        SdTestFiles.WriteChunk(stream, "acTL", BigEndian(frames, 0));
+        stream.Write(png, headerEnd, png.Length - headerEnd);
+    }
+
     /// <summary>Writes an animated WebP with <paramref name="parameters"/> in its Exif UserComment.</summary>
     internal static void WriteWebP(string path, string parameters)
     {

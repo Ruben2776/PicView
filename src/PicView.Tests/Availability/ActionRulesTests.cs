@@ -90,6 +90,7 @@ public class ActionRulesTests
     [InlineData(ImageType.AnimatedGif, false)]
     [InlineData(ImageType.AnimatedWebp, false)]
     [InlineData(ImageType.AnimatedAvif, false)]
+    [InlineData(ImageType.AnimatedPng, false)]
     [InlineData(ImageType.Bitmap, true)]
     [InlineData(ImageType.Svg, false)]
     [InlineData(ImageType.MotionPhoto, false)]

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using ImageMagick;
 using PicView.Core.ImageDecoding;
+using PicView.Tests.Metadata;
 
 namespace PicView.Tests.AnimatedImage;
 
@@ -32,6 +33,42 @@ public class AnimationHeaderTests : IDisposable
         Assert.Equal(animated, ImageAnalyzer.TryDetectAnimationFromHeader(path));
         Assert.Equal(animated, ImageAnalyzer.GetImageFrames(path) > 1);
         Assert.Equal(animated, ImageAnalyzer.IsAnimated(new FileInfo(path)));
+    }
+
+    [Fact]
+    public void HeaderCheck_AnimatedPng_IsAnimated()
+    {
+        var path = WriteApng(3);
+
+        Assert.True(ImageAnalyzer.TryDetectAnimationFromHeader(path));
+        Assert.True(ImageAnalyzer.IsAnimated(new FileInfo(path)));
+    }
+
+    // There is nothing to play. A metadata write would still drop its animation chunks, which IsAnimatedPng guards
+    [Fact]
+    public void HeaderCheck_AnimatedPngWithOneFrame_IsNotAnimated()
+    {
+        var path = WriteApng(1);
+
+        Assert.False(ImageAnalyzer.TryDetectAnimationFromHeader(path));
+        using var stream = File.OpenRead(path);
+        Assert.True(ImageAnalyzer.IsAnimatedPng(stream));
+    }
+
+    // An answer of its own, so ImageMagick is not asked to decode every PNG that is opened
+    [Fact]
+    public void HeaderCheck_StillPng_IsNotAnimated() =>
+        Assert.False(ImageAnalyzer.TryDetectAnimationFromHeader(Write(MagickFormat.Png, 1)));
+
+    [Fact]
+    public void HeaderCheck_PngCutShortBeforeItsImage_IsNotAnimated()
+    {
+        var path = WriteApng(3);
+        // The signature, the header chunk and a part of the animation's
+        const int kept = 8 + 25 + 10;
+        File.WriteAllBytes(path, File.ReadAllBytes(path)[..kept]);
+
+        Assert.False(ImageAnalyzer.TryDetectAnimationFromHeader(path));
     }
 
     [Theory]
@@ -219,6 +256,13 @@ public class AnimationHeaderTests : IDisposable
         var size = new byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(size, (uint)(content.Length + 8));
         return [.. size, .. Encoding.ASCII.GetBytes(type), .. content];
+    }
+
+    private string WriteApng(int frames)
+    {
+        var path = Path.Combine(_directory, $"animated{frames}.png");
+        AnimatedTestFiles.WriteApng(path, [.. Enumerable.Repeat(new ApngTestFrame(MagickColors.Red), frames)]);
+        return path;
     }
 
     private string Write(MagickFormat format, int frames)

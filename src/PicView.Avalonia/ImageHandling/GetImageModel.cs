@@ -57,7 +57,8 @@ public static class GetImageModel
         None,
         WebP,
         Gif,
-        Avif
+        Avif,
+        Png
     }
 
     /// <param name="Decoder">The decoder to run.</param>
@@ -334,11 +335,15 @@ public static class GetImageModel
 
             MagickFormat.Png or MagickFormat.Png00 or MagickFormat.Png8 or MagickFormat.Png24 or MagickFormat.Png32
                 or MagickFormat.Png48 or MagickFormat.Png64 =>
-                new DecodePlan(standard, TryShellFirst: IsEightBitGray(magickImage)),
+                // The platform's imaging component gives an 8-bit gray PNG before any animation check, so one is
+                // always shown as a still
+                IsEightBitGray(magickImage)
+                    ? new DecodePlan(standard, TryShellFirst: true)
+                    : new DecodePlan(standard, AnimationProbe.Png),
 
-            MagickFormat.APng // TODO add animation one day
-                or MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg =>
-                new DecodePlan(standard),
+            MagickFormat.APng => new DecodePlan(standard, AnimationProbe.Png),
+
+            MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg => new DecodePlan(standard),
 
             MagickFormat.Bmp or MagickFormat.Ico or MagickFormat.Icon or MagickFormat.Wbmp =>
                 new DecodePlan(shouldAutoOrient || HasNonSrgbColorProfile(magickImage) ? Decoder.Magick : Decoder.Skia),
@@ -601,6 +606,10 @@ public static class GetImageModel
 
             case AnimationProbe.Avif when ImageAnalyzer.IsAnimated(fileInfo):
                 imageModel.ImageType = ImageType.AnimatedAvif;
+                break;
+
+            case AnimationProbe.Png when ImageAnalyzer.IsAnimated(fileInfo):
+                imageModel.ImageType = ImageType.AnimatedPng;
                 break;
         }
 

@@ -4,6 +4,7 @@ using Avalonia.Media.Imaging;
 using ImageMagick;
 using PicView.Avalonia.ImageHandling;
 using PicView.Core.ImageDecoding;
+using PicView.Tests.Metadata;
 
 namespace PicView.Tests.Imaging;
 
@@ -71,6 +72,32 @@ public class GetImageModelSyncTests : IDisposable
         }
 
         Assert.Equal(ImageType.AnimatedGif, await AssertSameModelAsync(new FileInfo(path)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("png")]
+    [InlineData("apng")]
+    public async Task GetImageModelSync_AnimatedPng_MatchesAsync(string extension)
+    {
+        var path = Path.Combine(_directory, $"animated.{extension}");
+        AnimatedTestFiles.WriteApng(path, [new ApngTestFrame(MagickColors.Red), new ApngTestFrame(MagickColors.Blue)]);
+
+        Assert.Equal(ImageType.AnimatedPng, await AssertSameModelAsync(new FileInfo(path)));
+    }
+
+    // On Windows these load through the platform's imaging component, before any animation check
+    [AvaloniaFact]
+    public async Task GetImageModelSync_AnimatedEightBitGrayPng_StaysAStill()
+    {
+        var file = CreateImage("png", static image =>
+        {
+            image.ColorType = ColorType.Grayscale;
+            image.Depth = 8;
+        });
+        AnimatedTestFiles.InsertAnimationControl(file.FullName, frames: 2);
+
+        Assert.True(ImageAnalyzer.IsAnimated(file));
+        Assert.Equal(ImageType.Bitmap, await AssertSameModelAsync(file));
     }
 
     [AvaloniaFact]
