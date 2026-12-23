@@ -2,6 +2,7 @@ using System.Globalization;
 using ImageMagick;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
+using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 
@@ -100,7 +101,7 @@ public static class BatchResizer
             image.Quality = quality;
         }
 
-        image.Write(destination);
+        MagickFile.Write(image, destination);
         Compress(destination, job.Compression);
     }
 
