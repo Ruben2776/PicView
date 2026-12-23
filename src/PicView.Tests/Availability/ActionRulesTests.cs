@@ -75,6 +75,16 @@ public class ActionRulesTests
         Assert.True(Answer(ActionRule.CanPrint, Shown() with { IsShowingPair = true }));
     }
 
+    [Fact]
+    public void CanResize_OffOnlyInSideBySide()
+    {
+        Assert.True(Answer(ActionRule.CanResize, Shown()));
+        Assert.True(Answer(ActionRule.CanResize, Nothing));
+        Assert.False(Answer(ActionRule.CanResize, Shown() with { IsSideBySide = true }));
+        // The last file is shown alone, and Side-by-Side is still on
+        Assert.False(Answer(ActionRule.CanResize, Shown() with { IsSideBySide = true, IsShowingPair = false }));
+    }
+
     [Theory]
     [InlineData(ImageType.Invalid, false)]
     [InlineData(ImageType.AnimatedGif, false)]
@@ -229,6 +239,8 @@ public class ActionRulesTests
     [InlineData(Actions.Crop, ActionRule.CanCrop)]
     [InlineData(Actions.Print, ActionRule.CanPrint)]
     [InlineData(Actions.SaveAsPDF, ActionRule.CanPrint)]
+    [InlineData(Actions.ResizeWindow, ActionRule.CanResize)]
+    [InlineData(Actions.ResizeImage, ActionRule.CanResize)]
     [InlineData(Actions.OptimizeImage, ActionRule.CanOptimize)]
     [InlineData(Actions.CloseImage, ActionRule.ShowsCloseImage)]
     [InlineData(Actions.Next, ActionRule.CanNavigateForwards)]
@@ -255,15 +267,17 @@ public class ActionRulesTests
     }
 
     /// <summary>
-    /// A window always opens, and its view follows what its Main Window shows, so no Window Action is ruled.
+    /// A window always opens, and its view follows what its Main Window shows, so no Window Action is ruled but
+    /// Resize, which is off in Side-by-Side.
     /// </summary>
     [Fact]
-    public void RuleOf_EveryWindowAction_IsAlways()
+    public void RuleOf_EveryWindowActionButResize_IsAlways()
     {
         var windowActions = typeof(Actions).GetFields()
             .Where(field => field is { IsLiteral: true, FieldType.Name: nameof(String) })
             .Select(field => (string)field.GetRawConstantValue()!)
             .Where(KeybindCategoryDefinition.IsWindowAction)
+            .Where(action => action != Actions.ResizeWindow)
             .ToList();
 
         Assert.Contains(Actions.ConvertWindow, windowActions);

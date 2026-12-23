@@ -119,6 +119,22 @@ public class ActionAvailabilityTests
     }
 
     [Fact]
+    public void SideBySide_TurnsResizeOffWhileItIsOn()
+    {
+        using var vm = NewWindow();
+        ShowFile(vm.WindowTabs.ActiveTab.Value);
+        var availability = vm.Availability;
+        Assert.True(availability.CanResize.Value);
+
+        vm.WindowSettings.IsSideBySide.Value = true;
+        Assert.False(availability.CanResize.Value);
+        Assert.False(availability.Allows(Actions.ResizeWindow));
+
+        vm.WindowSettings.IsSideBySide.Value = false;
+        Assert.True(availability.CanResize.Value);
+    }
+
+    [Fact]
     public void PanoramaOpen_IsFollowed()
     {
         using var vm = NewWindow();

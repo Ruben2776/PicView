@@ -119,7 +119,7 @@
                     Text="{CompiledBinding $parent[Window].((vm:MainWindowViewModel)DataContext).WindowSettings.LoopingText.Value,
                                            Mode=OneWay}"
                     TextMaxWidth="155"
-                    ToolTip.Tip="{CompiledBinding $parent[Window].((vm:MainWindowViewModel)DataContext).Translation.ToggleScroll.Value,
+                    ToolTip.Tip="{CompiledBinding $parent[Window].((vm:MainWindowViewModel)DataContext).Translation.ToggleLooping.Value,
                                                   Mode=OneWay}" />
 
                 <!--  Toggle auto fit  -->

@@ -3,10 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using ImageMagick;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Functions;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.Config;
 using PicView.Core.ImageDecoding;
+using PicView.Core.Keybindings;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.ToolWindows;
@@ -76,6 +78,27 @@ public class ResizeToolTests : IDisposable
             Assert.NotSame(first, vm.ResizeImageViewModel);
             Assert.True(vm.ResizeImageViewModel!.IsNoResize.Value);
             Assert.False(vm.ResizeImageViewModel.ShowReset.Value);
+        });
+
+    [AvaloniaTheory]
+    [InlineData(Actions.ResizeWindow)]
+    [InlineData(Actions.ResizeImage)]
+    public Task ResizeAction_SideBySide_OpensOnlyOnceItIsOff(string action) =>
+        WithResizeAsync(async (window, vm, tab) =>
+        {
+            tab.Display(BitmapModel(8, 4));
+            var tools = window.MainWindowInitializer.ToolWindows;
+            var actions = new FunctionsMapper(vm, window);
+
+            vm.WindowSettings.IsSideBySide.Value = true;
+            await actions.Run(action);
+            TabViewsHarness.Settle(window);
+            Assert.False(tools.IsOpen(SecondaryWindowKind.SingleImageResize));
+
+            vm.WindowSettings.IsSideBySide.Value = false;
+            await actions.Run(action);
+            TabViewsHarness.Settle(window);
+            Assert.True(tools.IsOpen(SecondaryWindowKind.SingleImageResize));
         });
 
     [AvaloniaTheory]

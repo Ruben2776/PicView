@@ -43,6 +43,9 @@ public enum ActionRule
     /// <summary>The image can be printed or saved as a PDF.</summary>
     CanPrint,
 
+    /// <summary>The image can be resized: the window is not showing images side by side.</summary>
+    CanResize,
+
     /// <summary>The file has an extension the optimizer handles.</summary>
     CanOptimize,
 

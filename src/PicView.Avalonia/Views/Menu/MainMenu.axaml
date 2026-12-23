@@ -406,6 +406,7 @@
             Command="{Binding RunActionCommand}"
             CommandParameter="{x:Static keybindings:Actions.ResizeWindow}"
             Header="{Binding Translation.ResizeImage.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanResize.Value}"
             Theme="{StaticResource MainBg}">
             <MenuItem.Icon>
                 <Image

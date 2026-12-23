@@ -45,7 +45,7 @@ An Input Mode that overrides specific Actions, disallows Actions that need a sti
 _Avoid_: Overlay mode, passive mode
 
 **Window Action**:
-An Action whose only effect is to open a window of its own, or bring it forward: About, Settings, Image Information, Effects, Convert, Keybindings, Batch Resize, Resize and File Associations. Crop and Dialog let them run, since the window works outside the main view; an open menu closes as the window opens, and an open pop-up stays. Print is not one, since it may print at once.
+An Action whose only effect is to open a window of its own, or bring it forward: About, Settings, Image Information, Effects, Convert, Keybindings, Batch Resize, Resize and File Associations. Crop and Dialog let them run, since the window works outside the main view; an open menu closes as the window opens, and an open pop-up stays. Print is not one, since it may print at once. Resize does not open in Side-by-Side.
 _Avoid_: Tool Window Action, since Settings, About, Keybindings and File Associations are not Tool Windows
 
 ## Windows
