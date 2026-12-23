@@ -74,10 +74,14 @@ tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
     the Print window still offers Save as PDF.
   - **Cut** falls back to copying the file, matching macOS. Moving the pointer uses X11 `XWarpPointer`
     and is a no-op on pure Wayland sessions.
+  - **Taskbar progress**: reports the current file's position or a download's progress on the launcher icon
+    with the Unity LauncherEntry D-Bus signal (`com.canonical.Unity.LauncherEntry.Update`), which Unity, KDE
+    Plasma, Dash to Dock, Plank and budgie-panel display; stock GNOME Shell ignores it. Requires `gdbus` (GLib)
+    on `PATH`; without it the progress is not shown.
 - **7z and cb7 archives** are extracted with a 7-Zip compatible command line tool found on `PATH` (`7zz`, `7z`
   or `7za`, for example from the `7zip` or `p7zip-full` package). Without one, these archives cannot be opened.
   Other archive formats are read in-app.
   - **Shell thumbnails**: reads the thumbnails the desktop has already cached following the freedesktop.org
     thumbnail specification (`$XDG_CACHE_HOME/thumbnails`, validated against the file's URI and modification
     time). PicView does not generate cache entries itself; missing or stale ones fall back to the built-in decoders.
-- Still stubbed on Linux: taskbar progress and file association registration.
+- Still stubbed on Linux: file association registration.

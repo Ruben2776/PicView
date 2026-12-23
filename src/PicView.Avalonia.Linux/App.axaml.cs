@@ -15,6 +15,7 @@ using PicView.Core.Linux.Cursor;
 using PicView.Core.Linux.FileFunctions;
 using PicView.Core.Linux.FileHandling;
 using PicView.Core.Linux.Imaging;
+using PicView.Core.Linux.Taskbar;
 using PicView.Core.Linux.Wallpaper;
 using PicView.Core.ProcessHandling;
 using PicView.Core.ViewModels;
@@ -69,12 +70,12 @@ public class App : Application, IPlatformSpecificService
 
     public void SetTaskbarProgress(ulong progress, ulong maximum)
     {
-        // No freedesktop standard for taskbar progress; intentionally a no-op
+        LinuxTaskbarProgress.SetProgress(progress, maximum);
     }
 
     public void StopTaskbarProgress()
     {
-        // No freedesktop standard for taskbar progress; intentionally a no-op
+        LinuxTaskbarProgress.Stop();
     }
 
     public void SetCursorPos(int x, int y)
