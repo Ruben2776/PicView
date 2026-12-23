@@ -39,6 +39,8 @@ public class TranslationViewModel
         AlignStepB2.Value = t.AlignStepB2;
         AllowZoomOut.Value = t.AllowZoomOut;
         Altitude.Value = t.Altitude;
+        AlwaysHidden.Value = t.AlwaysHidden;
+        AlwaysVisible.Value = t.AlwaysVisible;
         Animation.Value = t.Animation;
         Animations.Value = t.Animations;
         Appearance.Value = t.Appearance;
@@ -49,6 +51,7 @@ public class TranslationViewModel
         Ascending.Value = t.Ascending;
         Authors.Value = t.Authors;
         AutoFitWindow.Value = t.AutoFitWindow;
+        AutoHide.Value = t.AutoHide;
         AutoPlayMotionPhotos.Value = t.AutoPlayMotionPhotos;
         AutoRecognizePanorama.Value = t.AutoRecognizePanorama;
         AutoRotate.Value = t.AutoRotate;
@@ -64,6 +67,7 @@ public class TranslationViewModel
         CustomizeToolbarButtons.Value = t.CustomizeToolbarButtons;
         TitlebarStyle.Value = t.TitlebarStyle;
         Difference.Value = t.Difference;
+        DockedGallery.Value = t.DockedGallery;
         DockedGalleryItemSize.Value = t.DockedGalleryItemSize;
         DockedGalleryThumbnailStretch.Value = t.DockedGalleryThumbnailStretch;
         DockedLeft.Value = t.DockedLeft;
@@ -503,6 +507,8 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> AlignStepB2 { get; } = new();
     public BindableReactiveProperty<string?> AllowZoomOut { get; } = new();
     public BindableReactiveProperty<string?> Altitude { get; } = new();
+    public BindableReactiveProperty<string?> AlwaysHidden { get; } = new();
+    public BindableReactiveProperty<string?> AlwaysVisible { get; } = new();
     public BindableReactiveProperty<string?> Animation { get; } = new();
     public BindableReactiveProperty<string?> Animations { get; } = new();
     public BindableReactiveProperty<string?> Appearance { get; } = new();
@@ -513,6 +519,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Ascending { get; } = new();
     public BindableReactiveProperty<string?> Authors { get; } = new();
     public BindableReactiveProperty<string?> AutoFitWindow { get; } = new();
+    public BindableReactiveProperty<string?> AutoHide { get; } = new();
     public BindableReactiveProperty<string?> AutoPlayMotionPhotos { get; } = new();
 
     public BindableReactiveProperty<string?> AutoRecognizePanorama { get; } = new();
@@ -529,6 +536,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> CustomizeToolbarButtons { get; } = new();
     public BindableReactiveProperty<string?> TitlebarStyle { get; } = new();
     public BindableReactiveProperty<string?> Difference { get; } = new();
+    public BindableReactiveProperty<string?> DockedGallery { get; } = new();
     public BindableReactiveProperty<string?> DockedGalleryItemSize { get; } = new();
     public BindableReactiveProperty<string?> DockedGalleryThumbnailStretch { get; } = new();
     public BindableReactiveProperty<string?> DockedLeft { get; } = new();

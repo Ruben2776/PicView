@@ -113,6 +113,9 @@ public static class SettingsSearchIndex
         Add(SettingKey.GalleryDockPosition, t.Orientation,
             t.ShowDockedGalleryAtBottom, t.ShowDockedGalleryAtTop, t.ShowDockedGalleryToTheLeft,
             t.ShowDockedGalleryToTheRight, t.Bottom, t.Top, t.Left, t.Right, "Position Dock");
+        Add(SettingKey.GalleryThumbDockMode, t.DockedGallery,
+            t.AlwaysVisible, t.AutoHide, t.AlwaysHidden, t.ShowDockedGallery, t.HideDockedGallery,
+            "Show Hide Hover Auto Hide Overlay Docked Dock Strip");
         Add(SettingKey.ShowDockedGallery, t.ShowDockedGallery,
             t.ShowDockedGalleryWhenUiIsHidden, "Show Open Docked Dock Strip");
         Add(SettingKey.HideDockedGallery, t.HideDockedGallery,
