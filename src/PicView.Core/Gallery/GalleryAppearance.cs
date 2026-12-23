@@ -24,7 +24,9 @@ public readonly record struct GalleryAppearanceInputs(
     GalleryStretchMode DockedStretch,
     GalleryStretchMode ExpandedStretch,
     double ItemSpacing,
-    GalleryDisplayMode ExpandedDisplayMode = GalleryDisplayMode.Grid);
+    GalleryDisplayMode ExpandedDisplayMode = GalleryDisplayMode.Grid,
+    bool IsOverlay = false
+    );
 
 /// <summary>
 ///     How a gallery looks in a given mode and dock position. <see cref="Extent" /> is the docked thickness,
@@ -43,7 +45,8 @@ public readonly record struct GalleryAppearance(
     double ItemSpacing,
     GalleryInsets Margin,
     GalleryInsets Border,
-    double Extent)
+    double Extent,
+    bool IsOverlay = false)
 {
     /// <summary>
     ///     The thickness the gallery has when docked at <see cref="Dock" />: <see cref="Extent" /> when docked, and for an
@@ -87,7 +90,9 @@ public readonly record struct GalleryAppearance(
                     0,
                     GalleryInsets.Zero,
                     border,
-                    dockedExtent)
+                    dockedExtent,
+                    inputs.IsOverlay
+                    )
                 {
                     DockedExtent = dockedExtent
                 };

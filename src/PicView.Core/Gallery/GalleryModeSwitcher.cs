@@ -14,6 +14,7 @@ namespace PicView.Core.Gallery;
 public sealed class GalleryModeSwitcher : IDisposable
 {
     private readonly ReactiveProperty<GalleryMode> _mode = new(GalleryMode.Closed);
+    private readonly ReactiveProperty<GalleryThumbDockMode> _thumbDockMode = new(GalleryThumbDockMode.AlwaysHidden);
     private readonly ReactiveProperty<bool> _isDocked = new(false);
     private readonly ReactiveProperty<bool> _isHidden = new(false);
     private readonly ReactiveProperty<GalleryMode> _shownMode = new(GalleryMode.Closed);
@@ -25,11 +26,6 @@ public sealed class GalleryModeSwitcher : IDisposable
     /// </summary>
     private Func<WindowGallerySettings?>? _currentWindow;
 
-    /// <summary>
-    /// The mode Expanded gives back when it closes: Closed or Docked.
-    /// </summary>
-    private GalleryMode _giveBack = GalleryMode.Closed;
-
     // The two hiders; the gallery is hidden while either holds
     private bool _hiddenByTab;
     private bool _isOverLimit;
@@ -40,9 +36,20 @@ public sealed class GalleryModeSwitcher : IDisposable
     public ReadOnlyReactiveProperty<GalleryMode> Mode => _mode;
 
     /// <summary>
-    /// Whether the tab's gallery is docked, or expanded and gives back docked.
+    /// The tab's non-expanded dock behavior: AlwaysHidden, AlwaysVisible, or AutoHide. While Expanded, this is also
+    /// the mode the gallery returns to when it closes.
+    /// </summary>
+    public ReadOnlyReactiveProperty<GalleryThumbDockMode> ThumbDockMode => _thumbDockMode;
+
+    /// <summary>
+    /// Whether the tab's gallery is docked (AlwaysVisible or AutoHide), or expanded and gives back docked.
     /// </summary>
     public ReadOnlyReactiveProperty<bool> IsDocked => _isDocked;
+
+    /// <summary>
+    /// Whether the tab's docked gallery reserves layout space (AlwaysVisible, not AutoHide or AlwaysHidden).
+    /// </summary>
+    public bool ReservesDockedSpace => _thumbDockMode.Value is GalleryThumbDockMode.AlwaysVisible;
 
     /// <summary>
     /// Whether crop, a Single Image or the file limit hides the gallery.
@@ -78,19 +85,19 @@ public sealed class GalleryModeSwitcher : IDisposable
     /// <summary>
     /// Sets the mode a tab starts in, without animation and without remembering anything.
     /// </summary>
-    public void Start(bool docked)
+    public void Start(GalleryThumbDockMode mode)
     {
-        _giveBack = GalleryMode.Closed;
-        SetMode(docked ? GalleryMode.Docked : GalleryMode.Closed, animate: false);
+        var validMode = Enum.IsDefined(mode) ? mode : GalleryThumbDockMode.AlwaysHidden;
+        ApplyThumbDockMode(validMode, animate: false);
     }
 
     /// <summary>
-    /// Starts docked or closed as the tab's window says a new tab starts; as the record says for a tab with no window.
+    /// Starts in the dock mode the tab's window says a new tab starts in; as the record says for a tab with no window.
     /// </summary>
     public void Start() =>
         Start(OpenWindow() is { } window
-            ? window.StartsDocked.CurrentValue
-            : WindowGallerySettings.StartsDockedWithoutWindow(Settings?.Gallery));
+            ? window.ThumbDockMode.CurrentValue
+            : WindowGallerySettings.ThumbDockWithoutWindow(Settings?.Gallery));
 
     /// <summary>
     /// Hides or shows the gallery for crop or a Single Image, without animation and without changing the mode.
@@ -132,38 +139,41 @@ public sealed class GalleryModeSwitcher : IDisposable
 
         if (_mode.Value is GalleryMode.Expanded)
         {
-            SetMode(_giveBack, animate: true);
+            SetMode(ModeFor(_thumbDockMode.Value), animate: true);
             return;
         }
 
-        _giveBack = _mode.Value;
         SetMode(GalleryMode.Expanded, animate: true);
     }
 
-    public ValueTask ToggleDocked()
+    /// <summary>
+    /// Sets this tab's thumbnail dock mode (AlwaysHidden, AlwaysVisible, or AutoHide) and remembers it for new tabs
+    /// of the window. Refused while hidden; while Expanded, updates what Expanded returns to without collapsing it.
+    /// </summary>
+    public ValueTask SetThumbDockMode(GalleryThumbDockMode mode)
     {
-        if (_isHidden.Value)
+        if (_isHidden.Value || !Enum.IsDefined(mode) || _thumbDockMode.Value == mode)
         {
             return ValueTask.CompletedTask;
         }
 
-        switch (_mode.Value)
+        if (_mode.Value is GalleryMode.Expanded)
         {
-            case GalleryMode.Expanded:
-                _giveBack = _giveBack is GalleryMode.Docked ? GalleryMode.Closed : GalleryMode.Docked;
-                UpdateIsDocked();
-                break;
-            case GalleryMode.Docked:
-                SetMode(GalleryMode.Closed, animate: true);
-                break;
-            default:
-                SetMode(GalleryMode.Docked, animate: true);
-                break;
+            SetThumbDockModeValue(mode);
+        }
+        else
+        {
+            ApplyThumbDockMode(mode, animate: true);
         }
 
-        RememberDocked();
+        RememberThumbDockMode();
         return ValueTask.CompletedTask;
     }
+
+    public ValueTask ToggleDocked() =>
+        SetThumbDockMode(_thumbDockMode.Value is GalleryThumbDockMode.AlwaysHidden
+            ? GalleryThumbDockMode.AlwaysVisible
+            : GalleryThumbDockMode.AlwaysHidden);
 
     /// <summary>
     /// Closes the Expanded Gallery to the mode it gives back, or closes a Docked Gallery.
@@ -178,11 +188,11 @@ public sealed class GalleryModeSwitcher : IDisposable
         switch (_mode.Value)
         {
             case GalleryMode.Expanded:
-                SetMode(_giveBack, animate: true);
+                SetMode(ModeFor(_thumbDockMode.Value), animate: true);
                 break;
             case GalleryMode.Docked:
-                SetMode(GalleryMode.Closed, animate: true);
-                RememberDocked();
+                ApplyThumbDockMode(GalleryThumbDockMode.AlwaysHidden, animate: true);
+                RememberThumbDockMode();
                 break;
         }
 
@@ -196,15 +206,14 @@ public sealed class GalleryModeSwitcher : IDisposable
             return ValueTask.CompletedTask;
         }
 
-        _giveBack = GalleryMode.Closed;
-        SetMode(GalleryMode.Closed, animate: true);
-        RememberDocked();
+        ApplyThumbDockMode(GalleryThumbDockMode.AlwaysHidden, animate: true);
+        RememberThumbDockMode();
         return ValueTask.CompletedTask;
     }
 
     /// <summary>
     /// Sets the edge every Docked Gallery of the tab's window sits at, and docks this tab. While hidden, only the edge
-    /// changes. The tab publishes one Gallery Appearance for it, at the new edge.
+    /// changes. Preserves AutoHide if already active. The tab publishes one Gallery Appearance for it, at the new edge.
     /// </summary>
     public ValueTask DockAt(GalleryDockPosition position)
     {
@@ -212,10 +221,10 @@ public sealed class GalleryModeSwitcher : IDisposable
         {
             // One change: the edge of the shown or hidden gallery
             Remember(static window => window.DockPosition, position);
-            if (!_isHidden.Value && _mode.Value is GalleryMode.Expanded)
+            if (!_isHidden.Value && _mode.Value is GalleryMode.Expanded &&
+                _thumbDockMode.Value is GalleryThumbDockMode.AlwaysHidden)
             {
-                _giveBack = GalleryMode.Docked;
-                UpdateIsDocked();
+                SetThumbDockModeValue(GalleryThumbDockMode.AlwaysVisible);
             }
         }
         else
@@ -231,27 +240,48 @@ public sealed class GalleryModeSwitcher : IDisposable
                 IsMovingTheEdgeToDock = false;
             }
 
-            SetMode(GalleryMode.Docked, animate: true);
+            ApplyThumbDockMode(GalleryThumbDockMode.AlwaysVisible, animate: true);
         }
 
         if (!_isHidden.Value)
         {
-            RememberDocked();
+            RememberThumbDockMode();
         }
 
         return ValueTask.CompletedTask;
     }
 
+    private static GalleryMode ModeFor(GalleryThumbDockMode thumbDockMode) =>
+        thumbDockMode is GalleryThumbDockMode.AlwaysHidden ? GalleryMode.Closed : GalleryMode.Docked;
+
+    private void ApplyThumbDockMode(GalleryThumbDockMode thumbDockMode, bool animate)
+    {
+        var targetMode = ModeFor(thumbDockMode);
+        if (targetMode is GalleryMode.Closed)
+        {
+            // Close ShownMode before clearing ThumbDockMode so subscribers never observe (Docked, AlwaysHidden)
+            SetMode(GalleryMode.Closed, animate);
+            SetThumbDockModeValue(thumbDockMode);
+        }
+        else
+        {
+            // Set ThumbDockMode before opening ShownMode so subscribers never observe (Docked, AlwaysHidden)
+            SetThumbDockModeValue(thumbDockMode);
+            SetMode(GalleryMode.Docked, animate);
+        }
+    }
+
+    private void SetThumbDockModeValue(GalleryThumbDockMode thumbDockMode)
+    {
+        _thumbDockMode.Value = thumbDockMode;
+        _isDocked.Value = thumbDockMode is not GalleryThumbDockMode.AlwaysHidden;
+    }
+
     private void SetMode(GalleryMode mode, bool animate)
     {
         _mode.Value = mode;
-        UpdateIsDocked();
         Publish(animate);
     }
-
-    private void UpdateIsDocked() =>
-        _isDocked.Value = _mode.Value is GalleryMode.Docked ||
-                          _mode.Value is GalleryMode.Expanded && _giveBack is GalleryMode.Docked;
 
     private void Publish(bool animate)
     {
@@ -266,8 +296,8 @@ public sealed class GalleryModeSwitcher : IDisposable
         _changes.OnNext(new GalleryModeChange(from, shown, animate));
     }
 
-    // The docked choice made by hand, for the next tab of the window
-    private void RememberDocked() => Remember(static window => window.StartsDocked, _isDocked.Value);
+    // The dock mode choice made by hand, for the next tab of the window
+    private void RememberThumbDockMode() => Remember(static window => window.ThumbDockMode, _thumbDockMode.Value);
 
     // The window the tab is in now, or null without one or once it closed
     private WindowGallerySettings? OpenWindow() =>
@@ -298,6 +328,6 @@ public sealed class GalleryModeSwitcher : IDisposable
     public void Dispose()
     {
         _changes.Dispose();
-        Disposable.Dispose(_mode, _isDocked, _isHidden, _shownMode);
+        Disposable.Dispose(_mode, _thumbDockMode, _isDocked, _isHidden, _shownMode);
     }
 }

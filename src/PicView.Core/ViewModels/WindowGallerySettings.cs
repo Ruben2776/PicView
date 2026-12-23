@@ -166,14 +166,14 @@ public sealed class WindowGallerySettings : IDisposable
         var values = record ?? new GalleryRecord();
         return new GalleryLook(AcceptedDockedSize(values.DockedGalleryItemSize),
             AcceptedExpandedSize(values.ExpandedGalleryItemSize), values.DockedGalleryStretchMode,
-            values.ExpandedGalleryStretchMode, values.ExpandedGalleryDisplayMode, values.DockPosition, values.GalleryThumbDockMode);
+            values.ExpandedGalleryStretchMode, values.ExpandedGalleryDisplayMode, values.DockPosition);
     }
 
     /// <summary>
     /// Whether a tab with no window (tests) starts with its gallery docked: the record's choice, as a window seeded
     /// from it would have it, or the default without one.
     /// </summary>
-    public static GalleryThumbDockMode StartsDockedWithoutWindow(GalleryRecord? record) => (record ?? new GalleryRecord()).GalleryThumbDockMode;
+    public static GalleryThumbDockMode ThumbDockWithoutWindow(GalleryRecord? record) => (record ?? new GalleryRecord()).GalleryThumbDockMode;
 
     /// <summary>
     /// This window's gallery look, dock edge included, published at once on subscribe and again on each change. The
@@ -188,9 +188,8 @@ public sealed class WindowGallerySettings : IDisposable
             ExpandedGalleryStretchMode,
             ExpandedGalleryDisplayMode,
             DockPosition,
-            ThumbDockMode,
-            static (dockedSize, expandedSize, dockedStretch, expandedStretch, displayMode, dock, thumbDockMode) =>
-                new GalleryLook(dockedSize, expandedSize, dockedStretch, expandedStretch, displayMode, dock, thumbDockMode));
+            static (dockedSize, expandedSize, dockedStretch, expandedStretch, displayMode, dock) =>
+                new GalleryLook(dockedSize, expandedSize, dockedStretch, expandedStretch, displayMode, dock));
 
     /// <summary>The settings of a window opened from this one's window: the same values, started by its own window.</summary>
     public WindowGallerySettings Copy()

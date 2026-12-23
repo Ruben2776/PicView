@@ -35,7 +35,7 @@ public partial class WindowSettingRecordReadsTests
     // LineSpacing, ShowMotionPhotoBadges, GalleryMouseWheelBehavior, HideGalleryAtFileCount), which are not listed.
     // Not seen: the group held in a local first (var g = Settings.Gallery; g.DockPosition), a receiver with a name
     // not listed here, the group and its property split across lines, or a property pattern (is { DockPosition: ... }).
-    [GeneratedRegex(@"\b(Settings|settings|record|existingSettings|appSettings|AppSettings|loaded|config|appConfig)[!?]?\.Gallery[!?]?\.(DockPosition|DockedGalleryStretchMode|ExpandedGalleryStretchMode|ExpandedGalleryDisplayMode|RowsWasLastUsedDisplayMode|DockedGalleryItemSize|ExpandedGalleryItemSize|IsGalleryDocked)\b")]
+    [GeneratedRegex(@"\b(Settings|settings|record|existingSettings|appSettings|AppSettings|loaded|config|appConfig)[!?]?\.Gallery[!?]?\.(DockPosition|DockedGalleryStretchMode|ExpandedGalleryStretchMode|ExpandedGalleryDisplayMode|RowsWasLastUsedDisplayMode|DockedGalleryItemSize|ExpandedGalleryItemSize|IsGalleryDocked|GalleryThumbDockMode)\b")]
     private static partial Regex MovedGalleryRead();
 
     private static readonly string[] SkippedSegments = ["bin", "obj", "PicView.Tests", "PicView.Benchmarks"];
@@ -245,6 +245,7 @@ public partial class WindowSettingRecordReadsTests
     [Theory]
     [InlineData("var p = Settings.Gallery.DockPosition;", true)]
     [InlineData("settings.Gallery!.IsGalleryDocked = true;", true)]
+    [InlineData("settings.Gallery!.GalleryThumbDockMode = GalleryThumbDockMode.AutoHide;", true)]
     [InlineData("var s = record.Gallery?.ExpandedGalleryItemSize;", true)]
     [InlineData("var s = SettingsManager.Settings.Gallery.DockedGalleryItemSize;", true)]
     [InlineData("Settings.Gallery.DockedGalleryStretchMode = x;", true)]
@@ -258,10 +259,12 @@ public partial class WindowSettingRecordReadsTests
     [InlineData("var i = Settings.Gallery.HideGalleryAtFileCount;", false)]
     [InlineData("var p = vm.WindowSettings.Gallery.DockPosition.Value;", false)]
     [InlineData("var p = WindowSettings.Gallery.IsGalleryDocked;", false)]
+    [InlineData("var p = WindowSettings.Gallery.ThumbDockMode;", false)]
     [InlineData("var p = tab.Gallery.DockPosition;", false)]
     [InlineData("var p = windowSettings.Gallery.DockPosition;", false)]
     [InlineData("// Settings.Gallery.DockPosition", false)]
     [InlineData("/// Settings.Gallery.IsGalleryDocked", false)]
+    [InlineData("/// Settings.Gallery.GalleryThumbDockMode", false)]
     public void OffendsMovedGallery_Line_MatchesTheRule(string line, bool expected)
     {
         Assert.Equal(expected, OffendsMovedGallery(line));
