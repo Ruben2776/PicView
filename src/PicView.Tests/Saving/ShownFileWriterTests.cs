@@ -434,6 +434,26 @@ public class ShownFileWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task OverItself_ShowsTheFileWithItsNewLength()
+    {
+        // Read before the write, as the title does; a FileInfo keeps the length it read
+        var path = Path.Combine(_testDirectory, "a.png");
+        using (var image = new MagickImage(MagickColors.Red, 800, 400))
+        {
+            await image.WriteAsync(path, TestContext.Current.CancellationToken);
+        }
+
+        var tab = await LoadTabAsync(path);
+        var before = tab.Model.FileInfo!.Length;
+
+        await new ShownFileWriter(static () => null).WriteAsync(tab,
+            new ShownFileWrite(WriteSource.SaveSource, new WriteEdits(Width: 4), new WriteDestination.OverItself()));
+
+        Assert.NotEqual(before, tab.Model.FileInfo!.Length);
+        Assert.Equal(new FileInfo(path).Length, tab.Model.FileInfo.Length);
+    }
+
+    [Fact]
     public async Task OverItself_ArchivePage_ShowsItAgain()
     {
         var page = TempFileManager.GetNewTempFilePath("page.png");

@@ -1,5 +1,6 @@
 using ImageMagick;
 using PicView.Core.BatchResize;
+using PicView.Core.Extensions;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -203,6 +204,21 @@ public class ResizeImageViewModelSaveTests : IDisposable
         Assert.Equal((4u, 2u), (resizeVm.OriginalPixelWidth.Value, resizeVm.OriginalPixelHeight.Value));
         Assert.Equal(("4", "2"), (resizeVm.DesiredPixelWidth.Value, resizeVm.DesiredPixelHeight.Value));
         Assert.False(resizeVm.ShowReset.Value);
+    }
+
+    [Fact]
+    public async Task SaveImage_Docked_ShowsTheFileSizeAsSaved()
+    {
+        var path = WriteImage("a.png", 800, 400);
+        var (_, resizeVm, _) = await CreateAsync(path);
+        resizeVm.State.Value = ToolWindowState.DockedLeft;
+        var before = resizeVm.OriginalFileSize.Value;
+        resizeVm.DesiredPixelWidth.Value = "4";
+
+        await resizeVm.SaveImage();
+
+        Assert.NotEqual(before, resizeVm.OriginalFileSize.Value);
+        Assert.Equal(new FileInfo(path).Length.GetReadableFileSize(), resizeVm.OriginalFileSize.Value);
     }
 
     [Fact]
