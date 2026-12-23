@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -14,6 +15,7 @@ public static class FreedesktopThumbnailCache
 {
     private const string ThumbnailUriKey = "Thumb::URI";
     private const string ThumbnailMTimeKey = "Thumb::MTime";
+    private const string ThumbnailSizeKey = "Thumb::Size";
 
     // Characters GLib's g_filename_to_uri leaves unescaped in the path of a file URI. The cache file name is
     // the MD5 of that URI, so matching the desktop's escaping is what makes the lookup find its thumbnails.
@@ -33,8 +35,8 @@ public static class FreedesktopThumbnailCache
 
     /// <summary>
     ///     Returns the path of the cached thumbnail the desktop has already made for <paramref name="imagePath" />
-    ///     at a size of at least <paramref name="requestedSize" /> pixels, or null when there is none or the
-    ///     cached thumbnail is stale (its stored URI or modification time no longer matches the file).
+    ///     at a size of at least <paramref name="requestedSize" /> pixels, or null when there is none or every
+    ///     cached thumbnail is stale (its stored URI, modification time or file size no longer matches the file).
     /// </summary>
     public static string? FindThumbnail(string imagePath, int requestedSize)
     {
@@ -43,24 +45,27 @@ public static class FreedesktopThumbnailCache
             return null;
         }
 
-        var sizeDirectory = GetSizeDirectory(requestedSize);
+        var sizeDirectoryIndex = GetSizeDirectoryIndex(requestedSize);
         var thumbnailsDirectory = GetThumbnailsDirectory();
-        if (sizeDirectory is null || thumbnailsDirectory is null)
+        if (sizeDirectoryIndex < 0 || thumbnailsDirectory is null)
         {
             return null;
         }
 
         string fullPath;
         long modifiedSeconds;
+        long fileLength;
         try
         {
             fullPath = Path.GetFullPath(imagePath);
-            if (!File.Exists(fullPath))
+            var file = new FileInfo(fullPath);
+            if (!file.Exists)
             {
                 return null;
             }
 
-            modifiedSeconds = new DateTimeOffset(File.GetLastWriteTimeUtc(fullPath)).ToUnixTimeSeconds();
+            fileLength = file.Length;
+            modifiedSeconds = new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeSeconds();
         }
         catch (Exception)
         {
@@ -68,8 +73,20 @@ public static class FreedesktopThumbnailCache
         }
 
         var uri = BuildFileUri(fullPath);
-        var thumbnailPath = Path.Combine(thumbnailsDirectory, sizeDirectory, ComputeThumbnailFileName(uri));
-        return IsThumbnailOf(thumbnailPath, uri, modifiedSeconds) ? thumbnailPath : null;
+        var fileName = ComputeThumbnailFileName(uri);
+
+        // File managers write to different size folders depending on the display scale, so try every folder
+        // that is large enough (smallest first) instead of only the smallest one.
+        for (var i = sizeDirectoryIndex; i < SizeDirectories.Length; i++)
+        {
+            var thumbnailPath = Path.Combine(thumbnailsDirectory, SizeDirectories[i].Directory, fileName);
+            if (IsThumbnailOf(thumbnailPath, uri, modifiedSeconds, fileLength))
+            {
+                return thumbnailPath;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -107,39 +124,48 @@ public static class FreedesktopThumbnailCache
     }
 
     /// <summary>
-    ///     Returns the name of the size directory holding thumbnails large enough for
-    ///     <paramref name="requestedSize" /> pixels, or null when the request is larger than the largest size.
+    ///     Returns the name of the smallest size directory large enough for <paramref name="requestedSize" />
+    ///     pixels, or null when the request is larger than the largest size.
     /// </summary>
     internal static string? GetSizeDirectory(int requestedSize)
+    {
+        var index = GetSizeDirectoryIndex(requestedSize);
+        return index < 0 ? null : SizeDirectories[index].Directory;
+    }
+
+    internal static int GetSizeDirectoryIndex(int requestedSize)
     {
         if (requestedSize <= 0)
         {
             requestedSize = 1;
         }
 
-        foreach (var (directory, size) in SizeDirectories)
+        for (var i = 0; i < SizeDirectories.Length; i++)
         {
-            if (requestedSize <= size)
+            if (requestedSize <= SizeDirectories[i].Size)
             {
-                return directory;
+                return i;
             }
         }
 
-        return null;
+        return -1;
     }
 
     /// <summary>
     ///     Returns whether the PNG at <paramref name="thumbnailPath" /> exists, is readable as a PNG and its
-    ///     Thumb::URI and Thumb::MTime text chunks match the values expected for the source file.
+    ///     Thumb::URI, Thumb::MTime (and Thumb::Size when present) text chunks match the source file.
     /// </summary>
-    internal static bool IsThumbnailOf(string thumbnailPath, string expectedUri, long expectedModifiedSeconds)
+    internal static bool IsThumbnailOf(string thumbnailPath, string expectedUri, long expectedModifiedSeconds,
+        long expectedFileLength)
     {
         try
         {
             using var stream = new FileStream(thumbnailPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            return TryReadThumbnailMetadata(stream, out var uri, out var modifiedSeconds) &&
-                   string.Equals(uri, expectedUri, StringComparison.Ordinal) &&
-                   modifiedSeconds == expectedModifiedSeconds;
+            return TryReadThumbnailMetadata(stream, out var metadata) &&
+                   string.Equals(metadata.Uri, expectedUri, StringComparison.Ordinal) &&
+                   metadata.ModifiedSeconds == expectedModifiedSeconds &&
+                   !metadata.InvalidSize &&
+                   (metadata.Size is not { } size || size == expectedFileLength);
         }
         catch (Exception)
         {
@@ -164,10 +190,9 @@ public static class FreedesktopThumbnailCache
         return Path.Combine(cacheHome, "thumbnails");
     }
 
-    private static bool TryReadThumbnailMetadata(Stream stream, out string? uri, out long? modifiedSeconds)
+    private static bool TryReadThumbnailMetadata(Stream stream, out ThumbnailMetadata metadata)
     {
-        uri = null;
-        modifiedSeconds = null;
+        metadata = default;
 
         Span<byte> signature = stackalloc byte[8];
         if (!TryReadExactly(stream, signature) || !signature.SequenceEqual(PngSignature))
@@ -179,21 +204,32 @@ public static class FreedesktopThumbnailCache
         while (TryReadExactly(stream, header))
         {
             var length = BinaryPrimitives.ReadUInt32BigEndian(header);
-            var isText = header[4] == (byte)'t' && header[5] == (byte)'E' && header[6] == (byte)'X' && header[7] == (byte)'t';
-            if (length > MaxTextChunkLength || stream.Position + length + 4 > stream.Length)
+            var chunkEnd = stream.Position + (long)length + 4;
+            if (chunkEnd > stream.Length)
             {
                 return false;
             }
 
-            if (isText)
+            var type = header[4..8];
+            if (type.SequenceEqual("IEND"u8))
             {
+                break;
+            }
+
+            if (type.SequenceEqual("tEXt"u8) || type.SequenceEqual("zTXt"u8) || type.SequenceEqual("iTXt"u8))
+            {
+                if (length > MaxTextChunkLength)
+                {
+                    return false;
+                }
+
                 var data = new byte[length];
                 if (!TryReadExactly(stream, data))
                 {
                     return false;
                 }
 
-                ReadTextChunk(data, ref uri, ref modifiedSeconds);
+                ReadTextChunk(data, type, ref metadata);
             }
             else
             {
@@ -201,17 +237,12 @@ public static class FreedesktopThumbnailCache
             }
 
             stream.Position += 4; // CRC
-
-            if (header[4] == (byte)'I' && header[5] == (byte)'E' && header[6] == (byte)'N' && header[7] == (byte)'D')
-            {
-                break;
-            }
         }
 
-        return uri is not null && modifiedSeconds.HasValue;
+        return metadata.Uri is not null && metadata.ModifiedSeconds.HasValue && !metadata.InvalidSize;
     }
 
-    private static void ReadTextChunk(byte[] data, ref string? uri, ref long? modifiedSeconds)
+    private static void ReadTextChunk(byte[] data, ReadOnlySpan<byte> type, ref ThumbnailMetadata metadata)
     {
         var separator = Array.IndexOf(data, (byte)0);
         if (separator <= 0)
@@ -220,15 +251,108 @@ public static class FreedesktopThumbnailCache
         }
 
         var keyword = Encoding.Latin1.GetString(data, 0, separator);
-        if (keyword is ThumbnailUriKey)
+        string? value;
+        if (type.SequenceEqual("tEXt"u8))
         {
-            uri = Encoding.Latin1.GetString(data, separator + 1, data.Length - separator - 1);
+            value = ReadPlainText(data, separator);
         }
-        else if (keyword is ThumbnailMTimeKey &&
-                 long.TryParse(Encoding.Latin1.GetString(data, separator + 1, data.Length - separator - 1),
-                     NumberStyles.None, CultureInfo.InvariantCulture, out var value))
+        else if (type.SequenceEqual("zTXt"u8))
         {
-            modifiedSeconds = value;
+            value = ReadCompressedText(data, separator);
+        }
+        else
+        {
+            value = ReadInternationalText(data, separator);
+        }
+
+        if (value is not null)
+        {
+            metadata.SetValue(keyword, value);
+        }
+    }
+
+    private static string ReadPlainText(byte[] data, int separator) =>
+        separator + 1 >= data.Length
+            ? string.Empty
+            : Encoding.Latin1.GetString(data, separator + 1, data.Length - separator - 1);
+
+    private static string? ReadCompressedText(byte[] data, int separator)
+    {
+        // zTXt: keyword, NUL, compression method (must be 0), zlib-compressed Latin-1 text.
+        if (separator + 1 >= data.Length || data[separator + 1] != 0)
+        {
+            return null;
+        }
+
+        return TryDecompress(data.AsSpan(separator + 2), out var text) ? Encoding.Latin1.GetString(text) : null;
+    }
+
+    private static string? ReadInternationalText(byte[] data, int separator)
+    {
+        // iTXt: keyword, NUL, compression flag, compression method, language tag, NUL,
+        // translated keyword, NUL, UTF-8 text (zlib-compressed when the compression flag is 1).
+        var index = separator + 1;
+        if (index + 1 >= data.Length)
+        {
+            return null;
+        }
+
+        var compressionFlag = data[index];
+        var compressionMethod = data[index + 1];
+        if (compressionFlag > 1 || (compressionFlag == 1 && compressionMethod != 0))
+        {
+            return null;
+        }
+
+        var languageEnd = Array.IndexOf(data, (byte)0, index + 2);
+        if (languageEnd < 0)
+        {
+            return null;
+        }
+
+        var translatedKeywordEnd = Array.IndexOf(data, (byte)0, languageEnd + 1);
+        if (translatedKeywordEnd < 0)
+        {
+            return null;
+        }
+
+        var textStart = translatedKeywordEnd + 1;
+        if (compressionFlag == 1)
+        {
+            return TryDecompress(data.AsSpan(textStart), out var decompressed)
+                ? Encoding.UTF8.GetString(decompressed)
+                : null;
+        }
+
+        return Encoding.UTF8.GetString(data, textStart, data.Length - textStart);
+    }
+
+    private static bool TryDecompress(ReadOnlySpan<byte> compressed, out byte[] text)
+    {
+        text = [];
+        try
+        {
+            using var input = new MemoryStream(compressed.ToArray(), writable: false);
+            using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+            using var output = new MemoryStream();
+            var buffer = new byte[4096];
+            int read;
+            while ((read = zlib.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (output.Length + read > MaxTextChunkLength)
+                {
+                    return false;
+                }
+
+                output.Write(buffer, 0, read);
+            }
+
+            text = output.ToArray();
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
         }
     }
 
@@ -242,6 +366,55 @@ public static class FreedesktopThumbnailCache
         catch (EndOfStreamException)
         {
             return false;
+        }
+    }
+
+    private struct ThumbnailMetadata
+    {
+        public string? Uri;
+        public long? ModifiedSeconds;
+        public long? Size;
+        public bool InvalidSize;
+
+        public void SetValue(string keyword, string value)
+        {
+            switch (keyword)
+            {
+                case ThumbnailUriKey:
+                    Uri = value;
+                    break;
+                case ThumbnailMTimeKey:
+                    if (TryParseSeconds(value, out var modifiedSeconds))
+                    {
+                        ModifiedSeconds = modifiedSeconds;
+                    }
+
+                    break;
+                case ThumbnailSizeKey:
+                    if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var size))
+                    {
+                        Size = size;
+                    }
+                    else
+                    {
+                        InvalidSize = true;
+                    }
+
+                    break;
+            }
+        }
+
+        // Some thumbnailers (tumbler on Xfce) write Thumb::MTime with a fractional part; compare whole seconds.
+        private static bool TryParseSeconds(string value, out long seconds)
+        {
+            var span = value.AsSpan();
+            var dot = span.IndexOf('.');
+            if (dot >= 0)
+            {
+                span = span[..dot];
+            }
+
+            return long.TryParse(span, NumberStyles.None, CultureInfo.InvariantCulture, out seconds);
         }
     }
 }
