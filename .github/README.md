@@ -176,7 +176,7 @@ Changing the file extension will convert the image to the respective format.
 <br>
 
 ## File support
-> *   **Common:** .jpg .jpeg .jpe .png .bmp .tif .tiff .gif .ico .jfif .webp .svg .svgz
+> *   **Common:** .jpg .jpeg .jpe .png .apng .bmp .tif .tiff .gif .ico .jfif .webp .svg .svgz
 > *   **Advanced:** .psd .psb .xcf .jxl .heic .heif .jp2 .hdr .tga .dds
 > *   **Archive:** .zip .7zip .7z .rar .cbr .cb7 .cbt .cbz .xz .bzip2 .gzip .tar .wim .iso .cab
 > *   **RAW:** .3fr .arw .cr2 .cr3 .crw .dcr .dng .erf .kdc .mdc .mef .mos .mrw .nef .nrw .orf .pef .raf .raw .rw2 .srf .x3f

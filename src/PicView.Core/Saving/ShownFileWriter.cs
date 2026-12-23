@@ -637,7 +637,7 @@ public sealed class ShownFileWriter
         CancellationToken cancellationToken)
     {
         image.Format = SaveImageFileHelper.FormatFor(Path.GetExtension(path), image.Format);
-        await image.WriteAsync(path, cancellationToken).ConfigureAwait(false);
+        await MagickFile.WriteAsync(image, path, cancellationToken).ConfigureAwait(false);
 
         // The last chance to stop, as a compression runs to its end
         cancellationToken.ThrowIfCancellationRequested();

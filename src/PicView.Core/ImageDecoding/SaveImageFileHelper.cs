@@ -44,7 +44,7 @@ public static class SaveImageFileHelper
             }
             else if (path is not null)
             {
-                await magickImage.ReadAsync(path).ConfigureAwait(false);
+                await MagickFile.ReadAsync(magickImage, path).ConfigureAwait(false);
             }
             else
             {
@@ -131,7 +131,7 @@ public static class SaveImageFileHelper
             // ---> Core Fix: Never write directly onto the file you just read
             if (destination is not null)
             {
-                await magickImage.WriteAsync(!keepExt ? Path.ChangeExtension(destination, ext) : destination)
+                await MagickFile.WriteAsync(magickImage, !keepExt ? Path.ChangeExtension(destination, ext) : destination)
                     .ConfigureAwait(false);
                 writtenFile = destination;
             }
@@ -142,7 +142,7 @@ public static class SaveImageFileHelper
                 var tempFile = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(path)}_tmp{Path.GetExtension(path)}");
 
                 tempDestination = tempFile;
-                await magickImage.WriteAsync(!keepExt ? Path.ChangeExtension(tempFile, ext) : tempFile)
+                await MagickFile.WriteAsync(magickImage, !keepExt ? Path.ChangeExtension(tempFile, ext) : tempFile)
                     .ConfigureAwait(false);
 
                 // Now move - overwrite
@@ -200,7 +200,7 @@ public static class SaveImageFileHelper
     {
         ".webp" => MagickFormat.WebP,
         ".jpeg" or ".jpg" => MagickFormat.Jpeg,
-        ".png" => MagickFormat.Png,
+        ".png" or ".apng" => MagickFormat.Png,
         ".jxl" => MagickFormat.Jxl,
         ".avif" => MagickFormat.Avif,
         ".heic" => MagickFormat.Heic,

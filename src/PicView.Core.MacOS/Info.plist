@@ -68,6 +68,7 @@
                     <string>public.xpixmap-image</string>
                     <string>com.ruben2776.picview.jpe</string>
                     <string>com.ruben2776.picview.jfif</string>
+                    <string>com.ruben2776.picview.apng</string>
                     <string>com.ruben2776.picview.wbmp</string>
                     <string>com.ruben2776.picview.psd</string>
                     <string>com.ruben2776.picview.psb</string>
@@ -168,6 +169,21 @@
                     <array><string>jfif</string></array>
                     <key>public.mime-type</key>
                     <string>image/jpeg</string>
+                </dict>
+            </dict>
+            <dict>
+                <key>UTTypeIdentifier</key>
+                <string>com.ruben2776.picview.apng</string>
+                <key>UTTypeConformsTo</key>
+                <array><string>public.png</string></array>
+                <key>UTTypeDescription</key>
+                <string>Animated PNG Image</string>
+                <key>UTTypeTagSpecification</key>
+                <dict>
+                    <key>public.filename-extension</key>
+                    <array><string>apng</string></array>
+                    <key>public.mime-type</key>
+                    <string>image/apng</string>
                 </dict>
             </dict>
             <dict>

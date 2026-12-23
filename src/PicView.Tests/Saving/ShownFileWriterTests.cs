@@ -843,6 +843,20 @@ public class ShownFileWriterTests : IDisposable
         Assert.Equal(header, bytes[..header.Length]);
     }
 
+    // The file keeps the source's format for an extension that names none, which would put a JPEG in an .apng
+    [Fact]
+    public async Task Copy_JpegToApng_WritesAPng()
+    {
+        var tab = CreateTab(WriteImage("source.jpg", MagickColors.Red, 2, 1));
+        var destination = Path.Combine(_testDirectory, "other.apng");
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab, CopyTo(destination));
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        var bytes = await File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken);
+        Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G'], bytes[..4]);
+    }
+
     [Theory]
     [InlineData("other.jpg", true)]
     [InlineData("other.png", false)]

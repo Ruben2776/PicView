@@ -240,6 +240,7 @@ public class LinuxDesktopEntryTests : IDisposable
     [InlineData("photo.jpg", "image/jpeg")]
     [InlineData("photo.JPEG", "image/jpeg")]
     [InlineData("photo.png", "image/png")]
+    [InlineData("photo.apng", "image/apng")]
     [InlineData("photo.webp", "image/webp")]
     [InlineData("photo.unknown", null)]
     public void GetMimeTypeFromExtension_MapsCommonImageFormats(string fileName, string? expected)
