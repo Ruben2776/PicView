@@ -6,6 +6,7 @@ public enum ImageType
     AnimatedGif,
     AnimatedWebp,
     AnimatedAvif,
+    AnimatedPng,
     Bitmap,
     Svg,
     MotionPhoto,

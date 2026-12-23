@@ -5,6 +5,7 @@ using ImageMagick;
 using PicView.Avalonia.AnimatedImage;
 using PicView.Core.Animation;
 using PicView.Core.ImageDecoding;
+using PicView.Tests.Metadata;
 
 namespace PicView.Tests.AnimatedImage;
 
@@ -14,6 +15,7 @@ public class AnimationDecoderTests
     [InlineData(ImageType.AnimatedGif, "gif")]
     [InlineData(ImageType.AnimatedWebp, "webp")]
     [InlineData(ImageType.AnimatedAvif, "avif")]
+    [InlineData(ImageType.AnimatedPng, "png")]
     public void Create_ThreeFrameFile_ReportsSizeAndDurations(ImageType type, string extension)
     {
         var path = CreateAnimatedFile(extension, 10);
@@ -36,6 +38,7 @@ public class AnimationDecoderTests
     [InlineData(ImageType.AnimatedGif, "gif")]
     [InlineData(ImageType.AnimatedWebp, "webp")]
     [InlineData(ImageType.AnimatedAvif, "avif")]
+    [InlineData(ImageType.AnimatedPng, "png")]
     public void RenderFrame_OutOfOrder_DrawsTheAskedFrame(ImageType type, string extension)
     {
         var path = CreateAnimatedFile(extension, 10);
@@ -89,6 +92,7 @@ public class AnimationDecoderTests
     [InlineData(ImageType.AnimatedGif, "gif")]
     [InlineData(ImageType.AnimatedWebp, "webp")]
     [InlineData(ImageType.AnimatedAvif, "avif")]
+    [InlineData(ImageType.AnimatedPng, "png")]
     public void RenderFrame_SameIndexIntoFreshTarget_DrawsTheFrameThere(ImageType type, string extension)
     {
         var path = CreateAnimatedFile(extension, 10);
@@ -117,6 +121,7 @@ public class AnimationDecoderTests
     [InlineData(ImageType.AnimatedGif, "gif")]
     [InlineData(ImageType.AnimatedWebp, "webp")]
     [InlineData(ImageType.AnimatedAvif, "avif")]
+    [InlineData(ImageType.AnimatedPng, "png")]
     public void RenderFrame_IndexOutOfRange_Throws(ImageType type, string extension)
     {
         var path = CreateAnimatedFile(extension, 10);
@@ -171,6 +176,17 @@ public class AnimationDecoderTests
     private static string CreateAnimatedFile(string extension, uint delay)
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.{extension}");
+        if (extension is "png")
+        {
+            // ImageMagick writes no animated PNG
+            AnimatedTestFiles.WriteApng(path,
+            [
+                new ApngTestFrame(MagickColors.Red), new ApngTestFrame(MagickColors.Green),
+                new ApngTestFrame(MagickColors.Blue)
+            ]);
+            return path;
+        }
+
         var format = extension switch
         {
             "gif" => MagickFormat.Gif,
