@@ -36,13 +36,18 @@ public sealed class SdMetadata
     public string? StealthDetail { get; set; }
 
     /// <summary>
+    /// Whether the payload was found in an animated WebP. Writing it would encode the file again, which keeps one frame.
+    /// </summary>
+    public bool IsAnimatedWebP { get; set; }
+
+    /// <summary>
     /// True when the data can be written back: A1111 text in a PNG <c>parameters</c> chunk, or in the
-    /// Exif UserComment of a JPEG or WebP.
+    /// Exif UserComment of a JPEG or a WebP that is not animated.
     /// </summary>
     public bool IsEditable => Format == SdFormat.A1111 &&
                               ((Source == SdSource.PngText && Container == SdContainer.Png &&
                                 PngKeyword == "parameters") ||
-                               (Source == SdSource.ExifUserComment &&
+                               (Source == SdSource.ExifUserComment && !IsAnimatedWebP &&
                                 Container is SdContainer.Jpeg or SdContainer.WebP));
 }
 

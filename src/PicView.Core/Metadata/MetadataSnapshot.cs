@@ -18,7 +18,8 @@ namespace PicView.Core.Metadata;
 /// <param name="Orientation">The image's orientation, which some formats keep outside the Exif profile; its codes are
 /// the Exif codes, <see cref="ExifOrientation.None"/> when it has none.</param>
 /// <param name="AiMetadata">The AI Metadata stored in the file, not the one hidden in its pixels.</param>
-/// <param name="IsExifWritable">Whether <see cref="ExifWriter"/> can write the Exif of <paramref name="Format"/>.</param>
+/// <param name="IsExifWritable">Whether <see cref="ExifWriter"/> can write the file's Exif: it writes
+/// <paramref name="Format"/>, and the file is not animated, as a write keeps one frame.</param>
 /// <param name="IsStealthCandidate">Whether the pixels are worth scanning for hidden AI Metadata.</param>
 /// <param name="HasFile">Whether the file existed and was pinged.</param>
 public sealed record MetadataSnapshot(

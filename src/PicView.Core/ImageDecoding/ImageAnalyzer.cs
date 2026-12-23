@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using ImageMagick;
 using PicView.Core.DebugTools;
+using PicView.Core.Metadata;
 
 namespace PicView.Core.ImageDecoding;
 
@@ -268,7 +269,42 @@ public static class ImageAnalyzer
     private static bool IsSequenceBrand(ReadOnlySpan<byte> brand) =>
         brand.SequenceEqual("avis"u8) || brand.SequenceEqual("msf1"u8);
 
-    private static bool TryRead(FileStream stream, Span<byte> buffer) =>
+    /// <summary>
+    /// Whether <paramref name="stream"/> holds an animated PNG: one with an acTL chunk, which comes before the image
+    /// data. Apart from <see cref="IsAnimated"/>, which says whether PicView plays a file: it shows an animated PNG as
+    /// a still, and so does ImageMagick, whose frame count does not tell either.
+    /// </summary>
+    internal static bool IsAnimatedPng(Stream stream)
+    {
+        if (!PngTextChunkReader.IsPng(stream))
+        {
+            return false;
+        }
+
+        stream.Position = PngTextChunkReader.Signature.Length;
+        Span<byte> chunk = stackalloc byte[8];
+        while (TryRead(stream, chunk))
+        {
+            ReadOnlySpan<byte> type = chunk[4..];
+            if (type.SequenceEqual("acTL"u8))
+            {
+                return true;
+            }
+
+            // A CRC of 4 bytes follows every chunk's data
+            var length = BinaryPrimitives.ReadUInt32BigEndian(chunk) + 4L;
+            if (type.SequenceEqual("IDAT"u8) || length > stream.Length - stream.Position)
+            {
+                return false;
+            }
+
+            stream.Position += length;
+        }
+
+        return false;
+    }
+
+    private static bool TryRead(Stream stream, Span<byte> buffer) =>
         stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false) == buffer.Length;
 
     /// <summary>

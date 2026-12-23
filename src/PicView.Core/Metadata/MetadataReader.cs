@@ -47,7 +47,7 @@ public static class MetadataReader
                 magick.Depth,
                 orientation,
                 aiMetadata,
-                ExifWriter.CanWrite(format),
+                ExifWriter.CanWrite(format) && !IsAnimated(file, format),
                 aiMetadata is null && IsStealthCandidate(file),
                 HasFile: true);
         }
@@ -106,6 +106,26 @@ public static class MetadataReader
 
         // Formats such as camera RAW keep their metadata in attributes rather than a profile
         return MagickAttributeExifMapper.Map(magick);
+    }
+
+    /// <summary>
+    /// Whether the PNG or WebP <paramref name="file"/> is animated. Of the formats whose Exif is written, a JPEG never is.
+    /// </summary>
+    private static bool IsAnimated(FileInfo file, MagickFormat format)
+    {
+        if (format is MagickFormat.WebP)
+        {
+            return ImageAnalyzer.IsAnimated(file);
+        }
+
+        if (format is not MagickFormat.Png)
+        {
+            return false;
+        }
+
+        using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        return ImageAnalyzer.IsAnimatedPng(stream);
     }
 
     /// <summary>

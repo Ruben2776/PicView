@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ImageMagick;
 using PicView.Core.DebugTools;
+using PicView.Core.ImageDecoding;
 
 namespace PicView.Core.Metadata;
 
@@ -51,6 +52,8 @@ public static class SdMetadataReader
             {
                 fromExif.Source = SdSource.ExifUserComment;
                 fromExif.Container = container;
+                fromExif.IsAnimatedWebP = container is SdContainer.WebP && fileInfo is not null &&
+                                          ImageAnalyzer.IsAnimated(fileInfo);
                 return fromExif;
             }
 

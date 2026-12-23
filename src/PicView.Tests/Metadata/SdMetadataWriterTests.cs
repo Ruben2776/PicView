@@ -61,6 +61,56 @@ public class SdMetadataWriterTests
         }
     }
 
+    // A WebP is encoded again, which would keep only the first frame
+    [Fact]
+    public async Task WriteAsync_AnimatedWebP_IsNotEditableAndFileUnchanged()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview_sd_{Guid.NewGuid():N}.webp");
+        try
+        {
+            AnimatedTestFiles.WriteWebP(path, OldPayload);
+            var file = new FileInfo(path);
+            var current = MetadataReader.Read(file).AiMetadata;
+            Assert.NotNull(current);
+            Assert.Equal("old prompt", current.Prompt);
+            var before = File.ReadAllBytes(path);
+
+            Assert.False(current.IsEditable);
+            Assert.False(await SdMetadataWriter.WriteAsync(file, current, NewPayload));
+
+            Assert.Equal(before, File.ReadAllBytes(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // Only the text chunk is replaced, so the animation is still there and the prompt stays editable
+    [Fact]
+    public async Task WriteAsync_AnimatedPng_ReadsBackAndKeepsEveryFrame()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview_sd_{Guid.NewGuid():N}.png");
+        try
+        {
+            AnimatedTestFiles.WritePng(path, OldPayload);
+            var file = new FileInfo(path);
+            var current = MetadataReader.Read(file).AiMetadata;
+            Assert.NotNull(current);
+            Assert.True(current.IsEditable);
+
+            Assert.True(await SdMetadataWriter.WriteAsync(file, current, OldPayload.Replace("old", "new")));
+
+            Assert.Equal("new prompt", MetadataReader.Read(file).AiMetadata?.Prompt);
+            Assert.Equal(["IHDR", "acTL", "fcTL", "IDAT", "fcTL", "fdAT", "tEXt", "IEND"],
+                AnimatedTestFiles.ChunkTypes(File.ReadAllBytes(path)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public async Task WriteAsync_WebP_ReadsBack()
     {

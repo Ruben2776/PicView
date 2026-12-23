@@ -115,8 +115,7 @@
                 CommandParameter="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value}"
                 Header="{CompiledBinding Translation.RemoveImageData.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
+                IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value,
                                             FallbackValue=False}"
                 x:Name="RemoveImageDataMenuItem">
                 <MenuItem.Icon>
