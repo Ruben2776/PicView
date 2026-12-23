@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace PicView.Core.Svg.Parsing;
@@ -45,7 +46,32 @@ internal readonly record struct SvgFileText(string Text, Encoding Encoding, bool
     /// <summary>The bytes of <see cref="Text" />, uncompressed.</summary>
     public byte[] Encode()
     {
-        var bytes = Encoding.GetBytes(Text);
+        var bytes = Encoding.GetBytes(ReferenceEquals(Encoding, Encoding.Latin1) ? WithReferences(Text) : Text);
         return HasMark ? [.. Encoding.Preamble, .. bytes] : bytes;
+    }
+
+    // A character Latin-1 does not have was a reference in the file, in an attribute value that was read and written
+    // again, so it is written as one
+    private static string WithReferences(string text)
+    {
+        if (!text.AsSpan().ContainsAnyExceptInRange('\0', '\u00FF'))
+        {
+            return text;
+        }
+
+        var written = new StringBuilder(text.Length + 16);
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (rune.Value > 0xFF)
+            {
+                written.Append(CultureInfo.InvariantCulture, $"&#x{rune.Value:X};");
+            }
+            else
+            {
+                written.Append((char)rune.Value);
+            }
+        }
+
+        return written.ToString();
     }
 }

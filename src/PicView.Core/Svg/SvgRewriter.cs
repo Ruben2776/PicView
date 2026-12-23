@@ -130,7 +130,8 @@ public static class SvgRewriter
 
         // A plain group would leave a percentage measured against the new viewBox, and take the root's children out of
         // reach of its child selectors. A nested svg of the old viewBox keeps both, but PicView's own parser does not
-        // draw it, so it is written only where it is needed
+        // draw it, so it is written only where it is needed. A selector on the root by its id, its class or :root does not
+        // find the nested svg (ADR-0043)
         var isNested = (outline.MeasuresViewport && (turned.Width, turned.Height) != (original.Width, original.Height)) ||
                        (outline.HasChildSelector && orientation != Orientation.Upright);
         if (isNested || orientation != Orientation.Upright)
@@ -244,26 +245,26 @@ public static class SvgRewriter
         return orientation.IsFlipped ? turn.Then(new SvgMatrix(-1, 0, 0, 1, 2 * x + turned.Width, 0)) : turn;
     }
 
-    // The style with its width named height and its height named width. A style's size wins over the attributes
+    // The style with its width named height and its height named width, and so their limits, such as max-width. A style's
+    // size wins over the attributes
     private static string? WithSwappedSize(string? style)
     {
         return style is null ? null : string.Join(';', Declarations(style).Select(static declaration =>
         {
             var property = Property(declaration);
-            var other = property.Equals(Width, StringComparison.OrdinalIgnoreCase) ? Height
-                : property.Equals(Height, StringComparison.OrdinalIgnoreCase) ? Width
-                : null;
-            if (other is null)
+            if (!IsSize(property))
             {
                 return declaration;
             }
 
-            var start = declaration.IndexOf(property, StringComparison.Ordinal);
-            return declaration[..start] + other + declaration[(start + property.Length)..];
+            var isWidth = property.EndsWith(Width, StringComparison.OrdinalIgnoreCase);
+            var end = declaration.IndexOf(property, StringComparison.Ordinal) + property.Length;
+            return declaration[..(end - (isWidth ? Width : Height).Length)] + (isWidth ? Height : Width) +
+                   declaration[end..];
         }));
     }
 
-    // The style without a width and height, or null when nothing else is in it
+    // The style without a width and height or their limits, or null when nothing else is in it
     private static string? WithoutSize(string? style)
     {
         if (style is null)
@@ -272,10 +273,7 @@ public static class SvgRewriter
         }
 
         var all = Declarations(style);
-        var kept = all.Where(static declaration =>
-            Property(declaration) is var property &&
-            !property.Equals(Width, StringComparison.OrdinalIgnoreCase) &&
-            !property.Equals(Height, StringComparison.OrdinalIgnoreCase)).ToList();
+        var kept = all.Where(static declaration => !IsSize(Property(declaration))).ToList();
         if (kept.Count == all.Count)
         {
             return style;
@@ -284,6 +282,9 @@ public static class SvgRewriter
         var text = string.Join(';', kept).Trim();
         return text.Length == 0 ? null : text;
     }
+
+    private static bool IsSize(string property) => property.ToLowerInvariant() is
+        Width or "min-width" or "max-width" or Height or "min-height" or "max-height";
 
     private static string Property(string declaration)
     {
@@ -393,14 +394,19 @@ public static class SvgRewriter
 
         /// <summary>
         ///     Puts the drawing in a group with <paramref name="transform" />, and in an svg that shows
-        ///     <paramref name="viewport" /> as it stands, for each that is given.
+        ///     <paramref name="viewport" /> as it stands, for each that is given. The definitions before the drawing are left
+        ///     out unless they are measured against that viewport too, and the title unless a selector counts the children.
         /// </summary>
         public void WrapDrawing(SvgMatrix? transform, Box? viewport)
         {
-            if (outline.Drawing is not { } drawing)
+            if (outline.Children is not { } children)
             {
                 return;
             }
+
+            var start = outline.HasSiblingSelector ? children.First
+                : viewport is not null ? children.Definitions
+                : children.Drawing;
 
             var open = new StringBuilder();
             var close = string.Empty;
@@ -422,21 +428,21 @@ public static class SvgRewriter
 
             // On lines of their own where the drawing and the root's end tag are
             var indent = string.Empty;
-            if (TryGetIndent(drawing.Start, out var drawingIndent, out var newLine))
+            if (TryGetIndent(start, out var startIndent, out var newLine))
             {
-                indent = drawingIndent;
+                indent = startIndent;
                 open.Append(newLine).Append(indent);
             }
 
-            _edits.Add((drawing.Start, drawing.Start, open.ToString()));
-            if (TryGetIndent(drawing.End, out _, out newLine))
+            _edits.Add((start, start, open.ToString()));
+            if (TryGetIndent(children.End, out _, out newLine))
             {
-                var lineStart = outline.LineStart(drawing.End);
+                var lineStart = outline.LineStart(children.End);
                 _edits.Add((lineStart, lineStart, indent + close + newLine));
             }
             else
             {
-                _edits.Add((drawing.End, drawing.End, close));
+                _edits.Add((children.End, children.End, close));
             }
         }
 
@@ -444,8 +450,10 @@ public static class SvgRewriter
         {
             var text = new StringBuilder(svg.Length + 256);
             var position = 0;
-            // A stable sort, so what is added at one place keeps its order
-            foreach (var (start, end, replacement) in _edits.OrderBy(static edit => edit.Start))
+            // What is added at a place comes before what is removed from there. A stable sort, so what is added at one place
+            // keeps its order
+            foreach (var (start, end, replacement) in _edits.OrderBy(static edit => edit.Start)
+                         .ThenBy(static edit => edit.End))
             {
                 text.Append(svg, position, start - position).Append(replacement);
                 position = end;

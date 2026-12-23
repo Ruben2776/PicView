@@ -102,7 +102,7 @@ public static class RenameHelper
         var result = await vm.Core.Writer.WriteAsync(tab,
             new ShownFileWrite(WriteSource.SaveSource, default, new WriteDestination.Replace(newPath)))
             .ConfigureAwait(false);
-        FileSavingService.ShowIfSvgHasNoSize(vm, result);
+        FileSavingService.ShowIfSvgNotSaved(tab, vm, result);
         return result.Outcome is WriteOutcome.Written;
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Xml;
@@ -290,6 +291,40 @@ public class SvgRewriterTests
             width: 200), StringComparison.Ordinal);
     }
 
+    [Theory]
+    // The first attribute goes and another is added in its place
+    [InlineData("width=\"24\" viewBox=\"0 0 24 12\"", 1, 0, "height=\"24\" viewBox=\"0 0 12 24\"")]
+    [InlineData("style=\"width:100px;height:50px\" width=\"100\" height=\"50\"", 0, 200,
+        "viewBox=\"0 0 100 50\" width=\"200\" height=\"100\"")]
+    public void TryRewrite_FirstAttributeRemoved_AddsTheOthersInItsPlace(string root, int quarterTurns, uint width,
+        string expected)
+    {
+        Assert.StartsWith($"<svg {expected} {Ns}>", Rewrite($"<svg {root} {Ns}><g/></svg>",
+            new Orientation(quarterTurns, false), width), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TryRewrite_StyleLimitsTheSize_TurnsTheLimitAndDropsItOnAResize()
+    {
+        // As Mermaid exports: the limit would hold the drawing at its old size
+        const string svg = $"<svg {Ns} width=\"100%\" style=\"max-width: 100px;color:red\" viewBox=\"0 0 100 50\"/>";
+
+        Assert.Contains("style=\"max-height: 100px;color:red\"", Rewrite(svg, Right), StringComparison.Ordinal);
+        Assert.Contains("style=\"color:red\"", Rewrite(svg, width: 300), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TryRewrite_Latin1StyleWithAnotherCharacter_KeepsItAsAReference()
+    {
+        var file = Encoding.Latin1.GetBytes(
+            $"<svg {Ns} style=\"width:9px;font-family:'&#x4E2D;&#x1F600;å'\" viewBox=\"0 0 9 5\"/>");
+
+        Assert.True(SvgRewriter.TryRewrite(file, Right, 0, 0, false, gzip: false, out var written));
+
+        Assert.Contains("style=\"height:9px;font-family:&apos;&#x4E2D;&#x1F600;å&apos;\"",
+            Encoding.Latin1.GetString(written), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TryRewrite_Svgz_IsReadAndWrittenGzipped()
     {
@@ -449,18 +484,75 @@ public class SvgRewriterTests
     }
 
     [Fact]
+    public void TryRewrite_PercentLengthsInLeadingDefs_AreInTheNestedSvgToo()
+    {
+        const string defs = "<defs><clipPath id=\"c\"><rect width=\"100%\" height=\"100%\"/></clipPath></defs>";
+
+        Assert.Equal(
+            $"<svg {Ns} viewBox=\"0 0 50 100\"><title>T</title><g transform=\"matrix(0 1 -1 0 50 0)\">" +
+            "<svg x=\"0\" y=\"0\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\" overflow=\"visible\">" +
+            $"{defs}<g clip-path=\"url(#c)\"/></svg></g></svg>",
+            Rewrite($"<svg {Ns} viewBox=\"0 0 100 50\"><title>T</title>{defs}<g clip-path=\"url(#c)\"/></svg>", Right));
+    }
+
+    [Theory]
+    [InlineData("<g transform-origin=\"center\"/>")]
+    [InlineData("<g style=\"transform-origin:center\"/>")]
+    [InlineData("<style>g { transform-origin: center }</style><g/>")]
+    public void TryRewrite_QuarterTurnWithATransformOrigin_KeepsTheViewportItIsMeasuredAgainst(string body)
+    {
+        Assert.Contains("overflow=\"visible\"", Rewrite($"<svg {Ns} viewBox=\"0 0 100 50\">{body}</svg>", Right),
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("rect:nth-child(3) { fill: red }")]
+    [InlineData("@media screen { style + rect { fill: red } }")]
+    [InlineData("title ~ rect { fill: red }")]
+    public void TryRewrite_SelectorsByPosition_KeepAllChildrenTogether(string css)
+    {
+        const string rest = "</style><rect width=\"1\"/><rect width=\"2\"/>";
+
+        Assert.Equal(
+            $"<svg {Ns} viewBox=\"0 0 9 9\"><g transform=\"matrix(-1 0 0 1 9 0)\"><title>T</title><style>{css}{rest}" +
+            "</g></svg>",
+            Rewrite($"<svg {Ns} viewBox=\"0 0 9 9\"><title>T</title><style>{css}{rest}</svg>", Flipped));
+    }
+
+    [Fact]
+    public void TryRewrite_SelectorCharactersOutsideSelectors_AddNoNestedSvg()
+    {
+        const string head = "<style>@font-face { src: url(data:font/woff2;base64,AA+B/~) } a { content: '>' }</style>";
+
+        Assert.Equal($"<svg {Ns} viewBox=\"0 0 9 9\">{head}<g transform=\"matrix(-1 0 0 1 9 0)\"><g/></g></svg>",
+            Rewrite($"<svg {Ns} viewBox=\"0 0 9 9\">{head}<g/></svg>", Flipped));
+    }
+
+    [Fact]
+    public void TryRewrite_UndeclaredPrefix_IsStillEdited()
+    {
+        // Not sound XML with namespaces, but ImageMagick draws it, so PicView shows it
+        const string body = "<use xlink:href=\"#a\" inkscape:label=\"b\"/>";
+        const string root = $"{Ns} sodipodi:docname=\"a.svg\" viewBox=\"0 0 9 9\"";
+
+        Assert.True(SvgRewriter.StatesSize($"<svg {root}>{body}</svg>"));
+        Assert.Equal($"<svg {root}><g transform=\"matrix(-1 0 0 1 9 0)\">{body}</g></svg>",
+            Rewrite($"<svg {root}>{body}</svg>", Flipped));
+    }
+
+    [Fact]
     public void TryRewrite_UnderDanishCulture_WritesInvariantNumbers()
     {
-        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        var previous = CultureInfo.CurrentCulture;
         try
         {
-            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("da-DK");
+            CultureInfo.CurrentCulture = new CultureInfo("da-DK");
             Assert.Contains("height=\"16.5\"", Rewrite($"<svg {Ns} viewBox=\"0 0 100 33\"/>", width: 50),
                 StringComparison.Ordinal);
         }
         finally
         {
-            System.Globalization.CultureInfo.CurrentCulture = previous;
+            CultureInfo.CurrentCulture = previous;
         }
     }
 }

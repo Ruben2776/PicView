@@ -290,6 +290,31 @@ public class FileSavingServiceTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Save_TurnedSvgThatIsNotSoundXml_KeepsTheFileAndTellsTheUser(bool isSaveAs)
+    {
+        // The attribute is there twice
+        var (service, tab, vm) = await TurnedSvgAsync("width=\"2\" height=\"1\" height=\"1\"");
+        var source = tab.FileInfo.Value!.FullName;
+        var svg = await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken);
+        var previous = TranslationManager.Swap(new LanguageModel { UnexpectedError = "Failed" });
+        try
+        {
+            Assert.False(isSaveAs
+                ? await service.SaveToAsync(tab, Path.Combine(_tempDir, "copy.svg"))
+                : await service.SaveAsync(tab));
+
+            Assert.Equal("Failed", vm.ToolTip!.ToolTipMessageSource.Value);
+            Assert.Equal(svg, await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            TranslationManager.Swap(previous);
+        }
+    }
+
     // A tab showing a turned SVG with the size given by its root's attributes, and a service that saves it
     private async Task<(FileSavingService Service, TabViewModel Tab, MainWindowViewModel Vm)> TurnedSvgAsync(string size)
     {
