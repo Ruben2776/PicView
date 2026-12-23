@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PicView.Core.Config;
+using PicView.Core.Gallery;
 
 namespace PicView.Tests.Config;
 
@@ -151,5 +152,89 @@ public class SettingsMigrationTests
 
         Assert.NotNull(defaults.Animation);
         Assert.False(defaults.Animation.DisableFadeAnimation);
+    }
+
+    [Fact]
+    public void EnsureSettings_FromVersion34_MapsIsGalleryDockedTrue_ToAlwaysVisible()
+    {
+        var settings = new AppSettings
+        {
+            Version = 3.4,
+            Gallery = new PicView.Core.Config.Gallery { IsGalleryDocked = true }
+        };
+
+        settings = SettingsManager.EnsureSettings(settings);
+
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, settings.Gallery!.GalleryThumbDockMode);
+        Assert.Null(settings.Gallery.IsGalleryDocked);
+    }
+
+    [Fact]
+    public void EnsureSettings_FromVersion34_MapsIsGalleryDockedFalse_ToAlwaysHidden()
+    {
+        var settings = new AppSettings
+        {
+            Version = 3.4,
+            Gallery = new PicView.Core.Config.Gallery { IsGalleryDocked = false }
+        };
+
+        settings = SettingsManager.EnsureSettings(settings);
+
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, settings.Gallery!.GalleryThumbDockMode);
+        Assert.Null(settings.Gallery.IsGalleryDocked);
+    }
+
+    [Theory]
+    [InlineData(GalleryThumbDockMode.AlwaysHidden)]
+    [InlineData(GalleryThumbDockMode.AlwaysVisible)]
+    [InlineData(GalleryThumbDockMode.AutoHide)]
+    public void EnsureSettings_AtVersion35_KeepsGalleryThumbDockMode(GalleryThumbDockMode mode)
+    {
+        var settings = new AppSettings
+        {
+            Version = 3.5,
+            Gallery = new PicView.Core.Config.Gallery { GalleryThumbDockMode = mode }
+        };
+
+        settings = SettingsManager.EnsureSettings(settings);
+
+        Assert.Equal(mode, settings.Gallery!.GalleryThumbDockMode);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(7)]
+    public void EnsureSettings_GalleryThumbDockModeOutOfRange_FallsBackToAlwaysHidden(int mode)
+    {
+        var settings = new AppSettings
+        {
+            Version = 3.5,
+            Gallery = new PicView.Core.Config.Gallery { GalleryThumbDockMode = (GalleryThumbDockMode)mode }
+        };
+
+        settings = SettingsManager.EnsureSettings(settings);
+
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, settings.Gallery!.GalleryThumbDockMode);
+    }
+
+    [Fact]
+    public void EnsureSettings_LegacyJsonWithIsGalleryDockedTrue_MigratesToAlwaysVisible()
+    {
+        const string json = """{"Version":3.4,"Gallery":{"IsGalleryDocked":true}}""";
+        var loaded = SettingsManager.EnsureSettings(
+            JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings)!);
+
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, loaded.Gallery!.GalleryThumbDockMode);
+        Assert.Null(loaded.Gallery.IsGalleryDocked);
+    }
+
+    [Fact]
+    public void GetDefaults_GalleryThumbDockMode_IsAlwaysHidden_AndLegacyFlagIsNull()
+    {
+        var defaults = SettingsManager.GetDefaults();
+
+        Assert.NotNull(defaults.Gallery);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, defaults.Gallery.GalleryThumbDockMode);
+        Assert.Null(defaults.Gallery.IsGalleryDocked);
     }
 }

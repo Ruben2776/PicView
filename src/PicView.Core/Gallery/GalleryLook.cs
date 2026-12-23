@@ -16,7 +16,8 @@ public readonly record struct GalleryLook(
     GalleryStretchMode DockedStretch,
     GalleryStretchMode ExpandedStretch,
     GalleryDisplayMode ExpandedDisplayMode,
-    GalleryDockPosition Dock)
+    GalleryDockPosition Dock,
+    GalleryThumbDockMode ThumbDockMode)
 {
     /// <summary>
     /// The height the gallery's thumbnails are asked for at with this look.
