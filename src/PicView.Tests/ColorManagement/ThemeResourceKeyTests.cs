@@ -12,6 +12,10 @@ public partial class ThemeResourceKeyTests
     [GeneratedRegex(@"\bGet(?:Brush|Color|SolidColorBrush|Arc)\([^;]*?""(\w+)""\)")]
     private static partial Regex UsedInCode();
 
+    // Brushes and images looked up by name, as in this.TryFindResource("PasteBrush", ...)
+    [GeneratedRegex(@"\b(?:TryFindResource|FindResource)\(\s*""(\w+)""")]
+    private static partial Regex LookedUpInCode();
+
     [GeneratedRegex(@"x:Key=""(\w+)""")]
     private static partial Regex Defined();
 
@@ -27,7 +31,9 @@ public partial class ThemeResourceKeyTests
 
         var used = axaml.SelectMany(x => UsedInAxaml().Matches(x.Text).Select(m => (x.File, Key: m.Groups[1].Value)))
             .Concat(ReadSources("*.cs")
-                .SelectMany(x => UsedInCode().Matches(x.Text).Select(m => (x.File, Key: m.Groups[1].Value))))
+                .SelectMany(x => UsedInCode().Matches(x.Text).Select(m => (x.File, Key: m.Groups[1].Value)))
+                .Concat(ReadSources("*.cs")
+                    .SelectMany(x => LookedUpInCode().Matches(x.Text).Select(m => (x.File, Key: m.Groups[1].Value)))))
             .ToList();
         Assert.NotEmpty(used);
 

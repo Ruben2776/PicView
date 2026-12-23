@@ -5,7 +5,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Navigation;
@@ -32,12 +31,8 @@ public partial class StartUpMenu : UserControl
 
     private void StartUpMenu_Loaded(object? sender, RoutedEventArgs e)
     {
-        SelectFileButton.PointerEntered += SelectFileButtonOnPointerEntered;
-        SelectFileButton.PointerExited  += SelectFileButtonOnPointerExited;
         SelectFileButton.Click += SelectFileButtonOnClick;
 
-        OpenLastFileButton.PointerEntered += OpenLastFileLabelOnPointerEntered;
-        OpenLastFileButton.PointerExited += OpenLastFileLabelOnPointerExited;
         OpenLastFileButton.Click += OpenLastFileButtonOnClick;
         
         // The last file is part of File History, so the button follows it
@@ -67,8 +62,6 @@ public partial class StartUpMenu : UserControl
                 DebugHelper.LogError<StartUpMenu>(nameof(StartUpMenu), nameof(StartUpMenu_Loaded)));
         }
 
-        PasteButton.PointerEntered += PasteButtonOnPointerEntered;
-        PasteButton.PointerExited += PasteButtonOnPointerExited;
         PasteButton.AddHandler(PointerPressedEvent, PasteClick, RoutingStrategies.Tunnel);
     }
 
@@ -95,60 +88,6 @@ public partial class StartUpMenu : UserControl
         _ = UINavigationHelper.OpenLastFile(mainWindow, vm).ConfigureAwait(false);
     }
 
-    private void PasteButtonOnPointerExited(object? sender, PointerEventArgs e)
-    {
-        if (!this.TryFindResource("PasteBrush", Application.Current.RequestedThemeVariant, out var brush))
-        {
-            return;
-        }
-
-        if (!this.TryFindResource("StartUpMenuForeground", Application.Current.RequestedThemeVariant, out var color))
-        {
-            return;
-        }
-
-        var pasteBrush = brush as SolidColorBrush;
-        pasteBrush.Color = color as Color? ?? default;
-    }
-
-    private void PasteButtonOnPointerEntered(object? sender, PointerEventArgs e)
-    {
-        if (!this.TryFindResource("PasteBrush", Application.Current.RequestedThemeVariant, out var brush))
-        {
-            return;
-        }
-
-        var selectFileBrush = brush as SolidColorBrush;
-        selectFileBrush.Color = ColorManager.PrimaryAccentColor;
-    }
-
-    private void OpenLastFileLabelOnPointerExited(object? sender, PointerEventArgs e)
-    {
-        if (!this.TryFindResource("OpenLastFileBrush", Application.Current.RequestedThemeVariant, out var brush))
-        {
-            return;
-        }
-
-        if (!this.TryFindResource("StartUpMenuForeground", Application.Current.RequestedThemeVariant, out var color))
-        {
-            return;
-        }
-
-        var selectFileBrush = brush as SolidColorBrush;
-        selectFileBrush.Color = color as Color? ?? default;
-    }
-
-    private void OpenLastFileLabelOnPointerEntered(object? sender, PointerEventArgs e)
-    {
-        if (!this.TryFindResource("OpenLastFileBrush", Application.Current.RequestedThemeVariant, out var brush))
-        {
-            return;
-        }
-
-        var selectFileBrush = brush as SolidColorBrush;
-        selectFileBrush.Color = ColorManager.PrimaryAccentColor;
-    }
-
     private void SelectFileButtonOnClick(object? sender, RoutedEventArgs e)
     {
         // There is problems with DataContext and commands, so just use event
@@ -157,33 +96,6 @@ public partial class StartUpMenu : UserControl
             return;
         }
         _ = FilePicker.SelectAndLoadFile(mainWindow, vm).ConfigureAwait(false);
-    }
-
-    private void SelectFileButtonOnPointerExited(object? sender, PointerEventArgs e)
-    {
-        if (!this.TryFindResource("SelectFileBrush", Application.Current.RequestedThemeVariant, out var brush))
-        {
-            return;
-        }
-
-        if (!this.TryFindResource("StartUpMenuForeground", Application.Current.RequestedThemeVariant, out var color))
-        {
-            return;
-        }
-
-        var selectFileBrush = brush as SolidColorBrush;
-        selectFileBrush.Color = color as Color? ?? default;
-    }
-
-    private void SelectFileButtonOnPointerEntered(object? sender, PointerEventArgs e)
-    {
-        if (!this.TryFindResource("SelectFileBrush", Application.Current.RequestedThemeVariant, out var brush))
-        {
-            return;
-        }
-        
-        var selectFileBrush = brush as SolidColorBrush;
-        selectFileBrush.Color = ColorManager.PrimaryAccentColor;
     }
 
     public void ResponsiveSize(double width)
@@ -251,16 +163,10 @@ public partial class StartUpMenu : UserControl
         _fileHistorySubscription?.Dispose();
         _fileHistorySubscription = null;
 
-        SelectFileButton.PointerEntered -= SelectFileButtonOnPointerEntered;
-        SelectFileButton.PointerExited -= SelectFileButtonOnPointerExited;
         SelectFileButton.Click -= SelectFileButtonOnClick;
         
-        OpenLastFileButton.PointerEntered -= OpenLastFileLabelOnPointerEntered;
-        OpenLastFileButton.PointerExited -= OpenLastFileLabelOnPointerExited;
         OpenLastFileButton.Click -= OpenLastFileButtonOnClick;
         
-        PasteButton.PointerEntered -= PasteButtonOnPointerEntered;
-        PasteButton.PointerExited -= PasteButtonOnPointerExited;
         PasteButton.RemoveHandler(PointerPressedEvent, PasteClick);
     }
 }
