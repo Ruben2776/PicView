@@ -174,7 +174,7 @@ public static class SvgFileReader
     }
 
     /// <summary>Decompresses gzip data, stopping as soon as the output passes <paramref name="maxBytes" />.</summary>
-    private static async Task<byte[]> GunzipAsync(byte[] compressed, int maxBytes, CancellationToken ct)
+    internal static async Task<byte[]> GunzipAsync(byte[] compressed, int maxBytes, CancellationToken ct)
     {
         using var source = new MemoryStream(compressed);
         var gzip = new GZipStream(source, CompressionMode.Decompress);
