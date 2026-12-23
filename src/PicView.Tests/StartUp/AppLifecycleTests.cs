@@ -149,15 +149,14 @@ public class AppLifecycleTests : IAsyncDisposable
             await app.ShutdownAsync();
         }
 
+        await WaitUntilShutDownAsync();
+
         foreach (var window in _provider.Created)
         {
             window.Close();
         }
 
-        if (Directory.Exists(_folder))
-        {
-            Directory.Delete(_folder, true);
-        }
+        await DeleteFolderAsync();
 
         // A closed window's save starts in a continuation of its Closing handler, so it must have reached the config
         // gate before the backups wait on that gate
@@ -167,6 +166,38 @@ public class AppLifecycleTests : IAsyncDisposable
         _batchResizeConfigBackup.Dispose();
         _effectsConfigBackup.Dispose();
         _imageInfoConfigBackup.Dispose();
+    }
+
+    // ShutdownAsync returns at once when App Shutdown is already running, as after a test closes the last window, so its
+    // save can still be on the way
+    private async Task WaitUntilShutDownAsync()
+    {
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while (_exits < _apps.Count && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(_exits >= _apps.Count, "App Shutdown did not end in time");
+    }
+
+    // App Shutdown does not wait for background reads, such as of an image's size, and one still going keeps its file
+    // from being deleted
+    private async Task DeleteFolderAsync()
+    {
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while (Directory.Exists(_folder))
+        {
+            try
+            {
+                Directory.Delete(_folder, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(10);
+            }
+        }
     }
 
     [AvaloniaFact]
