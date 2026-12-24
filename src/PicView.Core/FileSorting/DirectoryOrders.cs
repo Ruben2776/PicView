@@ -1,3 +1,4 @@
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
 using R3;
@@ -10,7 +11,10 @@ namespace PicView.Core.FileSorting;
 /// </summary>
 /// <param name="fileManager">The order the platform's file manager shows a folder in; null where it is not asked.</param>
 /// <param name="askLimit">How long a Load waits for the file manager's answer; half a second by default.</param>
-public sealed class DirectoryOrders(IFolderOrderSource? fileManager = null, TimeSpan? askLimit = null)
+/// <param name="save">Saves the App Settings once a sort changes the Default File Order; null saves nothing, as for a
+/// tab with no services.</param>
+public sealed class DirectoryOrders(IFolderOrderSource? fileManager = null, TimeSpan? askLimit = null,
+    CoalescedSave? save = null)
 {
     private readonly TimeSpan _askLimit = askLimit ?? TimeSpan.FromMilliseconds(500);
 
@@ -145,7 +149,13 @@ public sealed class DirectoryOrders(IFolderOrderSource? fileManager = null, Time
     public async ValueTask SortAsync(string? directory, FileOrder order, bool reshuffle = false,
         FileOrder? asDefault = null)
     {
-        (asDefault ?? order).StoreAsDefault(Settings);
+        var newDefault = asDefault ?? order;
+        if (newDefault != Default)
+        {
+            newDefault.StoreAsDefault(Settings);
+            save?.Soon();
+        }
+
         await SetAsync(directory, order, reshuffle).ConfigureAwait(false);
     }
 

@@ -1284,6 +1284,23 @@ public class AppLifecycleTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task SortAction_SavesTheDefaultFileOrderAtOnce()
+    {
+        Settings.Sorting.SortPreference = (int)SortFilesBy.Name;
+        Settings.Sorting.Ascending = true;
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var vm = ViewModelOf(app.MainWindows.Open[0]);
+        var savesBefore = _sharedFiles.Saves;
+        var settingsSavesBefore = Volatile.Read(ref _settingsSaves);
+
+        await vm.ActionRunner!.Run(Actions.SortFilesBySize);
+
+        Assert.Equal(settingsSavesBefore + 1, Volatile.Read(ref _settingsSaves));
+        Assert.Equal(savesBefore, _sharedFiles.Saves);
+    }
+
+    [AvaloniaFact]
     public async Task SortFilesByDateAction_SetsTheDateField_AndItsCheckMark()
     {
         Settings.Sorting.SortPreference = (int)SortFilesBy.Name;

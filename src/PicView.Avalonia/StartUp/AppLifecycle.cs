@@ -569,7 +569,7 @@ public sealed class AppLifecycle
             new TabServices(_core.SharedCache, thumbnails, fileWatcher, imageLoader,
                 platform, _core.AppSettings)
             {
-                Orders = new DirectoryOrders(platform.FolderOrders),
+                Orders = new DirectoryOrders(platform.FolderOrders, save: _core.SettingsSave),
                 Dates = new FileDates(platform.FileDates),
                 TakenDates = new FileDates(new ExifFileDates())
             },
