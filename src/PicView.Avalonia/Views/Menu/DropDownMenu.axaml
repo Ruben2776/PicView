@@ -165,6 +165,23 @@
                         <customControls:TextIconButton
                             Background="Transparent"
                             Classes="hover"
+                            Command="{CompiledBinding WindowTabs.ActiveTab.Value.Gallery.SetThumbDockModeCommand}"
+                            CommandParameter="{x:Static gallery:GalleryThumbDockMode.AutoHide}"
+                            DockPanel.Dock="Top"
+                            Focusable="True"
+                            Foreground="{DynamicResource MainTextColor}"
+                            Icon="{StaticResource GalleryImage}"
+                            IconHeight="14"
+                            IconMargin="0,0,7,0"
+                            IconWidth="14"
+                            IsEnabled="{CompiledBinding !WindowTabs.ActiveTab.Value.Gallery.IsThumbDockModeAutoHide.Value}"
+                            IsTabStop="True"
+                            Padding="15,7,15,7"
+                            Text="{CompiledBinding Translation.AutoHide.Value, Mode=OneWay}"
+                            x:Name="AutoHideDockButton" />
+                        <customControls:TextIconButton
+                            Background="Transparent"
+                            Classes="hover"
                             Command="{CompiledBinding WindowTabs.ActiveTab.Value.Gallery.CloseCommand}"
                             CornerRadius="0,0,8,8"
                             Data="{StaticResource CloseGeometry}"

@@ -114,12 +114,8 @@ public static class SettingsSearchIndex
             t.ShowDockedGalleryAtBottom, t.ShowDockedGalleryAtTop, t.ShowDockedGalleryToTheLeft,
             t.ShowDockedGalleryToTheRight, t.Bottom, t.Top, t.Left, t.Right, "Position Dock");
         Add(SettingKey.GalleryThumbDockMode, t.DockedGallery,
-            t.AlwaysVisible, t.AutoHide, t.AlwaysHidden, t.ShowDockedGallery, t.HideDockedGallery,
-            "Show Hide Hover Auto Hide Overlay Docked Dock Strip");
-        Add(SettingKey.ShowDockedGallery, t.ShowDockedGallery,
-            t.ShowDockedGalleryWhenUiIsHidden, "Show Open Docked Dock Strip");
-        Add(SettingKey.HideDockedGallery, t.HideDockedGallery,
-            t.Close, "Hide Close Remove Docked Dock Strip");
+            t.AlwaysVisible, t.AutoHide, t.AlwaysHidden, t.ShowDockedGallery, t.ShowDockedGalleryWhenUiIsHidden,
+            t.HideDockedGallery, t.Close, "Show Open Hide Close Hover Auto Hide Overlay Docked Dock Strip");
         Add(SettingKey.MotionPhotoBadges, t.ShowMotionPhotoBadges,
             t.MotionPhoto, "Badge Live Photo");
         Add(SettingKey.DockedGalleryItemSize, t.DockedGalleryItemSize,
