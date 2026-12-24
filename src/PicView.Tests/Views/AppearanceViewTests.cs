@@ -7,7 +7,6 @@ using PicView.Core.ColorHandling;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
 using PicView.Tests.Config;
-using R3;
 
 namespace PicView.Tests.Views;
 
@@ -22,7 +21,6 @@ public class AppearanceViewTests
 
     public AppearanceViewTests()
     {
-        ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
         SetDefaults();
         Settings.UIProperties.BgColorChoice = (int)BackgroundType.Transparent;
         Settings.UIProperties.IsConstrainBackgroundColorEnabled = false;
@@ -114,11 +112,5 @@ public class AppearanceViewTests
         Assert.Equal((int)BackgroundType.Transparent, Settings.UIProperties.BgColorChoice);
         window.Close();
         core.SettingsViewModel.Dispose();
-    }
-
-    private sealed class MockFrameProvider : FrameProvider
-    {
-        public override long GetFrameCount() => 0;
-        public override void Register(IFrameRunnerWorkItem callback) => callback.MoveNext(0);
     }
 }

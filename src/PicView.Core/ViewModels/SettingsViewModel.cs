@@ -12,7 +12,6 @@ namespace PicView.Core.ViewModels;
 
 public class SettingsViewModel : IDisposable
 {
-    private readonly GlobalSettingsViewModel _globalSettings;
     private readonly ExtraSettings _extra;
     private readonly Stack<NavigationState> _backStack = new();
     private DisposableBag _disposables;
@@ -35,7 +34,6 @@ public class SettingsViewModel : IDisposable
 
     public SettingsViewModel(TranslationViewModel translation, GlobalSettingsViewModel globalSettings)
     {
-        _globalSettings = globalSettings;
         _extra = globalSettings.InitializeExtraSettings();
         Categories.Value =
         [

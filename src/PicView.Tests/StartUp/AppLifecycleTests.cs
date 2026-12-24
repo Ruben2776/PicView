@@ -2376,6 +2376,34 @@ public class AppLifecycleTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task RestartAsync_ASettingChangesAsTheSaveEnds_WaitsForThatSaveToo()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var first = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _heldSave = first;
+        var settings = _core.AppSettings.Activate();
+        settings.IsShowingFullPathInTitleBar.Value ^= true;
+        var reset = false;
+
+        var restarting = app.RestartAsync(() => { reset = true; return Task.CompletedTask; });
+        await Task.Delay(EarlyEndWait);
+        Assert.False(reset);
+        first.SetResult(true);
+        // Without yielding the UI thread, so App Shutdown has not gone on when the next save starts
+        Assert.True(SpinWait.SpinUntil(() => _core.SettingsSave.Saving.IsCompleted, WaitLimit));
+        var second = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _heldSave = second;
+        settings.IsShowingFullPathInTitleBar.Value ^= true;
+        await Task.Delay(EarlyEndWait);
+        Assert.False(reset);
+        second.SetResult(true);
+        await restarting.WaitAsync(WaitLimit);
+
+        Assert.True(reset);
+    }
+
+    [AvaloniaFact]
     public async Task RestartAsync_AfterAppShutdownBegan_StartsNoNewPicView()
     {
         var app = CreateApp();

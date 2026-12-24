@@ -189,7 +189,7 @@ public class ExtraSettingsTests
     [Fact]
     public void ThemeIndex_LeavingGlassForDark_TurnsGlassOff()
     {
-        Settings.Theme.Dark = true;
+        Settings.Theme.Dark = false;
         Settings.Theme.GlassTheme = true;
         Settings.Theme.UseSystemTheme = true;
         var extra = New().Extra!;

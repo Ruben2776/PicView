@@ -8,13 +8,19 @@ namespace PicView.Tests.Config;
 public partial class AppSettingRecordWritesTests
 {
     // An assignment of a property of one of the record's groups, plain or compound; a comparison and a lambda's arrow
-    // are not one. Not seen: a group held in a local first (var ui = Settings.UIProperties; ui.NavSpeed = 1), a
-    // property split across lines, an increment or decrement, or a deconstruction.
+    // are not one. Not seen: a group held in a local first (var ui = Settings.UIProperties; ui.NavSpeed = 1), the
+    // record under another name (existingSettings.Theme.Dark =), an indexer assignment
+    // (Settings.UIProperties.ToolbarButtons[0] =), a whole group assigned (Settings.Theme =), a property split across
+    // lines, an increment or decrement, or a deconstruction.
     [GeneratedRegex(@"\bSettings[!?]?\.\w+[!?]?\.(?<name>\w+)\s*(\?\?|<<|>>>?|[-+*/%&|^])?=(?![=>])")]
     private static partial Regex RecordAssignment();
 
     [GeneratedRegex(@"\bSaveSettingsAsync\(")]
     private static partial Regex RecordSave();
+
+    // A call of a helper that writes a group of the record passed to it, which the assignment rule cannot see.
+    [GeneratedRegex(@"\b(ThemeChoices|WindowBackdrops)\.Write\(|\.StoreAsDefault\(")]
+    private static partial Regex RecordWritingHelper();
 
     // The writers of the settings, and the record's own loading, resetting and moving; a new entry needs the same
     // reason. Paths are relative to src.
@@ -47,6 +53,14 @@ public partial class AppSettingRecordWritesTests
         "PicView.Avalonia/StartUp/SharedFiles.cs"
     ];
 
+    // The writers that hand the helpers a group of the record; a new entry needs the same reason. Paths are relative to
+    // src.
+    private static readonly string[] HelperAllowedFiles =
+    [
+        "PicView.Core/ViewModels/ExtraSettings.cs",
+        "PicView.Core/FileSorting/DirectoryOrders.cs"
+    ];
+
     private static bool IsComment(string line) => line.TrimStart().StartsWith("//", StringComparison.Ordinal);
 
     private static bool OffendsAssignment(string path, string line)
@@ -62,6 +76,10 @@ public partial class AppSettingRecordWritesTests
 
     private static bool OffendsSave(string path, string line) =>
         !IsComment(line) && !SaveAllowedFiles.Contains(path, StringComparer.Ordinal) && RecordSave().IsMatch(line);
+
+    private static bool OffendsHelper(string path, string line) =>
+        !IsComment(line) && !HelperAllowedFiles.Contains(path, StringComparer.Ordinal) &&
+        RecordWritingHelper().IsMatch(line);
 
     private const string Other = "PicView.Avalonia/Views/Other.cs";
     private const string ThemeManagerFile = "PicView.Avalonia/ColorManagement/ThemeManager.cs";
@@ -120,6 +138,30 @@ public partial class AppSettingRecordWritesTests
 
         Assert.True(offenders.Count == 0,
             "The record is saved by the shared save (CoreViewModel.SettingsSave):" +
+            Environment.NewLine + string.Join(Environment.NewLine, offenders));
+    }
+
+    [Theory]
+    [InlineData(Other, "ThemeChoices.Write(Settings.Theme, ThemeChoice.Dark);", true)]
+    [InlineData(Other, "WindowBackdrops.Write(theme, WindowBackdrop.Mica);", true)]
+    [InlineData(Other, "newDefault.StoreAsDefault(Settings);", true)]
+    [InlineData(Other, "public void StoreAsDefault(AppSettings? record)", false)]
+    [InlineData(Other, "var choice = ThemeChoices.Of(Settings.Theme);", false)]
+    [InlineData(Other, "// ThemeChoices.Write(Settings.Theme, choice);", false)]
+    [InlineData("PicView.Core/ViewModels/ExtraSettings.cs", "ThemeChoices.Write(Settings.Theme, choice);", false)]
+    [InlineData("PicView.Core/FileSorting/DirectoryOrders.cs", "newDefault.StoreAsDefault(Settings);", false)]
+    public void OffendsHelper_Line_MatchesTheRule(string path, string line, bool expected)
+    {
+        Assert.Equal(expected, OffendsHelper(path, line));
+    }
+
+    [Fact]
+    public void ProductionCode_CallsRecordWritingHelpersOnlyOnTheirPath()
+    {
+        var offenders = SourceTree.FindOffenders(OffendsHelper);
+
+        Assert.True(offenders.Count == 0,
+            "These helpers write a group of the record, so only the setting's writer may call them:" +
             Environment.NewLine + string.Join(Environment.NewLine, offenders));
     }
 }

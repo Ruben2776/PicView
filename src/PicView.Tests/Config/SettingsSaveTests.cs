@@ -1,6 +1,5 @@
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
-using R3;
 
 namespace PicView.Tests.Config;
 
@@ -9,7 +8,6 @@ public class SettingsSaveTests
 {
     public SettingsSaveTests()
     {
-        ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
         SetDefaults();
     }
 
@@ -31,11 +29,5 @@ public class SettingsSaveTests
         await core.SettingsSave.Saving;
 
         Assert.Equal(2, saves);
-    }
-
-    private sealed class MockFrameProvider : FrameProvider
-    {
-        public override long GetFrameCount() => 0;
-        public override void Register(IFrameRunnerWorkItem callback) => callback.MoveNext(0);
     }
 }

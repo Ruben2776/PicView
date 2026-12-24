@@ -39,7 +39,8 @@ public partial class SettingBindingContractTests
                 }
 
                 // Stay Centered, Zoom Resizes Window and Scroll to change images have no Action: each one's control
-                // is its one writer, so its binding is TwoWay on purpose. Neither has any setting on Extra (ADR-0058)
+                // is its one writer, so its binding is TwoWay on purpose. No setting on Extra has an Action either
+                // (ADR-0058)
                 if (binding.Contains(ExtraSettingsBinding, StringComparison.Ordinal) ||
                     binding.Contains(StayCenteredBinding, StringComparison.Ordinal) ||
                     binding.Contains(ZoomResizesWindowBinding, StringComparison.Ordinal) ||

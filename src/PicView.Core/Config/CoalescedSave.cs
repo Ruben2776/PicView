@@ -8,35 +8,49 @@ namespace PicView.Core.Config;
 /// <param name="save">Saves the settings.</param>
 public sealed class CoalescedSave(Func<ValueTask<bool>> save)
 {
+    private readonly Lock _lock = new();
     private int _state; // 0 idle; 1 a save runs; 2 a save runs and a change landed since it began
     private Task _saving = Task.CompletedTask;
 
-    /// <summary>The save in flight, completed when idle.</summary>
-    public Task Saving => _saving;
+    /// <summary>
+    /// Completed when idle. While a save runs or waits it is not, and it completes when none does. Safe from any
+    /// thread.
+    /// </summary>
+    public Task Saving
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _saving;
+            }
+        }
+    }
 
     /// <summary>
     /// Starts a save, or marks the running one to save once more. Safe from any thread. Never throws.
     /// </summary>
     public void Soon()
     {
-        while (true)
+        TaskCompletionSource run;
+        lock (_lock)
         {
-            if (Interlocked.CompareExchange(ref _state, 1, 0) is 0)
+            if (_state is not 0)
             {
-                _saving = SaveUntilClean();
+                _state = 2;
                 return;
             }
 
-            // A save runs: mark that a change landed (1 -> 2), or it is already marked. If the save ended between
-            // the two checks the state is 0 again, so go round and start one
-            if (Interlocked.CompareExchange(ref _state, 2, 1) is 1 or 2)
-            {
-                return;
-            }
+            _state = 1;
+            run = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _saving = run.Task;
         }
+
+        // Saving is published before save is called, and save is never called under the lock
+        _ = SaveUntilClean(run);
     }
 
-    private async Task SaveUntilClean()
+    private async Task SaveUntilClean(TaskCompletionSource run)
     {
         while (true)
         {
@@ -49,12 +63,19 @@ public sealed class CoalescedSave(Func<ValueTask<bool>> save)
                 DebugHelper.LogDebug(nameof(CoalescedSave), nameof(SaveUntilClean), e);
             }
 
-            // Clean: a change after this starts its own save. Otherwise a change landed meanwhile, so save once more
-            if (Interlocked.CompareExchange(ref _state, 0, 1) is 1)
+            lock (_lock)
             {
-                return;
+                // Clean: a change after this starts its own save
+                if (_state is 1)
+                {
+                    _state = 0;
+                    run.SetResult();
+                    return;
+                }
+
+                // A change landed meanwhile, so save once more
+                _state = 1;
             }
-            Interlocked.CompareExchange(ref _state, 1, 2);
         }
     }
 }

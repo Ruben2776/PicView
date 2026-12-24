@@ -4,6 +4,9 @@ namespace PicView.Tests.Config;
 
 public class CoalescedSaveTests
 {
+    // Bounds each wait, so a failing test fails instead of hanging the run
+    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
+
     [Fact]
     public async Task Soon_FiveRequestsWhileOneSaveRuns_SavesOnceMore()
     {
@@ -46,5 +49,41 @@ public class CoalescedSaveTests
         save.Soon();
 
         Assert.Equal(2, saves);
+    }
+
+    [Fact]
+    public async Task Saving_WhileTheSaveRunsItsSynchronousPart_IsNotCompleted()
+    {
+        using var entered = new ManualResetEventSlim();
+        using var letGo = new ManualResetEventSlim();
+        var save = new CoalescedSave(() =>
+        {
+            entered.Set();
+            letGo.Wait(WaitLimit);
+            return ValueTask.FromResult(true);
+        });
+
+        var soon = Task.Run(save.Soon, TestContext.Current.CancellationToken);
+        Assert.True(entered.Wait(WaitLimit, TestContext.Current.CancellationToken));
+        var saving = save.Saving;
+        var completedDuringTheSave = saving.IsCompleted;
+        letGo.Set();
+        await soon.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+
+        Assert.False(completedDuringTheSave);
+        await save.Saving.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void Saving_AfterARun_IsAnotherTask()
+    {
+        var save = new CoalescedSave(() => ValueTask.FromResult(true));
+        var before = save.Saving;
+
+        save.Soon();
+
+        Assert.NotSame(before, save.Saving);
+        Assert.True(before.IsCompleted);
+        Assert.True(save.Saving.IsCompleted);
     }
 }

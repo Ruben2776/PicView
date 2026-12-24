@@ -15,8 +15,6 @@ public class SettingsViewModelTests
 {
     public SettingsViewModelTests()
     {
-        var frameProvider = new ManualFrameProvider();
-        ObservableSystem.DefaultFrameProvider = frameProvider;
         SetDefaults();
         TranslationManager.Init();
     }
@@ -240,6 +238,51 @@ public class SettingsViewModelTests
         settings.Extra!.UserLanguage.Value = "da";
 
         Assert.Empty(languageService.Loaded);
+    }
+
+    [Fact]
+    public async Task UserLanguage_ChangedDuringALoad_LoadsTheLastOneAfterIt()
+    {
+        Settings.UIProperties.UserLanguage = "en";
+        var languageService = new HeldLanguageService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), languageService, new NoImageSettingsService());
+
+        settings.Extra!.UserLanguage.Value = "da";
+        settings.Extra!.UserLanguage.Value = "de";
+        Assert.Equal(["da"], languageService.Loaded);
+        languageService.FirstLoad.SetResult();
+        await languageService.SecondLoadStarted.Task.WaitAsync(TimeSpan.FromSeconds(10),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["da", "de"], languageService.Loaded);
+        Assert.False(languageService.Overlapped);
+    }
+
+    /// <summary>Holds its first load until the test ends it, and notes a load that starts before then.</summary>
+    private sealed class HeldLanguageService : ILanguageService
+    {
+        public List<string> Loaded { get; } = [];
+        public bool Overlapped { get; private set; }
+        public TaskCompletionSource FirstLoad { get; } = new();
+        public TaskCompletionSource SecondLoadStarted { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ValueTask ApplyLanguageAsync()
+        {
+            Loaded.Add(Settings.UIProperties.UserLanguage);
+            if (Loaded.Count is 1)
+            {
+                return new ValueTask(FirstLoad.Task);
+            }
+
+            Overlapped = !FirstLoad.Task.IsCompleted;
+            SecondLoadStarted.TrySetResult();
+            return ValueTask.CompletedTask;
+        }
+
+        public IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages() => [];
     }
 
     /// <summary>Notes what the record says each time the settings are applied.</summary>
@@ -485,18 +528,5 @@ public class SettingsViewModelTests
         {
             TranslationManager.Swap(previous);
         }
-    }
-
-    private class ManualFrameProvider : FrameProvider
-    {
-        private readonly List<IFrameRunnerWorkItem> _items = [];
-
-        public override long GetFrameCount() => 0;
-
-        public override void Register(IFrameRunnerWorkItem callback)
-        {
-            _items.Add(callback);
-        }
-
     }
 }
