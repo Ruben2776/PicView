@@ -1377,18 +1377,28 @@ public class AppLifecycleTests : IAsyncDisposable
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
         var main = app.MainWindows.Open[0];
+        await WaitUntilOpenedAsync(main);
         var vm = ViewModelOf(main);
+        // In _folder, which DisposeAsync deletes
+        var path = Path.Combine(_folder, "location.jpg");
+        using (var image = new MagickImage(MagickColors.Gray, 8, 8))
+        {
+            image.SetProfile(Location());
+            image.Write(path, MagickFormat.Jpeg);
+        }
+
+        vm.WindowTabs.ActiveTab.CurrentValue.Display(
+            new ImageModel { FileInfo = new FileInfo(path), PixelWidth = 8, PixelHeight = 8 });
         main.MainWindowInitializer.ShowImageInfoWindow(vm);
-        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         var exif = vm.Exif!;
-        exif.UpdateGpsValues(Location());
-        var link = exif.GoogleLink.Value;
+        // The tool's own read, on a pool thread, which would overwrite a location set before it ends
+        const string link = "https://www.google.com/maps/search/?api=1&query=55.5,12.25";
+        await WaitUntilAsync(() => string.Equals(exif.GoogleLink.Value, link, StringComparison.Ordinal));
 
         main.MainWindowInitializer.ShowImageInfoWindow(vm);
 
         Assert.Same(exif, vm.Exif);
         Assert.Equal(link, exif.GoogleLink.Value);
-        Assert.NotEmpty(link!);
     }
 
     // 55°30' N, 12°15' E
