@@ -15,7 +15,7 @@ public class ResizeImageViewModelTests
         SetDefaults();
 
         var globalSettings = StartedSettings.New();
-        var gallerySettings = new GallerySharedSettingsViewModel();
+        var gallerySettings = new GallerySharedSettingsViewModel(TestSave.None());
         var translations = new TranslationViewModel();
         // A converted file shows through the tab's Load, which needs the services
         var core = new CoreViewModel(null, file => new ImageModel { FileInfo = file });

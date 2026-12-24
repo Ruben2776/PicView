@@ -24,11 +24,11 @@ public class GlobalSettingsAccessTests
     private GlobalSettingsAccess Counting() => new(() =>
     {
         Interlocked.Increment(ref _made);
-        return new GlobalSettingsViewModel(() =>
+        return new GlobalSettingsViewModel(new CoalescedSave(() =>
         {
             Interlocked.Increment(ref _saves);
             return ValueTask.FromResult(true);
-        });
+        }));
     });
 
     [Fact]
@@ -166,7 +166,7 @@ public class GlobalSettingsAccessTests
     {
         for (var round = 0; round < 50; round++)
         {
-            var access = new GlobalSettingsAccess(static () => new GlobalSettingsViewModel(static () => ValueTask.FromResult(true)));
+            var access = new GlobalSettingsAccess(static () => new GlobalSettingsViewModel(TestSave.None()));
             var runs = new int[32];
             using var start = new ManualResetEventSlim();
             var registering = Enumerable.Range(0, runs.Length).Select(i => Task.Run(() =>
@@ -307,7 +307,7 @@ public class GlobalSettingsAccessTests
     [Fact]
     public void Active_PublishesTheGivenSettings()
     {
-        var settings = new GlobalSettingsViewModel(static () => ValueTask.FromResult(true));
+        var settings = new GlobalSettingsViewModel(TestSave.None());
 
         var access = GlobalSettingsAccess.Active(settings);
 

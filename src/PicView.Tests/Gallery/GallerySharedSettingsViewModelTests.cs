@@ -1,3 +1,4 @@
+using PicView.Core.Config;
 using PicView.Core.ViewModels;
 
 namespace PicView.Tests.Gallery;
@@ -18,7 +19,7 @@ public class GallerySharedSettingsViewModelTests
 
     private GallerySharedSettingsViewModel Create() => StartedGallerySettings.New(CountingSave);
 
-    private GallerySharedSettingsViewModel Unstarted() => new(CountingSave);
+    private GallerySharedSettingsViewModel Unstarted() => new(new CoalescedSave(CountingSave));
 
     private ValueTask<bool> CountingSave()
     {
@@ -74,14 +75,16 @@ public class GallerySharedSettingsViewModelTests
     {
         var saves = 0;
         var gate = new TaskCompletionSource<bool>();
-        var shared = StartedGallerySettings.New(async () => { saves++; return await gate.Task; });
+        var save = new CoalescedSave(async () => { saves++; return await gate.Task; });
+        var shared = new GallerySharedSettingsViewModel(save);
+        shared.Start();
 
         for (var spacing = 10; spacing <= 50; spacing += 10)
         {
             shared.GalleryItemSpacing.Value = spacing;
         }
         gate.SetResult(true);
-        await shared.Saving;
+        await save.Saving;
 
         Assert.Equal(50, Settings.Gallery.ItemSpacing);
         Assert.Equal(2, saves);
@@ -90,12 +93,14 @@ public class GallerySharedSettingsViewModelTests
     [Fact]
     public async Task ItemSpacing_SaveThrows_KeepsWritingTheRecord()
     {
-        var shared = StartedGallerySettings.New(() => throw new IOException("disk full"));
+        var save = new CoalescedSave(() => throw new IOException("disk full"));
+        var shared = new GallerySharedSettingsViewModel(save);
+        shared.Start();
 
         shared.GalleryItemSpacing.Value = 12;
-        await shared.Saving;
+        await save.Saving;
         shared.GalleryItemSpacing.Value = 14;
-        await shared.Saving;
+        await save.Saving;
 
         Assert.Equal(14, Settings.Gallery.ItemSpacing);
     }

@@ -134,13 +134,10 @@ public class GlobalSettingsViewModel
         IsConfigRoaming.ForceNotify();
     }
 
-    /// <summary>The save loop in flight, completed when idle. For tests.</summary>
-    internal Task Saving => _coalescedSave.Saving;
-
-    /// <param name="save">Saves the settings; null means <see cref="SettingsManager.SaveSettingsAsync"/>.</param>
-    public GlobalSettingsViewModel(Func<ValueTask<bool>>? save = null)
+    /// <param name="save">The save every writer of the App Settings shares.</param>
+    public GlobalSettingsViewModel(CoalescedSave save)
     {
-        _coalescedSave = new CoalescedSave(save ?? SaveSettingsAsync, nameof(GlobalSettingsViewModel));
+        _coalescedSave = save;
 
         IsIncludingSubdirectories = new BindableReactiveProperty<bool>(Settings.Sorting.IncludeSubDirectories);
         IsFollowingSystemSorting = new BindableReactiveProperty<bool>(Settings.Sorting.FollowSystemSorting);
@@ -247,10 +244,8 @@ public class GlobalSettingsViewModel
             {
                 state.Self.Rephrase();
             }
-            state.Self.SaveSoon();
+            state.Self._coalescedSave.Soon();
         }, DebugHelper.LogError<(GlobalSettingsViewModel Self, Action<T> Write, bool Rephrases)>(
             nameof(GlobalSettingsViewModel), nameof(Follow)));
     }
-
-    internal void SaveSoon() => _coalescedSave.Soon();
 }

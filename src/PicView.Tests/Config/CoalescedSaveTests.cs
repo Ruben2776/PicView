@@ -9,7 +9,7 @@ public class CoalescedSaveTests
     {
         var saves = 0;
         var gate = new TaskCompletionSource<bool>();
-        var save = new CoalescedSave(async () => { saves++; return await gate.Task.ConfigureAwait(false); }, "test");
+        var save = new CoalescedSave(async () => { saves++; return await gate.Task.ConfigureAwait(false); });
 
         for (var i = 0; i < 5; i++)
         {
@@ -26,7 +26,7 @@ public class CoalescedSaveTests
     public async Task Soon_SaveThrows_NextRequestSavesAgain()
     {
         var saves = 0;
-        var save = new CoalescedSave(() => { saves++; throw new IOException("disk full"); }, "test");
+        var save = new CoalescedSave(() => { saves++; throw new IOException("disk full"); });
 
         save.Soon();
         await save.Saving;
@@ -40,7 +40,7 @@ public class CoalescedSaveTests
     public void Soon_SaveEndsAtOnce_SavesOncePerRequest()
     {
         var saves = 0;
-        var save = new CoalescedSave(() => { saves++; return ValueTask.FromResult(true); }, "test");
+        var save = new CoalescedSave(() => { saves++; return ValueTask.FromResult(true); });
 
         save.Soon();
         save.Soon();

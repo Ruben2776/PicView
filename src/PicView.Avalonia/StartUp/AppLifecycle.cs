@@ -195,6 +195,8 @@ public sealed class AppLifecycle
         }
 
         await SaveSharedFilesAsync().ConfigureAwait(true);
+        // A save that ends late would write back the settings file that Reset Settings deletes
+        await _core.SettingsSave.Saving.ConfigureAwait(true);
         TempFileManager.Cleanup();
         if (restart is not null)
         {

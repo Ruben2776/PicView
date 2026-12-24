@@ -381,7 +381,7 @@ public class GalleryItemLookTests
         Settings.Gallery.DockPosition = GalleryDockPosition.Bottom;
         Settings.Gallery.ExpandedGalleryDisplayMode = displayMode;
         var core = new CoreViewModel(null, _ => new ImageModel(),
-            saveGallerySettings: static () => ValueTask.FromResult(true));
+            saveSettings: static () => ValueTask.FromResult(true));
         var window = new TestMainWindow(new NoOpModeAdapter());
         var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;

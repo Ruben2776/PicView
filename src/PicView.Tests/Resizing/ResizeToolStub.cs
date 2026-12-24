@@ -52,7 +52,7 @@ internal sealed class ResizeToolStub
         });
         core.InitializeNavigation(TestTabServices.For(core.SharedCache), new NavigationService());
         var mainVm = new MainWindowViewModel(core, new TranslationViewModel(),
-            GlobalSettingsAccess.Active(StartedSettings.New()), new GallerySharedSettingsViewModel());
+            GlobalSettingsAccess.Active(StartedSettings.New()), new GallerySharedSettingsViewModel(TestSave.None()));
         var tab = mainVm.WindowTabs.ActiveTab.CurrentValue;
         if (path is not null)
         {

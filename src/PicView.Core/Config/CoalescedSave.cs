@@ -6,19 +6,18 @@ namespace PicView.Core.Config;
 /// At most one save runs; a request made meanwhile is followed by exactly one more.
 /// </summary>
 /// <param name="save">Saves the settings.</param>
-/// <param name="owner">The name logged when the save throws.</param>
-internal sealed class CoalescedSave(Func<ValueTask<bool>> save, string owner)
+public sealed class CoalescedSave(Func<ValueTask<bool>> save)
 {
     private int _state; // 0 idle; 1 a save runs; 2 a save runs and a change landed since it began
     private Task _saving = Task.CompletedTask;
 
     /// <summary>The save in flight, completed when idle.</summary>
-    internal Task Saving => _saving;
+    public Task Saving => _saving;
 
     /// <summary>
     /// Starts a save, or marks the running one to save once more. Safe from any thread. Never throws.
     /// </summary>
-    internal void Soon()
+    public void Soon()
     {
         while (true)
         {
@@ -47,7 +46,7 @@ internal sealed class CoalescedSave(Func<ValueTask<bool>> save, string owner)
             }
             catch (Exception e)
             {
-                DebugHelper.LogDebug(owner, nameof(SaveUntilClean), e);
+                DebugHelper.LogDebug(nameof(CoalescedSave), nameof(SaveUntilClean), e);
             }
 
             // Clean: a change after this starts its own save. Otherwise a change landed meanwhile, so save once more

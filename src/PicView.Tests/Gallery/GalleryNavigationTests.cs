@@ -96,7 +96,7 @@ public class GalleryNavigationTests
         Settings.Gallery.ExpandedGalleryDisplayMode = GalleryDisplayMode.Grid;
         Settings.Gallery.DockPosition = GalleryDockPosition.Bottom;
         var core = new CoreViewModel(null, _ => new ImageModel(),
-            saveGallerySettings: static () => ValueTask.FromResult(true));
+            saveSettings: static () => ValueTask.FromResult(true));
         core.InitializeNavigation(
             TestTabServices.For(new SharedImageCache(static f => new ImageModel { FileInfo = f })),
             new NavigationService());

@@ -93,7 +93,7 @@ public class SettingsViewModelTests
     public void Constructor_UnstartedSettings_StartsTheExtraSettingsOnly()
     {
         var saves = 0;
-        var settings = new GlobalSettingsViewModel(() => { saves++; return ValueTask.FromResult(true); });
+        var settings = new GlobalSettingsViewModel(new CoalescedSave(() => { saves++; return ValueTask.FromResult(true); }));
         using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
         using var again = new SettingsViewModel(new TranslationViewModel(), settings);
         var history = Settings.Navigation.IsFileHistoryEnabled;

@@ -4,6 +4,7 @@ using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Titles;
 using PicView.Core.ViewModels;
+using PicView.Tests.Config;
 using PicView.Tests.Navigation;
 using R3;
 
@@ -264,7 +265,7 @@ public class TabTitlesTests
     [Fact]
     public void FullPath_ToggledWhenTitlesSubscribedBeforeTheWriteThrough_TitleUsesTheFullPath()
     {
-        var settings = new GlobalSettingsViewModel(static () => ValueTask.FromResult(true));
+        var settings = new GlobalSettingsViewModel(TestSave.None());
         var tab = new TabViewModel(null!, TestTabServices.For(
             new SharedImageCache(f => Model(f.Name)!), globalSettings: GlobalSettingsAccess.Active(settings)));
         // The titles subscribe as they are made, before the write-through starts

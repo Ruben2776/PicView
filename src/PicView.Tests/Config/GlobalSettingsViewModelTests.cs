@@ -29,7 +29,7 @@ public class GlobalSettingsViewModelTests
 
     private GlobalSettingsViewModel New() => StartedSettings.New(CountingSave);
 
-    private GlobalSettingsViewModel Unstarted() => new(CountingSave);
+    private GlobalSettingsViewModel Unstarted() => new(new CoalescedSave(CountingSave));
 
     public static TheoryData<string, Func<GlobalSettingsViewModel, BindableReactiveProperty<bool>>, Func<bool>> ActionSettings => new()
     {
@@ -255,49 +255,6 @@ public class GlobalSettingsViewModelTests
         var settings = New();
         settings.IsFileHistoryEnabled.Value = Settings.Navigation.IsFileHistoryEnabled;
         Assert.Equal(0, _saves);
-    }
-
-    [Fact]
-    public async Task SaveSoon_TwoChangesDuringOneSave_SavesExactlyOnceMore()
-    {
-        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var saves = 0;
-        var settings = new GlobalSettingsViewModel(() =>
-            Interlocked.Increment(ref saves) is 1 ? new ValueTask<bool>(gate.Task) : ValueTask.FromResult(true));
-        settings.InitializeActionSettings();
-        settings.InitializeExtraSettings();
-
-        settings.IsFileHistoryEnabled.Value = !Settings.Navigation.IsFileHistoryEnabled; // save 1 starts and is held
-        settings.IsShowingTaskbarProgress.Value = !Settings.UIProperties.IsTaskbarProgressEnabled; // two changes land while it runs
-        settings.OpeningModeIndex.Value = (int)OpeningMode.NewTab;
-        Assert.Equal(1, saves);
-        gate.SetResult(true);
-        await settings.Saving;
-
-        Assert.Equal(2, saves);
-    }
-
-    [Fact]
-    public async Task SaveSoon_SaveThrows_LaterChangesStillSave()
-    {
-        var saves = 0;
-        var settings = new GlobalSettingsViewModel(() =>
-        {
-            if (Interlocked.Increment(ref saves) is 1)
-            {
-                throw new IOException("disk");
-            }
-            return ValueTask.FromResult(true);
-        });
-        settings.InitializeActionSettings();
-        settings.InitializeExtraSettings();
-
-        settings.IsFileHistoryEnabled.Value = !Settings.Navigation.IsFileHistoryEnabled;
-        await settings.Saving;
-        settings.IsShowingTaskbarProgress.Value = !Settings.UIProperties.IsTaskbarProgressEnabled;
-        await settings.Saving;
-
-        Assert.Equal(2, saves);
     }
 
     public static TheoryData<string, Func<GlobalSettingsViewModel, BindableReactiveProperty<bool>>,

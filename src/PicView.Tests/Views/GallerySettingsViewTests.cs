@@ -304,7 +304,7 @@ public class GallerySettingsViewTests
             page.DockedSize.Value = 130;
             page.ExpandedSize.Value = 230;
             Dispatcher.UIThread.RunJobs();
-            await page.Core.GallerySettings.Saving;
+            await page.Core.SettingsSave.Saving;
 
             Assert.Equal(130, page.B.WindowSettings.Gallery.DockedGalleryItemSize.Value);
             Assert.Equal(230, page.B.WindowSettings.Gallery.ExpandedGalleryItemSize.Value);
@@ -372,7 +372,7 @@ public class GallerySettingsViewTests
             lineSpacing.Value = newLineSpacing;
             badges.IsChecked = showBadges;
             Dispatcher.UIThread.RunJobs();
-            await page.Core.GallerySettings.Saving;
+            await page.Core.SettingsSave.Saving;
 
             Assert.Equal(newSpacing, page.Core.GallerySettings.GalleryItemSpacing.Value);
             Assert.Equal(newSpacing, Settings.Gallery.ItemSpacing);

@@ -1,4 +1,5 @@
 using PicView.Core.ViewModels;
+using PicView.Tests.Config;
 using R3;
 
 namespace PicView.Tests.ViewModels;
@@ -12,7 +13,7 @@ public class DropDownMenuViewModelTests
         ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
     }
 
-    private static GlobalSettingsViewModel NewSettings() => new(static () => ValueTask.FromResult(true));
+    private static GlobalSettingsViewModel NewSettings() => new(TestSave.None());
 
     [Fact]
     public void IsFileHistoryVisible_SettingOff_False()

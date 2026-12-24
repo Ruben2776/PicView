@@ -27,11 +27,11 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
     private Observable<Unit>? _languageChanged;
     private bool _canFollowSystemSorting;
 
-    /// <param name="factory">Makes the settings once activated; null makes them with the real save. A test hands in
-    /// one with a fake save, or one that counts how often it is called.</param>
-    public GlobalSettingsAccess(Func<GlobalSettingsViewModel>? factory = null)
+    /// <param name="factory">Makes the settings once activated. A test hands in one with a fake save, or one that
+    /// counts how often it is called.</param>
+    public GlobalSettingsAccess(Func<GlobalSettingsViewModel> factory)
     {
-        _factory = factory ?? (static () => new GlobalSettingsViewModel());
+        _factory = factory;
     }
 
     /// <summary>

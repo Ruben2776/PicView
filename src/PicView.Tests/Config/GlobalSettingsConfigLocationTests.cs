@@ -13,12 +13,10 @@ public class GlobalSettingsConfigLocationTests
         SetDefaults();
     }
 
-    private static ValueTask<bool> NoSave() => ValueTask.FromResult(true);
-
     [Fact]
     public void SyncConfigLocation_Roaming_OnlyRoamingIsChecked()
     {
-        var vm = new GlobalSettingsViewModel(NoSave);
+        var vm = new GlobalSettingsViewModel(TestSave.None());
 
         vm.SyncConfigLocation(ConfigLocation.Roaming);
 
@@ -32,7 +30,7 @@ public class GlobalSettingsConfigLocationTests
     {
         Settings.StartUp.ConfigLocation = ConfigLocation.Portable;
 
-        var vm = new GlobalSettingsViewModel(NoSave);
+        var vm = new GlobalSettingsViewModel(TestSave.None());
 
         Assert.True(vm.IsConfigPortable.Value);
         Assert.False(vm.IsConfigAuto.Value);
@@ -42,7 +40,7 @@ public class GlobalSettingsConfigLocationTests
     [Fact]
     public void SyncConfigLocation_SameMode_StillNotifies()
     {
-        var vm = new GlobalSettingsViewModel(NoSave);
+        var vm = new GlobalSettingsViewModel(TestSave.None());
         var count = 0;
         using var sub = vm.IsConfigRoaming.Subscribe(_ => count++);
 

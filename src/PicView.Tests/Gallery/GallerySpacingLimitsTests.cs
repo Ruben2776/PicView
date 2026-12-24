@@ -2,6 +2,7 @@ using System.Text.Json;
 using PicView.Core.Config;
 using PicView.Core.Gallery;
 using PicView.Core.ViewModels;
+using PicView.Tests.Config;
 
 namespace PicView.Tests.Gallery;
 
@@ -80,7 +81,7 @@ public class GallerySpacingLimitsTests
     [Fact]
     public void SpacingsSetBelowTheLimits_AreNotAccepted()
     {
-        var shared = new GallerySharedSettingsViewModel(() => ValueTask.FromResult(true));
+        var shared = new GallerySharedSettingsViewModel(TestSave.None());
         shared.Start();
 
         shared.GalleryItemSpacing.Value = 0;
@@ -95,7 +96,7 @@ public class GallerySpacingLimitsTests
     [Fact]
     public void SpacingsSetWithinTheLimits_AreStoredAsSet()
     {
-        var shared = new GallerySharedSettingsViewModel(() => ValueTask.FromResult(true));
+        var shared = new GallerySharedSettingsViewModel(TestSave.None());
         shared.Start();
 
         shared.GalleryItemSpacing.Value = 12;
