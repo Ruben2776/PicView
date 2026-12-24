@@ -76,12 +76,14 @@ internal sealed class AnimationPlayer : IDisposable
     public bool IsDisposed { get; private set; }
 
     /// <summary>
-    ///     Opens the playback's file and builds its decoder. Disposes the stream when the decoder throws, and rethrows.
+    ///     Opens the playback's file and builds its decoder. The file is read into memory and closed before the
+    ///     decoder is made, so no handle stays on it while the playback runs: the desktop cannot move a file to the
+    ///     Recycle Bin while any handle is open on it, even one shared for delete, so a playing animation would
+    ///     otherwise keep its file from being deleted. Disposes what it read when the decoder throws, and rethrows.
     /// </summary>
     public static AnimationPlayer Open(AnimationPlayback playback)
     {
-        var stream = new FileStream(playback.File.FullName, FileMode.Open, FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete);
+        var stream = new MemoryStream(File.ReadAllBytes(playback.File.FullName), writable: false);
         IAnimationDecoder decoder;
         try
         {
