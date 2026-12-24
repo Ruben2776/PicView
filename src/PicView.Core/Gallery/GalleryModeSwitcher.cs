@@ -229,18 +229,19 @@ public sealed class GalleryModeSwitcher : IDisposable
         }
         else
         {
-            // The edge moves first, held, so the dock is published once with the new edge
+            // The edge and thumb dock mode move first, held, so the dock is published once with the new edge
             IsMovingTheEdgeToDock = true;
             try
             {
                 Remember(static window => window.DockPosition, position);
+                SetThumbDockModeValue(GalleryThumbDockMode.AlwaysVisible);
             }
             finally
             {
                 IsMovingTheEdgeToDock = false;
             }
 
-            ApplyThumbDockMode(GalleryThumbDockMode.AlwaysVisible, animate: true);
+            SetMode(GalleryMode.Docked, animate: true);
         }
 
         if (!_isHidden.Value)

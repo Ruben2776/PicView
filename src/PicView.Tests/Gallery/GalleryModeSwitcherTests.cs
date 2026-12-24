@@ -340,6 +340,148 @@ public class GalleryModeSwitcherTests : IDisposable
         Assert.Equal(GalleryMode.Closed, _sut.Mode.CurrentValue);
     }
 
+    [Fact]
+    public void Start_AutoHide_DocksWithoutReservingSpaceOrSaving()
+    {
+        _sut.Start(GalleryThumbDockMode.AutoHide);
+
+        Assert.Equal(GalleryMode.Docked, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _sut.ThumbDockMode.CurrentValue);
+        Assert.True(_sut.IsDocked.CurrentValue);
+        Assert.False(_sut.ReservesDockedSpace);
+        Assert.Equal([new GalleryModeChange(GalleryMode.Closed, GalleryMode.Docked, false)], _changes);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, _window.ThumbDockMode.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, Settings.Gallery.GalleryThumbDockMode);
+    }
+
+    [Fact]
+    public async Task SetThumbDockMode_TransitionsAcrossAllThreeModes_AndRemembersInWindow()
+    {
+        await _sut.SetThumbDockMode(GalleryThumbDockMode.AutoHide);
+
+        Assert.Equal(GalleryMode.Docked, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _sut.ThumbDockMode.CurrentValue);
+        Assert.True(_sut.IsDocked.CurrentValue);
+        Assert.False(_sut.ReservesDockedSpace);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _window.ThumbDockMode.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, Settings.Gallery.GalleryThumbDockMode);
+
+        await _sut.SetThumbDockMode(GalleryThumbDockMode.AlwaysVisible);
+
+        Assert.Equal(GalleryMode.Docked, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, _sut.ThumbDockMode.CurrentValue);
+        Assert.True(_sut.IsDocked.CurrentValue);
+        Assert.True(_sut.ReservesDockedSpace);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, _window.ThumbDockMode.Value);
+
+        await _sut.SetThumbDockMode(GalleryThumbDockMode.AutoHide);
+
+        Assert.Equal(GalleryMode.Docked, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _sut.ThumbDockMode.CurrentValue);
+        Assert.False(_sut.ReservesDockedSpace);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _window.ThumbDockMode.Value);
+
+        await _sut.SetThumbDockMode(GalleryThumbDockMode.AlwaysHidden);
+
+        Assert.Equal(GalleryMode.Closed, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, _sut.ThumbDockMode.CurrentValue);
+        Assert.False(_sut.IsDocked.CurrentValue);
+        Assert.False(_sut.ReservesDockedSpace);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, _window.ThumbDockMode.Value);
+    }
+
+    [Fact]
+    public async Task SetThumbDockMode_WhileExpanded_UpdatesReturnModeWithoutCollapsing()
+    {
+        _sut.Start(GalleryThumbDockMode.AlwaysVisible);
+        _sut.ToggleExpanded();
+
+        await _sut.SetThumbDockMode(GalleryThumbDockMode.AutoHide);
+
+        Assert.Equal(GalleryMode.Expanded, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _sut.ThumbDockMode.CurrentValue);
+        Assert.True(_sut.IsDocked.CurrentValue);
+        Assert.False(_sut.ReservesDockedSpace);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _window.ThumbDockMode.Value);
+
+        await _sut.Contract();
+
+        Assert.Equal(GalleryMode.Docked, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _sut.ThumbDockMode.CurrentValue);
+        Assert.False(_sut.ReservesDockedSpace);
+    }
+
+    [Fact]
+    public async Task SetThumbDockMode_UnknownOrWhileHidden_IsRefused()
+    {
+        await _sut.SetThumbDockMode((GalleryThumbDockMode)99);
+        Assert.Equal(GalleryMode.Closed, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, _sut.ThumbDockMode.CurrentValue);
+
+        _sut.SetHidden(true);
+        await _sut.SetThumbDockMode(GalleryThumbDockMode.AutoHide);
+        Assert.Equal(GalleryMode.Closed, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, _window.ThumbDockMode.Value);
+
+        _sut.SetHidden(false);
+        _sut.SetOverLimit(true);
+        await _sut.SetThumbDockMode(GalleryThumbDockMode.AutoHide);
+        Assert.Equal(GalleryMode.Closed, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, _window.ThumbDockMode.Value);
+    }
+
+    [Fact]
+    public async Task DockAt_WhileAutoHide_MovesEdgeAndPreservesAutoHide()
+    {
+        _sut.Start(GalleryThumbDockMode.AutoHide);
+
+        await _sut.DockAt(GalleryDockPosition.Left);
+
+        Assert.Equal(GalleryMode.Docked, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _sut.ThumbDockMode.CurrentValue);
+        Assert.False(_sut.ReservesDockedSpace);
+        Assert.Equal(GalleryDockPosition.Left, _window.DockPosition.Value);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _window.ThumbDockMode.Value);
+    }
+
+    [Fact]
+    public void Hiders_WhileAutoHide_RestoreAutoHideWithoutChangingThumbDockMode()
+    {
+        _sut.Start(GalleryThumbDockMode.AutoHide);
+        _changes.Clear();
+
+        _sut.SetHidden(true);
+        Assert.Equal(GalleryMode.Closed, _sut.ShownMode.CurrentValue);
+        Assert.Equal(GalleryMode.Docked, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _sut.ThumbDockMode.CurrentValue);
+
+        _sut.SetHidden(false);
+        Assert.Equal(GalleryMode.Docked, _sut.ShownMode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _sut.ThumbDockMode.CurrentValue);
+
+        _sut.SetOverLimit(true);
+        Assert.Equal(GalleryMode.Closed, _sut.ShownMode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _sut.ThumbDockMode.CurrentValue);
+
+        _sut.SetOverLimit(false);
+        Assert.Equal(GalleryMode.Docked, _sut.ShownMode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, _sut.ThumbDockMode.CurrentValue);
+        Assert.False(_sut.ReservesDockedSpace);
+    }
+
+    [Fact]
+    public async Task ToggleDocked_FromAutoHide_ClosesAndRemembersAlwaysHidden()
+    {
+        _window.ThumbDockMode.Value = GalleryThumbDockMode.AutoHide;
+        _sut.Start(GalleryThumbDockMode.AutoHide);
+
+        await _sut.ToggleDocked();
+
+        Assert.Equal(GalleryMode.Closed, _sut.Mode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, _sut.ThumbDockMode.CurrentValue);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, _window.ThumbDockMode.Value);
+    }
+
     public void Dispose()
     {
         _subscription.Dispose();

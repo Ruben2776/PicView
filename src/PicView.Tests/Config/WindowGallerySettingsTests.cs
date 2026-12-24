@@ -220,9 +220,11 @@ public class WindowGallerySettingsTests
         settings.SetExpandedStretchModeCommand.Execute(GalleryStretchMode.Square);
         settings.SetExpandedDisplayModeCommand.Execute(GalleryDisplayMode.Rows);
         settings.ToggleExpandedDisplayModeCommand.Execute(Unit.Default);
+        settings.SetThumbDockModeCommand.Execute(GalleryThumbDockMode.AutoHide);
         Assert.Equal(GalleryStretchMode.UniformToFill, settings.DockedGalleryStretchMode.Value);
         Assert.Equal(GalleryStretchMode.Uniform, settings.ExpandedGalleryStretchMode.Value);
         Assert.Equal(GalleryDisplayMode.Grid, settings.ExpandedGalleryDisplayMode.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, settings.ThumbDockMode.Value);
 
         settings.Start();
         settings.Start();
@@ -254,7 +256,54 @@ public class WindowGallerySettingsTests
         Assert.Throws<ObjectDisposedException>(() => settings.ToggleExpandedDisplayModeCommand.Execute(Unit.Default));
         Assert.Throws<ObjectDisposedException>(() => settings.SetDockedStretchModeCommand.Execute(GalleryStretchMode.Square));
         Assert.Throws<ObjectDisposedException>(() => settings.SetExpandedStretchModeCommand.Execute(GalleryStretchMode.Square));
+        Assert.Throws<ObjectDisposedException>(() => settings.SetThumbDockModeCommand.Execute(GalleryThumbDockMode.AutoHide));
         // A start after the dispose subscribes nothing and does not throw
         settings.Start();
+    }
+
+    [Fact]
+    public void SetThumbDockModeCommand_SetsModeAndDerivedFlags_AndIgnoresUnknown()
+    {
+        using var settings = WindowGallerySettings.FromRecord(null);
+        settings.Start();
+
+        Assert.True(settings.IsThumbDockModeAlwaysHidden.Value);
+        Assert.False(settings.IsThumbDockModeAlwaysVisible.Value);
+        Assert.False(settings.IsThumbDockModeAutoHide.Value);
+
+        settings.SetThumbDockModeCommand.Execute(GalleryThumbDockMode.AutoHide);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, settings.ThumbDockMode.Value);
+        Assert.False(settings.IsThumbDockModeAlwaysHidden.Value);
+        Assert.False(settings.IsThumbDockModeAlwaysVisible.Value);
+        Assert.True(settings.IsThumbDockModeAutoHide.Value);
+
+        settings.SetThumbDockModeCommand.Execute(GalleryThumbDockMode.AlwaysVisible);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, settings.ThumbDockMode.Value);
+        Assert.False(settings.IsThumbDockModeAlwaysHidden.Value);
+        Assert.True(settings.IsThumbDockModeAlwaysVisible.Value);
+        Assert.False(settings.IsThumbDockModeAutoHide.Value);
+
+        // An unknown mode is ignored
+        settings.SetThumbDockModeCommand.Execute((GalleryThumbDockMode)99);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, settings.ThumbDockMode.Value);
+        Assert.True(settings.IsThumbDockModeAlwaysVisible.Value);
+    }
+
+    [Fact]
+    public void StoreToAndCopy_PreserveAutoHideMode()
+    {
+        var source = new GalleryRecord { GalleryThumbDockMode = GalleryThumbDockMode.AutoHide };
+        using var settings = WindowGallerySettings.FromRecord(source);
+        using var copy = settings.Copy();
+
+        Assert.Equal(GalleryThumbDockMode.AutoHide, settings.ThumbDockMode.Value);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, copy.ThumbDockMode.Value);
+
+        copy.ThumbDockMode.Value = GalleryThumbDockMode.AlwaysHidden;
+        Assert.Equal(GalleryThumbDockMode.AutoHide, settings.ThumbDockMode.Value);
+
+        var target = new GalleryRecord();
+        settings.StoreTo(target);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, target.GalleryThumbDockMode);
     }
 }

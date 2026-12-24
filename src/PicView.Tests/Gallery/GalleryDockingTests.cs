@@ -59,4 +59,34 @@ public class GalleryDockingTests
 
         Assert.Equal((0d, 0d), GalleryDocking.ReservedBy(closed, returnsToDocked: true));
     }
+
+    [Theory]
+    [InlineData(GalleryDockPosition.Bottom)]
+    [InlineData(GalleryDockPosition.Top)]
+    [InlineData(GalleryDockPosition.Left)]
+    [InlineData(GalleryDockPosition.Right)]
+    public void ReservedBy_OverlayDockedGallery_IsNothingOnEveryEdge(GalleryDockPosition dock)
+    {
+        var inputs = new GalleryAppearanceInputs(100, 220, GalleryStretchMode.Uniform, GalleryStretchMode.Uniform, 0,
+            IsOverlay: true);
+        var overlayDocked = GalleryAppearance.For(GalleryMode.Docked, dock, inputs);
+
+        Assert.True(overlayDocked.IsOverlay);
+        Assert.True(overlayDocked.Extent > 0);
+        Assert.Equal((0d, 0d), GalleryDocking.ReservedBy(overlayDocked));
+    }
+
+    [Theory]
+    [InlineData(GalleryDockPosition.Bottom)]
+    [InlineData(GalleryDockPosition.Top)]
+    [InlineData(GalleryDockPosition.Left)]
+    [InlineData(GalleryDockPosition.Right)]
+    public void ReservedBy_ExpandedThatReturnsToAutoHide_IsNothingOnEveryEdge(GalleryDockPosition dock)
+    {
+        var inputs = new GalleryAppearanceInputs(100, 220, GalleryStretchMode.Uniform, GalleryStretchMode.Uniform, 0,
+            IsOverlay: true);
+        var expanded = GalleryAppearance.For(GalleryMode.Expanded, dock, inputs);
+
+        Assert.Equal((0d, 0d), GalleryDocking.ReservedBy(expanded, returnsToDocked: false));
+    }
 }
