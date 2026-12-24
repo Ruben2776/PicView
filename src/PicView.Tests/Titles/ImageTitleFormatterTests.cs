@@ -190,6 +190,38 @@ public sealed class ImageTitleFormatterTests : IDisposable
     }
 
     [Fact]
+    public void GenerateTitleForSideBySide_MissingFirstFile_HasNoFirstFileSize()
+    {
+        var missing = new FileInfo(Path.Combine(_directory, "gone-first.jpg"));
+        var second = CreateFile("b.png", 900);
+        FileInfo[] files = [missing, second];
+
+        var titles = ImageTitleFormatter.GenerateTitleForSideBySide(
+            new ImageTitleInfo(missing, 1920, 1080, 0, 2), new ImageTitleInfo(second, 800, 600, 1, 2), 100, files);
+
+        var firstDetails = " (1920 x 1080, 16:9)  ⇜ || ⇝ ";
+        var secondDetails = $" (800 x 600, 4:3) 900 B [1 & 2 / 2 {Files}]";
+        Assert.Equal("gone-first.jpg" + firstDetails + "b.png" + secondDetails, titles.BaseTitle);
+        Assert.Equal(missing.FullName + firstDetails + second.FullName + secondDetails, titles.FilePathTitle);
+    }
+
+    [Fact]
+    public void GenerateTitleForSideBySide_MissingSecondFile_HasNoSecondFileSize()
+    {
+        var first = CreateFile("a.jpg", 1536);
+        var missing = new FileInfo(Path.Combine(_directory, "gone-second.png"));
+        FileInfo[] files = [first, missing];
+
+        var titles = ImageTitleFormatter.GenerateTitleForSideBySide(
+            new ImageTitleInfo(first, 1920, 1080, 0, 2), new ImageTitleInfo(missing, 800, 600, 1, 2), 100, files);
+
+        var firstDetails = $" (1920 x 1080, 16:9) 1{DecimalSeparator}5 KB ⇜ || ⇝ ";
+        var secondDetails = $" (800 x 600, 4:3)  [1 & 2 / 2 {Files}]";
+        Assert.Equal("a.jpg" + firstDetails + "gone-second.png" + secondDetails, titles.BaseTitle);
+        Assert.Equal(first.FullName + firstDetails + missing.FullName + secondDetails, titles.FilePathTitle);
+    }
+
+    [Fact]
     public void GenerateTitleForSideBySide_OneNameInsideTheOther_SwapsEachNameOnce()
     {
         // "1.jpg" is also the end of "11.jpg", and its path must not be written into the second name

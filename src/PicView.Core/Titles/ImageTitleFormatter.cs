@@ -95,7 +95,10 @@ public static class ImageTitleFormatter
         sb.Append(first.Height);
         sb.Advance(WriteAspectRatio(sb.GetSpan(AspectRatioFormatter.MaxAspectRatioLength), first.Width, first.Height));
         sb.Append(") ");
-        sb.Advance(WriteFileSize(sb.GetSpan(FileExtensions.MaxReadableFileSizeLength), first.FileInfo.Length));
+        if (first.FileInfo is not null && first.FileInfo.Exists)
+        {
+            sb.Advance(WriteFileSize(sb.GetSpan(FileExtensions.MaxReadableFileSizeLength), first.FileInfo.Length));
+        }
 
         // Separator
         sb.Append(" \u21dc || \u21dd ");
@@ -109,7 +112,7 @@ public static class ImageTitleFormatter
         sb.Append(second.Height);
         sb.Advance(WriteAspectRatio(sb.GetSpan(AspectRatioFormatter.MaxAspectRatioLength), second.Width, second.Height));
         sb.Append(") ");
-        if (second.FileInfo is not null)
+        if (second.FileInfo is not null && second.FileInfo.Exists)
         {
             sb.Advance(WriteFileSize(sb.GetSpan(FileExtensions.MaxReadableFileSizeLength), second.FileInfo.Length));
         }
