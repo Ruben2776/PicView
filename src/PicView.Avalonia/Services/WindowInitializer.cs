@@ -222,12 +222,12 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.Settings),
             Placement = new SecondaryWindowPlacement.Remembered(config.WindowProperties!, config.SaveAsync),
             Configure = window => window.DataContext = core,
-            OnClosing = async window =>
+            OnClosing = window =>
             {
                 window.Hide();
                 config.WindowProperties!.LastTab = core.SettingsViewModel.GetLastTabId();
                 config.WindowProperties.ScrollOffset = core.SettingsViewModel.ScrollOffset;
-                await SaveSettingsAsync().ConfigureAwait(false);
+                return Task.CompletedTask;
             }
         }).ConfigureAwait(false);
     }

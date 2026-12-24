@@ -38,7 +38,6 @@ public partial class WindowSettingRecordReadsTests
     [GeneratedRegex(@"\b(Settings|settings|record|existingSettings|appSettings|AppSettings|loaded|config|appConfig)[!?]?\.Gallery[!?]?\.(DockPosition|DockedGalleryStretchMode|ExpandedGalleryStretchMode|ExpandedGalleryDisplayMode|RowsWasLastUsedDisplayMode|DockedGalleryItemSize|ExpandedGalleryItemSize|IsGalleryDocked)\b")]
     private static partial Regex MovedGalleryRead();
 
-    private static readonly string[] SkippedSegments = ["bin", "obj", "PicView.Tests", "PicView.Benchmarks"];
     // Exempt because they read WindowSettings itself or a tool window's own remembered placement (a different
     // WindowProperties); a new entry needs the same reason. Paths are relative to src.
     private static readonly string[] AllowedFiles =
@@ -117,31 +116,9 @@ public partial class WindowSettingRecordReadsTests
         return MovedGalleryRead().IsMatch(line);
     }
 
-    private static List<string> FindOffenders(Func<string, bool> offends, string[] allowedFiles)
-    {
-        var offenders = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(SourceTree.Src, "*.cs", SearchOption.AllDirectories))
-        {
-            var relative = Path.GetRelativePath(SourceTree.Src, file);
-            var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (segments.Any(s => SkippedSegments.Contains(s, StringComparer.Ordinal)) ||
-                allowedFiles.Contains(string.Join('/', segments), StringComparer.Ordinal))
-            {
-                continue;
-            }
-
-            var lines = File.ReadAllLines(file);
-            for (var i = 0; i < lines.Length; i++)
-            {
-                if (offends(lines[i]))
-                {
-                    offenders.Add($"{relative}:{i + 1}: {lines[i].Trim()}");
-                }
-            }
-        }
-
-        return offenders;
-    }
+    private static List<string> FindOffenders(Func<string, bool> offends, string[] allowedFiles) =>
+        SourceTree.FindOffenders((path, line) =>
+            !allowedFiles.Contains(path, StringComparer.Ordinal) && offends(line));
 
     private static bool Offends(string line)
     {
