@@ -87,7 +87,8 @@ public sealed class ToolbarButtonEntry
 
     /// <summary>
     /// Whether the button can be pressed in <paramref name="window"/>: its Action is available, or it navigates and
-    /// the expanded gallery moves its selection instead. A button with its own control is always enabled.
+    /// the gallery is expanded, where Previous and Next move its selection and the other arrows show another file. A
+    /// button with its own control is always enabled.
     /// </summary>
     public bool IsEnabled(MainWindowViewModel window)
     {
