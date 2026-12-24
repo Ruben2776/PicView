@@ -257,8 +257,7 @@ public class GalleryDisplayModeSwitchingTests
             Assert.Equal([saved], CurrentDisplayModes(view));
             // The setting publishes no new value, and nothing writes the record or saves
             Assert.Equal(0, published);
-            // The save was not called. It ends at once here, which can leave the idle task in place even after a
-            // save, so the count is what tells
+            // The save was not called, and no run began: each run has a task of its own
             Assert.Equal(0, saves);
             Assert.Same(idle, core.SettingsSave.Saving);
             Assert.Equal(saved, gallery.ExpandedGalleryDisplayMode.Value);
