@@ -129,6 +129,19 @@ public class ExtraSettingsTests
         Assert.Equal(1, _saves);
     }
 
+    [Fact]
+    public void ImageScalingIndex_Changed_WritesTheRecordAndSavesOnce()
+    {
+        Settings.ImageScaling.IsScalingSetToNearestNeighbor = false;
+        var extra = New().Extra!;
+        Assert.Equal(0, extra.ImageScalingIndex.Value);
+
+        extra.ImageScalingIndex.Value = 1;
+
+        Assert.True(Settings.ImageScaling.IsScalingSetToNearestNeighbor);
+        Assert.Equal(1, _saves);
+    }
+
     public static TheoryData<string, Func<ExtraSettings, BindableReactiveProperty<int>>, Func<int>> Indexes => new()
     {
         { "DoubleClick", e => e.MouseDoubleClickBehaviorIndex, () => Settings.UIProperties.DoubleClickBehavior },
@@ -136,6 +149,8 @@ public class ExtraSettingsTests
         { "StartUp", e => e.StartUpIndex, () => (int)Settings.StartUp.Behavior },
         { "Theme", e => e.ThemeIndex, () => (int)ThemeChoices.Of(Settings.Theme) },
         { "WindowBackdrop", e => e.WindowBackdropIndex, () => (int)WindowBackdrops.Current },
+        { "ImageScaling", e => e.ImageScalingIndex,
+            () => Settings.ImageScaling.IsScalingSetToNearestNeighbor ? 1 : 0 },
     };
 
     [Theory, MemberData(nameof(Indexes))]

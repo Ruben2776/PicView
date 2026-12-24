@@ -22,7 +22,6 @@ public class AppearanceViewTests
 
     public AppearanceViewTests()
     {
-        // The Settings view model follows its other settings frame by frame
         ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
         SetDefaults();
         Settings.UIProperties.BgColorChoice = (int)BackgroundType.Transparent;
@@ -34,7 +33,7 @@ public class AppearanceViewTests
         var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
         core.SettingsViewModel = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
         core.SettingsViewModel.Initialize(new ThemeService(core.MainWindows), new LanguageService(),
-            new ImageSettingsService());
+            new ImageSettingsService(core.MainWindows));
         var view = new AppearanceView { DataContext = core };
         var window = new Window { Width = 900, Height = 900, Content = view };
         window.Show();

@@ -205,7 +205,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         {
             // Opening it is an explicit demand, which may publish the settings before the first image (ADR-0034)
             core.SettingsViewModel = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
-            core.SettingsViewModel.Initialize(new ThemeService(core.MainWindows), new LanguageService(), new ImageSettingsService());
+            core.SettingsViewModel.Initialize(new ThemeService(core.MainWindows), new LanguageService(),
+                new ImageSettingsService(core.MainWindows));
         }
 
         if (core.SettingsViewModel.SettingsWindowConfig is null)

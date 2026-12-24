@@ -184,6 +184,35 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void ImageScalingIndex_Changed_IsAppliedAfterTheRecordIsWritten()
+    {
+        Settings.ImageScaling.IsScalingSetToNearestNeighbor = false;
+        var imageSettingsService = new RecordingImageSettingsService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), new NoLanguageService(), imageSettingsService);
+        Assert.Empty(imageSettingsService.Applied);
+
+        settings.Extra!.ImageScalingIndex.Value = 1;
+        settings.Extra!.ImageScalingIndex.Value = 0;
+
+        Assert.Equal([true, false], imageSettingsService.Applied);
+    }
+
+    [Fact]
+    public void ImageScalingIndex_NoSelection_AppliesNothing()
+    {
+        var imageSettingsService = new RecordingImageSettingsService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), new NoLanguageService(), imageSettingsService);
+
+        settings.Extra!.ImageScalingIndex.Value = -1;
+
+        Assert.Empty(imageSettingsService.Applied);
+    }
+
+    [Fact]
     public void UserLanguage_Changed_LoadsItOnce()
     {
         Settings.UIProperties.UserLanguage = "en";
@@ -253,7 +282,14 @@ public class SettingsViewModelTests
 
     private sealed class NoImageSettingsService : IImageSettingsService
     {
-        public void TriggerScalingModeUpdate(bool nearestNeighbor) { }
+        public void ApplyScaling() { }
+    }
+
+    /// <summary>Notes whether the record says nearest neighbor each time the scaling is applied.</summary>
+    private sealed class RecordingImageSettingsService : IImageSettingsService
+    {
+        public List<bool> Applied { get; } = [];
+        public void ApplyScaling() => Applied.Add(Settings.ImageScaling.IsScalingSetToNearestNeighbor);
     }
 
     // A language where every text is its key and a suffix, so a test can tell which language a text is in.

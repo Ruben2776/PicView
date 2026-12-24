@@ -81,6 +81,10 @@ public sealed class ExtraSettings
     /// </summary>
     public BindableReactiveProperty<int> ColorThemeIndex { get; } = new(Settings.Theme.ColorTheme);
 
+    /// <summary>How an image is scaled: 1 is nearest neighbor, 0 is high quality.</summary>
+    public BindableReactiveProperty<int> ImageScalingIndex { get; } =
+        new(Settings.ImageScaling.IsScalingSetToNearestNeighbor ? 1 : 0);
+
     /// <summary>The code of the language.</summary>
     public BindableReactiveProperty<string> UserLanguage { get; } =
         new(Settings.UIProperties.UserLanguage, StringComparer.OrdinalIgnoreCase);
@@ -138,6 +142,9 @@ public sealed class ExtraSettings
             Settings.Theme.ColorTheme = value;
             Settings.Theme.UseSystemAccent = false;
         });
+        save.WriteThrough(ImageScalingIndex,
+            value => Settings.ImageScaling.IsScalingSetToNearestNeighbor = value == 1,
+            static value => value is 0 or 1);
         // The drop-down clears the language and puts it back while its page loads, which changes nothing
         save.WriteThrough(UserLanguage,
             value => Settings.UIProperties.UserLanguage = value,

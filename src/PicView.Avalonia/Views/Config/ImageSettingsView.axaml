@@ -114,7 +114,7 @@
                     Foreground="{DynamicResource MainTextColor}"
                     Margin="0,6,0,10"
                     Padding="5,7,0,7"
-                    SelectedIndex="{CompiledBinding SettingsViewModel.ImageScalingIndex.Value,
+                    SelectedIndex="{CompiledBinding GlobalSettings.Extra.ImageScalingIndex.Value,
                                                     Mode=TwoWay}"
                     Width="300"
                     x:Name="ImageAliasingBox">

@@ -1,8 +1,10 @@
-using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using PicView.Avalonia.Services;
-using PicView.Core.Models;
+using PicView.Avalonia.Views.Components;
 using PicView.Core.ViewModels;
-using PicView.Tests.Config;
+using PicView.Tests.UI;
+using static PicView.Tests.UI.TabViewsHarness;
 
 namespace PicView.Tests.Services;
 
@@ -15,22 +17,43 @@ public class ImageSettingsServiceTests
     }
 
     [AvaloniaFact]
-    public void TriggerScalingModeUpdate_NoActiveMainWindow_DoesNothing()
+    public void ApplyScaling_NoMainWindow_DoesNothing()
     {
-        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
-        var previous = Application.Current!.DataContext;
-        Application.Current.DataContext = core;
-        try
-        {
-            Assert.Null(core.MainWindows.ActiveWindow.CurrentValue);
+        var exception = Record.Exception(new ImageSettingsService(new MainWindowOverviewViewModel()).ApplyScaling);
 
-            var exception = Record.Exception(() => new ImageSettingsService().TriggerScalingModeUpdate(true));
-
-            Assert.Null(exception);
-        }
-        finally
-        {
-            Application.Current.DataContext = previous;
-        }
+        Assert.Null(exception);
     }
+
+    [AvaloniaFact]
+    public void ApplyScaling_ReachesTheViewerOfEveryTabInEveryMainWindow()
+        => WithWindow((firstWindow, first, firstTab) => WithWindow((secondWindow, second, secondTab) =>
+        {
+            var backgroundTab = first.WindowTabs.CreateTab();
+            var viewers = new List<ImageViewer>();
+            foreach (var tab in new[] { firstTab, backgroundTab, secondTab })
+            {
+                tab.Display(BitmapModel("a.jpg"));
+                viewers.Add(Assert.IsType<ImageViewer>(ViewerOf(tab)));
+            }
+
+            Settle(firstWindow);
+            Settle(secondWindow);
+            var mainWindows = new MainWindowOverviewViewModel();
+            mainWindows.MainWindows.Add(first);
+            mainWindows.MainWindows.Add(second);
+            var service = new ImageSettingsService(mainWindows);
+
+            Settings.ImageScaling.IsScalingSetToNearestNeighbor = true;
+            service.ApplyScaling();
+
+            Assert.All(viewers, viewer => Assert.Equal(BitmapInterpolationMode.None, ScalingOf(viewer)));
+
+            Settings.ImageScaling.IsScalingSetToNearestNeighbor = false;
+            service.ApplyScaling();
+
+            Assert.All(viewers, viewer => Assert.Equal(BitmapInterpolationMode.HighQuality, ScalingOf(viewer)));
+        }));
+
+    private static BitmapInterpolationMode ScalingOf(ImageViewer viewer) =>
+        RenderOptions.GetBitmapInterpolationMode(viewer.MainImage);
 }

@@ -168,8 +168,13 @@ public class SettingsViewModel : IDisposable
                 DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SetColorThemeCommand)))
             .AddTo(ref _disposables);
 
+        // The palette's one writer: the Active Main Window's own choice, which the palette shows
+        SetBackgroundCommand
+            .Subscribe(this, static (x, self) => self._themeService?.SetBackground((int)x),
+                DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SetBackgroundCommand)))
+            .AddTo(ref _disposables);
+
         FollowAppliedSettings();
-        SubscriptionSettingsUpdate();
     }
 
     public SettingsWindowConfig? SettingsWindowConfig { get; set; }
@@ -206,10 +211,6 @@ public class SettingsViewModel : IDisposable
     /// </summary>
     public bool IsMicaSupported => WindowBackdrops.IsMicaSupported;
     
-    // Image
-    public BindableReactiveProperty<bool> IsScalingSetToNearestNeighbor { get; } = new(Settings.ImageScaling.IsScalingSetToNearestNeighbor);
-    public BindableReactiveProperty<int> ImageScalingIndex { get; } = new(Settings.ImageScaling.IsScalingSetToNearestNeighbor ? 1 : 0);
-
     // Language
     public BindableReactiveProperty<List<LanguageItem>> AvailableLanguages { get; } = new();
 
@@ -243,8 +244,6 @@ public class SettingsViewModel : IDisposable
             NavigateToCategoryCommand,
             IsOverviewVisible,
             SelectedCategory,
-            IsScalingSetToNearestNeighbor,
-            ImageScalingIndex,
             SetColorThemeCommand,
             SetBackgroundCommand,
             SearchQuery,
@@ -254,8 +253,8 @@ public class SettingsViewModel : IDisposable
     }
 
     /// <summary>
-    /// Applies the theme, color theme, backdrop and language as they change. <see cref="ExtraSettings"/> subscribed
-    /// first, so the settings record already holds the change (ADR-0058).
+    /// Applies the theme, color theme, backdrop, image scaling and language as they change.
+    /// <see cref="ExtraSettings"/> subscribed first, so the settings record already holds the change (ADR-0058).
     /// </summary>
     private void FollowAppliedSettings()
     {
@@ -279,6 +278,13 @@ public class SettingsViewModel : IDisposable
                 DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(FollowAppliedSettings)))
             .AddTo(ref _disposables);
 
+        _extra.ImageScalingIndex
+            .Skip(1)
+            .Where(static x => x is 0 or 1)
+            .Subscribe(this, static (_, self) => self._imageSettingsService?.ApplyScaling(),
+                DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(FollowAppliedSettings)))
+            .AddTo(ref _disposables);
+
         // One load at a time, so two quick picks load in order
         _appliedLanguage = Settings.UIProperties.UserLanguage;
         _extra.UserLanguage
@@ -298,30 +304,6 @@ public class SettingsViewModel : IDisposable
             .AddTo(ref _disposables);
     }
 
-    /// <summary>
-    /// Subscribes to the background palette and the image scaling, and updates the application and its settings.
-    /// </summary>
-    public void SubscriptionSettingsUpdate()
-    {
-        // The palette's one writer: the Active Main Window's own choice, which the palette shows
-        SetBackgroundCommand
-            .Subscribe(this, static (x, self) => {
-            self._themeService?.SetBackground((int)x);
-        }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
-        .AddTo(ref _disposables);
-
-        // Image
-        Observable.EveryValueChanged(this, x => x.ImageScalingIndex.CurrentValue)
-            .SubscribeAwait(this, static async (x, self, _) => {
-                var isNearestNeighbor = x == 1;
-                self.IsScalingSetToNearestNeighbor.Value = isNearestNeighbor;
-                Settings.ImageScaling.IsScalingSetToNearestNeighbor = isNearestNeighbor;
-                self._imageSettingsService?.TriggerScalingModeUpdate(isNearestNeighbor);
-                await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
-            .AddTo(ref _disposables);
-    }
-    
     private readonly record struct NavigationState(bool IsOverview, SettingsCategory Category);
 
     #region Tab history navigation
