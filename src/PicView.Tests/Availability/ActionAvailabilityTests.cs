@@ -414,6 +414,25 @@ public class ActionAvailabilityTests
     }
 
     [Fact]
+    public void Allows_NavigationOfADisposedTab_IsFalse()
+    {
+        // The navigation step needs a tab with an iterator, which needs the services
+        _core.InitializeNavigation(TestTabServices.For(_core.SharedCache), new NavigationService());
+        using var vm = NewWindow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+        ShowFile(tab);
+        tab.Initialize();
+        tab.ImageIterator!.Initialize([new FileInfo("a.jpg"), new FileInfo("b.jpg"), new FileInfo("c.jpg")], 1);
+        Assert.True(vm.Availability.Allows(Actions.Next));
+        Assert.True(vm.Availability.Allows(Actions.Prev));
+
+        tab.Dispose();
+
+        Assert.False(vm.Availability.Allows(Actions.Next));
+        Assert.False(vm.Availability.Allows(Actions.Prev));
+    }
+
+    [Fact]
     public async Task InputsFromTwoThreads_LastValuesWin()
     {
         using var vm = NewWindow();

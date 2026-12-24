@@ -70,6 +70,12 @@ public static class ActionRules
         };
 
     /// <summary>
+    /// Whether <paramref name="rule"/> is one of the two that the Tab answers.
+    /// </summary>
+    internal static bool IsNavigation(ActionRule rule) =>
+        rule is ActionRule.CanNavigateForwards or ActionRule.CanNavigateBackwards;
+
+    /// <summary>
     /// Whether <paramref name="rule"/> holds for <paramref name="inputs"/>.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">

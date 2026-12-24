@@ -7,8 +7,10 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Core.Config;
+using PicView.Core.Keybindings;
 using PicView.Core.Localization;
 using PicView.Core.Models;
+using PicView.Core.Navigation;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using PicView.Tests.Navigation;
@@ -80,7 +82,7 @@ public sealed class ToolbarButtonTests : IDisposable
             panel.Children.AddRange(buttons);
             window.Content = panel;
             Settle(window);
-            AssertFollowed("no file", off: "CopyFile");
+            AssertFollowed("no file", on: "Open", off: "CopyFile");
 
             tab.Display(BitmapModel("a.jpg"));
             AssertFollowed("a file", on: "CopyFile", off: "Next");
@@ -95,14 +97,17 @@ public sealed class ToolbarButtonTests : IDisposable
             AssertFollowed("side by side", on: "CopyFile", off: "Resize");
 
             // One known answer each way, so buttons and entries that never change cannot agree here
-            void AssertFollowed(string state, string? on = null, string? off = null)
+            void AssertFollowed(string state, string on, string off)
             {
                 Settle(window);
                 Assert.All(buttons, button =>
                     Assert.True(button.IsEnabled == button.Entry.IsEnabled(vm), $"{button.Entry.Id} with {state}"));
-                Assert.All(buttons.Where(button => button.Entry.Id == on), button => Assert.True(button.IsEnabled));
-                Assert.All(buttons.Where(button => button.Entry.Id == off), button => Assert.False(button.IsEnabled));
+                Assert.True(ButtonOf(on).IsEnabled);
+                Assert.False(ButtonOf(off).IsEnabled);
             }
+
+            ToolbarButton ButtonOf(string id) =>
+                Assert.Single(buttons, button => string.Equals(button.Entry.Id, id, StringComparison.Ordinal));
         });
     }
 
@@ -150,7 +155,7 @@ public sealed class ToolbarButtonTests : IDisposable
             Assert.Equal("Print", ToolTip.GetTip(button));
 
             TranslationManager.LoadLanguage("de");
-            await Task.Run(vm.Translation.UpdateLanguage, TestContext.Current.CancellationToken);
+            await Task.Run(vm.Translation.UpdateLanguage, TestContext.Current.CancellationToken).ConfigureAwait(true);
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal("Drucken", ToolTip.GetTip(button));
@@ -196,7 +201,7 @@ public sealed class ToolbarButtonTests : IDisposable
                 toggle();
                 Settle(window);
 
-                Assert.NotEqual(before, text());
+                Assert.NotEqual(before, text(), StringComparer.Ordinal);
                 Assert.Equal(text(), ToolTip.GetTip(button));
             }
         });
@@ -251,6 +256,40 @@ public sealed class ToolbarButtonTests : IDisposable
 
             panel.Children.Add(button);
             Assert.True(button.IsEnabled);
+        });
+    }
+
+    // A subscription that is not let go shows nothing while the button is off the bar, so it is counted once it is back
+    [AvaloniaFact]
+    public void RemovedAndPutBack_FollowsOnlyOnce()
+    {
+        WithWindow((window, vm, _) =>
+        {
+            var reads = 0;
+            var button = new ToolbarButton(new ToolbarButtonEntry("Test", Actions.Print, "PrintGeometry", t =>
+            {
+                reads++;
+                return t.Print;
+            }, ToolbarMenu.None));
+            window.Content = button;
+            Settle(window);
+            AssertReadsPerLanguageChange(1);
+
+            window.Content = null;
+            Settle(window);
+            AssertReadsPerLanguageChange(0);
+
+            window.Content = button;
+            Settle(window);
+            AssertReadsPerLanguageChange(1);
+
+            void AssertReadsPerLanguageChange(int expected)
+            {
+                reads = 0;
+                vm.Translation.UpdateLanguage();
+                Settle(window);
+                Assert.Equal(expected, reads);
+            }
         });
     }
 
@@ -346,7 +385,8 @@ public sealed class ToolbarButtonTests : IDisposable
             var copy = Show(window, "CopyFile");
             Assert.False(copy.IsEnabled);
 
-            await Task.Run(() => tab.Display(BitmapModel("a.jpg")), TestContext.Current.CancellationToken);
+            await Task.Run(() => tab.Display(BitmapModel("a.jpg")), TestContext.Current.CancellationToken)
+                .ConfigureAwait(true);
             Dispatcher.UIThread.RunJobs();
 
             Assert.True(copy.IsEnabled);
@@ -388,6 +428,12 @@ public sealed class ToolbarButtonTests : IDisposable
         {
             vm.Translation.UpdateLanguage();
             var tab = vm.WindowTabs.ActiveTab.Value;
+            tab.Display(BitmapModel("a.jpg"));
+            tab.Initialize();
+            tab.ImageIterator!.Initialize([new FileInfo("a.jpg"), new FileInfo("b.jpg")], 0);
+            var next = Show(window, "Next");
+            Assert.True(next.IsEnabled);
+            window.Content = flip;
             tab.Orientation.Flip();
             AssertStillFlipped(flip);
 
@@ -411,6 +457,13 @@ public sealed class ToolbarButtonTests : IDisposable
             var opened = Create("Flip");
             window.Content = opened;
             Assert.Equal("Flip", ToolTip.GetTip(opened));
+
+            // The tab still holds the flag that enabled it, but there is nothing left to navigate
+            window.Content = next;
+            Assert.False(next.IsEnabled);
+            var openedNext = Create("Next");
+            window.Content = openedNext;
+            Assert.False(openedNext.IsEnabled);
             Assert.Empty(errors);
 
             void TakeAway()
@@ -476,6 +529,8 @@ public sealed class ToolbarButtonTests : IDisposable
     private static (Window Window, MainWindowViewModel Vm, ToolbarButton Button) ShowInOwnWindow(string id)
     {
         var core = new CoreViewModel(null, _ => new ImageModel(), saveSettings: static () => ValueTask.FromResult(true));
+        // Before the view model, whose first tab takes the services it navigates with from here
+        core.InitializeNavigation(TestTabServices.For(core.SharedCache), new NavigationService());
         var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         var window = new Window { DataContext = vm };
         window.Show();

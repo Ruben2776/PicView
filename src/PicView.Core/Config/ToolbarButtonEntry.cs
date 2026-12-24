@@ -101,8 +101,8 @@ public sealed class ToolbarButtonEntry
             return true;
         }
 
-        return IsNavigation(ActionRules.RuleOf(Action)) &&
-               window.WindowTabs.ActiveTab.CurrentValue is { } tab &&
+        return ActionRules.IsNavigation(ActionRules.RuleOf(Action)) &&
+               window.WindowTabs.ActiveTab.CurrentValue is { IsDisposed: false } tab &&
                tab.Gallery.IsGalleryExpanded.CurrentValue;
     }
 
@@ -117,7 +117,7 @@ public sealed class ToolbarButtonEntry
         }
 
         var rule = ActionRules.RuleOf(Action);
-        if (!IsNavigation(rule))
+        if (!ActionRules.IsNavigation(rule))
         {
             return window.Availability.Watch(Action);
         }
@@ -128,7 +128,4 @@ public sealed class ToolbarButtonEntry
                 static (canNavigate, isExpanded) => canNavigate || isExpanded))
             .DistinctUntilChanged();
     }
-
-    private static bool IsNavigation(ActionRule rule) =>
-        rule is ActionRule.CanNavigateForwards or ActionRule.CanNavigateBackwards;
 }

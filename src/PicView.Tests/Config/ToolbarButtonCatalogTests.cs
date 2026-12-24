@@ -102,6 +102,20 @@ public class ToolbarButtonCatalogTests
     }
 
     [Fact]
+    public void IsEnabled_NextUnderTheExpandedGalleryOfADisposedTab_IsFalse()
+    {
+        using var vm = new MainWindowViewModel(null!, null!, null!, null!);
+        var tab = vm.WindowTabs.ActiveTab.Value;
+        var next = ToolbarButtonCatalog.Find("Next")!;
+        tab.Gallery.IsGalleryExpanded.Value = true;
+        Assert.True(next.IsEnabled(vm));
+
+        tab.Dispose();
+
+        Assert.False(next.IsEnabled(vm));
+    }
+
+    [Fact]
     public void IsEnabled_OwnControl_IsAlwaysTrue()
     {
         using var vm = new MainWindowViewModel(null!, null!, null!, null!);
