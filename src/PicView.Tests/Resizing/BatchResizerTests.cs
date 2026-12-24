@@ -164,6 +164,42 @@ public class BatchResizerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_BlockedThumbnail_WritesTheRemainingAnimatedThumbnail()
+    {
+        var path = Path.Combine(_source, "photo.gif");
+        using (var frames = new MagickImageCollection())
+        {
+            frames.Add(new MagickImage(MagickColors.Red, 100, 50) { AnimationDelay = 10 });
+            frames.Add(new MagickImage(MagickColors.Blue, 100, 50) { AnimationDelay = 10 });
+            frames.Write(path);
+        }
+
+        Directory.CreateDirectory(_output);
+        var blocker = Path.Combine(_output, "small");
+        await File.WriteAllTextAsync(blocker, "keep", TestContext.Current.CancellationToken);
+        var entries = new List<BatchLogEntry>();
+        var job = Job([new FileInfo(path)]) with
+        {
+            Thumbnails =
+            [
+                new BatchThumbnail("small", ThumbnailSize.Width, 20),
+                new BatchThumbnail("large", ThumbnailSize.Width, 60)
+            ]
+        };
+
+        await BatchResizer.RunAsync(job, Collect(entries), TestContext.Current.CancellationToken);
+
+        Assert.Single(entries, entry => !entry.IsThumbnail);
+        var error = Assert.Single(entries, entry => string.Equals(entry.NewSize, "--", StringComparison.Ordinal));
+        Assert.True(error.IsThumbnail);
+        Assert.Contains("small", error.FileName, StringComparison.Ordinal);
+        Assert.Equal("keep", await File.ReadAllTextAsync(blocker, TestContext.Current.CancellationToken));
+        using var thumbnail = new MagickImageCollection(Path.Combine(_output, "large", "photo.gif"));
+        Assert.Equal(2, thumbnail.Count);
+        Assert.All(thumbnail, frame => Assert.Equal((60u, 30u), (frame.Width, frame.Height)));
+    }
+
+    [Fact]
     public async Task RunAsync_IntoTheSourceFolder_BacksUpEachFileBeforeOverwritingIt()
     {
         var file = CreateImage("photo.png", 100, 50);

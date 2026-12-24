@@ -218,6 +218,30 @@ public class BatchResizeViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task StartCommand_BlockedThumbnail_CountsTheSourceOnceAndWritesTheNextThumbnail()
+    {
+        using var vm = CreateViewModel();
+        var output = Directory.CreateDirectory(Path.Combine(_folder, "out")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(output, "small"), "", TestContext.Current.CancellationToken);
+        vm.SelectedFiles.Value.Add(CreateImage("a.png"));
+        vm.OutputFolder.Value = output;
+        vm.ThumbnailAmount.Value = 2;
+        vm.Thumbnails[0].Subfolder.Value = "small";
+        vm.Thumbnails[1].Subfolder.Value = "large";
+
+        await RunAsync(vm);
+
+        Assert.Equal(1, vm.ProgressMaximum.Value);
+        Assert.Equal(1, vm.Progress.Value);
+        Assert.True(File.Exists(Path.Combine(output, "a.png")));
+        Assert.True(File.Exists(Path.Combine(output, "large", "a.png")));
+        var entries = vm.ProcessedFiles.Value;
+        Assert.Equal(3, entries.Count);
+        var error = Assert.Single(entries, entry => string.Equals(entry.NewSize, "--", StringComparison.Ordinal));
+        Assert.True(error.IsThumbnail);
+    }
+
+    [Fact]
     public async Task StartCommand_WhenTheRunFails_StillFinishes()
     {
         var blocking = Path.Combine(_folder, "file-in-the-way");
