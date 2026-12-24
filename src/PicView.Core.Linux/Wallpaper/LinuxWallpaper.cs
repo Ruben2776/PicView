@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using PicView.Core.IPlatform;
 
 namespace PicView.Core.Linux.Wallpaper;
 
@@ -63,11 +65,11 @@ public static class LinuxWallpaper
     }
 
     /// <summary>
-    ///     Sets the desktop background to <paramref name="imagePath" /> using the command line
-    ///     interface of the running desktop environment.
+    ///     Sets the desktop background to <paramref name="imagePath" /> in the given
+    ///     <paramref name="style" /> using the command line interface of the running desktop environment.
     /// </summary>
     /// <returns>True when the desktop environment accepted the new wallpaper.</returns>
-    public static bool SetWallpaper(string imagePath)
+    public static bool SetWallpaper(string imagePath, WallpaperStyle style = WallpaperStyle.Fill)
     {
         try
         {
@@ -92,6 +94,9 @@ public static class LinuxWallpaper
                 {
                     // Recent GNOME versions use a separate key for dark mode; not all desktops have it
                     TryRun("gsettings", out _, "set", "org.gnome.desktop.background", "picture-uri-dark", uri);
+                    // The style is its own key; leaving it alone shows the image in the zoom style
+                    TryRun("gsettings", out _, "set", "org.gnome.desktop.background", "picture-options",
+                        ToGSettingsPictureOptions(style));
                     return true;
                 }
 
@@ -103,7 +108,8 @@ public static class LinuxWallpaper
 
             if (environment == LinuxDesktopEnvironment.Lxqt)
             {
-                if (TryRun("pcmanfm-qt", out _, "--set-wallpaper", fullPath, "--wallpaper-mode", "fit"))
+                if (TryRun("pcmanfm-qt", out _, "--set-wallpaper", fullPath, "--wallpaper-mode",
+                        ToPcmanfmWallpaperMode(style)))
                 {
                     return true;
                 }
@@ -111,7 +117,8 @@ public static class LinuxWallpaper
 
             if (environment is LinuxDesktopEnvironment.Lxde or LinuxDesktopEnvironment.Lxqt or LinuxDesktopEnvironment.Unknown)
             {
-                if (TryRun("pcmanfm", out _, "--set-wallpaper", fullPath))
+                if (TryRun("pcmanfm", out _, "--set-wallpaper", fullPath, "--wallpaper-mode",
+                        ToPcmanfmWallpaperMode(style)))
                 {
                     return true;
                 }
@@ -120,7 +127,7 @@ public static class LinuxWallpaper
             switch (environment)
             {
                 case LinuxDesktopEnvironment.Xfce:
-                    if (ApplyXfceWallpaperProperties(fullPath))
+                    if (ApplyXfceWallpaperProperties(fullPath, style))
                     {
                         return true;
                     }
@@ -140,8 +147,14 @@ public static class LinuxWallpaper
 
                     break;
                 case LinuxDesktopEnvironment.Deepin:
-                    if (TryRun("gsettings", out _, "set", "com.deepin.wrap.gnome.desktop.background", "picture-uri", ToFileUri(fullPath)) ||
-                        TryRun("dconf", out _, "write", "/com/deepin/wrap/gnome/desktop/background/picture-uri", $"'{ToFileUri(fullPath)}'"))
+                    if (TryRun("gsettings", out _, "set", "com.deepin.wrap.gnome.desktop.background", "picture-uri", ToFileUri(fullPath)))
+                    {
+                        TryRun("gsettings", out _, "set", "com.deepin.wrap.gnome.desktop.background", "picture-options",
+                            ToGSettingsPictureOptions(style));
+                        return true;
+                    }
+
+                    if (TryRun("dconf", out _, "write", "/com/deepin/wrap/gnome/desktop/background/picture-uri", $"'{ToFileUri(fullPath)}'"))
                     {
                         return true;
                     }
@@ -207,6 +220,55 @@ public static class LinuxWallpaper
     private static string ToFileUri(string fullPath) => new Uri(fullPath).AbsoluteUri;
 
     /// <summary>
+    ///     Maps a wallpaper style to the <c>picture-options</c> value of the GNOME family's background schema
+    ///     (<c>org.gnome.desktop.background</c>, also shared by Cinnamon, MATE and Deepin).
+    /// </summary>
+    internal static string ToGSettingsPictureOptions(WallpaperStyle style) => style switch
+    {
+        WallpaperStyle.Tile => "wallpaper",
+        WallpaperStyle.Center => "centered",
+        WallpaperStyle.Stretch => "stretched",
+        WallpaperStyle.Fit => "scaled",
+        _ => "zoom" // Fill, the schema's default
+    };
+
+    /// <summary>
+    ///     Maps a wallpaper style to the <c>--wallpaper-mode</c> value of PCManFM (LXDE) and PCManFM-Qt (LXQt).
+    ///     Both have no zoom-and-crop mode, so filling keeps scaling the image to fit.
+    /// </summary>
+    internal static string ToPcmanfmWallpaperMode(WallpaperStyle style) => style switch
+    {
+        WallpaperStyle.Tile => "tile",
+        WallpaperStyle.Center => "center",
+        WallpaperStyle.Stretch => "stretch",
+        _ => "fit"
+    };
+
+    /// <summary>
+    ///     Maps a wallpaper style to the xfce4-desktop <c>image-style</c> value: 1 centered, 2 tiled,
+    ///     3 stretched, 4 scaled (fit) and 5 zoomed (fill).
+    /// </summary>
+    internal static int ToXfceImageStyle(WallpaperStyle style) => style switch
+    {
+        WallpaperStyle.Center => 1,
+        WallpaperStyle.Tile => 2,
+        WallpaperStyle.Stretch => 3,
+        WallpaperStyle.Fit => 4,
+        _ => 5 // Fill
+    };
+
+    /// <summary>
+    ///     Returns the xfce4-desktop <c>image-style</c> property that holds the style of a <c>last-image</c> property.
+    /// </summary>
+    internal static string ToXfceImageStyleProperty(string lastImageProperty)
+    {
+        const string suffix = "/last-image";
+        return lastImageProperty.EndsWith(suffix, StringComparison.Ordinal)
+            ? string.Concat(lastImageProperty.AsSpan(0, lastImageProperty.Length - suffix.Length), "/image-style")
+            : lastImageProperty;
+    }
+
+    /// <summary>
     ///     Lists the xfce4-desktop <c>last-image</c> properties for the connected monitors and
     ///     workspaces, falling back to the default single monitor property.
     /// </summary>
@@ -232,10 +294,25 @@ public static class LinuxWallpaper
         return properties;
     }
 
-    private static bool ApplyXfceWallpaperProperties(string fullPath)
+    private static bool ApplyXfceWallpaperProperties(string fullPath, WallpaperStyle style)
     {
-        return SetXfceProperties(GetXfceProperties(),
+        var properties = GetXfceProperties();
+        var anySucceeded = SetXfceProperties(properties,
             property => TryRun("xfconf-query", out _, "-c", "xfce4-desktop", "-p", property, "-s", fullPath));
+        if (!anySucceeded)
+        {
+            return false;
+        }
+
+        // The style is kept in the image-style property that sits beside each last-image property
+        var imageStyle = ToXfceImageStyle(style).ToString(CultureInfo.InvariantCulture);
+        foreach (var property in properties)
+        {
+            TryRun("xfconf-query", out _, "-c", "xfce4-desktop", "-p", ToXfceImageStyleProperty(property), "-t", "int",
+                "-s", imageStyle);
+        }
+
+        return true;
     }
 
     /// <summary>
