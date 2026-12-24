@@ -335,6 +335,43 @@ public class ExifViewModelTests
     }
 
     [Fact]
+    public void UpdateExifValues_EmptyGpsTagsAfterAPhotoWithALocation_ClearsTheLocation()
+    {
+        var located = WriteJpeg(profile => SetGps(profile, new Rational(55, 1), new Rational(30, 1), new Rational(0, 1)));
+        // What a camera writes when it has no fix
+        var empty = new Rational(0, 0, false);
+        var noFix = WriteJpeg(profile => SetGps(profile, empty, empty, empty));
+        try
+        {
+            using var viewModel = Show(located);
+            Assert.Equal("55°30'0\"N", viewModel.Latitude.Value);
+            Assert.Equal("55°30'0\"E", viewModel.Longitude.Value);
+            Assert.Equal("https://www.google.com/maps/search/?api=1&query=55.5,55.5", viewModel.GoogleLink.Value);
+            Assert.Equal("https://bing.com/maps/default.aspx?cp=55.5~55.5&lvl=16.0&sty=c", viewModel.BingLink.Value);
+
+            viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(noFix), PixelWidth = 4, PixelHeight = 4 });
+
+            Assert.Equal(string.Empty, viewModel.Latitude.Value);
+            Assert.Equal(string.Empty, viewModel.Longitude.Value);
+            Assert.Equal(string.Empty, viewModel.GoogleLink.Value);
+            Assert.Equal(string.Empty, viewModel.BingLink.Value);
+        }
+        finally
+        {
+            File.Delete(located);
+            File.Delete(noFix);
+        }
+
+        static void SetGps(ExifProfile profile, params Rational[] parts)
+        {
+            profile.SetValue(ExifTag.GPSLatitude, parts);
+            profile.SetValue(ExifTag.GPSLatitudeRef, "N");
+            profile.SetValue(ExifTag.GPSLongitude, parts);
+            profile.SetValue(ExifTag.GPSLongitudeRef, "E");
+        }
+    }
+
+    [Fact]
     public void UpdateExifValues_NullFileInfo_DoesNotThrow()
     {
         TranslationManager.LoadLanguage("en");
