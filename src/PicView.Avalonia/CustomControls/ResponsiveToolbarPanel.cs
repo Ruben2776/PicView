@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using PicView.Avalonia.Views.UC.Buttons;
+using PicView.Core.Config;
 
 namespace PicView.Avalonia.CustomControls;
 
@@ -41,19 +42,19 @@ public sealed class ResponsiveToolbarPanel : Panel
     internal bool IsOverflowed(Control child) => _overflow.ContainsKey(child);
 
     private static bool IsNavigation(Control child) =>
-        ContentOf(child) is PreviousToolbarButton or NextToolbarButton or SmallPreviousToolbarButton or SmallNextToolbarButton;
+        ToolbarButtonFactory.EntryOf(ContentOf(child)) is { IsNavigationArrow: true };
 
     // Only the toolbar adapts these widths. The picker and drag ghost keep the original sizes.
     internal static void PrepareButton(Button button)
     {
-        if (button is DividerToolbarButton)
+        if (IsDivider(button))
         {
             // Its width is whatever the buttons leave
             button.Width = double.NaN;
             return;
         }
 
-        if (double.IsNaN(button.Width) || button is TextIconButton)
+        if (double.IsNaN(button.Width) || ToolbarButtonFactory.EntryOf(button) is { Text: not null })
         {
             // Keep the zoom editor and numbered arrows wide enough for their content.
             return;
@@ -69,7 +70,7 @@ public sealed class ResponsiveToolbarPanel : Panel
     /// overflows, and takes the room the buttons leave.
     /// </summary>
     internal static bool IsDivider(Control child) =>
-        ContentOf(child) is DividerToolbarButton;
+        ToolbarButtonFactory.GetId(ContentOf(child)) is ToolbarButtonIds.Divider;
 
     private static Control ContentOf(Control child) =>
         child is Border { Child: Button preview } ? preview : child;

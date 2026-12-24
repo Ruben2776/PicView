@@ -41,13 +41,13 @@ public class ToolbarButtonCatalogTests
     public void Ids_AreUnique_AndHoldTheDefaultLayout()
     {
         Assert.Equal(ToolbarButtonIds.All.Length, ToolbarButtonIds.All.Distinct(StringComparer.Ordinal).Count());
-        Assert.All(ToolbarButtonIds.Default, id => Assert.Contains(id, ToolbarButtonIds.All));
+        Assert.All(ToolbarButtonIds.Default, id => Assert.Contains(id, ToolbarButtonIds.All, StringComparer.Ordinal));
     }
 
     [Fact]
     public void EveryOrdinaryEntry_RunsAnActionThatExists() =>
         Assert.All(ToolbarButtonCatalog.Entries.Where(entry => !entry.HasOwnControl),
-            entry => Assert.Contains(entry.Action!, KeybindCategoryDefinition.ActionNames.AsEnumerable()));
+            entry => Assert.Contains(entry.Action!, KeybindCategoryDefinition.ActionNames.AsEnumerable(), StringComparer.Ordinal));
 
     [Fact]
     public void EveryEntry_HasItsTexts()

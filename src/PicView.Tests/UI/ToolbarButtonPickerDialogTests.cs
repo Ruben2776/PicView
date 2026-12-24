@@ -3,7 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using PicView.Avalonia.DragAndDrop;
+using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Core.Config;
 using PicView.Core.Localization;
@@ -27,7 +27,10 @@ public class ToolbarButtonPickerDialogTests
     }
 
     private static string? ItemId(Control item) =>
-        item is StackPanel { Children: [Button button, ..] } ? ToolbarButtonDragDrop.GetId(button) : null;
+        item is StackPanel { Children: [Button button, ..] } ? ToolbarButtonFactory.GetId(button) : null;
+
+    private static string PrintLabel() =>
+        ToolbarButtonCatalog.Find(ToolbarButtonIds.Print)!.Label(TranslationManager.Translation)!;
 
     private static string[] ListedButtonIds(ToolbarButtonPickerDialog picker, bool visibleOnly = false) =>
         picker.ButtonPickerPanel.Children.Where(item => !visibleOnly || item.IsHitTestVisible)
@@ -194,7 +197,7 @@ public class ToolbarButtonPickerDialogTests
         var (picker, _) = Open(window);
         var listed = ListedButtonIds(picker);
 
-        var label = ToolbarButtonDragDrop.GetLabel(ToolbarButtonIds.Print).Label;
+        var label = PrintLabel();
         Assert.False(string.IsNullOrEmpty(label));
 
         picker.FilterBox.Text = label.ToUpperInvariant();
@@ -265,7 +268,7 @@ public class ToolbarButtonPickerDialogTests
         var listed = ListedButtonIds(picker);
         Assert.NotEqual(ToolbarButtonIds.Print, listed[0]);
 
-        picker.FilterBox.Text = ToolbarButtonDragDrop.GetLabel(ToolbarButtonIds.Print).Label;
+        picker.FilterBox.Text = PrintLabel();
         Settle(window);
 
         var visible = ListedButtonIds(picker, visibleOnly: true);
@@ -287,7 +290,7 @@ public class ToolbarButtonPickerDialogTests
         var listed = ListedButtonIds(picker);
         RemoveListedButton(picker, ToolbarButtonIds.Print);
         RemoveListedButton(picker, ToolbarButtonIds.Crop);
-        picker.FilterBox.Text = ToolbarButtonDragDrop.GetLabel(ToolbarButtonIds.Print).Label;
+        picker.FilterBox.Text = PrintLabel();
         Settle(window);
 
         picker.Controller.AddListedButton(ToolbarButtonIds.Print);

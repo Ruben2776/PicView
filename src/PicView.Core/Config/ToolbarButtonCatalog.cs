@@ -18,7 +18,7 @@ public static class ToolbarButtonCatalog
         { IconWidth = 18 },
         new(ToolbarButtonIds.ZoomIn, Actions.ZoomIn, "ZoomInImage", static t => t.ZoomIn, ToolbarMenu.Rotation)
         { IconWidth = 18 },
-        new(ToolbarButtonIds.ResetZoom, Actions.ResetZoomAndRotations, "RefreshCcwOff", static t => t.ResetZoom,
+        new("ResetZoom", Actions.ResetZoomAndRotations, "RefreshCcwOff", static t => t.ResetZoom,
             ToolbarMenu.Rotation)
         { IconSize = 17 },
         new("OneToOne", static t => $"{t.Zoom ?? "Zoom"} 100%", ToolbarMenu.Rotation),
