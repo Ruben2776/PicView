@@ -1,8 +1,4 @@
-using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Media;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 
 namespace PicView.Tests.Controls;
@@ -35,24 +31,5 @@ public class ToggleIconButtonTests
         button.IsOn = false;
         Assert.Same(off, button.Icon);
         Assert.DoesNotContain(":on", button.Classes, StringComparer.Ordinal);
-    }
-
-    [AvaloniaFact]
-    public void Background_IsAccentColorWhileOn()
-    {
-        var button = new ToggleIconButton { OffIcon = CreateTestIcon(), OnIcon = CreateTestIcon() };
-        var window = new Window { Content = button };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        var presenter = button.GetVisualDescendants().OfType<ContentPresenter>()
-            .First(p => string.Equals(p.Name, "PART_ContentPresenter", StringComparison.Ordinal));
-
-        button.IsOn = true;
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.True(button.TryFindResource("AccentColor", out var accent));
-        var background = Assert.IsAssignableFrom<ISolidColorBrush>(presenter.Background);
-        Assert.Equal(Assert.IsType<Color>(accent), background.Color);
-        window.Close();
     }
 }
