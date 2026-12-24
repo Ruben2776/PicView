@@ -91,4 +91,39 @@ public class StringExtensionsTests
         var result = StringExtensions.CombineWithAppName(value);
         Assert.Equal(expected, result);
     }
+
+    [Theory]
+    [InlineData("50%", 50)]
+    [InlineData("12.5%", 12.5)]
+    [InlineData("50.25%", 50.25)]
+    [InlineData("Resize: 12.5%", 12.5)]
+    public void GetPercentage_DecimalValues_ReturnsTheFullPercentage(string text, double expected)
+    {
+        Assert.Equal(expected, text.GetPercentage());
+    }
+
+    [Fact]
+    public void GetPercentage_DecimalCommaUnderCommaCulture_ReturnsTheFullPercentage()
+    {
+        var old = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+            Assert.Equal(12.5, "12,5%".GetPercentage());
+            Assert.Equal(12.5, "12.5%".GetPercentage());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = old;
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("12.5")]
+    [InlineData("abc%")]
+    public void GetPercentage_TextWithoutANumberBeforeThePercentSign_ReturnsZero(string text)
+    {
+        Assert.Equal(0, text.GetPercentage());
+    }
 }

@@ -200,7 +200,10 @@ public static partial class StringExtensions
                 continue;
             }
 
-            if (double.TryParse(match.Groups[1].Value, CultureInfo.CurrentCulture, out var percentage))
+            if (double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.CurrentCulture,
+                    out var percentage) ||
+                double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture,
+                    out percentage))
             {
                 return percentage;
             }
@@ -210,10 +213,10 @@ public static partial class StringExtensions
     }
 
     /// <summary>
-    /// A regex pattern used to match percentage values (e.g., "50%").
+    /// A regex pattern used to match percentage values (e.g., "50%", "12.5%").
     /// </summary>
     /// <returns>A regex pattern that matches numbers followed by a percentage sign.</returns>
-    [GeneratedRegex("(\\d+)%")]
+    [GeneratedRegex(@"(\d+(?:[.,]\d+)?)%")]
     private static partial Regex PercentageRegex();
 
 
