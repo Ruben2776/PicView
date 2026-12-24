@@ -74,23 +74,13 @@ public static class BatchResizer
             report(new BatchLogEntry { FileName = logName, OldSize = oldSize, NewSize = SizeOf(destination) });
         }
 
-        foreach (var thumbnail in job.Thumbnails)
+        WriteThumbnails(job, name, logName, oldSize, report, (thumbnail, destination) =>
         {
             using var image = source.Clone();
             Resize(image, thumbnail);
-            var folder = Path.Combine(job.OutputFolder, thumbnail.Subfolder);
-            Directory.CreateDirectory(folder);
-            var destination = Path.Combine(folder, name);
             backup.Save(destination);
             Write(image, destination, job);
-            report(new BatchLogEntry
-            {
-                FileName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}",
-                OldSize = oldSize,
-                NewSize = SizeOf(destination),
-                IsThumbnail = true
-            });
-        }
+        });
     }
 
     private static void ResizeAnimatedFile(BatchResizeJob job, FileInfo file, string name, string logName,
@@ -108,20 +98,43 @@ public static class BatchResizer
             report(new BatchLogEntry { FileName = logName, OldSize = oldSize, NewSize = SizeOf(destination) });
         }
 
-        foreach (var thumbnail in job.Thumbnails)
+        WriteThumbnails(job, name, logName, oldSize, report, (thumbnail, destination) =>
         {
             using var frames = source.Clone();
             Resize(frames, thumbnail);
-            var folder = Path.Combine(job.OutputFolder, thumbnail.Subfolder);
-            Directory.CreateDirectory(folder);
-            var destination = Path.Combine(folder, name);
             backup.Save(destination);
             Write(frames, destination, job);
+        });
+    }
+
+    // The main file has already been reported. A failed thumbnail counts only as a thumbnail.
+    private static void WriteThumbnails(BatchResizeJob job, string name, string logName, string oldSize,
+        Action<BatchLogEntry> report, Action<BatchThumbnail, string> write)
+    {
+        foreach (var thumbnail in job.Thumbnails)
+        {
+            var label = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}";
+            string newSize;
+            try
+            {
+                var folder = Path.Combine(job.OutputFolder, thumbnail.Subfolder);
+                Directory.CreateDirectory(folder);
+                var destination = Path.Combine(folder, name);
+                write(thumbnail, destination);
+                newSize = SizeOf(destination);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                DebugHelper.LogDebug(nameof(BatchResizer), nameof(WriteThumbnails), e);
+                label += Environment.NewLine + e.Message;
+                newSize = "--";
+            }
+
             report(new BatchLogEntry
             {
-                FileName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}",
+                FileName = label,
                 OldSize = oldSize,
-                NewSize = SizeOf(destination),
+                NewSize = newSize,
                 IsThumbnail = true
             });
         }
