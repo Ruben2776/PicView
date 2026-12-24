@@ -40,8 +40,6 @@ public sealed class ExtraSettings
 
     public BindableReactiveProperty<bool> IsResettingZoomOnImageChange { get; } = new(Settings.Zoom.ResetZoomOnChange);
 
-    public BindableReactiveProperty<bool> IsAvoidingZoomingOut { get; } = new(Settings.Zoom.AvoidZoomingOut);
-
     public BindableReactiveProperty<bool> IsZoomAnimated { get; } = new(Settings.Zoom.IsZoomAnimated);
 
     public BindableReactiveProperty<bool> IsShowingZoomPercentagePopup { get; } =
@@ -89,7 +87,8 @@ public sealed class ExtraSettings
     public BindableReactiveProperty<string> UserLanguage { get; } =
         new(Settings.UIProperties.UserLanguage, StringComparer.OrdinalIgnoreCase);
 
-    internal ExtraSettings(BindableReactiveProperty<bool> isFileHistoryEnabled, CoalescedSave save)
+    internal ExtraSettings(BindableReactiveProperty<bool> isFileHistoryEnabled,
+        BindableReactiveProperty<bool> isAvoidingZoomingOut, CoalescedSave save)
     {
         _save = save;
         StartUpIndex = new BindableReactiveProperty<int>(StartUpIndexFor(isFileHistoryEnabled.Value));
@@ -105,35 +104,34 @@ public sealed class ExtraSettings
         save.WriteThrough(IsShowingConfirmationOnEsc, value => Settings.UIProperties.ShowConfirmationOnEsc = value);
         save.WriteThrough(IsEscLeavingFullscreen, value => Settings.WindowProperties.EscLeavesFullscreen = value);
         save.WriteThrough(IsResettingZoomOnImageChange, value => Settings.Zoom.ResetZoomOnChange = value);
-        save.WriteThrough(IsAvoidingZoomingOut, value => Settings.Zoom.AvoidZoomingOut = value);
         save.WriteThrough(IsZoomAnimated, value => Settings.Zoom.IsZoomAnimated = value);
         save.WriteThrough(IsShowingZoomPercentagePopup, value => Settings.Zoom.IsShowingZoomPercentagePopup = value);
         save.WriteThrough(IsShowingZoomPreviewer, value => Settings.Zoom.IsShowingZoomPreviewer = value);
         save.WriteThrough(IsNavigatingByClicking, value => Settings.Navigation.IsNavigatingByClicking = value);
         save.WriteThrough(IsRespectingArchiveStructure,
             value => Settings.Navigation.IsRespectingArchiveStructure = value);
-        // Unrestricted panning takes the left press and zooming out of the way, so it turns off what would conflict
+        // Unrestricted panning takes the left press and zooming out of the way, so it turns off what would conflict.
+        // It is written after them, so no save made in between holds it together with one of them
         save.WriteThrough(IsPanningUnrestricted, value =>
         {
-            Settings.Zoom.IsPanningUnrestricted = value;
-            if (!value)
+            if (value)
             {
-                return;
+                IsNavigatingByClicking.Value = false;
+                isAvoidingZoomingOut.Value = false;
             }
 
-            IsNavigatingByClicking.Value = false;
-            IsAvoidingZoomingOut.Value = false;
+            Settings.Zoom.IsPanningUnrestricted = value;
         });
-        save.WriteThrough(MouseDoubleClickBehaviorIndex,
+        save.WriteChoiceThrough(MouseDoubleClickBehaviorIndex,
             value => Settings.UIProperties.DoubleClickBehavior = value,
             static value => value is >= 0 and <= 3);
-        save.WriteThrough(DeletionIndex,
+        save.WriteChoiceThrough(DeletionIndex,
             value => Settings.Navigation.IsNavigatingBackwardsWhenDeleting = value == 1,
             static value => value is 0 or 1);
-        save.WriteThrough(ThemeIndex,
+        save.WriteChoiceThrough(ThemeIndex,
             value => ThemeChoices.Write(Settings.Theme, (ThemeChoice)value),
             static value => Enum.IsDefined((ThemeChoice)value));
-        save.WriteThrough(WindowBackdropIndex,
+        save.WriteChoiceThrough(WindowBackdropIndex,
             value => WindowBackdrops.Write(Settings.Theme, (WindowBackdrop)value),
             static value => Enum.IsDefined((WindowBackdrop)value));
         // A color picked by hand is kept, not matched to the system accent again on the next start
@@ -142,7 +140,7 @@ public sealed class ExtraSettings
             Settings.Theme.ColorTheme = value;
             Settings.Theme.UseSystemAccent = false;
         });
-        save.WriteThrough(ImageScalingIndex,
+        save.WriteChoiceThrough(ImageScalingIndex,
             value => Settings.ImageScaling.IsScalingSetToNearestNeighbor = value == 1,
             static value => value is 0 or 1);
         // The drop-down clears the language and puts it back while its page loads, which changes nothing

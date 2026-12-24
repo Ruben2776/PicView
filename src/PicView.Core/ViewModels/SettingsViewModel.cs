@@ -283,7 +283,8 @@ public class SettingsViewModel : IDisposable
                 DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(FollowAppliedSettings)))
             .AddTo(ref _disposables);
 
-        // One load at a time, so two quick picks load in order
+        // One load at a time, so quick picks load in order. Each load is told its language, since the record can hold a
+        // later pick by the time the file is read
         _appliedLanguage = Settings.UIProperties.UserLanguage;
         _extra.UserLanguage
             .Skip(1)
@@ -297,7 +298,7 @@ public class SettingsViewModel : IDisposable
                 }
 
                 self._appliedLanguage = language;
-                await self._languageService.ApplyLanguageAsync().ConfigureAwait(false);
+                await self._languageService.ApplyLanguageAsync(language).ConfigureAwait(false);
             }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(FollowAppliedSettings)))
             .AddTo(ref _disposables);
     }

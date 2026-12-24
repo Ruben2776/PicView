@@ -55,7 +55,6 @@ public class ExtraSettingsTests
         { "EscLeavingFullscreen", e => e.IsEscLeavingFullscreen,
             () => Settings.WindowProperties.EscLeavesFullscreen },
         { "ResettingZoom", e => e.IsResettingZoomOnImageChange, () => Settings.Zoom.ResetZoomOnChange },
-        { "AvoidingZoomingOut", e => e.IsAvoidingZoomingOut, () => Settings.Zoom.AvoidZoomingOut },
         { "ZoomAnimated", e => e.IsZoomAnimated, () => Settings.Zoom.IsZoomAnimated },
         { "ZoomPercentagePopup", e => e.IsShowingZoomPercentagePopup,
             () => Settings.Zoom.IsShowingZoomPercentagePopup },
@@ -165,6 +164,64 @@ public class ExtraSettingsTests
 
         Assert.Equal(before, stored());
         Assert.Equal(0, _saves);
+    }
+
+    [Theory, MemberData(nameof(Indexes))]
+    public void Index_ClearedAndPutBack_SavesNothing(string _,
+        Func<ExtraSettings, BindableReactiveProperty<int>> pick, Func<int> stored)
+    {
+        Settings.Navigation.IsFileHistoryEnabled = true;
+        var setting = pick(New().Extra!);
+        var before = stored();
+
+        setting.Value = -1;
+        setting.Value = before;
+
+        Assert.Equal(before, stored());
+        Assert.Equal(0, _saves);
+    }
+
+    [Fact]
+    public void Index_ChangedThenClearedAndTheFirstPutBack_SavesBothChanges()
+    {
+        Settings.Navigation.IsNavigatingBackwardsWhenDeleting = false;
+        var extra = New().Extra!;
+
+        extra.DeletionIndex.Value = 1;
+        extra.DeletionIndex.Value = -1;
+        extra.DeletionIndex.Value = 0;
+
+        Assert.False(Settings.Navigation.IsNavigatingBackwardsWhenDeleting);
+        Assert.Equal(2, _saves);
+    }
+
+    [Fact]
+    public void ThemeIndex_ClearedAndPutBack_KeepsFollowingTheSystem()
+    {
+        Settings.Theme.UseSystemTheme = true;
+        var extra = New().Extra!;
+        var before = extra.ThemeIndex.Value;
+
+        extra.ThemeIndex.Value = -1;
+        extra.ThemeIndex.Value = before;
+
+        Assert.True(Settings.Theme.UseSystemTheme);
+    }
+
+    // The glass theme shows a blur whatever is stored, so the stored flags cannot tell what was picked last
+    [Fact]
+    public void WindowBackdropIndex_ChangedAndBackInTheGlassTheme_StoresTheLastPick()
+    {
+        Settings.Theme.GlassTheme = true;
+        var extra = New().Extra!;
+        Assert.Equal((int)WindowBackdrop.Blur, extra.WindowBackdropIndex.Value);
+
+        extra.WindowBackdropIndex.Value = (int)WindowBackdrop.None;
+        extra.WindowBackdropIndex.Value = (int)WindowBackdrop.Blur;
+
+        Assert.True(Settings.Theme.UseAcrylic);
+        Assert.False(Settings.Theme.UseNoTransparency);
+        Assert.Equal(2, _saves);
     }
 
     [Theory]
@@ -370,15 +427,35 @@ public class ExtraSettingsTests
         Settings.Zoom.AvoidZoomingOut = true;
         var settings = New();
         settings.Extra!.IsNavigatingByClicking.Value = true;
-        settings.Extra!.IsAvoidingZoomingOut.Value = true;
+        settings.IsAvoidingZoomingOut.Value = true;
 
         settings.Extra!.IsPanningUnrestricted.Value = true;
 
         Assert.True(Settings.Zoom.IsPanningUnrestricted);
         Assert.False(settings.Extra!.IsNavigatingByClicking.Value);
-        Assert.False(settings.Extra!.IsAvoidingZoomingOut.Value);
+        Assert.False(settings.IsAvoidingZoomingOut.Value);
         Assert.False(Settings.Navigation.IsNavigatingByClicking);
         Assert.False(Settings.Zoom.AvoidZoomingOut);
+    }
+
+    // PicView can be ended between two saves, which leaves the first one's file
+    [Fact]
+    public void IsPanningUnrestricted_TurnedOn_NoSaveHoldsItWithASettingItConflictsWith()
+    {
+        Settings.Navigation.IsNavigatingByClicking = true;
+        Settings.Zoom.AvoidZoomingOut = true;
+        var saved = new List<(bool Panning, bool Clicking, bool AvoidingZoomingOut)>();
+        var settings = StartedSettings.New(() =>
+        {
+            saved.Add((Settings.Zoom.IsPanningUnrestricted, Settings.Navigation.IsNavigatingByClicking,
+                Settings.Zoom.AvoidZoomingOut));
+            return ValueTask.FromResult(true);
+        });
+
+        settings.Extra!.IsPanningUnrestricted.Value = true;
+
+        Assert.DoesNotContain(saved, x => x.Panning && (x.Clicking || x.AvoidingZoomingOut));
+        Assert.Equal((true, false, false), saved[^1]);
     }
 
     [Fact]
@@ -386,13 +463,13 @@ public class ExtraSettingsTests
     {
         var settings = New();
         settings.Extra!.IsPanningUnrestricted.Value = true;
-        settings.Extra!.IsAvoidingZoomingOut.Value = true;
+        settings.IsAvoidingZoomingOut.Value = true;
         Settings.Zoom.AvoidZoomingOut = true;
 
         settings.Extra!.IsPanningUnrestricted.Value = false;
 
         Assert.False(Settings.Zoom.IsPanningUnrestricted);
-        Assert.True(settings.Extra!.IsAvoidingZoomingOut.Value);
+        Assert.True(settings.IsAvoidingZoomingOut.Value);
         Assert.True(Settings.Zoom.AvoidZoomingOut);
     }
 }

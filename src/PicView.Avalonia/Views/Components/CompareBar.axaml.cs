@@ -88,6 +88,12 @@ public partial class CompareBar : UserControl, IDisposable
                 DebugHelper.LogError<(CompareBar Self, TabViewModel Tab)>(
                     nameof(CompareBar), nameof(ShowZoomOutButton)))
             .AddTo(ref _subscriptions);
+        tab.ParentWindowContext?.AppSettings.WhenActive((Self: this, Tab: tab), static (settings, state) =>
+                settings.IsAvoidingZoomingOut.SubscribeOnUIThread(state,
+                    static state => state.Self.ShowZoomOutButton(state.Tab),
+                    DebugHelper.LogError<(CompareBar Self, TabViewModel Tab)>(
+                        nameof(CompareBar), nameof(GlobalSettingsViewModel.IsAvoidingZoomingOut))))
+            .AddTo(ref _subscriptions);
 
         if (tab.Comparison is not { } comparison)
         {
@@ -325,8 +331,9 @@ public partial class CompareBar : UserControl, IDisposable
     // avoided. Zoom In and Reset Zoom bind their rules in the axaml
     private void ShowZoomOutButton(TabViewModel tab)
     {
-        var canZoom = tab.ParentWindowContext?.Availability.CanZoom.Value ?? false;
-        ZoomOutButton.IsEnabled = canZoom && !(Settings.Zoom.AvoidZoomingOut && tab.Zoom.Factor <= 1.001);
+        // The published setting and not the record, which a change can reach after this bar
+        ZoomOutButton.IsEnabled = tab.ParentWindowContext is { } window && window.Availability.CanZoom.Value &&
+                                  !(window.AppSettings.IsAvoidingZoomingOut && tab.Zoom.Factor <= 1.001);
     }
 
     private void ShowResetAlign() =>

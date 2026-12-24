@@ -289,8 +289,11 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
         }
     }
 
-    public void TriggerScalingModeUpdate(bool invalidate) =>
+    public void TriggerScalingModeUpdate(bool invalidate)
+    {
         ImageControlHelper.TriggerScalingModeUpdate(MainImage, invalidate);
+        ImageControlHelper.TriggerScalingModeUpdate(SecondaryImage, invalidate);
+    }
 
     #region Panorama
 

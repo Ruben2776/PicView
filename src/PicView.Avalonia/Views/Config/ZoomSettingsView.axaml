@@ -48,7 +48,8 @@
             <customControls:TextToggleButton
                 x:Name="AllowZoomOutToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding GlobalSettings.Extra.IsAvoidingZoomingOut.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.IsAvoidingZoomingOut.Value,
+                                            Mode=TwoWay}"
                 IsEnabled="{CompiledBinding !GlobalSettings.Extra.IsPanningUnrestricted.Value}"
                 Text="{CompiledBinding Translation.AllowZoomOut.Value,
                                        Mode=OneWay}" />

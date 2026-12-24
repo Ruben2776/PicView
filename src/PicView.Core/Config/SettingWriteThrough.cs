@@ -27,4 +27,20 @@ internal static class SettingWriteThrough
         }, DebugHelper.LogError<(CoalescedSave Save, Action<T> Write, Func<T, bool>? Accepts)>(
             nameof(SettingWriteThrough), nameof(WriteThrough)));
     }
+
+    /// <summary>
+    /// Like <see cref="WriteThrough{T}"/>, for a setting picked from a list. A value that is no choice, as -1 when a
+    /// drop-down has no selection, is neither written nor saved, and neither is the last choice when it comes back.
+    /// </summary>
+    internal static void WriteChoiceThrough(this CoalescedSave save, BindableReactiveProperty<int> setting,
+        Action<int> write, Func<int, bool> isChoice)
+    {
+        // Compared with the last choice, not with the record: the glass theme reads as a blur whatever is stored
+        var last = setting.Value;
+        save.WriteThrough(setting, value =>
+        {
+            last = value;
+            write(value);
+        }, value => value != last && isChoice(value));
+    }
 }

@@ -54,6 +54,22 @@ public class ImageSettingsServiceTests
             Assert.All(viewers, viewer => Assert.Equal(BitmapInterpolationMode.HighQuality, ScalingOf(viewer)));
         }));
 
+    [AvaloniaFact]
+    public void ApplyScaling_SideBySide_ReachesBothImages() => WithWindow((window, vm, tab) =>
+    {
+        tab.Display(BitmapModel("a.jpg"), BitmapModel("b.jpg"));
+        var viewer = Assert.IsType<ImageViewer>(ViewerOf(tab));
+        Settle(window);
+        var mainWindows = new MainWindowOverviewViewModel();
+        mainWindows.MainWindows.Add(vm);
+
+        Settings.ImageScaling.IsScalingSetToNearestNeighbor = true;
+        new ImageSettingsService(mainWindows).ApplyScaling();
+
+        Assert.Equal(BitmapInterpolationMode.None, ScalingOf(viewer));
+        Assert.Equal(BitmapInterpolationMode.None, RenderOptions.GetBitmapInterpolationMode(viewer.SecondaryImage));
+    });
+
     private static BitmapInterpolationMode ScalingOf(ImageViewer viewer) =>
         RenderOptions.GetBitmapInterpolationMode(viewer.MainImage);
 }

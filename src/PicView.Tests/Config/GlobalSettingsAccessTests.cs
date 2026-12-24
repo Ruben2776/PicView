@@ -35,6 +35,7 @@ public class GlobalSettingsAccessTests
     public void PassiveReads_MakeNothing_AndReadTheRecord()
     {
         Settings.ImageScaling.IsSideBySideRightToLeft = true;
+        Settings.Zoom.AvoidZoomingOut = false;
         Settings.UIProperties.ShowAltInterfaceButtons = false;
         Settings.Navigation.IsFileHistoryEnabled = false;
         Settings.UIProperties.ShowFullPathInTitleBar = true;
@@ -46,6 +47,7 @@ public class GlobalSettingsAccessTests
         Assert.Null(access.Current);
         Assert.False(access.IsActive);
         Assert.True(access.IsSideBySideRightToLeft);
+        Assert.False(access.IsAvoidingZoomingOut);
         Assert.False(access.ShowFadeButtons);
         Assert.False(access.IsFileHistoryEnabled);
         Assert.True(access.IsShowingFullPathInTitleBar);

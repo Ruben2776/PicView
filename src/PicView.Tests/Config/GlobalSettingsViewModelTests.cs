@@ -116,6 +116,20 @@ public class GlobalSettingsViewModelTests
     }
 
     [Fact]
+    public void OpeningModeIndex_ClearedAndPutBack_SavesNothing()
+    {
+        var settings = Unstarted();
+        settings.InitializeActionSettings();
+        var before = settings.OpeningModeIndex.Value;
+
+        settings.OpeningModeIndex.Value = -1;
+        settings.OpeningModeIndex.Value = before;
+
+        Assert.Equal(before, (int)Settings.UIProperties.OpeningMode);
+        Assert.Equal(0, _saves);
+    }
+
+    [Fact]
     public void OpeningModeIndex_ChangedBeforeInitialize_WritesAndSavesNothing()
     {
         var settings = Unstarted();
@@ -332,6 +346,36 @@ public class GlobalSettingsViewModelTests
 
         Assert.Equal(GalleryMouseWheel.Navigate, Settings.Gallery.GalleryMouseWheelBehavior);
         Assert.Equal(before, _saves);
+    }
+
+    [Fact]
+    public void IsAvoidingZoomingOut_Changed_WritesTheRecordAndSavesOnce()
+    {
+        Settings.Zoom.AvoidZoomingOut = true;
+        var settings = New();
+        settings.InitializeExtraSettings();
+        var saves = _saves;
+        Assert.True(settings.IsAvoidingZoomingOut.Value);
+
+        settings.IsAvoidingZoomingOut.Value = false;
+
+        Assert.False(Settings.Zoom.AvoidZoomingOut);
+        Assert.Equal(saves + 1, _saves);
+    }
+
+    [Fact]
+    public void GalleryMouseWheelBehavior_ClearedAndPutBack_SavesNothing()
+    {
+        var settings = New();
+        settings.InitializeExtraSettings();
+        var before = settings.GalleryMouseWheelBehavior.Value;
+        var saves = _saves;
+
+        settings.GalleryMouseWheelBehavior.Value = -1;
+        settings.GalleryMouseWheelBehavior.Value = before;
+
+        Assert.Equal(before, (int)Settings.Gallery.GalleryMouseWheelBehavior);
+        Assert.Equal(saves, _saves);
     }
 
     [Fact]

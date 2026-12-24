@@ -642,6 +642,39 @@ public class CompareBarTests
         }
     });
 
+    // The Settings window is first opened after the bar is shown, so the bar hears a change before the record has it
+    [AvaloniaFact]
+    public void CompareBar_AvoidZoomingOutToggled_ZoomOutFollowsIt() => WithWindow((window, vm, tab) =>
+    {
+        Settings.Zoom.AvoidZoomingOut = true;
+        var settings = vm.AppSettings.Activate();
+        var bar = Compare(window, tab);
+        var zoomOutButton = Assert.IsAssignableFrom<Button>(bar.FindControl<Button>("ZoomOutButton"));
+        Assert.False(zoomOutButton.IsEnabled);
+        settings.InitializeExtraSettings();
+
+        settings.IsAvoidingZoomingOut.Value = false;
+        Assert.True(zoomOutButton.IsEnabled);
+
+        settings.IsAvoidingZoomingOut.Value = true;
+        Assert.False(zoomOutButton.IsEnabled);
+    });
+
+    [AvaloniaFact]
+    public void CompareBar_ShownBeforeTheGlobalSettings_FollowsAvoidZoomingOutOnceTheyExist() =>
+        WithWindow((window, vm, tab) =>
+        {
+            Settings.Zoom.AvoidZoomingOut = true;
+            var bar = Compare(window, tab);
+            var zoomOutButton = Assert.IsAssignableFrom<Button>(bar.FindControl<Button>("ZoomOutButton"));
+            Assert.Null(vm.AppSettings.Current);
+            Assert.False(zoomOutButton.IsEnabled);
+
+            vm.AppSettings.Activate().IsAvoidingZoomingOut.Value = false;
+
+            Assert.True(zoomOutButton.IsEnabled);
+        });
+
     [AvaloniaFact]
     public void CompareBar_Comparing_HasNoBarPinButton() => WithWindow((window, _, tab) =>
     {

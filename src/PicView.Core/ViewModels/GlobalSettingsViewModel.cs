@@ -89,6 +89,11 @@ public class GlobalSettingsViewModel
     public BindableReactiveProperty<bool> IsSideBySideRightToLeft { get; }
 
     /// <summary>
+    /// Whether zooming out stops at 100%. Every Compare Bar follows it for its Zoom Out button.
+    /// </summary>
+    public BindableReactiveProperty<bool> IsAvoidingZoomingOut { get; }
+
+    /// <summary>
     /// How every main window's titlebar looks; each window swaps its titlebar when it changes.
     /// </summary>
     public BindableReactiveProperty<TitlebarStyle> TitlebarStyle { get; }
@@ -151,6 +156,7 @@ public class GlobalSettingsViewModel
         OpeningModeIndex = new BindableReactiveProperty<int>((int)Settings.UIProperties.OpeningMode);
         ShowFadeButtons = new BindableReactiveProperty<bool>(Settings.UIProperties.ShowAltInterfaceButtons);
         IsSideBySideRightToLeft = new BindableReactiveProperty<bool>(Settings.ImageScaling.IsSideBySideRightToLeft);
+        IsAvoidingZoomingOut = new BindableReactiveProperty<bool>(Settings.Zoom.AvoidZoomingOut);
         TitlebarStyle = new BindableReactiveProperty<TitlebarStyle>(Settings.UIProperties.TitlebarStyle);
         IsSimpleTitlebar = TitlebarStyle.Select(static style => style == Config.TitlebarStyle.Simple)
             .ToReadOnlyBindableReactiveProperty();
@@ -186,7 +192,7 @@ public class GlobalSettingsViewModel
                 value => Settings.UIProperties.ShowFullPathInTitleBar = value);
             _coalescedSave.WriteThrough(IsShowingTaskbarProgress,
                 value => Settings.UIProperties.IsTaskbarProgressEnabled = value);
-            _coalescedSave.WriteThrough(OpeningModeIndex,
+            _coalescedSave.WriteChoiceThrough(OpeningModeIndex,
                 value => Settings.UIProperties.OpeningMode = (OpeningMode)value,
                 static value => Enum.IsDefined((OpeningMode)value));
             _isActionSettingsInitialized = true;
@@ -241,12 +247,13 @@ public class GlobalSettingsViewModel
             _coalescedSave.WriteThrough(WindowMargin, value => Settings.WindowProperties.Margin = value);
             _coalescedSave.WriteThrough(IsSideBySideRightToLeft,
                 value => Settings.ImageScaling.IsSideBySideRightToLeft = value);
-            _coalescedSave.WriteThrough(GalleryMouseWheelBehavior,
+            _coalescedSave.WriteThrough(IsAvoidingZoomingOut, value => Settings.Zoom.AvoidZoomingOut = value);
+            _coalescedSave.WriteChoiceThrough(GalleryMouseWheelBehavior,
                 value => Settings.Gallery.GalleryMouseWheelBehavior = (GalleryMouseWheel)value,
                 static value => Enum.IsDefined((GalleryMouseWheel)value));
             _coalescedSave.WriteThrough(IsScrollChangingImages, value => Settings.Zoom.IsUsingTouchPad = !value);
             _coalescedSave.WriteThrough(TitlebarStyle, value => Settings.UIProperties.TitlebarStyle = value);
-            Extra = new ExtraSettings(IsFileHistoryEnabled, _coalescedSave);
+            Extra = new ExtraSettings(IsFileHistoryEnabled, IsAvoidingZoomingOut, _coalescedSave);
             return Extra;
         }
     }

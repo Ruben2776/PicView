@@ -260,6 +260,42 @@ public class SettingsViewModelTests
         Assert.False(languageService.Overlapped);
     }
 
+    [Fact]
+    public void UserLanguage_ChangedAndBackBeforeALoadEnds_ShowsTheStoredOne()
+    {
+        Settings.UIProperties.UserLanguage = "en";
+        var languageService = new SlowLanguageService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), languageService, new NoImageSettingsService());
+
+        settings.Extra!.UserLanguage.Value = "da";
+        settings.Extra!.UserLanguage.Value = "de";
+        languageService.Worker.SetResult();
+        settings.Extra!.UserLanguage.Value = "da";
+        languageService.File.SetResult();
+
+        Assert.Equal("da", Settings.UIProperties.UserLanguage);
+        Assert.Equal("da", languageService.Shown);
+    }
+
+    /// <summary>Loads as the real one does: on a worker, which starts later, and from a file, which takes a while.</summary>
+    private sealed class SlowLanguageService : ILanguageService
+    {
+        public TaskCompletionSource Worker { get; } = new();
+        public TaskCompletionSource File { get; } = new();
+        public string? Shown { get; private set; }
+
+        public async ValueTask ApplyLanguageAsync(string languageCode)
+        {
+            await Worker.Task;
+            await File.Task;
+            Shown = languageCode;
+        }
+
+        public IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages() => [];
+    }
+
     /// <summary>Holds its first load until the test ends it, and notes a load that starts before then.</summary>
     private sealed class HeldLanguageService : ILanguageService
     {
@@ -269,9 +305,9 @@ public class SettingsViewModelTests
         public TaskCompletionSource SecondLoadStarted { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public ValueTask ApplyLanguageAsync()
+        public ValueTask ApplyLanguageAsync(string languageCode)
         {
-            Loaded.Add(Settings.UIProperties.UserLanguage);
+            Loaded.Add(languageCode);
             if (Loaded.Count is 1)
             {
                 return new ValueTask(FirstLoad.Task);
@@ -303,14 +339,14 @@ public class SettingsViewModelTests
         public void SetBackground(int backgroundIndex) { }
     }
 
-    /// <summary>Notes the language the record holds each time it is loaded.</summary>
+    /// <summary>Notes each language it is told to load.</summary>
     private sealed class RecordingLanguageService : ILanguageService
     {
         public List<string> Loaded { get; } = [];
 
-        public ValueTask ApplyLanguageAsync()
+        public ValueTask ApplyLanguageAsync(string languageCode)
         {
-            Loaded.Add(Settings.UIProperties.UserLanguage);
+            Loaded.Add(languageCode);
             return ValueTask.CompletedTask;
         }
 
@@ -319,7 +355,7 @@ public class SettingsViewModelTests
 
     private sealed class NoLanguageService : ILanguageService
     {
-        public ValueTask ApplyLanguageAsync() => ValueTask.CompletedTask;
+        public ValueTask ApplyLanguageAsync(string languageCode) => ValueTask.CompletedTask;
         public IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages() => [];
     }
 
