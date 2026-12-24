@@ -98,7 +98,7 @@ public class SettingsViewModelTests
         using var again = new SettingsViewModel(new TranslationViewModel(), settings);
         var history = Settings.Navigation.IsFileHistoryEnabled;
 
-        vm.WindowMargin.Value = 42;
+        settings.WindowMargin.Value = 42;
         settings.IsFileHistoryEnabled.Value = !history;
 
         Assert.Equal(42, Settings.WindowProperties.Margin);
@@ -107,85 +107,6 @@ public class SettingsViewModelTests
     }
 
     private static GlobalSettingsViewModel NewSettings() => StartedSettings.New();
-
-    [Fact]
-    public void StartUpIndex_StoredContinueSession_IsKeptOnSubscribe()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.ContinueSession;
-
-        using var vm = Started(NewSettings());
-
-        Assert.Equal(2, vm.StartUpIndex.Value);
-        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
-    }
-
-    [Fact]
-    public void StartUpIndex_HistoryOff_ShowsNone_AndKeepsStoredBehavior()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.ContinueSession;
-        var settings = NewSettings();
-        using var vm = Started(settings);
-
-        settings.IsFileHistoryEnabled.Value = false;
-
-        Assert.Equal(0, vm.StartUpIndex.Value);
-        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
-    }
-
-    [Fact]
-    public void StartUpIndex_HistoryOff_ChangeWritesNothing()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.OpenLastFile;
-        var settings = NewSettings();
-        using var vm = Started(settings);
-        settings.IsFileHistoryEnabled.Value = false;
-
-        vm.StartUpIndex.Value = 2;
-
-        Assert.Equal(StartUpBehavior.OpenLastFile, Settings.StartUp.Behavior);
-    }
-
-    [Fact]
-    public void StartUpIndex_HistoryBackOn_ShowsStoredBehavior()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.ContinueSession;
-        var settings = NewSettings();
-        using var vm = Started(settings);
-        settings.IsFileHistoryEnabled.Value = false;
-
-        settings.IsFileHistoryEnabled.Value = true;
-
-        Assert.Equal(2, vm.StartUpIndex.Value);
-        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
-    }
-
-    [Fact]
-    public void StartUpIndex_Set2_WritesContinueSession()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.None;
-        using var vm = Started(NewSettings());
-
-        vm.StartUpIndex.Value = 2;
-
-        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
-    }
-
-    [Fact]
-    public void StartUpIndex_SetMinus1_WritesNothing()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.OpenLastFile;
-        using var vm = Started(NewSettings());
-
-        vm.StartUpIndex.Value = -1;
-
-        Assert.Equal(StartUpBehavior.OpenLastFile, Settings.StartUp.Behavior);
-    }
 
     [Fact]
     public void SetFadeButtons_WritesThePublishedSetting()
@@ -463,12 +384,13 @@ public class SettingsViewModelTests
         {
             Settings.UIProperties.DoubleClickBehavior = 2;
             var translation = new TranslationViewModel();
-            using var vm = new SettingsViewModel(translation, NewSettings());
+            var settings = NewSettings();
+            using var vm = new SettingsViewModel(translation, settings);
 
             TranslationManager.Swap(Language("b"));
             translation.UpdateLanguage();
 
-            Assert.Equal(2, vm.MouseDoubleClickBehaviorIndex.Value);
+            Assert.Equal(2, settings.Extra!.MouseDoubleClickBehaviorIndex.Value);
             Assert.Equal(2, Settings.UIProperties.DoubleClickBehavior);
         }
         finally
@@ -488,38 +410,5 @@ public class SettingsViewModelTests
             _items.Add(callback);
         }
 
-    }
-
-    [Fact]
-    public void IsPanningUnrestricted_TurnedOn_WritesItAndTurnsOffClickNavigationAndAvoidZoomingOut()
-    {
-        Settings.Navigation.IsNavigatingByClicking = true;
-        Settings.Zoom.AvoidZoomingOut = true;
-        using var vm = Started(NewSettings());
-        vm.IsNavigatingByClicking.Value = true;
-        vm.IsAvoidingZoomingOut.Value = true;
-
-        vm.IsPanningUnrestricted.Value = true;
-
-        Assert.True(Settings.Zoom.IsPanningUnrestricted);
-        Assert.False(vm.IsNavigatingByClicking.Value);
-        Assert.False(vm.IsAvoidingZoomingOut.Value);
-        Assert.False(Settings.Navigation.IsNavigatingByClicking);
-        Assert.False(Settings.Zoom.AvoidZoomingOut);
-    }
-
-    [Fact]
-    public void IsPanningUnrestricted_TurnedOff_LeavesTheOtherTwoAsTheyAre()
-    {
-        using var vm = Started(NewSettings());
-        vm.IsPanningUnrestricted.Value = true;
-        vm.IsAvoidingZoomingOut.Value = true;
-        Settings.Zoom.AvoidZoomingOut = true;
-
-        vm.IsPanningUnrestricted.Value = false;
-
-        Assert.False(Settings.Zoom.IsPanningUnrestricted);
-        Assert.True(vm.IsAvoidingZoomingOut.Value);
-        Assert.True(Settings.Zoom.AvoidZoomingOut);
     }
 }

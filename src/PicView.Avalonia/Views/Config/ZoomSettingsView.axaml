@@ -39,7 +39,7 @@
             <customControls:TextToggleButton
                 x:Name="ResetZoomToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsResettingZoomOnImageChange.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsResettingZoomOnImageChange.Value}"
                 Text="{CompiledBinding Translation.ResetZoomOnChange.Value,
                                        Mode=OneWay}" />
         </Border>
@@ -48,8 +48,8 @@
             <customControls:TextToggleButton
                 x:Name="AllowZoomOutToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsAvoidingZoomingOut.Value}"
-                IsEnabled="{CompiledBinding !SettingsViewModel.IsPanningUnrestricted.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsAvoidingZoomingOut.Value}"
+                IsEnabled="{CompiledBinding !GlobalSettings.Extra.IsPanningUnrestricted.Value}"
                 Text="{CompiledBinding Translation.AllowZoomOut.Value,
                                        Mode=OneWay}" />
         </Border>
@@ -59,7 +59,7 @@
             <customControls:TextToggleButton
                 x:Name="UnrestrictedPanningToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsPanningUnrestricted.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsPanningUnrestricted.Value}"
                 Text="{CompiledBinding Translation.UnrestrictedPanning.Value,
                                        Mode=OneWay}" />
         </Border>
@@ -68,7 +68,7 @@
             <customControls:TextToggleButton
                 x:Name="UseAnimatedZoomToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsZoomAnimated.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsZoomAnimated.Value}"
                 Text="{CompiledBinding Translation.UseAnimatedZoom.Value,
                                        Mode=OneWay}" />
         </Border>
@@ -77,7 +77,7 @@
             <customControls:TextToggleButton
                 x:Name="ShowZoomPercentageToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsShowingZoomPercentagePopup.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsShowingZoomPercentagePopup.Value}"
                 Text="{CompiledBinding Translation.ShowZoomPercentagePopup.Value,
                                        Mode=OneWay}" />
         </Border>
@@ -86,7 +86,7 @@
             <customControls:TextToggleButton
                 x:Name="ShowZoomPreviewerToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsShowingZoomPreviewer.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsShowingZoomPreviewer.Value}"
                 Text="{CompiledBinding Translation.ShowZoomPreviewer.Value,
                                        Mode=OneWay}" />
         </Border>
@@ -109,14 +109,14 @@
                     Minimum=".1"
                     TickFrequency=".05"
                     TickPlacement="BottomRight"
-                    Value="{CompiledBinding SettingsViewModel.ZoomSpeed.Value}" />
+                    Value="{CompiledBinding GlobalSettings.Extra.ZoomSpeed.Value}" />
 
                 <TextBlock
                     Margin="0,0,0,15"
                     Classes="txt"
                     FontFamily="/Assets/Fonts/Roboto-Bold.ttf#Roboto"
-                    Text="{CompiledBinding SettingsViewModel.GetZoomSpeed.Value,
-                                           Mode=OneWay}" />
+                    Text="{CompiledBinding GlobalSettings.Extra.ZoomSpeed.Value,
+                                           Mode=OneWay, StringFormat={}{0:0.##}}" />
             </StackPanel>
         </Border>
 

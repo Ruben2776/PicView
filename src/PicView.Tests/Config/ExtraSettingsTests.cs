@@ -1,0 +1,276 @@
+﻿using PicView.Core.Config;
+using PicView.Core.ViewModels;
+using R3;
+
+namespace PicView.Tests.Config;
+
+/// <summary>
+/// The settings only the Settings window changes, on <see cref="GlobalSettingsViewModel.Extra"/> (ADR-0058).
+/// </summary>
+[Collection("Sequential")]
+public class ExtraSettingsTests
+{
+    private int _saves;
+
+    public ExtraSettingsTests()
+    {
+        SetDefaults();
+        // Turning on unrestricted panning turns these off, which would be two changes more
+        Settings.Zoom.AvoidZoomingOut = false;
+        Settings.Navigation.IsNavigatingByClicking = false;
+    }
+
+    private ValueTask<bool> CountingSave()
+    {
+        Interlocked.Increment(ref _saves);
+        return ValueTask.FromResult(true);
+    }
+
+    private GlobalSettingsViewModel New() => StartedSettings.New(CountingSave);
+
+    [Fact]
+    public void Extra_BeforeInitializeExtraSettings_IsNull()
+    {
+        var settings = new GlobalSettingsViewModel(new CoalescedSave(CountingSave));
+        settings.InitializeActionSettings();
+        Assert.Null(settings.Extra);
+
+        Assert.Same(settings.InitializeExtraSettings(), settings.InitializeExtraSettings());
+
+        Assert.Same(settings.Extra, settings.InitializeExtraSettings());
+        Assert.Equal(0, _saves);
+    }
+
+    public static TheoryData<string, Func<ExtraSettings, BindableReactiveProperty<bool>>, Func<bool>> Published => new()
+    {
+        { "PermanentDeletionDialog", e => e.IsShowingPermanentDeletionDialog,
+            () => Settings.UIProperties.ShowPermanentDeletionConfirmation },
+        { "RecycleDialog", e => e.IsShowingRecycleDialog, () => Settings.UIProperties.ShowRecycleConfirmation },
+        { "RecyclingOnSave", e => e.IsRecyclingOnSave, () => Settings.UIProperties.RecycleOnSave },
+        { "Panoramas", e => e.IsAutoRecognizingPanoramas, () => Settings.UIProperties.AutoRecognizePanorama },
+        { "MotionPhotos", e => e.IsAutoPlayingMotionPhotos, () => Settings.UIProperties.AutoPlayMotionPhotos },
+        { "ConfirmationOnEsc", e => e.IsShowingConfirmationOnEsc,
+            () => Settings.UIProperties.ShowConfirmationOnEsc },
+        { "EscLeavingFullscreen", e => e.IsEscLeavingFullscreen,
+            () => Settings.WindowProperties.EscLeavesFullscreen },
+        { "ResettingZoom", e => e.IsResettingZoomOnImageChange, () => Settings.Zoom.ResetZoomOnChange },
+        { "AvoidingZoomingOut", e => e.IsAvoidingZoomingOut, () => Settings.Zoom.AvoidZoomingOut },
+        { "ZoomAnimated", e => e.IsZoomAnimated, () => Settings.Zoom.IsZoomAnimated },
+        { "ZoomPercentagePopup", e => e.IsShowingZoomPercentagePopup,
+            () => Settings.Zoom.IsShowingZoomPercentagePopup },
+        { "ZoomPreviewer", e => e.IsShowingZoomPreviewer, () => Settings.Zoom.IsShowingZoomPreviewer },
+        { "NavigatingByClicking", e => e.IsNavigatingByClicking, () => Settings.Navigation.IsNavigatingByClicking },
+        { "ArchiveStructure", e => e.IsRespectingArchiveStructure,
+            () => Settings.Navigation.IsRespectingArchiveStructure },
+        { "PanningUnrestricted", e => e.IsPanningUnrestricted, () => Settings.Zoom.IsPanningUnrestricted },
+    };
+
+    [Theory, MemberData(nameof(Published))]
+    public void Setting_Changed_WritesTheRecordAndSavesOnce(string _,
+        Func<ExtraSettings, BindableReactiveProperty<bool>> pick, Func<bool> stored)
+    {
+        var setting = pick(New().Extra!);
+        var before = stored();
+        Assert.Equal(before, setting.Value);
+
+        setting.Value = !before;
+
+        Assert.Equal(!before, stored());
+        Assert.Equal(1, _saves);
+    }
+
+    [Fact]
+    public void NavSpeed_Changed_WritesTheRecordAndSavesOnce()
+    {
+        var extra = New().Extra!;
+        Assert.Equal(Settings.UIProperties.NavSpeed, extra.NavSpeed.Value);
+
+        extra.NavSpeed.Value = 0.5;
+
+        Assert.Equal(0.5, Settings.UIProperties.NavSpeed);
+        Assert.Equal(1, _saves);
+    }
+
+    [Fact]
+    public void ZoomSpeed_Changed_WritesTheRecordAndSavesOnce()
+    {
+        var extra = New().Extra!;
+        Assert.Equal(Settings.Zoom.ZoomSpeed, extra.ZoomSpeed.Value);
+
+        extra.ZoomSpeed.Value = 0.75;
+
+        Assert.Equal(0.75, Settings.Zoom.ZoomSpeed);
+        Assert.Equal(1, _saves);
+    }
+
+    [Fact]
+    public void MouseDoubleClickBehaviorIndex_Changed_WritesTheRecordAndSavesOnce()
+    {
+        var extra = New().Extra!;
+        Assert.Equal(Settings.UIProperties.DoubleClickBehavior, extra.MouseDoubleClickBehaviorIndex.Value);
+
+        extra.MouseDoubleClickBehaviorIndex.Value = 3;
+
+        Assert.Equal(3, Settings.UIProperties.DoubleClickBehavior);
+        Assert.Equal(1, _saves);
+    }
+
+    [Fact]
+    public void DeletionIndex_Changed_WritesTheRecordAndSavesOnce()
+    {
+        Settings.Navigation.IsNavigatingBackwardsWhenDeleting = false;
+        var extra = New().Extra!;
+        Assert.Equal(0, extra.DeletionIndex.Value);
+
+        extra.DeletionIndex.Value = 1;
+
+        Assert.True(Settings.Navigation.IsNavigatingBackwardsWhenDeleting);
+        Assert.Equal(1, _saves);
+    }
+
+    public static TheoryData<string, Func<ExtraSettings, BindableReactiveProperty<int>>, Func<int>> Indexes => new()
+    {
+        { "DoubleClick", e => e.MouseDoubleClickBehaviorIndex, () => Settings.UIProperties.DoubleClickBehavior },
+        { "Deletion", e => e.DeletionIndex, () => Settings.Navigation.IsNavigatingBackwardsWhenDeleting ? 1 : 0 },
+        { "StartUp", e => e.StartUpIndex, () => (int)Settings.StartUp.Behavior },
+    };
+
+    [Theory, MemberData(nameof(Indexes))]
+    public void Index_NoSelection_StoresAndSavesNothing(string _,
+        Func<ExtraSettings, BindableReactiveProperty<int>> pick, Func<int> stored)
+    {
+        Settings.Navigation.IsFileHistoryEnabled = true;
+        var setting = pick(New().Extra!);
+        var before = stored();
+
+        setting.Value = -1;
+
+        Assert.Equal(before, stored());
+        Assert.Equal(0, _saves);
+    }
+
+    [Fact]
+    public void StartUpIndex_HistoryOffAndOn_ShowsNoneThenTheStoredChoice_AndSavesOnlyTheHistory()
+    {
+        Settings.Navigation.IsFileHistoryEnabled = true;
+        Settings.StartUp.Behavior = StartUpBehavior.ContinueSession;
+        var settings = New();
+
+        settings.IsFileHistoryEnabled.Value = false;
+        Assert.Equal(0, settings.Extra!.StartUpIndex.Value);
+        settings.IsFileHistoryEnabled.Value = true;
+
+        Assert.Equal(2, settings.Extra!.StartUpIndex.Value);
+        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
+        Assert.Equal(2, _saves);
+    }
+
+    [Fact]
+    public void StartUpIndex_StoredContinueSession_IsKeptOnSubscribe()
+    {
+        Settings.Navigation.IsFileHistoryEnabled = true;
+        Settings.StartUp.Behavior = StartUpBehavior.ContinueSession;
+
+        var settings = New();
+
+        Assert.Equal(2, settings.Extra!.StartUpIndex.Value);
+        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
+    }
+
+    [Fact]
+    public void StartUpIndex_HistoryOff_ShowsNone_AndKeepsStoredBehavior()
+    {
+        Settings.Navigation.IsFileHistoryEnabled = true;
+        Settings.StartUp.Behavior = StartUpBehavior.ContinueSession;
+        var settings = New();
+
+        settings.IsFileHistoryEnabled.Value = false;
+
+        Assert.Equal(0, settings.Extra!.StartUpIndex.Value);
+        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
+    }
+
+    [Fact]
+    public void StartUpIndex_HistoryOff_ChangeWritesNothing()
+    {
+        Settings.Navigation.IsFileHistoryEnabled = true;
+        Settings.StartUp.Behavior = StartUpBehavior.OpenLastFile;
+        var settings = New();
+        settings.IsFileHistoryEnabled.Value = false;
+
+        settings.Extra!.StartUpIndex.Value = 2;
+
+        Assert.Equal(StartUpBehavior.OpenLastFile, Settings.StartUp.Behavior);
+    }
+
+    [Fact]
+    public void StartUpIndex_HistoryBackOn_ShowsStoredBehavior()
+    {
+        Settings.Navigation.IsFileHistoryEnabled = true;
+        Settings.StartUp.Behavior = StartUpBehavior.ContinueSession;
+        var settings = New();
+        settings.IsFileHistoryEnabled.Value = false;
+
+        settings.IsFileHistoryEnabled.Value = true;
+
+        Assert.Equal(2, settings.Extra!.StartUpIndex.Value);
+        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
+    }
+
+    [Fact]
+    public void StartUpIndex_Set2_WritesContinueSession()
+    {
+        Settings.Navigation.IsFileHistoryEnabled = true;
+        Settings.StartUp.Behavior = StartUpBehavior.None;
+        var settings = New();
+
+        settings.Extra!.StartUpIndex.Value = 2;
+
+        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
+    }
+
+    [Fact]
+    public void StartUpIndex_SetMinus1_WritesNothing()
+    {
+        Settings.Navigation.IsFileHistoryEnabled = true;
+        Settings.StartUp.Behavior = StartUpBehavior.OpenLastFile;
+        var settings = New();
+
+        settings.Extra!.StartUpIndex.Value = -1;
+
+        Assert.Equal(StartUpBehavior.OpenLastFile, Settings.StartUp.Behavior);
+    }
+
+    [Fact]
+    public void IsPanningUnrestricted_TurnedOn_WritesItAndTurnsOffClickNavigationAndAvoidZoomingOut()
+    {
+        Settings.Navigation.IsNavigatingByClicking = true;
+        Settings.Zoom.AvoidZoomingOut = true;
+        var settings = New();
+        settings.Extra!.IsNavigatingByClicking.Value = true;
+        settings.Extra!.IsAvoidingZoomingOut.Value = true;
+
+        settings.Extra!.IsPanningUnrestricted.Value = true;
+
+        Assert.True(Settings.Zoom.IsPanningUnrestricted);
+        Assert.False(settings.Extra!.IsNavigatingByClicking.Value);
+        Assert.False(settings.Extra!.IsAvoidingZoomingOut.Value);
+        Assert.False(Settings.Navigation.IsNavigatingByClicking);
+        Assert.False(Settings.Zoom.AvoidZoomingOut);
+    }
+
+    [Fact]
+    public void IsPanningUnrestricted_TurnedOff_LeavesTheOtherTwoAsTheyAre()
+    {
+        var settings = New();
+        settings.Extra!.IsPanningUnrestricted.Value = true;
+        settings.Extra!.IsAvoidingZoomingOut.Value = true;
+        Settings.Zoom.AvoidZoomingOut = true;
+
+        settings.Extra!.IsPanningUnrestricted.Value = false;
+
+        Assert.False(Settings.Zoom.IsPanningUnrestricted);
+        Assert.True(settings.Extra!.IsAvoidingZoomingOut.Value);
+        Assert.True(Settings.Zoom.AvoidZoomingOut);
+    }
+}

@@ -39,8 +39,9 @@ public partial class SettingBindingContractTests
                 }
 
                 // Stay Centered, Zoom Resizes Window and Scroll to change images have no Action: each one's control
-                // is its one writer, so its binding is TwoWay on purpose
-                if (binding.Contains(StayCenteredBinding, StringComparison.Ordinal) ||
+                // is its one writer, so its binding is TwoWay on purpose. Neither has any setting on Extra (ADR-0058)
+                if (binding.Contains(ExtraSettingsBinding, StringComparison.Ordinal) ||
+                    binding.Contains(StayCenteredBinding, StringComparison.Ordinal) ||
                     binding.Contains(ZoomResizesWindowBinding, StringComparison.Ordinal) ||
                     binding.Contains(ScrollChangingImagesBinding, StringComparison.Ordinal))
                 {
@@ -125,6 +126,7 @@ public partial class SettingBindingContractTests
     [GeneratedRegex(@"^IsChecked=""\{CompiledBinding GlobalSettings\.(?:ShowCropWindow|ShowSizePreview|HideSizePreviewWhenWindowIsOpen|IsGalleryAnimationDisabled|IsCopyAnimationDisabled|IsFadeAnimationDisabled|IsMenuAnimationDisabled)\.Value,\s*Mode=TwoWay\}""$")]
     private static partial Regex DirectSettingRegex();
 
+    private const string ExtraSettingsBinding = "GlobalSettings.Extra.";
     private const string StayCenteredBinding = "WindowSettings.IsStayingCentered.";
     private const string ZoomResizesWindowBinding = "WindowSettings.IsZoomResizingWindow.";
     private const string ScrollChangingImagesBinding = "GlobalSettings.IsScrollChangingImages.";

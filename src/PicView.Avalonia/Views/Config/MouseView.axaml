@@ -35,7 +35,7 @@
                     Foreground="{DynamicResource MainTextColor}"
                     Margin="0,6,0,15"
                     Padding="5,7,0,7"
-                    SelectedIndex="{CompiledBinding SettingsViewModel.MouseDoubleClickBehaviorIndex.Value}"
+                    SelectedIndex="{CompiledBinding GlobalSettings.Extra.MouseDoubleClickBehaviorIndex.Value}"
                     Width="300"
                     x:Name="DoubleClickBox">
                     <!--  Fixed items bound to the translations: replacing an item list would clear the selection  -->

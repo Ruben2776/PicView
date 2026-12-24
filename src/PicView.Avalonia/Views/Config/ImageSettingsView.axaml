@@ -43,7 +43,7 @@
         <Border Classes="searchBorder" ui:SearchProperties.Key="AutoPlayMotionPhotos">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsAutoPlayingMotionPhotos.Value,
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsAutoPlayingMotionPhotos.Value,
                                             Mode=TwoWay}"
                 Text="{CompiledBinding Translation.AutoPlayMotionPhotos.Value,
                                        Mode=OneWay}"
@@ -54,7 +54,7 @@
         <Border Classes="searchBorder" ui:SearchProperties.Key="AutoRecognizePanorama">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsAutoRecognizingPanoramas.Value,
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsAutoRecognizingPanoramas.Value,
                                             Mode=TwoWay}"
                 Text="{CompiledBinding Translation.AutoRecognizePanorama.Value,
                                        Mode=OneWay}"

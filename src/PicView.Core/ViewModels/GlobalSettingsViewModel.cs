@@ -17,8 +17,12 @@ public class GlobalSettingsViewModel
 {
     private readonly Lock _initializeLock = new();
     private bool _isActionSettingsInitialized;
-    private bool _isExtraSettingsInitialized;
     private readonly CoalescedSave _coalescedSave;
+
+    /// <summary>
+    /// The settings only the Settings window changes; null until <see cref="InitializeExtraSettings"/>.
+    /// </summary>
+    public ExtraSettings? Extra { get; private set; }
 
     public BindableReactiveProperty<bool> IsIncludingSubdirectories { get; }
 
@@ -169,18 +173,22 @@ public class GlobalSettingsViewModel
                 return;
             }
 
-            Follow(IsIncludingSubdirectories, value => Settings.Sorting.IncludeSubDirectories = value);
-            Follow(IsFollowingSystemSorting, value => Settings.Sorting.FollowSystemSorting = value);
-            Follow(IsFileHistoryEnabled, value => Settings.Navigation.IsFileHistoryEnabled = value, rephrases: true);
-            Follow(IsShowingFullPathInTitleBar, value => Settings.UIProperties.ShowFullPathInTitleBar = value);
-            Follow(IsShowingTaskbarProgress, value => Settings.UIProperties.IsTaskbarProgressEnabled = value);
-            Follow(OpeningModeIndex, value =>
+            _coalescedSave.WriteThrough(IsIncludingSubdirectories,
+                value => Settings.Sorting.IncludeSubDirectories = value);
+            _coalescedSave.WriteThrough(IsFollowingSystemSorting,
+                value => Settings.Sorting.FollowSystemSorting = value);
+            _coalescedSave.WriteThrough(IsFileHistoryEnabled, value =>
             {
-                if (Enum.IsDefined((OpeningMode)value))
-                {
-                    Settings.UIProperties.OpeningMode = (OpeningMode)value;
-                }
+                Settings.Navigation.IsFileHistoryEnabled = value;
+                Rephrase();
             });
+            _coalescedSave.WriteThrough(IsShowingFullPathInTitleBar,
+                value => Settings.UIProperties.ShowFullPathInTitleBar = value);
+            _coalescedSave.WriteThrough(IsShowingTaskbarProgress,
+                value => Settings.UIProperties.IsTaskbarProgressEnabled = value);
+            _coalescedSave.WriteThrough(OpeningModeIndex,
+                value => Settings.UIProperties.OpeningMode = (OpeningMode)value,
+                static value => Enum.IsDefined((OpeningMode)value));
             _isActionSettingsInitialized = true;
         }
     }
@@ -204,48 +212,42 @@ public class GlobalSettingsViewModel
     }
 
     /// <summary>
-    /// Starts the write-throughs used by Settings, Keybindings, Crop and Animations. Idempotent and
-    /// safe from any thread; a concurrent caller returns only after the subscriptions exist.
+    /// Starts the write-throughs used by Settings, Keybindings, Crop and Animations, and makes <see cref="Extra"/>.
+    /// Idempotent and safe from any thread; a concurrent caller returns only after the subscriptions exist.
     /// </summary>
-    public void InitializeExtraSettings()
+    public ExtraSettings InitializeExtraSettings()
     {
         lock (_initializeLock)
         {
-            if (_isExtraSettingsInitialized)
+            if (Extra is not null)
             {
-                return;
+                return Extra;
             }
 
-            Follow(ShowFadeButtons, value => Settings.UIProperties.ShowAltInterfaceButtons = value);
-            Follow(ShowCropWindow, value => Settings.UIProperties.ShowCropWindow = value);
-            Follow(ShowSizePreview, value => Settings.UIProperties.ShowSizePreview = value);
-            Follow(HideSizePreviewWhenWindowIsOpen, value => Settings.UIProperties.HideSizePreviewWhenWindowIsOpen = value);
-            Follow(IsGalleryAnimationDisabled, value => Settings.Animation!.DisableGalleryAnimation = value);
-            Follow(IsCopyAnimationDisabled, value => Settings.Animation!.DisableCopyAnimation = value);
-            Follow(IsFadeAnimationDisabled, value => Settings.Animation!.DisableFadeAnimation = value);
-            Follow(IsMenuAnimationDisabled, value => Settings.Animation!.DisableMenuAnimation = value);
-            Follow(WindowMargin, value => Settings.WindowProperties.Margin = value);
-            Follow(IsSideBySideRightToLeft, value => Settings.ImageScaling.IsSideBySideRightToLeft = value);
-            // Through Follow like the others, so a change is saved; an index outside the enum falls back to Scroll
-            Follow(GalleryMouseWheelBehavior, value => Settings.Gallery.GalleryMouseWheelBehavior =
-                Enum.IsDefined((GalleryMouseWheel)value) ? (GalleryMouseWheel)value : GalleryMouseWheel.Scroll);
-            Follow(IsScrollChangingImages, value => Settings.Zoom.IsUsingTouchPad = !value);
-            Follow(TitlebarStyle, value => Settings.UIProperties.TitlebarStyle = value);
-            _isExtraSettingsInitialized = true;
+            _coalescedSave.WriteThrough(ShowFadeButtons,
+                value => Settings.UIProperties.ShowAltInterfaceButtons = value);
+            _coalescedSave.WriteThrough(ShowCropWindow, value => Settings.UIProperties.ShowCropWindow = value);
+            _coalescedSave.WriteThrough(ShowSizePreview, value => Settings.UIProperties.ShowSizePreview = value);
+            _coalescedSave.WriteThrough(HideSizePreviewWhenWindowIsOpen,
+                value => Settings.UIProperties.HideSizePreviewWhenWindowIsOpen = value);
+            _coalescedSave.WriteThrough(IsGalleryAnimationDisabled,
+                value => Settings.Animation!.DisableGalleryAnimation = value);
+            _coalescedSave.WriteThrough(IsCopyAnimationDisabled,
+                value => Settings.Animation!.DisableCopyAnimation = value);
+            _coalescedSave.WriteThrough(IsFadeAnimationDisabled,
+                value => Settings.Animation!.DisableFadeAnimation = value);
+            _coalescedSave.WriteThrough(IsMenuAnimationDisabled,
+                value => Settings.Animation!.DisableMenuAnimation = value);
+            _coalescedSave.WriteThrough(WindowMargin, value => Settings.WindowProperties.Margin = value);
+            _coalescedSave.WriteThrough(IsSideBySideRightToLeft,
+                value => Settings.ImageScaling.IsSideBySideRightToLeft = value);
+            _coalescedSave.WriteThrough(GalleryMouseWheelBehavior,
+                value => Settings.Gallery.GalleryMouseWheelBehavior = (GalleryMouseWheel)value,
+                static value => Enum.IsDefined((GalleryMouseWheel)value));
+            _coalescedSave.WriteThrough(IsScrollChangingImages, value => Settings.Zoom.IsUsingTouchPad = !value);
+            _coalescedSave.WriteThrough(TitlebarStyle, value => Settings.UIProperties.TitlebarStyle = value);
+            Extra = new ExtraSettings(IsFileHistoryEnabled, _coalescedSave);
+            return Extra;
         }
-    }
-
-    private void Follow<T>(BindableReactiveProperty<T> setting, Action<T> write, bool rephrases = false)
-    {
-        setting.Skip(1).Subscribe((Self: this, Write: write, Rephrases: rephrases), static (value, state) =>
-        {
-            state.Write(value);
-            if (state.Rephrases)
-            {
-                state.Self.Rephrase();
-            }
-            state.Self._coalescedSave.Soon();
-        }, DebugHelper.LogError<(GlobalSettingsViewModel Self, Action<T> Write, bool Rephrases)>(
-            nameof(GlobalSettingsViewModel), nameof(Follow)));
     }
 }

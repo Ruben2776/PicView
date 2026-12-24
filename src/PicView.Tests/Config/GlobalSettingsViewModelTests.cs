@@ -112,6 +112,7 @@ public class GlobalSettingsViewModelTests
         settings.OpeningModeIndex.Value = -1;
 
         Assert.Equal(stored, Settings.UIProperties.OpeningMode);
+        Assert.Equal(0, _saves);
     }
 
     [Fact]
@@ -320,15 +321,17 @@ public class GlobalSettingsViewModelTests
     }
 
     [Fact]
-    public void InitializeExtraSettings_GalleryWheelOutOfRange_StoresScroll()
+    public void InitializeExtraSettings_GalleryWheelOutOfRange_KeepsTheStoredChoice()
     {
         var settings = New();
         settings.InitializeExtraSettings();
         settings.GalleryMouseWheelBehavior.Value = (int)GalleryMouseWheel.Navigate;
+        var before = _saves;
 
         settings.GalleryMouseWheelBehavior.Value = 7;
 
-        Assert.Equal(GalleryMouseWheel.Scroll, Settings.Gallery.GalleryMouseWheelBehavior);
+        Assert.Equal(GalleryMouseWheel.Navigate, Settings.Gallery.GalleryMouseWheelBehavior);
+        Assert.Equal(before, _saves);
     }
 
     [Fact]
