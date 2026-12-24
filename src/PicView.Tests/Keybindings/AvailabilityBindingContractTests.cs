@@ -7,7 +7,8 @@ namespace PicView.Tests.Keybindings;
 /// <summary>
 /// ADR-0054: every item that runs a ruled Action binds the answer of the rule
 /// <see cref="ActionRules.RuleOf"/> names. An item names its Action twice, once in <c>CommandParameter</c> and once in
-/// its binding, and this is what catches the two drifting apart.
+/// its binding, and this is what catches the two drifting apart. It reads only XAML: toolbar buttons take their
+/// answer from <c>ToolbarButtonEntry.IsEnabled</c>, and <c>ToolbarButtonTests</c> checks them (ADR-0059).
 /// </summary>
 public partial class AvailabilityBindingContractTests
 {

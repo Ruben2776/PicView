@@ -27,3 +27,4 @@ Before this, nothing owned the question. About 170 items each answered it with t
 - Save stays enabled on a turned or flipped SVG that has a file, and writes the turn into the SVG (ADR-0043). It is greyed out for an SVG that states no size, while Save As to another format still writes it turned.
 - The navigation flags stay derived on the Tab, as ADR-0017 decided; this extends it to every other Action and keeps its rules (no disk, no allocation, the thread that changed the input). ADR-0021's shape, a window deriving read-only state its views bind, now covers availability too. ADR-0009's Keybind layer is kept.
 - Amends ADR-0030's consequence "`CopyImage` works on a fallback SVG": Copy image now works on every SVG, and Print and Save as PDF do too.
+- Amended by ADR-0059: toolbar buttons take their answer from `ToolbarButtonEntry.IsEnabled`, not from a binding, and `ToolbarButtonTests` checks them, since `AvailabilityBindingContractTests` reads only XAML.
