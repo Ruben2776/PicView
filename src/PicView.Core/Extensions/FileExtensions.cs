@@ -117,7 +117,9 @@ public static class FileExtensions
         var decimalValue = 0;
         if (fraction > 0)
         {
-            decimalValue = (int)((double)fraction / divisor * 100);
+            // At Exabyte sizes a fraction one byte below the divisor can round up to 100 in double,
+            // which would write a non-digit as the first decimal. Truncation stays within two digits.
+            decimalValue = Math.Min(99, (int)((double)fraction / divisor * 100));
         }
 
         // 2. Analyze formatting requirements
