@@ -30,19 +30,5 @@ public class NoLocationTranslationTests
         Assert.False(string.IsNullOrWhiteSpace(value.GetString()), $"{file} has an empty NoLocation");
     }
 
-    private static string LanguagesFolder()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "PicView.slnx")))
-            {
-                return Path.Combine(dir.FullName, "PicView.Core", "Config", "Languages");
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new InvalidOperationException("PicView.slnx not found above " + AppContext.BaseDirectory);
-    }
+    private static string LanguagesFolder() => Path.Combine(SourceTree.Src, "PicView.Core", "Config", "Languages");
 }

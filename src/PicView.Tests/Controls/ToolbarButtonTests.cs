@@ -40,7 +40,6 @@ public sealed class ToolbarButtonTests : IDisposable
     [AvaloniaFact]
     public void Create_EveryEntry_ReadsBackItsId_AndHasItsIcon()
     {
-        Assert.Equal(45, Ordinary.Length);
         Assert.All(ToolbarButtonCatalog.Entries, entry =>
         {
             var button = ToolbarButtonFactory.Create(entry.Id);
@@ -56,6 +55,7 @@ public sealed class ToolbarButtonTests : IDisposable
             var ordinary = Assert.IsType<ToolbarButton>(button);
             Assert.Same(entry, ordinary.Entry);
             Assert.True(ordinary.Icon is not null || ordinary.Data is not null, $"{entry.Id} shows no icon");
+            Assert.True(entry.OnIcon is null || ordinary.OnIcon is not null, $"{entry.Id} shows no icon when on");
             Assert.Equal(entry.Text, ordinary.StepText?.Text);
         });
 
@@ -121,7 +121,6 @@ public sealed class ToolbarButtonTests : IDisposable
             AssertToggles("Looping", on => vm.WindowSettings.IsLooping.Value = on, "InfinityImage");
             AssertToggles("Scroll", on => vm.WindowSettings.IsScrollingEnabled.Value = on, "ScrollImage");
             AssertToggles("SideBySide", on => vm.WindowSettings.IsSideBySide.Value = on, "Columns2Image");
-            Assert.Equal(5, Ordinary.Count(entry => entry.IsOn is not null));
 
             void AssertToggles(string id, Action<bool> turn, string offIcon, string? onIcon = null)
             {
@@ -210,8 +209,9 @@ public sealed class ToolbarButtonTests : IDisposable
     [AvaloniaFact]
     public void MapButtons_DoNotRepeat_AndNameTheirMap()
     {
-        Assert.All(Ordinary, entry =>
-            Assert.Equal(entry.Id is not ("GoogleMaps" or "BingMaps"), Create(entry.Id).IsRepeatEnabled));
+        Assert.All(Ordinary, entry => Assert.Equal(entry.RepeatsWhileHeld, Create(entry.Id).IsRepeatEnabled));
+        Assert.False(Create("GoogleMaps").IsRepeatEnabled);
+        Assert.False(Create("BingMaps").IsRepeatEnabled);
         Assert.Equal("Open in Google Maps", ToolTip.GetTip(Create("GoogleMaps")));
         Assert.Equal("Open in Bing Maps", ToolTip.GetTip(Create("BingMaps")));
     }

@@ -190,6 +190,8 @@ public class BottomBarEditingTests
 
             vm.WindowTabs.ActiveTab.CurrentValue.Display(new ImageModel());
             Dispatcher.UIThread.RunJobs();
+            Assert.Equal([false, true, true], EnabledItems());
+
             bar.Controller.IsEditingButtons = true;
             Assert.Equal([true, true, true], EnabledItems());
         }
