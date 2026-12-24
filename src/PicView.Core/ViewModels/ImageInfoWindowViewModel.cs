@@ -147,10 +147,16 @@ public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
     {
         if (vm.Exif == null) return;
 
-        var printSizes = PrintSizing.GetPrintSizes(width, height, vm.Exif.DpiX.CurrentValue, vm.Exif.DpiY.CurrentValue);
-        vm.Exif.PrintSizeInch.Value = printSizes.PrintSizeInch;
-        vm.Exif.PrintSizeCm.Value = printSizes.PrintSizeCm;
-        vm.Exif.SizeMp.Value = printSizes.SizeMp;
+        var dpiX = vm.Exif.DpiX.CurrentValue;
+        var dpiY = vm.Exif.DpiY.CurrentValue;
+        // A cleared DPI (0) would divide by zero and show an infinite print size, as in UpdateExifValues
+        if (dpiX > 0 && dpiY > 0)
+        {
+            var printSizes = PrintSizing.GetPrintSizes(width, height, dpiX, dpiY);
+            vm.Exif.PrintSizeInch.Value = printSizes.PrintSizeInch;
+            vm.Exif.PrintSizeCm.Value = printSizes.PrintSizeCm;
+            vm.Exif.SizeMp.Value = printSizes.SizeMp;
+        }
 
         var gcd = AspectRatioFormatter.GCD(width, height);
         vm.Exif.AspectRatio.Value = AspectRatioFormatter.GetFormattedAspectRatio(gcd, width, height);
