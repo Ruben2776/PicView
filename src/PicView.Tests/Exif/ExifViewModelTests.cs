@@ -227,6 +227,21 @@ public class ExifViewModelTests
         }
     }
 
+    private static void WriteJpegWithDensity(string path, double x, double y, Action<ExifProfile>? fill = null)
+    {
+        using var image = new MagickImage(MagickColors.White, 300, 300);
+        image.Format = MagickFormat.Jpeg;
+        image.Density = new Density(x, y);
+        if (fill is not null)
+        {
+            var profile = new ExifProfile();
+            fill(profile);
+            image.SetProfile(profile);
+        }
+
+        image.Write(path);
+    }
+
     private static string WriteJpeg(Action<ExifProfile> fill, IColorProfile? colorProfile = null)
     {
         TranslationManager.LoadLanguage("en");
@@ -513,6 +528,64 @@ public class ExifViewModelTests
             {
                 File.Delete(path);
             }
+        }
+    }
+
+    [Fact]
+    public void UpdateExifValues_NonSquareDensity_KeepsHorizontalAndVerticalDpiApart()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview-dpi-axes-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            TranslationManager.LoadLanguage("en");
+            WriteJpegWithDensity(path, 300, 150);
+
+            using var viewModel = new ExifViewModel();
+
+            viewModel.UpdateExifValues(new ImageModel
+            {
+                FileInfo = new FileInfo(path),
+                PixelWidth = 300,
+                PixelHeight = 300
+            });
+
+            Assert.Equal(300.0, viewModel.DpiX.Value);
+            Assert.Equal(150.0, viewModel.DpiY.Value);
+            Assert.StartsWith("300 x 150", viewModel.Resolution.Value);
+            Assert.Equal("1 x 2 inches", viewModel.PrintSizeInch.Value);
+            Assert.Equal("2.54 x 5.08 centimeters", viewModel.PrintSizeCm.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void UpdateExifValues_ProfileWithOnlyHorizontalResolution_TakesTheVerticalDensityForHeight()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview-dpi-axes-profile-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            TranslationManager.LoadLanguage("en");
+            WriteJpegWithDensity(path, 300, 150, profile =>
+                profile.SetValue(ExifTag.XResolution, new Rational(300, 1)));
+
+            using var viewModel = new ExifViewModel();
+
+            viewModel.UpdateExifValues(new ImageModel
+            {
+                FileInfo = new FileInfo(path),
+                PixelWidth = 300,
+                PixelHeight = 300
+            });
+
+            Assert.Equal(300.0, viewModel.DpiX.Value);
+            Assert.Equal(150.0, viewModel.DpiY.Value);
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 

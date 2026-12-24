@@ -425,8 +425,8 @@ public class ExifViewModel : IDisposable
             }
             else if (profile != null)
             {
-                DpiY.Value = profile.GetValue(ExifTag.YResolution)?.Value.ToDouble() ?? snapshot.DensityX;
-                DpiX.Value = profile.GetValue(ExifTag.XResolution)?.Value.ToDouble() ?? snapshot.DensityY;
+                DpiY.Value = profile.GetValue(ExifTag.YResolution)?.Value.ToDouble() ?? snapshot.DensityY;
+                DpiX.Value = profile.GetValue(ExifTag.XResolution)?.Value.ToDouble() ?? snapshot.DensityX;
                 var depth = profile.GetValue(ExifTag.BitsPerSample)?.Value;
                 if (depth is not null)
                 {
@@ -440,8 +440,8 @@ public class ExifViewModel : IDisposable
             }
             else
             {
-                DpiY.Value = snapshot.DensityX;
-                DpiX.Value = snapshot.DensityY;
+                DpiY.Value = snapshot.DensityY;
+                DpiX.Value = snapshot.DensityX;
                 BitDepth.Value = (snapshot.Depth * 3).ToString();
             }
 
