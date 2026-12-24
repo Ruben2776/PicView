@@ -51,6 +51,8 @@ public class PrintPreviewViewModel
     public BindableReactiveProperty<double> Zoom { get; } = new(1.0);
 
     public BindableReactiveProperty<bool> IsProcessing { get; } = new(true);
+    public BindableReactiveProperty<string?> ErrorMessage { get; } = new();
+    public BindableReactiveProperty<bool> HasError { get; } = new();
     public BindableReactiveProperty<double> Opacity { get; } = new(1.0);
     public BindableReactiveProperty<bool> CanReset { get; } = new(false);
 
@@ -80,6 +82,8 @@ public class PrintPreviewViewModel
             PageHeight,
             Zoom,
             IsProcessing,
+            ErrorMessage,
+            HasError,
             Opacity,
             CanReset,
             PrintCommand,
