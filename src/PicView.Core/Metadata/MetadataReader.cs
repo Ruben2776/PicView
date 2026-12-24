@@ -6,8 +6,8 @@ using PicView.Core.ImageDecoding;
 namespace PicView.Core.Metadata;
 
 /// <summary>
-/// Reads the metadata of an image file from one ping: the full read Image Information shows, and the date taken the
-/// Date order sorts by.
+/// Reads the metadata of an image file from one ping: the full read Image Information shows, the Exif profile on its
+/// own, and the date taken the Date order sorts by.
 /// </summary>
 public static class MetadataReader
 {
@@ -60,12 +60,12 @@ public static class MetadataReader
     }
 
     /// <summary>
-    /// Reads the Exif date taken of the image at <paramref name="path"/>, as the local time Exif carries.
+    /// Reads only the Exif profile of <paramref name="file"/>.
     /// </summary>
-    /// <returns>Null when the image has no date taken or cannot be read.</returns>
-    public static DateTime? ReadDateTaken(string path)
+    /// <returns>Null when the file has no Exif, is a container, or cannot be read.</returns>
+    public static ExifProfile? ReadExifProfile(FileInfo file)
     {
-        if (ImageSizeReader.IsContainer(Path.GetExtension(path.AsSpan())))
+        if (ImageSizeReader.IsContainer(file.Extension))
         {
             return null;
         }
@@ -73,12 +73,29 @@ public static class MetadataReader
         try
         {
             using var magick = new MagickImage();
-            var profile = PingProfile(magick, new FileInfo(path));
-            return profile is null ? null : ExifReader.GetDateTaken(profile);
+            return PingProfile(magick, file);
         }
         catch (Exception e)
         {
-            // Not an image, or a file gone or locked meanwhile: the caller falls back to the creation time
+            // Not an image, or a file gone or locked meanwhile
+            DebugHelper.LogDebug(nameof(MetadataReader), nameof(ReadExifProfile), e);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the Exif date taken of the image at <paramref name="path"/>, as the local time Exif carries.
+    /// </summary>
+    /// <returns>Null when the image has no date taken or cannot be read.</returns>
+    public static DateTime? ReadDateTaken(string path)
+    {
+        try
+        {
+            return ReadExifProfile(new FileInfo(path)) is { } profile ? ExifReader.GetDateTaken(profile) : null;
+        }
+        catch (Exception e)
+        {
+            // A path or a profile that cannot be parsed: the caller falls back to the creation time
             DebugHelper.LogDebug(nameof(MetadataReader), nameof(ReadDateTaken), e);
             return null;
         }

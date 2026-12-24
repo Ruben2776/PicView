@@ -41,6 +41,47 @@ public class MetadataReaderTests
     }
 
     [Fact]
+    public void ReadExifProfile_JpegWithExif_HasIt()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview_meta_{Guid.NewGuid():N}.jpg");
+        using (var image = new MagickImage(MagickColors.Gray, 8, 8))
+        {
+            var written = new ExifProfile();
+            written.SetValue(ExifTag.Make, "TestMake");
+            image.SetProfile(written);
+            image.Write(path, MagickFormat.Jpeg);
+        }
+
+        try
+        {
+            var profile = MetadataReader.ReadExifProfile(new FileInfo(path));
+
+            Assert.Equal("TestMake", profile?.GetValue(ExifTag.Make)?.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ReadExifProfile_WebPWithExifChunk_HasIt()
+    {
+        var path = WriteWebPTakenAt();
+        try
+        {
+            var profile = MetadataReader.ReadExifProfile(new FileInfo(path));
+
+            Assert.NotNull(profile);
+            Assert.Equal(Taken, ExifReader.GetDateTaken(profile));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Read_CameraRaw_HasItsDateTakenAndCamera_AndIsNotWritable()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".dng");
@@ -167,6 +208,20 @@ public class MetadataReaderTests
     }
 
     [Fact]
+    public void ReadExifProfile_Container_IsNull()
+    {
+        var path = WriteBase64Container();
+        try
+        {
+            Assert.Null(MetadataReader.ReadExifProfile(new FileInfo(path)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Read_MissingFile_IsNone()
     {
         var missing = new FileInfo(Path.Combine(Path.GetTempPath(), $"picview_absent_{Guid.NewGuid():N}.jpg"));
@@ -185,6 +240,29 @@ public class MetadataReaderTests
     {
         Assert.Null(MetadataReader.ReadDateTaken(
             Path.Combine(Path.GetTempPath(), $"picview_absent_{Guid.NewGuid():N}.jpg")));
+    }
+
+    [Fact]
+    public void ReadExifProfile_MissingFile_IsNull()
+    {
+        var missing = new FileInfo(Path.Combine(Path.GetTempPath(), $"picview_absent_{Guid.NewGuid():N}.jpg"));
+
+        Assert.Null(MetadataReader.ReadExifProfile(missing));
+    }
+
+    [Fact]
+    public void ReadExifProfile_NotAnImage_IsNull()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview_text_{Guid.NewGuid():N}.jpg");
+        File.WriteAllText(path, "This is not an image, only text named like one.");
+        try
+        {
+            Assert.Null(MetadataReader.ReadExifProfile(new FileInfo(path)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
