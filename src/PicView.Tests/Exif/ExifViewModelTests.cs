@@ -371,6 +371,27 @@ public class ExifViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData(0, 0, "")] // What a camera writes when it has no fix
+    [InlineData(120, 0, "")]
+    [InlineData(0, 1, "0 Meter")]
+    [InlineData(1200, 10, "120 Meter")]
+    public void UpdateExifValues_Altitude_IsBlankOnlyWithoutADenominator(uint numerator, uint denominator, string expected)
+    {
+        var path = WriteJpeg(profile =>
+            profile.SetValue(ExifTag.GPSAltitude, new Rational(numerator, denominator, false)));
+        try
+        {
+            using var viewModel = Show(path);
+
+            Assert.Equal(expected, viewModel.Altitude.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void UpdateExifValues_NullFileInfo_DoesNotThrow()
     {

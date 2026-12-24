@@ -511,7 +511,8 @@ public class ExifViewModel : IDisposable
             }
 
             var altitude = profile?.GetValue(ExifTag.GPSAltitude)?.Value;
-            Altitude.Value = altitude.HasValue
+            // Some cameras write 0/0 when they have no fix. A real zero, at sea level, is 0/1
+            Altitude.Value = altitude is { Denominator: not 0 }
                 ? $"{altitude.Value.ToDouble()} {meter}"
                 : string.Empty;
             var getAuthors = profile?.GetValue(ExifTag.Artist)?.Value;
