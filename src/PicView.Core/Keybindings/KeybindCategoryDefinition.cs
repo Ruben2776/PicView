@@ -32,6 +32,7 @@ public static class KeybindCategoryDefinition
         Actions.SetAsWallpaperCentered, Actions.SetAsWallpaperFilled, Actions.SetAsWallpaperFitted, Actions.SetAsWallpaperStretched,
         Actions.SetAsWallpaperTiled, Actions.ShowFavoritesFile, Actions.ShowKeybindingsFile, Actions.ShowRecentHistoryFile,
         Actions.ShowSettingsFile, Actions.SortFilesByLastWriteTime,
+        Actions.OpenInGoogleMaps, Actions.OpenInBingMaps,
         Actions.CloseWindow, Actions.Minimize, Actions.OpenCloseDockedGallery, Actions.ResetSettings,
         Actions.SetConfigLocationAuto, Actions.SetConfigLocationPortable, Actions.SetConfigLocationRoaming,
         Actions.ToggleBottomToolbar, Actions.ToggleConstrainBackgroundColor,

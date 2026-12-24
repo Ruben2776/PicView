@@ -3,8 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Views.Menu;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Core.Config;
@@ -26,9 +24,9 @@ public class BottomBarTests
     {
         TabViewsHarness.WithWindow((window, vm, tab) =>
         {
-            var first = new FirstToolbarButton();
-            var last = new LastToolbarButton();
-            var copy = new CopyFileToolbarButton();
+            var first = ToolbarButtonFactory.Create(ToolbarButtonIds.First)!;
+            var last = ToolbarButtonFactory.Create(ToolbarButtonIds.Last)!;
+            var copy = ToolbarButtonFactory.Create(ToolbarButtonIds.CopyFile)!;
             window.Content = new StackPanel { Children = { first, last, copy } };
             TabViewsHarness.Settle(window);
             Assert.False(copy.IsEffectivelyEnabled);
@@ -87,13 +85,17 @@ public class BottomBarTests
     }
 
     [AvaloniaFact]
-    public void CreateButton_EveryId_IsTheButtonSavedByThatId()
+    public void EveryId_CanBeSavedAndShown()
     {
-        var ids = typeof(ToolbarButtonIds).GetFields()
-            .Where(field => field.IsLiteral)
-            .Select(field => (string)field.GetRawConstantValue()!);
-
-        Assert.All(ids, id => Assert.Equal(id, ToolbarButtonDragDrop.GetId(ToolbarButtonDragDrop.CreateButton(id))));
+        Settings.UIProperties.ToolbarButtons = [.. ToolbarButtonIds.All];
+        try
+        {
+            Assert.Equal(ToolbarButtonIds.All, Ids(new BottomBar()));
+        }
+        finally
+        {
+            Settings.UIProperties.ToolbarButtons = null;
+        }
     }
 
     [AvaloniaTheory]
@@ -101,20 +103,20 @@ public class BottomBarTests
     [InlineData(ToolbarButtonIds.NextArchive, "+1")]
     public void ArchiveButtons_ShowTheirStepAndTheArchiveIcon(string id, string text)
     {
-        var button = Assert.IsAssignableFrom<TextIconButton>(ToolbarButtonDragDrop.CreateButton(id));
+        var button = Assert.IsType<ToolbarButton>(ToolbarButtonFactory.Create(id));
 
-        Assert.Equal(text, button.Text);
+        Assert.Equal(text, button.StepText?.Text);
         Assert.NotNull(button.Icon);
     }
 
     [AvaloniaFact]
     public void ToolbarButtons_RightClicked_ShareTheMenuOfTheirKind_AndDropItWhenRemoved()
     {
-        var zoomIn = new ZoomInToolbarButton();
-        var flip = new FlipToolbarButton();
-        var open = new OpenToolbarButton();
-        var settings = new SettingsToolbarButton();
-        var next = new NextToolbarButton();
+        var zoomIn = ToolbarButtonFactory.Create(ToolbarButtonIds.ZoomIn)!;
+        var flip = ToolbarButtonFactory.Create(ToolbarButtonIds.Flip)!;
+        var open = ToolbarButtonFactory.Create(ToolbarButtonIds.Open)!;
+        var settings = ToolbarButtonFactory.Create(ToolbarButtonIds.Settings)!;
+        var next = ToolbarButtonFactory.Create(ToolbarButtonIds.Next)!;
         var panel = new StackPanel { Children = { zoomIn, flip, open, settings, next } };
         // Headless has no popup windows, so the menus open in a popup overlay layer, as in SettingsSearchViewTests
         var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = panel };
@@ -159,5 +161,5 @@ public class BottomBarTests
     }
 
     private static string?[] Ids(BottomBar bar) =>
-        bar.ButtonsPanel.Children.Select(ToolbarButtonDragDrop.GetId).ToArray();
+        bar.ButtonsPanel.Children.Select(ToolbarButtonFactory.GetId).ToArray();
 }

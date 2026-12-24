@@ -58,6 +58,12 @@ public class IconButton : Button
     internal DrawingImage? LocalIconCopy { get; private set; }
 
     /// <summary>
+    /// Shows <see cref="Data"/>. Its foreground turns to the hover color while hovered, even when <see cref="Icon"/> is
+    /// shown instead.
+    /// </summary>
+    internal PathIcon PathIcon => _pathIcon;
+
+    /// <summary>
     /// Overrides the default style key to <see cref="RepeatButton"/>.
     /// </summary>
     protected override Type StyleKeyOverride => typeof(RepeatButton);

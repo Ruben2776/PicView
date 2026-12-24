@@ -168,6 +168,50 @@ public class BottomBarEditingTests
     }
 
     [AvaloniaFact]
+    public void OverflowMenu_ItemOfAGreyedOutButton_IsGreyedOut_ButCanBeRemoved()
+    {
+        Settings.UIProperties.ToolbarButtons =
+            [ToolbarButtonIds.CopyFile, ToolbarButtonIds.Settings, ToolbarButtonIds.Open];
+        using var vm = CountingViewModel();
+        var bar = ShowBar(vm);
+        var window = Assert.IsType<Window>(TopLevel.GetTopLevel(bar));
+        try
+        {
+            // Room for the menu button only, so all three overflow
+            window.Width = window.Bounds.Width - bar.ToolbarHost.Bounds.Width + 35;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Assert.Equal([false, true, true], EnabledItems());
+
+            vm.WindowTabs.ActiveTab.CurrentValue.Display(BitmapModel("a.jpg"));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal([true, true, true], EnabledItems());
+
+            vm.WindowTabs.ActiveTab.CurrentValue.Display(new ImageModel());
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal([false, true, true], EnabledItems());
+
+            bar.Controller.IsEditingButtons = true;
+            Assert.Equal([true, true, true], EnabledItems());
+        }
+        finally
+        {
+            window.Close();
+            Settings.UIProperties.ToolbarButtons = null;
+        }
+
+        bool[] EnabledItems()
+        {
+            var menu = Assert.IsType<MenuFlyout>(bar.OverflowButton.Flyout);
+            menu.ShowAt(bar.OverflowButton);
+            bool[] enabled = [.. menu.Items.Cast<StyledMenuItem>().Select(item => item.IsEnabled)];
+            menu.Hide();
+            return enabled;
+        }
+    }
+
+    [AvaloniaFact]
     public void ResponsiveToolbar_SmallNavigation_UsesStandardSizesAndUpdatesAfterRemoval()
     {
         Settings.UIProperties.ToolbarButtons =

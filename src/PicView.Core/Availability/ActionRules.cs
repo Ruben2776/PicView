@@ -22,6 +22,7 @@ public static class ActionRules
                 or Actions.OpenInExplorer or Actions.DeleteFile or Actions.DuplicateFile or Actions.Rename
                 or Actions.Reload or Actions.ShowFileProperties or Actions.Search
                 or Actions.NextFolder or Actions.PrevFolder or Actions.NextArchive or Actions.PrevArchive
+                or Actions.OpenInGoogleMaps or Actions.OpenInBingMaps
                 => ActionRule.HasFile,
 
             Actions.Save => ActionRule.CanSave,
@@ -67,6 +68,12 @@ public static class ActionRules
 
             _ => ActionRule.Always
         };
+
+    /// <summary>
+    /// Whether <paramref name="rule"/> is one of the two that the Tab answers.
+    /// </summary>
+    internal static bool IsNavigation(ActionRule rule) =>
+        rule is ActionRule.CanNavigateForwards or ActionRule.CanNavigateBackwards;
 
     /// <summary>
     /// Whether <paramref name="rule"/> holds for <paramref name="inputs"/>.

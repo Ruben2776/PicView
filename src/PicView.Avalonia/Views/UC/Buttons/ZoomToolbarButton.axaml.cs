@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.Menu;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
 using PicView.Core.Keybindings;
@@ -26,7 +25,6 @@ public partial class ZoomToolbarButton : Button
     public ZoomToolbarButton()
     {
         InitializeComponent();
-        ToolbarContextMenu.Use<RotationContextMenu>(this);
         // Tunnel, so the box's own Enter handling cannot take the key first
         ZoomPercentBox.AddHandler(KeyDownEvent, OnBoxKeyDown, RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) => FollowZoomLevel();

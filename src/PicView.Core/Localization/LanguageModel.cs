@@ -336,6 +336,7 @@ public class LanguageModel
     public string? NoConversion { get; set; }
     public string? NoImage { get; set; }
     public string? NoImages { get; set; }
+    public string? NoLocation { get; set; }
     public string? None { get; set; }
     public string? NoResize { get; set; }
     public string? Normal { get; set; }

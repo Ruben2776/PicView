@@ -1337,6 +1337,82 @@ public class AppLifecycleTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task CloseAsync_DisposesTheExifViewModelAMapClickMade()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var second = await app.MainWindows.OpenNewAsync(app.MainWindows.Open[0]);
+        var vm = ViewModelOf(second);
+        var exif = new ExifViewModel(vm.Translation.LanguageChanged);
+        vm.Exif = exif;
+
+        await app.MainWindows.CloseAsync(second);
+
+        Assert.Null(vm.Exif);
+        Assert.True(exif.Latitude.IsDisposed);
+    }
+
+    [AvaloniaFact]
+    public async Task ShowImageInfoWindow_AfterAMapClick_StartsWithoutThatPhotosLocation()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var main = app.MainWindows.Open[0];
+        var vm = ViewModelOf(main);
+        var exif = new ExifViewModel(vm.Translation.LanguageChanged);
+        exif.UpdateGpsValues(Location());
+        vm.Exif = exif;
+
+        main.MainWindowInitializer.ShowImageInfoWindow(vm);
+
+        // Before the view has read the shown file
+        Assert.Same(exif, vm.Exif);
+        Assert.All(new[] { exif.Latitude, exif.Longitude, exif.GoogleLink, exif.BingLink },
+            box => Assert.Equal(string.Empty, box.Value));
+    }
+
+    [AvaloniaFact]
+    public async Task ShowImageInfoWindow_AlreadyOpen_KeepsTheShownLocation()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var main = app.MainWindows.Open[0];
+        await WaitUntilOpenedAsync(main);
+        var vm = ViewModelOf(main);
+        // In _folder, which DisposeAsync deletes
+        var path = Path.Combine(_folder, "location.jpg");
+        using (var image = new MagickImage(MagickColors.Gray, 8, 8))
+        {
+            image.SetProfile(Location());
+            image.Write(path, MagickFormat.Jpeg);
+        }
+
+        vm.WindowTabs.ActiveTab.CurrentValue.Display(
+            new ImageModel { FileInfo = new FileInfo(path), PixelWidth = 8, PixelHeight = 8 });
+        main.MainWindowInitializer.ShowImageInfoWindow(vm);
+        var exif = vm.Exif!;
+        // The tool's own read, on a pool thread, which would overwrite a location set before it ends
+        const string link = "https://www.google.com/maps/search/?api=1&query=55.5,12.25";
+        await WaitUntilAsync(() => string.Equals(exif.GoogleLink.Value, link, StringComparison.Ordinal));
+
+        main.MainWindowInitializer.ShowImageInfoWindow(vm);
+
+        Assert.Same(exif, vm.Exif);
+        Assert.Equal(link, exif.GoogleLink.Value);
+    }
+
+    // 55°30' N, 12°15' E
+    private static ExifProfile Location()
+    {
+        var profile = new ExifProfile();
+        profile.SetValue(ExifTag.GPSLatitude, [new Rational(55), new Rational(30), new Rational(0)]);
+        profile.SetValue(ExifTag.GPSLatitudeRef, "N");
+        profile.SetValue(ExifTag.GPSLongitude, [new Rational(12), new Rational(15), new Rational(0)]);
+        profile.SetValue(ExifTag.GPSLongitudeRef, "E");
+        return profile;
+    }
+
+    [AvaloniaFact]
     public async Task SideBySideAction_InOneMainWindow_LeavesTheOtherAlone()
     {
         Settings.ImageScaling.ShowImageSideBySide = false;

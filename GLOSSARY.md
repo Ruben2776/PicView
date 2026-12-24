@@ -83,6 +83,10 @@ _Avoid_: Pinned, attached, side panel
 Which of a Main Window's bars show, their heights, and whether the hover bar may show. Derived from the window's own three interface settings and its Window Mode: fullscreen hides every bar; otherwise the titlebar follows the interface setting, the bottom bar shows only when the interface shows and its setting is on, and the hover bar may show when its setting is on and no bottom bar shows. The window derives it; nothing sets it.
 _Avoid_: UI shown, hidden UI, toggle UI (as a state)
 
+**Toolbar Button**:
+Something the bottom bar can show, described by one catalog entry and saved in the layout by its id.
+_Avoid_: Tool, toolbar item
+
 **App Window**:
 A window that belongs to PicView as a whole rather than to a Main Window: Settings, Keybindings, About and File Associations. There is at most one of each, opened from any Main Window, and it stays open until it is closed or App Shutdown.
 _Avoid_: Secondary window, global window, singleton window

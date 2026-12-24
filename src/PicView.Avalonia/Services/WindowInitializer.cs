@@ -118,9 +118,15 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             infoVm.ImageInfoWindowConfig.Load();
         }
 
+        const SecondaryWindowKind kind = SecondaryWindowKind.ImageInfo;
+        // A map click may have left the location of a photo no longer shown. An open tool keeps what it shows
+        if (!ToolWindows.IsOpen(kind))
+        {
+            vm.Exif?.UpdateGpsValues(null);
+        }
+
         vm.Exif ??= new ExifViewModel(vm.Translation.LanguageChanged);
         var config = infoVm.ImageInfoWindowConfig;
-        const SecondaryWindowKind kind = SecondaryWindowKind.ImageInfo;
 
         // The state the menu asks for, while the tool is open
         IDisposable? stateRequests = null;

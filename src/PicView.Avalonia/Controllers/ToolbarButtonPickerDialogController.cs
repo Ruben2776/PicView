@@ -7,8 +7,10 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
+using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Core.Config;
+using PicView.Core.Localization;
 using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Avalonia.Controllers;
@@ -244,7 +246,7 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
     private int ListIndex(string id)
     {
         var filter = Filter;
-        var key = SortKey(id, ToolbarButtonDragDrop.GetLabel(id).Label, filter);
+        var key = SortKey(id, LabelOf(ToolbarButtonCatalog.Find(id)), filter);
         var children = ButtonPickerPanel.Children;
         var index = children.Count;
         for (var i = 0; i < children.Count; i++)
@@ -266,20 +268,27 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
     }
 
     /// <summary>
+    /// The label under a listed button, in the current language.
+    /// </summary>
+    private static string LabelOf(ToolbarButtonEntry? entry) =>
+        entry?.Label(TranslationManager.Translation) ?? string.Empty;
+
+    /// <summary>
     /// A list item of the button <paramref name="id"/> over its label, or null when it has no toolbar button.
     /// </summary>
     private static StackPanel? CreateItem(string id)
     {
-        if (ToolbarButtonDragDrop.CreateButton(id) is not { } button)
+        if (ToolbarButtonFactory.Create(id) is not { } button)
         {
             return null;
         }
 
         button.IsHitTestVisible = false;
-        var (label, toolTip) = ToolbarButtonDragDrop.GetLabel(id);
+        var entry = ToolbarButtonFactory.EntryOf(button);
+        var toolTip = entry?.PickerToolTip?.Invoke(TranslationManager.Translation);
         var text = new TextBlock
         {
-            Text = label,
+            Text = LabelOf(entry),
             HorizontalAlignment = HorizontalAlignment.Center
         };
         if (toolTip is not null)
@@ -359,7 +368,7 @@ public class ToolbarButtonPickerDialogController(ToolbarButtonPickerDialog view)
         view.Content is Visual box && (ReferenceEquals(box, target) || box.IsVisualAncestorOf(target));
 
     private static string? GetItemId(Control item) =>
-        item is StackPanel { Children: [Button button, ..] } ? ToolbarButtonDragDrop.GetId(button) : null;
+        item is StackPanel { Children: [Button button, ..] } ? ToolbarButtonFactory.GetId(button) : null;
 
     private void OnPickerPointerPressed(object? sender, PointerPressedEventArgs e)
     {

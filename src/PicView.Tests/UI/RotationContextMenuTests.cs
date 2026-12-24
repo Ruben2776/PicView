@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using PicView.Avalonia.Views.Menu;
 using PicView.Avalonia.Views.UC.Buttons;
+using PicView.Core.Config;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 
@@ -23,7 +24,7 @@ public class RotationContextMenuTests
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
         tab.Display(TabViewsHarness.BitmapModel("a.jpg"));
         tab.Zoom.SetFitScale(0.494);
-        var zoomIn = new ZoomInToolbarButton();
+        var zoomIn = ToolbarButtonFactory.Create(ToolbarButtonIds.ZoomIn)!;
         // Headless has no popup windows, so the menu opens in a popup overlay layer, as in BottomBarTests
         var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = zoomIn };
         typeof(VisualLayerManager)

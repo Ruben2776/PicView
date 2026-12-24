@@ -130,18 +130,49 @@ public sealed class ActionAvailability : IDisposable
 
     /// <summary>
     /// Whether <paramref name="action"/>, one of <see cref="Keybindings.Actions"/>, can run now: the current answer of
-    /// its rule, the active Tab's own flag for the navigation Actions, and true for an Action with no rule.
+    /// its rule, the active Tab's own flag for the navigation Actions, false while there is no open Tab, and true for an
+    /// Action with no rule.
     /// </summary>
     public bool Allows(string action) =>
         ActionRules.RuleOf(action) switch
         {
             ActionRule.Always => true,
-            ActionRule.CanNavigateForwards => _window.WindowTabs.ActiveTab.CurrentValue is { } tab &&
+            ActionRule.CanNavigateForwards => _window.WindowTabs.ActiveTab.CurrentValue is { IsDisposed: false } tab &&
                                               tab.CanNavigateForwards.Value,
-            ActionRule.CanNavigateBackwards => _window.WindowTabs.ActiveTab.CurrentValue is { } tab &&
+            ActionRule.CanNavigateBackwards => _window.WindowTabs.ActiveTab.CurrentValue is { IsDisposed: false } tab &&
                                                tab.CanNavigateBackwards.Value,
             var rule => AnswerOf(rule).CurrentValue
         };
+
+    /// <summary>
+    /// The answer <see cref="Allows"/> gives for <paramref name="action"/>, now and after each change, across tab
+    /// switches.
+    /// </summary>
+    public Observable<bool> Watch(string action)
+    {
+        var rule = ActionRules.RuleOf(action);
+        if (rule is ActionRule.Always)
+        {
+            return Observable.Return(true);
+        }
+
+        return ActionRules.IsNavigation(rule)
+            ? WatchActiveTab(rule, NavigationFlag).DistinctUntilChanged()
+            : AnswerOf(rule);
+    }
+
+    // What watch gives for the active Tab, switching with it; false while there is none, as while a window closes
+    internal Observable<bool> WatchActiveTab<TState>(TState state, Func<TabViewModel, TState, Observable<bool>> watch) =>
+        _window.WindowTabs.ActiveTab
+            .Select((state, watch), static (tab, x) =>
+                tab is null || tab.IsDisposed ? Observable.Return(false) : x.watch(tab, x.state))
+            .Switch();
+
+    // The Tab's own flag for one of the two navigation rules
+    internal static Observable<bool> NavigationFlag(TabViewModel tab, ActionRule rule) =>
+        rule is ActionRule.CanNavigateForwards
+            ? tab.CanNavigateForwards.AsObservable()
+            : tab.CanNavigateBackwards.AsObservable();
 
     /// <summary>
     /// Derives every answer again from the inputs as they are now: for an input no subscription follows, such as the

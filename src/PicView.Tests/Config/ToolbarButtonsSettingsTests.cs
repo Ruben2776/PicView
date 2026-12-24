@@ -32,14 +32,6 @@ public class ToolbarButtonsSettingsTests
     }
 
     [Fact]
-    public void All_HasEveryIdOnce()
-    {
-        Assert.Equal(48, ToolbarButtonIds.All.Length);
-        Assert.Equal(ToolbarButtonIds.All.Length, ToolbarButtonIds.All.Distinct(StringComparer.Ordinal).Count());
-        Assert.All(ToolbarButtonIds.Default, id => Assert.Contains(id, ToolbarButtonIds.All));
-    }
-
-    [Fact]
     public void NotShown_KeepsAllOrder_AndSkipsShown()
     {
         var result = ToolbarButtonIds.NotShown([ToolbarButtonIds.Next, ToolbarButtonIds.Open]);

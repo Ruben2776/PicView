@@ -10,7 +10,7 @@ public static class GpsHelper
     /// </summary>
     /// <param name="profile">The EXIF profile.</param>
     /// <returns>An array containing the latitude, longitude, Google Maps link, and Bing Maps link.</returns>
-    public static string?[]? GetGpsValues(IExifProfile profile)
+    public static string?[]? GetGpsValues(IExifProfile? profile)
     {
         if (profile is null)
         {
