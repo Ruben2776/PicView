@@ -291,6 +291,7 @@ public static class SettingsManager
         try
         {
             var path = Path.Combine(directory, ConfigFolders.SettingsFileName);
+            AtomicFile.DeleteLeftover(path);
             if (File.Exists(path))
             {
                 File.Delete(path);
@@ -416,6 +417,7 @@ public static class SettingsManager
             try
             {
                 var path = (Configuration ??= new SettingsConfiguration()).FilePath;
+                AtomicFile.DeleteLeftover(path);
                 if (File.Exists(path))
                 {
                     File.Delete(path);
