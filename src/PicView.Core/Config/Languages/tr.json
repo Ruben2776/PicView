@@ -315,6 +315,7 @@
   "NoConversion": "Dönüşüm yok",
   "NoImage": "Yüklenen görüntü yok",
   "NoImages": "Görüntü yok",
+  "NoLocation": "Bu görüntüde konum bilgisi yok",
   "NoResize": "Yeniden boyutlandırma yok",
   "NoUpdateFound": "Güncelleme bulunamadı.",
   "None": "Hiçbiri",

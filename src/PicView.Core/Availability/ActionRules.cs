@@ -22,6 +22,7 @@ public static class ActionRules
                 or Actions.OpenInExplorer or Actions.DeleteFile or Actions.DuplicateFile or Actions.Rename
                 or Actions.Reload or Actions.ShowFileProperties or Actions.Search
                 or Actions.NextFolder or Actions.PrevFolder or Actions.NextArchive or Actions.PrevArchive
+                or Actions.OpenInGoogleMaps or Actions.OpenInBingMaps
                 => ActionRule.HasFile,
 
             Actions.Save => ActionRule.CanSave,

@@ -315,6 +315,7 @@
   "NoConversion": "변환 안 함",
   "NoImage": "불러온 이미지가 없습니다",
   "NoImages": "이미지 없음",
+  "NoLocation": "이 이미지에는 위치 정보가 없습니다",
   "NoResize": "크기 조정 안 함",
   "NoUpdateFound": "업데이트를 찾을 수 없습니다.",
   "None": "없음",

@@ -82,6 +82,8 @@ public static class Actions
     public const string Open = nameof(Open);
     public const string OpenWith = nameof(OpenWith);
     public const string OpenInExplorer = nameof(OpenInExplorer);
+    public const string OpenInGoogleMaps = nameof(OpenInGoogleMaps);
+    public const string OpenInBingMaps = nameof(OpenInBingMaps);
     public const string Reload = nameof(Reload);
     public const string Save = nameof(Save);
     public const string SaveAs = nameof(SaveAs);

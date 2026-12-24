@@ -1337,6 +1337,22 @@ public class AppLifecycleTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task CloseAsync_DisposesTheExifViewModelAMapClickMade()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var second = await app.MainWindows.OpenNewAsync(app.MainWindows.Open[0]);
+        var vm = ViewModelOf(second);
+        var exif = new ExifViewModel(vm.Translation.LanguageChanged);
+        vm.Exif = exif;
+
+        await app.MainWindows.CloseAsync(second);
+
+        Assert.Null(vm.Exif);
+        Assert.True(exif.Latitude.IsDisposed);
+    }
+
+    [AvaloniaFact]
     public async Task SideBySideAction_InOneMainWindow_LeavesTheOtherAlone()
     {
         Settings.ImageScaling.ShowImageSideBySide = false;

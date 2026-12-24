@@ -355,6 +355,9 @@ public sealed class MainWindowLifecycle
         vm.WindowTabs.TearDown();
         // It follows the app-wide settings too, so it would go on deriving over the closed tabs
         vm.Availability.Dispose();
+        // A map button makes one without Image Information, which would otherwise dispose it
+        vm.Exif?.Dispose();
+        vm.Exif = null;
         vm.WindowSettings.Dispose();
 
         _core.MainWindows.MainWindows.Remove(vm);

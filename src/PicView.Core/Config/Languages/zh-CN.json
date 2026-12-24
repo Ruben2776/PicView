@@ -315,6 +315,7 @@
   "NoConversion": "不转换",
   "NoImage": "请打开图片",
   "NoImages": "无图像",
+  "NoLocation": "此图片没有位置信息",
   "NoResize": "不调整尺寸",
   "NoUpdateFound": "未找到更新。",
   "None": "无",

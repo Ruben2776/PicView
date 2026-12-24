@@ -166,6 +166,8 @@ public class FunctionsMapper : IActionRunner
             Actions.Open => Open,
             Actions.OpenWith => OpenWith,
             Actions.OpenInExplorer => OpenInExplorer,
+            Actions.OpenInGoogleMaps => OpenInGoogleMaps,
+            Actions.OpenInBingMaps => OpenInBingMaps,
             Actions.Save => Save,
             Actions.SaveAs => SaveAs,
             Actions.SaveAsPDF => SaveAsPDF,
@@ -635,6 +637,12 @@ public class FunctionsMapper : IActionRunner
 
     /// <inheritdoc cref="FileManager.LocateOnDisk(string)" />
     private ValueTask OpenInExplorer() => PlatformActions.OpenInExplorer(_vm);
+
+    /// <inheritdoc cref="MapActions.OpenInGoogleMaps" />
+    private ValueTask OpenInGoogleMaps() => MapActions.OpenInGoogleMaps(_vm);
+
+    /// <inheritdoc cref="MapActions.OpenInBingMaps" />
+    private ValueTask OpenInBingMaps() => MapActions.OpenInBingMaps(_vm);
 
     /// <inheritdoc cref="FileSavingService.SaveAsync(TabViewModel)" />
     private async ValueTask Save() =>

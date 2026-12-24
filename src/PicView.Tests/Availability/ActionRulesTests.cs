@@ -191,6 +191,8 @@ public class ActionRulesTests
     [InlineData(Actions.CopyBase64, ActionRule.HasFile)]
     [InlineData(Actions.OpenWith, ActionRule.HasFile)]
     [InlineData(Actions.OpenInExplorer, ActionRule.HasFile)]
+    [InlineData(Actions.OpenInGoogleMaps, ActionRule.HasFile)]
+    [InlineData(Actions.OpenInBingMaps, ActionRule.HasFile)]
     [InlineData(Actions.DeleteFile, ActionRule.HasFile)]
     [InlineData(Actions.DuplicateFile, ActionRule.HasFile)]
     [InlineData(Actions.Rename, ActionRule.HasFile)]
