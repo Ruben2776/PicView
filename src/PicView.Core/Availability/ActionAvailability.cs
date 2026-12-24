@@ -144,6 +144,32 @@ public sealed class ActionAvailability : IDisposable
         };
 
     /// <summary>
+    /// The answer <see cref="Allows"/> gives for <paramref name="action"/>, now and after each change, across tab
+    /// switches.
+    /// </summary>
+    public Observable<bool> Watch(string action) =>
+        ActionRules.RuleOf(action) switch
+        {
+            ActionRule.Always => Observable.Return(true),
+            ActionRule.CanNavigateForwards or ActionRule.CanNavigateBackwards =>
+                WatchActiveTab(ActionRules.RuleOf(action), NavigationFlag).DistinctUntilChanged(),
+            var rule => AnswerOf(rule)
+        };
+
+    // What watch gives for the active Tab, switching with it; false while there is none, as while a window closes
+    internal Observable<bool> WatchActiveTab<TState>(TState state, Func<TabViewModel, TState, Observable<bool>> watch) =>
+        _window.WindowTabs.ActiveTab
+            .Select((state, watch), static (tab, x) =>
+                tab is null || tab.IsDisposed ? Observable.Return(false) : x.watch(tab, x.state))
+            .Switch();
+
+    // The Tab's own flag for one of the two navigation rules
+    internal static Observable<bool> NavigationFlag(TabViewModel tab, ActionRule rule) =>
+        rule is ActionRule.CanNavigateForwards
+            ? tab.CanNavigateForwards.AsObservable()
+            : tab.CanNavigateBackwards.AsObservable();
+
+    /// <summary>
     /// Derives every answer again from the inputs as they are now: for an input no subscription follows, such as the
     /// shown model's panorama, read before a view that shows the answers opens.
     /// </summary>

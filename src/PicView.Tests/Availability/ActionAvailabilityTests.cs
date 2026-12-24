@@ -4,9 +4,11 @@ using PicView.Core.ImageDecoding;
 using PicView.Core.Keybindings;
 using PicView.Core.Localization;
 using PicView.Core.Models;
+using PicView.Core.Navigation;
 using PicView.Core.Svg;
 using PicView.Core.ViewModels;
 using PicView.Tests.Config;
+using PicView.Tests.Navigation;
 using R3;
 
 namespace PicView.Tests.Availability;
@@ -353,6 +355,48 @@ public class ActionAvailabilityTests
         ShowFile(tab);
 
         Assert.True(vm.Availability.CanSave.Value);
+    }
+
+    [Fact]
+    public void Watch_FollowsTheRuleAcrossTabs()
+    {
+        // The navigation step needs a tab with an iterator, which needs the services
+        _core.InitializeNavigation(TestTabServices.For(_core.SharedCache), new NavigationService());
+        using var vm = NewWindow();
+        var a = vm.WindowTabs.ActiveTab.Value;
+        var copy = new List<bool>();
+        var next = new List<bool>();
+        var open = new List<bool>();
+        using var copyWatch = vm.Availability.Watch(Actions.CopyFile).Subscribe(copy.Add);
+        using var nextWatch = vm.Availability.Watch(Actions.Next).Subscribe(next.Add);
+        using var openWatch = vm.Availability.Watch(Actions.Open).Subscribe(open.Add);
+        Assert.False(copy[^1]);
+        Assert.False(next[^1]);
+
+        ShowFile(a);
+        Assert.True(copy[^1]);
+        Assert.False(next[^1]);
+
+        var files = new[] { new FileInfo("a.jpg"), new FileInfo("b.jpg"), new FileInfo("c.jpg") };
+        a.Initialize();
+        a.ImageIterator!.Initialize(files, 0);
+        Assert.True(next[^1]);
+
+        // A navigation step to the last file
+        a.ImageIterator.Initialize(files, 2);
+        Assert.False(next[^1]);
+        a.ImageIterator.Initialize(files, 1);
+        Assert.True(next[^1]);
+
+        var b = vm.WindowTabs.CreateTab();
+        vm.WindowTabs.SelectTab(b);
+        Assert.False(copy[^1]);
+        Assert.False(next[^1]);
+
+        vm.WindowTabs.SelectTab(a);
+        Assert.True(copy[^1]);
+        Assert.True(next[^1]);
+        Assert.Equal([true], open);
     }
 
     [Fact]

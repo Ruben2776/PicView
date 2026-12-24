@@ -69,14 +69,7 @@ public static class ToolbarButtonIds
     /// <summary>
     /// Every button the bottom bar can show, in the order the toolbar button picker lists them.
     /// </summary>
-    public static readonly string[] All =
-    [
-        Open, ZoomOut, ZoomIn, ResetZoom, OneToOne, Zoom, SmallPrevious, Previous, Next, SmallNext, Previous10, Next10,
-        Previous100, Next100, First, Last, PreviousArchive, NextArchive,
-        RotateLeft, RotateRight, Flip, Settings, TopMost, AutoFit, Looping, Scroll, SideBySide, GoogleMaps, BingMaps,
-        Print, Gallery, ImageInfo, Resize, Batch, Crop, Panorama, Compare, Effects, CopyFile, CopyImage, DuplicateFile,
-        ShowInFolder, Save, SaveAs, SaveAsPdf, Recycle, DeletePermanently, Divider
-    ];
+    public static readonly string[] All = Array.ConvertAll(ToolbarButtonCatalog.Entries, static entry => entry.Id);
 
     /// <summary>
     /// The ids of <see cref="All"/> that are not in <paramref name="shown"/>, in <see cref="All"/> order.
