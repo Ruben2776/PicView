@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using PicView.Avalonia.Animations;
 using PicView.Avalonia.Gallery;
@@ -28,6 +29,9 @@ public class GalleryAnimationControl : UserControl
     private NavigateAbleItemsViewer? _viewer;
     private VirtualizingGallery? _itemsPanel;
 
+    private const double OverlaySlideDistance = 24;
+    private const double OverlayAnimationSeconds = 0.18;
+
     /// <summary>
     /// The appearance this control shows. It starts closed, which is all a default record says.
     /// </summary>
@@ -37,6 +41,8 @@ public class GalleryAnimationControl : UserControl
     /// Whether an Auto-hide overlay gallery is currently revealed on screen. Starts hidden until hover activates it.
     /// </summary>
     private bool _isOverlayRevealed;
+
+    private CancellationTokenSource? _overlayAnimCts;
 
     public bool IsInAnimation { get; private set; }
 
@@ -49,6 +55,11 @@ public class GalleryAnimationControl : UserControl
     /// Whether the Auto-hide overlay gallery is currently revealed and interactive.
     /// </summary>
     public bool IsOverlayRevealed => IsOverlayActive && _isOverlayRevealed;
+
+    /// <summary>
+    /// The dock edge of the currently applied appearance, used by <see cref="GalleryAutoHideHandler"/>.
+    /// </summary>
+    internal GalleryDockPosition ActiveOverlayDock => _applied.Dock;
 
     /// <summary>
     /// The width the panel gets once the Expanded Gallery fills the parent, for locking the wrap while the gallery
@@ -232,6 +243,8 @@ public class GalleryAnimationControl : UserControl
 
         if (appearance.IsOverlay != _applied.IsOverlay)
         {
+            CancelOverlayAnimation();
+            ResetOverlayVisualState();
             _isOverlayRevealed = false;
         }
 
@@ -246,7 +259,8 @@ public class GalleryAnimationControl : UserControl
 
     /// <summary>
     /// Shows or hides an Auto-hide overlay gallery without changing its <see cref="GalleryMode"/> or touching sibling
-    /// layout bounds. Does nothing when the gallery is not in overlay mode.
+    /// layout bounds. Animates smoothly with slide and fade unless <see cref="Core.Config.AnimationSettings.DisableGalleryAnimation"/>
+    /// is enabled. Does nothing when the gallery is not in overlay mode.
     /// </summary>
     public void SetOverlayRevealed(bool revealed)
     {
@@ -256,6 +270,22 @@ public class GalleryAnimationControl : UserControl
         }
 
         _isOverlayRevealed = revealed;
+        CancelOverlayAnimation();
+
+        if (Settings.Animation?.DisableGalleryAnimation == true)
+        {
+            ApplyOverlayStateImmediately(revealed);
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _overlayAnimCts = cts;
+        _ = AnimateOverlayAsync(revealed, cts);
+    }
+
+    private void ApplyOverlayStateImmediately(bool revealed)
+    {
+        ResetOverlayVisualState();
         IsVisible = revealed;
         IsHitTestVisible = revealed;
         SetExtent(_applied);
@@ -267,6 +297,137 @@ public class GalleryAnimationControl : UserControl
             }, DispatcherPriority.Render);
         }
     }
+
+    private async Task AnimateOverlayAsync(bool revealed, CancellationTokenSource cts)
+    {
+        var token = cts.Token;
+        try
+        {
+            var (hiddenX, hiddenY) = OverlaySlideOffset(_applied.Dock);
+            var transform = EnsureOverlayTransform();
+
+            if (revealed)
+            {
+                var wasVisible = IsVisible;
+                SetExtent(_applied);
+                if (!wasVisible)
+                {
+                    Opacity = 0;
+                    transform.X = hiddenX;
+                    transform.Y = hiddenY;
+                }
+
+                IsVisible = true;
+                IsHitTestVisible = true;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    _viewer?.ScrollToCenterOfCurrentItem();
+                }, DispatcherPriority.Render);
+
+                await Task.WhenAll(
+                    AnimationsHelper.OpacityAnimation(Opacity, 1, OverlayAnimationSeconds).RunAsync(this, token),
+                    AnimationsHelper.CenteringAnimation(transform.X, transform.Y, 0, 0, OverlayAnimationSeconds)
+                        .RunAsync(transform, token)).ConfigureAwait(true);
+
+                if (!token.IsCancellationRequested && _isOverlayRevealed && IsOverlayActive)
+                {
+                    Opacity = 1;
+                    transform.X = 0;
+                    transform.Y = 0;
+                }
+            }
+            else
+            {
+                // Release pointer capture / hit-testing immediately so clicks reach the image while fading out
+                IsHitTestVisible = false;
+
+                if (IsVisible)
+                {
+                    await Task.WhenAll(
+                        AnimationsHelper.OpacityAnimation(Opacity, 0, OverlayAnimationSeconds).RunAsync(this, token),
+                        AnimationsHelper.CenteringAnimation(transform.X, transform.Y, hiddenX, hiddenY, OverlayAnimationSeconds)
+                            .RunAsync(transform, token)).ConfigureAwait(true);
+                }
+
+                if (!token.IsCancellationRequested && !_isOverlayRevealed && IsOverlayActive)
+                {
+                    IsVisible = false;
+                    ResetOverlayVisualState();
+                    SetExtent(_applied);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by an opposite reveal/hide or mode transition
+        }
+        catch (Exception ex)
+        {
+            DebugHelper.LogDebug(nameof(GalleryAnimationControl), nameof(AnimateOverlayAsync), ex);
+            if (!token.IsCancellationRequested && IsOverlayActive)
+            {
+                ApplyOverlayStateImmediately(_isOverlayRevealed);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_overlayAnimCts, cts))
+            {
+                _overlayAnimCts = null;
+                cts.Dispose();
+            }
+        }
+    }
+
+    private TranslateTransform EnsureOverlayTransform()
+    {
+        if (RenderTransform is TranslateTransform existing)
+        {
+            return existing;
+        }
+
+        var transform = new TranslateTransform();
+        RenderTransform = transform;
+        return transform;
+    }
+
+    private void ResetOverlayVisualState()
+    {
+        Opacity = 1;
+        if (RenderTransform is TranslateTransform transform)
+        {
+            transform.X = 0;
+            transform.Y = 0;
+        }
+    }
+
+    private void CancelOverlayAnimation()
+    {
+        var cts = _overlayAnimCts;
+        if (cts is null)
+        {
+            return;
+        }
+
+        _overlayAnimCts = null;
+        try
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already disposed
+        }
+    }
+
+    private static (double X, double Y) OverlaySlideOffset(GalleryDockPosition dock) => dock switch
+    {
+        GalleryDockPosition.Top => (0, -OverlaySlideDistance),
+        GalleryDockPosition.Left => (-OverlaySlideDistance, 0),
+        GalleryDockPosition.Right => (OverlaySlideDistance, 0),
+        _ => (0, OverlaySlideDistance)
+    };
 
     private void ShowWithoutAnimation(GalleryAppearance appearance)
     {
@@ -289,12 +450,20 @@ public class GalleryAnimationControl : UserControl
     {
         if (!appearance.IsShown)
         {
+            CancelOverlayAnimation();
+            ResetOverlayVisualState();
             _isOverlayRevealed = false;
             GalleryOverlayDockPanel.SetIsOverlay(this, false);
             IsVisible = false;
             IsHitTestVisible = false;
             _applied = appearance;
             return;
+        }
+
+        if (!appearance.IsOverlay)
+        {
+            CancelOverlayAnimation();
+            ResetOverlayVisualState();
         }
 
         var expanded = appearance.Mode is GalleryMode.Expanded;
@@ -526,6 +695,7 @@ public class GalleryAnimationControl : UserControl
     protected override void OnUnloaded(RoutedEventArgs e)
     {
         base.OnUnloaded(e);
+        CancelOverlayAnimation();
 
         if (_parentControl != null)
         {

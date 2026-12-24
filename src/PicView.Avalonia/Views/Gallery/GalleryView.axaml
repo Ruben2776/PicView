@@ -73,7 +73,7 @@
             <Setter Property="ToolTip.VerticalOffset" Value="-20" />
         </Style>
     </customControls:GalleryAnimationControl.Styles>
-    <Panel>
+    <Panel x:Name="RootPanel">
 
         <!--  The Context Menu  -->
         <Panel.ContextMenu>

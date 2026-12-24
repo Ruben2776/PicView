@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Gallery;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
 using PicView.Core.Comparison;
@@ -142,6 +143,7 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
             .AddTo(ref _disposables);
 
         _disposables.Add(new HoverFadeButtonHandler(GalleryShortcut, GalleryShortcut.InnerButton));
+        _disposables.Add(new GalleryAutoHideHandler(this, GalleryView, GalleryView.IsPopupOpen));
 
         // Both sit at the bottom of the content panel, so the hover bar keeps just above the shortcut while it shows
         GalleryShortcut.GetObservable(IsVisibleProperty).ToObservable()

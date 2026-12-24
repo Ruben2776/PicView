@@ -23,10 +23,37 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
     /// </summary>
     private int _isRelayoutPosted;
 
+    private GalleryItemContextMenu? _itemContextMenu;
+
     /// <summary>
     /// The one context menu the Gallery Items of this view share, created when one is first right-clicked.
     /// </summary>
-    internal GalleryItemContextMenu ItemContextMenu => field ??= new GalleryItemContextMenu();
+    internal GalleryItemContextMenu ItemContextMenu => _itemContextMenu ??= new GalleryItemContextMenu();
+
+    /// <summary>
+    /// Whether a gallery context menu or item-size slider popup is currently open, so an Auto-hide overlay stays
+    /// revealed while the user interacts with it.
+    /// </summary>
+    internal bool IsPopupOpen()
+    {
+        if (RootPanel?.ContextMenu?.IsOpen == true || _itemContextMenu?.IsOpen == true)
+        {
+            return true;
+        }
+
+        if (TopLevel.GetTopLevel(this) is MainWindow { UIHelper.GetMainView.MainPanel: { } mainPanel })
+        {
+            for (var i = 0; i < mainPanel.Children.Count; i++)
+            {
+                if (mainPanel.Children[i] is GalleryItemSizeSlider)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     public GalleryView()
     {

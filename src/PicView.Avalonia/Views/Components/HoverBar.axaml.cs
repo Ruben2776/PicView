@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.UI;
 using PicView.Core.DebugTools;
+using PicView.Core.Gallery;
 using PicView.Core.Keybindings;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
@@ -102,9 +103,9 @@ public partial class HoverBar : UserControl, IDisposable
                 }, DebugHelper.LogError<MainWindowViewModel>(nameof(HoverBar), nameof(OnLoaded)))
                 .AddTo(ref _disposables);
 
-            // Stay above the active tab's Docked Gallery while it shows
+            // Stay above the active tab's non-overlay Docked Gallery while it shows
             vm.WindowTabs.ActiveTab
-                .Select(static tab => tab.Gallery.IsDockedGalleryVisible.AsObservable())
+                .Select(static tab => tab.Gallery.Appearance.AsObservable())
                 .Switch()
                 .Skip(1)
                 .Subscribe(this, static (_, self) =>
@@ -232,9 +233,10 @@ public partial class HoverBar : UserControl, IDisposable
             return;
         }
 
-        // Make sure hover bar is above the bottom gallery if needed
+        // Make sure hover bar is above a non-overlay bottom docked gallery if needed (an Auto-hide overlay reserves no space)
         var isDockedGalleryShown = mainWindow.ViewModel is { } vm &&
-                                   vm.WindowTabs.ActiveTab.CurrentValue.Gallery.IsDockedGalleryVisible.CurrentValue;
+                                   vm.WindowTabs.ActiveTab.CurrentValue.Gallery.Appearance.Value is
+                                       { Mode: GalleryMode.Docked, IsShown: true, IsOverlay: false };
         if (mainView.Bounds.Height > SizeDefaults.WindowMinSize)
         {
             ApplyDetectionArea(isDockedGalleryShown);
