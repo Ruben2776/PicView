@@ -73,7 +73,11 @@ public static class MetadataReader
         try
         {
             using var magick = new MagickImage();
-            return PingProfile(magick, file);
+            var profile = PingProfile(magick, file);
+
+            // A file without Exif can still get an empty profile, mapped from attributes that hold no Exif. Reading
+            // the values also parses a file's own profile here, inside the try
+            return profile?.Values.Any() == true ? profile : null;
         }
         catch (Exception e)
         {
