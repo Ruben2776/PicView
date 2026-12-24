@@ -68,7 +68,10 @@ public sealed class ToolbarButtonEntry
     /// <summary>A tooltip that changes with the state, read for the tab that is active when it is called.</summary>
     public Func<MainWindowViewModel, IReadOnlyBindableReactiveProperty<string?>>? LiveToolTip { get; init; }
 
-    /// <summary>Makes the button a toggle. Read for the tab that is active when it is called.</summary>
+    /// <summary>
+    /// Makes the button a toggle. It must be the window's own state: it is read once, as the button is shown, and the
+    /// button does not follow a tab switch for it.
+    /// </summary>
     public Func<MainWindowViewModel, IReadOnlyBindableReactiveProperty<bool>>? IsOn { get; init; }
 
     /// <summary>The icon of a toggle that is on, when it is not <see cref="Icon"/>.</summary>
@@ -87,12 +90,13 @@ public sealed class ToolbarButtonEntry
 
     /// <summary>
     /// Whether the button can be pressed in <paramref name="window"/>: its Action is available, or it navigates and
-    /// the gallery is expanded, where Previous and Next move its selection and the other arrows show another file. A
-    /// button with its own control is always enabled.
+    /// the gallery is expanded, where Previous and Next move its selection and the other arrows show another file. For
+    /// a button with its own control the answer is true, and the control decides for itself (One to One greys itself
+    /// out).
     /// </summary>
     public bool IsEnabled(MainWindowViewModel window)
     {
-        if (Action is null)
+        if (HasOwnControl)
         {
             return true;
         }
@@ -112,7 +116,7 @@ public sealed class ToolbarButtonEntry
     /// </summary>
     public Observable<bool> WatchEnabled(MainWindowViewModel window)
     {
-        if (Action is null)
+        if (HasOwnControl)
         {
             return Observable.Return(true);
         }
