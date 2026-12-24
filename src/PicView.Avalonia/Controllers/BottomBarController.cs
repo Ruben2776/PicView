@@ -790,6 +790,7 @@ public class BottomBarController(BottomBar view) : IDisposable
             {
                 item.Command = button.Command;
                 item.CommandParameter = button.CommandParameter;
+                item.IsEnabled = button.IsEnabled;
             }
 
             _overflowItems.Add(item);
