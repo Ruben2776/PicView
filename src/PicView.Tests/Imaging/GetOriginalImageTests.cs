@@ -8,6 +8,7 @@ using PicView.Core.Navigation;
 
 namespace PicView.Tests.Imaging;
 
+[Collection("Sequential")]
 public class GetOriginalImageTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"PicView.GetOriginalImageTests.{Guid.NewGuid():N}");
@@ -16,6 +17,7 @@ public class GetOriginalImageTests : IDisposable
 
     public GetOriginalImageTests()
     {
+        SetDefaults();
         Directory.CreateDirectory(_directory);
     }
 

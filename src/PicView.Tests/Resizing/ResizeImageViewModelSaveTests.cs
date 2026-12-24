@@ -1,11 +1,13 @@
 using ImageMagick;
+using PicView.Core.BatchResize;
+using PicView.Core.Extensions;
+using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
-using PicView.Core.Navigation;
 using PicView.Core.Saving;
+using PicView.Core.ToolWindows;
 using PicView.Core.ViewModels;
-using PicView.Tests.Config;
-using PicView.Tests.Navigation;
+using PicView.Tests.Saving;
 using R3;
 using Orientation = PicView.Core.ImageTransformations.Orientation;
 
@@ -21,13 +23,11 @@ public class ResizeImageViewModelSaveTests : IDisposable
 
     private readonly string _testDirectory = Path.Combine(Path.GetTempPath(), "PicViewResizeTests_" + Guid.NewGuid());
     private readonly List<IDisposable> _disposables = [];
-    private readonly FrameProvider _previousFrameProvider = ObservableSystem.DefaultFrameProvider;
+    private readonly ResizeToolStub _tool = new();
 
     public ResizeImageViewModelSaveTests()
     {
         SetDefaults();
-        // The dialog follows the shown image each frame; no frame runs here, so the size it asks for is the test's
-        ObservableSystem.DefaultFrameProvider = new NoFrames();
         Directory.CreateDirectory(_testDirectory);
     }
 
@@ -38,7 +38,6 @@ public class ResizeImageViewModelSaveTests : IDisposable
             disposable.Dispose();
         }
 
-        ObservableSystem.DefaultFrameProvider = _previousFrameProvider;
         try
         {
             if (Directory.Exists(_testDirectory))
@@ -145,22 +144,16 @@ public class ResizeImageViewModelSaveTests : IDisposable
     {
         var (mainVm, resizeVm, tab) = await CreateAsync(null);
         mainVm.Core.Writer.SingleImagePixels = new FixedPixels(4, 2);
+        tab.DisplaySingleImage(new ImageModel { PixelWidth = 4, PixelHeight = 2 }, SingleImageType.Clipboard);
         var destination = Path.Combine(_testDirectory, "single.png");
-        var asked = 0;
-        resizeVm.PickFileAction = (_, _) =>
-        {
-            asked++;
-            return ValueTask.FromResult<string?>(destination);
-        };
-        var closed = false;
-        resizeVm.CloseAction = () => closed = true;
+        _tool.PickedPath = destination;
         AskFor(resizeVm, 2, 1);
 
         await resizeVm.SaveImage();
 
-        Assert.Equal(1, asked);
+        Assert.Equal(1, _tool.TimesAsked);
         AssertSize(destination, 2, 1);
-        Assert.True(closed);
+        Assert.True(_tool.IsClosed);
         Assert.Null(tab.FileInfo.CurrentValue);
     }
 
@@ -178,6 +171,131 @@ public class ResizeImageViewModelSaveTests : IDisposable
         Assert.Equal(Rgb(MagickColors.Blue), PixelAt(path));
     }
 
+    [Theory]
+    [InlineData(ToolWindowState.Windowed)]
+    [InlineData(ToolWindowState.Floating)]
+    public async Task SaveImage_NotDocked_Closes(ToolWindowState state)
+    {
+        var (_, resizeVm, _) = await CreateAsync(WriteImage("a.png", 8, 4));
+        resizeVm.State.Value = state;
+        resizeVm.DesiredPixelWidth.Value = "4";
+
+        await resizeVm.SaveImage();
+
+        Assert.True(_tool.IsClosed);
+    }
+
+    [Theory]
+    [InlineData(ToolWindowState.DockedLeft)]
+    [InlineData(ToolWindowState.DockedRight)]
+    public async Task SaveImage_Docked_StaysOpenAndStartsOverFromTheImageAsSaved(ToolWindowState state)
+    {
+        var path = WriteImage("a.png", 8, 4);
+        var (_, resizeVm, _) = await CreateAsync(path);
+        resizeVm.State.Value = state;
+        resizeVm.DesiredPixelWidth.Value = "4";
+
+        await resizeVm.SaveImage();
+
+        Assert.False(_tool.IsClosed);
+        Assert.False(resizeVm.IsLoading.Value);
+        Assert.Empty(_tool.Messages);
+        AssertSize(path, 4, 2);
+        Assert.Equal((4u, 2u), (resizeVm.OriginalPixelWidth.Value, resizeVm.OriginalPixelHeight.Value));
+        Assert.Equal(("4", "2"), (resizeVm.DesiredPixelWidth.Value, resizeVm.DesiredPixelHeight.Value));
+        Assert.False(resizeVm.ShowReset.Value);
+    }
+
+    [Fact]
+    public async Task SaveImage_Docked_ShowsTheFileSizeAsSaved()
+    {
+        var path = WriteImage("a.png", 800, 400);
+        var (_, resizeVm, _) = await CreateAsync(path);
+        resizeVm.State.Value = ToolWindowState.DockedLeft;
+        var before = resizeVm.OriginalFileSize.Value;
+        resizeVm.DesiredPixelWidth.Value = "4";
+
+        await resizeVm.SaveImage();
+
+        Assert.NotEqual(before, resizeVm.OriginalFileSize.Value);
+        Assert.Equal(new FileInfo(path).Length.GetReadableFileSize(), resizeVm.OriginalFileSize.Value);
+    }
+
+    [Fact]
+    public async Task SaveImageAs_Docked_KeepsTheSizeTypedAndSaysItIsSaved()
+    {
+        var path = WriteImage("a.png", 8, 4);
+        var (_, resizeVm, tab) = await CreateAsync(path);
+        resizeVm.State.Value = ToolWindowState.DockedLeft;
+        resizeVm.DesiredPixelWidth.Value = "4";
+        _tool.PickedPath = Path.Combine(_testDirectory, "copy.png");
+        var previous = TranslationManager.Swap(new LanguageModel { FileSaved = "Saved" });
+        try
+        {
+            await resizeVm.SaveImageAs();
+        }
+        finally
+        {
+            TranslationManager.Swap(previous);
+        }
+
+        Assert.False(_tool.IsClosed);
+        Assert.Equal("Saved" + Environment.NewLine + "copy.png", Assert.Single(_tool.Messages));
+        AssertSize(_tool.PickedPath, 4, 2);
+        Assert.Equal(path, tab.Model.FileInfo?.FullName);
+        Assert.Equal((8u, 4u), (resizeVm.OriginalPixelWidth.Value, resizeVm.OriginalPixelHeight.Value));
+        Assert.Equal(("4", "2"), (resizeVm.DesiredPixelWidth.Value, resizeVm.DesiredPixelHeight.Value));
+    }
+
+    [Fact]
+    public async Task SaveImageAs_DockedOntoTheShownFile_ShowsItWithoutAMessage()
+    {
+        var path = WriteImage("a.png", 8, 4);
+        var (_, resizeVm, _) = await CreateAsync(path);
+        resizeVm.State.Value = ToolWindowState.DockedLeft;
+        resizeVm.DesiredPixelWidth.Value = "4";
+        _tool.PickedPath = path;
+
+        await resizeVm.SaveImageAs();
+
+        Assert.False(_tool.IsClosed);
+        Assert.Empty(_tool.Messages);
+        Assert.Equal((4u, 2u), (resizeVm.OriginalPixelWidth.Value, resizeVm.OriginalPixelHeight.Value));
+    }
+
+    [Fact]
+    public async Task SaveImageAs_Windowed_ClosesWithoutAMessage()
+    {
+        var (_, resizeVm, _) = await CreateAsync(WriteImage("a.png", 8, 4));
+        _tool.PickedPath = Path.Combine(_testDirectory, "copy.png");
+
+        await resizeVm.SaveImageAs();
+
+        Assert.True(_tool.IsClosed);
+        Assert.Empty(_tool.Messages);
+    }
+
+    [Fact]
+    public async Task SaveImage_ToolClosedMeanwhile_EndsWithoutClosingItAgain()
+    {
+        // Closing again would close a tool opened since
+        using var pixels = new HeldPixels(4, 2);
+        var (mainVm, resizeVm, tab) = await CreateAsync(null);
+        mainVm.Core.Writer.SingleImagePixels = pixels;
+        tab.DisplaySingleImage(new ImageModel { PixelWidth = 4, PixelHeight = 2 }, SingleImageType.Clipboard);
+        _tool.PickedPath = Path.Combine(_testDirectory, "single.png");
+
+        var saving = resizeVm.SaveImage();
+        await pixels.FirstRead.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        resizeVm.Dispose();
+        pixels.LetGo();
+        await saving.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+
+        AssertSize(_tool.PickedPath, 4, 2);
+        Assert.False(_tool.IsClosed);
+        Assert.Empty(_tool.Messages);
+    }
+
     [Fact]
     public async Task SaveImage_OtherFormatNameTaken_ShowsMessageAndKeepsBothFiles()
     {
@@ -185,10 +303,6 @@ public class ResizeImageViewModelSaveTests : IDisposable
         var taken = WriteImage("a.webp", 3, 3);
         var takenBytes = await File.ReadAllBytesAsync(taken, TestContext.Current.CancellationToken);
         var (_, resizeVm, tab) = await CreateAsync(path);
-        var messages = new List<string>();
-        resizeVm.ShowMessageAction = messages.Add;
-        var closed = false;
-        resizeVm.CloseAction = () => closed = true;
         AskFor(resizeVm, 2, 1);
         // WebP
         resizeVm.SelectedConversionIndex.Value = 3;
@@ -197,10 +311,10 @@ public class ResizeImageViewModelSaveTests : IDisposable
 
         await resizeVm.SaveImage();
 
-        var message = Assert.Single(messages);
+        var message = Assert.Single(_tool.Messages);
         Assert.EndsWith(Environment.NewLine + "a.webp", message, StringComparison.Ordinal);
         Assert.Equal(fileAlreadyExists + Environment.NewLine + "a.webp", message);
-        Assert.False(closed);
+        Assert.False(_tool.IsClosed);
         AssertSize(path, 4, 2);
         Assert.Equal(takenBytes, await File.ReadAllBytesAsync(taken, TestContext.Current.CancellationToken));
         Assert.Equal(path, tab.Model.FileInfo?.FullName);
@@ -226,6 +340,89 @@ public class ResizeImageViewModelSaveTests : IDisposable
         Assert.Null(other.FileInfo.CurrentValue);
     }
 
+    [Fact]
+    public async Task SaveImage_AnotherTabBecameActive_SavesItsImageAtItsOwnSize()
+    {
+        var first = WriteImage("a.png", 8, 4);
+        var second = WriteImage("b.png", 2, 3);
+        var (mainVm, resizeVm, _) = await CreateAsync(first);
+
+        var other = mainVm.WindowTabs.CreateTab();
+        await other.Load.LoadAsync(second);
+        await resizeVm.SaveImage();
+
+        AssertSize(second, 2, 3);
+        AssertSize(first, 8, 4);
+    }
+
+    [Fact]
+    public async Task ActiveTab_AnotherBecomesActive_StartsOverFromItsImageAndKeepsTheChoices()
+    {
+        var (mainVm, resizeVm, _) = await CreateAsync(WriteImage("a.png", 8, 4));
+        var second = WriteImage("b.png", 2, 3);
+        AskFor(resizeVm, 6, 1);
+        // WebP
+        resizeVm.SelectedConversionIndex.Value = 3;
+        resizeVm.IsRemovingMetadata.Value = true;
+        resizeVm.Compression.Value = CompressionMode.Lossy;
+
+        var other = mainVm.WindowTabs.CreateTab();
+        await other.Load.LoadAsync(second);
+
+        Assert.Equal((2u, 3u), (resizeVm.OriginalPixelWidth.Value, resizeVm.OriginalPixelHeight.Value));
+        Assert.Equal(("2", "3"), (resizeVm.DesiredPixelWidth.Value, resizeVm.DesiredPixelHeight.Value));
+        Assert.Equal(("PNG", "WEBP"), (resizeVm.OriginalExtension.Value, resizeVm.OutputExtension.Value));
+        Assert.True(resizeVm.IsRemovingMetadata.Value);
+        Assert.Equal(CompressionMode.Lossy, resizeVm.Compression.Value);
+    }
+
+    [Fact]
+    public async Task ActiveTab_ShowsNoImageYet_EmptiesTheFieldsAndCannotSave()
+    {
+        var (mainVm, resizeVm, tab) = await CreateAsync(WriteImage("a.png", 8, 4));
+
+        // A new tab, as one still loading its image
+        mainVm.WindowTabs.CreateTab();
+
+        Assert.Equal((string.Empty, string.Empty), (resizeVm.DesiredPixelWidth.Value, resizeVm.DesiredPixelHeight.Value));
+        Assert.Equal((string.Empty, string.Empty), (resizeVm.PercentWidth.Value, resizeVm.PercentHeight.Value));
+        Assert.Equal((string.Empty, string.Empty), (resizeVm.OriginalFileSize.Value, resizeVm.OriginalExtension.Value));
+        Assert.False(resizeVm.CanSave.Value);
+
+        mainVm.WindowTabs.ActiveTab.Value = tab;
+
+        Assert.Equal(("8", "4"), (resizeVm.DesiredPixelWidth.Value, resizeVm.DesiredPixelHeight.Value));
+        Assert.Equal(("100", "100"), (resizeVm.PercentWidth.Value, resizeVm.PercentHeight.Value));
+        Assert.True(resizeVm.CanSave.Value);
+    }
+
+    [Fact]
+    public async Task ShownFile_ChangedOnDisk_ShowsItsNewSize()
+    {
+        var path = WriteImage("a.png", 8, 4);
+        var (_, resizeVm, tab) = await CreateAsync(path);
+
+        tab.UpdateShownFile(path, new FileInfo(path), 6, 5);
+
+        Assert.Equal((6u, 5u), (resizeVm.OriginalPixelWidth.Value, resizeVm.OriginalPixelHeight.Value));
+        Assert.Equal(("6", "5"), (resizeVm.DesiredPixelWidth.Value, resizeVm.DesiredPixelHeight.Value));
+    }
+
+    [Fact]
+    public async Task ShownFile_Renamed_KeepsTheSizeTyped()
+    {
+        var path = WriteImage("a.png", 8, 4);
+        var (_, resizeVm, tab) = await CreateAsync(path);
+        AskFor(resizeVm, 6, 1);
+        var renamed = Path.ChangeExtension(path, ".jpg");
+        File.Move(path, renamed);
+
+        tab.UpdateShownFile(path, new FileInfo(renamed));
+
+        Assert.Equal(("6", "1"), (resizeVm.DesiredPixelWidth.Value, resizeVm.DesiredPixelHeight.Value));
+        Assert.Equal("JPG", resizeVm.OriginalExtension.Value);
+    }
+
     [Theory]
     [InlineData("", "")]
     [InlineData("0", "0")]
@@ -236,14 +433,7 @@ public class ResizeImageViewModelSaveTests : IDisposable
         var bytes = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
         var (_, resizeVm, tab) = await CreateAsync(path);
         tab.Orientation.TurnRight();
-        var closed = false;
-        resizeVm.CloseAction = () => closed = true;
-        var asked = false;
-        resizeVm.PickFileAction = (_, _) =>
-        {
-            asked = true;
-            return ValueTask.FromResult<string?>(Path.Combine(_testDirectory, "copy.png"));
-        };
+        _tool.PickedPath = Path.Combine(_testDirectory, "copy.png");
         resizeVm.IsKeepingAspectRatio.Value = false;
         resizeVm.DesiredPixelWidth.Value = width;
         resizeVm.DesiredPixelHeight.Value = height;
@@ -251,36 +441,89 @@ public class ResizeImageViewModelSaveTests : IDisposable
         await resizeVm.SaveImage();
         await resizeVm.SaveImageAs();
 
-        Assert.False(closed);
-        Assert.False(asked);
+        Assert.False(_tool.IsClosed);
+        Assert.Equal(0, _tool.TimesAsked);
         Assert.Equal(bytes, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
         Assert.Equal(1, tab.Orientation.Current.CurrentValue.QuarterTurns);
     }
 
-    // A Main Window whose active tab loaded the file at path, or shows no file when it is null, and a resize dialog
-    // for it. The cache reads each file's size, as a decode would
+    [Fact]
+    public async Task SaveImage_Svg_StaysOneWithoutTheOptionsForPixels()
+    {
+        var path = WriteSvg("a.svg", "width=\"4\" height=\"2\"");
+        var (_, resizeVm, tab) = await CreateAsync(path);
+        tab.ImageType.Value = ImageType.Svg;
+        resizeVm.IsRemovingMetadata.Value = true;
+        resizeVm.Compression.Value = CompressionMode.Lossless;
+        AskFor(resizeVm, 40, 20);
+
+        await resizeVm.SaveImage();
+
+        Assert.True(_tool.IsClosed);
+        Assert.Contains("width=\"40\" height=\"20\"",
+            await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EncodeOptions_SvgOutput_AreOffWithTheChoiceKept()
+    {
+        var (_, resizeVm, _) = await CreateAsync(WriteSvg("a.svg", "width=\"4\" height=\"2\""));
+        resizeVm.IsRemovingMetadata.Value = true;
+
+        Assert.False(resizeVm.AreEncodeOptionsEnabled.Value);
+        Assert.True(resizeVm.CanSave.Value);
+
+        // To PNG and back
+        resizeVm.SelectedConversionIndex.Value = 1;
+        Assert.True(resizeVm.AreEncodeOptionsEnabled.Value);
+        resizeVm.SelectedConversionIndex.Value = 0;
+        Assert.False(resizeVm.AreEncodeOptionsEnabled.Value);
+        Assert.True(resizeVm.IsRemovingMetadata.Value);
+    }
+
+    [Fact]
+    public async Task CanSave_SvgThatStatesNoSize_OnlyInAnotherFormat()
+    {
+        var (_, resizeVm, _) = await CreateAsync(WriteSvg("a.svg", string.Empty));
+
+        Assert.False(resizeVm.CanSave.Value);
+
+        resizeVm.SelectedConversionIndex.Value = 1;
+
+        Assert.True(resizeVm.CanSave.Value);
+    }
+
+    [Fact]
+    public async Task SaveImage_SvgThatStatesNoSize_TellsTheUserAndStaysOpen()
+    {
+        // Enter in a size box saves without the button
+        var path = WriteSvg("a.svg", string.Empty);
+        var (_, resizeVm, tab) = await CreateAsync(path);
+        tab.ImageType.Value = ImageType.Svg;
+        AskFor(resizeVm, 40, 20);
+        var previous = TranslationManager.Swap(new LanguageModel { SvgWithoutSizeNotSaved = "No size" });
+        try
+        {
+            await resizeVm.SaveImage();
+        }
+        finally
+        {
+            TranslationManager.Swap(previous);
+        }
+
+        Assert.False(_tool.IsClosed);
+        Assert.Equal("No size", Assert.Single(_tool.Messages));
+    }
+
+    // A Main Window whose active tab loaded the file at path, or shows nothing when it is null, and its Resize tool
     private async Task<(MainWindowViewModel MainVm, ResizeImageViewModel ResizeVm, TabViewModel Tab)> CreateAsync(
         string? path)
     {
-        var core = new CoreViewModel(null, file =>
-        {
-            var info = new MagickImageInfo(file);
-            return new ImageModel { FileInfo = file, PixelWidth = info.Width, PixelHeight = info.Height };
-        });
-        core.InitializeNavigation(TestTabServices.For(core.SharedCache), new NavigationService());
-        var mainVm = new MainWindowViewModel(core, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
-            new GallerySharedSettingsViewModel());
+        var (mainVm, tab) = await ResizeToolStub.CreateWindowAsync(path);
         _disposables.Add(mainVm);
-        var tab = mainVm.WindowTabs.ActiveTab.CurrentValue;
         _disposables.Add(tab);
-        if (path is not null)
-        {
-            await tab.Load.LoadAsync(path);
-        }
-
-        var resizeVm = new ResizeImageViewModel();
+        var resizeVm = _tool.CreateFor(mainVm);
         _disposables.Add(resizeVm);
-        resizeVm.Initialize(mainVm);
         return (mainVm, resizeVm, tab);
     }
 
@@ -307,6 +550,14 @@ public class ResizeImageViewModelSaveTests : IDisposable
 
         await published.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
         return effects;
+    }
+
+    private string WriteSvg(string name, string size)
+    {
+        var path = Path.Combine(_testDirectory, name);
+        File.WriteAllText(path,
+            $"""<svg xmlns="http://www.w3.org/2000/svg" {size}><rect width="4" height="2" fill="red"/></svg>""");
+        return path;
     }
 
     private string WriteImage(string name, uint width, uint height)
@@ -337,12 +588,5 @@ public class ResizeImageViewModelSaveTests : IDisposable
     private sealed class FixedPixels(uint width, uint height) : ISingleImagePixels
     {
         public MagickImage? Read(TabViewModel tab) => new(MagickColors.Green, width, height);
-    }
-
-    // Runs no frame
-    private sealed class NoFrames : FrameProvider
-    {
-        public override long GetFrameCount() => 0;
-        public override void Register(IFrameRunnerWorkItem callback) { }
     }
 }

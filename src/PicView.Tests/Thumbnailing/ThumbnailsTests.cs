@@ -101,6 +101,7 @@ public class ThumbnailsTests
     [InlineData(ImageType.Svg)]
     [InlineData(ImageType.AnimatedGif)]
     [InlineData(ImageType.AnimatedWebp)]
+    [InlineData(ImageType.AnimatedPng)]
     [InlineData(ImageType.MotionPhoto)]
     public async Task GetAsync_ImageInCacheIsNotAStillBitmap_Decodes(ImageType type)
     {

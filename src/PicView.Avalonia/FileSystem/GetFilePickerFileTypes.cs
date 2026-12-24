@@ -37,9 +37,9 @@ public static class GetFilePickerFileTypes
 
     public static FilePickerFileType PngFileType { get; } = new(".png")
     {
-        Patterns = ["*.png"],
+        Patterns = ["*.png", "*.apng"],
         AppleUniformTypeIdentifiers = ["public.png"],
-        MimeTypes = ["image/png"]
+        MimeTypes = ["image/png", "image/apng"]
     };
 
     public static FilePickerFileType JpegFileType { get; } = new(".jpg")

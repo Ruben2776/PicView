@@ -12,6 +12,7 @@ public static class FileTypeGroupHelper
                 new FileTypeItem("Joint Photographic Experts Group", [".jpg", ".jpeg", ".jpe"]),
                 new FileTypeItem("JPEG File Interchange Format", [".jfif"]),
                 new FileTypeItem("Portable Network Graphics", [".png"]),
+                new FileTypeItem("Animated Portable Network Graphics", [".apng"]),
                 new FileTypeItem("Windows Bitmap", [".bmp"]),
                 new FileTypeItem("Graphics Interchange Format", [".gif"]),
                 new FileTypeItem("WebP", [".webp"]),

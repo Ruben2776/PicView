@@ -46,7 +46,7 @@ internal static class TabViewsHarness
     public static async Task WithWindowAsync(Func<TestMainWindow, MainWindowViewModel, TabViewModel, Task> test,
         Func<SharedImageCache, Thumbnails>? thumbnails = null)
     {
-        var core = new CoreViewModel(null, _ => new ImageModel());
+        var core = new CoreViewModel(null, _ => new ImageModel(), saveSettings: static () => ValueTask.FromResult(true));
         var cache = new SharedImageCache(static f => new ImageModel { FileInfo = f });
         core.InitializeNavigation(
             TestTabServices.For(cache, thumbnails?.Invoke(cache)),

@@ -140,7 +140,10 @@
         Command="{Binding RunActionCommand}"
         CommandParameter="{x:Static keybindings:Actions.ResizeWindow}"
         Header="{CompiledBinding Translation.ResizeImage.Value,
-                                 Mode=OneWay}">
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.CanResize.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}">
         <MenuItem.Icon>
             <Image
                 Height="12"

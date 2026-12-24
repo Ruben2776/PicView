@@ -59,7 +59,7 @@ public class Win32ClipboardTests
     }
 
     [Fact]
-    public void CutFile_WithValidFile_SetsHdropAndPreferredDropEffectMove()
+    public void CutFile_WithValidFile_SetsHdropAndPreferredDropEffectMove() => PrivateClipboard.Run(() =>
     {
         var tempFile = Path.GetTempFileName();
         try
@@ -112,10 +112,10 @@ public class Win32ClipboardTests
                 File.Delete(tempFile);
             }
         }
-    }
+    });
 
     [Fact]
-    public void CutFiles_WithMultipleFiles_SetsAllFilesInHdrop()
+    public void CutFiles_WithMultipleFiles_SetsAllFilesInHdrop() => PrivateClipboard.Run(() =>
     {
         var tempFile1 = Path.GetTempFileName();
         var tempFile2 = Path.GetTempFileName();
@@ -154,6 +154,6 @@ public class Win32ClipboardTests
             if (File.Exists(tempFile1)) File.Delete(tempFile1);
             if (File.Exists(tempFile2)) File.Delete(tempFile2);
         }
-    }
+    });
 }
 #endif

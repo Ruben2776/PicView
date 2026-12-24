@@ -14,57 +14,20 @@ using PicView.Core.ViewModels;
 namespace PicView.Avalonia.ColorManagement;
 public static class ThemeManager
 {
-    public enum Theme
-    {
-        Dark = 0,
-        Light = 1,
-        Glass = 2
-    }
-    
     /// <summary>
-    /// Switches to <paramref name="theme"/>. Picking another theme than the current one stops following the system
-    /// appearance; the Settings view model sets the theme it shows as it is made, which is not a choice.
+    /// Shows the theme the settings record holds, with its accent colors and backdrops.
     /// </summary>
-    public static void SetTheme(Theme theme)
+    public static void ApplyTheme()
     {
-        var application = Application.Current;
-        var isAnotherTheme = theme != CurrentTheme;
-
-        if (isAnotherTheme)
-        {
-            Settings.Theme.UseSystemTheme = false;
-        }
-
         // StyleInclude breaks trimming and AOT
+        Application.Current.RequestedThemeVariant =
+            CurrentTheme is ThemeChoice.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
 
-        switch (theme)
-        {
-            default:
-                Settings.Theme.Dark = true;
-                Settings.Theme.GlassTheme = false;
-                application.RequestedThemeVariant = ThemeVariant.Dark;
-                break;
-            case Theme.Light:
-                Settings.Theme.Dark = false;
-                Settings.Theme.GlassTheme = false;
-                application.RequestedThemeVariant = ThemeVariant.Light;
-                break;
-            case Theme.Glass:
-                Settings.Theme.GlassTheme = true;
-                application.RequestedThemeVariant = ThemeVariant.Light;
-                break;
-        }
-        
-        ColorManager.UpdateAccentColors(Settings.Theme.ColorTheme);
-
-        if (isAnotherTheme)
-        {
-            RefreshBackdrops();
-        }
+        ColorManager.UpdateAccentColors();
+        ApplyBackdrops();
     }
 
-    private static Theme CurrentTheme =>
-        Settings.Theme.GlassTheme ? Theme.Glass : Settings.Theme.Dark ? Theme.Dark : Theme.Light;
+    private static ThemeChoice CurrentTheme => ThemeChoices.Of(Settings.Theme);
 
     /// <summary>
     /// Sets the theme the application starts in, following the system appearance while <c>UseSystemTheme</c> is on.
@@ -117,13 +80,6 @@ public static class ThemeManager
         }
     }
     
-    public static void SetColorTheme(int colorIndex)
-    {
-        // A color picked by hand is kept, not matched to the system accent again on the next start
-        Settings.Theme.UseSystemAccent = false;
-        ColorManager.UpdateAccentColors(colorIndex);
-    }
-
     /// <summary>
     /// The style classes, styled in the Window theme, for the backdrops other than the blur, which is the theme's
     /// default. A window carries the class of its backdrop and no other.
@@ -166,8 +122,8 @@ public static class ThemeManager
 
     /// <summary>
     /// Gives the window the backdrop <see cref="WindowBackdrops.Current"/> asks for, and keeps doing so when
-    /// <see cref="SetBackdrop"/> changes it. Without a backdrop material, <paramref name="view"/> is painted with
-    /// <see cref="BackgroundManager.GetToolWindowBg"/>; with one, the view keeps its own background.
+    /// <see cref="ApplyBackdrops"/> is called again. Without a backdrop material, <paramref name="view"/> is painted
+    /// with <see cref="BackgroundManager.GetToolWindowBg"/>; with one, the view keeps its own background.
     /// </summary>
     /// <param name="window">The tool window.</param>
     /// <param name="view">The control that paints the window's background.</param>
@@ -194,7 +150,7 @@ public static class ThemeManager
         window.Classes.Set(BackdropNoneClass, backdrop == WindowBackdrop.None);
         window.Classes.Set(BackdropTransparentClass, backdrop == WindowBackdrop.Transparent);
         window.Classes.Set(BackdropMicaClass, backdrop == WindowBackdrop.Mica);
-        window.Classes.Set(BackdropLightClass, CurrentTheme is Theme.Light);
+        window.Classes.Set(BackdropLightClass, CurrentTheme is ThemeChoice.Light);
 
         if (!ToolWindowBackgrounds.TryGetValue(window, out var background))
         {
@@ -223,18 +179,10 @@ public static class ThemeManager
     };
 
     /// <summary>
-    /// Sets the window backdrop for every open window. Windows opened later read the setting themselves.
-    /// </summary>
-    public static void SetBackdrop(WindowBackdrop backdrop)
-    {
-        WindowBackdrops.Write(Settings.Theme, backdrop);
-        RefreshBackdrops();
-    }
-
-    /// <summary>
     /// Applies the backdrop again to every open window, for a change of the backdrop or of the theme that tints it.
+    /// Windows opened later read the setting themselves.
     /// </summary>
-    private static void RefreshBackdrops()
+    public static void ApplyBackdrops()
     {
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
         {

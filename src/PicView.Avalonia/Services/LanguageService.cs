@@ -9,11 +9,10 @@ namespace PicView.Avalonia.Services;
 
 public class LanguageService : ILanguageService
 {
-    public async ValueTask UpdateLanguageAsync(string languageCode)
+    public async ValueTask ApplyLanguageAsync(string languageCode)
     {
-        Settings.UIProperties.UserLanguage = languageCode;
         var core = await Dispatcher.UIThread.InvokeAsync(() => Application.Current.DataContext as CoreViewModel);
-        await LanguageUpdater.UpdateLanguageAsync(core.Translation, true).ConfigureAwait(false);
+        await LanguageUpdater.UpdateLanguageAsync(core.Translation, languageCode).ConfigureAwait(false);
     }
 
     public IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages()

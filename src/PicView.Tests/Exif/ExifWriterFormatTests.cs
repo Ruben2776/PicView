@@ -2,6 +2,7 @@ using ImageMagick;
 using PicView.Core.Exif;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Metadata;
+using PicView.Tests.Metadata;
 
 namespace PicView.Tests.Exif;
 
@@ -83,6 +84,67 @@ public class ExifWriterFormatTests : IDisposable
         ImageSizeReader.Ping(magick, file.FullName);
 
         Assert.True(ExifWriter.CanWrite(magick.Format), $"{format} pinged as {magick.Format}");
+    }
+
+    // Every tag is written the way Remove metadata is, so none of them may replace a drawing by a bitmap either
+    [Fact]
+    public async Task SetExifRating_Svg_ReturnsFalseAndKeepsTheFile()
+    {
+        var file = new FileInfo(Path.Combine(_directory, "drawing.svg"));
+        await File.WriteAllTextAsync(file.FullName,
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><rect width=\"40\" height=\"20\"/></svg>",
+            TestContext.Current.CancellationToken);
+        var before = File.ReadAllBytes(file.FullName);
+
+        Assert.False(await ExifWriter.SetExifRatingAsync(file, 3));
+
+        Assert.Equal(before, File.ReadAllBytes(file.FullName));
+    }
+
+    // An encode writes one image, so the other frames or pages would be gone
+    [Theory]
+    [InlineData(MagickFormat.Gif)]
+    [InlineData(MagickFormat.WebP)]
+    [InlineData(MagickFormat.Tiff)]
+    public async Task RemoveImageMetaData_SeveralFrames_ReturnsFalseAndKeepsTheFile(MagickFormat format)
+    {
+        var file = CreateFrames(format);
+        var before = File.ReadAllBytes(file.FullName);
+
+        Assert.False(await ExifWriter.RemoveImageMetaData(file));
+
+        Assert.Equal(before, File.ReadAllBytes(file.FullName));
+    }
+
+    // ImageMagick reads only the still image of an animated PNG, so its frame count does not tell
+    [Fact]
+    public async Task RemoveImageMetaData_AnimatedPng_ReturnsFalseAndKeepsTheFile()
+    {
+        var file = new FileInfo(Path.Combine(_directory, "animated.png"));
+        AnimatedTestFiles.WritePng(file.FullName, "a cat");
+        var before = File.ReadAllBytes(file.FullName);
+
+        Assert.False(await ExifWriter.RemoveImageMetaData(file));
+
+        Assert.Equal(before, File.ReadAllBytes(file.FullName));
+    }
+
+    // Formats Image Information does not edit, but whose metadata an encode does remove without losing the image
+    [Theory]
+    [InlineData(MagickFormat.Gif)]
+    [InlineData(MagickFormat.Tiff)]
+    [InlineData(MagickFormat.Avif)]
+    public async Task RemoveImageMetaData_OneFrame_IsWritten(MagickFormat format) =>
+        Assert.True(await ExifWriter.RemoveImageMetaData(CreateImage(format)));
+
+    private FileInfo CreateFrames(MagickFormat format)
+    {
+        var path = Path.Combine(_directory, $"frames-{Guid.NewGuid():N}.{format.ToString().ToLowerInvariant()}");
+        using var frames = new MagickImageCollection();
+        frames.Add(new MagickImage(MagickColors.Red, 8, 8) { AnimationDelay = 20 });
+        frames.Add(new MagickImage(MagickColors.Blue, 8, 8) { AnimationDelay = 20 });
+        frames.Write(path, format);
+        return new FileInfo(path);
     }
 
     private FileInfo CreateImage(MagickFormat format)

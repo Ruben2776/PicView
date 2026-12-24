@@ -42,7 +42,7 @@
                     Foreground="{DynamicResource MainTextColor}"
                     Margin="0,6,0,10"
                     Padding="5,7,0,7"
-                    SelectedIndex="{CompiledBinding SettingsViewModel.ThemeIndex.Value,
+                    SelectedIndex="{CompiledBinding GlobalSettings.Extra.ThemeIndex.Value,
                                                     Mode=TwoWay}"
                     Width="300"
                     x:Name="ThemeBox">
@@ -122,7 +122,7 @@
                     <Button
                         Background="#1A8CF0"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Blue}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -132,7 +132,7 @@
                     <Button
                         Background="#1BA1E2"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Cyan}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -142,7 +142,7 @@
                     <Button
                         Background="#36E6CC"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Teal}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -152,7 +152,7 @@
                     <Button
                         Background="#007200"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Emerald}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -162,7 +162,7 @@
                     <Button
                         Background="#FEA955"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Golden}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -172,7 +172,7 @@
                     <Button
                         Background="#DB5B3D"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Orange}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -182,7 +182,7 @@
                     <Button
                         Background="#F91110"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Red}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -192,7 +192,7 @@
                     <Button
                         Background="#FF206E"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Ruby}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -202,7 +202,7 @@
                     <Button
                         Background="#FF35C5"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Pink}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -212,7 +212,7 @@
                     <Button
                         Background="#b5457e"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Raspberry}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -222,7 +222,7 @@
                     <Button
                         Background="#E68BEE"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Magenta}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -232,7 +232,7 @@
                     <Button
                         Background="#9738EB"
                         Classes="colorBtn"
-                        Classes.activeColorBtn="{CompiledBinding SettingsViewModel.ColorThemeIndex.Value,
+                        Classes.activeColorBtn="{CompiledBinding GlobalSettings.Extra.ColorThemeIndex.Value,
                                                                  Converter={StaticResource IntToEnumBoolConverter},
                                                                  ConverterParameter={x:Static color:ColorOptions.Purple}}"
                         Command="{CompiledBinding SettingsViewModel.SetColorThemeCommand}"
@@ -457,7 +457,7 @@
                     Foreground="{DynamicResource MainTextColor}"
                     Margin="0,6,0,10"
                     Padding="5,7,0,7"
-                    SelectedIndex="{CompiledBinding SettingsViewModel.WindowBackdropIndex.Value,
+                    SelectedIndex="{CompiledBinding GlobalSettings.Extra.WindowBackdropIndex.Value,
                                                     Mode=TwoWay}"
                     Width="300"
                     x:Name="WindowBackdropBox">

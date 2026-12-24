@@ -86,6 +86,7 @@ public static class AssociatedApplications
         {
             ".jpg" or ".jpeg" or ".jpe" or ".jfif" => "image/jpeg",
             ".png" => "image/png",
+            ".apng" => "image/apng",
             ".gif" => "image/gif",
             ".bmp" => "image/bmp",
             ".webp" => "image/webp",

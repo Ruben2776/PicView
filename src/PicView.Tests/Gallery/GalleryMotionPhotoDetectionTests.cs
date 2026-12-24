@@ -70,7 +70,7 @@ public sealed class GalleryMotionPhotoDetectionTests : IDisposable
     [AvaloniaFact]
     public void BadgesTurnedOn_ItemsShown_DetectsTheirBadges()
     {
-        var gallerySettings = new GallerySharedSettingsViewModel();
+        var gallerySettings = new GallerySharedSettingsViewModel(TestSave.None());
         // As the app starts it, so switching the badges writes the setting detection reads
         gallerySettings.Start();
         Assert.False(gallerySettings.ShowMotionPhotoBadges.Value);

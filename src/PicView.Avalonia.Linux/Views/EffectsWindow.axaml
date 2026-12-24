@@ -88,7 +88,7 @@
                             <MenuItem Header="{CompiledBinding Translation.DockedLeft.Value, Mode=OneWay}" IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedLeft}" IsEnabled="{Binding Effects.CanDockLeft.Value}" ToggleType="Radio" />
                             <MenuItem Header="{CompiledBinding Translation.DockedRight.Value, Mode=OneWay}" IsChecked="{Binding Effects.State.Value, Mode=TwoWay, Converter={x:Static converters:EnumEqualsConverter.Instance}, ConverterParameter=DockedRight}" IsEnabled="{Binding Effects.CanDockRight.Value}" ToggleType="Radio" />
                             <Separator />
-                            <MenuItem Command="{Binding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.Save}" Header="{Binding Translation.Save.Value, Mode=OneWay}" IsEnabled="{CompiledBinding Availability.HasImage.Value, Mode=OneWay}">
+                            <MenuItem Command="{Binding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.Save}" Header="{Binding Translation.Save.Value, Mode=OneWay}" IsEnabled="{CompiledBinding Availability.CanSave.Value, Mode=OneWay}">
                                 <MenuItem.Icon>
                                     <Path
                                         Width="12"

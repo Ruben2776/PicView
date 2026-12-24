@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -5,6 +6,7 @@ using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.Linux.Views;
 using PicView.Avalonia.Linux.WindowImpl;
 using PicView.Avalonia.StartUp;
+using PicView.Core.DebugTools;
 using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.Keybindings;
@@ -12,9 +14,11 @@ using PicView.Core.Linux;
 using PicView.Core.Linux.Cursor;
 using PicView.Core.Linux.FileFunctions;
 using PicView.Core.Linux.FileHandling;
+using PicView.Core.Linux.Imaging;
 using PicView.Core.Linux.Wallpaper;
 using PicView.Core.ProcessHandling;
 using PicView.Core.ViewModels;
+using SkiaSharp;
 
 #pragma warning disable CS0618 // Type or member is obsolete
 
@@ -129,12 +133,51 @@ public class App : Application, IPlatformSpecificService
     public void InitiateFileAssociationService()
     {
     }
-    // TODO: Implement Linux thumbnail extraction (e.g. via freedesktop thumbnail spec)
+    /// <summary>
+    ///     Returns the desktop's cached thumbnail of the file as BGRA premultiplied pixels, read from the
+    ///     freedesktop.org thumbnail cache. Thumbnails are never generated here, so null is returned when
+    ///     the desktop has none for the file yet.
+    /// </summary>
     public byte[]? GetShellThumbnail(string path, int width, int height, out int pixelWidth, out int pixelHeight)
     {
         pixelWidth = 0;
         pixelHeight = 0;
-        return null;
+        try
+        {
+            var thumbnailPath = FreedesktopThumbnailCache.FindThumbnail(path, Math.Max(width, height));
+            if (thumbnailPath is null)
+            {
+                return null;
+            }
+
+            using var codec = SKCodec.Create(thumbnailPath);
+            if (codec is null || codec.Info.Width <= 0 || codec.Info.Height <= 0)
+            {
+                return null;
+            }
+
+            var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888,
+                SKAlphaType.Premul);
+            using var bitmap = new SKBitmap(info);
+            var result = codec.GetPixels(info, bitmap.GetPixels());
+            if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+            {
+                return null;
+            }
+
+            var pixels = new byte[info.RowBytes * info.Height];
+            Marshal.Copy(bitmap.GetPixels(), pixels, 0, pixels.Length);
+            pixelWidth = info.Width;
+            pixelHeight = info.Height;
+            return pixels;
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(App), nameof(GetShellThumbnail), e);
+            pixelWidth = 0;
+            pixelHeight = 0;
+            return null;
+        }
     }
 
     public byte[]? GetPixelsFromNativeImagingComponent(string path, out int pixelWidth, out int pixelHeight)

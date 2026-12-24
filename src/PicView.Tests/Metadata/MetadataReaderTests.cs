@@ -62,6 +62,38 @@ public class MetadataReaderTests
         }
     }
 
+    // Writing either would drop every frame but the first
+    [Theory]
+    [InlineData(".webp", MagickFormat.WebP)]
+    [InlineData(".png", MagickFormat.Png)]
+    public void Read_Animation_IsNotWritable(string extension, MagickFormat format)
+    {
+        var animated = Path.Combine(Path.GetTempPath(), $"picview_meta_{Guid.NewGuid():N}{extension}");
+        var still = WriteImage(extension, format);
+        try
+        {
+            if (format is MagickFormat.Png)
+            {
+                AnimatedTestFiles.WritePng(animated, "a cat");
+            }
+            else
+            {
+                AnimatedTestFiles.WriteWebP(animated, "a cat");
+            }
+
+            var snapshot = MetadataReader.Read(new FileInfo(animated));
+
+            Assert.Equal(format, snapshot.Format);
+            Assert.False(snapshot.IsExifWritable);
+            Assert.True(MetadataReader.Read(new FileInfo(still)).IsExifWritable);
+        }
+        finally
+        {
+            File.Delete(animated);
+            File.Delete(still);
+        }
+    }
+
     [Fact]
     public void Read_LegacyBigEndianComment_Decodes()
     {

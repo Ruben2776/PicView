@@ -29,6 +29,12 @@ public class ImageModel : IDisposable
     /// </summary>
     public string? SvgSourcePath { get; set; }
 
+    /// <summary>
+    /// Whether <see cref="FileInfo"/> is an SVG that states no size, so it cannot be written turned, flipped or resized
+    /// and still be an SVG.
+    /// </summary>
+    public bool IsSvgWithoutSize { get; set; }
+
     public void Dispose()
     {
         if (Image is IDisposable img)

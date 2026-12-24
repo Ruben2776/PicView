@@ -147,7 +147,7 @@ public sealed class TabAnimation : IDisposable
     private void UpdateIsActive() => _isActive.Value = _primary.Value is not null || _secondary.Value is not null;
 
     private AnimationPlayback? Create(ImageModel? model) =>
-        model is { FileInfo: { } file, ImageType: ImageType.AnimatedGif or ImageType.AnimatedWebp or ImageType.AnimatedAvif }
+        model is { FileInfo: { } file } && model.ImageType.IsAnimated()
             ? new AnimationPlayback(file, model.ImageType, Speed)
             : null;
 }

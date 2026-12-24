@@ -19,8 +19,8 @@ public static class GetThumbnails
 {
     /// <summary>
     /// Makes a thumbnail of <paramref name="fileInfo"/> no taller than <paramref name="height"/>: the shell's when
-    /// <paramref name="platform"/> has one already (on Windows, in its thumbnail cache), as making one costs the shell
-    /// more than the decode here, else the EXIF thumbnail when it is tall enough, else a decode of the file.
+    /// <paramref name="platform"/> has one already (in the thumbnail cache on Windows, macOS and Linux), as making one
+    /// costs the shell more than the decode here, else the EXIF thumbnail when it is tall enough, else a decode of the file.
     /// The thumbnail is upright: a file stored turned, as its EXIF orientation says, is turned to show.
     /// Blocks while it reads the file.
     /// </summary>
@@ -33,7 +33,7 @@ public static class GetThumbnails
                 return null;
             }
 
-            if (platform is not null && fileInfo.IsCommon() && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()))
+            if (platform is not null && fileInfo.IsCommon() && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux()))
             {
                 var shellThumb = GetShellThumb(fileInfo.FullName, 0, (int)height, platform, cachedOnly: true);
                 if (shellThumb is not null)
@@ -126,11 +126,12 @@ public static class GetThumbnails
 
     /// <summary>
     /// The thumbnail the OS shell or the file's EXIF data already has, without decoding the image; null if neither has
-    /// one. The shell makes one if it has none yet, as nothing here would decode the file in its place.
+    /// one. Where the shell can, it makes one if it has none yet, as nothing here would decode the file in its place;
+    /// on Linux only a thumbnail the desktop already cached is used.
     /// </summary>
     public static Bitmap? GetReadyMade(FileInfo fileInfo, uint height, IPlatformSpecificService? platform = null)
     {
-        if (platform is not null && fileInfo.IsCommon() && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()))
+        if (platform is not null && fileInfo.IsCommon() && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux()))
         {
             return GetShellThumb(fileInfo.FullName, 0, (int)height, platform, cachedOnly: false) ??
                    GetExifThumb(fileInfo.FullName);

@@ -650,17 +650,22 @@ public class ImageIterator(SharedImageCache cache, Thumbnails thumbnails, TabVie
 
     public async ValueTask ReloadAsync(bool clearCache = true)
     {
+        // The shown files may have changed on disk, and a FileInfo keeps the size and dates it read before
+        var files = Volatile.Read(ref _files);
+        var shown = FileAt(files, CurrentIndex);
+        var beside = FileAt(files, SecondaryCurrentIndex);
+        shown?.Refresh();
+        beside?.Refresh();
         if (clearCache)
         {
-            // The shown files may have changed on disk. Releasing alone keeps their models in the cache until their
-            // disposal delay ends, so the reload would find and show the old pixels again
-            var files = Volatile.Read(ref _files);
-            if (FileAt(files, CurrentIndex) is { } shown)
+            // Releasing alone keeps their models in the cache until their disposal delay ends, so the reload would find
+            // and show the old pixels again
+            if (shown is not null)
             {
                 Cache.Invalidate(shown.FullName);
             }
 
-            if (FileAt(files, SecondaryCurrentIndex) is { } beside)
+            if (beside is not null)
             {
                 Cache.Invalidate(beside.FullName);
             }

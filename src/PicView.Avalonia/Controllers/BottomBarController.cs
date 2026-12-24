@@ -330,7 +330,7 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// </summary>
     public void ResetToolbarLayout()
     {
-        Settings.UIProperties.ToolbarButtons = null;
+        StoreToolbarLayout(null);
         ApplyToolbarLayout();
     }
 
@@ -375,7 +375,26 @@ public class BottomBarController(BottomBar view) : IDisposable
         }
 
         var layout = ids.AsSpan(0, count);
-        Settings.UIProperties.ToolbarButtons = ToolbarButtonIds.IsDefault(layout) ? null : layout.ToArray();
+        StoreToolbarLayout(ToolbarButtonIds.IsDefault(layout) ? null : layout.ToArray());
+    }
+
+    /// <summary>
+    /// Writes <paramref name="layout"/> to <see cref="UIProperties.ToolbarButtons"/> and asks for a save of the App
+    /// Settings, unless it is the layout they already hold. A bar with no view model only writes.
+    /// </summary>
+    private void StoreToolbarLayout(string[]? layout)
+    {
+        var stored = Settings.UIProperties.ToolbarButtons;
+        if (stored is null ? layout is null : layout is not null && stored.AsSpan().SequenceEqual(layout))
+        {
+            return;
+        }
+
+        Settings.UIProperties.ToolbarButtons = layout;
+        if (view.DataContext is MainWindowViewModel vm)
+        {
+            vm.Core.SettingsSave.Soon();
+        }
     }
 
     /// <summary>

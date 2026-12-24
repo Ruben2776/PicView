@@ -113,11 +113,8 @@ public static class ColorManager
     /// <summary>
     /// Updates the accent colors in the application resources based on the selected color theme.
     /// </summary>
-    /// <param name="colorTheme">The color theme index to apply.</param>
-    public static void UpdateAccentColors(int colorTheme)
+    public static void UpdateAccentColors()
     {
-        Settings.Theme.ColorTheme = colorTheme;
-
         var primaryBrush = new SolidColorBrush(PrimaryAccentColor);
         var secondaryBrush = new SolidColorBrush(SecondaryAccentColor);
         var logoAccentBrush = new SolidColorBrush(LogoAccentColor);

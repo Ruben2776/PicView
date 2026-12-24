@@ -2,6 +2,7 @@
 using ImageMagick;
 using PicView.Core.DebugTools;
 using PicView.Core.FileHandling;
+using PicView.Core.ImageDecoding;
 
 namespace PicView.Core.Exif;
 
@@ -22,7 +23,8 @@ public static class ExifFunctions
 
     /// <param name="allowEncode">
     /// Whether a file that cannot have its segments rewritten may be decoded and encoded again. When false, such a
-    /// file, a non-JPEG or a JPEG the rewrite cannot do, is left untouched and false is returned.
+    /// file, a non-JPEG or a JPEG the rewrite cannot do, is left untouched and false is returned. So is, whatever this
+    /// says, a file an encode would lose more of than its metadata, such as an SVG.
     /// </param>
     public static Task<bool> TryUpdateImageProfileAsync(FileInfo fileInfo, Func<MagickImage, bool> updateAction,
         string callingClassName, string callingMethodName, bool allowEncode = true) =>
@@ -151,11 +153,29 @@ public static class ExifFunctions
     }
 
     /// <summary>Decodes <paramref name="file"/>, runs <paramref name="updateAction"/> and encodes it again.</summary>
-    /// <returns>The new file, or null when the update changed nothing.</returns>
+    /// <returns>The new file, or null when the update changed nothing or an encode would damage the file.</returns>
     private static byte[]? Encode(byte[] file, Func<MagickImage, bool> updateAction)
     {
+        if (!SurvivesEncode(file))
+        {
+            return null;
+        }
+
         using var magickImage = new MagickImage(file);
         return updateAction(magickImage) ? magickImage.ToByteArray() : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="file"/> is still the same image after an encode, which writes one image of pixels: an
+    /// SVG would hold a bitmap in place of its drawing, and an animation, a multi-page TIFF or a layered PSD would lose
+    /// every frame, page or layer after the first.
+    /// </summary>
+    private static bool SurvivesEncode(byte[] file)
+    {
+        using var stream = new MemoryStream(file, writable: false);
+        return !ImageAnalyzer.IsAnimatedPng(stream) &&
+               MagickImageInfo.ReadCollection(file).Take(2).ToArray() is
+                   [{ Format: not (MagickFormat.Svg or MagickFormat.Svgz) }];
     }
 
     /// <summary>

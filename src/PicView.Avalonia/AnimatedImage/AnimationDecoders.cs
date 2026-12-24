@@ -15,6 +15,7 @@ internal static class AnimationDecoders
             ImageType.AnimatedGif => new GifAnimationDecoder(stream),
             ImageType.AnimatedWebp => new WebpAnimationDecoder(stream),
             ImageType.AnimatedAvif => CreateAvif(stream),
+            ImageType.AnimatedPng => new PngAnimationDecoder(stream),
             _ => throw new ArgumentOutOfRangeException(nameof(imageType), imageType, "The image type is not animated.")
         };
     }

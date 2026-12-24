@@ -45,7 +45,7 @@ An Input Mode that overrides specific Actions, disallows Actions that need a sti
 _Avoid_: Overlay mode, passive mode
 
 **Window Action**:
-An Action whose only effect is to open a window of its own, or bring it forward: About, Settings, Image Information, Effects, Convert, Keybindings, Batch Resize, Resize and File Associations. Crop and Dialog let them run, since the window works outside the main view; an open menu closes as the window opens, and an open pop-up stays. Print is not one, since it may print at once.
+An Action whose only effect is to open a window of its own, or bring it forward: About, Settings, Image Information, Effects, Convert, Keybindings, Batch Resize, Resize and File Associations. Crop and Dialog let them run, since the window works outside the main view; an open menu closes as the window opens, and an open pop-up stays. Print is not one, since it may print at once. Resize does not open in Side-by-Side.
 _Avoid_: Tool Window Action, since Settings, About, Keybindings and File Associations are not Tool Windows
 
 ## Windows
@@ -249,6 +249,10 @@ _Avoid_: Source file, input path
 `ShownFileWriter`, in Core: every in-process write of a tab's shown image goes through it. A writer describes the job (what to read, what to change, where to write) and the module reads the Save Source or the file on disk, writes it off the UI thread with the tab Busy, and shows the result by where it went. Over itself, it shows the file again with its cached image and thumbnail forgotten and resets the turn and effects that were written into it; replacing the original, it shows the new file and then recycles the original (keeping it when the recycle fails, deleting it only on a drive with no Recycle Bin), and writes nothing when the new name is taken; a copy elsewhere changes nothing in the tab, and a copy onto the Shown File counts as over itself. A Single Image has no file, so over itself and replace become Save As; the Info-window resize does nothing for one. Batch resize is outside it.
 _Avoid_: Saver, save service (for the Core module)
 
+**Size Estimate**:
+The size of the file a save would write with the settings as they are, shown in the Resize tool before saving. It is the exact size, compression included: the Save Module takes the steps the save would take, and changes nothing. When the save would change nothing, it is the size the file has. It is blank until it has been worked out, which can take as long as the save, and when there is nothing to save, so an old size never stands beside newer settings.
+_Avoid_: Output size, approximate size, preview size
+
 **Recycle Bin Backup**:
 The copy the Save Module makes of a file before it writes over it. The copy is made in PicView's temp folder, not beside the original, and recycled quietly from there, with no question asked, so the Recycle Bin's Restore puts it in the temp folder. When the temp folder's drive has no Recycle Bin or the recycle fails, there is no backup: the failure is logged and the write goes ahead.
 _Avoid_: Undo copy, .bak file
@@ -256,7 +260,7 @@ _Avoid_: Undo copy, .bak file
 ## Settings
 
 **Setting**:
-A value the user chooses that PicView remembers between runs, stored in one record saved whole. The five menu toggles and the Opening Mode choice, which are App Settings, publish their changes: one bindable each, which writes the stored value and saves, and what reacts to it subscribes. The rest are read from the record. A Window Setting is stored only when its window closes. Every Setting is one or the other.
+A value the user chooses that PicView remembers between runs, stored in one record saved whole. Every Setting is an App Setting or a Window Setting, and the two differ in when they are stored: an App Setting as soon as it changes, a Window Setting only when its window closes. What has to react to a change follows the Setting; the rest read the record when they need the value.
 _Avoid_: Option, preference, flag, mirror (for the bindable), flip (for toggling)
 
 **Window Setting**:
@@ -284,7 +288,7 @@ An App Setting, off by default, that makes a Load that lists a folder ask the pl
 _Avoid_: Shell sort, sync sorting, Explorer order (for the File Order a directory took)
 
 **App Setting**:
-A Setting that belongs to PicView as a whole: every Setting that is not a Window Setting. One value serves every Main Window, and a change is written to the record and saved at once.
+A Setting that belongs to PicView as a whole: every Setting that is not a Window Setting. One value serves every Main Window, and a change is written to the record and saved at once, wherever it is made: the Settings window, an Action, a menu, or an edit of the toolbar. Only a change saves, so opening the Settings window stores nothing. A few have no place in PicView's interface and are changed only in the settings file.
 _Avoid_: Global setting, shared setting
 
 **Opening Mode**:

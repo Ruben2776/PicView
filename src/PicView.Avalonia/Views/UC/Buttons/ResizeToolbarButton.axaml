@@ -5,6 +5,7 @@
     Classes="BottomBarHover"
     Command="{CompiledBinding RunActionCommand}"
     CommandParameter="{x:Static keybindings:Actions.ResizeWindow}"
+    IsEnabled="{CompiledBinding Availability.CanResize.Value}"
     Foreground="{DynamicResource BottomBarForegroundColor}"
     Height="{CompiledBinding BottombarHeight.Value}"
     Icon="{StaticResource UpscaleImage}"

@@ -44,6 +44,7 @@ public sealed class ActionAvailability : IDisposable
 
     private readonly BindableReactiveProperty<bool> _hasFile = new();
     private readonly BindableReactiveProperty<bool> _hasImage = new();
+    private readonly BindableReactiveProperty<bool> _canSave = new();
     private readonly BindableReactiveProperty<bool> _canCopyImage = new();
     private readonly BindableReactiveProperty<bool> _canSort = new();
     private readonly BindableReactiveProperty<bool> _canZoom = new();
@@ -52,6 +53,7 @@ public sealed class ActionAvailability : IDisposable
     private readonly BindableReactiveProperty<bool> _canCrop = new();
     private readonly BindableReactiveProperty<bool> _canPanorama = new();
     private readonly BindableReactiveProperty<bool> _canPrint = new();
+    private readonly BindableReactiveProperty<bool> _canResize = new();
     private readonly BindableReactiveProperty<bool> _canOptimize = new();
     private readonly BindableReactiveProperty<bool> _showsCloseImage = new();
 
@@ -84,6 +86,9 @@ public sealed class ActionAvailability : IDisposable
     /// <inheritdoc cref="ActionRule.HasImage"/>
     public IReadOnlyBindableReactiveProperty<bool> HasImage => _hasImage;
 
+    /// <inheritdoc cref="ActionRule.CanSave"/>
+    public IReadOnlyBindableReactiveProperty<bool> CanSave => _canSave;
+
     /// <inheritdoc cref="ActionRule.CanCopyImage"/>
     public IReadOnlyBindableReactiveProperty<bool> CanCopyImage => _canCopyImage;
 
@@ -107,6 +112,9 @@ public sealed class ActionAvailability : IDisposable
 
     /// <inheritdoc cref="ActionRule.CanPrint"/>
     public IReadOnlyBindableReactiveProperty<bool> CanPrint => _canPrint;
+
+    /// <inheritdoc cref="ActionRule.CanResize"/>
+    public IReadOnlyBindableReactiveProperty<bool> CanResize => _canResize;
 
     /// <inheritdoc cref="ActionRule.CanOptimize"/>
     public IReadOnlyBindableReactiveProperty<bool> CanOptimize => _canOptimize;
@@ -154,6 +162,7 @@ public sealed class ActionAvailability : IDisposable
         {
             ActionRule.HasFile => _hasFile,
             ActionRule.HasImage => _hasImage,
+            ActionRule.CanSave => _canSave,
             ActionRule.CanCopyImage => _canCopyImage,
             ActionRule.CanSort => _canSort,
             ActionRule.CanZoom => _canZoom,
@@ -162,6 +171,7 @@ public sealed class ActionAvailability : IDisposable
             ActionRule.CanCrop => _canCrop,
             ActionRule.CanPanorama => _canPanorama,
             ActionRule.CanPrint => _canPrint,
+            ActionRule.CanResize => _canResize,
             ActionRule.CanOptimize => _canOptimize,
             ActionRule.ShowsCloseImage => _showsCloseImage,
             _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "The rule has no answer here.")
@@ -258,6 +268,7 @@ public sealed class ActionAvailability : IDisposable
     {
         _hasFile.Value = ActionRules.Answer(ActionRule.HasFile, inputs);
         _hasImage.Value = ActionRules.Answer(ActionRule.HasImage, inputs);
+        _canSave.Value = ActionRules.Answer(ActionRule.CanSave, inputs);
         _canCopyImage.Value = ActionRules.Answer(ActionRule.CanCopyImage, inputs);
         _canSort.Value = ActionRules.Answer(ActionRule.CanSort, inputs);
         _canZoom.Value = ActionRules.Answer(ActionRule.CanZoom, inputs);
@@ -266,6 +277,7 @@ public sealed class ActionAvailability : IDisposable
         _canCrop.Value = ActionRules.Answer(ActionRule.CanCrop, inputs);
         _canPanorama.Value = ActionRules.Answer(ActionRule.CanPanorama, inputs);
         _canPrint.Value = ActionRules.Answer(ActionRule.CanPrint, inputs);
+        _canResize.Value = ActionRules.Answer(ActionRule.CanResize, inputs);
         _canOptimize.Value = ActionRules.Answer(ActionRule.CanOptimize, inputs);
         _showsCloseImage.Value = ActionRules.Answer(ActionRule.ShowsCloseImage, inputs);
     }
@@ -304,7 +316,8 @@ public sealed class ActionAvailability : IDisposable
             IsShowingPair = tab.IsShowingPair.CurrentValue,
             IsGalleryExpanded = tab.Gallery.IsGalleryExpanded.CurrentValue,
             IsPanorama = tab.Model.Panorama is not null,
-            IsPanoramaOpen = tab.IsPanoramaOpen.Value
+            IsPanoramaOpen = tab.IsPanoramaOpen.Value,
+            IsSvgWithoutSize = tab.Model.IsSvgWithoutSize
         };
     }
 
@@ -336,7 +349,7 @@ public sealed class ActionAvailability : IDisposable
             return;
         }
 
-        Disposable.Dispose(_hasFile, _hasImage, _canCopyImage, _canSort, _canZoom, _canResetZoom, _canTransform, _canCrop,
-            _canPanorama, _canPrint, _canOptimize, _showsCloseImage);
+        Disposable.Dispose(_hasFile, _hasImage, _canSave, _canCopyImage, _canSort, _canZoom, _canResetZoom,
+            _canTransform, _canCrop, _canPanorama, _canPrint, _canResize, _canOptimize, _showsCloseImage);
     }
 }

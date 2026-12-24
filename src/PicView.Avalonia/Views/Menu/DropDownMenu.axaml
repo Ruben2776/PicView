@@ -298,6 +298,7 @@
                 IconHeight="14"
                 IconMargin="0,0,7,0"
                 IconWidth="14"
+                IsEnabled="{Binding Availability.CanResize.Value}"
                 IsTabStop="True"
                 IsVisible="{Binding TopTitlebarViewModel.DropDownMenu.IsExtraButtonsVisible.Value}"
                 Padding="15,7,15,7"

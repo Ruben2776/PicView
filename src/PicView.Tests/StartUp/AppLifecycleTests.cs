@@ -72,22 +72,16 @@ public class AppLifecycleTests : IAsyncDisposable
     private readonly List<string> _steps = [];
     private int _exits;
 
-    // Saves the global settings view model made; a Window Setting change must not make one
-    private int _globalSaves;
+    // Saves of the App Settings made; a Window Setting change must not make one
+    private int _settingsSaves;
 
-    private ValueTask<bool> CountingGlobalSave()
+    // A test holds the App Settings save: it ends when this does
+    private TaskCompletionSource<bool>? _heldSave;
+
+    private ValueTask<bool> CountingSave()
     {
-        Interlocked.Increment(ref _globalSaves);
-        return ValueTask.FromResult(true);
-    }
-
-    // Saves the shared gallery settings made; a Window Setting change must not make one
-    private int _gallerySaves;
-
-    private ValueTask<bool> CountingGallerySave()
-    {
-        Interlocked.Increment(ref _gallerySaves);
-        return ValueTask.FromResult(true);
+        Interlocked.Increment(ref _settingsSaves);
+        return _heldSave is { } held ? new ValueTask<bool>(held.Task) : ValueTask.FromResult(true);
     }
 
     // Bounds each wait on a held load, so a failing test fails instead of hanging the run
@@ -129,8 +123,7 @@ public class AppLifecycleTests : IAsyncDisposable
                 file.Extension.Equals(".tif", StringComparison.OrdinalIgnoreCase)
                     ? ThreePageTiff(file)
                     : new ImageModel { FileInfo = file };
-        }, new GlobalSettingsAccess(() => new GlobalSettingsViewModel(CountingGlobalSave)),
-            saveGallerySettings: CountingGallerySave);
+        }, saveSettings: CountingSave);
         _provider = new LifecycleWindowProvider(_core);
         _sharedFiles = new FolderSharedFiles(_folder);
     }
@@ -143,21 +136,22 @@ public class AppLifecycleTests : IAsyncDisposable
             hold.Model.TrySetResult(new ImageModel());
         }
 
+        _heldSave?.TrySetResult(true);
+
         // Shut down before deleting the folder, since a late save to a missing folder goes to the user's own
         foreach (var app in _apps)
         {
             await app.ShutdownAsync();
         }
 
+        await WaitUntilShutDownAsync();
+
         foreach (var window in _provider.Created)
         {
             window.Close();
         }
 
-        if (Directory.Exists(_folder))
-        {
-            Directory.Delete(_folder, true);
-        }
+        await DeleteFolderAsync();
 
         // A closed window's save starts in a continuation of its Closing handler, so it must have reached the config
         // gate before the backups wait on that gate
@@ -167,6 +161,38 @@ public class AppLifecycleTests : IAsyncDisposable
         _batchResizeConfigBackup.Dispose();
         _effectsConfigBackup.Dispose();
         _imageInfoConfigBackup.Dispose();
+    }
+
+    // ShutdownAsync returns at once when App Shutdown is already running, as after a test closes the last window, so its
+    // save can still be on the way
+    private async Task WaitUntilShutDownAsync()
+    {
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while (_exits < _apps.Count && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(_exits >= _apps.Count, "App Shutdown did not end in time");
+    }
+
+    // App Shutdown does not wait for background reads, such as of an image's size, and one still going keeps its file
+    // from being deleted
+    private async Task DeleteFolderAsync()
+    {
+        var deadline = DateTime.UtcNow + WaitLimit;
+        while (Directory.Exists(_folder))
+        {
+            try
+            {
+                Directory.Delete(_folder, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(10);
+            }
+        }
     }
 
     [AvaloniaFact]
@@ -249,7 +275,7 @@ public class AppLifecycleTests : IAsyncDisposable
         var otherTab = secondVm.WindowTabs.ActiveTab.CurrentValue;
         otherTab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         var otherLook = otherTab.Gallery.Appearance.Value;
-        var savesBefore = (_sharedFiles.Saves, Volatile.Read(ref _globalSaves), Volatile.Read(ref _gallerySaves));
+        var savesBefore = (_sharedFiles.Saves, Volatile.Read(ref _settingsSaves));
 
         var slider = new GalleryItemSizeSlider(firstTab.Gallery, firstVm.WindowSettings.Gallery);
         var mainSlider = slider.FindControl<Slider>("MainSlider")!;
@@ -268,7 +294,7 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.Equal(otherLook, otherTab.Gallery.Appearance.Value);
         Assert.Equal(GalleryDefaults.DefaultDockedGalleryHeight, Settings.Gallery.DockedGalleryItemSize);
         Assert.Equal(savesBefore,
-            (_sharedFiles.Saves, Volatile.Read(ref _globalSaves), Volatile.Read(ref _gallerySaves)));
+            (_sharedFiles.Saves, Volatile.Read(ref _settingsSaves)));
     }
 
     [AvaloniaFact]
@@ -281,7 +307,7 @@ public class AppLifecycleTests : IAsyncDisposable
         var firstGallery = ViewModelOf(first).WindowSettings.Gallery;
         var secondGallery = ViewModelOf(second).WindowSettings.Gallery;
         var recordLook = LookOf(Settings.Gallery);
-        var savesBefore = (_sharedFiles.Saves, Volatile.Read(ref _globalSaves), Volatile.Read(ref _gallerySaves));
+        var savesBefore = (_sharedFiles.Saves, Volatile.Read(ref _settingsSaves));
 
         // What the gallery's Stretch and display mode menus run
         firstGallery.SetDockedStretchModeCommand.Execute(GalleryStretchMode.FillSquare);
@@ -297,7 +323,7 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.Equal(recordLook, LookOf(secondGallery));
         Assert.Equal(recordLook, LookOf(Settings.Gallery));
         Assert.Equal(savesBefore,
-            (_sharedFiles.Saves, Volatile.Read(ref _globalSaves), Volatile.Read(ref _gallerySaves)));
+            (_sharedFiles.Saves, Volatile.Read(ref _settingsSaves)));
     }
 
     [AvaloniaFact]
@@ -368,7 +394,7 @@ public class AppLifecycleTests : IAsyncDisposable
         var firstVm = ViewModelOf(first);
         var secondVm = ViewModelOf(second);
         var tab = firstVm.WindowTabs.ActiveTab.CurrentValue;
-        var savesBefore = (_sharedFiles.Saves, Volatile.Read(ref _globalSaves), Volatile.Read(ref _gallerySaves));
+        var savesBefore = (_sharedFiles.Saves, Volatile.Read(ref _settingsSaves));
 
         await tab.Gallery.Switcher.ToggleDocked();
 
@@ -384,7 +410,7 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.Equal(GalleryDockPosition.Bottom, secondVm.WindowSettings.Gallery.DockPosition.Value);
         Assert.Equal(GalleryDockPosition.Bottom, Settings.Gallery.DockPosition);
         Assert.Equal(savesBefore,
-            (_sharedFiles.Saves, Volatile.Read(ref _globalSaves), Volatile.Read(ref _gallerySaves)));
+            (_sharedFiles.Saves, Volatile.Read(ref _settingsSaves)));
     }
 
     [AvaloniaFact]
@@ -1261,6 +1287,23 @@ public class AppLifecycleTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task SortAction_SavesTheDefaultFileOrderAtOnce()
+    {
+        Settings.Sorting.SortPreference = (int)SortFilesBy.Name;
+        Settings.Sorting.Ascending = true;
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var vm = ViewModelOf(app.MainWindows.Open[0]);
+        var savesBefore = _sharedFiles.Saves;
+        var settingsSavesBefore = Volatile.Read(ref _settingsSaves);
+
+        await vm.ActionRunner!.Run(Actions.SortFilesBySize);
+
+        Assert.Equal(settingsSavesBefore + 1, Volatile.Read(ref _settingsSaves));
+        Assert.Equal(savesBefore, _sharedFiles.Saves);
+    }
+
+    [AvaloniaFact]
     public async Task SortFilesByDateAction_SetsTheDateField_AndItsCheckMark()
     {
         Settings.Sorting.SortPreference = (int)SortFilesBy.Name;
@@ -1307,7 +1350,7 @@ public class AppLifecycleTests : IAsyncDisposable
         var firstVm = ViewModelOf(first);
         var secondVm = ViewModelOf(second);
         var savesBefore = _sharedFiles.Saves;
-        var globalSavesBefore = Volatile.Read(ref _globalSaves);
+        var settingsSavesBefore = Volatile.Read(ref _settingsSaves);
 
         await firstVm.ActionRunner!.Run(Actions.SideBySide);
         Dispatcher.UIThread.RunJobs();
@@ -1324,7 +1367,7 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.False(firstVm.WindowSettings.IsSideBySide.Value);
         Assert.False(secondVm.WindowSettings.IsSideBySide.Value);
         Assert.Equal(savesBefore, _sharedFiles.Saves);
-        Assert.Equal(globalSavesBefore, Volatile.Read(ref _globalSaves));
+        Assert.Equal(settingsSavesBefore, Volatile.Read(ref _settingsSaves));
     }
 
     [AvaloniaFact]
@@ -1340,7 +1383,7 @@ public class AppLifecycleTests : IAsyncDisposable
         firstVm.Translation.LoopingEnabled.Value = "on";
         firstVm.Translation.LoopingDisabled.Value = "off";
         var savesBefore = _sharedFiles.Saves;
-        var globalSavesBefore = Volatile.Read(ref _globalSaves);
+        var settingsSavesBefore = Volatile.Read(ref _settingsSaves);
 
         await firstVm.ActionRunner!.Run(Actions.ToggleLooping);
         Dispatcher.UIThread.RunJobs();
@@ -1353,7 +1396,7 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.False(secondVm.WindowTabs.ActiveTab.CurrentValue.PairSettings().Looping);
         Assert.False(Settings.UIProperties.Looping);
         Assert.Equal(savesBefore, _sharedFiles.Saves);
-        Assert.Equal(globalSavesBefore, Volatile.Read(ref _globalSaves));
+        Assert.Equal(settingsSavesBefore, Volatile.Read(ref _settingsSaves));
     }
 
     [AvaloniaFact]
@@ -1416,7 +1459,7 @@ public class AppLifecycleTests : IAsyncDisposable
         var firstVm = ViewModelOf(first);
         var secondVm = ViewModelOf(second);
         var savesBefore = _sharedFiles.Saves;
-        var globalSavesBefore = Volatile.Read(ref _globalSaves);
+        var settingsSavesBefore = Volatile.Read(ref _settingsSaves);
 
         await firstVm.ActionRunner!.Run(Actions.ZoomToFit);
         Dispatcher.UIThread.RunJobs();
@@ -1431,7 +1474,7 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.False(firstVm.WindowSettings.IsZoomedToFit.Value);
         Assert.False(secondVm.WindowSettings.IsZoomedToFit.Value);
         Assert.Equal(savesBefore, _sharedFiles.Saves);
-        Assert.Equal(globalSavesBefore, Volatile.Read(ref _globalSaves));
+        Assert.Equal(settingsSavesBefore, Volatile.Read(ref _settingsSaves));
     }
 
     [AvaloniaFact]
@@ -1447,7 +1490,7 @@ public class AppLifecycleTests : IAsyncDisposable
         firstVm.Translation.ScrollEnabled.Value = "on";
         firstVm.Translation.ScrollDisabled.Value = "off";
         var savesBefore = _sharedFiles.Saves;
-        var globalSavesBefore = Volatile.Read(ref _globalSaves);
+        var settingsSavesBefore = Volatile.Read(ref _settingsSaves);
 
         await firstVm.ActionRunner!.Run(Actions.ToggleScroll);
         Dispatcher.UIThread.RunJobs();
@@ -1458,7 +1501,7 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.Equal("off", secondVm.WindowSettings.ScrollingText.Value);
         Assert.False(Settings.Zoom.ScrollEnabled);
         Assert.Equal(savesBefore, _sharedFiles.Saves);
-        Assert.Equal(globalSavesBefore, Volatile.Read(ref _globalSaves));
+        Assert.Equal(settingsSavesBefore, Volatile.Read(ref _settingsSaves));
     }
 
     [AvaloniaFact]
@@ -1505,7 +1548,7 @@ public class AppLifecycleTests : IAsyncDisposable
         firstVm.Translation.HideBottomToolbar.Value = "hide bottom";
         firstVm.Translation.ShowBottomToolbar.Value = "show bottom";
         var savesBefore = _sharedFiles.Saves;
-        var globalSavesBefore = Volatile.Read(ref _globalSaves);
+        var settingsSavesBefore = Volatile.Read(ref _settingsSaves);
 
         await firstVm.ActionRunner!.Run(Actions.ToggleBottomToolbar);
         await firstVm.ActionRunner.Run(Actions.ToggleHoverBar);
@@ -1527,7 +1570,7 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.True(Settings.UIProperties.ShowBottomNavBar);
         Assert.True(Settings.UIProperties.ShowHoverNavigationBar);
         Assert.Equal(savesBefore, _sharedFiles.Saves);
-        Assert.Equal(globalSavesBefore, Volatile.Read(ref _globalSaves));
+        Assert.Equal(settingsSavesBefore, Volatile.Read(ref _settingsSaves));
     }
 
     [AvaloniaFact]
@@ -1673,7 +1716,7 @@ public class AppLifecycleTests : IAsyncDisposable
         await app.StartAsync(settingsExists: true, []);
         var firstVm = ViewModelOf(app.MainWindows.Open[0]);
         var savesBefore = _sharedFiles.Saves;
-        var globalSavesBefore = Volatile.Read(ref _globalSaves);
+        var settingsSavesBefore = Volatile.Read(ref _settingsSaves);
         var settingsFile = CurrentSettingsPath;
         if (File.Exists(settingsFile))
         {
@@ -1692,7 +1735,7 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.Equal((int)BackgroundType.White, Settings.UIProperties.BgColorChoice);
         Assert.False(Settings.UIProperties.IsConstrainBackgroundColorEnabled);
         Assert.Equal(savesBefore, _sharedFiles.Saves);
-        Assert.Equal(globalSavesBefore, Volatile.Read(ref _globalSaves));
+        Assert.Equal(settingsSavesBefore, Volatile.Read(ref _settingsSaves));
         Assert.False(File.Exists(settingsFile));
     }
 
@@ -1869,6 +1912,46 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.Same(tab, moved.WindowTabs.ActiveTab.CurrentValue);
         Assert.Same(moved, tab.ParentWindowContext);
         Assert.DoesNotContain(tab, first.WindowTabs.Tabs.CurrentValue);
+    }
+
+    [AvaloniaFact]
+    public async Task OpenForMovedTabAsync_TabWithALoadedDockedGallery_ShowsItsItemsInTheNewWindow()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var first = app.MainWindows.Open[0];
+        var a = await WriteImageAsync("a.jpg");
+        var b = await WriteImageAsync("b.jpg");
+        // The gallery view loads its XAML only when the application has the core, as it does in PicView
+        Application.Current!.DataContext = _core;
+        try
+        {
+            var tab = ViewModelOf(first).WindowTabs.CreateTab();
+            await SourceOpener.OpenAsync(first, _core, a, tab: tab);
+            await tab.Gallery.Switcher.DockAt(GalleryDockPosition.Bottom);
+            await WaitUntilAsync(() => tab.Gallery.LoadingState is GalleryLoadingState.Loaded);
+
+            ViewModelOf(first).WindowTabs.MoveOut(tab);
+            var moved = await app.MainWindows.OpenForMovedTabAsync(tab, new PixelPoint(40, 40), 800, 600);
+            // A headless window has no content of its own, so it is given what its tab strip would show
+            moved.Content = ViewOf(moved);
+            var gallery = Assert.IsType<NavigableView>(ViewOf(moved)).GalleryView;
+            await WaitUntilAsync(() => gallery.IsLoaded);
+            await tab.GalleryCoordinator!.Idle;
+            Dispatcher.UIThread.RunJobs();
+            moved.UpdateLayout();
+
+            Assert.True(gallery.IsVisible);
+            Assert.Equal(GalleryDefaults.GetDockedGalleryHeight(Settings.Gallery.DockedGalleryItemSize),
+                gallery.Height);
+            var viewer = gallery.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl")!;
+            Assert.Equal([a, b], viewer.Items.Cast<GalleryItemViewModel>().Select(static item => item.FileLocation));
+            Assert.Equal(2, Assert.IsType<VirtualizingGallery>(viewer.ItemsPanelRoot).RealizedItems.Count);
+        }
+        finally
+        {
+            Application.Current.DataContext = null;
+        }
     }
 
     [AvaloniaFact]
@@ -2274,6 +2357,53 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.Equal(1, savesBeforeStart);
         Assert.False(tempFileKept);
         Assert.Equal(["before start", "start new PicView", "exit"], _steps);
+    }
+
+    [AvaloniaFact]
+    public async Task RestartAsync_WhileASettingIsBeingSaved_WaitsForThatSave()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        _heldSave = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _core.AppSettings.Activate().IsShowingFullPathInTitleBar.Value ^= true;
+        var reset = false;
+
+        var restarting = app.RestartAsync(() => { reset = true; return Task.CompletedTask; });
+        await Task.Delay(EarlyEndWait);
+        Assert.Equal(1, _sharedFiles.Saves);
+        Assert.False(reset);
+        _heldSave.SetResult(true);
+        await restarting.WaitAsync(WaitLimit);
+
+        Assert.True(reset);
+    }
+
+    [AvaloniaFact]
+    public async Task RestartAsync_ASettingChangesAsTheSaveEnds_WaitsForThatSaveToo()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var first = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _heldSave = first;
+        var settings = _core.AppSettings.Activate();
+        settings.IsShowingFullPathInTitleBar.Value ^= true;
+        var reset = false;
+
+        var restarting = app.RestartAsync(() => { reset = true; return Task.CompletedTask; });
+        await Task.Delay(EarlyEndWait);
+        Assert.False(reset);
+        first.SetResult(true);
+        // Without yielding the UI thread, so App Shutdown has not gone on when the next save starts
+        Assert.True(SpinWait.SpinUntil(() => _core.SettingsSave.Saving.IsCompleted, WaitLimit));
+        var second = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _heldSave = second;
+        settings.IsShowingFullPathInTitleBar.Value ^= true;
+        await Task.Delay(EarlyEndWait);
+        Assert.False(reset);
+        second.SetResult(true);
+        await restarting.WaitAsync(WaitLimit);
+
+        Assert.True(reset);
     }
 
     [AvaloniaFact]

@@ -119,6 +119,22 @@ public class ActionAvailabilityTests
     }
 
     [Fact]
+    public void SideBySide_TurnsResizeOffWhileItIsOn()
+    {
+        using var vm = NewWindow();
+        ShowFile(vm.WindowTabs.ActiveTab.Value);
+        var availability = vm.Availability;
+        Assert.True(availability.CanResize.Value);
+
+        vm.WindowSettings.IsSideBySide.Value = true;
+        Assert.False(availability.CanResize.Value);
+        Assert.False(availability.Allows(Actions.ResizeWindow));
+
+        vm.WindowSettings.IsSideBySide.Value = false;
+        Assert.True(availability.CanResize.Value);
+    }
+
+    [Fact]
     public void PanoramaOpen_IsFollowed()
     {
         using var vm = NewWindow();
@@ -318,6 +334,25 @@ public class ActionAvailabilityTests
         Assert.True(vm.Availability.CanPrint.Value);
         Assert.True(vm.Availability.CanCopyImage.Value);
         Assert.False(vm.Availability.HasImage.Value);
+    }
+
+    [Fact]
+    public void SvgThatStatesNoSize_SavesAsButDoesNotSave()
+    {
+        using var vm = NewWindow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+
+        tab.Display(new ImageModel
+        {
+            FileInfo = new FileInfo("a.svg"), Image = new object(), ImageType = ImageType.Svg, IsSvgWithoutSize = true
+        });
+
+        Assert.False(vm.Availability.Allows(Actions.Save));
+        Assert.True(vm.Availability.Allows(Actions.SaveAs));
+
+        ShowFile(tab);
+
+        Assert.True(vm.Availability.CanSave.Value);
     }
 
     [Fact]

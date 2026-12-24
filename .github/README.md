@@ -176,7 +176,7 @@ Changing the file extension will convert the image to the respective format.
 <br>
 
 ## File support
-> *   **Common:** .jpg .jpeg .jpe .png .bmp .tif .tiff .gif .ico .jfif .webp .svg .svgz
+> *   **Common:** .jpg .jpeg .jpe .png .apng .bmp .tif .tiff .gif .ico .jfif .webp .svg .svgz
 > *   **Advanced:** .psd .psb .xcf .jxl .heic .heif .jp2 .hdr .tga .dds
 > *   **Archive:** .zip .7zip .7z .rar .cbr .cb7 .cbt .cbz .xz .bzip2 .gzip .tar .wim .iso .cab
 > *   **RAW:** .3fr .arw .cr2 .cr3 .crw .dcr .dng .erf .kdc .mdc .mef .mos .mrw .nef .nrw .orf .pef .raf .raw .rw2 .srf .x3f
@@ -212,8 +212,8 @@ Improvements to the current code or bug fixes are also welcome!
 
 
 ## Translators/Languages
-Simplified Chinese by <a href="https://github.com/Crystal-RainSlide">Crystal-RainSlide</a>, <a href="https://github.com/jasoneri">jasoneri</a><br>
-Traditional Chinese by <a href="https://github.com/wcxu21">wcxu21</a>, <a href="https://github.com/jasoneri">jasoneri</a><br>
+Simplified Chinese by <a href="https://github.com/Crystal-RainSlide">Crystal-RainSlide</a>, <a href="https://github.com/jasoneri">jasoneri</a>, <a href="https://github.com/Zhy54">Zhy54</a><br>
+Traditional Chinese by <a href="https://github.com/wcxu21">wcxu21</a>, <a href="https://github.com/jasoneri">jasoneri</a>, <a href="https://crowdin.com/profile/zhaohuaye54">Zhy54</a><br>
 Spanish by <a href="https://github.com/lk-KEVIN">lk.KEVIN</a>, <a href="https://github.com/JanBermejoToran">Jan Bermejo Toran</a><br>
 Korean by <a href="https://github.com/VenusGirl">VenusGirl</a><br>
 German by <a href="https://github.com/Brotbox">Brotbox</a>, [uDEV2019](https://github.com/uDEV2019)<br>

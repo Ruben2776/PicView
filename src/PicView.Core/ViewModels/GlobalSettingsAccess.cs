@@ -27,11 +27,11 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
     private Observable<Unit>? _languageChanged;
     private bool _canFollowSystemSorting;
 
-    /// <param name="factory">Makes the settings once activated; null makes them with the real save. A test hands in
-    /// one with a fake save, or one that counts how often it is called.</param>
-    public GlobalSettingsAccess(Func<GlobalSettingsViewModel>? factory = null)
+    /// <param name="factory">Makes the settings once activated. A test hands in one with a fake save, or one that
+    /// counts how often it is called.</param>
+    public GlobalSettingsAccess(Func<GlobalSettingsViewModel> factory)
     {
-        _factory = factory ?? (static () => new GlobalSettingsViewModel());
+        _factory = factory;
     }
 
     /// <summary>
@@ -207,6 +207,10 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
     public bool IsSideBySideRightToLeft =>
         Current?.IsSideBySideRightToLeft.CurrentValue ?? Settings.ImageScaling.IsSideBySideRightToLeft;
 
+    /// <inheritdoc cref="GlobalSettingsViewModel.IsAvoidingZoomingOut"/>
+    public bool IsAvoidingZoomingOut =>
+        Current?.IsAvoidingZoomingOut.CurrentValue ?? Settings.Zoom.AvoidZoomingOut;
+
     /// <inheritdoc cref="GlobalSettingsViewModel.ShowFadeButtons"/>
     public bool ShowFadeButtons =>
         Current?.ShowFadeButtons.CurrentValue ?? Settings.UIProperties.ShowAltInterfaceButtons;
@@ -260,6 +264,7 @@ public sealed class GlobalSettingsAccess : INotifyPropertyChanged
     private void ForwardChanges(GlobalSettingsViewModel settings)
     {
         Forward(settings.IsSideBySideRightToLeft, nameof(IsSideBySideRightToLeft));
+        Forward(settings.IsAvoidingZoomingOut, nameof(IsAvoidingZoomingOut));
         Forward(settings.ShowFadeButtons, nameof(ShowFadeButtons));
         Forward(settings.IsFileHistoryEnabled, nameof(IsFileHistoryEnabled));
         Forward(settings.IsShowingFullPathInTitleBar, nameof(IsShowingFullPathInTitleBar));

@@ -116,9 +116,9 @@ public static class ImageTitleFormatter
 
         // File count group
         sb.Append(" [");
-        sb.Append(first.Index);
+        sb.Append(first.Index + 1);
         sb.Append(" & ");
-        sb.Append(second.Index);
+        sb.Append(second.Index + 1);
         sb.Append(" / ");
         sb.Append(filesList.Count);
         sb.Append(' ');

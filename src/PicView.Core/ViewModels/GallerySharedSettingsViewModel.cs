@@ -18,18 +18,15 @@ public class GallerySharedSettingsViewModel
     private bool _isStarted;
     private readonly CoalescedSave _coalescedSave;
 
-    /// <param name="save">Saves the settings; null means <see cref="SettingsManager.SaveSettingsAsync"/>.</param>
-    public GallerySharedSettingsViewModel(Func<ValueTask<bool>>? save = null)
+    /// <param name="save">The save every writer of the App Settings shares.</param>
+    public GallerySharedSettingsViewModel(CoalescedSave save)
     {
-        _coalescedSave = new CoalescedSave(save ?? SaveSettingsAsync, nameof(GallerySharedSettingsViewModel));
+        _coalescedSave = save;
 
         GalleryItemSpacing = new BindableReactiveProperty<double>(Settings.Gallery.ItemSpacing);
         GalleryLineSpacing = new BindableReactiveProperty<double>(Settings.Gallery.LineSpacing);
         ShowMotionPhotoBadges = new BindableReactiveProperty<bool>(Settings.Gallery.ShowMotionPhotoBadges);
     }
-
-    /// <summary>The save in flight, completed when idle. For tests.</summary>
-    internal Task Saving => _coalescedSave.Saving;
 
     public BindableReactiveProperty<bool> ShowMotionPhotoBadges { get; }
 

@@ -21,6 +21,7 @@ namespace PicView.Core.Availability;
 /// the platform has a file manager to follow.</param>
 /// <param name="IsPanorama">The image is a 360° panorama that can be shown as a sphere.</param>
 /// <param name="IsPanoramaOpen">The sphere is opening or open.</param>
+/// <param name="IsSvgWithoutSize">The file is an SVG that states no size.</param>
 public readonly record struct AvailabilityInputs(
     string? FilePath,
     bool HasImage,
@@ -35,4 +36,5 @@ public readonly record struct AvailabilityInputs(
     bool IsRenaming,
     bool IsFollowingSystemSorting,
     bool IsPanorama = false,
-    bool IsPanoramaOpen = false);
+    bool IsPanoramaOpen = false,
+    bool IsSvgWithoutSize = false);

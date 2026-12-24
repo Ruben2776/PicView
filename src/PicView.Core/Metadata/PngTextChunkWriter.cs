@@ -14,8 +14,6 @@ internal static class PngTextChunkWriter
     /// <summary>Length field, type and CRC around every chunk's data.</summary>
     private const int ChunkOverhead = 12;
 
-    private static readonly uint[] CrcTable = BuildCrcTable();
-
     /// <summary>
     /// Replaces the first tEXt, zTXt or iTXt chunk whose keyword equals <paramref name="keyword"/> (ignoring case,
     /// as <see cref="PngTextChunkReader"/> does) with one holding <paramref name="text"/>, in the same position.
@@ -65,7 +63,7 @@ internal static class PngTextChunkWriter
                         .Equals(keyword, StringComparison.OrdinalIgnoreCase))
                 {
                     var crc = BinaryPrimitives.ReadUInt32BigEndian(png[(chunkEnd - 4)..]);
-                    if (Crc32(png.Slice(position + 4, 4 + (int)length)) != crc)
+                    if (PngCrc.Compute(png.Slice(position + 4, 4 + (int)length)) != crc)
                     {
                         return null;
                     }
@@ -93,7 +91,7 @@ internal static class PngTextChunkWriter
         newType.CopyTo(result.AsSpan(offset + 4));
         newData.CopyTo(result.AsSpan(offset + 8));
         BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(offset + 8 + newData.Length),
-            Crc32(result.AsSpan(offset + 4, 4 + newData.Length)));
+            PngCrc.Compute(result.AsSpan(offset + 4, 4 + newData.Length)));
 
         png[targetEnd..].CopyTo(result.AsSpan(offset + ChunkOverhead + newData.Length));
         return result;
@@ -124,34 +122,5 @@ internal static class PngTextChunkWriter
         data.Write([0, 0, 0, 0]);
         data.Write(Encoding.UTF8.GetBytes(text));
         return ("iTXt"u8.ToArray(), data.ToArray());
-    }
-
-    /// <summary>CRC-32 as PNG defines it: ISO-HDLC, reflected polynomial 0xEDB88320.</summary>
-    private static uint Crc32(ReadOnlySpan<byte> bytes)
-    {
-        var crc = 0xFFFFFFFFu;
-        foreach (var b in bytes)
-        {
-            crc = CrcTable[(crc ^ b) & 0xFF] ^ (crc >> 8);
-        }
-
-        return ~crc;
-    }
-
-    private static uint[] BuildCrcTable()
-    {
-        var table = new uint[256];
-        for (uint n = 0; n < 256; n++)
-        {
-            var c = n;
-            for (var k = 0; k < 8; k++)
-            {
-                c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            }
-
-            table[n] = c;
-        }
-
-        return table;
     }
 }

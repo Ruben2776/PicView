@@ -1,5 +1,6 @@
 using PicView.Core.Localization;
 using PicView.Core.ViewModels;
+using PicView.Tests.Config;
 using R3;
 
 namespace PicView.Tests.Localization;
@@ -50,7 +51,7 @@ public class LanguageChangedTests
         try
         {
             var translation = new TranslationViewModel();
-            var settings = new GlobalSettingsViewModel(() => ValueTask.FromResult(true));
+            var settings = new GlobalSettingsViewModel(TestSave.None());
             settings.FollowLanguage(translation.LanguageChanged);
 
             var second = Model();

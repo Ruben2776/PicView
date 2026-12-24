@@ -199,6 +199,7 @@ public class LanguageModel
     public string? FilePaste { get; set; }
     public string? FileProperties { get; set; }
     public string? Files { get; set; }
+    public string? FileSaved { get; set; }
     public string? FileSize { get; set; }
     public string? Fill { get; set; }
     public string? FillHeight { get; set; }
@@ -541,6 +542,7 @@ public class LanguageModel
     public string? StrobeReturnLightNotDetected { get; set; }
     public string? Subject { get; set; }
     public string? SvgImage { get; set; }
+    public string? SvgWithoutSizeNotSaved { get; set; }
     public string? SwapAB { get; set; }
     public string? Synced { get; set; }
     public string? Temperature { get; set; }
@@ -562,7 +564,6 @@ public class LanguageModel
     public string? ToolbarButtonPickerHint { get; set; }
     public string? Top { get; set; }
     public string? Transparent { get; set; }
-    public string? TurnedSvgNotSaved { get; set; }
     public string? TwoPointAlign { get; set; }
     public string? UnableToRender { get; set; }
     public string? Unassociate { get; set; }

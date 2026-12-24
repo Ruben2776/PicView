@@ -5,6 +5,7 @@ using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Printing;
+using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Components;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.Config;
@@ -204,7 +205,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
         {
             // Opening it is an explicit demand, which may publish the settings before the first image (ADR-0034)
             core.SettingsViewModel = new SettingsViewModel(core.Translation, core.AppSettings.Activate());
-            core.SettingsViewModel.Initialize(new ThemeService(core.MainWindows), new LanguageService(), new ImageSettingsService());
+            core.SettingsViewModel.Initialize(new ThemeService(core.MainWindows), new LanguageService(),
+                new ImageSettingsService(core.MainWindows));
         }
 
         if (core.SettingsViewModel.SettingsWindowConfig is null)
@@ -220,12 +222,12 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             Title = StringExtensions.CombineWithAppName(TranslationManager.Translation.Settings),
             Placement = new SecondaryWindowPlacement.Remembered(config.WindowProperties!, config.SaveAsync),
             Configure = window => window.DataContext = core,
-            OnClosing = async window =>
+            OnClosing = window =>
             {
                 window.Hide();
                 config.WindowProperties!.LastTab = core.SettingsViewModel.GetLastTabId();
                 config.WindowProperties.ScrollOffset = core.SettingsViewModel.ScrollOffset;
-                await SaveSettingsAsync().ConfigureAwait(false);
+                return Task.CompletedTask;
             }
         }).ConfigureAwait(false);
     }
@@ -385,7 +387,14 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             return;
         }
 
-        var resizeVm = vm.ResizeImageViewModel ??= new ResizeImageViewModel();
+        // Made for the time the tool is open. It follows the tab on the UI thread, as an image is shown on any thread
+        var resizeVm = vm.ResizeImageViewModel ??= new ResizeImageViewModel(
+            vm.WindowTabs.ActiveTabShown.ObserveOnUIThreadDispatcher(),
+            vm.EffectsRenderChanged,
+            vm.Core.Writer,
+            FilePicker.PickFileForSavingAsync,
+            message => TooltipHelper.ShowTooltipMessage(vm, message, true),
+            () => _ = ToolWindows.CloseAsync(SecondaryWindowKind.SingleImageResize));
         if (toConvert)
         {
             resizeVm.IsNoResize.Value = true;
@@ -428,6 +437,8 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             {
                 stateRequests?.Dispose();
                 ((SingleImageResizeView)view).Teardown();
+                resizeVm.Dispose();
+                vm.ResizeImageViewModel = null;
                 return Task.CompletedTask;
             }
         }).ConfigureAwait(true);
@@ -439,11 +450,18 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     }
 
     // Moves the open tool of this kind each time its menu asks for another state, until disposed. Once the menu has
-    // closed, since the change moves the menu's own view to another window
+    // closed, since the change moves the menu's own view to another window. The state the tool is already in is the
+    // tool reporting a move, not a request: moving to it later would undo a move made since, whose own report would
+    // then undo that one, without end
     private IDisposable FollowStateRequests(SecondaryWindowKind kind, BindableReactiveProperty<ToolWindowState> state) =>
         state.Skip(1).Subscribe((Self: this, Kind: kind, State: state),
             static (requested, s) =>
-                Dispatcher.UIThread.Post(() => _ = s.Self.MoveToolAsync(s.Kind, s.State, requested)),
+            {
+                if (s.Self.StateOf(s.Kind) != requested)
+                {
+                    Dispatcher.UIThread.Post(() => _ = s.Self.MoveToolAsync(s.Kind, s.State, requested));
+                }
+            },
             DebugHelper.LogError<(WindowInitializer Self, SecondaryWindowKind Kind,
                 BindableReactiveProperty<ToolWindowState> State)>(
                 nameof(WindowInitializer), nameof(FollowStateRequests)));
@@ -455,13 +473,19 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
     {
         var (mode, edge) = ToolWindowDocking.ModeOf(requested);
         if (await ToolWindows.ChangeStateAsync(kind, mode, edge).ConfigureAwait(true) ||
-            ToolWindows.ModeOf(kind) is not { } actual)
+            StateOf(kind) is not { } actual)
         {
             return;
         }
 
-        state.Value = ToolWindowDocking.StateOf(actual, ToolWindows.EdgeOf(kind) ?? default);
+        state.Value = actual;
     }
+
+    // The state the open tool of this kind is in, as its menu shows it, or null when it is not open
+    private ToolWindowState? StateOf(SecondaryWindowKind kind) =>
+        ToolWindows.ModeOf(kind) is { } mode
+            ? ToolWindowDocking.StateOf(mode, ToolWindows.EdgeOf(kind) ?? default)
+            : null;
 
     public async ValueTask ShowBatchResizeWindow()
     {

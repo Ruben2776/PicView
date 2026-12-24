@@ -10,6 +10,8 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Core.Config;
+using PicView.Core.Models;
+using PicView.Core.ViewModels;
 using static PicView.Tests.UI.TabViewsHarness;
 using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
@@ -21,6 +23,8 @@ namespace PicView.Tests.UI;
 [Collection("Sequential")]
 public class BottomBarEditingTests
 {
+    private int _saves;
+
     public BottomBarEditingTests()
     {
         SetDefaults();
@@ -44,6 +48,19 @@ public class BottomBarEditingTests
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
         return bar;
+    }
+
+    private ValueTask<bool> CountingSave()
+    {
+        _saves++;
+        return ValueTask.FromResult(true);
+    }
+
+    // A view model whose core counts the saves of the App Settings
+    private MainWindowViewModel CountingViewModel()
+    {
+        var core = new CoreViewModel(null, _ => new ImageModel(), saveSettings: CountingSave);
+        return new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
     }
 
     [AvaloniaFact]
@@ -420,6 +437,64 @@ public class BottomBarEditingTests
 
         Assert.False(bar.Controller.RemoveToolbarButton(ToolbarButtonIds.Crop));
         Assert.Null(Settings.UIProperties.ToolbarButtons);
+    }
+
+    [AvaloniaFact]
+    public void RemoveToolbarButton_Shown_SavesOnce()
+    {
+        using var vm = CountingViewModel();
+        var bar = new BottomBar { DataContext = vm };
+
+        bar.Controller.RemoveToolbarButton(ToolbarButtonIds.Flip);
+
+        Assert.Equal(1, _saves);
+    }
+
+    [AvaloniaFact]
+    public void ResetToolbarLayout_AfterAnEdit_SavesOnce()
+    {
+        using var vm = CountingViewModel();
+        var bar = new BottomBar { DataContext = vm };
+        bar.Controller.RemoveToolbarButton(ToolbarButtonIds.Flip);
+
+        bar.Controller.ResetToolbarLayout();
+
+        // One for the removal and one for the reset
+        Assert.Equal(2, _saves);
+    }
+
+    [AvaloniaFact]
+    public void ResetToolbarLayout_DefaultLayout_SavesNothing()
+    {
+        using var vm = CountingViewModel();
+        var bar = new BottomBar { DataContext = vm };
+
+        bar.Controller.ResetToolbarLayout();
+
+        Assert.Equal(0, _saves);
+        Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
+    }
+
+    [AvaloniaFact]
+    public void TryMoveToolbarButton_ToWhereItIs_SavesNothing()
+    {
+        using var vm = CountingViewModel();
+        var bar = ShowBar(vm);
+        var window = Assert.IsType<Window>(TopLevel.GetTopLevel(bar));
+        try
+        {
+            var first = bar.ButtonsPanel.Children[0];
+            var point = first.TranslatePoint(new Point(1, first.Bounds.Height / 2), window)!.Value;
+
+            Assert.True(bar.Controller.TryMoveToolbarButton(ToolbarButtonIds.Default[0], point));
+
+            Assert.Equal(ToolbarButtonIds.Default, bar.Controller.ShownButtonIds);
+            Assert.Equal(0, _saves);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

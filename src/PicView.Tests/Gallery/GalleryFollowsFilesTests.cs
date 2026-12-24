@@ -662,9 +662,16 @@ public class GalleryFollowsFilesTests : IDisposable
     public async Task LoadThumbnailAsync_BadgesShownAndInView_DetectsTheMotionPhoto()
     {
         Settings.Gallery.ShowMotionPhotoBadges = true;
-        var item = await LoadedMotionPhotoAsync(new FakeThumbnailDecoder());
+        var decoder = new FakeThumbnailDecoder();
+        var item = await LoadedMotionPhotoAsync(decoder);
+        using var gate = new ManualResetEventSlim(false);
+        decoder.DecodeGate = gate;
 
-        await item.LoadThumbnailAsync(TestContext.Current.CancellationToken);
+        // Decoding is held until the load waits for it. A thumbnail that is there at once counts as a kept one, whose
+        // badge is detected in the background after the load has returned
+        var pending = item.LoadThumbnailAsync(TestContext.Current.CancellationToken);
+        gate.Set();
+        await pending;
 
         Assert.True(item.IsMotionPhoto.Value);
         Assert.True(item.IsMotionPhotoChecked);
