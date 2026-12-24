@@ -260,7 +260,7 @@ _Avoid_: Undo copy, .bak file
 ## Settings
 
 **Setting**:
-A value the user chooses that PicView remembers between runs, stored in one record saved whole. The five menu toggles and the Opening Mode choice, which are App Settings, publish their changes: one bindable each, which writes the stored value and saves, and what reacts to it subscribes. The rest are read from the record. A Window Setting is stored only when its window closes. Every Setting is one or the other.
+A value the user chooses that PicView remembers between runs, stored in one record saved whole. Every Setting is an App Setting or a Window Setting, and the two differ in when they are stored: an App Setting as soon as it changes, a Window Setting only when its window closes. What has to react to a change follows the Setting; the rest read the record when they need the value.
 _Avoid_: Option, preference, flag, mirror (for the bindable), flip (for toggling)
 
 **Window Setting**:
@@ -288,7 +288,7 @@ An App Setting, off by default, that makes a Load that lists a folder ask the pl
 _Avoid_: Shell sort, sync sorting, Explorer order (for the File Order a directory took)
 
 **App Setting**:
-A Setting that belongs to PicView as a whole: every Setting that is not a Window Setting. One value serves every Main Window, and a change is written to the record and saved at once.
+A Setting that belongs to PicView as a whole: every Setting that is not a Window Setting. One value serves every Main Window, and a change is written to the record and saved at once, wherever it is made: the Settings window, an Action, a menu, or an edit of the toolbar. Only a change saves, so opening the Settings window stores nothing. A few have no place in PicView's interface and are changed only in the settings file.
 _Avoid_: Global setting, shared setting
 
 **Opening Mode**:

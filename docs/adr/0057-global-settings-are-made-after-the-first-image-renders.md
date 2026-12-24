@@ -28,3 +28,4 @@ Waiting strictly for the frame could delay a requested settings operation indefi
 - Supersedes ADR-0020's "made eagerly over the loaded record" and the handing of the concrete view model through `TabServices`.
 - Keeps ADR-0005's window-first order and ADR-0007's process ownership. Keeps ADR-0014's and ADR-0019's ownership of display and loading, and the per-window boundaries of ADR-0038, ADR-0040 and ADR-0041.
 - Not yet measured: whole-application startup before and after this change, and the cost of the extra composition batch commit.
+- Extended by ADR-0058: activation does not make the 25 settings of `GlobalSettingsViewModel.Extra`. A screen that binds to them also calls `InitializeExtraSettings()` before it is made.
