@@ -67,8 +67,7 @@ public static class FileTypeResolver
         // This handles all special characters.
         if (Uri.TryCreate(s, UriKind.Absolute, out var uri) && uri.IsFile)
         {
-            path = uri.LocalPath; // Decodes the path correctly (e.g., "%5B%5D" -> "[]")
-            path = path.Replace("%20", " ", StringComparison.OrdinalIgnoreCase);
+            path = uri.LocalPath; // Decodes the path correctly (e.g., "%5B%5D" -> "[]", "%20" -> " ")
         }
 
         // Use the decoded 'path' variable for file system checks
