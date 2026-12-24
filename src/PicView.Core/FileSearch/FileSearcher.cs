@@ -47,7 +47,7 @@ public static class FileSearcher
         if (indexInName is -1)
         {
             // Match not in name, check the full path as a fallback
-            return fileInfo.Name.Contains(input, StringComparison.OrdinalIgnoreCase)
+            return fileInfo.FullName.Contains(input, StringComparison.OrdinalIgnoreCase)
                 ? new MatchResult(ContainsInPathScore, -1)
                 : new MatchResult(NoMatchScore, -1);
         }
