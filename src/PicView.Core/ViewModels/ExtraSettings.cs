@@ -1,4 +1,5 @@
-﻿using PicView.Core.Config;
+﻿using PicView.Core.ColorHandling;
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using R3;
 
@@ -11,6 +12,8 @@ namespace PicView.Core.ViewModels;
 /// </summary>
 public sealed class ExtraSettings
 {
+    private readonly CoalescedSave _save;
+
     public BindableReactiveProperty<double> NavSpeed { get; } = new(Settings.UIProperties.NavSpeed);
 
     public BindableReactiveProperty<double> ZoomSpeed { get; } = new(Settings.Zoom.ZoomSpeed);
@@ -67,8 +70,24 @@ public sealed class ExtraSettings
     /// </summary>
     public BindableReactiveProperty<int> StartUpIndex { get; }
 
+    /// <summary>The theme, the index of <see cref="ThemeChoice"/>.</summary>
+    public BindableReactiveProperty<int> ThemeIndex { get; } = new((int)ThemeChoices.Of(Settings.Theme));
+
+    /// <summary>The window backdrop, the index of <see cref="WindowBackdrop"/>.</summary>
+    public BindableReactiveProperty<int> WindowBackdropIndex { get; } = new((int)WindowBackdrops.Current);
+
+    /// <summary>
+    /// The color theme, the index of <see cref="ColorOptions"/>. Changing it stops matching the system accent.
+    /// </summary>
+    public BindableReactiveProperty<int> ColorThemeIndex { get; } = new(Settings.Theme.ColorTheme);
+
+    /// <summary>The code of the language.</summary>
+    public BindableReactiveProperty<string> UserLanguage { get; } =
+        new(Settings.UIProperties.UserLanguage, StringComparer.OrdinalIgnoreCase);
+
     internal ExtraSettings(BindableReactiveProperty<bool> isFileHistoryEnabled, CoalescedSave save)
     {
+        _save = save;
         StartUpIndex = new BindableReactiveProperty<int>(StartUpIndexFor(isFileHistoryEnabled.Value));
 
         save.WriteThrough(NavSpeed, value => Settings.UIProperties.NavSpeed = value);
@@ -107,6 +126,24 @@ public sealed class ExtraSettings
         save.WriteThrough(DeletionIndex,
             value => Settings.Navigation.IsNavigatingBackwardsWhenDeleting = value == 1,
             static value => value is 0 or 1);
+        save.WriteThrough(ThemeIndex,
+            value => ThemeChoices.Write(Settings.Theme, (ThemeChoice)value),
+            static value => Enum.IsDefined((ThemeChoice)value));
+        save.WriteThrough(WindowBackdropIndex,
+            value => WindowBackdrops.Write(Settings.Theme, (WindowBackdrop)value),
+            static value => Enum.IsDefined((WindowBackdrop)value));
+        // A color picked by hand is kept, not matched to the system accent again on the next start
+        save.WriteThrough(ColorThemeIndex, value =>
+        {
+            Settings.Theme.ColorTheme = value;
+            Settings.Theme.UseSystemAccent = false;
+        });
+        // The drop-down clears the language and puts it back while its page loads, which changes nothing
+        save.WriteThrough(UserLanguage,
+            value => Settings.UIProperties.UserLanguage = value,
+            static value => !string.IsNullOrEmpty(value) &&
+                            !string.Equals(value, Settings.UIProperties.UserLanguage,
+                                StringComparison.OrdinalIgnoreCase));
         // History off shows None and stores nothing, so a stored choice survives until history is back on. An index
         // with no behavior, as -1 when the combobox has no selection, stores nothing either
         save.WriteThrough(StartUpIndex,
@@ -118,6 +155,28 @@ public sealed class ExtraSettings
         isFileHistoryEnabled.Subscribe(this,
             static (isEnabled, self) => self.StartUpIndex.Value = StartUpIndexFor(isEnabled),
             DebugHelper.LogError<ExtraSettings>(nameof(ExtraSettings), nameof(StartUpIndex)));
+    }
+
+    /// <summary>
+    /// Picks a color theme by hand. Picking the one already shown keeps it too, from then on.
+    /// </summary>
+    public void PickColorTheme(ColorOptions color)
+    {
+        var index = (int)color;
+        if (ColorThemeIndex.Value != index)
+        {
+            ColorThemeIndex.Value = index;
+            return;
+        }
+
+        // A bindable given the value it has tells nobody, so this is not left to the write-through
+        if (!Settings.Theme.UseSystemAccent)
+        {
+            return;
+        }
+
+        Settings.Theme.UseSystemAccent = false;
+        _save.Soon();
     }
 
     private static int StartUpIndexFor(bool isFileHistoryEnabled) =>

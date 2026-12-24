@@ -132,70 +132,122 @@ public class SettingsViewModelTests
     public void WindowBackdropIndex_StartsFromTheSavedFlags()
     {
         Settings.Theme.UseAcrylic = false;
+        var settings = NewSettings();
 
-        using var vm = Started(NewSettings());
+        using var vm = Started(settings);
 
-        Assert.Equal((int)WindowBackdrop.Transparent, vm.WindowBackdropIndex.Value);
+        Assert.Equal((int)WindowBackdrop.Transparent, settings.Extra!.WindowBackdropIndex.Value);
     }
 
     [Fact]
     public void WindowBackdropIndex_SavedMicaWithoutSupport_ShowsBlur()
     {
         WindowBackdrops.Write(Settings.Theme, WindowBackdrop.Mica);
+        var settings = NewSettings();
 
-        using var vm = Started(NewSettings());
+        using var vm = Started(settings);
 
         var expected = WindowBackdrops.IsMicaSupported ? WindowBackdrop.Mica : WindowBackdrop.Blur;
-        Assert.Equal((int)expected, vm.WindowBackdropIndex.Value);
+        Assert.Equal((int)expected, settings.Extra!.WindowBackdropIndex.Value);
     }
 
     [Fact]
-    public void ChoosingNone_WritesTheFlagsAndTellsTheThemeService()
+    public void ThemeColorAndBackdrop_Changed_AreAppliedAfterTheRecordIsWritten()
     {
+        Settings.Theme.Dark = true;
+        Settings.Theme.GlassTheme = false;
         var themeService = new RecordingThemeService();
-        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
         vm.Initialize(themeService, new NoLanguageService(), new NoImageSettingsService());
+        Assert.Empty(themeService.Applied);
 
-        vm.WindowBackdropIndex.Value = (int)WindowBackdrop.None;
+        settings.Extra!.ThemeIndex.Value = (int)ThemeChoice.Light;
+        vm.SetColorThemeCommand.Execute(ColorOptions.Pink);
+        settings.Extra!.WindowBackdropIndex.Value = (int)WindowBackdrop.None;
 
-        Assert.True(Settings.Theme.UseNoTransparency);
-        Assert.False(Settings.Theme.UseAcrylic);
-        Assert.Equal(WindowBackdrop.None, themeService.LastBackdrop);
+        Assert.Equal(["Theme Light", $"Color {(int)ColorOptions.Pink}", "Backdrop None"], themeService.Applied);
     }
 
     [Fact]
-    public void WindowBackdropIndex_NoSelection_WritesNothing()
+    public void WindowBackdropIndex_NoSelection_AppliesNothing()
     {
         var themeService = new RecordingThemeService();
-        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
         vm.Initialize(themeService, new NoLanguageService(), new NoImageSettingsService());
 
-        vm.WindowBackdropIndex.Value = -1;
+        settings.Extra!.WindowBackdropIndex.Value = -1;
 
         Assert.True(Settings.Theme.UseAcrylic);
-        Assert.Null(themeService.LastBackdrop);
+        Assert.Empty(themeService.Applied);
     }
 
+    [Fact]
+    public void UserLanguage_Changed_LoadsItOnce()
+    {
+        Settings.UIProperties.UserLanguage = "en";
+        var languageService = new RecordingLanguageService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), languageService, new NoImageSettingsService());
+
+        settings.Extra!.UserLanguage.Value = "da";
+        settings.Extra!.UserLanguage.Value = "DA";
+
+        Assert.Equal(["da"], languageService.Loaded);
+    }
+
+    [Fact]
+    public void UserLanguage_ClearedAndPutBack_LoadsNothing()
+    {
+        Settings.UIProperties.UserLanguage = "da";
+        var languageService = new RecordingLanguageService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), languageService, new NoImageSettingsService());
+
+        settings.Extra!.UserLanguage.Value = null!;
+        settings.Extra!.UserLanguage.Value = "da";
+
+        Assert.Empty(languageService.Loaded);
+    }
+
+    /// <summary>Notes what the record says each time the settings are applied.</summary>
     private sealed class RecordingThemeService : IThemeService
     {
-        public WindowBackdrop? LastBackdrop { get; private set; }
-        public void SetTheme(int themeIndex) { }
-        public void SetColorTheme(int colorIndex) { }
-        public void SetBackdrop(WindowBackdrop backdrop) => LastBackdrop = backdrop;
+        public List<string> Applied { get; } = [];
+        public void ApplyTheme() => Applied.Add($"Theme {ThemeChoices.Of(Settings.Theme)}");
+        public void ApplyColorTheme() => Applied.Add($"Color {Settings.Theme.ColorTheme}");
+        public void ApplyBackdrop() => Applied.Add($"Backdrop {WindowBackdrops.Current}");
         public void SetBackground(int backgroundIndex) { }
     }
 
     private sealed class NoThemeService : IThemeService
     {
-        public void SetTheme(int themeIndex) { }
-        public void SetColorTheme(int colorIndex) { }
-        public void SetBackdrop(WindowBackdrop backdrop) { }
+        public void ApplyTheme() { }
+        public void ApplyColorTheme() { }
+        public void ApplyBackdrop() { }
         public void SetBackground(int backgroundIndex) { }
+    }
+
+    /// <summary>Notes the language the record holds each time it is loaded.</summary>
+    private sealed class RecordingLanguageService : ILanguageService
+    {
+        public List<string> Loaded { get; } = [];
+
+        public ValueTask ApplyLanguageAsync()
+        {
+            Loaded.Add(Settings.UIProperties.UserLanguage);
+            return ValueTask.CompletedTask;
+        }
+
+        public IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages() => [];
     }
 
     private sealed class NoLanguageService : ILanguageService
     {
-        public ValueTask UpdateLanguageAsync(string languageCode) => ValueTask.CompletedTask;
+        public ValueTask ApplyLanguageAsync() => ValueTask.CompletedTask;
         public IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages() => [];
     }
 

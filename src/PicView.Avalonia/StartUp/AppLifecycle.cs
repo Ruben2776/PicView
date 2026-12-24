@@ -468,10 +468,12 @@ public sealed class AppLifecycle
             Settings.Theme.UseSystemAccent = true;
         }
 
-        var colorTheme = Settings.Theme.UseSystemAccent && ColorManager.TryGetSystemColorTheme(out var systemTheme)
-            ? systemTheme
-            : Settings.Theme.ColorTheme;
-        ColorManager.UpdateAccentColors(colorTheme);
+        if (Settings.Theme.UseSystemAccent && ColorManager.TryGetSystemColorTheme(out var systemTheme))
+        {
+            Settings.Theme.ColorTheme = systemTheme;
+        }
+
+        ColorManager.UpdateAccentColors();
     }
 
     // The shared gallery settings start once the first Main Window is open, so it shows without the cost. The global

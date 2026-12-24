@@ -1,4 +1,5 @@
-﻿using PicView.Core.Config;
+﻿using PicView.Core.ColorHandling;
+using PicView.Core.Config;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -133,6 +134,8 @@ public class ExtraSettingsTests
         { "DoubleClick", e => e.MouseDoubleClickBehaviorIndex, () => Settings.UIProperties.DoubleClickBehavior },
         { "Deletion", e => e.DeletionIndex, () => Settings.Navigation.IsNavigatingBackwardsWhenDeleting ? 1 : 0 },
         { "StartUp", e => e.StartUpIndex, () => (int)Settings.StartUp.Behavior },
+        { "Theme", e => e.ThemeIndex, () => (int)ThemeChoices.Of(Settings.Theme) },
+        { "WindowBackdrop", e => e.WindowBackdropIndex, () => (int)WindowBackdrops.Current },
     };
 
     [Theory, MemberData(nameof(Indexes))]
@@ -146,6 +149,110 @@ public class ExtraSettingsTests
         setting.Value = -1;
 
         Assert.Equal(before, stored());
+        Assert.Equal(0, _saves);
+    }
+
+    [Theory]
+    [InlineData(ThemeChoice.Light, false, false)]
+    [InlineData(ThemeChoice.Glass, true, true)]
+    public void ThemeIndex_Set_WritesTheThemeAndStopsFollowingTheSystem(ThemeChoice choice, bool dark, bool glass)
+    {
+        Settings.Theme.Dark = true;
+        Settings.Theme.GlassTheme = false;
+        Settings.Theme.UseSystemTheme = true;
+        var extra = New().Extra!;
+        Assert.Equal((int)ThemeChoice.Dark, extra.ThemeIndex.Value);
+
+        extra.ThemeIndex.Value = (int)choice;
+
+        Assert.Equal(dark, Settings.Theme.Dark);
+        Assert.Equal(glass, Settings.Theme.GlassTheme);
+        Assert.False(Settings.Theme.UseSystemTheme);
+        Assert.Equal(1, _saves);
+    }
+
+    [Fact]
+    public void ThemeIndex_LeavingGlassForDark_TurnsGlassOff()
+    {
+        Settings.Theme.Dark = true;
+        Settings.Theme.GlassTheme = true;
+        Settings.Theme.UseSystemTheme = true;
+        var extra = New().Extra!;
+
+        extra.ThemeIndex.Value = (int)ThemeChoice.Dark;
+
+        Assert.True(Settings.Theme.Dark);
+        Assert.False(Settings.Theme.GlassTheme);
+        Assert.False(Settings.Theme.UseSystemTheme);
+        Assert.Equal(1, _saves);
+    }
+
+    [Fact]
+    public void WindowBackdropIndex_None_WritesTheFlags()
+    {
+        var extra = New().Extra!;
+
+        extra.WindowBackdropIndex.Value = (int)WindowBackdrop.None;
+
+        Assert.True(Settings.Theme.UseNoTransparency);
+        Assert.False(Settings.Theme.UseMica);
+        Assert.False(Settings.Theme.UseAcrylic);
+        Assert.Equal(1, _saves);
+    }
+
+    [Fact]
+    public void ColorThemeIndex_Set_StopsMatchingTheSystemAccent()
+    {
+        Settings.Theme.UseSystemAccent = true;
+        var extra = New().Extra!;
+
+        extra.ColorThemeIndex.Value = (int)ColorOptions.Pink;
+
+        Assert.Equal((int)ColorOptions.Pink, Settings.Theme.ColorTheme);
+        Assert.False(Settings.Theme.UseSystemAccent);
+        Assert.Equal(1, _saves);
+    }
+
+    [Fact]
+    public void PickColorTheme_TheColorShown_StopsMatchingTheSystemAccentAndSavesOnce()
+    {
+        Settings.Theme.UseSystemAccent = true;
+        var extra = New().Extra!;
+        var shown = (ColorOptions)extra.ColorThemeIndex.Value;
+
+        extra.PickColorTheme(shown);
+
+        Assert.False(Settings.Theme.UseSystemAccent);
+        Assert.Equal(1, _saves);
+
+        extra.PickColorTheme(shown);
+
+        Assert.Equal(1, _saves);
+    }
+
+    [Fact]
+    public void UserLanguage_Set_WritesTheRecord()
+    {
+        Settings.UIProperties.UserLanguage = "en";
+        var extra = New().Extra!;
+
+        extra.UserLanguage.Value = "da";
+
+        Assert.Equal("da", Settings.UIProperties.UserLanguage);
+        Assert.Equal(1, _saves);
+    }
+
+    // The language drop-down does this while its page loads
+    [Fact]
+    public void UserLanguage_ClearedAndPutBack_StoresAndSavesNothing()
+    {
+        Settings.UIProperties.UserLanguage = "da";
+        var extra = New().Extra!;
+
+        extra.UserLanguage.Value = null!;
+        extra.UserLanguage.Value = "da";
+
+        Assert.Equal("da", Settings.UIProperties.UserLanguage);
         Assert.Equal(0, _saves);
     }
 

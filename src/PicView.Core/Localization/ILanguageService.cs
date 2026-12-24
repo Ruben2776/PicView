@@ -2,6 +2,10 @@ namespace PicView.Core.Localization;
 
 public interface ILanguageService
 {
-    ValueTask UpdateLanguageAsync(string languageCode);
+    /// <summary>
+    /// Loads the language the settings record holds.
+    /// </summary>
+    ValueTask ApplyLanguageAsync();
+
     IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages();
 }

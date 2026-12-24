@@ -28,6 +28,9 @@ public class SettingsViewModel : IDisposable
     private ILanguageService? _languageService;
     private IImageSettingsService? _imageSettingsService;
 
+    // The language last loaded, or the one stored when Initialize ran
+    private string _appliedLanguage = string.Empty;
+
     public BindableReactiveProperty<List<SettingsCategoryItem>> Categories { get; } = new();
 
     public SettingsViewModel(TranslationViewModel translation, GlobalSettingsViewModel globalSettings)
@@ -160,6 +163,12 @@ public class SettingsViewModel : IDisposable
         AvailableLanguages.Value = _languageService.GetAvailableLanguages()
             .Select(x => new LanguageItem(x.Code, x.DisplayName)).ToList();
         
+        SetColorThemeCommand
+            .Subscribe(this, static (color, self) => self._extra.PickColorTheme(color),
+                DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SetColorThemeCommand)))
+            .AddTo(ref _disposables);
+
+        FollowAppliedSettings();
         SubscriptionSettingsUpdate();
     }
 
@@ -192,10 +201,6 @@ public class SettingsViewModel : IDisposable
     }
 
     // Appearance
-    public BindableReactiveProperty<int> ThemeIndex { get; } = new(Settings.Theme.GlassTheme ? 2 : Settings.Theme.Dark ? 0 : 1);
-    public BindableReactiveProperty<int> ColorThemeIndex { get; } = new(Settings.Theme.ColorTheme);
-    public BindableReactiveProperty<int> WindowBackdropIndex { get; } = new((int)WindowBackdrops.Current);
-
     /// <summary>
     /// Whether the Mica backdrop is offered: Windows 11 and later.
     /// </summary>
@@ -207,7 +212,6 @@ public class SettingsViewModel : IDisposable
 
     // Language
     public BindableReactiveProperty<List<LanguageItem>> AvailableLanguages { get; } = new();
-    public BindableReactiveProperty<string> UserLanguage { get; } = new(Settings.UIProperties.UserLanguage, StringComparer.OrdinalIgnoreCase);
 
     // Commands for simple toggles or actions
     public ReactiveCommand<ColorOptions> SetColorThemeCommand { get; } = new();
@@ -239,12 +243,8 @@ public class SettingsViewModel : IDisposable
             NavigateToCategoryCommand,
             IsOverviewVisible,
             SelectedCategory,
-            ThemeIndex,
-            ColorThemeIndex,
-            WindowBackdropIndex,
             IsScalingSetToNearestNeighbor,
             ImageScalingIndex,
-            UserLanguage,
             SetColorThemeCommand,
             SetBackgroundCommand,
             SearchQuery,
@@ -254,45 +254,55 @@ public class SettingsViewModel : IDisposable
     }
 
     /// <summary>
-    /// Subscribes to settings properties changes and updates relevant application settings and UI state.
-    /// This method binds observable properties in the <see cref="SettingsViewModel"/> to the corresponding
-    /// settings in the application's configuration, ensuring real-time updates.
+    /// Applies the theme, color theme, backdrop and language as they change. <see cref="ExtraSettings"/> subscribed
+    /// first, so the settings record already holds the change (ADR-0058).
     /// </summary>
-    public void SubscriptionSettingsUpdate()
+    private void FollowAppliedSettings()
     {
-        // Appearance
-        Observable.EveryValueChanged(this, x => x.ThemeIndex.CurrentValue)
-            .SubscribeAwait(this, static async (x, self, _) =>
-            {
-                self._themeService?.SetTheme(x);
-                await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
-            .AddTo(ref _disposables);
-            
-        WindowBackdropIndex
+        _extra.ThemeIndex
             .Skip(1)
-            .SubscribeAwait(this, static async (x, self, _) =>
+            .Where(static x => Enum.IsDefined((ThemeChoice)x))
+            .Subscribe(this, static (_, self) => self._themeService?.ApplyTheme(),
+                DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(FollowAppliedSettings)))
+            .AddTo(ref _disposables);
+
+        _extra.WindowBackdropIndex
+            .Skip(1)
+            .Where(static x => Enum.IsDefined((WindowBackdrop)x))
+            .Subscribe(this, static (_, self) => self._themeService?.ApplyBackdrop(),
+                DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(FollowAppliedSettings)))
+            .AddTo(ref _disposables);
+
+        _extra.ColorThemeIndex
+            .Skip(1)
+            .Subscribe(this, static (_, self) => self._themeService?.ApplyColorTheme(),
+                DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(FollowAppliedSettings)))
+            .AddTo(ref _disposables);
+
+        // One load at a time, so two quick picks load in order
+        _appliedLanguage = Settings.UIProperties.UserLanguage;
+        _extra.UserLanguage
+            .Skip(1)
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
-                // -1, as the combobox gives with no selection, stores nothing
-                var backdrop = (WindowBackdrop)x;
-                if (!Enum.IsDefined(backdrop))
+                var language = Settings.UIProperties.UserLanguage;
+                if (self._languageService is null ||
+                    string.Equals(language, self._appliedLanguage, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
 
-                WindowBackdrops.Write(Settings.Theme, backdrop);
-                self._themeService?.SetBackdrop(backdrop);
-                await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
+                self._appliedLanguage = language;
+                await self._languageService.ApplyLanguageAsync().ConfigureAwait(false);
+            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(FollowAppliedSettings)))
             .AddTo(ref _disposables);
+    }
 
-        SetColorThemeCommand
-            .Subscribe(this, static (x, self) => {
-            self.ColorThemeIndex.Value = (int)x;
-            self._themeService?.SetColorTheme((int)x);
-        }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
-        .AddTo(ref _disposables);
-
+    /// <summary>
+    /// Subscribes to the background palette and the image scaling, and updates the application and its settings.
+    /// </summary>
+    public void SubscriptionSettingsUpdate()
+    {
         // The palette's one writer: the Active Main Window's own choice, which the palette shows
         SetBackgroundCommand
             .Subscribe(this, static (x, self) => {
@@ -308,19 +318,6 @@ public class SettingsViewModel : IDisposable
                 Settings.ImageScaling.IsScalingSetToNearestNeighbor = isNearestNeighbor;
                 self._imageSettingsService?.TriggerScalingModeUpdate(isNearestNeighbor);
                 await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
-            .AddTo(ref _disposables);
-
-        // Language
-        Observable.EveryValueChanged(this, x => x.UserLanguage.CurrentValue)
-            .SubscribeAwait(this, static async (x, self, _) => {
-                if (!string.Equals(Settings.UIProperties.UserLanguage, x, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (self._languageService != null)
-                    {
-                        await self._languageService.UpdateLanguageAsync(x).ConfigureAwait(false);
-                    }
-                }
             }, DebugHelper.LogError<SettingsViewModel>(nameof(SettingsViewModel), nameof(SubscriptionSettingsUpdate)))
             .AddTo(ref _disposables);
     }
