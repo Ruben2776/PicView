@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Gallery;
 using PicView.Core.Localization;
+using PicView.Core.Gallery;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
 using R3;
@@ -89,7 +90,7 @@ public class GalleryAnimationSettingTests
         var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Gallery.Initialize(core.GallerySettings);
-        tab.Gallery.Switcher.Start(docked);
+        tab.Gallery.Switcher.Start(docked ? GalleryThumbDockMode.AlwaysVisible : GalleryThumbDockMode.AlwaysHidden);
 
         var application = Application.Current!;
         var previous = application.DataContext;

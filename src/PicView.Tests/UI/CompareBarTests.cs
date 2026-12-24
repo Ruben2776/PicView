@@ -506,7 +506,7 @@ public class CompareBarTests
         Compare(window, tab);
         var nav = Assert.IsType<NavigableView>(ViewOf(tab));
 
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Settle(window);
 
         Assert.True(nav.GalleryView.Bounds.Height > 0);

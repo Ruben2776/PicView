@@ -394,7 +394,7 @@ public class GalleryItemLookTests
         }
         else
         {
-            tab.Gallery.Switcher.Start(docked: true);
+            tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         }
 
         var application = Application.Current!;

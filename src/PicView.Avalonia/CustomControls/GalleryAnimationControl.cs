@@ -33,7 +33,22 @@ public class GalleryAnimationControl : UserControl
     /// </summary>
     private GalleryAppearance _applied;
 
+    /// <summary>
+    /// Whether an Auto-hide overlay gallery is currently revealed on screen. Starts hidden until hover activates it.
+    /// </summary>
+    private bool _isOverlayRevealed;
+
     public bool IsInAnimation { get; private set; }
+
+    /// <summary>
+    /// Whether this control is currently operating in Auto-hide overlay mode.
+    /// </summary>
+    public bool IsOverlayActive => _applied is { IsShown: true, IsOverlay: true };
+
+    /// <summary>
+    /// Whether the Auto-hide overlay gallery is currently revealed and interactive.
+    /// </summary>
+    public bool IsOverlayRevealed => IsOverlayActive && _isOverlayRevealed;
 
     /// <summary>
     /// The width the panel gets once the Expanded Gallery fills the parent, for locking the wrap while the gallery
@@ -79,6 +94,7 @@ public class GalleryAnimationControl : UserControl
         }
 
         IsVisible = false; // Don't take up space initially
+        IsHitTestVisible = false;
         Width = Height = 0; // Make sure it has no size before animation
 
         // Before the subscriptions, so a tab already expanded when its view loads fills the parent
@@ -143,7 +159,23 @@ public class GalleryAnimationControl : UserControl
             try
             {
                 IsInAnimation = true;
-                if (change.Animate && !Settings.Animation!.DisableGalleryAnimation &&
+                if (to.IsOverlay)
+                {
+                    // Auto-hide overlay starts hidden until hover reveals it; when returning from Expanded, shrink
+                    // straight to hidden over the full content panel instead of docking into layout space
+                    _isOverlayRevealed = false;
+                    if (change.Animate && from.Mode is GalleryMode.Expanded &&
+                        !Settings.Animation!.DisableGalleryAnimation &&
+                        GalleryTransition.For(GalleryMode.Expanded, GalleryMode.Closed) is { } closeTransition)
+                    {
+                        GalleryOverlayDockPanel.SetIsOverlay(this, true);
+                        await Animate(from, to with { IsShown = false, Mode = GalleryMode.Closed, Extent = 0 },
+                            closeTransition).ConfigureAwait(true);
+                    }
+
+                    ShowWithoutAnimation(to);
+                }
+                else if (change.Animate && !Settings.Animation!.DisableGalleryAnimation &&
                     GalleryTransition.For(from.Mode, to.Mode) is { } transition)
                 {
                     await Animate(from, to, transition).ConfigureAwait(true);
@@ -198,17 +230,49 @@ public class GalleryAnimationControl : UserControl
             return;
         }
 
+        if (appearance.IsOverlay != _applied.IsOverlay)
+        {
+            _isOverlayRevealed = false;
+        }
+
         Apply(appearance);
         SetExtent(appearance);
         _itemsPanel?.InvalidateMeasure();
-        _viewer?.ScrollToCenterOfCurrentItem();
+        if (!appearance.IsOverlay || _isOverlayRevealed)
+        {
+            _viewer?.ScrollToCenterOfCurrentItem();
+        }
+    }
+
+    /// <summary>
+    /// Shows or hides an Auto-hide overlay gallery without changing its <see cref="GalleryMode"/> or touching sibling
+    /// layout bounds. Does nothing when the gallery is not in overlay mode.
+    /// </summary>
+    public void SetOverlayRevealed(bool revealed)
+    {
+        if (!IsOverlayActive || _isOverlayRevealed == revealed)
+        {
+            return;
+        }
+
+        _isOverlayRevealed = revealed;
+        IsVisible = revealed;
+        IsHitTestVisible = revealed;
+        SetExtent(_applied);
+        if (revealed)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                _viewer?.ScrollToCenterOfCurrentItem();
+            }, DispatcherPriority.Render);
+        }
     }
 
     private void ShowWithoutAnimation(GalleryAppearance appearance)
     {
         Apply(appearance);
         SetExtent(appearance);
-        if (appearance.Mode is GalleryMode.Docked)
+        if (appearance.Mode is GalleryMode.Docked && (!appearance.IsOverlay || _isOverlayRevealed))
         {
             Dispatcher.UIThread.Post(() =>
             {
@@ -225,7 +289,10 @@ public class GalleryAnimationControl : UserControl
     {
         if (!appearance.IsShown)
         {
+            _isOverlayRevealed = false;
+            GalleryOverlayDockPanel.SetIsOverlay(this, false);
             IsVisible = false;
+            IsHitTestVisible = false;
             _applied = appearance;
             return;
         }
@@ -259,6 +326,7 @@ public class GalleryAnimationControl : UserControl
         Classes.Set("dockTop", docked && appearance.Dock is GalleryDockPosition.Top);
         Classes.Set("dockLeft", docked && appearance.Dock is GalleryDockPosition.Left);
         Classes.Set("dockRight", docked && appearance.Dock is GalleryDockPosition.Right);
+        GalleryOverlayDockPanel.SetIsOverlay(this, appearance.IsOverlay);
         BorderThickness = ToThickness(appearance.Border);
         DockPanel.SetDock(this, appearance.Dock switch
         {
@@ -277,7 +345,9 @@ public class GalleryAnimationControl : UserControl
             _viewer?.SetVerticalScrolling();
         }
 
-        IsVisible = true;
+        var visible = !appearance.IsOverlay || _isOverlayRevealed;
+        IsVisible = visible;
+        IsHitTestVisible = visible;
         _applied = appearance;
     }
 
@@ -287,6 +357,12 @@ public class GalleryAnimationControl : UserControl
     /// </summary>
     private void SetExtent(GalleryAppearance appearance)
     {
+        if (appearance.IsOverlay && !_isOverlayRevealed)
+        {
+            Width = Height = 0;
+            return;
+        }
+
         var horizontalDock = appearance.Dock is GalleryDockPosition.Top or GalleryDockPosition.Bottom;
         switch (appearance.Mode)
         {

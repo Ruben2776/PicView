@@ -433,7 +433,7 @@ public class GallerySettingsViewTests
         var gallery = window.WindowTabs.ActiveTab.Value.Gallery;
         gallery.Initialize(window.GallerySettings);
         window.WindowSettings.Gallery.DockPosition.Value = position;
-        gallery.Switcher.Start(docked: true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Dispatcher.UIThread.RunJobs();
     }
 

@@ -695,7 +695,7 @@ public sealed class GalleryTileSharpeningTests : IDisposable
         _tab.Gallery.Initialize(_core.GallerySettings);
         if (docked)
         {
-            _tab.Gallery.Switcher.Start(docked: true);
+            _tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         }
         else
         {
@@ -703,7 +703,7 @@ public sealed class GalleryTileSharpeningTests : IDisposable
             // Expanded from docked, toggling it again docks it
             if (dockedFirst)
             {
-                _tab.Gallery.Switcher.Start(docked: true);
+                _tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
             }
 
             _tab.Gallery.Switcher.ToggleExpanded();

@@ -122,7 +122,7 @@ public sealed class GalleryMotionPhotoDetectionTests : IDisposable
             Model = new ImageModel { FileInfo = new FileInfo(Path.Combine(_directory, "shown.jpg")) }
         };
         tab.Initialize();
-        tab.Gallery.Switcher.Start(true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         tab.ImageIterator.Initialize([file]);
         WaitUntil(() => tab.Gallery.LoadingState is GalleryLoadingState.Loaded && tab.Gallery.GalleryItems.Count is 1);
         return tab.Gallery.GalleryItems[0];

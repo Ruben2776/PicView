@@ -206,7 +206,9 @@ public abstract class TabFixture : IDisposable
     protected void ShowGallery(TabViewModel tab, GalleryMode mode)
     {
         tab.Gallery.Initialize(_core.GallerySettings);
-        tab.Gallery.Switcher.Start(docked: mode is GalleryMode.Docked);
+        tab.Gallery.Switcher.Start(mode is GalleryMode.Docked
+            ? GalleryThumbDockMode.AlwaysVisible
+            : GalleryThumbDockMode.AlwaysHidden);
         if (mode is GalleryMode.Expanded)
         {
             tab.Gallery.Switcher.ToggleExpanded();

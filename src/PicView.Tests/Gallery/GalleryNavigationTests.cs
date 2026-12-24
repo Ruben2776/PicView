@@ -107,7 +107,7 @@ public class GalleryNavigationTests
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Initialize();
         tab.Gallery.Initialize(core.GallerySettings);
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         if (expanded)
         {
             tab.Gallery.Switcher.ToggleExpanded();
