@@ -312,7 +312,7 @@ public static class FileHistoryManager
                 return;
             }
 
-            var entryIndex = _entries.FindIndex(x => string.Equals(x.Path, path, StringComparison.Ordinal));
+            var entryIndex = _entries.FindIndex(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase));
             if (entryIndex < 0 || _entries[entryIndex].IsPinned == isPinned)
             {
                 return;
@@ -470,7 +470,7 @@ public static class FileHistoryManager
                 return false;
             }
 
-            var index = _entries.FindIndex(e => string.Equals(e.Path, path, StringComparison.Ordinal));
+            var index = _entries.FindIndex(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase));
             if (index < 0)
             {
                 return false;
