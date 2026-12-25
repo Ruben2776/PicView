@@ -5,6 +5,11 @@ namespace PicView.Core.WindowsNT.Printing;
 
 public static class Win32Print
 {
+    /// <summary>
+    /// The characters DC_PAPERNAMES gives each paper name.
+    /// </summary>
+    private const int PaperNameLength = 64;
+
     public static List<string> GetAvailablePrinters()
     {
         var printers = new List<string>();
@@ -81,15 +86,14 @@ public static class Win32Print
             return names;
         }
 
-        // DC_PAPERNAMES returns an array of char[64]
-        var pAddr = Marshal.AllocHGlobal(count * 64 * 2);
+        var pAddr = Marshal.AllocHGlobal(count * PaperNameLength * sizeof(char));
         try
         {
             if (NativeMethods.DeviceCapabilitiesW(printerName, null!, NativeMethods.DC_PAPERNAMES, pAddr, IntPtr.Zero) != -1)
             {
                 for (var i = 0; i < count; i++)
                 {
-                    var name = Marshal.PtrToStringUni(IntPtr.Add(pAddr, i * 64 * 2), 64).TrimEnd('\0', ' ');
+                    var name = ReadPaperName(pAddr, i);
                     if (!string.IsNullOrEmpty(name))
                     {
                         names.Add(name);
@@ -107,6 +111,18 @@ public static class Win32Print
         }
 
         return names;
+    }
+
+    /// <summary>
+    /// Reads one name from a DC_PAPERNAMES buffer, which holds <see cref="PaperNameLength"/> characters for each paper.
+    /// A name that fills them all has no null terminator.
+    /// </summary>
+    internal static unsafe string ReadPaperName(IntPtr names, int index)
+    {
+        // Characters after the terminator are whatever the driver or the unmanaged buffer held before
+        var name = new ReadOnlySpan<char>((char*)names + index * PaperNameLength, PaperNameLength);
+        var end = name.IndexOf('\0');
+        return (end < 0 ? name : name[..end]).TrimEnd(' ').ToString();
     }
 
     /// <summary>
@@ -266,8 +282,8 @@ public static class Win32Print
             return null;
         }
 
-        // DC_PAPERNAMES gives a char[64] for each paper, and DC_PAPERS the WORD id of each, in the same order
-        var names = Marshal.AllocHGlobal(count * 64 * 2);
+        // DC_PAPERS gives the WORD id of each paper, in the same order as DC_PAPERNAMES
+        var names = Marshal.AllocHGlobal(count * PaperNameLength * sizeof(char));
         var ids = Marshal.AllocHGlobal(count * 2);
         try
         {
@@ -279,7 +295,7 @@ public static class Win32Print
 
             for (var i = 0; i < count; i++)
             {
-                var name = Marshal.PtrToStringUni(IntPtr.Add(names, i * 64 * 2), 64).TrimEnd('\0', ' ');
+                var name = ReadPaperName(names, i);
                 if (string.Equals(name, paperSize, StringComparison.Ordinal))
                 {
                     return Marshal.ReadInt16(ids, i * 2);
