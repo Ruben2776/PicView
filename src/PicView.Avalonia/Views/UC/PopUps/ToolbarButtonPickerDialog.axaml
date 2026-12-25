@@ -1,11 +1,12 @@
 ﻿<customControls:AnimatedPopUp
+    Background="{DynamicResource BottomBarBackgroundColor}"
     x:Class="PicView.Avalonia.Views.UC.PopUps.ToolbarButtonPickerDialog"
     x:DataType="viewModels:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Border Background="{DynamicResource BottomBarBackgroundColor}" CornerRadius="8">
+    <customControls:AnimatedPopUp.Content>
         <Panel>
 
             <StackPanel Orientation="Horizontal">
@@ -52,8 +53,8 @@
 
             <!--  Close  -->
             <customControls:IconButton
-                Background="{DynamicResource BottomBarBackgroundColor}"
-                BorderBrush="{DynamicResource BottomBarBorderColor}"
+                Background="{DynamicResource PopUpBackgroundColor}"
+                BorderBrush="{DynamicResource PopUpMainBorderColor}"
                 BorderThickness="1"
                 Classes="hover"
                 CornerRadius="50"
@@ -123,5 +124,5 @@
                 </Button>
             </DockPanel>
         </Panel>
-    </Border>
+    </customControls:AnimatedPopUp.Content>
 </customControls:AnimatedPopUp>

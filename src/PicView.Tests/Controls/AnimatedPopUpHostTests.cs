@@ -1,7 +1,15 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Avalonia.Threading;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Views.UC.PopUps;
+using PicView.Core.ColorHandling;
+using PicView.Tests.UI;
 
 namespace PicView.Tests.Controls;
 
@@ -73,6 +81,45 @@ public class AnimatedPopUpHostTests
 
         Assert.True(closing.IsCompleted);
         Assert.DoesNotContain(popUp, host.Children);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ThemeChoice.Glass)]
+    [InlineData(ThemeChoice.Light)]
+    [InlineData(ThemeChoice.Dark)]
+    public void Search_CloseButtonReceivesInputBeyondThePopUpEdges(ThemeChoice theme)
+    {
+        Settings.Animation!.DisableMenuAnimation = true;
+        ThemeChoices.Write(Settings.Theme, theme);
+        TabViewsHarness.WithWindow((window, _, _) =>
+        {
+            window.Width = 600;
+            window.Height = 300;
+            window.RequestedThemeVariant = theme switch
+            {
+                ThemeChoice.Glass => ThemeManager.GlassVariant,
+                ThemeChoice.Light => ThemeVariant.Light,
+                _ => ThemeVariant.Dark
+            };
+            ThemeManager.ApplyBackdrop(window);
+            var dialog = new FileSearchDialog();
+            window.Content = dialog;
+            TabViewsHarness.Settle(window);
+            // Hit testing uses the last rendered frame.
+            using var frame = window.CaptureRenderedFrame();
+            Assert.NotNull(frame);
+
+            // Both points are inside the circular button but outside the panel behind it.
+            var close = dialog.CloseButton;
+            CheckHit(new Point(close.Bounds.Width / 2, 5));
+            CheckHit(new Point(close.Bounds.Width - 5, close.Bounds.Height / 2));
+
+            void CheckHit(Point point)
+            {
+                var hit = window.InputHitTest(close.TranslatePoint(point, window)!.Value) as Visual;
+                Assert.Same(close, hit?.FindAncestorOfType<IconButton>(includeSelf: true));
+            }
+        });
     }
 
     private static Control[] Parts(AnimatedPopUp popUp)

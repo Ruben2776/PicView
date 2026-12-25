@@ -1,5 +1,6 @@
 <customControls:AnimatedPopUp
     ClickingOutsideCloses="True"
+    Padding="8"
     x:Class="PicView.Avalonia.Views.UC.Interactable.DateTimePopup"
     xmlns="https://github.com/avaloniaui"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"

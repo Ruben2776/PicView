@@ -1,5 +1,4 @@
 ﻿<customControls:AnimatedPopUp
-    Background="Transparent"
     ContextMenu="{StaticResource MainMenu}"
     ZIndex="99"
     x:Class="PicView.Avalonia.Views.UC.PopUps.FileSearchDialog"
@@ -87,7 +86,8 @@
                 BorderBrush="{DynamicResource MenuBorderColor}"
                 BorderThickness="0,1,1,1"
                 CornerRadius="6"
-                IsVisible="{Binding !!$parent[popUps:FileSearchDialog].FilteredFileInfos.Value.Count}">
+                IsVisible="{Binding !!#SearchItemsControl.ItemCount}"
+                Margin="12,0,12,10">
                 <customControls:AutoScrollViewer MaxHeight="550">
                     <Border
                         Background="{DynamicResource MenuBackgroundColor}"

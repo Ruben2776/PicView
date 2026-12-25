@@ -4,6 +4,7 @@
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     x:ClassModifier="internal">
     <ControlTheme x:Key="{x:Type customControls:AnimatedPopUp}" TargetType="customControls:AnimatedPopUp">
+        <Setter Property="Background" Value="{DynamicResource PopUpBackgroundColor}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel x:Name="PART_Overlay" Background="{DynamicResource PopUpOverlayColor}">
@@ -12,12 +13,18 @@
                         Margin="20"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center">
-                        <ContentControl
-                            Classes="floatingSurface"
-                            Background="{DynamicResource PopUpBackgroundColor}"
-                            BorderBrush="{DynamicResource PopUpMainBorderColor}"
-                            Padding="{TemplateBinding Padding}"
-                            Content="{TemplateBinding Content}" />
+                        <!-- The close button extends beyond the rounded surface. Only clip the backdrop. -->
+                        <Panel>
+                            <ContentControl
+                                x:Name="Surface"
+                                Classes="floatingSurface"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource PopUpMainBorderColor}" />
+                            <ContentPresenter
+                                Margin="{Binding #Surface.BorderThickness}"
+                                Padding="{TemplateBinding Padding}"
+                                Content="{TemplateBinding Content}" />
+                        </Panel>
                     </Border>
                 </Panel>
             </ControlTemplate>
