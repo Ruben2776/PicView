@@ -1,5 +1,6 @@
 using ImageMagick;
 using PicView.Core.BatchResize;
+using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 
@@ -164,6 +165,71 @@ public class BatchResizerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_WhenAThumbnailFolderIsBlocked_ReportsItAsAThumbnailAndWritesLaterOnes()
+    {
+        var file = CreateImage("photo.png", 100, 50);
+        Directory.CreateDirectory(_output);
+        await File.WriteAllTextAsync(Path.Combine(_output, "small"), "", TestContext.Current.CancellationToken);
+        var entries = new List<BatchLogEntry>();
+        var job = Job([file]) with
+        {
+            Resize = ResizeMode.Width,
+            Width = 80,
+            Thumbnails =
+            [
+                new BatchThumbnail("small", ThumbnailSize.Width, 20),
+                new BatchThumbnail("large", ThumbnailSize.Width, 60)
+            ]
+        };
+
+        await BatchResizer.RunAsync(job, Collect(entries), TestContext.Current.CancellationToken);
+
+        Assert.True(File.Exists(Path.Combine(_output, "photo.png")));
+        Assert.True(File.Exists(Path.Combine(_output, "large", "photo.png")));
+        Assert.Equal(3, entries.Count);
+        Assert.Single(entries, entry => !entry.IsThumbnail);
+        var failed = Assert.Single(entries, entry => string.Equals(entry.NewSize, "--", StringComparison.Ordinal));
+        Assert.True(failed.IsThumbnail);
+        Assert.Contains("small", failed.FileName, StringComparison.Ordinal);
+        Assert.Contains(entries, entry =>
+            entry.IsThumbnail && !string.Equals(entry.NewSize, "--", StringComparison.Ordinal) &&
+            entry.FileName.Contains("large", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RunAsync_AnimatedFile_WhenAThumbnailFolderIsBlocked_ReportsItAsAThumbnailAndWritesLaterOnes()
+    {
+        var file = CreateAnimatedGif("photo.gif", 100, 50);
+        Assert.True(ImageAnalyzer.IsAnimated(file));
+        Directory.CreateDirectory(_output);
+        await File.WriteAllTextAsync(Path.Combine(_output, "small"), "", TestContext.Current.CancellationToken);
+        var entries = new List<BatchLogEntry>();
+        var job = Job([file]) with
+        {
+            Resize = ResizeMode.Width,
+            Width = 80,
+            Thumbnails =
+            [
+                new BatchThumbnail("small", ThumbnailSize.Width, 20),
+                new BatchThumbnail("large", ThumbnailSize.Width, 60)
+            ]
+        };
+
+        await BatchResizer.RunAsync(job, Collect(entries), TestContext.Current.CancellationToken);
+
+        Assert.True(File.Exists(Path.Combine(_output, "photo.gif")));
+        Assert.True(File.Exists(Path.Combine(_output, "large", "photo.gif")));
+        Assert.Equal(3, entries.Count);
+        Assert.Single(entries, entry => !entry.IsThumbnail);
+        var failed = Assert.Single(entries, entry => string.Equals(entry.NewSize, "--", StringComparison.Ordinal));
+        Assert.True(failed.IsThumbnail);
+        Assert.Contains("small", failed.FileName, StringComparison.Ordinal);
+        Assert.Contains(entries, entry =>
+            entry.IsThumbnail && !string.Equals(entry.NewSize, "--", StringComparison.Ordinal) &&
+            entry.FileName.Contains("large", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task RunAsync_IntoTheSourceFolder_BacksUpEachFileBeforeOverwritingIt()
     {
         var file = CreateImage("photo.png", 100, 50);
@@ -258,6 +324,16 @@ public class BatchResizerTests : IDisposable
         var path = Path.Combine(_source, name);
         using var image = new MagickImage(MagickColors.White, width, height);
         image.Write(path);
+        return new FileInfo(path);
+    }
+
+    private FileInfo CreateAnimatedGif(string name, uint width, uint height)
+    {
+        var path = Path.Combine(_source, name);
+        using var frames = new MagickImageCollection();
+        frames.Add(new MagickImage(MagickColors.White, width, height));
+        frames.Add(new MagickImage(MagickColors.Black, width, height));
+        frames.Write(path, MagickFormat.Gif);
         return new FileInfo(path);
     }
 }

@@ -76,19 +76,11 @@ public static class BatchResizer
 
         foreach (var thumbnail in job.Thumbnails)
         {
-            using var image = source.Clone();
-            Resize(image, thumbnail);
-            var folder = Path.Combine(job.OutputFolder, thumbnail.Subfolder);
-            Directory.CreateDirectory(folder);
-            var destination = Path.Combine(folder, name);
-            backup.Save(destination);
-            Write(image, destination, job);
-            report(new BatchLogEntry
+            WriteThumbnail(job, thumbnail, name, logName, oldSize, backup, report, destination =>
             {
-                FileName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}",
-                OldSize = oldSize,
-                NewSize = SizeOf(destination),
-                IsThumbnail = true
+                using var image = source.Clone();
+                Resize(image, thumbnail);
+                Write(image, destination, job);
             });
         }
     }
@@ -110,21 +102,52 @@ public static class BatchResizer
 
         foreach (var thumbnail in job.Thumbnails)
         {
-            using var frames = source.Clone();
-            Resize(frames, thumbnail);
+            WriteThumbnail(job, thumbnail, name, logName, oldSize, backup, report, destination =>
+            {
+                using var frames = source.Clone();
+                Resize(frames, thumbnail);
+                Write(frames, destination, job);
+            });
+        }
+    }
+
+    /// <summary>
+    /// Writes one Batch Thumbnail, reporting its own failure so the other thumbnails of the file still run.
+    /// </summary>
+    private static void WriteThumbnail(BatchResizeJob job, BatchThumbnail thumbnail, string name, string logName,
+        string oldSize, Backup backup, Action<BatchLogEntry> report, Action<string> write)
+    {
+        var thumbnailName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}";
+        BatchLogEntry entry;
+        try
+        {
             var folder = Path.Combine(job.OutputFolder, thumbnail.Subfolder);
             Directory.CreateDirectory(folder);
             var destination = Path.Combine(folder, name);
             backup.Save(destination);
-            Write(frames, destination, job);
-            report(new BatchLogEntry
+            write(destination);
+            entry = new BatchLogEntry
             {
-                FileName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}",
+                FileName = thumbnailName,
                 OldSize = oldSize,
                 NewSize = SizeOf(destination),
                 IsThumbnail = true
-            });
+            };
         }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            DebugHelper.LogDebug(nameof(BatchResizer), nameof(WriteThumbnail), e);
+            report(new BatchLogEntry
+            {
+                FileName = thumbnailName + Environment.NewLine + e.Message,
+                OldSize = oldSize,
+                NewSize = "--",
+                IsThumbnail = true
+            });
+            return;
+        }
+
+        report(entry);
     }
 
     private static bool SupportsAnimation(string outputName, ConversionTarget conversion)
