@@ -65,24 +65,14 @@ public static class Base64Decoder
             return false;
         }
 
-        if (source.StartsWith("data:image/webp;base64,", StringComparison.OrdinalIgnoreCase))
+        if (source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
         {
-            source = source["data:image/webp;base64,".Length..];
-        }
-
-        if (source.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase))
-        {
-            source = source["data:image/jpeg;base64,".Length..];
-        }
-        
-        if (source.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase))
-        {
-            source = source["data:image/png;base64,".Length..];
-        }
-        
-        if (source.StartsWith("data:image/gif;base64,", StringComparison.OrdinalIgnoreCase))
-        {
-            source = source["data:image/gif;base64,".Length..];
+            var commaIndex = source.IndexOf(',');
+            if (commaIndex > 0 &&
+                source.AsSpan(0, commaIndex).EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
+            {
+                source = source[(commaIndex + 1)..];
+            }
         }
 
         var buffer = new Span<byte>(new byte[source.Length]);
