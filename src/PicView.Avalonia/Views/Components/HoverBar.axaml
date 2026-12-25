@@ -10,11 +10,10 @@
     xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Border
+    <ContentControl
         Background="{DynamicResource HoverBarBackgroundColor}"
         BorderBrush="{DynamicResource HoverBarBorderColor}"
-        BorderThickness="1"
-        CornerRadius="6"
+        Classes="floatingSurface hoverBar"
         Height="37"
         Margin="0,0,0,61.5"
         MaxWidth="775"
@@ -215,5 +214,5 @@
                 Maximum="{CompiledBinding MaxIndex.Value}"
                 x:Name="ProgressBar" />
         </DockPanel>
-    </Border>
+    </ContentControl>
 </UserControl>

@@ -32,7 +32,7 @@ public partial class OpenWithView : Window
     public void Start()
     {
         ThemeManager.ApplyBackdrop(this, MainPanel);
-        if (!Settings.Theme.Dark && !Settings.Theme.GlassTheme)
+        if (!ThemeManager.IsDark)
         {
             MainPanel.Background = UIHelper.GetMenuBackgroundColor();
         }

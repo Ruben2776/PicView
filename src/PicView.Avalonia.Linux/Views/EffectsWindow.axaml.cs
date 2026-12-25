@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Views.Main;
@@ -12,6 +13,7 @@ public partial class EffectsWindow : GenericWindow, IToolWindowShell
     {
         DataContext = vm;
         InitializeComponent();
+        ThemeManager.ApplyBackdrop(this, ToolHost);
         // The title bar's Clear Effects does what the same item in the view's context menu does
         ClearEffectsItem.Click += async (_, _) =>
         {

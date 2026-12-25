@@ -72,7 +72,8 @@ public sealed class ExtraSettings
     public BindableReactiveProperty<int> ThemeIndex { get; } = new((int)ThemeChoices.Of(Settings.Theme));
 
     /// <summary>The window backdrop, the index of <see cref="WindowBackdrop"/>.</summary>
-    public BindableReactiveProperty<int> WindowBackdropIndex { get; } = new((int)WindowBackdrops.Current);
+    public BindableReactiveProperty<int> WindowBackdropIndex { get; } =
+        new((int)WindowBackdrops.SavedChoice(Settings.Theme, WindowBackdrops.IsMicaSupported));
 
     /// <summary>
     /// The color theme, the index of <see cref="ColorOptions"/>. Changing it stops matching the system accent.

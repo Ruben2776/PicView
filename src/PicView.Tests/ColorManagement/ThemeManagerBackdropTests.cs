@@ -1,9 +1,14 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.ColorManagement;
+using PicView.Avalonia.CustomControls.Acrylic;
 using PicView.Avalonia.Views.Components;
 using PicView.Core.ColorHandling;
 
@@ -211,10 +216,11 @@ public class ThemeManagerBackdropTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false, false, true)]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    public void Blur_IsTintedLightOnlyInTheLightTheme(bool dark, bool glass, bool isLight)
+    [InlineData(false, false, "#E7E9EC")]
+    [InlineData(true, false, "#000000")]
+    [InlineData(false, true, "#DAEAF8")]
+    [InlineData(true, true, "#DAEAF8")]
+    public void Blur_UsesTheTintOfTheChosenTheme(bool dark, bool glass, string expectedTint)
     {
         Settings.Theme.Dark = dark;
         Settings.Theme.GlassTheme = glass;
@@ -227,12 +233,99 @@ public class ThemeManagerBackdropTests
             var tint = window.GetVisualDescendants().OfType<ExperimentalAcrylicBorder>()
                 .First(static b => b.Name is "PART_AcrylicBorder").Material.TintColor;
 
-            Assert.Equal(isLight, window.Classes.Contains(ThemeManager.BackdropLightClass));
-            Assert.Equal(!isLight, tint == Colors.Black);
+            Assert.Equal(!dark && !glass, window.Classes.Contains(ThemeManager.BackdropLightClass));
+            Assert.Equal(glass, window.Classes.Contains(ThemeManager.GlassClass));
+            Assert.Equal(Color.Parse(expectedTint), tint);
         }
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void GlassPalette_UsesTranslucentSurfacesOverAnOpaqueFallback()
+    {
+        var application = Application.Current!;
+        var variant = ThemeManager.GlassVariant;
+        Assert.True(application.TryGetResource("WindowFallbackColor", variant, out var fallback));
+        Assert.Equal(byte.MaxValue, Assert.IsType<Color>(fallback).A);
+
+        string[] surfaces =
+        [
+            "WindowMainBackgroundColor", "WindowTitleBackgroundColor", "TitleBarBackgroundColor",
+            "BottomBarBackgroundColor", "StartUpMenuBackground"
+        ];
+        foreach (var key in surfaces)
+        {
+            Assert.True(application.TryGetResource(key, variant, out var value), key);
+            var brush = Assert.IsAssignableFrom<IGradientBrush>(value);
+            Assert.Contains(brush.GradientStops, stop => stop.Color.A is > 0 and < 255);
+        }
+    }
+
+    [AvaloniaFact]
+    public void HoverBar_SwitchingGlassOnAndOff_BlursOnlyInGlass()
+    {
+        var application = Application.Current!;
+        var previousTheme = application.RequestedThemeVariant;
+        var bar = new HoverBar { IsVisible = true, Opacity = 1 };
+        var stripe = new Border { Background = Brushes.Coral, Width = 380 };
+        var window = new Window
+        {
+            Width = 850,
+            Height = 200,
+            Content = new Panel
+            {
+                Children =
+                {
+                    new Border { Background = Brushes.DarkSlateBlue },
+                    stripe,
+                    bar
+                }
+            }
+        };
+        try
+        {
+            Switch(ThemeChoice.Light);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(bar.GetVisualDescendants().OfType<AcrylicBackdrop>());
+
+            Switch(ThemeChoice.Glass);
+            var frost = Assert.Single(bar.GetVisualDescendants().OfType<AcrylicBackdrop>());
+            Assert.False(frost.IsHitTestVisible);
+            Assert.True(frost.Bounds.Width > 0);
+            using var frame = window.CaptureRenderedFrame();
+            Assert.NotNull(frame);
+            // The stripe ends under the plain part of the track. A blurred edge has intermediate
+            // colors there, while a transparent fill would preserve the sharp step.
+            using (var buffer = frame.Lock())
+            {
+                var edge = (int)stripe.Bounds.Right;
+                var row = buffer.Size.Height / 2 * buffer.RowBytes;
+                var red = buffer.Format == PixelFormat.Rgba8888 ? 0 : 2;
+                int RedAt(int x) => Marshal.ReadByte(buffer.Address, row + x * 4 + red);
+
+                Assert.InRange(RedAt(edge), RedAt(edge + 20) + 3, RedAt(edge - 20) - 3);
+            }
+
+            Switch(ThemeChoice.Dark);
+            Assert.Empty(bar.GetVisualDescendants().OfType<AcrylicBackdrop>());
+            Assert.False(window.Classes.Contains(ThemeManager.GlassClass));
+        }
+        finally
+        {
+            window.Close();
+            application.RequestedThemeVariant = previousTheme;
+        }
+
+        void Switch(ThemeChoice choice)
+        {
+            ThemeChoices.Write(Settings.Theme, choice);
+            ThemeManager.ApplyTheme();
+            ThemeManager.ApplyBackdrop(window);
+            Dispatcher.UIThread.RunJobs();
         }
     }
 

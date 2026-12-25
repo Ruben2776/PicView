@@ -56,14 +56,11 @@
                                                   Mode=OneWay}"
                         Foreground="{DynamicResource MainTextColor}"
                         x:Name="LightThemeBox" />
-                    <ComboBoxItem IsEnabled="False" x:Name="GlassThemeBox">
-                        <TextBlock Classes="txt" Foreground="{DynamicResource MainTextColor}">
-                            <TextBlock.Inlines>
-                                <Run Text="{CompiledBinding Translation.GlassTheme.Value, Mode=OneWay}" />
-                                <Run FontStyle="Italic" Text=" (beta)" />
-                            </TextBlock.Inlines>
-                        </TextBlock>
-                    </ComboBoxItem>
+                    <ComboBoxItem
+                        Content="{CompiledBinding Translation.GlassTheme.Value,
+                                                  Mode=OneWay}"
+                        Foreground="{DynamicResource MainTextColor}"
+                        x:Name="GlassThemeBox" />
                 </ComboBox>
 
 
@@ -451,10 +448,22 @@
                     Text="{CompiledBinding Translation.WindowBackdrop.Value,
                                            Mode=OneWay}" />
 
+                <!-- Glass always blurs. Keep the saved choice bound while showing the effective backdrop. -->
+                <TextBlock
+                    Classes="txt"
+                    IsVisible="{CompiledBinding GlobalSettings.Extra.ThemeIndex.Value,
+                                                Converter={StaticResource IntToEnumBoolConverter},
+                                                ConverterParameter={x:Static color:ThemeChoice.Glass}}"
+                    Margin="0,6,0,10"
+                    Padding="6,8"
+                    Text="{CompiledBinding Translation.Blur.Value, Mode=OneWay}"
+                    Width="300"
+                    x:Name="GlassBackdrop" />
                 <ComboBox
                     BorderThickness="1"
                     FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                     Foreground="{DynamicResource MainTextColor}"
+                    IsVisible="{CompiledBinding !#GlassBackdrop.IsVisible}"
                     Margin="0,6,0,10"
                     Padding="5,7,0,7"
                     SelectedIndex="{CompiledBinding GlobalSettings.Extra.WindowBackdropIndex.Value,

@@ -132,6 +132,20 @@
         <Setter Property="Stroke" Value="#48000000" />
     </Style>
 
+    <Style Selector="ContentControl.floatingSurface">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Style Selector="^.hoverBar">
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+    </Style>
+
+    <Style Selector="Panel.settingsSearch">
+        <Setter Property="Background" Value="{DynamicResource MenuBackgroundColor}" />
+    </Style>
+
     <Style Selector="Border.searchBorder">
         <Setter Property="Padding" Value="10, 7" />
         <Setter Property="BorderThickness" Value="1" />

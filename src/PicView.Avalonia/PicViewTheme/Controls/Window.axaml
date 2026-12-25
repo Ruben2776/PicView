@@ -51,6 +51,16 @@
             </Setter>
         </Style>
 
+        <Style Selector="^.glass /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
+            <Setter Property="Material">
+                <ExperimentalAcrylicMaterial
+                    BackgroundSource="Digger"
+                    MaterialOpacity="0.35"
+                    TintColor="#DAEAF8"
+                    TintOpacity="0.64" />
+            </Setter>
+        </Style>
+
         <!--  Set by ThemeManager.ApplyBackdrop for every backdrop but the blur, the default above. Tool windows get their background from it  -->
         <Style Selector="^.backdrop-transparent">
             <Setter Property="TransparencyLevelHint" Value="Transparent" />

@@ -447,7 +447,7 @@ public class RightToLeftLayoutTests
         var menu = new DropDownMenu(window) { DataContext = vm, IsOpen = true };
         window.Content = menu;
         Settle(window);
-        var border = menu.FindControl<Border>("MainBorder")!;
+        var border = menu.FindControl<ContentControl>("MainBorder")!;
         string[] headings = ["Favorites", "Recent files"];
         var texts = menu.GetVisualDescendants().OfType<TextBlock>().Where(t => headings.Contains(t.Text)).ToArray();
 

@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Media;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
@@ -14,10 +13,6 @@ public partial class ImageInfoWindow : GenericWindow, IToolWindowShell
         DataContext = viewModel;
         InitializeComponent();
         ThemeManager.ApplyBackdrop(this, ToolHost);
-        if (Settings.Theme.GlassTheme)
-        {
-            WindowBorder.Background = Brushes.Transparent;
-        }
     }
 
     public Control? ToolView

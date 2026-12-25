@@ -270,10 +270,7 @@ public class TextIconButton : Button
         // Make sure we operate on our private clone, not the public Icon property
         if (_localIconCopy?.Drawing is not DrawingGroup drawingGroup) return;
 
-        var isGlass = Settings.Theme?.GlassTheme == true;
-        var brush = isGlass
-            ? UIHelper.GetBrush("SecondaryTextColor")
-            : IconBrush;
+        var brush = IconBrush;
 
         foreach (var drawing in drawingGroup.Children)
         {
@@ -326,11 +323,6 @@ public class TextIconButton : Button
         {
             _textBlock.Foreground = IconBrush;
             _pathIcon.Foreground = Foreground;
-
-            if (Settings.Theme.GlassTheme)
-            {
-                return;
-            }
 
             if (_localIconCopy?.Drawing is not DrawingGroup drawingGroup)
             {

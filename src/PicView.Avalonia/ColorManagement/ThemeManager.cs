@@ -14,38 +14,43 @@ using PicView.Core.ViewModels;
 namespace PicView.Avalonia.ColorManagement;
 public static class ThemeManager
 {
+    /// <summary>Glass inherits Light's control defaults and supplies its own translucent surfaces.</summary>
+    public static ThemeVariant GlassVariant { get; } = new("Glass", ThemeVariant.Light);
+
+    /// <summary>Glass uses light controls even if Dark was selected before it.</summary>
+    public static bool IsDark => CurrentVariant == ThemeVariant.Dark;
+
+    private static ThemeVariant CurrentVariant => ThemeChoices.Of(Settings.Theme) switch
+    {
+        ThemeChoice.Glass => GlassVariant,
+        ThemeChoice.Light => ThemeVariant.Light,
+        _ => ThemeVariant.Dark
+    };
+
     /// <summary>
     /// Shows the theme the settings record holds, with its accent colors and backdrops.
     /// </summary>
     public static void ApplyTheme()
     {
-        // StyleInclude breaks trimming and AOT
-        Application.Current.RequestedThemeVariant =
-            CurrentTheme is ThemeChoice.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        Application.Current.RequestedThemeVariant = CurrentVariant;
 
         ColorManager.UpdateAccentColors();
         ApplyBackdrops();
     }
-
-    private static ThemeChoice CurrentTheme => ThemeChoices.Of(Settings.Theme);
 
     /// <summary>
     /// Sets the theme the application starts in, following the system appearance while <c>UseSystemTheme</c> is on.
     /// </summary>
     public static void DetermineTheme(Application application)
     {
-        if (Settings.Theme.GlassTheme)
-        {
-            application.RequestedThemeVariant = ThemeVariant.Light;
-        }
-        else if (Settings.Theme.UseSystemTheme)
+        if (Settings.Theme.UseSystemTheme && !Settings.Theme.GlassTheme)
         {
             ApplySystemTheme(application);
             Settings.Theme.UseSystemTheme = false;
         }
         else
         {
-            application.RequestedThemeVariant = Settings.Theme.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+            application.RequestedThemeVariant = CurrentVariant;
         }
     }
     
@@ -93,11 +98,12 @@ public static class ThemeManager
     public const string BackdropMicaClass = "backdrop-mica";
 
     /// <summary>
-    /// The style class, styled in the Window theme, that tints the blur light. Windows carry it in the light theme, next
-    /// to the class of their backdrop. The glass theme shares the light theme's variant but keeps the dark tint, which
-    /// its white text needs.
+    /// The window style class that selects the light theme's acrylic tint.
     /// </summary>
     public const string BackdropLightClass = "backdrop-light";
+
+    /// <summary>Selects the Glass window tint and the styles for controls inside the window.</summary>
+    public const string GlassClass = "glass";
 
     /// <summary>
     /// Whether windows show a material behind their content (the blur or Mica), so their backgrounds can stay clear.
@@ -150,7 +156,9 @@ public static class ThemeManager
         window.Classes.Set(BackdropNoneClass, backdrop == WindowBackdrop.None);
         window.Classes.Set(BackdropTransparentClass, backdrop == WindowBackdrop.Transparent);
         window.Classes.Set(BackdropMicaClass, backdrop == WindowBackdrop.Mica);
-        window.Classes.Set(BackdropLightClass, CurrentTheme is ThemeChoice.Light);
+        var variant = CurrentVariant;
+        window.Classes.Set(BackdropLightClass, variant == ThemeVariant.Light);
+        window.Classes.Set(GlassClass, variant == GlassVariant);
 
         if (!ToolWindowBackgrounds.TryGetValue(window, out var background))
         {

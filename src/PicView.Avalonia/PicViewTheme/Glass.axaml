@@ -1,0 +1,165 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:acrylic="using:PicView.Avalonia.CustomControls.Acrylic"
+    xmlns:components="using:PicView.Avalonia.Views.Components"
+    xmlns:controls="using:PicView.Avalonia.CustomControls"
+    xmlns:menu="using:PicView.Avalonia.Views.Menu"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Styles.Resources>
+        <!-- Opposing highlights make the edge visible against both a photograph and the desktop. -->
+        <LinearGradientBrush x:Key="GlassRim" StartPoint="10%,0%" EndPoint="90%,100%">
+            <GradientStop Color="#FFFFFFFF" Offset="0" />
+            <GradientStop Color="#9AFFFFFF" Offset="0.32" />
+            <GradientStop Color="#46557393" Offset="0.65" />
+            <GradientStop Color="#DCFFFFFF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GlassLens" StartPoint="0%,0%" EndPoint="30%,100%">
+            <GradientStop Color="#ECFFFFFF" Offset="0" />
+            <GradientStop Color="#C7F5FBFF" Offset="0.32" />
+            <GradientStop Color="#B9E6F1FF" Offset="0.84" />
+            <GradientStop Color="#D3F8FCFF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GlassTile" StartPoint="10%,0%" EndPoint="75%,100%">
+            <GradientStop Color="#92FFFFFF" Offset="0" />
+            <GradientStop Color="#51FFFFFF" Offset="0.55" />
+            <GradientStop Color="#42ECF6FF" Offset="1" />
+        </LinearGradientBrush>
+    </Styles.Resources>
+
+    <!-- The hover bar, drop-down menu and dialogs share a single blur per surface. The other
+         themes keep the ordinary content presenter and never instantiate an AcrylicBackdrop. -->
+    <Style Selector=":is(Window).glass ContentControl.floatingSurface">
+        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border
+                        BoxShadow="0 6 22 0 #49203150, 0 1 4 0 #34203D62"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        IsHitTestVisible="False" />
+                    <acrylic:AcrylicBackdrop CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False" />
+                    <Border
+                        Background="{StaticResource GlassLens}"
+                        BorderBrush="{StaticResource GlassRim}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        BoxShadow="inset 0 1 2 0 #C0FFFFFF, inset 0 -2 4 0 #70FFFFFF"
+                        ClipToBounds="True"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            Name="PART_ContentPresenter"
+                            Padding="{TemplateBinding Padding}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector=":is(Window).glass">
+        <Style Selector="^ ListBox#CategoriesListBox, ^ menu|DropDownMenu, ^ components|StartUpMenu Button">
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+        <!-- Keep the category list on one surface and lift the selected page. -->
+        <Style Selector="^ ListBox#CategoriesListBox /template/ Border#border">
+            <Setter Property="CornerRadius" Value="19" />
+            <Setter Property="Padding" Value="5" />
+            <Setter Property="Background" Value="{StaticResource GlassTile}" />
+            <Setter Property="BorderBrush" Value="{StaticResource GlassRim}" />
+            <Setter Property="BoxShadow" Value="0 3 12 0 #14203D62" />
+        </Style>
+        <Style Selector="^ ListBox#CategoriesListBox ListBoxItem">
+            <Setter Property="CornerRadius" Value="15" />
+            <Setter Property="ClipToBounds" Value="False" />
+            <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="#76FFFFFF" />
+            </Style>
+            <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{StaticResource GlassLens}" />
+                <Setter Property="BorderBrush" Value="{StaticResource GlassRim}" />
+                <Setter Property="BoxShadow" Value="0 2 6 0 #26203D62" />
+            </Style>
+            <Style Selector="^:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
+            </Style>
+        </Style>
+        <Style Selector="^ Panel.settingsSearch">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="^ Panel.settingsSearch TextBox#FilterBox /template/ Border#border">
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="Background" Value="#68FFFFFF" />
+            <Setter Property="BorderBrush" Value="{StaticResource GlassRim}" />
+            <Setter Property="BoxShadow" Value="inset 0 2 3 0 #1536597F" />
+        </Style>
+        <Style Selector="^ Panel.settingsSearch TextBox#FilterBox:focus /template/ Border#border">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
+        </Style>
+        <Style Selector="^ Border.searchBorder:not(.searchPulse)">
+            <Setter Property="Background" Value="{StaticResource GlassTile}" />
+            <Setter Property="BorderBrush" Value="{StaticResource GlassRim}" />
+        </Style>
+        <Style Selector="^ Border.searchBorder">
+            <Setter Property="Margin" Value="0,4" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="BoxShadow" Value="0 3 10 0 #12203D62, inset 0 1 1 0 #90FFFFFF" />
+        </Style>
+        <Style Selector="^ ComboBox">
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="{StaticResource GlassTile}" />
+            <Setter Property="BorderBrush" Value="{StaticResource GlassRim}" />
+        </Style>
+        <Style Selector="^ Button.ToolButtonStyle, ^ ToggleButton.ToolButtonStyle, ^ TextBox.TStyle">
+            <Setter Property="CornerRadius" Value="11" />
+        </Style>
+        <Style Selector="^ Button.colorBtn /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="BoxShadow" Value="inset 0 2 4 0 #75FFFFFF, inset 0 -2 4 0 #30334C6D, 0 2 4 0 #21344A6D" />
+        </Style>
+        <Style Selector="^ Button.settingsCategory /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="BorderBrush" Value="{StaticResource GlassRim}" />
+            <Setter Property="Background" Value="{StaticResource GlassTile}" />
+        </Style>
+
+        <!-- The image itself stays untouched. Only the controls take highlights and press feedback. -->
+        <Style Selector="^ components|StartUpMenu Button /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Background" Value="{StaticResource GlassTile}" />
+            <Setter Property="BorderBrush" Value="{StaticResource GlassRim}" />
+            <Setter Property="BoxShadow" Value="0 4 10 0 #26203D62, inset 0 1 2 0 #BCFFFFFF" />
+        </Style>
+        <Style Selector="^ components|StartUpMenu Button:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^ Button.settingsCategory:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource GlassLens}" />
+        </Style>
+        <Style Selector="^ controls|AnimatedPopUp controls|TextToggleButton">
+            <Setter Property="CornerRadius" Value="14" />
+        </Style>
+        <Style Selector="^ menu|DropDownMenu ContentControl.floatingSurface">
+            <Setter Property="Margin" Value="4,6" />
+        </Style>
+        <Style Selector="^ components|BottomBar :is(Button), ^ ContentControl.hoverBar RepeatButton, ^ components|StartUpMenu Button">
+            <Setter Property="CornerRadius" Value="18" />
+            <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" />
+                    </Transitions>
+                </Setter>
+            </Style>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="BoxShadow" Value="inset 0 1 2 0 #EDFFFFFF, inset 0 -1 2 0 #553B668E" />
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="RenderTransform" Value="scale(0.94)" />
+            </Style>
+        </Style>
+    </Style>
+</Styles>

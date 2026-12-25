@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Media;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.UI;
 using PicView.Core.ViewModels;
 
@@ -10,7 +11,7 @@ public partial class GalleryShortcut : UserControl
     public GalleryShortcut()
     {
         InitializeComponent();
-        if (!Settings.Theme.Dark)
+        if (!ThemeManager.IsDark)
         {
             ApplyLightTheme();
         }

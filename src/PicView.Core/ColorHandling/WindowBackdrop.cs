@@ -40,13 +40,12 @@ public static class WindowBackdrops
     /// The backdrop <paramref name="theme"/> asks for. The glass theme always blurs; otherwise no transparency wins,
     /// then Mica (a blur where Mica is not supported), then the blur, and with none of them the window is transparent.
     /// </summary>
-    public static WindowBackdrop FromSettings(Theme theme, bool isMicaSupported)
-    {
-        if (theme.GlassTheme)
-        {
-            return WindowBackdrop.Blur;
-        }
+    public static WindowBackdrop FromSettings(Theme theme, bool isMicaSupported) =>
+        theme.GlassTheme ? WindowBackdrop.Blur : SavedChoice(theme, isMicaSupported);
 
+    /// <summary>The backdrop the picker returns to when leaving Glass, even after a restart.</summary>
+    internal static WindowBackdrop SavedChoice(Theme theme, bool isMicaSupported)
+    {
         if (theme.UseNoTransparency)
         {
             return WindowBackdrop.None;

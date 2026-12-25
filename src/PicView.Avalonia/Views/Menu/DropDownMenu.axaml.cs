@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using ObservableCollections;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.UI;
 using PicView.Core.DebugTools;
@@ -28,7 +29,7 @@ public partial class DropDownMenu : AnimatedMenu
         vm.Favorites ??= new FavoritesViewModel(vm);
         InitializeComponent();
         Loaded += OnLoaded;
-        if (!Settings.Theme.Dark)
+        if (!ThemeManager.IsDark)
         {
             ApplyLightTheme();
         }

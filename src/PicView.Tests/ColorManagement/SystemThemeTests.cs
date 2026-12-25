@@ -63,7 +63,7 @@ public class SystemThemeTests
     }
 
     [AvaloniaFact]
-    public void DetermineTheme_GlassTheme_IsLightAndIgnoresTheSystem()
+    public void DetermineTheme_GlassTheme_UsesItsOwnVariantAndIgnoresTheSystem()
     {
         var application = Application.Current!;
         Settings.Theme.UseSystemTheme = true;
@@ -72,7 +72,8 @@ public class SystemThemeTests
 
         ThemeManager.DetermineTheme(application);
 
-        Assert.Equal(ThemeVariant.Light, application.RequestedThemeVariant);
+        Assert.Equal(ThemeManager.GlassVariant, application.RequestedThemeVariant);
+        Assert.Equal(ThemeVariant.Light, ThemeManager.GlassVariant.InheritVariant);
         Assert.True(Settings.Theme.Dark);
         Assert.True(Settings.Theme.GlassTheme);
     }
@@ -92,8 +93,13 @@ public class SystemThemeTests
 
         ThemeManager.ApplyTheme();
 
-        Assert.Equal(choice == ThemeChoice.Dark ? ThemeVariant.Dark : ThemeVariant.Light,
-            application.RequestedThemeVariant);
+        var expected = choice switch
+        {
+            ThemeChoice.Dark => ThemeVariant.Dark,
+            ThemeChoice.Light => ThemeVariant.Light,
+            _ => ThemeManager.GlassVariant
+        };
+        Assert.Equal(expected, application.RequestedThemeVariant);
         Assert.Equal(dark, Settings.Theme.Dark);
         Assert.Equal(glass, Settings.Theme.GlassTheme);
         Assert.True(Settings.Theme.UseSystemTheme);

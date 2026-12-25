@@ -10,14 +10,14 @@
                     <Border
                         x:Name="PART_Border"
                         Margin="20"
-                        Padding="{TemplateBinding Padding}"
                         HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Background="{DynamicResource PopUpBackgroundColor}"
-                        BorderBrush="{DynamicResource PopUpMainBorderColor}"
-                        BorderThickness="1"
-                        CornerRadius="8">
-                        <ContentPresenter Content="{TemplateBinding Content}" />
+                        VerticalAlignment="Center">
+                        <ContentControl
+                            Classes="floatingSurface"
+                            Background="{DynamicResource PopUpBackgroundColor}"
+                            BorderBrush="{DynamicResource PopUpMainBorderColor}"
+                            Padding="{TemplateBinding Padding}"
+                            Content="{TemplateBinding Content}" />
                     </Border>
                 </Panel>
             </ControlTemplate>

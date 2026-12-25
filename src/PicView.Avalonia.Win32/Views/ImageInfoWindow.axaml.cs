@@ -1,7 +1,5 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
@@ -19,67 +17,6 @@ public partial class ImageInfoWindow : GenericWindow, IToolWindowShell, IDisposa
         DataContext = viewModel;
         InitializeComponent();
         ThemeManager.ApplyBackdrop(this, ToolHost);
-        
-        if (Settings.Theme.GlassTheme)
-        {
-            BorderRectangle.Height = 0;
-            
-            TopWindowBorder.Background = Brushes.Transparent;
-            StarOutlineButtons.Background = Brushes.Transparent;
-            RemoveRatingButton.Background = Brushes.Transparent;
-            ToolHost.Background = Brushes.Transparent;
-            
-            CloseButton.Background = Brushes.Transparent;
-            CloseButton.BorderThickness = new Thickness(0);
-            MinimizeButton.Background = Brushes.Transparent;
-            MinimizeButton.BorderThickness = new Thickness(0);
-            StateButton.Background = Brushes.Transparent;
-            StateButton.BorderThickness = new Thickness(0);
-
-            RecycleButton.BorderThickness = new Thickness(0);
-            DuplicateButton.BorderThickness = new Thickness(0);
-            OptimizeButton.BorderThickness = new Thickness(0);
-            OpenWithButton.BorderThickness = new Thickness(0);
-            LocateOnDiskButton.BorderThickness = new Thickness(0);
-            
-            if (!Application.Current.TryGetResource("SecondaryTextColor",
-                    Application.Current.RequestedThemeVariant, out var textColor))
-            {
-                return;
-            }
-
-            if (textColor is not Color color)
-            {
-                return;
-            }
-            
-            MinimizeButton.Foreground = new SolidColorBrush(color);
-            StateButton.Foreground = new SolidColorBrush(color);
-            CloseButton.Foreground = new SolidColorBrush(color);
-            RecycleButton.Foreground = new SolidColorBrush(color);
-            DuplicateButton.Foreground = new SolidColorBrush(color);
-            OptimizeButton.Foreground = new SolidColorBrush(color);
-            OpenWithButton.Foreground = new SolidColorBrush(color);
-            LocateOnDiskButton.Foreground = new SolidColorBrush(color);
-
-            RecycleButton.Classes.Remove("noBorderHover");
-            RecycleButton.Classes.Add("hover");
-            
-            DuplicateButton.Classes.Remove("noBorderHover");
-            DuplicateButton.Classes.Add("hover");
-            
-            OptimizeButton.Classes.Remove("noBorderHover");
-            OptimizeButton.Classes.Add("hover");
-            
-            OpenWithButton.Classes.Remove("noBorderHover");
-            OpenWithButton.Classes.Add("hover");
-            
-            LocateOnDiskButton.Classes.Remove("noBorderHover");
-            LocateOnDiskButton.Classes.Add("hover");
-            
-            RemoveRatingButton.Classes.Remove("noBorderHover");
-            RemoveRatingButton.Classes.Add("hover");
-        }
     }
 
     public Control? ToolView

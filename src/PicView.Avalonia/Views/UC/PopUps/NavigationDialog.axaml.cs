@@ -1,6 +1,7 @@
 ﻿using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
@@ -16,7 +17,7 @@ public partial class NavigationDialog : AnimatedPopUp
     {
         InitializeComponent();
         Loaded += OnLoaded;
-        if (!Settings.Theme.Dark)
+        if (!ThemeManager.IsDark)
         {
             ApplyLightTheme();
         }

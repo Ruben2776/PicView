@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.UI;
@@ -69,11 +68,6 @@ public partial class HoverBar : UserControl, IDisposable
 
             ApplyResponsiveResize(Bounds.Width);
 
-            if (Settings.Theme.GlassTheme)
-            {
-                GlassThemeUpdates();
-            }
-
             if (mainWindow.ViewModel is not { } vm)
             {
                 return;
@@ -116,56 +110,6 @@ public partial class HoverBar : UserControl, IDisposable
         }, priority: DispatcherPriority.ContextIdle);
     }
 
-    #region Theming
-
-    private void ChangeHoverClasses()
-    {
-        FileMenuButton.Classes.Remove("noBorderHover");
-        FileMenuButton.Classes.Add("hover");
-
-        ZoomOutMenuButton.Classes.Remove("noBorderHover");
-        ZoomOutMenuButton.Classes.Add("hover");
-
-        ZoomInMenuButton.Classes.Remove("noBorderHover");
-        ZoomInMenuButton.Classes.Add("hover");
-
-        RotateLeftButton.Classes.Remove("noBorderHover");
-        RotateLeftButton.Classes.Add("hover");
-
-        RotateRightButton.Classes.Remove("noBorderHover");
-        RotateRightButton.Classes.Add("hover");
-
-        FlipButton.Classes.Remove("noBorderHover");
-        FlipButton.Classes.Add("hover");
-
-        ImageMenuButton.Classes.Remove("noBorderHover");
-        ImageMenuButton.Classes.Add("hover");
-
-        SettingsMenuButton.Classes.Remove("noBorderHover");
-        SettingsMenuButton.Classes.Add("hover");
-    }
-
-    private void GlassThemeUpdates()
-    {
-        var brush = new SolidColorBrush(Color.Parse("#D1333333"));
-        NextButton.Background = brush;
-        PreviousButton.Background = brush;
-
-        var noThickness = new Thickness(0);
-        FileMenuButton.BorderThickness = noThickness;
-        ZoomOutMenuButton.BorderThickness = noThickness;
-        ZoomInMenuButton.BorderThickness = noThickness;
-        RotateLeftButton.BorderThickness = noThickness;
-        RotateRightButton.BorderThickness = noThickness;
-        FlipButton.BorderThickness = noThickness;
-        ImageMenuButton.BorderThickness = noThickness;
-        SettingsMenuButton.BorderThickness = noThickness;
-        NextButton.BorderThickness = noThickness;
-        PreviousButton.BorderThickness = noThickness;
-    }
-    
-    #endregion
-    
     internal void ApplyResponsiveResize(double width)
     {
         const int firstBreakpoint = 475;

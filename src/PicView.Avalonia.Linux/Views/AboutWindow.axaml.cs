@@ -1,4 +1,4 @@
-using Avalonia.Media;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Linux.PlatformUpdate;
 using PicView.Core.IPlatform;
@@ -11,10 +11,7 @@ public partial class AboutWindow : GenericWindow, IPlatformSpecificUpdate
     public AboutWindow()
     {
         InitializeComponent();
-        if (Settings.Theme.GlassTheme)
-        {
-            XAboutView.Background = Brushes.Transparent;
-        }
+        ThemeManager.ApplyBackdrop(this, XAboutView);
     }
     
     public async Task HandlePlatformUpdate(UpdateInfo updateInfo, string tempPath)

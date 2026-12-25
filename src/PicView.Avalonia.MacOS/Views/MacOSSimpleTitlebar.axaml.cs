@@ -1,7 +1,4 @@
-using Avalonia;
-using Avalonia.Media;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.UI;
 
 namespace PicView.Avalonia.MacOS.Views;
 
@@ -16,18 +13,5 @@ public partial class MacOSSimpleTitlebar : MainTitleBar
         InitializeComponent();
         IsSimple = true;
         SharedEditableTitlebar = EditableTitlebar;
-
-        Loaded += (_, _) =>
-        {
-            if (!Settings.Theme.GlassTheme)
-            {
-                return;
-            }
-
-            // As the standard macOS titlebar dresses its rename box in the glass theme
-            TopWindowBorder.Background = Brushes.Transparent;
-            EditableTitlebar.BorderThickness = new Thickness(0);
-            EditableTitlebar.Foreground = UIHelper.GetBrush("SecondaryTextColor");
-        };
     }
 }

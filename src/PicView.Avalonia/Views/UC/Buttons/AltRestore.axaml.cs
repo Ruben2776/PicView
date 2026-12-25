@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Media;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.UI;
 
 namespace PicView.Avalonia.Views.UC.Buttons;
@@ -8,7 +9,7 @@ public partial class AltRestore : UserControl
     public AltRestore()
     {
         InitializeComponent();
-        if (!Settings.Theme.Dark)
+        if (!ThemeManager.IsDark)
         {
             ApplyLightTheme();
         }

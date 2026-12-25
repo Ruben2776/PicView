@@ -108,7 +108,7 @@
     <DockPanel>
 
         <Panel
-            Background="{DynamicResource MenuBackgroundColor}"
+            Classes="settingsSearch"
             ContextMenu="{StaticResource SettingsContextMenu}"
             DockPanel.Dock="Top"
             Margin="7,5">
@@ -233,7 +233,7 @@
                                 Background="{DynamicResource MenuBackgroundColor}"
                                 BorderBrush="{DynamicResource MenuBorderColor}"
                                 BorderThickness="1"
-                                Classes="MenuItemHover"
+                                Classes="MenuItemHover settingsCategory"
                                 Command="{Binding $parent[UserControl].((viewModels1:CoreViewModel)DataContext).SettingsViewModel.NavigateToCategoryCommand}"
                                 CommandParameter="{Binding Category}"
                                 CornerRadius="4"

@@ -20,7 +20,7 @@
     <UserControl.Styles>
         <Styles>
             <Style Selector="Border.x">
-                <Setter Property="Background" Value="{StaticResource CropBackground}" />
+                <Setter Property="Background" Value="{DynamicResource CropBackground}" />
                 <Setter Property="BorderBrush" Value="#fff" />
                 <Setter Property="BorderThickness" Value="2" />
                 <Setter Property="Width" Value="20" />

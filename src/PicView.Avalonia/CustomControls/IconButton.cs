@@ -269,10 +269,7 @@ public class IconButton : Button
         // Make sure we operate on our private clone, not the public Icon property
         if (LocalIconCopy?.Drawing is not DrawingGroup drawingGroup) return;
 
-        var isGlass = Settings.Theme?.GlassTheme == true;
-        var brush = isGlass
-            ? UIHelper.GetBrush("SecondaryTextColor")
-            : Foreground ?? UIHelper.GetBrush("MainTextColor");
+        var brush = Foreground ?? UIHelper.GetBrush("MainTextColor");
 
         foreach (var drawing in drawingGroup.Children)
         {

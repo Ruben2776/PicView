@@ -34,7 +34,7 @@ internal sealed class AcrylicBlurRenderOperation(
 
         using var skia = leaseFeature.Lease();
 
-        var shape = AcrylicUtils.CreateRoundedRect(new SKRect(
+        using var shape = AcrylicUtils.CreateRoundedRect(new SKRect(
                 0, 0, (float)_bounds.Width, (float)_bounds.Height),
             _cornerRadius);
 
@@ -59,13 +59,15 @@ internal sealed class AcrylicBlurRenderOperation(
     {
         DisposeSkiaResources();
 
-        if (!skia.SkCanvas.TotalMatrix.TryInvert(out var currentInverse))
+        if (skia.SkSurface is not { } surface || !skia.SkCanvas.TotalMatrix.TryInvert(out var currentInverse))
         {
             return false;
         }
 
-        _background = skia.SkSurface?.Snapshot();
-        _backgroundShader = SKShader.CreateImage(_background,
+        // Release the full window snapshot before drawing back to it. Only the small, blurred surface
+        // needs to survive for the cached paints.
+        using var background = surface.Snapshot();
+        using var backgroundShader = SKShader.CreateImage(background,
             SKShaderTileMode.Clamp,
             SKShaderTileMode.Clamp,
             currentInverse);
@@ -87,12 +89,9 @@ internal sealed class AcrylicBlurRenderOperation(
             return false;
         }
 
-        _filter = SKImageFilter.CreateBlur(6, 6, SKShaderTileMode.Clamp);
-        _blurPaint = new SKPaint();
-        _blurPaint.Shader = _backgroundShader;
-        _blurPaint.ImageFilter = _filter;
-
-        _blurred.Canvas.DrawRoundRect(shape, _blurPaint);
+        using var filter = SKImageFilter.CreateBlur(6, 6, SKShaderTileMode.Clamp);
+        using var blurPaint = new SKPaint { Shader = backgroundShader, ImageFilter = filter };
+        _blurred.Canvas.DrawRoundRect(shape, blurPaint);
 
         _blurredImage = _blurred.Snapshot();
         _blurredShader = SKShader.CreateImage(_blurredImage);
@@ -127,11 +126,7 @@ internal sealed class AcrylicBlurRenderOperation(
                op._cacheRenderResult == _cacheRenderResult;
     }
 
-    private SKImage? _background;
-    private SKShader? _backgroundShader;
     private SKSurface? _blurred;
-    private SKImageFilter? _filter;
-    private SKPaint? _blurPaint;
     private SKImage? _blurredImage;
     private SKShader? _blurredShader;
     private SKPaint? _blurredPaint;
@@ -143,20 +138,8 @@ internal sealed class AcrylicBlurRenderOperation(
     
     private void DisposeSkiaResources()
     {
-        _background?.Dispose();
-        _background = null;
-
-        _backgroundShader?.Dispose();
-        _backgroundShader = null;
-
         _blurred?.Dispose();
         _blurred = null;
-
-        _filter?.Dispose();
-        _filter = null;
-
-        _blurPaint?.Dispose();
-        _blurPaint = null;
 
         _blurredImage?.Dispose();
         _blurredImage = null;

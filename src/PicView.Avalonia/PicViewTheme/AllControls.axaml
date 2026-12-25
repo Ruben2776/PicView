@@ -4,6 +4,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="ResourceDictionaries/AccentColors.axaml" />
                 <ResourceInclude Source="ResourceDictionaries/MainColors.axaml" />
+                <ResourceInclude Source="ResourceDictionaries/GlassColors.axaml" />
                 <ResourceInclude Source="ResourceDictionaries/Variables.axaml" />
                 <ResourceInclude Source="Icons.axaml" />
 
@@ -66,5 +67,6 @@
     </Styles.Resources>
 
     <StyleInclude Source="Classes.axaml" />
+    <StyleInclude Source="Glass.axaml" />
 
 </Styles>

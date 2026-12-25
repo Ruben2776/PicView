@@ -10,11 +10,10 @@
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <Border
+    <ContentControl
         Background="{DynamicResource DropDownMenuBackgroundColor}"
         BorderBrush="{DynamicResource MenuBorderColor}"
-        BorderThickness="1"
-        CornerRadius="8"
+        Classes="floatingSurface"
         Width="380"
         x:Name="MainBorder">
         <DockPanel>
@@ -851,5 +850,5 @@
 
         </DockPanel>
 
-    </Border>
+    </ContentControl>
 </customControls:AnimatedMenu>

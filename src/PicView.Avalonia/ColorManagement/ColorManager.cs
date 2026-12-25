@@ -91,7 +91,7 @@ public static class ColorManager
     /// <summary>
     /// Gets the logo accent color based on the current color theme.
     /// </summary>
-    public static Color LogoAccentColor => GetThemeColors().GetLogoColor(Settings.Theme.Dark);
+    public static Color LogoAccentColor => GetThemeColors().GetLogoColor(ThemeManager.IsDark);
 
     /// <summary>
     /// Gets the secondary accent color based on the current color theme.

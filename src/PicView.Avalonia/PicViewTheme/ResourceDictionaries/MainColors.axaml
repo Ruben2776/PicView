@@ -211,7 +211,6 @@
         <!--  #F3F4F6 body of a tool window  -->
         <!--  #FAFAFB bars and title bars  -->
         <!--  #FFFFFF inputs and buttons; menus and popups are #FCFCFD  -->
-        <!--  The glass theme uses this dictionary too  -->
         <!--  ==========================================  -->
         <ResourceDictionary x:Key="Light">
             <!--  Global Text  -->

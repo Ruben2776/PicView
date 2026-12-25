@@ -1,5 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Styling;
 using Avalonia.Threading;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.Views.Config;
@@ -46,6 +49,51 @@ public class AppearanceViewTests
         vm.WindowSettings.IsConstrainingBackgroundColor.Value = constrains;
         core.MainWindows.MainWindows.Add(vm);
         return vm;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ThemeChoice.Dark)]
+    [InlineData(ThemeChoice.Light)]
+    [InlineData(ThemeChoice.Glass)]
+    public void ThemePicker_GlassShowsBlurAndRestoresTheSavedBackdrop(ThemeChoice initial)
+    {
+        var application = Application.Current!;
+        var previousTheme = application.RequestedThemeVariant;
+        ThemeChoices.Write(Settings.Theme, initial);
+        WindowBackdrops.Write(Settings.Theme, WindowBackdrop.Transparent);
+        ThemeManager.DetermineTheme(application);
+        var (core, view, window) = Create();
+        try
+        {
+            var picker = view.FindControl<ComboBox>("ThemeBox")!;
+            var backdrop = view.FindControl<ComboBox>("WindowBackdropBox")!;
+            var blur = view.FindControl<TextBlock>("GlassBackdrop")!;
+            var glass = view.FindControl<ComboBoxItem>("GlassThemeBox")!;
+            Assert.Equal((int)initial, picker.SelectedIndex);
+            Assert.True(glass.IsEnabled);
+
+            picker.SelectedItem = glass;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(ThemeChoice.Glass, ThemeChoices.Of(Settings.Theme));
+            Assert.Equal(ThemeManager.GlassVariant, application.RequestedThemeVariant);
+            Assert.True(blur.IsVisible);
+            Assert.False(backdrop.IsVisible);
+            Assert.Equal(WindowBackdrop.Blur, WindowBackdrops.Current);
+
+            picker.SelectedIndex = (int)ThemeChoice.Light;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(ThemeVariant.Light, application.RequestedThemeVariant);
+            Assert.False(blur.IsVisible);
+            Assert.True(backdrop.IsVisible);
+            Assert.Equal((int)WindowBackdrop.Transparent, backdrop.SelectedIndex);
+            Assert.Equal(WindowBackdrop.Transparent, WindowBackdrops.Current);
+        }
+        finally
+        {
+            window.Close();
+            core.SettingsViewModel.Dispose();
+            application.RequestedThemeVariant = previousTheme;
+        }
     }
 
     // Review Focus 3

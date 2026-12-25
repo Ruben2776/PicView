@@ -17,7 +17,7 @@ public partial class SettingsWindow : GenericWindow
     public SettingsWindow(SettingsWindowConfig config)
     {
         InitializeComponent();
-        if (!Settings.Theme.Dark)
+        if (!ThemeManager.IsDark)
         {
             if (Application.Current.TryGetResource("TitleBarBorderColor",
                     Application.Current.RequestedThemeVariant, out var borderColor)

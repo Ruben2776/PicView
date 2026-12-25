@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
@@ -38,7 +39,7 @@ public partial class MainView : UserControl
             MoveAltButtonsToTheLeft();
         }
         
-        if (!Settings.Theme.Dark)
+        if (!ThemeManager.IsDark)
         {
             AltClose.XButton.BorderThickness = new Thickness(0,0,0,1);
             AltRestore.RestoreButton.BorderThickness = new Thickness(0,0,0,1);

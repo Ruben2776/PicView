@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.UI;
 using PicView.Core.ViewModels;
 
@@ -15,7 +16,7 @@ public partial class ClickArrowLeft : UserControl
         InitializeComponent();
         Loaded += delegate
         {
-            if (!Settings.Theme.Dark)
+            if (!ThemeManager.IsDark)
             {
                 ApplyLightTheme();
             }

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.VisualTree;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.Interfaces;
 using PicView.Core.ToolWindows;
 
@@ -52,6 +53,7 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
             [!Border.BackgroundProperty] = new DynamicResourceExtension("WindowMainBackgroundColor")
         };
         Content = _frame;
+        ThemeManager.ApplyBackdrop(this, _frame);
 
         AddHandler(PointerPressedEvent, OnPressedAtBorder, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnMovedOverBorder, RoutingStrategies.Tunnel);

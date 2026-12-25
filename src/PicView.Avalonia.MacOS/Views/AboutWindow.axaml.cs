@@ -1,4 +1,3 @@
-using Avalonia.Media;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.MacOS.PlatformUpdate;
@@ -13,10 +12,6 @@ public partial class AboutWindow : GenericWindow, IPlatformSpecificUpdate
     {
         InitializeComponent();
         ThemeManager.ApplyBackdrop(this, XAboutView);
-        if (Settings.Theme.GlassTheme)
-        {
-            XAboutView.Background = Brushes.Transparent;
-        }
     }
     
     public async Task HandlePlatformUpdate(UpdateInfo updateInfo, string tempPath)
