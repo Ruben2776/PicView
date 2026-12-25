@@ -95,6 +95,22 @@ public sealed class RightToLeftValueTests : IDisposable
         AssertReadsLeftToRight(TextBlockOf(tip, NetworkPath).TextLayout);
     }));
 
+    [AvaloniaFact]
+    public void About_CopyrightAndVersion_ReadLeftToRight() => RightToLeft(() => WithWindow((window, vm, _) =>
+    {
+        var about = new AboutView { DataContext = vm.Core };
+        window.Content = about;
+        Settle(window);
+
+        var copyright = about.GetVisualDescendants().OfType<TextBlock>()
+            .Single(static t => t.Text?.Contains('©', StringComparison.Ordinal) is true);
+        AssertReadsLeftToRight(copyright.TextLayout);
+        var version = about.FindControl<TextBlock>("AppVersion")!;
+        version.Text = "6.0.0-development-build";
+        Settle(window);
+        AssertReadsLeftToRight(version.TextLayout);
+    }));
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -373,7 +389,7 @@ public sealed class RightToLeftValueTests : IDisposable
         bool IPlatformSpecificService.CanMoveToRecycleBin(string path) => true;
     }
 
-    private static BatchResizeViewModel NewBatchResize() => new(static () => Task.FromResult(string.Empty),
+    internal static BatchResizeViewModel NewBatchResize() => new(static () => Task.FromResult(string.Empty),
         static () => Task.FromResult<IReadOnlyList<string>>([]),
         static _ => ValueTask.FromResult<IReadOnlyList<FileInfo>>([]), static _ => { },
         new BatchResizeWindowConfig.BatchResizeWindowProperties());

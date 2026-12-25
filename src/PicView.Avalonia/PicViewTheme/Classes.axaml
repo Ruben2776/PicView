@@ -227,16 +227,17 @@
 
     <!--
         Right to left, layout mirrors every shape and no image. An image that points where its item goes, as the arrow of
-        Next, is mirrored by hand, and the shapes of menu items, such as a turning arrow, are not
+        Next, is mirrored by hand, and the shapes of menu items, such as a turning arrow, are not. Neither is a PathIcon, whose
+        theme says so
     -->
     <Style Selector="Image.directional[FlowDirection=RightToLeft]">
         <Setter Property="RenderTransform" Value="scaleX(-1)" />
     </Style>
-    <Style Selector="MenuItem &gt; Path, Path.notMirrored">
+    <Style Selector="MenuItem &gt; Path, Path.notMirrored, Path.CopyPath">
         <Setter Property="FlowDirection" Value="LeftToRight" />
     </Style>
 
-    <!--  A button that shows a name or a signed number, as "+10", which would read "10+" right to left  -->
+    <!--  A button that shows a name, as "2026-12 trip", whose parts would change places right to left  -->
     <Style Selector="Button.leftToRightText TextBlock">
         <Setter Property="FlowDirection" Value="LeftToRight" />
     </Style>

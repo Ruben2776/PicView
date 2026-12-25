@@ -1700,6 +1700,7 @@
                                 Margin="0,0,7,0"
                                 Width="{CompiledBinding InfoWindow.HalfLineWidth.Value}" />
                             <Path
+                                Classes="notMirrored"
                                 Data="{StaticResource ImageInfoGeometry}"
                                 Fill="{DynamicResource MainTextColor}"
                                 Stretch="Uniform" />

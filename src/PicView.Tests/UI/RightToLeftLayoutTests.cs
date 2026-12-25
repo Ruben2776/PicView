@@ -29,10 +29,18 @@ using PicView.Core.ToolWindows;
 using PicView.Core.ViewModels;
 using PicView.Tests.WindowBehavior;
 using static PicView.Tests.UI.InterfaceDirectionTests;
+using static PicView.Tests.UI.RightToLeftValueTests;
 using static PicView.Tests.UI.TabViewsHarness;
+using AboutView = PicView.Avalonia.Views.Main.AboutView;
 using AnalogClock = PicView.Avalonia.Views.UC.Interactable.AnalogClock;
 using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 using BatchResizeView = PicView.Avalonia.Views.Main.BatchResizeView;
+using DirectoryIcon = PicView.Avalonia.Views.UC.Decorations.DirectoryIcon;
+using EffectsView = PicView.Avalonia.Views.Main.EffectsView;
+using LinkChain = PicView.Avalonia.Views.UC.Decorations.LinkChain;
+using PrintPreviewView = PicView.Avalonia.Views.Main.PrintPreviewView;
+using SettingsView = PicView.Avalonia.Views.Main.SettingsView;
+using ZipIcon = PicView.Avalonia.Views.UC.Decorations.ZipIcon;
 using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
 using FileThumbnailToolTip = PicView.Avalonia.Views.UC.Decorations.FileThumbnailToolTip;
 using ImageInfoView = PicView.Avalonia.Views.Main.ImageInfoView;
@@ -183,6 +191,74 @@ public class RightToLeftLayoutTests
         var panel = new WrapPanel();
         panel.Children.AddRange(buttons!);
         Show(panel, window => Assert.All(buttons, b => Assert.All(IconsOf(b!), i => Assert.False(IsMirrored(i, window)))));
+    }
+
+    // A shape that looks the same as its mirror image may be mirrored. One that does not, such as a logo, may not, unless
+    // it points somewhere
+    [AvaloniaTheory]
+    [InlineData(typeof(AboutView))]
+    [InlineData(typeof(BatchResizeView))]
+    [InlineData(typeof(EffectsView))]
+    [InlineData(typeof(ImageInfoView))]
+    [InlineData(typeof(PrintPreviewView))]
+    [InlineData(typeof(SettingsView))]
+    [InlineData(typeof(SingleImageResizeView))]
+    [InlineData(typeof(DirectoryIcon))]
+    [InlineData(typeof(LinkChain))]
+    [InlineData(typeof(ZipIcon))]
+    public void ViewIcons_ThatPointNowhere_AreNotMirrored(Type type) => RightToLeft(() => WithWindow((window, vm, _) =>
+    {
+        vm.Core.BatchResize = NewBatchResize();
+        var view = (Control)Activator.CreateInstance(type)!;
+        view.DataContext = view is ImageInfoView or SingleImageResizeView ? vm : vm.Core;
+        window.Width = 900;
+        window.Height = 900;
+        window.Content = new Border { Child = view };
+        Settle(window);
+
+        var shapes = view.GetVisualDescendants().OfType<Path>().Where(static p => p.Data is not null).ToArray();
+        Assert.NotEmpty(shapes);
+        var wrong = shapes
+            .Where(p => IsMirrored(p, window) && !p.Classes.Contains("resizeGrip") && !PointsSomewhere(p) &&
+                        !IsItsOwnMirrorImage(p))
+            .Select(static p => $"{p.Parent?.GetType().Name} > {p.Classes} {p.Data!.Bounds} {p.Data}").Distinct();
+        Assert.Empty(wrong);
+    }));
+
+    [AvaloniaTheory]
+    [InlineData("he")]
+    [InlineData("ar")]
+    [InlineData("fa")]
+    public void BatchResizeChoices_ShowTheirLettersWhole(string language)
+    {
+        // The app's font has no letters of these languages, and those of the font that has them are taller
+        TranslationManager.LoadLanguage(language);
+        try
+        {
+            RightToLeft(() => WithWindow((window, vm, _) =>
+            {
+                vm.Core.BatchResize = NewBatchResize();
+                var batch = new BatchResizeView { DataContext = vm.Core };
+                window.Width = 900;
+                window.Height = 900;
+                window.Content = batch;
+                foreach (var tab in (string[])["ResizeSettingsTabItem", "ThumbnailTabItem"])
+                {
+                    batch.FindControl<TabItem>(tab)!.IsSelected = true;
+                    Settle(window);
+                    var texts = batch.GetVisualDescendants().OfType<ComboBox>().Where(static c => c.IsEffectivelyVisible)
+                        .Select(static c => c.GetVisualDescendants().OfType<TextBlock>()
+                            .Single(static t => t.IsEffectivelyVisible && t.Text is { Length: > 0 })).ToArray();
+                    Assert.NotEmpty(texts);
+                    Assert.All(texts, static text => Assert.True(text.TextLayout.Height <= text.Bounds.Height + 0.1,
+                        $"{text.Text} is {text.TextLayout.Height} high in {text.Bounds.Height}"));
+                }
+            }));
+        }
+        finally
+        {
+            TranslationManager.LoadLanguage("en");
+        }
     }
 
     [AvaloniaFact]
@@ -610,6 +686,38 @@ public class RightToLeftLayoutTests
 
     // Whether the control is drawn as its mirror image
     private static bool IsMirrored(Visual visual, Visual window) => visual.TransformToVisual(window)!.Value.M11 < 0;
+
+    // Whether the shape is of a button whose icon points somewhere, or of a scroll bar's or a submenu's arrow
+    private static bool PointsSomewhere(Path shape) => shape.GetVisualAncestors().Any(static a =>
+        a is IconButton { IsIconDirectional: true } or TextIconButton { IsIconDirectional: true } or ScrollBar);
+
+    private static bool IsItsOwnMirrorImage(Path shape)
+    {
+        const int steps = 32;
+        var data = shape.Data!;
+        var area = data.Bounds;
+        var pen = shape.Stroke is null ? null : new Pen(shape.Stroke, shape.StrokeThickness);
+        var different = 0;
+        for (var row = 0; row < steps; row++)
+        {
+            for (var column = 0; column < steps / 2; column++)
+            {
+                if (IsDrawn(column, row) != IsDrawn(steps - 1 - column, row))
+                {
+                    different++;
+                }
+            }
+        }
+
+        // An edge can round differently at its two sides
+        return different <= steps / 2 * steps / 50;
+
+        bool IsDrawn(int column, int row)
+        {
+            var point = new Point(area.X + (column + 0.5) * area.Width / steps, area.Y + (row + 0.5) * area.Height / steps);
+            return shape.Fill is not null && data.FillContains(point) || pen is not null && data.StrokeContains(pen, point);
+        }
+    }
 
     // What draws the button's icon: an image, or the shape inside a path icon
     private static IEnumerable<Visual> IconsOf(Button button) => button.GetVisualDescendants()
