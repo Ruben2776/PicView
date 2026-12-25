@@ -84,7 +84,7 @@ Which of a Main Window's bars show, their heights, and whether the hover bar may
 _Avoid_: UI shown, hidden UI, toggle UI (as a state)
 
 **Interface Direction**:
-The direction the interface is laid out in, that of PicView's language: right to left in Hebrew, Arabic and Persian. The image, the gallery and the sides a Tool Window docks at keep their real sides.
+The direction the interface is laid out in, that of PicView's language: right to left in Hebrew, Arabic and Persian. The image, the gallery, the bottom bar, the hover bar and the sides a Tool Window docks at keep their real sides.
 _Avoid_: mirroring, RTL mode
 
 **Toolbar Button**:

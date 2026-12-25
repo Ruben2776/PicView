@@ -9,8 +9,8 @@
     xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
-        Left to right in every language: the image, its gallery and the arrows over it match the arrow keys, and left and
-        right name sides of the screen. Only the hover bar, a toolbar, follows the interface (ADR-0060)
+        Left to right in every language: the image, its gallery, the hover bar and the arrows over the image match the arrow
+        keys, and left and right name sides of the screen (ADR-0060)
     -->
     <!--  The gallery docks to an edge of this filling DockPanel (GalleryAnimationControl), so it is never reparented  -->
     <DockPanel LastChildFill="True">
@@ -40,7 +40,6 @@
             <!--  Above the gallery shortcut, whose transparent box reaches over the end of the bar sitting just above it;
                   the bar's own room around it has no background, so the shortcut still takes presses there  -->
             <components:HoverBar
-                FlowDirection="{DynamicResource InterfaceFlowDirection}"
                 VerticalAlignment="Bottom"
                 ZIndex="3"
                 x:Name="HoverBar" />

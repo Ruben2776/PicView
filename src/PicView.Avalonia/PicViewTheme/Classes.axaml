@@ -226,13 +226,9 @@
     </Style>
 
     <!--
-        Right to left, layout mirrors every shape and no image. An image that points where its item goes, as the arrow of
-        Next, is mirrored by hand, and the shapes of menu items, such as a turning arrow, are not. Neither is a PathIcon, whose
-        theme says so
+        Right to left, layout mirrors every shape and no image. The shapes of menu items, such as a turning arrow, are kept
+        from it. So is a PathIcon, whose theme says so
     -->
-    <Style Selector="Image.directional[FlowDirection=RightToLeft]">
-        <Setter Property="RenderTransform" Value="scaleX(-1)" />
-    </Style>
     <Style Selector="MenuItem &gt; Path, Path.notMirrored, Path.CopyPath">
         <Setter Property="FlowDirection" Value="LeftToRight" />
     </Style>

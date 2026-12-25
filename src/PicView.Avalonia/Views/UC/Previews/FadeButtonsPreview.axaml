@@ -33,7 +33,7 @@
 
                 <!--
                     The buttons that fade in on mouse hover, while the interface is hidden. As in the window, only the
-                    title and the hover bar follow the direction of the interface
+                    title follows the direction of the interface
                 -->
                 <Panel FlowDirection="LeftToRight" x:Name="FadeButtons">
 
@@ -154,7 +154,6 @@
                         BorderBrush="{DynamicResource HoverBarBorderColor}"
                         BorderThickness="1"
                         CornerRadius="3"
-                        FlowDirection="{DynamicResource InterfaceFlowDirection}"
                         Height="14"
                         Margin="0,0,0,8"
                         VerticalAlignment="Bottom"
@@ -179,14 +178,12 @@
                                     Source="{StaticResource ZoomImage}"
                                     Width="8" />
                                 <Path
-                                    Classes="notMirrored"
                                     Data="{StaticResource RotateRightGeometry}"
                                     Fill="{DynamicResource MainTextColor}"
                                     Height="7"
                                     Stretch="Uniform"
                                     Width="7" />
                                 <Path
-                                    Classes="notMirrored"
                                     Data="{StaticResource RotateLeftGeometry}"
                                     Fill="{DynamicResource MainTextColor}"
                                     Height="7"

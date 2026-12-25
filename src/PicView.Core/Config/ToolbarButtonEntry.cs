@@ -85,11 +85,6 @@ public sealed class ToolbarButtonEntry
     /// <summary>The button is flipped when the image is.</summary>
     public bool IsMirroredWithImage { get; init; }
 
-    /// <summary>
-    /// The icon points where the button goes, so it is mirrored in a right to left interface. No other icon is.
-    /// </summary>
-    public bool IsIconDirectional { get; init; }
-
     /// <summary>A previous or next arrow, which leaves a narrow bar last.</summary>
     public bool IsNavigationArrow { get; init; }
 

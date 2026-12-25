@@ -44,6 +44,7 @@ using ZipIcon = PicView.Avalonia.Views.UC.Decorations.ZipIcon;
 using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
 using FileThumbnailToolTip = PicView.Avalonia.Views.UC.Decorations.FileThumbnailToolTip;
 using ImageInfoView = PicView.Avalonia.Views.Main.ImageInfoView;
+using NavigationDialog = PicView.Avalonia.Views.UC.PopUps.NavigationDialog;
 using MainView = PicView.Avalonia.Views.Main.MainView;
 using MouseButton = Avalonia.Input.MouseButton;
 using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
@@ -60,15 +61,8 @@ namespace PicView.Tests.UI;
 [Collection("Sequential")]
 public class RightToLeftLayoutTests
 {
-    // The toolbar buttons whose icon points where they go
-    private static readonly string[] DirectionalButtons =
-    [
-        ToolbarButtonIds.Previous, ToolbarButtonIds.Next, ToolbarButtonIds.SmallPrevious, ToolbarButtonIds.SmallNext,
-        "Previous10", "Next10", "Previous100", ToolbarButtonIds.Next100,
-        ToolbarButtonIds.First, ToolbarButtonIds.Last
-    ];
-
-    private static readonly string[] DirectionalImages =
+    // The icons of the actions that go to another image or folder
+    private static readonly string[] NavigationImages =
         ["NextImage", "PrevImage", "FirstImage", "LastImage", "NextFolderImage", "PrevFolderImage"];
 
     public RightToLeftLayoutTests()
@@ -88,13 +82,70 @@ public class RightToLeftLayoutTests
     }));
 
     [AvaloniaFact]
-    public void HoverBar_OverTheImage_IsMirrored() => RightToLeft(() => WithWindow((window, _, tab) =>
+    public void HoverBar_LooksTheSameInEveryLanguage()
     {
-        var bar = ShowIn(window, tab).HoverBar;
+        var expected = Places();
 
-        // The bar's first button
-        Assert.True(MiddleOf(bar.FileMenuButton, window) > MiddleOf(bar.BottomBorder, window));
-    }));
+        Assert.Equal(11, expected.Length);
+        RightToLeft(() => Assert.Equal(expected, Places()));
+        return;
+
+        (string? Name, double Middle, bool IsMirrored)[] Places()
+        {
+            (string?, double, bool)[] places = [];
+            WithWindow((window, _, tab) =>
+            {
+                var bar = ShowIn(window, tab).HoverBar;
+                places = bar.GetVisualDescendants().OfType<Control>()
+                    .Where(static c => c is IconButton or DraggableProgressBar)
+                    .Select(c => (c.Name, Math.Round(MiddleOf(c, window), 1),
+                        IsMirrored(c, window) || c is Button b && IconsOf(b).Any(icon => IsMirrored(icon, window))))
+                    .ToArray();
+            });
+            return places;
+        }
+    }
+
+    // The user chooses the buttons and their order, so a language does not move them
+    [AvaloniaTheory]
+    [InlineData(800, null)]
+    // With a divider, which spreads the buttons to both ends
+    [InlineData(800, new[]
+        { ToolbarButtonIds.Print, ToolbarButtonIds.Divider, ToolbarButtonIds.Zoom, ToolbarButtonIds.Next100 })]
+    // Too narrow for all of them, so the overflow button shows
+    [InlineData(200, null)]
+    public void BottomBar_KeepsEveryButtonWhereTheUserPutIt(double width, string[]? layout)
+    {
+        Settings.UIProperties.ToolbarButtons = layout;
+        var expected = Places();
+
+        Assert.NotEmpty(expected);
+        RightToLeft(() => Assert.Equal(expected, Places()));
+        return;
+
+        (string Name, double Middle)[] Places()
+        {
+            (string, double)[] places = [];
+            var bar = new BottomBar { Width = width };
+            Show(bar, window => places = bar.ButtonsPanel.Children.Append(bar.OverflowButton).Append<Control>(bar.ResizeGrip)
+                .Where(static c => c.IsVisible)
+                .Select(c => (ToolbarButtonFactory.GetId(c as Button) ?? c.Name!, Math.Round(MiddleOf(c, window), 1)))
+                .ToArray());
+            return places;
+        }
+    }
+
+    [AvaloniaFact]
+    public void InterfacePreview_ShowsTheBottomBarAsItIs() => RightToLeft(() =>
+    {
+        var preview = new InterfacePreview();
+        Show(preview, window =>
+        {
+            var buttons = preview.ToolbarButtons.Children;
+            Assert.True(MiddleOf(buttons[0], window) < MiddleOf(buttons[^1], window));
+            Assert.All(buttons, b => Assert.All(IconsOf((Button)b), icon => Assert.False(IsMirrored(icon, window))));
+        });
+    });
 
     [AvaloniaFact]
     public void MenusAndToolTips_OfTheImageArea_FollowTheInterface() => RightToLeft(() =>
@@ -169,29 +220,20 @@ public class RightToLeftLayoutTests
         }
     });
 
+    // In a right to left panel, as the toolbar button picker's is, and the overflow menu
     [AvaloniaFact]
-    public void ToolbarIcons_OnlyThoseThatPointSomewhereAreMirrored() => RightToLeft(() =>
+    public void ToolbarButtons_LookAsTheyDoInTheBottomBar() => RightToLeft(() =>
     {
-        var buttons = ToolbarButtonIds.All
-            .Select(static id => (Id: id, Button: ToolbarButtonFactory.Create(id)!)).ToArray();
+        var buttons = ToolbarButtonIds.All.Select(static id => ToolbarButtonFactory.Create(id)!).ToArray();
         var panel = new WrapPanel();
-        panel.Children.AddRange(buttons.Select(static b => b.Button));
+        panel.Children.AddRange(buttons);
         Show(panel, window =>
         {
-            var mirrored = buttons.Where(b => IconsOf(b.Button).Any(icon => IsMirrored(icon, window)))
-                .Select(static b => b.Id);
-            Assert.Equal(DirectionalButtons.Order(), mirrored.Order());
+            Assert.Equal(FlowDirection.RightToLeft, panel.FlowDirection);
+            Assert.All(buttons, b => Assert.False(IsMirrored(b, window), ToolbarButtonFactory.GetId(b)));
+            Assert.All(buttons, b => Assert.All(IconsOf(b), icon => Assert.False(IsMirrored(icon, window))));
         });
     });
-
-    [AvaloniaFact]
-    public void ToolbarIcons_LeftToRight_AreNotMirrored()
-    {
-        var buttons = DirectionalButtons.Select(ToolbarButtonFactory.Create).ToArray();
-        var panel = new WrapPanel();
-        panel.Children.AddRange(buttons!);
-        Show(panel, window => Assert.All(buttons, b => Assert.All(IconsOf(b!), i => Assert.False(IsMirrored(i, window)))));
-    }
 
     // A shape that looks the same as its mirror image may be mirrored. One that does not, such as a logo, may not, unless
     // it points somewhere
@@ -262,13 +304,20 @@ public class RightToLeftLayoutTests
     }
 
     [AvaloniaFact]
-    public void TextIconButton_OnlyADirectionalIconIsMirrored() => RightToLeft(() =>
+    public void ButtonIcons_OnlyADirectionalOneIsMirrored() => RightToLeft(() =>
     {
         var next = Assert.IsType<DrawingImage>(Resource("NextImage"));
         var arrow = Assert.IsType<StreamGeometry>(Resource("ArrowRightGeometry"));
-        TextIconButton[] directional =
-            [new() { Icon = next, IsIconDirectional = true }, new() { Data = arrow, IsIconDirectional = true }];
-        TextIconButton[] others = [new() { Icon = next }, new() { Data = arrow }];
+        Button[] directional =
+        [
+            new IconButton { Icon = next, IsIconDirectional = true },
+            new IconButton { Data = arrow, IsIconDirectional = true }
+        ];
+        Button[] others =
+        [
+            new IconButton { Icon = next }, new IconButton { Data = arrow },
+            new TextIconButton { Icon = next }, new TextIconButton { Data = arrow }
+        ];
         var panel = new StackPanel();
         panel.Children.AddRange([.. directional, .. others]);
         Show(panel, window =>
@@ -278,31 +327,49 @@ public class RightToLeftLayoutTests
         });
     });
 
-    [AvaloniaFact]
-    public void MenuIcons_OnlyThoseThatPointSomewhereAreDirectional()
+    // Next points right wherever it is, as the Right arrow key does
+    [AvaloniaTheory]
+    [InlineData(typeof(MainContextMenu))]
+    [InlineData(typeof(NavigationContextMenu))]
+    [InlineData(typeof(MainMenu))]
+    public void MenuIcons_OfNextAndPrevious_AreNotMirrored(Type type) => RightToLeft(() =>
     {
-        var directional = DirectionalImages.Select(Resource).ToHashSet();
-        Control[] menus = [new MainContextMenu(), new NavigationContextMenu(), new MainMenu()];
-
-        foreach (var menu in menus)
+        var sources = NavigationImages.Select(Resource).ToHashSet();
+        var items = ((Control)Activator.CreateInstance(type)!).GetLogicalDescendants().OfType<MenuItem>()
+            .Where(i => i.Icon is Image image && sources.Contains(image.Source)).ToArray();
+        Assert.Equal(10, items.Length);
+        // Out of the menu, which has them in submenus that are not open
+        var panel = new StackPanel();
+        foreach (var item in items)
         {
-            var images = menu.GetLogicalDescendants().OfType<Image>().ToArray();
-            Assert.Contains(images, i => directional.Contains(i.Source));
-            Assert.All(images, i => Assert.Equal(directional.Contains(i.Source), i.Classes.Contains("directional")));
+            var image = (Image)item.Icon!;
+            item.Icon = null;
+            panel.Children.Add(image);
         }
-    }
+
+        Show(panel, window => Assert.All(panel.Children, image => Assert.False(IsMirrored(image, window))));
+    });
 
     [AvaloniaFact]
-    public void MenuIcons_OnlyADirectionalImageIsMirrored() => RightToLeft(() =>
+    public void NavigationDialogIcons_AreNotMirrored() => RightToLeft(() => WithWindow((window, vm, _) =>
     {
-        var arrow = new Image { Classes = { "directional" }, Source = Resource("NextImage") as IImage, Width = 9, Height = 9 };
+        var dialog = new NavigationDialog { DataContext = vm };
+        window.Content = new Panel { Children = { dialog } };
+        Settle(window);
+
+        var icons = dialog.GetVisualDescendants().OfType<TextIconButton>().SelectMany(IconsOf).ToArray();
+        Assert.True(icons.Length >= 10);
+        Assert.All(icons, icon => Assert.False(IsMirrored(icon, window)));
+    }));
+
+    [AvaloniaFact]
+    public void MenuShapes_AreNotMirrored() => RightToLeft(() =>
+    {
         var copy = new Path { Data = Resource("CopyGeometry") as Geometry, Width = 9, Height = 9 };
         var check = new MenuItem { Header = "a", ToggleType = MenuItemToggleType.CheckBox, IsChecked = true };
-        var menu = new ContextMenu
-            { Items = { new MenuItem { Header = "b", Icon = arrow }, new MenuItem { Header = "c", Icon = copy }, check } };
+        var menu = new ContextMenu { Items = { new MenuItem { Header = "c", Icon = copy }, check } };
         Show(menu, window =>
         {
-            Assert.True(IsMirrored(arrow, window));
             Assert.False(IsMirrored(copy, window));
             var mark = check.GetVisualDescendants().OfType<ContentControl>()
                 .Single(static c => c.Name is "PART_ToggleIconPresenter").GetVisualDescendants().OfType<Path>().Single();
@@ -450,12 +517,19 @@ public class RightToLeftLayoutTests
 
         WindowDecorationsElementRole RoleOfGrip(bool isAtTheLeft)
         {
-            var bar = new BottomBar();
             var role = WindowDecorationsElementRole.None;
-            Show(bar, window =>
+            WithWindow((window, vm, _) =>
             {
-                Assert.Equal(isAtTheLeft, MiddleOf(bar.ResizeGrip, window) < MiddleOf(bar, window));
-                role = WindowDecorationProperties.GetElementRole(bar.ResizeGrip);
+                vm.Core.BatchResize = NewBatchResize();
+                var view = new BatchResizeView { DataContext = vm.Core };
+                window.Width = 900;
+                window.Height = 900;
+                window.Content = view;
+                Settle(window);
+                var grip = view.GetVisualDescendants().OfType<Path>()
+                    .Single(static p => p.Classes.Contains("resizeGrip"));
+                Assert.Equal(isAtTheLeft, MiddleOf(grip, window) < MiddleOf(view, window));
+                role = WindowDecorationProperties.GetElementRole(grip);
             });
             return role;
         }
@@ -500,7 +574,7 @@ public class RightToLeftLayoutTests
         Assert.True(MiddleOf(preview.GalleryShortcut, window) > MiddleOf(preview.Frame, window));
         // The title's window buttons are at the left, as in the interface
         Assert.True(MiddleOf(preview.WindowButtons, window) < MiddleOf(preview.Frame, window));
-        Assert.True(IsMirrored(preview.HoverBar, window));
+        Assert.False(IsMirrored(preview.HoverBar, window));
     }));
 
     [AvaloniaFact]
@@ -689,7 +763,7 @@ public class RightToLeftLayoutTests
 
     // Whether the shape is of a button whose icon points somewhere, or of a scroll bar's or a submenu's arrow
     private static bool PointsSomewhere(Path shape) => shape.GetVisualAncestors().Any(static a =>
-        a is IconButton { IsIconDirectional: true } or TextIconButton { IsIconDirectional: true } or ScrollBar);
+        a is IconButton { IsIconDirectional: true } or ScrollBar);
 
     private static bool IsItsOwnMirrorImage(Path shape)
     {

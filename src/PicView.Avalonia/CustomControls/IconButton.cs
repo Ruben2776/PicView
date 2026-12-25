@@ -140,8 +140,9 @@ public class IconButton : Button
     }
 
     /// <summary>
-    /// Gets or sets whether the icon points where the button goes, as the arrow of Next does, so it is mirrored in a
-    /// right to left interface. Any other icon, as a turning arrow or a logo, looks the same in every language.
+    /// Gets or sets whether the icon points where the button goes in the interface, as the Back arrow of the settings
+    /// does, so it is mirrored in a right to left interface. Any other icon looks the same in every language: a turning
+    /// arrow, a logo, and the arrows to the next and previous image, which match the arrow keys.
     /// </summary>
     public bool IsIconDirectional
     {
@@ -180,7 +181,7 @@ public class IconButton : Button
         }
         else if (change.Property == IsIconDirectionalProperty || change.Property == FlowDirectionProperty)
         {
-            MirrorIcon(_iconImage, _pathIcon, IsIconDirectional, FlowDirection);
+            MirrorIcon();
         }
         else if (change.Property == IsPressedProperty && !change.GetNewValue<bool>())
         {
@@ -206,16 +207,15 @@ public class IconButton : Button
     }
 
     /// <summary>
-    /// Shows a button's icon as its mirror image when it is directional and the interface is right to left, else as it
-    /// is.
+    /// Shows the icon as its mirror image when it is directional and the interface is right to left, else as it is.
     /// </summary>
-    internal static void MirrorIcon(Image image, PathIcon path, bool isDirectional, FlowDirection direction)
+    private void MirrorIcon()
     {
         // Layout mirrors every shape and no image, so the image is mirrored here, and the shape is kept from it
-        image.RenderTransform = isDirectional && direction is FlowDirection.RightToLeft
+        _iconImage.RenderTransform = IsIconDirectional && FlowDirection is FlowDirection.RightToLeft
             ? new ScaleTransform(-1, 1)
             : null;
-        path.FlowDirection = isDirectional ? direction : FlowDirection.LeftToRight;
+        _pathIcon.FlowDirection = IsIconDirectional ? FlowDirection : FlowDirection.LeftToRight;
     }
 
     private static DrawingImage? CreateLocalIconCopy(DrawingImage? sourceIcon)

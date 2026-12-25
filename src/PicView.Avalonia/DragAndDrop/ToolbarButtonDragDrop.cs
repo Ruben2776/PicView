@@ -32,7 +32,6 @@ public static class ToolbarButtonDragDrop
         }
 
         ghost.IsHitTestVisible = false;
-        ghost.FlowDirection = source.FlowDirection;
         var popup = new Popup
         {
             Child = ghost,

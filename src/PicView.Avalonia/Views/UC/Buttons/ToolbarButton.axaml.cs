@@ -43,7 +43,6 @@ public partial class ToolbarButton : ToggleIconButton
         Width = entry.Width;
         IconWidth = entry.IconWidth;
         IconHeight = entry.IconHeight;
-        IsIconDirectional = entry.IsIconDirectional;
         ShowIcons();
         if (entry.Text is { } text)
         {
@@ -119,8 +118,6 @@ public partial class ToolbarButton : ToggleIconButton
             Text = text,
             Classes = { "txt" },
             Margin = new Thickness(5, 0),
-            // Right to left, "+10" would read "10+"
-            FlowDirection = FlowDirection.LeftToRight,
             VerticalAlignment = VerticalAlignment.Center,
             [!TextBlock.ForegroundProperty] = PathIcon[!ForegroundProperty]
         };

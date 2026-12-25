@@ -167,10 +167,11 @@
                 </DockPanel>
             </Border>
 
-            <!--  The bottom toolbar in its default layout, at about two fifths of its size  -->
+            <!--  The bottom toolbar in its default layout, at about two fifths of its size. Left to right, as BottomBar is  -->
             <Border
                 Background="{DynamicResource BottomBarBackgroundColor}"
                 DockPanel.Dock="Bottom"
+                FlowDirection="LeftToRight"
                 Height="16"
                 x:Name="BottomBar">
                 <Panel>
@@ -182,8 +183,8 @@
                         <customControls:IconButton Classes="tool" Icon="{StaticResource ZoomOutImage}" />
                         <customControls:IconButton Classes="tool" Icon="{StaticResource ZoomInImage}" />
                         <customControls:IconButton Classes="tool" Icon="{StaticResource RefreshCcwOff}" />
-                        <customControls:IconButton Classes="nav" Data="{StaticResource FilledArrowLeftGeometry}" IsIconDirectional="True" />
-                        <customControls:IconButton Classes="nav" Data="{StaticResource FilledArrowRightGeometry}" IsIconDirectional="True" />
+                        <customControls:IconButton Classes="nav" Data="{StaticResource FilledArrowLeftGeometry}" />
+                        <customControls:IconButton Classes="nav" Data="{StaticResource FilledArrowRightGeometry}" />
                         <customControls:IconButton Classes="tool" Icon="{StaticResource RotateCcwImage}" />
                         <customControls:IconButton Classes="tool" Icon="{StaticResource RotateCwImage}" />
                         <customControls:IconButton Classes="tool" Icon="{StaticResource RepeatImage}" />

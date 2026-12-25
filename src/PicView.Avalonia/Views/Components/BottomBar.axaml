@@ -1,4 +1,5 @@
 <UserControl
+    FlowDirection="LeftToRight"
     Height="{CompiledBinding BottombarHeight.Value}"
     IsVisible="{CompiledBinding IsBottomToolbarShown.Value}"
     x:Class="PicView.Avalonia.Views.Components.BottomBar"
@@ -8,6 +9,10 @@
     xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        Left to right in every language: the user chooses its buttons and where each goes (ADR-0060). Its menus and
+        tooltips follow the interface
+    -->
 
     <UserControl.Resources>
 

@@ -423,7 +423,6 @@
             StaysOpenOnClick="True">
             <MenuItem.Icon>
                 <Image
-                    Classes="directional"
                     Height="12"
                     Source="{StaticResource NextImage}"
                     Width="12" />
@@ -441,7 +440,6 @@
             StaysOpenOnClick="True">
             <MenuItem.Icon>
                 <Image
-                    Classes="directional"
                     Height="12"
                     Source="{StaticResource PrevImage}"
                     Width="12" />
@@ -460,7 +458,6 @@
             StaysOpenOnClick="True">
             <MenuItem.Icon>
                 <Image
-                    Classes="directional"
                     Height="12"
                     Source="{StaticResource NextImage}"
                     Width="12" />
@@ -477,7 +474,6 @@
             StaysOpenOnClick="True">
             <MenuItem.Icon>
                 <Image
-                    Classes="directional"
                     Height="12"
                     Source="{StaticResource NextImage}"
                     Width="12" />
@@ -494,7 +490,6 @@
             StaysOpenOnClick="True">
             <MenuItem.Icon>
                 <Image
-                    Classes="directional"
                     Height="12"
                     Source="{StaticResource PrevImage}"
                     Width="12" />
@@ -511,7 +506,6 @@
             StaysOpenOnClick="True">
             <MenuItem.Icon>
                 <Image
-                    Classes="directional"
                     Height="12"
                     Source="{StaticResource PrevImage}"
                     Width="12" />
@@ -529,7 +523,6 @@
             IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value}">
             <MenuItem.Icon>
                 <Image
-                    Classes="directional"
                     Height="12"
                     Source="{StaticResource FirstImage}"
                     Width="12" />
@@ -545,7 +538,6 @@
             IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value}">
             <MenuItem.Icon>
                 <Image
-                    Classes="directional"
                     Height="12"
                     Source="{StaticResource LastImage}"
                     Width="12" />
@@ -565,7 +557,6 @@
                                         Mode=OneWay}">
             <MenuItem.Icon>
                 <Image
-                    Classes="directional"
                     Height="14"
                     Source="{StaticResource NextFolderImage}"
                     Width="14" />
@@ -583,7 +574,6 @@
                                         Mode=OneWay}">
             <MenuItem.Icon>
                 <Image
-                    Classes="directional"
                     Height="14"
                     Source="{StaticResource PrevFolderImage}"
                     Width="14" />

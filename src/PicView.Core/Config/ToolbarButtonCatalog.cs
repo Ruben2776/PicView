@@ -47,8 +47,7 @@ public static class ToolbarButtonCatalog
         {
             IconWidth = 14.45,
             IconHeight = 17,
-            IsNavigationArrow = true,
-            IsIconDirectional = true
+            IsNavigationArrow = true
         },
         
         new(ToolbarButtonIds.Previous, Actions.Prev, "FilledArrowLeftGeometry",
@@ -56,8 +55,7 @@ public static class ToolbarButtonCatalog
         {
             IconWidth = 18.82,
             Width = 80,
-            IsNavigationArrow = true,
-            IsIconDirectional = true
+            IsNavigationArrow = true
         },
         
         new(ToolbarButtonIds.Next, Actions.Next, "FilledArrowRightGeometry",
@@ -65,8 +63,7 @@ public static class ToolbarButtonCatalog
         {
             IconWidth = 18.82,
             Width = 80,
-            IsNavigationArrow = true,
-            IsIconDirectional = true
+            IsNavigationArrow = true
         },
         
         new(ToolbarButtonIds.SmallNext, Actions.Next, "FilledArrowRightGeometry",
@@ -74,8 +71,7 @@ public static class ToolbarButtonCatalog
         {
             IconWidth = 14.45,
             IconHeight = 17,
-            IsNavigationArrow = true,
-            IsIconDirectional = true
+            IsNavigationArrow = true
         },
         
         new("Previous10", Actions.Prev10, "FilledArrowLeftGeometry",
@@ -84,8 +80,7 @@ public static class ToolbarButtonCatalog
             IconWidth = 12.35,
             IconHeight = 15,
             Width = 65,
-            Text = "-10",
-            IsIconDirectional = true
+            Text = "-10"
         },
         
         new("Next10", Actions.Next10, "FilledArrowRightGeometry", 
@@ -94,8 +89,7 @@ public static class ToolbarButtonCatalog
             IconWidth = 12.35,
             IconHeight = 15,
             Width = 65,
-            Text = "+10",
-            IsIconDirectional = true
+            Text = "+10"
         },
         
         new("Previous100", Actions.Prev100, "FilledArrowLeftGeometry",
@@ -104,8 +98,7 @@ public static class ToolbarButtonCatalog
             IconWidth = 12.35,
             IconHeight = 15,
             Width = 75,
-            Text = "-100",
-            IsIconDirectional = true
+            Text = "-100"
         },
         
         new(ToolbarButtonIds.Next100, Actions.Next100, "FilledArrowRightGeometry", 
@@ -114,21 +107,14 @@ public static class ToolbarButtonCatalog
             IconWidth = 12.35,
             IconHeight = 15,
             Width = 75,
-            Text = "+100",
-            IsIconDirectional = true
+            Text = "+100"
         },
         
         new("First", Actions.First, "FirstImage",
-            static t => t.FirstImage, ToolbarMenu.Navigation)
-        {
-            IsIconDirectional = true
-        },
+            static t => t.FirstImage, ToolbarMenu.Navigation),
         
         new("Last", Actions.Last, "LastImage",
-            static t => t.LastImage, ToolbarMenu.Navigation)
-        {
-            IsIconDirectional = true
-        },
+            static t => t.LastImage, ToolbarMenu.Navigation),
         
         new(ToolbarButtonIds.PreviousArchive, Actions.PrevArchive, "ArchiveFile",
                 static t => t.PrevArchive, ToolbarMenu.Navigation)
