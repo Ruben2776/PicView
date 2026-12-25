@@ -57,6 +57,8 @@ public class GallerySettingsViewTests
         public CustomSlider DockedSize => View.FindControl<CustomSlider>("DockedGallerySlider")!;
         public CustomSlider ExpandedSize => View.FindControl<CustomSlider>("ExpandedGallerySlider")!;
         public Button DockButton(string side) => View.FindControl<Button>($"Show{side}DockedGalleryButton")!;
+        public Button ThumbDockModeButton(GalleryThumbDockMode mode) =>
+            View.FindControl<Button>($"ThumbDock{mode}Button")!;
 
         public void Activate(MainWindowViewModel? window)
         {
@@ -433,7 +435,7 @@ public class GallerySettingsViewTests
         var gallery = window.WindowTabs.ActiveTab.Value.Gallery;
         gallery.Initialize(window.GallerySettings);
         window.WindowSettings.Gallery.DockPosition.Value = position;
-        gallery.Switcher.Start(docked: true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -773,6 +775,52 @@ public class GallerySettingsViewTests
             Assert.True(IsVisible(presenter.Background));
             var frame = left.GetVisualDescendants().OfType<GalleryDockPreview>().Single().FindControl<Border>("Frame")!;
             Assert.True(IsVisible(frame.BorderBrush));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    private static readonly GalleryThumbDockMode[] ThumbDockModes =
+        [GalleryThumbDockMode.AlwaysVisible, GalleryThumbDockMode.AutoHide, GalleryThumbDockMode.AlwaysHidden];
+
+    private static GalleryThumbDockMode[] CurrentThumbDockModes(Page page) =>
+        ThumbDockModes.Where(mode => page.ThumbDockModeButton(mode).Classes.Contains("current")).ToArray();
+
+    [AvaloniaFact]
+    public void ThumbDockModeButtons_ShowActiveMode_AndKeepDockPositionsEnabledForAutoHide()
+    {
+        var page = Show();
+        try
+        {
+            var galleryA = page.A.WindowTabs.ActiveTab.Value.Gallery;
+            var galleryB = page.B.WindowTabs.ActiveTab.Value.Gallery;
+            galleryA.Initialize(page.A.GallerySettings);
+            galleryB.Initialize(page.B.GallerySettings);
+
+            // Default is AlwaysHidden: dock position buttons are disabled
+            Assert.Equal([GalleryThumbDockMode.AlwaysHidden], CurrentThumbDockModes(page));
+            Assert.False(page.DockButton("Bottom").IsEffectivelyEnabled);
+
+            // Switch A to AutoHide: only AutoHide is current & disabled, dock positions become enabled, B stays untouched
+            Click(page.ThumbDockModeButton(GalleryThumbDockMode.AutoHide));
+            Assert.Equal(GalleryThumbDockMode.AutoHide, galleryA.ThumbDockMode.Value);
+            Assert.Equal(GalleryThumbDockMode.AlwaysHidden, galleryB.ThumbDockMode.Value);
+            Assert.Equal([GalleryThumbDockMode.AutoHide], CurrentThumbDockModes(page));
+            Assert.False(page.ThumbDockModeButton(GalleryThumbDockMode.AutoHide).IsEffectivelyEnabled);
+            Assert.True(page.ThumbDockModeButton(GalleryThumbDockMode.AlwaysVisible).IsEffectivelyEnabled);
+            Assert.True(page.ThumbDockModeButton(GalleryThumbDockMode.AlwaysHidden).IsEffectivelyEnabled);
+            Assert.True(page.DockButton("Left").IsEffectivelyEnabled);
+            Assert.Equal(["Bottom"], CurrentSides(page));
+
+            // Switch active window to B: selector follows B's AlwaysHidden mode
+            page.Activate(page.B);
+            Assert.Equal([GalleryThumbDockMode.AlwaysHidden], CurrentThumbDockModes(page));
+
+            // No active window: none marked current
+            page.Activate(null);
+            Assert.Empty(CurrentThumbDockModes(page));
         }
         finally
         {

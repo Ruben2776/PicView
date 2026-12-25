@@ -25,7 +25,7 @@ public sealed class WindowGallerySettings : IDisposable
     private WindowGallerySettings(GalleryRecord values)
     {
         DockPosition = new BindableReactiveProperty<GalleryDockPosition>(values.DockPosition);
-        StartsDocked = new BindableReactiveProperty<bool>(values.IsGalleryDocked);
+        ThumbDockMode = new BindableReactiveProperty<GalleryThumbDockMode>(values.GalleryThumbDockMode);
         ExpandedGalleryDisplayMode =
             new BindableReactiveProperty<GalleryDisplayMode>(values.ExpandedGalleryDisplayMode);
         DockedGalleryStretchMode = new BindableReactiveProperty<GalleryStretchMode>(values.DockedGalleryStretchMode);
@@ -73,6 +73,16 @@ public sealed class WindowGallerySettings : IDisposable
         IsExpandedStretchSquareFill = ExpandedGalleryStretchMode
             .Select(static mode => mode is GalleryStretchMode.FillSquare)
             .ToReadOnlyBindableReactiveProperty();
+
+        IsThumbDockModeAlwaysHidden = ThumbDockMode
+            .Select(static mode => mode is GalleryThumbDockMode.AlwaysHidden)
+            .ToReadOnlyBindableReactiveProperty();
+        IsThumbDockModeAlwaysVisible = ThumbDockMode
+            .Select(static mode => mode is GalleryThumbDockMode.AlwaysVisible)
+            .ToReadOnlyBindableReactiveProperty();
+        IsThumbDockModeAutoHide = ThumbDockMode
+            .Select(static mode => mode is GalleryThumbDockMode.AutoHide)
+            .ToReadOnlyBindableReactiveProperty();
     }
 
     /// <summary>
@@ -85,7 +95,7 @@ public sealed class WindowGallerySettings : IDisposable
     /// Whether a new tab of this window starts with its gallery docked: the last choice made by hand here, set by a
     /// tab's Gallery Mode Switcher. Hiding the gallery for crop, a Single Image or the file limit does not change it.
     /// </summary>
-    public BindableReactiveProperty<bool> StartsDocked { get; }
+    public BindableReactiveProperty<GalleryThumbDockMode> ThumbDockMode { get; }
 
     /// <summary>The Expanded Gallery's display mode; changed by the two display mode commands.</summary>
     public BindableReactiveProperty<GalleryDisplayMode> ExpandedGalleryDisplayMode { get; }
@@ -135,6 +145,12 @@ public sealed class WindowGallerySettings : IDisposable
     public IReadOnlyBindableReactiveProperty<bool> IsExpandedStretchSquare { get; }
     public IReadOnlyBindableReactiveProperty<bool> IsExpandedStretchSquareFill { get; }
 
+    public IReadOnlyBindableReactiveProperty<bool> IsThumbDockModeAlwaysHidden { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsThumbDockModeAlwaysVisible { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsThumbDockModeAutoHide { get; }
+
+    public ReactiveCommand<GalleryThumbDockMode> SetThumbDockModeCommand { get; } = new();
+
     /// <summary>Whether the window closed and disposed these settings.</summary>
     public bool IsDisposed => _isDisposed;
 
@@ -157,7 +173,7 @@ public sealed class WindowGallerySettings : IDisposable
     /// Whether a tab with no window (tests) starts with its gallery docked: the record's choice, as a window seeded
     /// from it would have it, or the default without one.
     /// </summary>
-    public static bool StartsDockedWithoutWindow(GalleryRecord? record) => (record ?? new GalleryRecord()).IsGalleryDocked;
+    public static GalleryThumbDockMode ThumbDockWithoutWindow(GalleryRecord? record) => (record ?? new GalleryRecord()).GalleryThumbDockMode;
 
     /// <summary>
     /// This window's gallery look, dock edge included, published at once on subscribe and again on each change. The
@@ -187,7 +203,7 @@ public sealed class WindowGallerySettings : IDisposable
     public void StoreTo(GalleryRecord record)
     {
         record.DockPosition = DockPosition.Value;
-        record.IsGalleryDocked = StartsDocked.Value;
+        record.GalleryThumbDockMode = ThumbDockMode.Value;
         record.ExpandedGalleryDisplayMode = ExpandedGalleryDisplayMode.Value;
         record.RowsWasLastUsedDisplayMode = _rowsWasLastUsedDisplayMode;
         record.DockedGalleryStretchMode = DockedGalleryStretchMode.Value;
@@ -271,6 +287,15 @@ public sealed class WindowGallerySettings : IDisposable
             }, DebugHelper.LogError<WindowGallerySettings>(
                 nameof(WindowGallerySettings), nameof(SetExpandedStretchModeCommand)));
 
+            SetThumbDockModeCommand.Subscribe(this, static (mode, self) =>
+            {
+                if (Enum.IsDefined(mode))
+                {
+                    self.ThumbDockMode.Value = mode;
+                }
+            }, DebugHelper.LogError<WindowGallerySettings>(
+                nameof(WindowGallerySettings), nameof(SetThumbDockModeCommand)));
+
             _isStarted = true;
         }
     }
@@ -301,6 +326,7 @@ public sealed class WindowGallerySettings : IDisposable
         ToggleExpandedDisplayModeCommand.Dispose();
         SetDockedStretchModeCommand.Dispose();
         SetExpandedStretchModeCommand.Dispose();
+        SetThumbDockModeCommand.Dispose();
         IsExpandedDisplayModeGrid.Dispose();
         IsExpandedDisplayModeMasonry.Dispose();
         IsExpandedDisplayModeRows.Dispose();
@@ -313,8 +339,11 @@ public sealed class WindowGallerySettings : IDisposable
         IsExpandedStretchUniformToFill.Dispose();
         IsExpandedStretchSquare.Dispose();
         IsExpandedStretchSquareFill.Dispose();
+        IsThumbDockModeAlwaysHidden.Dispose();
+        IsThumbDockModeAlwaysVisible.Dispose();
+        IsThumbDockModeAutoHide.Dispose();
         DockPosition.Dispose();
-        StartsDocked.Dispose();
+        ThumbDockMode.Dispose();
         ExpandedGalleryDisplayMode.Dispose();
         DockedGalleryStretchMode.Dispose();
         ExpandedGalleryStretchMode.Dispose();

@@ -1419,7 +1419,7 @@ public class TabOwnershipTests : TabFixture
     public async Task CropOrSingleImageOrFileLimit_HidingTheGallery_DoesNotChangeStartsDocked(GalleryHiding hiding)
     {
         var window = CreateStartedWindow();
-        window.WindowSettings.Gallery.StartsDocked.Value = true;
+        window.WindowSettings.Gallery.ThumbDockMode.Value = GalleryThumbDockMode.AlwaysVisible;
         var tab = window.WindowTabs.ActiveTab.Value;
         ShowGallery(tab, GalleryMode.Docked);
         var switcher = tab.Gallery.Switcher;
@@ -1433,14 +1433,14 @@ public class TabOwnershipTests : TabFixture
         await switcher.DockAt(GalleryDockPosition.Top);
         hide(false);
 
-        Assert.True(window.WindowSettings.Gallery.StartsDocked.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, window.WindowSettings.Gallery.ThumbDockMode.Value);
         Assert.Equal(GalleryMode.Docked, tab.Gallery.ShownMode.Value);
         Assert.Equal(GalleryDockPosition.Top, tab.Gallery.Appearance.Value.Dock);
 
         await switcher.Contract();
 
-        Assert.False(window.WindowSettings.Gallery.StartsDocked.Value);
-        Assert.False(Settings.Gallery.IsGalleryDocked);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, window.WindowSettings.Gallery.ThumbDockMode.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, Settings.Gallery.GalleryThumbDockMode);
     }
 
     [Fact]
@@ -1448,7 +1448,7 @@ public class TabOwnershipTests : TabFixture
     {
         var docked = CreateStartedWindow();
         var closed = CreateStartedWindow();
-        docked.WindowSettings.Gallery.StartsDocked.Value = true;
+        docked.WindowSettings.Gallery.ThumbDockMode.Value = GalleryThumbDockMode.AlwaysVisible;
         docked.WindowSettings.Gallery.DockPosition.Value = GalleryDockPosition.Right;
         var dockedTab = docked.WindowTabs.CreateTab();
         var closedTab = closed.WindowTabs.CreateTab();
@@ -1460,7 +1460,7 @@ public class TabOwnershipTests : TabFixture
         Assert.Equal(GalleryMode.Docked, dockedTab.Gallery.Mode.Value);
         Assert.Equal(GalleryDockPosition.Right, dockedTab.Gallery.Appearance.Value.Dock);
         Assert.Equal(GalleryMode.Closed, closedTab.Gallery.Mode.Value);
-        Assert.False(Settings.Gallery.IsGalleryDocked);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, Settings.Gallery.GalleryThumbDockMode);
     }
 
     // A tab that has not opened a source yet shows the start-up menu, which initializes its gallery: its dock commands
@@ -1476,7 +1476,7 @@ public class TabOwnershipTests : TabFixture
         tab.Gallery.DockAtCommand.Execute(GalleryDockPosition.Right);
 
         Assert.Equal(GalleryDockPosition.Right, window.WindowSettings.Gallery.DockPosition.Value);
-        Assert.True(window.WindowSettings.Gallery.StartsDocked.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, window.WindowSettings.Gallery.ThumbDockMode.Value);
 
         TabNavigationInitializer.Initialize(_core, window, tab);
 
@@ -1491,11 +1491,13 @@ public class TabOwnershipTests : TabFixture
         var tab = window.WindowTabs.CreateTab();
         // As the start-up menu does when it loads
         tab.Gallery.Initialize(window.GallerySettings);
-        var startedDocked = window.WindowSettings.Gallery.StartsDocked.Value;
+        var startedDocked = window.WindowSettings.Gallery.ThumbDockMode.Value is not GalleryThumbDockMode.AlwaysHidden;
 
         tab.Gallery.ToggleDockedCommand.Execute(Unit.Default);
 
-        Assert.Equal(!startedDocked, window.WindowSettings.Gallery.StartsDocked.Value);
+        Assert.Equal(
+            !startedDocked ? GalleryThumbDockMode.AlwaysVisible : GalleryThumbDockMode.AlwaysHidden,
+            window.WindowSettings.Gallery.ThumbDockMode.Value);
 
         TabNavigationInitializer.Initialize(_core, window, tab);
 
@@ -1532,7 +1534,7 @@ public class TabOwnershipTests : TabFixture
         Assert.Equal(GalleryMode.Docked, takenOut.Gallery.Mode.Value);
         // The moved tab writes to the window it is in now
         Assert.Equal(GalleryDockPosition.Top, target.WindowSettings.Gallery.DockPosition.Value);
-        Assert.True(target.WindowSettings.Gallery.StartsDocked.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, target.WindowSettings.Gallery.ThumbDockMode.Value);
         Assert.Equal(GalleryDockPosition.Top, moved.Gallery.Appearance.Value.Dock);
     }
 

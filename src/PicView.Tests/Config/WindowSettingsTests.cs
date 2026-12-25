@@ -115,12 +115,12 @@ public class WindowSettingsTests
         record.Gallery = null;
         using var settings = WindowSettings.FromRecord(GetDefaults());
         settings.Gallery.DockPosition.Value = Core.Gallery.GalleryDockPosition.Left;
-        settings.Gallery.StartsDocked.Value = true;
+        settings.Gallery.ThumbDockMode.Value = Core.Gallery.GalleryThumbDockMode.AlwaysVisible;
 
         settings.Store(record, default);
 
         Assert.Equal(Core.Gallery.GalleryDockPosition.Left, record.Gallery!.DockPosition);
-        Assert.True(record.Gallery.IsGalleryDocked);
+        Assert.Equal(Core.Gallery.GalleryThumbDockMode.AlwaysVisible, record.Gallery.GalleryThumbDockMode);
     }
 
     [Fact]
@@ -128,11 +128,11 @@ public class WindowSettingsTests
     {
         using var opener = WindowSettings.FromRecord(GetDefaults());
         opener.Gallery.DockPosition.Value = Core.Gallery.GalleryDockPosition.Top;
-        opener.Gallery.StartsDocked.Value = true;
+        opener.Gallery.ThumbDockMode.Value = Core.Gallery.GalleryThumbDockMode.AlwaysVisible;
 
         using var copy = opener.CopyFor(default);
         Assert.Equal(Core.Gallery.GalleryDockPosition.Top, copy.Gallery.DockPosition.Value);
-        Assert.True(copy.Gallery.StartsDocked.Value);
+        Assert.Equal(Core.Gallery.GalleryThumbDockMode.AlwaysVisible, copy.Gallery.ThumbDockMode.Value);
         copy.Gallery.DockPosition.Value = Core.Gallery.GalleryDockPosition.Right;
         Assert.Equal(Core.Gallery.GalleryDockPosition.Top, opener.Gallery.DockPosition.Value);
 

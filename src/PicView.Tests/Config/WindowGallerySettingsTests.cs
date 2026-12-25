@@ -20,7 +20,7 @@ public class WindowGallerySettingsTests
         RowsWasLastUsedDisplayMode = true,
         DockedGalleryItemSize = 111,
         ExpandedGalleryItemSize = 222,
-        IsGalleryDocked = true
+        GalleryThumbDockMode = GalleryThumbDockMode.AlwaysVisible
     };
 
     private static void AssertTheEight(WindowGallerySettings settings)
@@ -32,7 +32,7 @@ public class WindowGallerySettingsTests
         Assert.True(settings.RowsWasLastUsedDisplayMode);
         Assert.Equal(111, settings.DockedGalleryItemSize.Value);
         Assert.Equal(222, settings.ExpandedGalleryItemSize.Value);
-        Assert.True(settings.StartsDocked.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, settings.ThumbDockMode.Value);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class WindowGallerySettingsTests
         Assert.Equal(defaults.RowsWasLastUsedDisplayMode, settings.RowsWasLastUsedDisplayMode);
         Assert.Equal(defaults.DockedGalleryItemSize, settings.DockedGalleryItemSize.Value);
         Assert.Equal(defaults.ExpandedGalleryItemSize, settings.ExpandedGalleryItemSize.Value);
-        Assert.Equal(defaults.IsGalleryDocked, settings.StartsDocked.Value);
+        Assert.Equal(defaults.GalleryThumbDockMode, settings.ThumbDockMode.Value);
 
         using var fromEmpty = WindowSettings.FromRecord(new AppSettings { Gallery = null });
         Assert.Equal(defaults.DockPosition, fromEmpty.Gallery.DockPosition.Value);
@@ -83,7 +83,7 @@ public class WindowGallerySettingsTests
         Assert.True(record.RowsWasLastUsedDisplayMode);
         Assert.Equal(111, record.DockedGalleryItemSize);
         Assert.Equal(222, record.ExpandedGalleryItemSize);
-        Assert.True(record.IsGalleryDocked);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, record.GalleryThumbDockMode);
         Assert.Equal(33, record.ItemSpacing);
         Assert.Equal(44, record.LineSpacing);
         Assert.True(record.ShowMotionPhotoBadges);
@@ -105,7 +105,7 @@ public class WindowGallerySettingsTests
         copy.SetExpandedDisplayModeCommand.Execute(GalleryDisplayMode.Masonry);
         copy.DockedGalleryItemSize.Value = 60;
         copy.ExpandedGalleryItemSize.Value = 60;
-        copy.StartsDocked.Value = false;
+        copy.ThumbDockMode.Value = GalleryThumbDockMode.AlwaysHidden;
 
         Assert.False(copy.RowsWasLastUsedDisplayMode);
         AssertTheEight(original);
@@ -119,7 +119,7 @@ public class WindowGallerySettingsTests
         settings.Start();
 
         settings.DockPosition.Value = GalleryDockPosition.Top;
-        settings.StartsDocked.Value = false;
+        settings.ThumbDockMode.Value = GalleryThumbDockMode.AlwaysHidden;
         settings.DockedGalleryItemSize.Value = 60;
         settings.ExpandedGalleryItemSize.Value = 60;
         settings.SetDockedStretchModeCommand.Execute(GalleryStretchMode.Uniform);
@@ -135,7 +135,7 @@ public class WindowGallerySettingsTests
         Assert.Equal(expected.RowsWasLastUsedDisplayMode, record.RowsWasLastUsedDisplayMode);
         Assert.Equal(expected.DockedGalleryItemSize, record.DockedGalleryItemSize);
         Assert.Equal(expected.ExpandedGalleryItemSize, record.ExpandedGalleryItemSize);
-        Assert.Equal(expected.IsGalleryDocked, record.IsGalleryDocked);
+        Assert.Equal(expected.GalleryThumbDockMode, record.GalleryThumbDockMode);
     }
 
     [Theory]
@@ -220,9 +220,11 @@ public class WindowGallerySettingsTests
         settings.SetExpandedStretchModeCommand.Execute(GalleryStretchMode.Square);
         settings.SetExpandedDisplayModeCommand.Execute(GalleryDisplayMode.Rows);
         settings.ToggleExpandedDisplayModeCommand.Execute(Unit.Default);
+        settings.SetThumbDockModeCommand.Execute(GalleryThumbDockMode.AutoHide);
         Assert.Equal(GalleryStretchMode.UniformToFill, settings.DockedGalleryStretchMode.Value);
         Assert.Equal(GalleryStretchMode.Uniform, settings.ExpandedGalleryStretchMode.Value);
         Assert.Equal(GalleryDisplayMode.Grid, settings.ExpandedGalleryDisplayMode.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, settings.ThumbDockMode.Value);
 
         settings.Start();
         settings.Start();
@@ -244,7 +246,7 @@ public class WindowGallerySettingsTests
 
         Assert.True(settings.IsDisposed);
         Assert.Throws<ObjectDisposedException>(() => settings.DockPosition.Value = GalleryDockPosition.Top);
-        Assert.Throws<ObjectDisposedException>(() => settings.StartsDocked.Value = true);
+        Assert.Throws<ObjectDisposedException>(() => settings.ThumbDockMode.Value = GalleryThumbDockMode.AlwaysVisible);
         Assert.Throws<ObjectDisposedException>(() => settings.DockedGalleryStretchMode.Value = GalleryStretchMode.Square);
         Assert.Throws<ObjectDisposedException>(() => settings.ExpandedGalleryStretchMode.Value = GalleryStretchMode.Square);
         Assert.Throws<ObjectDisposedException>(() => settings.ExpandedGalleryDisplayMode.Value = GalleryDisplayMode.Rows);
@@ -254,7 +256,54 @@ public class WindowGallerySettingsTests
         Assert.Throws<ObjectDisposedException>(() => settings.ToggleExpandedDisplayModeCommand.Execute(Unit.Default));
         Assert.Throws<ObjectDisposedException>(() => settings.SetDockedStretchModeCommand.Execute(GalleryStretchMode.Square));
         Assert.Throws<ObjectDisposedException>(() => settings.SetExpandedStretchModeCommand.Execute(GalleryStretchMode.Square));
+        Assert.Throws<ObjectDisposedException>(() => settings.SetThumbDockModeCommand.Execute(GalleryThumbDockMode.AutoHide));
         // A start after the dispose subscribes nothing and does not throw
         settings.Start();
+    }
+
+    [Fact]
+    public void SetThumbDockModeCommand_SetsModeAndDerivedFlags_AndIgnoresUnknown()
+    {
+        using var settings = WindowGallerySettings.FromRecord(null);
+        settings.Start();
+
+        Assert.True(settings.IsThumbDockModeAlwaysHidden.Value);
+        Assert.False(settings.IsThumbDockModeAlwaysVisible.Value);
+        Assert.False(settings.IsThumbDockModeAutoHide.Value);
+
+        settings.SetThumbDockModeCommand.Execute(GalleryThumbDockMode.AutoHide);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, settings.ThumbDockMode.Value);
+        Assert.False(settings.IsThumbDockModeAlwaysHidden.Value);
+        Assert.False(settings.IsThumbDockModeAlwaysVisible.Value);
+        Assert.True(settings.IsThumbDockModeAutoHide.Value);
+
+        settings.SetThumbDockModeCommand.Execute(GalleryThumbDockMode.AlwaysVisible);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, settings.ThumbDockMode.Value);
+        Assert.False(settings.IsThumbDockModeAlwaysHidden.Value);
+        Assert.True(settings.IsThumbDockModeAlwaysVisible.Value);
+        Assert.False(settings.IsThumbDockModeAutoHide.Value);
+
+        // An unknown mode is ignored
+        settings.SetThumbDockModeCommand.Execute((GalleryThumbDockMode)99);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, settings.ThumbDockMode.Value);
+        Assert.True(settings.IsThumbDockModeAlwaysVisible.Value);
+    }
+
+    [Fact]
+    public void StoreToAndCopy_PreserveAutoHideMode()
+    {
+        var source = new GalleryRecord { GalleryThumbDockMode = GalleryThumbDockMode.AutoHide };
+        using var settings = WindowGallerySettings.FromRecord(source);
+        using var copy = settings.Copy();
+
+        Assert.Equal(GalleryThumbDockMode.AutoHide, settings.ThumbDockMode.Value);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, copy.ThumbDockMode.Value);
+
+        copy.ThumbDockMode.Value = GalleryThumbDockMode.AlwaysHidden;
+        Assert.Equal(GalleryThumbDockMode.AutoHide, settings.ThumbDockMode.Value);
+
+        var target = new GalleryRecord();
+        settings.StoreTo(target);
+        Assert.Equal(GalleryThumbDockMode.AutoHide, target.GalleryThumbDockMode);
     }
 }

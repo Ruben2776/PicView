@@ -73,7 +73,7 @@
             <Setter Property="ToolTip.VerticalOffset" Value="-20" />
         </Style>
     </customControls:GalleryAnimationControl.Styles>
-    <Panel>
+    <Panel x:Name="RootPanel">
 
         <!--  The Context Menu  -->
         <Panel.ContextMenu>
@@ -192,6 +192,35 @@
                             Stretch="Fill"
                             Width="12" />
                     </MenuItem.Icon>
+                </customControls:StyledMenuItem>
+                <customControls:StyledMenuItem
+                    Header="{Binding ParentWindowContext.Translation.DockedGallery.Value, Mode=OneWay}"
+                    IsVisible="{CompiledBinding !Gallery.IsGalleryExpanded.Value}"
+                    x:Name="DockedModeMenuItem">
+                    <MenuItem.Icon>
+                        <Image
+                            Height="12"
+                            Source="{StaticResource GalleryImage}"
+                            Width="12" />
+                    </MenuItem.Icon>
+                    <customControls:StyledMenuItem
+                        Command="{Binding Gallery.SetThumbDockModeCommand}"
+                        CommandParameter="{x:Static gallerySettings:GalleryThumbDockMode.AlwaysVisible}"
+                        Header="{Binding ParentWindowContext.Translation.AlwaysVisible.Value, Mode=OneWay}"
+                        IsChecked="{Binding Gallery.IsThumbDockModeAlwaysVisible.Value, Mode=OneWay}"
+                        ToggleType="Radio" />
+                    <customControls:StyledMenuItem
+                        Command="{Binding Gallery.SetThumbDockModeCommand}"
+                        CommandParameter="{x:Static gallerySettings:GalleryThumbDockMode.AutoHide}"
+                        Header="{Binding ParentWindowContext.Translation.AutoHide.Value, Mode=OneWay}"
+                        IsChecked="{Binding Gallery.IsThumbDockModeAutoHide.Value, Mode=OneWay}"
+                        ToggleType="Radio" />
+                    <customControls:StyledMenuItem
+                        Command="{Binding Gallery.SetThumbDockModeCommand}"
+                        CommandParameter="{x:Static gallerySettings:GalleryThumbDockMode.AlwaysHidden}"
+                        Header="{Binding ParentWindowContext.Translation.AlwaysHidden.Value, Mode=OneWay}"
+                        IsChecked="{Binding Gallery.IsThumbDockModeAlwaysHidden.Value, Mode=OneWay}"
+                        ToggleType="Radio" />
                 </customControls:StyledMenuItem>
                 <customControls:StyledMenuItem
                     Command="{Binding Gallery.ContractCommand}"

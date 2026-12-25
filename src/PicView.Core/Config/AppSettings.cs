@@ -269,7 +269,7 @@ public class UIProperties
     /// 0 => None, 1 => Reset zoom, 2 => Toggle fullscreen, 3 => Toggle between 100% zoom and the fit
     /// </summary>
     public int DoubleClickBehavior { get; set; } = 1;
-    
+
     public bool ShowFullPathInTitleBar { get; set; } = false;
 
     /// <summary>
@@ -333,7 +333,13 @@ public class Gallery
     /// Whether a new tab starts with its gallery docked: the last choice the user made by hand in any tab. Not a
     /// tab's current state; see <see cref="GalleryModeSwitcher"/>.
     /// </summary>
-    public bool IsGalleryDocked { get; set; } = false;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsGalleryDocked { get; set; }
+
+    /// <summary>
+    /// 
+    /// </summary>
+    public GalleryThumbDockMode GalleryThumbDockMode { get; set; } = GalleryThumbDockMode.AlwaysHidden;
 
     /// <summary>
     /// The edge every Docked Gallery sits at.
@@ -487,7 +493,7 @@ public class Sorting
     /// Whether sorting should be performed in ascending order.
     /// </summary>
     public bool Ascending { get; set; } = true;
-    
+
     /// <summary>
     ///  Maps the sort preference
     /// </summary>
@@ -541,7 +547,7 @@ public class Navigation
     /// The number of images to preload behind, against the direction of travel.
     /// </summary>
     public int NegativeIterations { get; set; } = 3;
-    
+
     /// <summary>
     /// Determines if the file history should be saved.
     /// </summary>

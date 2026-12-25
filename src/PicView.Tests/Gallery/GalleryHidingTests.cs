@@ -46,7 +46,7 @@ public class GalleryHidingTests
     public void Crop_WhileDocked_HidesUntilCropIsCleared()
     {
         var tab = new TabViewModel(null!);
-        tab.Gallery.Switcher.Start(true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
 
         tab.Crop = new CropViewModel(tab.Zoom, 2, 2);
         Assert.Equal(GalleryMode.Closed, tab.Gallery.ShownMode.Value);

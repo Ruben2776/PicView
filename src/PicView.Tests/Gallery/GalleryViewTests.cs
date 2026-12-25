@@ -160,7 +160,7 @@ public class GalleryViewTests
             tab.SetLoading();
             // The view this makes takes the items there are, none, on the UI thread, which is blocked below
             await tab.GalleryCoordinator.Idle;
-            tab.Gallery.Switcher.Start(docked: true);
+            tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
             tab.ImageIterator!.Initialize(files);
             // Blocks the UI thread, so the items stay half added until the tab has moved
             Assert.True(adding.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
@@ -528,8 +528,8 @@ public class GalleryViewTests
             window.SetRenderScaling(renderScaling);
             // The helper docks at the bottom. The tab starts again, docked at its window's other edge
             tab.ParentWindowContext.WindowSettings.Gallery.DockPosition.Value = dock;
-            tab.Gallery.Switcher.Start(docked: false);
-            tab.Gallery.Switcher.Start(docked: true);
+            tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysHidden);
+            tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         });
     }
 
@@ -623,7 +623,7 @@ public class GalleryViewTests
             window.SetRenderScaling(renderScaling);
             if (startClosed)
             {
-                tab.Gallery.Switcher.Start(docked: false);
+                tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysHidden);
             }
             else
             {
@@ -667,7 +667,7 @@ public class GalleryViewTests
         {
             tab.Gallery.Initialize(core.GallerySettings);
         }
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         if (startHidden)
         {
             tab.Gallery.Switcher.SetHidden(true);

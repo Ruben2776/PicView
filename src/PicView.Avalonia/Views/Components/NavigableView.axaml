@@ -4,11 +4,16 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:buttons="clr-namespace:PicView.Avalonia.Views.UC.Buttons"
     xmlns:components="clr-namespace:PicView.Avalonia.Views.Components"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:gallery="clr-namespace:PicView.Avalonia.Views.Gallery"
     xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!--  The gallery docks to an edge of this filling DockPanel (GalleryAnimationControl), so it is never reparented  -->
-    <DockPanel LastChildFill="True">
+    <!--  The gallery docks to an edge of this filling DockPanel (GalleryAnimationControl), or floats as an overlay when Auto-hide is active, so it is never reparented  -->
+    <customControls:GalleryOverlayDockPanel
+        Background="Transparent"
+        ClipToBounds="True"
+        LastChildFill="True"
+        x:Name="GalleryDockPanel">
         <gallery:GalleryView ZIndex="1" x:Name="GalleryView" />
 
         <!--  The shown viewer's docked bar, moved here so it takes its own space at an edge, inside the gallery's  -->
@@ -48,5 +53,5 @@
             <!--  The shown viewer's zoom preview, moved here so it is above the chrome and takes the pointer there  -->
             <Panel ZIndex="90" x:Name="OverlayHost" />
         </Panel>
-    </DockPanel>
+    </customControls:GalleryOverlayDockPanel>
 </UserControl>

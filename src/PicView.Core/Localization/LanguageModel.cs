@@ -30,6 +30,8 @@ public class LanguageModel
     public string? AllowZoomOut { get; set; }
     public string? Alt { get; set; }
     public string? Altitude { get; set; }
+    public string? AlwaysHidden { get; set; }
+    public string? AlwaysVisible { get; set; }
     public string? Animation { get; set; }
     public string? Animations { get; set; }
     public string? AperturePriority { get; set; }
@@ -44,6 +46,7 @@ public class LanguageModel
     public string? Authors { get; set; }
     public string? Auto { get; set; }
     public string? AutoFitWindow { get; set; }
+    public string? AutoHide { get; set; }
     public string? AutoPlayMotionPhotos { get; set; }
 
     /// <summary>Whether a GPano 360° panorama is opened as a sphere without being asked.</summary>
@@ -153,6 +156,7 @@ public class LanguageModel
 
     public string? DoubleClick { get; set; }
     public string? Docked { get; set; }
+    public string? DockedGallery { get; set; }
     public string? DockedGalleryItemSize { get; set; }
     public string? DockedGalleryThumbnailStretch { get; set; }
     public string? DockedLeft { get; set; }

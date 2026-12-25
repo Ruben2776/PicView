@@ -863,7 +863,7 @@ public class WindowFitterTests
         var fits = new List<Fitted>();
         using var listening = fitter.Fits.Subscribe(fits.Add);
 
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Dispatcher.UIThread.RunJobs();
 
         var extent = tab.Gallery.Appearance.Value.Extent;
@@ -884,7 +884,7 @@ public class WindowFitterTests
         var tab = sourceVm.WindowTabs.CreateTab();
         tab.Gallery.Initialize(_core.GallerySettings);
         tab.Display(Model("a.jpg", 1600, 1200));
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(GalleryDockPosition.Bottom, tab.Gallery.Appearance.Value.Dock);
         var fits = new List<Fitted>();
@@ -980,11 +980,11 @@ public class WindowFitterTests
         tab.Display(Model("a.jpg", 1600, 1200));
         Dispatcher.UIThread.RunJobs();
         var heightBefore = vm.ImageHeight.Value;
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Dispatcher.UIThread.RunJobs();
         Assert.True(vm.ImageHeight.Value < heightBefore);
 
-        tab.Gallery.Switcher.Start(docked: false);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysHidden);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(heightBefore, vm.ImageHeight.Value, precision: 6);
@@ -999,7 +999,7 @@ public class WindowFitterTests
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Gallery.Initialize(_core.GallerySettings);
         tab.Display(Model("a.jpg", 1600, 1200));
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Dispatcher.UIThread.RunJobs();
         var heightBefore = vm.ImageHeight.Value;
         var fits = new List<Fitted>();
@@ -1022,7 +1022,7 @@ public class WindowFitterTests
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Gallery.Initialize(_core.GallerySettings);
         tab.Display(Model("a.jpg", 1600, 1200));
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Dispatcher.UIThread.RunJobs();
         var docked = (vm.ImageWidth.Value, vm.ImageHeight.Value, vm.ScrollViewerHeight.Value);
 
@@ -1049,7 +1049,7 @@ public class WindowFitterTests
         tab.Display(Model("a.jpg", 1600, 1200));
         Dispatcher.UIThread.RunJobs();
         var heightWithoutGallery = vm.ImageHeight.Value;
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         tab.Gallery.Switcher.ToggleExpanded();
         Dispatcher.UIThread.RunJobs();
         Assert.True(vm.ImageHeight.Value < heightWithoutGallery);
@@ -1076,7 +1076,7 @@ public class WindowFitterTests
         var fits = new List<Fitted>();
         using var listening = fitter.Fits.Subscribe(fits.Add);
 
-        background.Gallery.Switcher.Start(docked: true);
+        background.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Same(shown, vm.WindowTabs.ActiveTab.Value);
@@ -1095,7 +1095,7 @@ public class WindowFitterTests
         tab.Display(Model("a.jpg", 1600, 1200));
         Dispatcher.UIThread.RunJobs();
         var heightWithoutGallery = vm.ImageHeight.Value;
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Dispatcher.UIThread.RunJobs();
         Assert.True(vm.ImageHeight.Value < heightWithoutGallery);
         var fits = new List<Fitted>();
@@ -1118,7 +1118,7 @@ public class WindowFitterTests
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Gallery.Initialize(_core.GallerySettings);
         tab.Display(Model("a.jpg", 1600, 1200));
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Dispatcher.UIThread.RunJobs();
         var heightWithGallery = vm.ImageHeight.Value;
         tab.Crop = new CropViewModel(tab.Zoom, 2, 2);

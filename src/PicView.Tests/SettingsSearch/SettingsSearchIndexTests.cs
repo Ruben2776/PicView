@@ -102,6 +102,7 @@ public class SettingsSearchIndexTests
     [InlineData("DarkTheme-a", SettingKey.Theme)]
     [InlineData("OpenLastFile-a", SettingKey.ApplicationStartup)]
     [InlineData("OpenInNewTab-a", SettingKey.OpeningMode)]
+    [InlineData("AutoHide-a", SettingKey.GalleryThumbDockMode)]
     public void Search_AnOptionOfASetting_SuggestsOnlyThatSetting(string query, SettingKey expected)
     {
         var found = SettingsSearchIndex.Search(BuildIn("a"), query);
@@ -176,14 +177,14 @@ public class SettingsSearchIndexTests
     {
         List<SettingsSearchItem> items =
         [
-            Setting(SettingKey.ShowDockedGallery, "Show docked", category: SettingsCategory.Gallery,
+            Setting(SettingKey.GalleryThumbDockMode, "Docked gallery", category: SettingsCategory.Gallery,
                 categoryName: "Gallery settings"),
             Setting(SettingKey.Theme, "Theme")
         ];
 
         var found = SettingsSearchIndex.Search(items, "gallery");
 
-        Assert.Equal(SettingKey.ShowDockedGallery, Assert.Single(found).Key);
+        Assert.Equal(SettingKey.GalleryThumbDockMode, Assert.Single(found).Key);
     }
     [Fact]
     public void Build_TitlebarStyle_IsInTheInterfaceCategory()

@@ -842,9 +842,9 @@ public class GalleryFollowsFilesTests : IDisposable
 
     private static Task IdleAsync(TabViewModel tab) => tab.GalleryCoordinator!.Idle;
 
-    private static void Show(TabViewModel tab) => tab.Gallery.Switcher.Start(true);
+    private static void Show(TabViewModel tab) => tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
 
-    private static void Hide(TabViewModel tab) => tab.Gallery.Switcher.Start(false);
+    private static void Hide(TabViewModel tab) => tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysHidden);
 
     private static string[] Names(int start, int count) =>
         Enumerable.Range(start, count).Select(i => $"{i:D3}.jpg").ToArray();

@@ -271,9 +271,9 @@ public class AppLifecycleTests : IAsyncDisposable
         var firstVm = ViewModelOf(first);
         var secondVm = ViewModelOf(second);
         var firstTab = firstVm.WindowTabs.ActiveTab.CurrentValue;
-        firstTab.Gallery.Switcher.Start(true);
+        firstTab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         var otherTab = secondVm.WindowTabs.ActiveTab.CurrentValue;
-        otherTab.Gallery.Switcher.Start(true);
+        otherTab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         var otherLook = otherTab.Gallery.Appearance.Value;
         var savesBefore = (_sharedFiles.Saves, Volatile.Read(ref _settingsSaves));
 
@@ -399,9 +399,9 @@ public class AppLifecycleTests : IAsyncDisposable
         await tab.Gallery.Switcher.ToggleDocked();
 
         Assert.Equal(GalleryMode.Docked, tab.Gallery.Mode.Value);
-        Assert.True(firstVm.WindowSettings.Gallery.StartsDocked.Value);
-        Assert.False(secondVm.WindowSettings.Gallery.StartsDocked.Value);
-        Assert.False(Settings.Gallery.IsGalleryDocked);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, firstVm.WindowSettings.Gallery.ThumbDockMode.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, secondVm.WindowSettings.Gallery.ThumbDockMode.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, Settings.Gallery.GalleryThumbDockMode);
 
         await tab.Gallery.Switcher.DockAt(GalleryDockPosition.Left);
         Dispatcher.UIThread.RunJobs();
@@ -428,12 +428,12 @@ public class AppLifecycleTests : IAsyncDisposable
         var openedVm = ViewModelOf(opened);
         Assert.Equal(image, ShownFileOf(opened));
         Assert.Equal(GalleryDockPosition.Left, openedVm.WindowSettings.Gallery.DockPosition.Value);
-        Assert.True(openedVm.WindowSettings.Gallery.StartsDocked.Value);
+        Assert.Equal(GalleryThumbDockMode.AlwaysVisible, openedVm.WindowSettings.Gallery.ThumbDockMode.Value);
         var tab = openedVm.WindowTabs.ActiveTab.CurrentValue;
         Assert.Equal(GalleryMode.Docked, tab.Gallery.Mode.Value);
         Assert.Equal(GalleryDockPosition.Left, tab.Gallery.Appearance.Value.Dock);
         Assert.True(tab.Gallery.IsLeftDocked.Value);
-        Assert.False(Settings.Gallery.IsGalleryDocked);
+        Assert.Equal(GalleryThumbDockMode.AlwaysHidden, Settings.Gallery.GalleryThumbDockMode);
         Assert.Equal(GalleryDockPosition.Bottom, Settings.Gallery.DockPosition);
         // The shown gallery reads the image's details off the test's thread; that read ends before the folder goes
         await WaitUntilAsync(() => tab.Gallery.LoadingState is GalleryLoadingState.Loaded);
@@ -448,15 +448,18 @@ public class AppLifecycleTests : IAsyncDisposable
         var second = await app.MainWindows.OpenNewAsync(first);
         var secondTab = ViewModelOf(second).WindowTabs.ActiveTab.CurrentValue;
         await secondTab.Gallery.Switcher.DockAt(GalleryDockPosition.Left);
-        Assert.Equal((GalleryDockPosition.Bottom, false), (Settings.Gallery.DockPosition, Settings.Gallery.IsGalleryDocked));
+        Assert.Equal((GalleryDockPosition.Bottom, GalleryThumbDockMode.AlwaysHidden),
+            (Settings.Gallery.DockPosition, Settings.Gallery.GalleryThumbDockMode));
         var savesBeforeClose = _sharedFiles.Saves;
 
         await app.MainWindows.CloseAsync(second);
 
-        Assert.Equal((GalleryDockPosition.Left, true), (Settings.Gallery.DockPosition, Settings.Gallery.IsGalleryDocked));
+        Assert.Equal((GalleryDockPosition.Left, GalleryThumbDockMode.AlwaysVisible),
+            (Settings.Gallery.DockPosition, Settings.Gallery.GalleryThumbDockMode));
         Assert.Equal(savesBeforeClose + 1, _sharedFiles.Saves);
         var firstGallery = ViewModelOf(first).WindowSettings.Gallery;
-        Assert.Equal((GalleryDockPosition.Bottom, false), (firstGallery.DockPosition.Value, firstGallery.StartsDocked.Value));
+        Assert.Equal((GalleryDockPosition.Bottom, GalleryThumbDockMode.AlwaysHidden),
+            (firstGallery.DockPosition.Value, firstGallery.ThumbDockMode.Value));
     }
 
     private static (double, double, GalleryStretchMode, GalleryStretchMode, GalleryDisplayMode, bool) LookOf(

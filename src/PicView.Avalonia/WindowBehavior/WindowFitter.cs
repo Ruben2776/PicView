@@ -278,7 +278,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                 .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             // An Expanded Gallery reserves the docked thickness it returns to, so choosing whether it returns to docked
             // changes the Reserved Space without changing its appearance
-            vm.WindowTabs.ActiveTab.Select(static tab => tab.Gallery.Switcher.IsDocked.Skip(1)).Switch()
+            vm.WindowTabs.ActiveTab.Select(static tab => tab.Gallery.Switcher.ThumbDockMode.Skip(1)).Switch()
                 .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
             // Only the shown tab's Tab View. A crop hides the docked gallery, so it changes the Reserved Space. The kind
             // may change off the UI thread, as a load does, which FitSoon allows. The Fit posts at Normal, before the
@@ -886,7 +886,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
         var gallery = tab.Gallery;
         var (galleryWidth, galleryHeight) =
-            GalleryDocking.ReservedBy(gallery.Appearance.Value, gallery.Switcher.IsDocked.CurrentValue);
+            GalleryDocking.ReservedBy(gallery.Appearance.Value, gallery.Switcher.ReservesDockedSpace);
         // A comparison's bar docks inside the gallery, at an edge of the view, so it takes room from the image too
         if (tab.ViewKind.Value is TabViewKind.Comparison && tab.Comparison is { } comparison)
         {

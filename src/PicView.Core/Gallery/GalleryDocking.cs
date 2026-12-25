@@ -15,7 +15,7 @@ public static class GalleryDocking
     {
         var extent = appearance switch
         {
-            { Mode: GalleryMode.Docked, IsShown: true } => appearance.Extent,
+            { Mode: GalleryMode.Docked, IsShown: true, IsOverlay: false } => appearance.Extent,
             { Mode: GalleryMode.Expanded, IsShown: true } when returnsToDocked => appearance.DockedExtent,
             _ => 0
         };

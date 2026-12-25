@@ -20,7 +20,7 @@ public class GalleryViewModelTests
     {
         using var gallery = new GalleryViewModel();
         gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
-        gallery.Switcher.Start(true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
 
         gallery.Switcher.ToggleExpanded();
         gallery.SelectedGalleryItemIndex.Value = 5;
@@ -63,7 +63,7 @@ public class GalleryViewModelTests
         Settings.Gallery.DockPosition = GalleryDockPosition.Left;
         using var gallery = new GalleryViewModel();
 
-        gallery.Switcher.Start(true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
 
         Assert.True(gallery.IsLeftDocked.Value);
         Assert.False(gallery.IsRightDocked.Value);
@@ -75,7 +75,7 @@ public class GalleryViewModelTests
     public void DockFlags_WhenHidden_AllFalse()
     {
         using var gallery = new GalleryViewModel();
-        gallery.Switcher.Start(true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
 
         gallery.Switcher.SetHidden(true);
 
@@ -92,7 +92,7 @@ public class GalleryViewModelTests
         using var gallery = new GalleryViewModel();
         gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
 
-        gallery.Switcher.Start(true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         Assert.Equal(GalleryMode.Docked, gallery.Appearance.Value.Mode);
 
         gallery.Switcher.ToggleExpanded();
@@ -107,7 +107,7 @@ public class GalleryViewModelTests
     {
         using var gallery = new GalleryViewModel();
         gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
-        gallery.Switcher.Start(true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
 
         gallery.Switcher.SetHidden(true);
         Assert.Equal(GalleryMode.Closed, gallery.Appearance.Value.Mode);
@@ -122,7 +122,7 @@ public class GalleryViewModelTests
         using var gallery = new GalleryViewModel();
         gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         var window = FollowedWindow(gallery);
-        gallery.Switcher.Start(true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
 
         window.DockPosition.Value = GalleryDockPosition.Left;
 
@@ -139,7 +139,7 @@ public class GalleryViewModelTests
         using var gallery = new GalleryViewModel();
         gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         FollowedWindow(gallery);
-        gallery.Switcher.Start(true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         await gallery.Switcher.Close();
 
         GalleryDockPosition? dockWhenPublished = null;
@@ -157,7 +157,7 @@ public class GalleryViewModelTests
         using var gallery = new GalleryViewModel();
         gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         var window = FollowedWindow(gallery);
-        gallery.Switcher.Start(true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
 
         window.DockedGalleryItemSize.Value = 120;
 
@@ -171,7 +171,7 @@ public class GalleryViewModelTests
         gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         var window = FollowedWindow(gallery);
         window.DockedGalleryStretchMode.Value = GalleryStretchMode.Uniform;
-        gallery.Switcher.Start(true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
 
         window.ExpandedGalleryStretchMode.Value = GalleryStretchMode.FillSquare;
 
@@ -263,7 +263,7 @@ public class GalleryViewModelTests
         using var gallery = new GalleryViewModel();
         gallery.Initialize(shared);
         var window = FollowedWindow(gallery);
-        gallery.Switcher.Start(true);
+        gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
         var docked = gallery.Appearance.Value;
         var published = 0;
         using var subscription = gallery.Appearance.AsObservable().Skip(1).Subscribe(_ => published++);
@@ -418,7 +418,7 @@ public class GalleryViewModelTests
         foreach (var gallery in new[] { tab.Gallery, standalone })
         {
             // Before Initialize, as a tab can start docked
-            gallery.Switcher.Start(true);
+            gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
             Assert.Equal(GalleryStretchMode.FillSquare, gallery.Appearance.Value.Stretch);
             Assert.Equal(120, gallery.Appearance.Value.ItemHeight);
 

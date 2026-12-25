@@ -80,7 +80,7 @@ public class DockedGalleryWindowFitTests
             FileInfo = new FileInfo("a.jpg"), PixelWidth = ImageWidth, PixelHeight = ImageHeight
         });
         tab.Gallery.Initialize(core.GallerySettings);
-        tab.Gallery.Switcher.Start(docked: true);
+        tab.Gallery.Switcher.Start(GalleryThumbDockMode.AlwaysVisible);
 
         var application = Application.Current!;
         var previous = application.DataContext;

@@ -35,10 +35,20 @@ public class GalleryViewModel : IDisposable
         Mode = Switcher.Mode.ToReadOnlyBindableReactiveProperty();
         ShownMode = Switcher.ShownMode.ToReadOnlyBindableReactiveProperty();
         IsDocked = Switcher.IsDocked.ToReadOnlyBindableReactiveProperty();
+        ThumbDockMode = Switcher.ThumbDockMode.ToReadOnlyBindableReactiveProperty();
+        IsThumbDockModeAlwaysHidden = Switcher.ThumbDockMode
+            .Select(static mode => mode is GalleryThumbDockMode.AlwaysHidden)
+            .ToReadOnlyBindableReactiveProperty();
+        IsThumbDockModeAlwaysVisible = Switcher.ThumbDockMode
+            .Select(static mode => mode is GalleryThumbDockMode.AlwaysVisible)
+            .ToReadOnlyBindableReactiveProperty();
+        IsThumbDockModeAutoHide = Switcher.ThumbDockMode
+            .Select(static mode => mode is GalleryThumbDockMode.AutoHide)
+            .ToReadOnlyBindableReactiveProperty();
         // A gallery with no window, as a test makes, keeps this look
         _look = new ReactiveProperty<GalleryLook>(WindowGallerySettings.LookWithoutWindow(Settings?.Gallery));
         _appearance = new BindableReactiveProperty<GalleryAppearance>(ComputeAppearance(
-            ShownMode.Value, _look.Value, Settings.Gallery.ItemSpacing));
+            ShownMode.Value, ThumbDockMode.Value, _look.Value, Settings.Gallery.ItemSpacing));
         Appearance = _appearance;
 
         // Derived from the switcher before Initialize, so a tab started docked shows it from the start
@@ -53,8 +63,12 @@ public class GalleryViewModel : IDisposable
 
         // A tab can start docked, and its view can load, before Initialize: the appearance follows the mode and the
         // window's look anyway
-        _appearanceBeforeInitialize = Switcher.ShownMode.CombineLatest(_look,
-                static (mode, look) => ComputeAppearance(mode, look, Settings.Gallery.ItemSpacing))
+        _appearanceBeforeInitialize = Observable.CombineLatest(
+                Switcher.ShownMode,
+                Switcher.ThumbDockMode,
+                _look,
+                static (mode, thumbDockMode, look) =>
+                    ComputeAppearance(mode, thumbDockMode, look, Settings.Gallery.ItemSpacing))
             .Subscribe(PublishAppearance, DebugHelper.LogError(nameof(GalleryViewModel), nameof(ShownMode)));
     }
 
@@ -95,6 +109,7 @@ public class GalleryViewModel : IDisposable
 
     public ReactiveCommand<Unit> ToggleExpandedCommand { get; } = new();
     public ReactiveCommand<Unit> ToggleDockedCommand { get; } = new();
+    public ReactiveCommand<GalleryThumbDockMode> SetThumbDockModeCommand { get; } = new();
     public ReactiveCommand<Unit> ContractCommand { get; } = new();
     public ReactiveCommand<Unit> CloseCommand { get; } = new();
     public ReactiveCommand<GalleryDockPosition> DockAtCommand { get; } = new();
@@ -109,6 +124,13 @@ public class GalleryViewModel : IDisposable
 
     /// <inheritdoc cref="GalleryModeSwitcher.IsDocked"/>
     public IReadOnlyBindableReactiveProperty<bool> IsDocked { get; }
+
+    /// <inheritdoc cref="GalleryModeSwitcher.ThumbDockMode"/>
+    public IReadOnlyBindableReactiveProperty<GalleryThumbDockMode> ThumbDockMode { get; }
+
+    public IReadOnlyBindableReactiveProperty<bool> IsThumbDockModeAlwaysHidden { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsThumbDockModeAlwaysVisible { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsThumbDockModeAutoHide { get; }
 
     /// <summary>
     /// How this tab's gallery looks, derived from its shown mode, the dock position and the gallery settings.
@@ -166,9 +188,11 @@ public class GalleryViewModel : IDisposable
         // value last, and the accepted value is what it must keep
         Observable.CombineLatest(
                 Switcher.ShownMode,
+                Switcher.ThumbDockMode,
                 _look,
                 shared.GalleryItemSpacing.Select(GalleryDefaults.AcceptedItemSpacing),
-                static (mode, look, spacing) => ComputeAppearance(mode, look, spacing))
+                static (mode, thumbDockMode, look, spacing) =>
+                    ComputeAppearance(mode, thumbDockMode, look, spacing))
             .Subscribe(PublishAppearance, DebugHelper.LogError(nameof(GalleryViewModel), nameof(Initialize)))
             .AddTo(ref _disposables);
 
@@ -188,6 +212,11 @@ public class GalleryViewModel : IDisposable
                 DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(ToggleDockedCommand)))
             .AddTo(ref _disposables);
 
+        SetThumbDockModeCommand.SubscribeAwait(this,
+                static async (mode, self, _) => await self.Switcher.SetThumbDockMode(mode).ConfigureAwait(false),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(SetThumbDockModeCommand)))
+            .AddTo(ref _disposables);
+
         ContractCommand.SubscribeAwait(this,
                 static async (_, self, _) => await self.Switcher.Contract().ConfigureAwait(false),
                 DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(ContractCommand)))
@@ -204,11 +233,12 @@ public class GalleryViewModel : IDisposable
             .AddTo(ref _disposables);
     }
 
-    private static GalleryAppearance ComputeAppearance(GalleryMode mode, GalleryLook look, double spacing)
+    private static GalleryAppearance ComputeAppearance(GalleryMode mode, GalleryThumbDockMode thumbDockMode,
+        GalleryLook look, double spacing)
     {
         return GalleryAppearance.For(mode, look.Dock, new GalleryAppearanceInputs(
             look.DockedItemSize, look.ExpandedItemSize, look.DockedStretch, look.ExpandedStretch, spacing,
-            look.ExpandedDisplayMode));
+            look.ExpandedDisplayMode, thumbDockMode is GalleryThumbDockMode.AutoHide));
     }
 
     // While the switcher moves the edge for the Closed gallery it docks, the edge alone is not published: the dock
@@ -259,6 +289,7 @@ public class GalleryViewModel : IDisposable
         Disposable.Dispose(
             ToggleExpandedCommand,
             ToggleDockedCommand,
+            SetThumbDockModeCommand,
             ContractCommand,
             CloseCommand,
             DockAtCommand,
@@ -266,6 +297,10 @@ public class GalleryViewModel : IDisposable
             Mode,
             ShownMode,
             IsDocked,
+            ThumbDockMode,
+            IsThumbDockModeAlwaysHidden,
+            IsThumbDockModeAlwaysVisible,
+            IsThumbDockModeAutoHide,
             Appearance,
             IsGalleryExpanded,
             IsDockedGalleryVisible,

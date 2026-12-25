@@ -366,7 +366,7 @@ public static class SettingsManager
             {
                 uiProperties = new UIProperties();
             }
-            
+
         }
 
         return uiProperties;
@@ -467,7 +467,7 @@ public static class SettingsManager
 
         existingSettings.Gallery.ItemSpacing = GalleryDefaults.AcceptedItemSpacing(existingSettings.Gallery.ItemSpacing);
         existingSettings.Gallery.LineSpacing = GalleryDefaults.AcceptedLineSpacing(existingSettings.Gallery.LineSpacing);
-        
+
         if (existingSettings.Version < 3.0)
         {
             if (existingSettings.Version < 2.0)
@@ -489,6 +489,17 @@ public static class SettingsManager
                 existingSettings.UIProperties.OpeningMode =
                     openInSameWindow ? OpeningMode.SameWindow : OpeningMode.NewWindow;
                 existingSettings.UIProperties.OpenInSameWindow = null;
+            }
+        }
+
+        if (existingSettings.Version < 3.5)
+        {
+            // The boolean of 2.0 became a GalleryThumbDockMode
+            if (existingSettings.Gallery.IsGalleryDocked is { } isGalleryDocked)
+            {
+                existingSettings.Gallery.GalleryThumbDockMode =
+                    isGalleryDocked ? GalleryThumbDockMode.AlwaysVisible : GalleryThumbDockMode.AlwaysHidden;
+                existingSettings.Gallery.IsGalleryDocked = null;
             }
         }
 
@@ -525,6 +536,12 @@ public static class SettingsManager
         if (!Enum.IsDefined(existingSettings.UIProperties.TitlebarStyle))
         {
             existingSettings.UIProperties.TitlebarStyle = TitlebarStyle.Standard;
+        }
+
+        // A hand-edited number that is not a dock mode loads as Always Hidden
+        if (!Enum.IsDefined(existingSettings.Gallery.GalleryThumbDockMode))
+        {
+            existingSettings.Gallery.GalleryThumbDockMode = GalleryThumbDockMode.AlwaysHidden;
         }
 
         existingSettings.Theme ??= new Theme();
