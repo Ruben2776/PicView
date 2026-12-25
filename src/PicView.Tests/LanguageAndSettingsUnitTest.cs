@@ -280,6 +280,8 @@ public class LanguageAndSettingsUnitTest
     [InlineData("en-GB", "en")]
     [InlineData("ar-SA", "ar")]
     [InlineData("ar-EG", "ar")]
+    [InlineData("fa-IR", "fa")]
+    [InlineData("fa-AF", "fa")]
     // Unsupported/custom cultures fallback to English
     [InlineData("fi-FI", "en")]
     [InlineData("is-IS", "en")]
@@ -369,7 +371,7 @@ public class LanguageAndSettingsUnitTest
     }
 
     [Fact]
-    public async Task LanguageUpdater_StartupWithNoSettings_SelectsCorrectLanguageAndUpdatesViewModel()
+    public void LanguageUpdater_StartupWithNoSettings_SelectsCorrectLanguageAndUpdatesViewModel()
     {
         LoadSettings();
         Assert.NotNull(Settings);
@@ -380,7 +382,7 @@ public class LanguageAndSettingsUnitTest
             CultureInfo.CurrentUICulture = new CultureInfo("da-DK");
 
             var vm = new TranslationViewModel();
-            await LanguageUpdater.UpdateLanguageAsync(vm, settingsExists: false);
+            LanguageUpdater.UpdateLanguage(vm, settingsExists: false);
 
             Assert.Equal("da", Settings.UIProperties.UserLanguage);
             Assert.Equal("Billede", vm.Image.Value);

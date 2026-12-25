@@ -188,7 +188,7 @@ public static class ConfigFileManager
         {
             var path = file.FilePath;
             FileHelper.EnsureDirectoryExists(path);
-            await File.WriteAllTextAsync(path, text).ConfigureAwait(false);
+            await AtomicFile.WriteAllTextAsync(path, text).ConfigureAwait(false);
             return true;
         }
         catch (Exception ex)

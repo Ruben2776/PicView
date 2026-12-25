@@ -155,7 +155,7 @@ public class BottomBarController(BottomBar view) : IDisposable
             var count = 0;
             foreach (var child in children)
             {
-                if (ToolbarButtonDragDrop.GetId(child) is { } id)
+                if (ToolbarButtonFactory.GetId(child) is { } id)
                 {
                     ids[count++] = id;
                 }
@@ -179,7 +179,7 @@ public class BottomBarController(BottomBar view) : IDisposable
 
         _pressedPointer = e.Pointer;
         _pressedPosition = e.GetPosition(ButtonsPanel);
-        _pressedButtonId = ToolbarButtonDragDrop.GetId(button);
+        _pressedButtonId = ToolbarButtonFactory.GetId(button);
     }
 
     /// <summary>
@@ -330,7 +330,7 @@ public class BottomBarController(BottomBar view) : IDisposable
     /// </summary>
     public void ResetToolbarLayout()
     {
-        Settings.UIProperties.ToolbarButtons = null;
+        StoreToolbarLayout(null);
         ApplyToolbarLayout();
     }
 
@@ -368,14 +368,33 @@ public class BottomBarController(BottomBar view) : IDisposable
         var count = 0;
         foreach (var child in children)
         {
-            if (ToolbarButtonDragDrop.GetId(child) is { } id)
+            if (ToolbarButtonFactory.GetId(child) is { } id)
             {
                 ids[count++] = id;
             }
         }
 
         var layout = ids.AsSpan(0, count);
-        Settings.UIProperties.ToolbarButtons = ToolbarButtonIds.IsDefault(layout) ? null : layout.ToArray();
+        StoreToolbarLayout(ToolbarButtonIds.IsDefault(layout) ? null : layout.ToArray());
+    }
+
+    /// <summary>
+    /// Writes <paramref name="layout"/> to <see cref="UIProperties.ToolbarButtons"/> and asks for a save of the App
+    /// Settings, unless it is the layout they already hold. A bar with no view model only writes.
+    /// </summary>
+    private void StoreToolbarLayout(string[]? layout)
+    {
+        var stored = Settings.UIProperties.ToolbarButtons;
+        if (stored is null ? layout is null : layout is not null && stored.AsSpan().SequenceEqual(layout))
+        {
+            return;
+        }
+
+        Settings.UIProperties.ToolbarButtons = layout;
+        if (view.DataContext is MainWindowViewModel vm)
+        {
+            vm.Core.SettingsSave.Soon();
+        }
     }
 
     /// <summary>
@@ -387,7 +406,7 @@ public class BottomBarController(BottomBar view) : IDisposable
         var children = ButtonsPanel.Children;
         for (var i = 0; i < children.Count; i++)
         {
-            if (children[i] is Button button && string.Equals(ToolbarButtonDragDrop.GetId(button), id, StringComparison.Ordinal))
+            if (children[i] is Button button && string.Equals(ToolbarButtonFactory.GetId(button), id, StringComparison.Ordinal))
             {
                 return button;
             }
@@ -707,7 +726,7 @@ public class BottomBarController(BottomBar view) : IDisposable
 
     private Button? CreateToolbarButton(string id)
     {
-        var button = ToolbarButtonDragDrop.CreateButton(id);
+        var button = ToolbarButtonFactory.Create(id);
         if (button is not null)
         {
             ResponsiveToolbarPanel.PrepareButton(button);
@@ -748,12 +767,13 @@ public class BottomBarController(BottomBar view) : IDisposable
         foreach (var child in ButtonsPanel.Children)
         {
             if (child is not Button button || !ButtonsPanel.IsOverflowed(button) ||
-                ToolbarButtonDragDrop.GetId(button) is not { } id)
+                ToolbarButtonFactory.EntryOf(button) is not { } entry)
             {
                 continue;
             }
 
-            var label = ToolbarButtonDragDrop.GetLabel(id).Label;
+            var id = entry.Id;
+            var label = entry.Label(TranslationManager.Translation);
             var item = new StyledMenuItem { Header = string.IsNullOrEmpty(label) ? id : label };
             if (_isEditingButtons)
             {
@@ -762,7 +782,7 @@ public class BottomBarController(BottomBar view) : IDisposable
             }
             else if (id is ToolbarButtonIds.Zoom)
             {
-                var editor = ToolbarButtonDragDrop.CreateButton(id)!;
+                var editor = ToolbarButtonFactory.Create(id)!;
                 editor.DataContext = view.DataContext;
                 item.Header = editor;
                 item.StaysOpenOnClick = true;
@@ -771,6 +791,7 @@ public class BottomBarController(BottomBar view) : IDisposable
             {
                 item.Command = button.Command;
                 item.CommandParameter = button.CommandParameter;
+                item.IsEnabled = button.IsEnabled;
             }
 
             _overflowItems.Add(item);

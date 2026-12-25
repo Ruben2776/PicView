@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using PicView.Avalonia;
 using PicView.Avalonia.CustomControls;
@@ -149,5 +151,71 @@ public class IconButtonTests
         Assert.Equal(geometry, button.Data);
         Assert.Equal(16, button.IconWidth);
         Assert.Equal(16, button.IconHeight);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("BottomBarHover")]
+    [InlineData("BottomBarToolHover")]
+    [InlineData("BottomBarToggleHover")]
+    [InlineData("WindowToolButtonHover")]
+    [InlineData("ToolButtonHover")]
+    public void PointerEntered_NeutralHoverClass_IsDarkInTheLightThemeAndWhiteInTheDark(string hoverClass)
+    {
+        var icon = CreateTestIcon(Brushes.Red);
+
+        Assert.Equal(Colors.White, HoveredIconColor(ThemeVariant.Dark, new IconButton { Icon = icon, Classes = { hoverClass } }));
+        Assert.Equal(Colors.White, HoveredIconColor(ThemeVariant.Dark, new TextIconButton { Icon = icon, Classes = { hoverClass } }));
+
+        var light = HoveredIconColor(ThemeVariant.Light, new IconButton { Icon = icon, Classes = { hoverClass } });
+        Assert.Equal(light, HoveredIconColor(ThemeVariant.Light, new TextIconButton { Icon = icon, Classes = { hoverClass } }));
+        Assert.True(light.G < 0x40, $"{light} does not read on a light background");
+    }
+
+    [AvaloniaFact]
+    public void PointerEntered_AccentHoverClass_IsWhiteInTheLightTheme()
+    {
+        var icon = CreateTestIcon(Brushes.Red);
+
+        Assert.Equal(Colors.White, HoveredIconColor(ThemeVariant.Light, new IconButton { Icon = icon, Classes = { "hover" } }));
+        Assert.Equal(Colors.White, HoveredIconColor(ThemeVariant.Light, new TextIconButton { Icon = icon, Classes = { "hover" } }));
+    }
+
+    [AvaloniaFact]
+    public void PointerEntered_ToggleThatIsOn_IsWhiteInTheLightTheme()
+    {
+        // On, its background is the accent color, not the neutral shade its hover class gives it while off
+        var toggle = new ToggleIconButton
+        {
+            OnIcon = CreateTestIcon(Brushes.Red), IsOn = true, Classes = { "BottomBarToggleHover" }
+        };
+
+        Assert.Equal(Colors.White, HoveredIconColor(ThemeVariant.Light, toggle));
+    }
+
+    private static Color HoveredIconColor(ThemeVariant theme, Button button)
+    {
+        var application = Application.Current!;
+        var previousTheme = application.RequestedThemeVariant;
+        application.RequestedThemeVariant = theme;
+        button.Background = Brushes.Gray;
+        var window = new Window { Content = button, Width = 200, Height = 100 };
+        window.Show();
+        try
+        {
+            window.MouseMove(new Point(100, 50));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(button.IsPointerOver);
+            var icon = button is TextIconButton textIconButton
+                ? textIconButton.LocalIconCopy
+                : ((IconButton)button).LocalIconCopy;
+            var pen = ((GeometryDrawing)((DrawingGroup)icon!.Drawing!).Children[0]).Pen!;
+            return Assert.IsAssignableFrom<ISolidColorBrush>(pen.Brush).Color;
+        }
+        finally
+        {
+            window.Close();
+            application.RequestedThemeVariant = previousTheme;
+        }
     }
 }

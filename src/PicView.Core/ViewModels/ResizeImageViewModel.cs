@@ -1,13 +1,12 @@
 ﻿using System.Globalization;
-using ImageMagick;
 using PicView.Core.BatchResize;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
-using PicView.Core.FileHandling;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Saving;
+using PicView.Core.Svg;
 using PicView.Core.ToolWindows;
 using R3;
 
@@ -15,26 +14,46 @@ namespace PicView.Core.ViewModels;
 
 public class ResizeImageViewModel : IDisposable
 {
+    private readonly ShownFileWriter _writer;
+    private readonly Func<string, string, Task<string?>> _pickFile;
+    private readonly Action<string> _showMessage;
+    private readonly Action _close;
+
+    // The tab the fields are for, and the image it showed when they were set. A save writes this tab, so the size saved
+    // is always the one shown for it
+    private TabViewModel? _tab;
+    private ImageModel? _model;
+
     private double _aspectRatio;
     private DisposableBag _disposables;
     private bool _isInternalChange;
-    private string? _lastTempFilePath;
 
-    // How long the output size waits for the settings and image to settle before it encodes a trial file
-    private static readonly TimeSpan OutputFileSizeDelay = TimeSpan.FromMilliseconds(500);
+    // Set and read on the UI thread, where a save that ran meanwhile carries on
+    private bool _isDisposed;
 
-    // Asks for the output size again when nothing it reads has changed, as a new image of the same size
-    private readonly Subject<Unit> _outputFileSizeRequested = new();
+    // How long the Size Estimate waits for the settings and image to settle before it is worked out
+    private static readonly TimeSpan EstimateDelay = TimeSpan.FromMilliseconds(500);
 
-    // Cancelled by every request, so an output size that is still being worked out is dropped for the newer one
-    private CancellationTokenSource _outputFileSizeCts = new();
+    // Asks for the Size Estimate again when no setting has changed, as for another image of the same size
+    private readonly Subject<Unit> _estimateRequested = new();
+
+    // Held to show a Size Estimate or to blank it, so one that ends late never lands beside newer settings
+    private readonly Lock _estimateLock = new();
+
+    // Cancelled by whatever makes the Size Estimate being worked out the wrong one
+    private CancellationTokenSource _estimateCts = new();
 
     public BindableReactiveProperty<uint> OriginalPixelWidth { get; } = new();
     public BindableReactiveProperty<uint> OriginalPixelHeight { get; } = new();
     public BindableReactiveProperty<string> OriginalFileSize { get; } = new();
     public BindableReactiveProperty<string> DesiredPixelWidth { get; } = new();
     public BindableReactiveProperty<string> DesiredPixelHeight { get; } = new();
-    public BindableReactiveProperty<string> OutputFileSize { get; } = new();
+
+    /// <summary>
+    /// The Size Estimate: the size of the file a save would write with the settings as they are. Empty until it has been
+    /// worked out, and when there is nothing to save.
+    /// </summary>
+    public BindableReactiveProperty<string> OutputFileSize { get; } = new(string.Empty);
     public BindableReactiveProperty<double> Quality { get; } = new(90);
     public BindableReactiveProperty<bool> IsQualityEnabled { get; } = new(true);
     public BindableReactiveProperty<int> SelectedConversionIndex { get; } = new(0);
@@ -62,6 +81,18 @@ public class ResizeImageViewModel : IDisposable
 
     /// <summary>The file type a save writes: the image's own, or the one it is converted to.</summary>
     public BindableReactiveProperty<string> OutputExtension { get; } = new(string.Empty, StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether the tab shows an image and the file type picked can be saved. An SVG that states no size cannot be resized
+    /// as an SVG, only in another format.
+    /// </summary>
+    public BindableReactiveProperty<bool> CanSave { get; } = new();
+
+    /// <summary>
+    /// Whether <see cref="IsRemovingMetadata"/> and <see cref="Compression"/> are applied. They are for pixels, so a save
+    /// that writes an SVG goes without them; what was picked is kept for another format.
+    /// </summary>
+    public BindableReactiveProperty<bool> AreEncodeOptionsEnabled { get; } = new(true);
 
     /// <summary>Whether a save removes the image metadata from the file it wrote, as Image Info's command does.</summary>
     public BindableReactiveProperty<bool> IsRemovingMetadata { get; } = new();
@@ -91,40 +122,40 @@ public class ResizeImageViewModel : IDisposable
         new(CompressionMode.Lossy, TranslationManager.Translation.Lossy ?? string.Empty)
     ];
 
-    public Action? CloseAction { get; set; }
-    public Func<string, string, ValueTask<string?>>? PickFileAction { get; set; }
-
-    /// <summary>Shows the user a message, such as that the name a conversion needs is taken.</summary>
-    public Action<string>? ShowMessageAction { get; set; }
-
-    private MainWindowViewModel? _mainVm;
-
-    public void Initialize(MainWindowViewModel mainVm)
+    /// <param name="shownTab">The tab whose image is resized: the active one, again each time what it shows changes. On
+    /// the UI thread, as the view binds to what follows it.</param>
+    /// <param name="effectsChanged">Emits each time the Effects Render a save would write changes, on any thread.</param>
+    /// <param name="writer">Writes the image a tab shows, and estimates its size.</param>
+    /// <param name="pickFile">Asks the user where to save, given the suggested path and the file extension; null when
+    /// cancelled.</param>
+    /// <param name="showMessage">Shows the user a message, such as that the name a conversion needs is taken.</param>
+    /// <param name="close">Closes the tool.</param>
+    public ResizeImageViewModel(Observable<TabViewModel> shownTab, Observable<Unit> effectsChanged,
+        ShownFileWriter writer, Func<string, string, Task<string?>> pickFile, Action<string> showMessage, Action close)
     {
-        _mainVm = mainVm;
+        _writer = writer;
+        _pickFile = pickFile;
+        _showMessage = showMessage;
+        _close = close;
 
-        Observable.EveryValueChanged(_mainVm.WindowTabs.ActiveTab.Value, tab => tab.Model, CancellationToken.None)
-            .Subscribe(UpdateFromImageChange, 
-                DebugHelper.LogError(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
-            .AddTo(ref _disposables);
-
-        DesiredPixelWidth.Subscribe(this, static (_, self) =>
+        // Skip the current values, so only a change is acted on
+        DesiredPixelWidth.Skip(1).Subscribe(this, static (_, self) =>
         {
             self.AdjustAspectRatio(isWidth: true);
         }, DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
         .AddTo(ref _disposables);
 
-        DesiredPixelHeight.Subscribe(this, static (_, self) =>
+        DesiredPixelHeight.Skip(1).Subscribe(this, static (_, self) =>
         {
             self.AdjustAspectRatio(isWidth: false);
         }, DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(AdjustAspectRatioCore)))
         .AddTo(ref _disposables);
 
-        PercentWidth.Subscribe(this, static (_, self) => self.ApplyPercentage(isWidth: true),
+        PercentWidth.Skip(1).Subscribe(this, static (_, self) => self.ApplyPercentage(isWidth: true),
                 DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(ApplyPercentage)))
             .AddTo(ref _disposables);
 
-        PercentHeight.Subscribe(this, static (_, self) => self.ApplyPercentage(isWidth: false),
+        PercentHeight.Skip(1).Subscribe(this, static (_, self) => self.ApplyPercentage(isWidth: false),
                 DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(ApplyPercentage)))
             .AddTo(ref _disposables);
 
@@ -140,7 +171,7 @@ public class ResizeImageViewModel : IDisposable
                 DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(KeepOriginalSize)))
             .AddTo(ref _disposables);
 
-        SelectedConversionIndex.Subscribe(this, static (_, self) =>
+        SelectedConversionIndex.Skip(1).Subscribe(this, static (_, self) =>
         {
             self.UpdateOutputExtension();
             self.ReAdjustQualitySliderFromConversion();
@@ -148,11 +179,10 @@ public class ResizeImageViewModel : IDisposable
             nameof(ResizeImageViewModel), nameof(ReAdjustQualitySliderFromConversion)))
         .AddTo(ref _disposables);
 
-        Quality.Subscribe(this, static (_, self) => self.ShowReset.Value = true,
+        Quality.Skip(1).Subscribe(this, static (_, self) => self.ShowReset.Value = true,
                 DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(Quality)))
             .AddTo(ref _disposables);
 
-        // Skip the current value, so only a change the user makes shows Reset
         IsRemovingMetadata.Skip(1).Subscribe(this, static (_, self) => self.ShowReset.Value = true,
                 DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(IsRemovingMetadata)))
             .AddTo(ref _disposables);
@@ -161,89 +191,125 @@ public class ResizeImageViewModel : IDisposable
                 DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(Compression)))
             .AddTo(ref _disposables);
 
+        // Everything a save writes by
         Observable.Merge(
-            DesiredPixelWidth.Select(_ => Unit.Default),
-            DesiredPixelHeight.Select(_ => Unit.Default),
-            Quality.Select(_ => Unit.Default),
-            SelectedConversionIndex.Select(_ => Unit.Default),
-            IsNoResize.Select(_ => Unit.Default),
-            _outputFileSizeRequested
-        )
-        .Do(_ => CancelOutputFileSize())
-        .Debounce(OutputFileSizeDelay)
-        .SubscribeAwait(this, static async (_, self, _) =>
+                DesiredPixelWidth.Skip(1).AsUnitObservable(),
+                DesiredPixelHeight.Skip(1).AsUnitObservable(),
+                IsKeepingAspectRatio.Skip(1).AsUnitObservable(),
+                IsNoResize.Skip(1).AsUnitObservable(),
+                Quality.Skip(1).AsUnitObservable(),
+                SelectedConversionIndex.Skip(1).AsUnitObservable(),
+                IsRemovingMetadata.Skip(1).AsUnitObservable(),
+                Compression.Skip(1).AsUnitObservable(),
+                shownTab.DistinctUntilChanged()
+                    .Select(static tab => tab.Orientation.Current.Skip(1).AsUnitObservable())
+                    .Switch(),
+                effectsChanged,
+                _estimateRequested)
+            .Do(this, static (_, self) => self.BlankEstimate())
+            .Debounce(EstimateDelay)
+            // One at a time, as a compression cannot be stopped; of those asked for meanwhile, only the last is run
+            .SubscribeAwait(this, static async (_, self, _) => await self.EstimateAsync().ConfigureAwait(false),
+                DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(EstimateAsync)),
+                AwaitOperation.ThrottleFirstLast)
+            .AddTo(ref _disposables);
+
+        // Last, as it sets the values followed above
+        shownTab.Subscribe(this, static (tab, self) => self.Follow(tab),
+                DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(Follow)))
+            .AddTo(ref _disposables);
+    }
+
+    private bool HasImage => OriginalPixelWidth.Value > 0 && OriginalPixelHeight.Value > 0;
+
+    // Stops the Size Estimate being worked out, if one is. Its source is not disposed, as that work may still read the token
+    private void CancelEstimate()
+    {
+        lock (_estimateLock)
         {
-            // The source made by the last request, which the debounce let through
-            var token = Volatile.Read(ref self._outputFileSizeCts).Token;
-            await self.UpdateOutputFileSizeAsync(token).ConfigureAwait(false);
-        }, DebugHelper.LogError<ResizeImageViewModel>(nameof(ResizeImageViewModel), nameof(UpdateOutputFileSizeAsync)))
-        .AddTo(ref _disposables);
+            _estimateCts.Cancel();
+            _estimateCts = new CancellationTokenSource();
+        }
     }
 
-    // Stops the output size being worked out, if it is, and starts a new source for the next one. The old source is
-    // not disposed, as the work it cancels may still be reading its token
-    private void CancelOutputFileSize()
+    // What the Size Estimate was for has changed, so it is blank until the new one is worked out
+    private void BlankEstimate()
     {
-        var previous = Interlocked.Exchange(ref _outputFileSizeCts, new CancellationTokenSource());
-        previous.Cancel();
+        lock (_estimateLock)
+        {
+            CancelEstimate();
+            OutputFileSize.Value = string.Empty;
+        }
     }
 
-    private void UpdateFromImageChange(ImageModel? model)
+    // Works out the Size Estimate of a save with the settings as they are, and shows it unless they changed meanwhile
+    private async Task EstimateAsync()
     {
-        if (model is null)
+        CancellationToken cancellationToken;
+        lock (_estimateLock)
+        {
+            cancellationToken = _estimateCts.Token;
+        }
+
+        if (_tab is not { } tab || CreateWrite(tab) is not { } write)
         {
             return;
         }
 
-        // The last image's output size is wrong for this one, so it is blank until the new one is worked out
-        CancelOutputFileSize();
-        OutputFileSize.Value = string.Empty;
+        var size = await _writer.EstimateSizeAsync(tab, write, cancellationToken).ConfigureAwait(false);
+        lock (_estimateLock)
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                OutputFileSize.Value = size?.GetReadableFileSize() ?? string.Empty;
+            }
+        }
+    }
 
-        OriginalPixelWidth.Value = _mainVm.WindowTabs.ActiveTab.CurrentValue.Model.PixelWidth;
-        OriginalPixelHeight.Value = _mainVm.WindowTabs.ActiveTab.CurrentValue.Model.PixelHeight;
-        
-        _aspectRatio = (double)OriginalPixelWidth.Value / OriginalPixelHeight.Value;
-            
-        DesiredPixelWidth.Value = model.PixelWidth.ToString();
-        DesiredPixelHeight.Value = model.PixelHeight.ToString();
-        SyncPercentagesFromPixels();
+    // Shows what the tab shows. Another image, or none, starts the size and quality over; the same one, as after its file
+    // was renamed, keeps them
+    private void Follow(TabViewModel tab)
+    {
+        var model = tab.Model;
+        var isSameImage = ReferenceEquals(model, _model) && model.PixelWidth == OriginalPixelWidth.Value &&
+                          model.PixelHeight == OriginalPixelHeight.Value;
+        _tab = tab;
+        _model = model;
 
         OriginalExtension.Value = ToFileType(model.FileInfo?.Extension);
+        OriginalFileSize.Value = model.FileInfo is { Exists: true } file
+            ? file.Length.GetReadableFileSize()
+            : string.Empty;
+        if (!isSameImage)
+        {
+            StartOver(model);
+        }
+
         UpdateOutputExtension();
+        _estimateRequested.OnNext(Unit.Default);
+    }
 
-        var tab = _mainVm.WindowTabs.ActiveTab.CurrentValue;
-        if (tab.FileInfo.CurrentValue != null)
+    // Asks for the image's own size and quality, and empties both sizes when there is no image. The file type and the
+    // options picked are kept, so Reset still shows for them
+    private void StartOver(ImageModel model)
+    {
+        OriginalPixelWidth.Value = model.PixelWidth;
+        OriginalPixelHeight.Value = model.PixelHeight;
+        _aspectRatio = HasImage ? (double)model.PixelWidth / model.PixelHeight : 1;
+        KeepOriginalSize();
+        if (model.FileInfo is { } file)
         {
-            UpdateQualitySliderState(tab.FileInfo.CurrentValue);
-        }
-
-        if (model.FileInfo != null && File.Exists(model.FileInfo.FullName))
-        {
-            OriginalFileSize.Value = model.FileInfo.Length.GetReadableFileSize();
-        }
-        else if (model.FileInfo != null)
-        {
-            try
-            {
-                OriginalFileSize.Value = model.FileInfo.Length.GetReadableFileSize();
-            }
-            catch
-            {
-                OriginalFileSize.Value = string.Empty;
-            }
-        }
-        else
-        {
-            OriginalFileSize.Value = string.Empty;
+            UpdateQualitySliderState(file);
         }
 
-        _outputFileSizeRequested.OnNext(Unit.Default);
+        ShowReset.Value = SelectedConversionIndex.Value is not 0 || IsRemovingMetadata.Value ||
+                          Compression.Value is not CompressionMode.None || !IsKeepingAspectRatio.Value;
     }
 
     // Sets the pixels from a percentage typed in; linked, the other side takes the same percentage
     private void ApplyPercentage(bool isWidth)
     {
-        if (_isInternalChange || _mainVm?.WindowTabs.ActiveTab.CurrentValue?.Model is not { } model ||
+        if (_isInternalChange || !HasImage ||
             !TryParsePercentage(isWidth ? PercentWidth.Value : PercentHeight.Value, out var percentage))
         {
             return;
@@ -254,12 +320,12 @@ public class ResizeImageViewModel : IDisposable
         {
             if (isWidth || IsKeepingAspectRatio.Value)
             {
-                DesiredPixelWidth.Value = PixelsAt(model.PixelWidth, percentage).ToString(CultureInfo.InvariantCulture);
+                DesiredPixelWidth.Value = PixelsAt(OriginalPixelWidth.Value, percentage).ToString(CultureInfo.InvariantCulture);
             }
 
             if (!isWidth || IsKeepingAspectRatio.Value)
             {
-                DesiredPixelHeight.Value = PixelsAt(model.PixelHeight, percentage).ToString(CultureInfo.InvariantCulture);
+                DesiredPixelHeight.Value = PixelsAt(OriginalPixelHeight.Value, percentage).ToString(CultureInfo.InvariantCulture);
             }
 
             if (IsKeepingAspectRatio.Value)
@@ -276,15 +342,19 @@ public class ResizeImageViewModel : IDisposable
         ShowReset.Value = true;
     }
 
-    // Asks for the image's own pixels, as a save that does not resize writes them
+    // Asks for the image's own pixels, as a save that does not resize writes them; nothing when there is no image
     private void KeepOriginalSize()
     {
         var wasInternal = _isInternalChange;
         _isInternalChange = true;
         try
         {
-            DesiredPixelWidth.Value = OriginalPixelWidth.Value.ToString(CultureInfo.InvariantCulture);
-            DesiredPixelHeight.Value = OriginalPixelHeight.Value.ToString(CultureInfo.InvariantCulture);
+            DesiredPixelWidth.Value = HasImage
+                ? OriginalPixelWidth.Value.ToString(CultureInfo.InvariantCulture)
+                : string.Empty;
+            DesiredPixelHeight.Value = HasImage
+                ? OriginalPixelHeight.Value.ToString(CultureInfo.InvariantCulture)
+                : string.Empty;
         }
         finally
         {
@@ -294,24 +364,26 @@ public class ResizeImageViewModel : IDisposable
         SyncPercentagesFromPixels();
     }
 
-    // Sets the percentages from the pixels asked for, as a share of the image's
+    // Sets the percentages from the pixels asked for, as a share of the image's; nothing when there is no image
     private void SyncPercentagesFromPixels()
     {
-        if (_mainVm?.WindowTabs.ActiveTab.CurrentValue?.Model is not { } model)
-        {
-            return;
-        }
-
         var wasInternal = _isInternalChange;
         _isInternalChange = true;
         try
         {
-            if (TryGetPercentageOf(DesiredPixelWidth.Value, model.PixelWidth, out var width))
+            if (!HasImage)
+            {
+                PercentWidth.Value = string.Empty;
+                PercentHeight.Value = string.Empty;
+                return;
+            }
+
+            if (TryGetPercentageOf(DesiredPixelWidth.Value, OriginalPixelWidth.Value, out var width))
             {
                 PercentWidth.Value = width;
             }
 
-            if (TryGetPercentageOf(DesiredPixelHeight.Value, model.PixelHeight, out var height))
+            if (TryGetPercentageOf(DesiredPixelHeight.Value, OriginalPixelHeight.Value, out var height))
             {
                 PercentHeight.Value = height;
             }
@@ -356,6 +428,10 @@ public class ResizeImageViewModel : IDisposable
         OutputExtension.Value = SelectedConversionIndex.Value is 0
             ? OriginalExtension.Value
             : ToFileType(GetExtensionFromSelectedItem());
+
+        var isSvg = SvgFileReader.HasSvgExtension("." + OutputExtension.Value);
+        AreEncodeOptionsEnabled.Value = !isSvg;
+        CanSave.Value = HasImage && !(isSvg && _model is { IsSvgWithoutSize: true });
     }
 
     // ".jpg" as "JPG"
@@ -364,11 +440,11 @@ public class ResizeImageViewModel : IDisposable
 
     private void ReAdjustQualitySliderFromConversion()
     {
-        var tab = _mainVm.WindowTabs.ActiveTab.CurrentValue;
-        if (tab?.FileInfo.CurrentValue != null)
+        if (_model?.FileInfo is { } file)
         {
-            UpdateQualitySliderState(tab.FileInfo.CurrentValue);
+            UpdateQualitySliderState(file);
         }
+
         ShowReset.Value = true;
     }
 
@@ -392,11 +468,13 @@ public class ResizeImageViewModel : IDisposable
         var text = isWidth ? DesiredPixelWidth.Value : DesiredPixelHeight.Value;
         var percentage = text.GetPercentage();
 
-        var tab = _mainVm.WindowTabs.ActiveTab.CurrentValue;
-        if (tab == null) return;
+        if (!HasImage)
+        {
+            return;
+        }
 
-        var pixelWidth = tab.Model.PixelWidth;
-        var pixelHeight = tab.Model.PixelHeight;
+        var pixelWidth = OriginalPixelWidth.Value;
+        var pixelHeight = OriginalPixelHeight.Value;
 
         if (percentage > 0)
         {
@@ -465,46 +543,25 @@ public class ResizeImageViewModel : IDisposable
 
     /// <summary>
     /// Saves the resized image over the tab's file, or in its place when another format is chosen; asks where to save
-    /// an image that is not a file. A name the conversion needs that is taken is shown, and the dialog stays open.
+    /// an image that is not a file. Then closes the tool, or keeps it for the next image when it is docked. It also
+    /// stays open when the save is refused, as when the name a conversion needs is taken, which is shown.
     /// </summary>
     public async Task SaveImage()
     {
-        // The tab the dialog resizes, kept for the whole save even if another tab becomes active meanwhile
-        var tab = _mainVm.WindowTabs.ActiveTab.CurrentValue;
-        if (!TryGetSize(out var w, out var h))
+        // The tab is kept for the whole save, even if another becomes active meanwhile
+        if (_tab is not { } tab || CreateWrite(tab) is not { } write)
         {
             return;
         }
 
-        var fileInfo = tab.FileInfo.CurrentValue;
-        if (fileInfo is null)
+        if (write.Destination is WriteDestination.Copy)
         {
             // A Single Image has no file to write over
-            await SaveImageAsCore(tab, w, h).ConfigureAwait(false);
+            await SaveAsAsync(tab, write).ConfigureAwait(true);
             return;
         }
 
-        var original = fileInfo.FullName;
-        var path = original;
-        var ext = GetSelectedFileExtension(fileInfo.Extension, ref path);
-        WriteDestination destination = string.Equals(ext, fileInfo.Extension, StringComparison.OrdinalIgnoreCase)
-            ? new WriteDestination.OverItself()
-            : new WriteDestination.Replace(Path.ChangeExtension(original, ext));
-
-        var result = await WriteAsync(tab, w, h, ext, path, destination).ConfigureAwait(false);
-        if (result.Outcome is WriteOutcome.NameTaken && destination is WriteDestination.Replace replace)
-        {
-            ShowMessageAction?.Invoke(TranslationManager.Translation.FileAlreadyExists + Environment.NewLine +
-                                      LeftToRightText.Isolate(Path.GetFileName(replace.NewPath)));
-            return;
-        }
-
-        if (ShowIfFailed(result))
-        {
-            return;
-        }
-
-        CloseAction?.Invoke();
+        await SaveAsync(tab, write).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -512,106 +569,152 @@ public class ResizeImageViewModel : IDisposable
     /// </summary>
     public async Task SaveImageAs()
     {
-        var tab = _mainVm.WindowTabs.ActiveTab.CurrentValue;
-        if (TryGetSize(out var w, out var h))
+        if (_tab is { } tab && CreateWrite(tab) is { } write)
         {
-            await SaveImageAsCore(tab, w, h).ConfigureAwait(false);
+            await SaveAsAsync(tab, write).ConfigureAwait(true);
         }
     }
 
-    private async Task SaveImageAsCore(TabViewModel tab, uint w, uint h)
+    private async Task SaveAsAsync(TabViewModel tab, ShownFileWrite write)
     {
-        if (PickFileAction is null)
-        {
-            return;
-        }
-
-        var fileInfo = tab.FileInfo.CurrentValue;
-        var suggested = fileInfo?.FullName ?? "PicView" + PngExtension;
-        var ext = GetSelectedFileExtension(fileInfo?.Extension ?? PngExtension, ref suggested);
-
-        var picked = await PickFileAction(suggested, ext).ConfigureAwait(false);
+        var extension = ExtensionToWrite(tab);
+        var suggested = Path.ChangeExtension(tab.FileInfo.CurrentValue?.FullName ?? SingleImageName, extension);
+        var picked = await _pickFile(suggested, extension).ConfigureAwait(true);
         if (string.IsNullOrWhiteSpace(picked))
         {
             return;
         }
 
-        var destination = Path.ChangeExtension(picked, ext);
         // A copy onto the Shown File is written over itself by the save module
-        var result = await WriteAsync(tab, w, h, ext, destination, new WriteDestination.Copy(destination))
-            .ConfigureAwait(false);
-        if (!ShowIfFailed(result))
+        var copy = new WriteDestination.Copy(Path.ChangeExtension(picked, extension));
+        await SaveAsync(tab, write with { Destination = copy }).ConfigureAwait(true);
+    }
+
+    // Writes the image, then closes the tool unless it is docked. A save that was refused or failed left the file as it
+    // was, so the user is told and the tool stays open to try again. The tool can be closed meanwhile, which stops no
+    // save: only a failure is told then, as closing again would close one opened since
+    private async Task SaveAsync(TabViewModel tab, ShownFileWrite write)
+    {
+        WriteResult result;
+        ShowLoading(true);
+        // The save goes first, and most leave another image to estimate
+        CancelEstimate();
+        try
         {
-            CloseAction?.Invoke();
+            result = await _writer.WriteAsync(tab, write).ConfigureAwait(true);
+        }
+        finally
+        {
+            ShowLoading(false);
+        }
+
+        if (MessageFor(result, write.Destination) is { } message)
+        {
+            _showMessage(message);
+        }
+        else if (_isDisposed)
+        {
+            return;
+        }
+        else if (State.Value is not (ToolWindowState.DockedLeft or ToolWindowState.DockedRight))
+        {
+            _close();
+            return;
+        }
+        else if (IsCopyOfShownImage(tab, write, result))
+        {
+            // Nothing else shows it: the tab keeps the image it had, and the tool the size typed
+            _showMessage(TranslationManager.Translation.FileSaved + Environment.NewLine +
+                         LeftToRightText.Isolate(Path.GetFileName(result.WrittenPath) ?? string.Empty));
+        }
+
+        RequestMissingEstimate();
+    }
+
+    private void ShowLoading(bool isLoading)
+    {
+        if (!_isDisposed)
+        {
+            IsLoading.Value = isLoading;
         }
     }
 
-    // The size asked for; a side that is not a number is 0, which keeps the aspect from the other. False when neither
-    // side has a size, as a resize to nothing would only encode the image again. Not resizing, both are 0, which the
-    // save module writes at the image's own size
+    // Whether the save wrote another file than the one the tab shows. A copy picked onto that file was written over it
+    private static bool IsCopyOfShownImage(TabViewModel tab, ShownFileWrite write, WriteResult result) =>
+        result.Outcome is WriteOutcome.Written && write.Destination is WriteDestination.Copy &&
+        !string.Equals(result.WrittenPath, tab.FileInfo.CurrentValue?.FullName, StringComparison.OrdinalIgnoreCase);
+
+    // Asks again for a Size Estimate that a save stopped, when the save left the image and settings as they were
+    private void RequestMissingEstimate()
+    {
+        if (!_isDisposed && string.IsNullOrEmpty(OutputFileSize.Value))
+        {
+            _estimateRequested.OnNext(Unit.Default);
+        }
+    }
+
+    // What to tell the user about a save that wrote nothing; null when there is nothing to tell
+    private static string? MessageFor(WriteResult result, WriteDestination destination) => result.Outcome switch
+    {
+        WriteOutcome.NameTaken when destination is WriteDestination.Replace replace =>
+            TranslationManager.Translation.FileAlreadyExists + Environment.NewLine +
+            LeftToRightText.Isolate(Path.GetFileName(replace.NewPath)),
+        WriteOutcome.SvgHasNoSize => TranslationManager.Translation.SvgWithoutSizeNotSaved ?? string.Empty,
+        WriteOutcome.Failed or WriteOutcome.SvgNotRasterized =>
+            TranslationManager.Translation.UnexpectedError ?? string.Empty,
+        _ => null
+    };
+
+    // The save the settings ask for, which both a save and its Size Estimate use: over the tab's file, or in its place in
+    // another format. An image that is not a file is a copy, whose path the user picks. Null when there is nothing to save
+    private ShownFileWrite? CreateWrite(TabViewModel tab)
+    {
+        if (!TryGetSize(out var width, out var height))
+        {
+            return null;
+        }
+
+        var file = tab.FileInfo.CurrentValue;
+        var extension = ExtensionToWrite(tab);
+        WriteDestination destination = file is null
+            ? new WriteDestination.Copy(Path.ChangeExtension(SingleImageName, extension))
+            : string.Equals(extension, file.Extension, StringComparison.OrdinalIgnoreCase)
+                ? new WriteDestination.OverItself()
+                : new WriteDestination.Replace(Path.ChangeExtension(file.FullName, extension));
+
+        // The options are written in the same encode, so the file is written once and shown as it ends up
+        var isSvg = SvgFileReader.HasSvgExtension(extension);
+        var edits = new WriteEdits(Width: width, Height: height, Quality: QualityFor(extension),
+            StripMetadata: !isSvg && IsRemovingMetadata.Value,
+            Compression: isSvg ? CompressionMode.None : Compression.Value,
+            IgnoreAspectRatio: !IsKeepingAspectRatio.Value);
+        return new ShownFileWrite(WriteSource.SaveSource, edits, destination);
+    }
+
+    // The size asked for; a side that is not a number is 0, which keeps the aspect from the other. False when there is no
+    // image, or neither side has a size, as a resize to nothing would only encode the image again. Not resizing, both
+    // are 0, which the save module writes at the image's own size
     private bool TryGetSize(out uint w, out uint h)
     {
         if (IsNoResize.Value)
         {
             w = h = 0;
-            return true;
+            return HasImage;
         }
 
         w = uint.TryParse(DesiredPixelWidth.CurrentValue, CultureInfo.InvariantCulture, out var width) ? width : 0;
         h = uint.TryParse(DesiredPixelHeight.CurrentValue, CultureInfo.InvariantCulture, out var height) ? height : 0;
-        return w > 0 || h > 0;
-    }
-
-    // Writes the tab's Save Source, turned and flipped as it shows, resized to w x h
-    private async Task<WriteResult> WriteAsync(TabViewModel tab, uint w, uint h, string ext, string path,
-        WriteDestination destination)
-    {
-        IsLoading.Value = true;
-        try
-        {
-            // The options are written in the same encode, so the file is written once and shown as it ends up
-            var edits = new WriteEdits(Width: w, Height: h, Quality: GetQualityValue(ext, path),
-                StripMetadata: IsRemovingMetadata.Value, Compression: Compression.Value,
-                IgnoreAspectRatio: !IsKeepingAspectRatio.CurrentValue);
-            return await _mainVm.Core.Writer
-                .WriteAsync(tab, new ShownFileWrite(WriteSource.SaveSource, edits, destination))
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            IsLoading.Value = false;
-        }
-    }
-
-    // Tells the user a save that failed, as the file was left as it was, and keeps the dialog open to try again
-    private bool ShowIfFailed(WriteResult result)
-    {
-        if (result.Outcome is not WriteOutcome.Failed)
-        {
-            return false;
-        }
-
-        ShowMessageAction?.Invoke(TranslationManager.Translation.UnexpectedError ?? string.Empty);
-        return true;
+        return HasImage && (w > 0 || h > 0);
     }
 
     private const string PngExtension = ".png";
 
-    private string GetSelectedFileExtension(FileInfo fileInfo, ref string destination) =>
-        GetSelectedFileExtension(fileInfo.Extension, ref destination);
+    // The name suggested for an image that is not a file
+    private const string SingleImageName = "PicView";
 
-    private string GetSelectedFileExtension(string originalExtension, ref string destination)
-    {
-        var ext = originalExtension;
-        if (SelectedConversionIndex.Value == 0)
-        {
-            return ext;
-        }
-
-        ext = GetExtensionFromSelectedItem() ?? ext;
-        destination = Path.ChangeExtension(destination, ext);
-        return ext;
-    }
+    // The format picked, else the image's own; PNG for an image that is not a file
+    private string ExtensionToWrite(TabViewModel tab) =>
+        GetExtensionFromSelectedItem() ?? tab.FileInfo.CurrentValue?.Extension ?? PngExtension;
 
     private string? GetExtensionFromSelectedItem()
     {
@@ -627,30 +730,18 @@ public class ResizeImageViewModel : IDisposable
         };
     }
 
-    private uint? GetQualityValue(string ext, string destination)
-    {
-        if (!IsNoResize.Value && IsQualityEnabled.Value && (
-                ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                Path.GetExtension(destination).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                Path.GetExtension(destination).Equals(".jpeg", StringComparison.OrdinalIgnoreCase)))
-        {
-            return (uint)Quality.Value;
-        }
-
-        return null;
-    }
+    // Only a JPEG is written with the quality asked for
+    private uint? QualityFor(string extension) =>
+        !IsNoResize.Value && IsQualityEnabled.Value &&
+        (extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+         extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+            ? (uint)Quality.Value
+            : null;
 
     public void ResetSettings()
     {
-        var tab = _mainVm.WindowTabs.ActiveTab.CurrentValue;
-        var fileInfo = tab.FileInfo.CurrentValue;
-
-        _isInternalChange = true;
-        DesiredPixelWidth.Value = OriginalPixelWidth.Value.ToString();
-        DesiredPixelHeight.Value = OriginalPixelHeight.Value.ToString();
-        _isInternalChange = false;
-
-        if (fileInfo != null)
+        KeepOriginalSize();
+        if (_model?.FileInfo is { } fileInfo)
         {
             if (IsOriginalFileQualityFormat(fileInfo.Extension))
             {
@@ -667,118 +758,7 @@ public class ResizeImageViewModel : IDisposable
         IsKeepingAspectRatio.Value = true;
         IsRemovingMetadata.Value = false;
         Compression.Value = CompressionMode.None;
-        SyncPercentagesFromPixels();
         ShowReset.Value = false;
-
-        _outputFileSizeRequested.OnNext(Unit.Default);
-    }
-
-    /// <summary>
-    /// Encodes a trial file with the current settings and shows its size in <see cref="OutputFileSize"/>. A cancelled
-    /// one leaves the size as it is.
-    /// </summary>
-    public async Task UpdateOutputFileSizeAsync(CancellationToken cancellationToken = default)
-    {
-        if (cancellationToken.IsCancellationRequested)
-        {
-            return;
-        }
-
-        var tab = _mainVm.WindowTabs.ActiveTab.CurrentValue;
-
-        var fileInfo = tab.FileInfo.CurrentValue ?? tab.Model?.FileInfo;
-        if (fileInfo is null || !File.Exists(fileInfo.FullName) ||
-            !uint.TryParse(DesiredPixelWidth.Value, CultureInfo.InvariantCulture, out var w) || w == 0 ||
-            !uint.TryParse(DesiredPixelHeight.Value, CultureInfo.InvariantCulture, out var h) || h == 0)
-        {
-            OutputFileSize.Value = string.Empty;
-            return;
-        }
-
-        var orientation = tab.Orientation.Current.CurrentValue;
-        var isFlipped = orientation.IsFlipped;
-        var rotationAngle = orientation.Degrees;
-
-        var dummyDest = fileInfo.FullName;
-        var ext = GetSelectedFileExtension(fileInfo, ref dummyDest);
-
-        var tempFilePath = TempFileManager.GetNewTempFilePath($"temp_resize_{Guid.NewGuid():N}{ext}");
-
-        try
-        {
-            var quality = GetQualityValue(ext, tempFilePath);
-
-            using var magickImage = new MagickImage();
-            await magickImage.ReadAsync(fileInfo, cancellationToken).ConfigureAwait(false);
-            if (quality is not null)
-            {
-                magickImage.Quality = quality.Value;
-            }
-
-            // Turn, then mirror, as the view does
-            if (rotationAngle != 0)
-            {
-                magickImage.Rotate(rotationAngle);
-            }
-
-            if (isFlipped)
-            {
-                magickImage.Flop();
-            }
-
-            if (!IsNoResize.Value)
-            {
-                magickImage.Resize(new MagickGeometry(w, h) { IgnoreAspectRatio = !IsKeepingAspectRatio.CurrentValue });
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            await magickImage.WriteAsync(tempFilePath, cancellationToken).ConfigureAwait(false);
-
-            var tempFileInfo = new FileInfo(tempFilePath);
-            if (tempFileInfo.Exists && !cancellationToken.IsCancellationRequested)
-            {
-                OutputFileSize.Value = tempFileInfo.Length.GetReadableFileSize();
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // A newer image or setting asked for the output size again
-        }
-        catch (Exception e)
-        {
-            DebugHelper.LogDebug(nameof(ResizeImageViewModel), nameof(UpdateOutputFileSizeAsync), e);
-        }
-        finally
-        {
-            CleanupTempFile(_lastTempFilePath);
-            _lastTempFilePath = tempFilePath;
-        }
-    }
-
-    private static void CleanupTempFile(string? path)
-    {
-        if (string.IsNullOrEmpty(path))
-        {
-            return;
-        }
-
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-
-            var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-            {
-                Directory.Delete(dir, true);
-            }
-        }
-        catch
-        {
-            // Ignore cleanup exceptions
-        }
     }
 
     public void ToggleAspectRatio()
@@ -805,9 +785,10 @@ public class ResizeImageViewModel : IDisposable
 
     public void Dispose()
     {
+        _isDisposed = true;
         _disposables.Dispose();
-        _outputFileSizeCts.Cancel();
-        _outputFileSizeRequested.Dispose();
+        CancelEstimate();
+        _estimateRequested.Dispose();
         DesiredPixelWidth.Dispose();
         DesiredPixelHeight.Dispose();
         Quality.Dispose();
@@ -827,13 +808,12 @@ public class ResizeImageViewModel : IDisposable
         OriginalExtension.Dispose();
         OutputExtension.Dispose();
         IsRemovingMetadata.Dispose();
+        CanSave.Dispose();
+        AreEncodeOptionsEnabled.Dispose();
         Compression.Dispose();
         State.Dispose();
         CanDockLeft.Dispose();
         CanDockRight.Dispose();
-
-        CleanupTempFile(_lastTempFilePath);
-        _lastTempFilePath = null;
 
         GC.SuppressFinalize(this);
     }

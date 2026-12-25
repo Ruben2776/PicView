@@ -57,7 +57,8 @@ public static class GetImageModel
         None,
         WebP,
         Gif,
-        Avif
+        Avif,
+        Png
     }
 
     /// <param name="Decoder">The decoder to run.</param>
@@ -334,11 +335,15 @@ public static class GetImageModel
 
             MagickFormat.Png or MagickFormat.Png00 or MagickFormat.Png8 or MagickFormat.Png24 or MagickFormat.Png32
                 or MagickFormat.Png48 or MagickFormat.Png64 =>
-                new DecodePlan(standard, TryShellFirst: IsEightBitGray(magickImage)),
+                // The platform's imaging component gives an 8-bit gray PNG before any animation check, so one is
+                // always shown as a still
+                IsEightBitGray(magickImage)
+                    ? new DecodePlan(standard, TryShellFirst: true)
+                    : new DecodePlan(standard, AnimationProbe.Png),
 
-            MagickFormat.APng // TODO add animation one day
-                or MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg =>
-                new DecodePlan(standard),
+            MagickFormat.APng => new DecodePlan(standard, AnimationProbe.Png),
+
+            MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg => new DecodePlan(standard),
 
             MagickFormat.Bmp or MagickFormat.Ico or MagickFormat.Icon or MagickFormat.Wbmp =>
                 new DecodePlan(shouldAutoOrient || HasNonSrgbColorProfile(magickImage) ? Decoder.Magick : Decoder.Skia),
@@ -415,7 +420,8 @@ public static class GetImageModel
                 break;
 
             case Decoder.Svg:
-                SetSvgProperties(SvgImageLoader.Load(fileInfo, magickImage.Width, magickImage.Height), imageModel, magickImage);
+                SetSvgProperties(fileInfo, SvgImageLoader.Load(fileInfo, magickImage.Width, magickImage.Height), imageModel,
+                    magickImage);
                 break;
         }
     }
@@ -449,10 +455,11 @@ public static class GetImageModel
     private static async ValueTask DecodeSvgAsync(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
     {
         var image = await SvgImageLoader.LoadAsync(fileInfo, magickImage.Width, magickImage.Height).ConfigureAwait(false);
-        SetSvgProperties(image, imageModel, magickImage);
+        SetSvgProperties(fileInfo, image, imageModel, magickImage);
     }
 
-    private static void SetSvgProperties(object? image, ImageModel imageModel, MagickImage magickImage)
+    private static void SetSvgProperties(FileInfo fileInfo, object? image, ImageModel imageModel,
+        MagickImage magickImage)
     {
         if (image is SvgDrawing drawing)
         {
@@ -463,10 +470,26 @@ public static class GetImageModel
         {
             imageModel.PixelWidth = magickImage.Width;
             imageModel.PixelHeight = magickImage.Height;
+            // A drawing always has a size, as the parser needs one
+            imageModel.IsSvgWithoutSize = image is not null && !StatesSize(fileInfo);
         }
 
         imageModel.Image = image;
         imageModel.ImageType = image is not null ? ImageType.Svg : ImageType.Invalid;
+    }
+
+    // True when the file cannot be read, so its image is shown as before and a save finds out
+    private static bool StatesSize(FileInfo fileInfo)
+    {
+        try
+        {
+            return SvgRewriter.StatesSize(SvgFileReader.Read(fileInfo.FullName));
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(GetImageModel), nameof(StatesSize), e);
+            return true;
+        }
     }
 
     /// <summary>
@@ -583,6 +606,10 @@ public static class GetImageModel
 
             case AnimationProbe.Avif when ImageAnalyzer.IsAnimated(fileInfo):
                 imageModel.ImageType = ImageType.AnimatedAvif;
+                break;
+
+            case AnimationProbe.Png when ImageAnalyzer.IsAnimated(fileInfo):
+                imageModel.ImageType = ImageType.AnimatedPng;
                 break;
         }
 

@@ -18,7 +18,7 @@
         x:Name="ParentBorder">
         <DockPanel>
             <Border
-                Background="{StaticResource WindowTitleBackgroundColor}"
+                Background="{DynamicResource WindowTitleBackgroundColor}"
                 BorderBrush="{DynamicResource TitleBarButtonBorder}"
                 BorderThickness="0,0,0,1"
                 DockPanel.Dock="Top"

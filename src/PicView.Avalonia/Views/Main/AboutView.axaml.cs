@@ -11,6 +11,12 @@ public partial class AboutView : UserControl
     public AboutView()
     {
         InitializeComponent();
+        if (Settings.Theme.GlassTheme)
+        {
+            // The glass theme shares the light theme's colors, but its backdrop is dark
+            Resources["AboutForegroundColor"] = Colors.White;
+        }
+
         Loaded += (_, _) =>
         {
             AppVersion.Text = VersionHelper.GetCurrentVersion();

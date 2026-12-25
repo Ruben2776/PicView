@@ -176,7 +176,7 @@ public class RenameTests : IDisposable
             TestTabServices.For(core.SharedCache, null),
             new NavigationService());
         var vm = new MainWindowViewModel(core, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
-            new GallerySharedSettingsViewModel()) { ToolTip = new ToolTipViewModel() };
+            new GallerySharedSettingsViewModel(TestSave.None())) { ToolTip = new ToolTipViewModel() };
         core.MainWindows.MainWindows.Add(vm);
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Initialize();
@@ -191,7 +191,7 @@ public class RenameTests : IDisposable
     private (MainWindowViewModel Vm, TabViewModel Tab) CreateTab(string path)
     {
         var vm = new MainWindowViewModel(null!, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
-            new GallerySharedSettingsViewModel()) { ToolTip = new ToolTipViewModel() };
+            new GallerySharedSettingsViewModel(TestSave.None())) { ToolTip = new ToolTipViewModel() };
         var tab = vm.WindowTabs.ActiveTab.Value;
         var fileInfo = new FileInfo(path);
         tab.FileInfo.Value = fileInfo;

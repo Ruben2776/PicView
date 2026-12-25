@@ -243,7 +243,7 @@ public class GalleryDisplayModeSwitchingTests
         });
         core.GallerySettings.Start();
         var gallery = ActiveWindowGallery(core);
-        var idle = core.GallerySettings.Saving;
+        var idle = core.SettingsSave.Saving;
         var published = 0;
         using var subscription = gallery.ExpandedGalleryDisplayMode.Skip(1).Subscribe(_ => published++);
         var view = new GallerySettingsView();
@@ -257,10 +257,9 @@ public class GalleryDisplayModeSwitchingTests
             Assert.Equal([saved], CurrentDisplayModes(view));
             // The setting publishes no new value, and nothing writes the record or saves
             Assert.Equal(0, published);
-            // The save was not called. It ends at once here, which can leave the idle task in place even after a
-            // save, so the count is what tells
+            // The save was not called, and no run began: each run has a task of its own
             Assert.Equal(0, saves);
-            Assert.Same(idle, core.GallerySettings.Saving);
+            Assert.Same(idle, core.SettingsSave.Saving);
             Assert.Equal(saved, gallery.ExpandedGalleryDisplayMode.Value);
             Assert.Equal(rowsWasLastUsed, gallery.RowsWasLastUsedDisplayMode);
             Assert.Equal(saved, Settings.Gallery.ExpandedGalleryDisplayMode);
@@ -288,7 +287,7 @@ public class GalleryDisplayModeSwitchingTests
     // The shared gallery settings save through the delegate, so no test here writes the settings file
     private static CoreViewModel NewCore(Func<ValueTask<bool>>? save = null) =>
         new(null, _ => new ImageModel(),
-            saveGallerySettings: save ?? (static () => ValueTask.FromResult(true)));
+            saveSettings: save ?? (static () => ValueTask.FromResult(true)));
 
     // The Settings window edits the Active Main Window, here the only one, whose gallery settings are given
     private static Button DisplayModeButton(GallerySettingsView view, GalleryDisplayMode mode) =>

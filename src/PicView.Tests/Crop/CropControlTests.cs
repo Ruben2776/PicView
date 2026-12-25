@@ -289,6 +289,45 @@ public class CropControlTests
         });
     }
 
+    /// <summary>
+    /// A move reports the tool's new state to the menu. That report must not come back as a request, which would undo
+    /// a move made before it was handled.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task CropTool_MovedTwiceBeforeTheDispatcherRuns_StaysWhereItWasMovedLast()
+    {
+        using var backup = new ConfigFileBackup(new CropWindowConfig());
+        await WithWindowAsync(async (window, _, tab) =>
+        {
+            const SecondaryWindowKind kind = SecondaryWindowKind.Crop;
+            var tools = window.MainWindowInitializer.ToolWindows;
+            var host = new ContentControl();
+            var dock = new ToolWindowDock();
+            dock.Children.Add(host);
+            window.SharedToolDock = dock;
+            window.Content = dock;
+            using var follow = tab.CurrentView.AsObservable().Subscribe(view => host.Content = view);
+            tab.Display(BitmapModel("a.jpg"));
+            var service = new CropService(tab, window);
+            tab.CropService = service;
+            await service.StartCropControlAsync();
+            Settle(window);
+            var crop = Assert.IsType<CropViewModel>(tab.Crop);
+
+            // Neither is awaited before the next, as when the first one's save completes at once
+            var left = tools.ChangeStateAsync(kind, ToolWindowMode.Docked, ToolWindowEdge.Left);
+            var right = tools.ChangeStateAsync(kind, ToolWindowMode.Docked, ToolWindowEdge.Right);
+            Assert.True(await left);
+            Assert.True(await right);
+            Settle(window);
+
+            Assert.Equal(ToolWindowState.DockedRight, crop.State.Value);
+            Assert.Equal(ToolWindowEdge.Right, tools.EdgeOf(kind));
+            service.CloseCropControl();
+            Settle(window);
+        });
+    }
+
     [AvaloniaFact]
     public void CropTool_ContextMenuAndSettings_FollowTheWindowWithoutChangingTheSelection()
         => WithWindow((window, vm, tab) =>

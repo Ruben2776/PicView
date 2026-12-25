@@ -16,6 +16,7 @@ public static class SupportedFiles
         ".jpeg",
         ".jpe",
         ".png",
+        ".apng",
         ".bmp",
         ".gif",
         ".jfif",

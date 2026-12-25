@@ -25,7 +25,7 @@ public partial class SettingsMenuButton : UserControl
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
-        if (Settings.Theme.Dark)
+        if (Settings.Theme.Dark || !Settings.Theme.GlassTheme)
         {
             return;
         }

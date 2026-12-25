@@ -4,13 +4,13 @@ using PicView.Avalonia.Clipboard;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.Comparison;
 using PicView.Avalonia.Crop;
-using PicView.Avalonia.Panorama;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Navigation;
+using PicView.Avalonia.Panorama;
 using PicView.Avalonia.Printing;
 using PicView.Avalonia.SettingsManagement;
 using PicView.Avalonia.StartUp;
@@ -24,7 +24,6 @@ using PicView.Core.FileHistory;
 using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.Keybindings;
-using PicView.Core.Localization;
 using PicView.Core.Navigation;
 using PicView.Core.ViewModels;
 
@@ -167,6 +166,8 @@ public class FunctionsMapper : IActionRunner
             Actions.Open => Open,
             Actions.OpenWith => OpenWith,
             Actions.OpenInExplorer => OpenInExplorer,
+            Actions.OpenInGoogleMaps => OpenInGoogleMaps,
+            Actions.OpenInBingMaps => OpenInBingMaps,
             Actions.Save => Save,
             Actions.SaveAs => SaveAs,
             Actions.SaveAsPDF => SaveAsPDF,
@@ -519,7 +520,9 @@ public class FunctionsMapper : IActionRunner
     }
 
     private ValueTask ResizeWindow() =>
-        _mainWindow.MainWindowInitializer.ShowSingleImageResizeWindow();
+        _vm.Availability.Allows(Actions.ResizeWindow)
+            ? _mainWindow.MainWindowInitializer.ShowSingleImageResizeWindow()
+            : ValueTask.CompletedTask;
 
     private async ValueTask BatchResizeWindow() => 
         await _mainWindow.MainWindowInitializer.ShowBatchResizeWindow().ConfigureAwait(false);
@@ -634,6 +637,12 @@ public class FunctionsMapper : IActionRunner
 
     /// <inheritdoc cref="FileManager.LocateOnDisk(string)" />
     private ValueTask OpenInExplorer() => PlatformActions.OpenInExplorer(_vm);
+
+    /// <inheritdoc cref="MapActions.OpenInGoogleMaps" />
+    private ValueTask OpenInGoogleMaps() => MapActions.OpenInGoogleMaps(_vm);
+
+    /// <inheritdoc cref="MapActions.OpenInBingMaps" />
+    private ValueTask OpenInBingMaps() => MapActions.OpenInBingMaps(_vm);
 
     /// <inheritdoc cref="FileSavingService.SaveAsync(TabViewModel)" />
     private async ValueTask Save() =>

@@ -38,11 +38,14 @@ public partial class SettingBindingContractTests
                     continue;
                 }
 
-                // Stay Centered, Zoom Resizes Window and Scroll to change images have no Action: each one's control
-                // is its one writer, so its binding is TwoWay on purpose
-                if (binding.Contains(StayCenteredBinding, StringComparison.Ordinal) ||
+                // Stay Centered, Zoom Resizes Window, Scroll to change images and Avoid Zooming Out have no Action: each
+                // one's control is its one writer, so its binding is TwoWay on purpose. No setting on Extra has an
+                // Action either (ADR-0058)
+                if (binding.Contains(ExtraSettingsBinding, StringComparison.Ordinal) ||
+                    binding.Contains(StayCenteredBinding, StringComparison.Ordinal) ||
                     binding.Contains(ZoomResizesWindowBinding, StringComparison.Ordinal) ||
-                    binding.Contains(ScrollChangingImagesBinding, StringComparison.Ordinal))
+                    binding.Contains(ScrollChangingImagesBinding, StringComparison.Ordinal) ||
+                    binding.Contains(AvoidingZoomingOutBinding, StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -125,9 +128,11 @@ public partial class SettingBindingContractTests
     [GeneratedRegex(@"^IsChecked=""\{CompiledBinding GlobalSettings\.(?:ShowCropWindow|ShowSizePreview|HideSizePreviewWhenWindowIsOpen|IsGalleryAnimationDisabled|IsCopyAnimationDisabled|IsFadeAnimationDisabled|IsMenuAnimationDisabled)\.Value,\s*Mode=TwoWay\}""$")]
     private static partial Regex DirectSettingRegex();
 
+    private const string ExtraSettingsBinding = "GlobalSettings.Extra.";
     private const string StayCenteredBinding = "WindowSettings.IsStayingCentered.";
     private const string ZoomResizesWindowBinding = "WindowSettings.IsZoomResizingWindow.";
     private const string ScrollChangingImagesBinding = "GlobalSettings.IsScrollChangingImages.";
+    private const string AvoidingZoomingOutBinding = "GlobalSettings.IsAvoidingZoomingOut.";
 
     private static bool IsInsideComment(string text, int index)
     {

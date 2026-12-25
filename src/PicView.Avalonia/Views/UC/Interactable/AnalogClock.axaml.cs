@@ -120,11 +120,11 @@ public partial class AnalogClock : UserControl
         _centerPoint = new Point(ClockRadius, ClockRadius);
 
 
-        _remainingHoursArc = GetArc(0, 360, diameter - ClockMargin * 4, false, 0.3, "MainBorderColor");
+        _remainingHoursArc = GetArc(0, 360, diameter - ClockMargin * 4, false, 0.3, "MenuBorderColor");
         _remainingHoursArc.Name = "remainingHoursArc";
         _remainingHoursArc.Cursor = new Cursor(StandardCursorType.Hand);
 
-        _remainingMinutesArc = GetArc(0, 360, diameter, false, 0.3, "MainBorderColor");
+        _remainingMinutesArc = GetArc(0, 360, diameter, false, 0.3, "MenuBorderColor");
         _remainingMinutesArc.Name = "remainingMinutesArc";
         _remainingMinutesArc.Cursor = new Cursor(StandardCursorType.Hand);
 
@@ -137,7 +137,7 @@ public partial class AnalogClock : UserControl
         _elapsedMinutesArc.Cursor = new Cursor(StandardCursorType.Hand);
 
         // Add A border to hours arcs
-        var borderArc = GetArc(0, 360, diameter - ClockMargin * 4 + 2, false, 1, "MainBorderColor");
+        var borderArc = GetArc(0, 360, diameter - ClockMargin * 4 + 2, false, 1, "MenuBorderColor");
         MainPanel.Children.Add(borderArc);
 
         // Add pointer events
@@ -423,7 +423,7 @@ public partial class AnalogClock : UserControl
         }
 
         var accent = UIHelper.GetSolidColorBrush("AccentColor");
-        var border = UIHelper.GetBrush("MainBorderColor");
+        var border = UIHelper.GetBrush("MenuBorderColor");
 
         AmBtn.BorderBrush = _isPM ? border : accent;
         PmBtn.BorderBrush = _isPM ? accent : border;
@@ -446,7 +446,7 @@ public partial class AnalogClock : UserControl
         {
             // AM: elapsed = accent, remaining = greyed
             _elapsedHoursArc.Stroke = UIHelper.GetSolidColorBrush("AccentColor");
-            _remainingHoursArc.Stroke = UIHelper.GetBrush("MainBorderColor");
+            _remainingHoursArc.Stroke = UIHelper.GetBrush("MenuBorderColor");
         }
 
         _elapsedHoursArc.Opacity = 1.0;

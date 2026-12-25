@@ -32,6 +32,7 @@
                         Classes="MenuItemHover"
                         CornerRadius="4,0,0,4"
                         Height="35"
+                        IsEnabled="{CompiledBinding Availability.CanResize.Value, Mode=OneWay}"
                         Padding="15,0"
                         ToolTip.Tip="{CompiledBinding Translation.ShowAllSettingsWindow.Value,
                                                       Mode=OneWay}"

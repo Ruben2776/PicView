@@ -685,7 +685,7 @@ public sealed class GalleryTileSharpeningTests : IDisposable
         var thumbnails = new Thumbnails(_decoder, cache, slots);
         _thumbnails = thumbnails;
         _core = new CoreViewModel(null, _ => new ImageModel(),
-            saveGallerySettings: static () => ValueTask.FromResult(true));
+            saveSettings: static () => ValueTask.FromResult(true));
         _core.InitializeNavigation(TestTabServices.For(cache, thumbnails), new NavigationService());
         _window = new TestMainWindow(new NoOpModeAdapter()) { Width = width, Height = height };
         var vm = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings);

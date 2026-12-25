@@ -137,6 +137,30 @@ public class ConfigLocationSwitchTests : IDisposable
         Assert.Equal(_roaming, ConfigFolders.Current);
     }
 
+    /// <summary>
+    /// Nothing saves into the old folder again, so what a crash left there would stay for good, with the file history
+    /// in it.
+    /// </summary>
+    [Fact]
+    public async Task SetConfigLocationAsync_TemporaryFilesLeftByACrash_AreDeletedAndNotMoved()
+    {
+        if (OperatingSystem.IsMacOS()) { return; }
+        foreach (var name in ConfigFolders.KnownFileNames)
+        {
+            File.WriteAllText(AtomicFile.TempPathFor(Path.Combine(_local, name)), "{\"cut off\":");
+        }
+
+        // A crash during the first save of a file leaves no file beside it
+        File.Delete(Path.Combine(_local, "PrintWindow.json"));
+
+        Assert.Equal(ConfigLocationChange.Changed, await SetConfigLocationAsync(ConfigLocation.Roaming));
+
+        Assert.Empty(Directory.GetFiles(_local));
+        Assert.Equal(
+            ConfigFolders.KnownFileNames.Where(name => name is not "PrintWindow.json").Order(StringComparer.Ordinal),
+            Directory.GetFiles(_roaming).Select(file => Path.GetFileName(file)).Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public async Task SetConfigLocationAsync_SameFolder_StillWritesMode()
     {
@@ -330,6 +354,32 @@ public class ConfigLocationSwitchTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_local, "keybindings.json")));
     }
 
+    /// <summary>
+    /// A file that is there could still be written into, but not without the risk of cutting it off, so the save moves
+    /// the config files as it does for a file that is not there yet.
+    /// </summary>
+    [Fact]
+    public async Task SaveAsync_AutoAndFolderUnwritableWithTheFileThere_FallsBackAndMovesEverything()
+    {
+        if (!OperatingSystem.IsWindows()) { return; }
+        Assert.Equal(ConfigLocation.Auto, Settings!.StartUp!.ConfigLocation);
+
+        bool saved;
+        using (DenyCreatingFiles(_local))
+        {
+            Assert.False(FileHelper.IsDirectoryWritable(_local));
+            saved = await SaveResizeAsync();
+        }
+
+        Assert.True(saved);
+        Assert.Equal(_roaming, ConfigFolders.Current);
+        Assert.NotEqual(ContentFor("ResizeWindow.json"),
+            File.ReadAllText(Path.Combine(_roaming, "ResizeWindow.json")));
+        Assert.Equal(ContentFor("keybindings.json"), File.ReadAllText(Path.Combine(_roaming, "keybindings.json")));
+        Assert.Empty(Directory.GetFiles(_local));
+        Assert.Equal(ConfigFolders.KnownFileNames.Count, Directory.GetFiles(_roaming).Length);
+    }
+
     [Fact]
     public async Task SaveAsync_AutoFallbackRetryFailsAfterMove_KeepsNewFolder()
     {
@@ -465,6 +515,20 @@ public class ConfigLocationSwitchTests : IDisposable
         await ResetDefaultsAsync();
 
         Assert.False(File.Exists(Path.Combine(_local, ConfigFolders.SettingsFileName)));
+    }
+
+    [Fact]
+    public async Task ResetDefaultsAsync_AutoModeWithATemporaryFileLeftByACrash_DeletesItToo()
+    {
+        if (OperatingSystem.IsMacOS()) { return; }
+        var settings = Path.Combine(_local, ConfigFolders.SettingsFileName);
+        File.Copy(settings, AtomicFile.TempPathFor(settings));
+
+        await ResetDefaultsAsync();
+
+        Assert.DoesNotContain(Directory.GetFiles(_local),
+            file => Path.GetFileName(file).StartsWith(ConfigFolders.SettingsFileName, StringComparison.Ordinal));
+        Assert.False(LoadSettings());
     }
 
     [Fact]

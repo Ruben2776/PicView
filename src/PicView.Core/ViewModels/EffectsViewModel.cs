@@ -15,6 +15,7 @@ public class EffectsViewModel : IDisposable
     private readonly Func<FileInfo, ImageEffectConfig, CancellationToken, Task<MagickImage?>> _render;
     private FileInfo? _target;
     private readonly Subject<MagickImage> _rendered = new();
+    private readonly Subject<Unit> _renderChanged = new();
     private int _discards;
     private bool _isDiscarding;
     public BindableReactiveProperty<ImageEffectConfig?> EffectConfig { get; } = new();
@@ -30,6 +31,12 @@ public class EffectsViewModel : IDisposable
     /// Emits each image rendered with the current effects, on a background thread.
     /// </summary>
     public Observable<MagickImage> Rendered => _rendered;
+
+    /// <summary>
+    /// Emits each time what <see cref="CloneRender"/> gives changes, also when the effects are discarded. On any thread.
+    /// </summary>
+    public Observable<Unit> RenderChanged => _renderChanged;
+
     public EffectsWindowConfig? WindowConfig { get; set; }
 
     /// <summary>Where the tool is shown: in its own window, floating over the Main Window, or docked at a side.</summary>
@@ -397,15 +404,22 @@ public class EffectsViewModel : IDisposable
     /// </summary>
     private void SetEffectsRender(MagickImage? render, FileInfo? file)
     {
+        bool changes;
         lock (_effectsRenderLock)
         {
-            if (!ReferenceEquals(_effectsRender, render))
+            changes = !ReferenceEquals(_effectsRender, render);
+            if (changes)
             {
                 _effectsRender?.Dispose();
             }
 
             _effectsRender = render;
             _effectsRenderFile = file;
+        }
+
+        if (changes)
+        {
+            _renderChanged.OnNext(Unit.Default);
         }
     }
 
@@ -578,6 +592,7 @@ public class EffectsViewModel : IDisposable
         CanDockLeft.Dispose();
         CanDockRight.Dispose();
         SetEffectsRender(null, null);
+        _renderChanged.Dispose();
     }
 }
 

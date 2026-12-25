@@ -981,7 +981,7 @@ public class TabViewModel : IDisposable
     /// <summary>
     /// Whether the tab was disposed, after which no load changes it.
     /// </summary>
-    internal bool IsDisposed => Volatile.Read(ref _isDisposed);
+    public bool IsDisposed => Volatile.Read(ref _isDisposed);
 
     #endregion
 

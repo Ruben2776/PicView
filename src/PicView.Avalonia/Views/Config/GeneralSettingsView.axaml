@@ -39,7 +39,7 @@
                     BorderThickness="1"
                     FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                     Foreground="{DynamicResource MainTextColor}"
-                    SelectedIndex="{CompiledBinding SettingsViewModel.StartUpIndex.Value,
+                    SelectedIndex="{CompiledBinding GlobalSettings.Extra.StartUpIndex.Value,
                                                     Mode=TwoWay}">
                     <ComboBoxItem Content="{CompiledBinding Translation.None.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
                     <ComboBoxItem Content="{CompiledBinding Translation.OpenLastFile.Value, Mode=OneWay}" IsEnabled="{CompiledBinding GlobalSettings.IsFileHistoryEnabled.Value}" Foreground="{DynamicResource MainTextColor}" />
@@ -60,7 +60,7 @@
                 <customControls:TextToggleButton
                     x:Name="DeletingToggleButton"
                     Classes="MenuItemHover settingsToggleButton"
-                    IsChecked="{CompiledBinding SettingsViewModel.IsShowingPermanentDeletionDialog.Value,
+                    IsChecked="{CompiledBinding GlobalSettings.Extra.IsShowingPermanentDeletionDialog.Value,
                                                 Mode=TwoWay}"
                     Text="{CompiledBinding Translation.ShowConfirmationDialogWhenPermanentlyDeletingFile.Value,
                                            Mode=OneWay}" />
@@ -72,7 +72,7 @@
                 <customControls:TextToggleButton
                     x:Name="RecyclingToggleButton"
                     Classes="MenuItemHover settingsToggleButton"
-                    IsChecked="{CompiledBinding SettingsViewModel.IsShowingRecycleDialog.Value,
+                    IsChecked="{CompiledBinding GlobalSettings.Extra.IsShowingRecycleDialog.Value,
                                                 Mode=TwoWay}"
                     Text="{CompiledBinding Translation.ShowConfirmationDialogWhenMovingFileToRecycleBin.Value,
                                            Mode=OneWay}" />
@@ -84,7 +84,7 @@
                 <customControls:TextToggleButton
                     x:Name="RecycleOnSaveToggleButton"
                     Classes="MenuItemHover settingsToggleButton"
-                    IsChecked="{CompiledBinding SettingsViewModel.IsRecyclingOnSave.Value,
+                    IsChecked="{CompiledBinding GlobalSettings.Extra.IsRecyclingOnSave.Value,
                                                 Mode=TwoWay}"
                     Text="{CompiledBinding Translation.RecycleFilesWhenSaving.Value,
                                            Mode=OneWay}" />
@@ -128,7 +128,7 @@
                     BorderThickness="1"
                     FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                     Foreground="{DynamicResource MainTextColor}"
-                    SelectedIndex="{CompiledBinding SettingsViewModel.DeletionIndex.Value,
+                    SelectedIndex="{CompiledBinding GlobalSettings.Extra.DeletionIndex.Value,
                                                     Mode=TwoWay}">
                     <ComboBoxItem Content="{CompiledBinding Translation.NavigateForwards.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
                     <ComboBoxItem Content="{CompiledBinding Translation.NavigateBackwards.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />

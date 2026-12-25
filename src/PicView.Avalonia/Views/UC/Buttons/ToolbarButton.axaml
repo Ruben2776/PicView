@@ -1,0 +1,24 @@
+<customControls:ToggleIconButton
+    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+    BorderThickness="1"
+    Command="{CompiledBinding RunActionCommand}"
+    Foreground="{DynamicResource BottomBarForegroundColor}"
+    Height="{CompiledBinding BottombarHeight.Value}"
+    IsTabStop="False"
+    ToolTip.HorizontalOffset="15"
+    x:Class="PicView.Avalonia.Views.UC.Buttons.ToolbarButton"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <customControls:ToggleIconButton.Styles>
+        <!--  In styles, as the shades are colors, which only XAML turns into brushes. They select by the style key  -->
+        <Style Selector="customControls|ToggleIconButton">
+            <Setter Property="Background" Value="{DynamicResource BottomBarToolBtnBackground}" />
+        </Style>
+        <Style Selector="customControls|ToggleIconButton.navigation">
+            <Setter Property="Background" Value="{DynamicResource BottomBarNavBtnBackground}" />
+        </Style>
+    </customControls:ToggleIconButton.Styles>
+</customControls:ToggleIconButton>

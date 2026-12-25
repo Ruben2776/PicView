@@ -237,11 +237,12 @@ public class TabComparisonTests : IDisposable
     public async Task Mode_ChangedThroughATabsComparison_IsSavedToComparisonJsonOnlyWhenTheComparisonEnds()
     {
         var saves = 0;
-        var settings = new GlobalSettingsViewModel(() =>
+        var save = new CoalescedSave(() =>
         {
             saves++;
             return ValueTask.FromResult(true);
         });
+        var settings = new GlobalSettingsViewModel(save);
         var path = Path.Combine(ConfigFolders.Current, "Comparison.json");
         File.Delete(path);
         var tab = NewTab(TestTabServices.For(Cache(), globalSettings: GlobalSettingsAccess.Active(settings)));
@@ -256,7 +257,7 @@ public class TabComparisonTests : IDisposable
         // The save took the gate as the comparison ended, so the gate is free once it has written
         await ConfigFolders.Gate.WaitAsync();
         ConfigFolders.Gate.Release();
-        await settings.Saving;
+        await save.Saving;
 
         Assert.Equal(0, saves);
         Assert.Equal(mode, ComparisonConfig.Load(path).Mode);

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using PicView.Avalonia.ColorManagement;
+using PicView.Core.ColorHandling;
 
 namespace PicView.Tests.ColorManagement;
 
@@ -77,46 +78,25 @@ public class SystemThemeTests
     }
 
     [AvaloniaTheory]
-    [InlineData(true, ThemeManager.Theme.Light)]
-    [InlineData(false, ThemeManager.Theme.Dark)]
-    [InlineData(true, ThemeManager.Theme.Glass)]
-    public void SetTheme_AnotherTheme_StopsFollowingTheSystem(bool dark, ThemeManager.Theme picked)
+    [InlineData(ThemeChoice.Dark)]
+    [InlineData(ThemeChoice.Light)]
+    [InlineData(ThemeChoice.Glass)]
+    public void ApplyTheme_ShowsTheStoredThemeAndWritesNothing(ThemeChoice choice)
     {
-        Settings.Theme.UseSystemTheme = true;
-        Settings.Theme.Dark = dark;
-
-        ThemeManager.SetTheme(picked);
-
-        Assert.False(Settings.Theme.UseSystemTheme);
-    }
-
-    [AvaloniaTheory]
-    [InlineData(true, false, ThemeManager.Theme.Dark)]
-    [InlineData(false, false, ThemeManager.Theme.Light)]
-    [InlineData(true, true, ThemeManager.Theme.Glass)]
-    public void SetTheme_TheCurrentTheme_KeepsFollowingTheSystem(bool dark, bool glass, ThemeManager.Theme current)
-    {
-        // The Settings view model sets the theme it shows as it is made, which is not a choice
+        var application = Application.Current!;
+        var dark = choice != ThemeChoice.Light;
+        var glass = choice == ThemeChoice.Glass;
         Settings.Theme.UseSystemTheme = true;
         Settings.Theme.Dark = dark;
         Settings.Theme.GlassTheme = glass;
 
-        ThemeManager.SetTheme(current);
+        ThemeManager.ApplyTheme();
 
+        Assert.Equal(choice == ThemeChoice.Dark ? ThemeVariant.Dark : ThemeVariant.Light,
+            application.RequestedThemeVariant);
+        Assert.Equal(dark, Settings.Theme.Dark);
+        Assert.Equal(glass, Settings.Theme.GlassTheme);
         Assert.True(Settings.Theme.UseSystemTheme);
-    }
-
-    [AvaloniaFact]
-    public void SetTheme_LeavingGlassForDark_StopsFollowingTheSystem()
-    {
-        Settings.Theme.UseSystemTheme = true;
-        Settings.Theme.Dark = true;
-        Settings.Theme.GlassTheme = true;
-
-        ThemeManager.SetTheme(ThemeManager.Theme.Dark);
-
-        Assert.False(Settings.Theme.UseSystemTheme);
-        Assert.False(Settings.Theme.GlassTheme);
     }
 
     // No system appearance is read as dark

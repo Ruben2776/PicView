@@ -6,11 +6,11 @@ namespace PicView.Core.Exif;
 public static class GpsHelper
 {
     /// <summary>
-    /// Gets the GPS values from the provided EXIF profile.
+    /// Gets the GPS values from the provided EXIF profile, or null when it has no location.
     /// </summary>
     /// <param name="profile">The EXIF profile.</param>
     /// <returns>An array containing the latitude, longitude, Google Maps link, and Bing Maps link.</returns>
-    public static string?[]? GetGpsValues(IExifProfile profile)
+    public static string?[]? GetGpsValues(IExifProfile? profile)
     {
         if (profile is null)
         {
@@ -24,6 +24,12 @@ public static class GpsHelper
 
         if (gpsLong?.Value is not { Length: >= 3 } || gpsLongRef is null ||
             gpsLatitude?.Value is not { Length: >= 3 } || gpsLatitudeRef is null)
+        {
+            return null;
+        }
+
+        // Some cameras write the tags as 0/0 when they have no fix. A real zero, such as on the equator, is 0/1
+        if (HasEmptyPart(gpsLatitude.Value) || HasEmptyPart(gpsLong.Value))
         {
             return null;
         }
@@ -43,13 +49,11 @@ public static class GpsHelper
 
         return [latitudeString, longitudeString, googleLink, bingLink];
 
+        static bool HasEmptyPart(Rational[] rationals) =>
+            rationals[0].Denominator == 0 || rationals[1].Denominator == 0 || rationals[2].Denominator == 0;
+
         double GetCoordinates(string gpsRef, IReadOnlyList<Rational> rationals)
         {
-            if (rationals[0].Denominator == 0 || rationals[1].Denominator == 0 || rationals[2].Denominator == 0)
-            {
-                return 0;
-            }
-
             var degrees = rationals[0].ToDouble();
             var minutes = rationals[1].ToDouble();
             var seconds = rationals[2].ToDouble();

@@ -150,7 +150,7 @@ public static class SvgFileReader
         return new byte[file.Length];
     }
 
-    private static bool IsGzip(byte[] bytes) => bytes.Length >= 2 && bytes[0] == 0x1F && bytes[1] == 0x8B;
+    internal static bool IsGzip(byte[] bytes) => bytes.Length >= 2 && bytes[0] == 0x1F && bytes[1] == 0x8B;
 
     /// <summary>Picks the encoding from the byte order mark; no mark means UTF-8.</summary>
     private static string DecodeText(byte[] bytes)
@@ -174,7 +174,7 @@ public static class SvgFileReader
     }
 
     /// <summary>Decompresses gzip data, stopping as soon as the output passes <paramref name="maxBytes" />.</summary>
-    private static async Task<byte[]> GunzipAsync(byte[] compressed, int maxBytes, CancellationToken ct)
+    internal static async Task<byte[]> GunzipAsync(byte[] compressed, int maxBytes, CancellationToken ct)
     {
         using var source = new MemoryStream(compressed);
         var gzip = new GZipStream(source, CompressionMode.Decompress);
@@ -191,7 +191,7 @@ public static class SvgFileReader
     }
 
     /// <inheritdoc cref="GunzipAsync" />
-    private static byte[] Gunzip(byte[] compressed, int maxBytes)
+    internal static byte[] Gunzip(byte[] compressed, int maxBytes)
     {
         using var source = new MemoryStream(compressed);
         using var gzip = new GZipStream(source, CompressionMode.Decompress);

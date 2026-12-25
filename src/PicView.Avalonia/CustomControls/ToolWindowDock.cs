@@ -20,7 +20,7 @@ namespace PicView.Avalonia.CustomControls;
 /// </summary>
 /// <remarks>
 /// Left and right are the screen's in every language, so the dock is laid out left to right. The content and the tools
-/// inside it follow the interface (ADR-0058).
+/// inside it follow the interface (ADR-0060).
 /// </remarks>
 public sealed class ToolWindowDock : Panel
 {

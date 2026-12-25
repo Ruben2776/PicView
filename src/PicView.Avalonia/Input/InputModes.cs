@@ -35,7 +35,7 @@ public static class InputModes
     /// The image beside the shown one counts, since both play and are paused, stepped and sped up together.
     /// </summary>
     private static bool IsAnimated(ImageType? imageType) =>
-        imageType is ImageType.AnimatedGif or ImageType.AnimatedWebp or ImageType.AnimatedAvif;
+        imageType is { } type && type.IsAnimated();
 
     /// <summary>
     /// A pop-up stays in the main panel while it animates closed, and some are hidden instead of removed.

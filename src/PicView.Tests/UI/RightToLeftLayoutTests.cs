@@ -19,6 +19,7 @@ using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.MacOS.Views;
+using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.Menu;
 using PicView.Avalonia.Views.UC.Previews;
 using PicView.Core.Config;
@@ -55,7 +56,7 @@ public class RightToLeftLayoutTests
     private static readonly string[] DirectionalButtons =
     [
         ToolbarButtonIds.Previous, ToolbarButtonIds.Next, ToolbarButtonIds.SmallPrevious, ToolbarButtonIds.SmallNext,
-        ToolbarButtonIds.Previous10, ToolbarButtonIds.Next10, ToolbarButtonIds.Previous100, ToolbarButtonIds.Next100,
+        "Previous10", "Next10", "Previous100", ToolbarButtonIds.Next100,
         ToolbarButtonIds.First, ToolbarButtonIds.Last
     ];
 
@@ -164,7 +165,7 @@ public class RightToLeftLayoutTests
     public void ToolbarIcons_OnlyThoseThatPointSomewhereAreMirrored() => RightToLeft(() =>
     {
         var buttons = ToolbarButtonIds.All
-            .Select(static id => (Id: id, Button: ToolbarButtonDragDrop.CreateButton(id)!)).ToArray();
+            .Select(static id => (Id: id, Button: ToolbarButtonFactory.Create(id)!)).ToArray();
         var panel = new WrapPanel();
         panel.Children.AddRange(buttons.Select(static b => b.Button));
         Show(panel, window =>
@@ -178,7 +179,7 @@ public class RightToLeftLayoutTests
     [AvaloniaFact]
     public void ToolbarIcons_LeftToRight_AreNotMirrored()
     {
-        var buttons = DirectionalButtons.Select(ToolbarButtonDragDrop.CreateButton).ToArray();
+        var buttons = DirectionalButtons.Select(ToolbarButtonFactory.Create).ToArray();
         var panel = new WrapPanel();
         panel.Children.AddRange(buttons!);
         Show(panel, window => Assert.All(buttons, b => Assert.All(IconsOf(b!), i => Assert.False(IsMirrored(i, window)))));

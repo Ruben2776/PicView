@@ -126,6 +126,8 @@ Each `.axaml` view goes under `Views/` and each style under `PicViewTheme/`; the
 
 The other folders are named by feature (`Crop`, `Gallery`, `Input`, `Navigation`, ...) and hold that feature's logic. `Controllers` holds logic split out of one view, named after it (`BottomBarController`).
 
+A new toolbar button is one entry in `PicView.Core/Config/ToolbarButtonCatalog.cs`. Its id is saved in users' layouts, so it never changes once released.
+
 In the platform projects (`PicView.Avalonia.Win32`, `.MacOS`, `.Linux`), `Views/` holds the platform's main window, one `<Name>Window` per view in `Views/Main` and the platform's own views; `WindowImpl/` holds the `IWindowProvider` and `IWindowModeAdapter` implementations.
 
 Moving a view changes its namespace, its `x:Class` and every `xmlns` that points at it, together. Theme files are included by path from `PicViewTheme/AllControls.axaml`, so moving one changes its include too. The `DependentUpon` entries in the `.csproj` only nest files in the IDE, so the build never needs them.

@@ -123,7 +123,7 @@ public class ImageInfoResizeTests : IDisposable
         });
         core.InitializeNavigation(TestTabServices.For(core.SharedCache), new NavigationService());
         var mainVm = new MainWindowViewModel(core, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
-            new GallerySharedSettingsViewModel());
+            new GallerySharedSettingsViewModel(TestSave.None()));
         mainVm.InfoWindow = new ImageInfoWindowViewModel(mainVm);
         _disposables.Add(mainVm.InfoWindow);
         var tab = mainVm.WindowTabs.ActiveTab.CurrentValue;

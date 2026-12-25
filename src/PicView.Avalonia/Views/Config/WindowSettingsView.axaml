@@ -74,15 +74,15 @@
                     Minimum="0"
                     TickFrequency="1"
                     TickPlacement="BottomRight"
-                    Value="{CompiledBinding SettingsViewModel.WindowMargin.Value}"
+                    Value="{CompiledBinding GlobalSettings.WindowMargin.Value}"
                     Width="300" />
                 <TextBlock
                     Classes="txt"
                     FontFamily="/Assets/Fonts/Roboto-Bold.ttf#Roboto"
-                    Foreground="{StaticResource MainTextColorFaded}"
+                    Foreground="{DynamicResource MainTextColorFaded}"
                     IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.IsAutoFit.Value}"
                     Margin="0,0,0,15"
-                    Text="{CompiledBinding SettingsViewModel.WindowMargin.Value,
+                    Text="{CompiledBinding GlobalSettings.WindowMargin.Value,
                                            Mode=OneWay}" />
             </StackPanel>
         </Border>
@@ -137,7 +137,7 @@
         <Border Classes="searchBorder" ui:SearchProperties.Key="ConfirmOnEsc">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsShowingConfirmationOnEsc.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsShowingConfirmationOnEsc.Value}"
                 Text="{CompiledBinding Translation.ShowConfirmationOnEsc.Value,
                                        Mode=OneWay}"
                 x:Name="ShowConfirmationEscToggleButton" />
@@ -146,7 +146,7 @@
         <Border Classes="searchBorder" ui:SearchProperties.Key="EscLeavesFullscreen">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsEscLeavingFullscreen.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsEscLeavingFullscreen.Value}"
                 Text="{CompiledBinding Translation.EscLeavesFullscreen.Value,
                                        Mode=OneWay}"
                 x:Name="EscLeavesFullscreenToggleButton" />

@@ -64,8 +64,8 @@ tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
   - **Open with**: lists installed applications that declare the file's MIME type in their `.desktop` entry
     (found with `xdg-mime` and the XDG application directories) and launches them with the entry's `Exec`
     command. "Open with default app" uses `xdg-open`.
-  - **File properties**: opens the properties dialog of the desktop's file manager where one is available
-    (Nautilus, Nemo, Caja, Dolphin, Thunar, PCManFM), falling back to LibreOffice.
+  - **File properties**: asks the desktop's file manager to show the item's properties through the
+    `org.freedesktop.FileManager1` D-Bus interface (Nautilus, Nemo, Caja, Dolphin, Thunar, PCManFM and others).
   - **Set as wallpaper**: GNOME-based desktops (`gsettings`), KDE Plasma, Xfce, LXDE/LXQt and Deepin.
   - **Set as lock screen**: GNOME, Cinnamon, MATE and Deepin where the desktop exposes it through
     `gsettings`; other desktops report unsupported.
@@ -74,5 +74,10 @@ tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
     the Print window still offers Save as PDF.
   - **Cut** falls back to copying the file, matching macOS. Moving the pointer uses X11 `XWarpPointer`
     and is a no-op on pure Wayland sessions.
-- Still stubbed on Linux: shell thumbnails, extracting with local software, taskbar progress,
-  file association registration and in-app updating.
+- **7z and cb7 archives** are extracted with a 7-Zip compatible command line tool found on `PATH` (`7zz`, `7z`
+  or `7za`, for example from the `7zip` or `p7zip-full` package). Without one, these archives cannot be opened.
+  Other archive formats are read in-app.
+  - **Shell thumbnails**: reads the thumbnails the desktop has already cached following the freedesktop.org
+    thumbnail specification (`$XDG_CACHE_HOME/thumbnails`, validated against the file's URI and modification
+    time). PicView does not generate cache entries itself; missing or stale ones fall back to the built-in decoders.
+- Still stubbed on Linux: taskbar progress and file association registration.

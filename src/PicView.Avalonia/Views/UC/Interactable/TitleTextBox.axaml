@@ -1,5 +1,5 @@
 <UserControl
-    Background="{DynamicResource SecondaryBackgroundColor}"
+    Background="{DynamicResource EditableTitlebarBackground}"
     HorizontalAlignment="Stretch"
     x:Class="PicView.Avalonia.Views.UC.Interactable.TitleTextBox"
     xmlns="https://github.com/avaloniaui"

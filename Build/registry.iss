@@ -38,6 +38,12 @@ Root: HKCR; Subkey: "PngImg"; ValueType: string; ValueName: ""; ValueData: "PNG 
 Root: HKCR; Subkey: "{#MyAppName}\DefaultIcon";             ValueData: """{app}\{#MyAppExeName}"",0";               ValueType: string;  ValueName: ""
 Root: HKCR; Subkey: "PngImg\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 
+; APNG
+Root: HKCR; Subkey: ".apng"; ValueType: string; ValueName: ""; ValueData: "ApngImg"; Flags: uninsdeletevalue
+Root: HKCR; Subkey: "ApngImg"; ValueType: string; ValueName: ""; ValueData: "APNG image (Animated portable network graphics)"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "{#MyAppName}\DefaultIcon";             ValueData: """{app}\{#MyAppExeName}"",0";               ValueType: string;  ValueName: ""
+Root: HKCR; Subkey: "ApngImg\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+
 ; BMP
 Root: HKCR; Subkey: ".bmp"; ValueType: string; ValueName: ""; ValueData: "BmpImg"; Flags: uninsdeletekey
 Root: HKCR; Subkey: "BmpImg"; ValueType: string; ValueName: ""; ValueData: "BMP image (Bitmap image file)"; Flags: uninsdeletekey

@@ -12,9 +12,7 @@
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
     xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
-    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC;assembly=PicView.Avalonia"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
-    xmlns:views="clr-namespace:PicView.Avalonia.MacOS.Views"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <NativeMenu.Menu>
         <NativeMenu>
@@ -41,7 +39,7 @@
                         CommandParameter="{x:Static keybindings:Actions.Save}"
                         Header="{CompiledBinding Translation.Save.Value,
                                                  Mode=OneWay}"
-                        IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                        IsEnabled="{CompiledBinding Availability.CanSave.Value,
                                                     FallbackValue=False,
                                                     Mode=OneWay}" />
 
@@ -370,7 +368,8 @@
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.Panorama}"
                         Header="{Binding Translation.Panorama.Value}"
-                        IsEnabled="{CompiledBinding Availability.CanPanorama.Value, Mode=OneWay}" />
+                        IsEnabled="{CompiledBinding Availability.CanPanorama.Value,
+                                                    Mode=OneWay}" />
 
                     <NativeMenuItemSeparator />
 
@@ -441,7 +440,9 @@
                     <NativeMenuItem
                         Command="{Binding RunActionCommand}"
                         CommandParameter="{x:Static keybindings:Actions.ResizeWindow}"
-                        Header="{Binding Translation.ResizeImage.Value}" />
+                        Header="{Binding Translation.ResizeImage.Value}"
+                        IsEnabled="{CompiledBinding Availability.CanResize.Value,
+                                                    Mode=OneWay}" />
 
                 </NativeMenu>
             </NativeMenuItem>

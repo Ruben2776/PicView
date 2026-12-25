@@ -42,7 +42,7 @@ public class UnrestrictedPanningSettingsViewTests
         unrestricted.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(settings.IsPanningUnrestricted.Value);
+        Assert.True(core.GlobalSettings!.Extra!.IsPanningUnrestricted.Value);
         Assert.False(avoidZoomingOut.IsEnabled);
         Assert.False(navigateByClicking.IsEnabled);
         window.Close();

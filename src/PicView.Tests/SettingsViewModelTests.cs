@@ -15,8 +15,6 @@ public class SettingsViewModelTests
 {
     public SettingsViewModelTests()
     {
-        var frameProvider = new ManualFrameProvider();
-        ObservableSystem.DefaultFrameProvider = frameProvider;
         SetDefaults();
         TranslationManager.Init();
     }
@@ -93,12 +91,12 @@ public class SettingsViewModelTests
     public void Constructor_UnstartedSettings_StartsTheExtraSettingsOnly()
     {
         var saves = 0;
-        var settings = new GlobalSettingsViewModel(() => { saves++; return ValueTask.FromResult(true); });
+        var settings = new GlobalSettingsViewModel(new CoalescedSave(() => { saves++; return ValueTask.FromResult(true); }));
         using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
         using var again = new SettingsViewModel(new TranslationViewModel(), settings);
         var history = Settings.Navigation.IsFileHistoryEnabled;
 
-        vm.WindowMargin.Value = 42;
+        settings.WindowMargin.Value = 42;
         settings.IsFileHistoryEnabled.Value = !history;
 
         Assert.Equal(42, Settings.WindowProperties.Margin);
@@ -107,85 +105,6 @@ public class SettingsViewModelTests
     }
 
     private static GlobalSettingsViewModel NewSettings() => StartedSettings.New();
-
-    [Fact]
-    public void StartUpIndex_StoredContinueSession_IsKeptOnSubscribe()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.ContinueSession;
-
-        using var vm = Started(NewSettings());
-
-        Assert.Equal(2, vm.StartUpIndex.Value);
-        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
-    }
-
-    [Fact]
-    public void StartUpIndex_HistoryOff_ShowsNone_AndKeepsStoredBehavior()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.ContinueSession;
-        var settings = NewSettings();
-        using var vm = Started(settings);
-
-        settings.IsFileHistoryEnabled.Value = false;
-
-        Assert.Equal(0, vm.StartUpIndex.Value);
-        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
-    }
-
-    [Fact]
-    public void StartUpIndex_HistoryOff_ChangeWritesNothing()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.OpenLastFile;
-        var settings = NewSettings();
-        using var vm = Started(settings);
-        settings.IsFileHistoryEnabled.Value = false;
-
-        vm.StartUpIndex.Value = 2;
-
-        Assert.Equal(StartUpBehavior.OpenLastFile, Settings.StartUp.Behavior);
-    }
-
-    [Fact]
-    public void StartUpIndex_HistoryBackOn_ShowsStoredBehavior()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.ContinueSession;
-        var settings = NewSettings();
-        using var vm = Started(settings);
-        settings.IsFileHistoryEnabled.Value = false;
-
-        settings.IsFileHistoryEnabled.Value = true;
-
-        Assert.Equal(2, vm.StartUpIndex.Value);
-        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
-    }
-
-    [Fact]
-    public void StartUpIndex_Set2_WritesContinueSession()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.None;
-        using var vm = Started(NewSettings());
-
-        vm.StartUpIndex.Value = 2;
-
-        Assert.Equal(StartUpBehavior.ContinueSession, Settings.StartUp.Behavior);
-    }
-
-    [Fact]
-    public void StartUpIndex_SetMinus1_WritesNothing()
-    {
-        Settings.Navigation.IsFileHistoryEnabled = true;
-        Settings.StartUp.Behavior = StartUpBehavior.OpenLastFile;
-        using var vm = Started(NewSettings());
-
-        vm.StartUpIndex.Value = -1;
-
-        Assert.Equal(StartUpBehavior.OpenLastFile, Settings.StartUp.Behavior);
-    }
 
     [Fact]
     public void SetFadeButtons_WritesThePublishedSetting()
@@ -211,76 +130,245 @@ public class SettingsViewModelTests
     public void WindowBackdropIndex_StartsFromTheSavedFlags()
     {
         Settings.Theme.UseAcrylic = false;
+        var settings = NewSettings();
 
-        using var vm = Started(NewSettings());
+        using var vm = Started(settings);
 
-        Assert.Equal((int)WindowBackdrop.Transparent, vm.WindowBackdropIndex.Value);
+        Assert.Equal((int)WindowBackdrop.Transparent, settings.Extra!.WindowBackdropIndex.Value);
     }
 
     [Fact]
     public void WindowBackdropIndex_SavedMicaWithoutSupport_ShowsBlur()
     {
         WindowBackdrops.Write(Settings.Theme, WindowBackdrop.Mica);
+        var settings = NewSettings();
 
-        using var vm = Started(NewSettings());
+        using var vm = Started(settings);
 
         var expected = WindowBackdrops.IsMicaSupported ? WindowBackdrop.Mica : WindowBackdrop.Blur;
-        Assert.Equal((int)expected, vm.WindowBackdropIndex.Value);
+        Assert.Equal((int)expected, settings.Extra!.WindowBackdropIndex.Value);
     }
 
     [Fact]
-    public void ChoosingNone_WritesTheFlagsAndTellsTheThemeService()
+    public void ThemeColorAndBackdrop_Changed_AreAppliedAfterTheRecordIsWritten()
     {
+        Settings.Theme.Dark = true;
+        Settings.Theme.GlassTheme = false;
         var themeService = new RecordingThemeService();
-        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
         vm.Initialize(themeService, new NoLanguageService(), new NoImageSettingsService());
+        Assert.Empty(themeService.Applied);
 
-        vm.WindowBackdropIndex.Value = (int)WindowBackdrop.None;
+        settings.Extra!.ThemeIndex.Value = (int)ThemeChoice.Light;
+        vm.SetColorThemeCommand.Execute(ColorOptions.Pink);
+        settings.Extra!.WindowBackdropIndex.Value = (int)WindowBackdrop.None;
 
-        Assert.True(Settings.Theme.UseNoTransparency);
-        Assert.False(Settings.Theme.UseAcrylic);
-        Assert.Equal(WindowBackdrop.None, themeService.LastBackdrop);
+        Assert.Equal(["Theme Light", $"Color {(int)ColorOptions.Pink}", "Backdrop None"], themeService.Applied);
     }
 
     [Fact]
-    public void WindowBackdropIndex_NoSelection_WritesNothing()
+    public void WindowBackdropIndex_NoSelection_AppliesNothing()
     {
         var themeService = new RecordingThemeService();
-        using var vm = new SettingsViewModel(new TranslationViewModel(), NewSettings());
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
         vm.Initialize(themeService, new NoLanguageService(), new NoImageSettingsService());
 
-        vm.WindowBackdropIndex.Value = -1;
+        settings.Extra!.WindowBackdropIndex.Value = -1;
 
         Assert.True(Settings.Theme.UseAcrylic);
-        Assert.Null(themeService.LastBackdrop);
+        Assert.Empty(themeService.Applied);
     }
 
+    [Fact]
+    public void ImageScalingIndex_Changed_IsAppliedAfterTheRecordIsWritten()
+    {
+        Settings.ImageScaling.IsScalingSetToNearestNeighbor = false;
+        var imageSettingsService = new RecordingImageSettingsService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), new NoLanguageService(), imageSettingsService);
+        Assert.Empty(imageSettingsService.Applied);
+
+        settings.Extra!.ImageScalingIndex.Value = 1;
+        settings.Extra!.ImageScalingIndex.Value = 0;
+
+        Assert.Equal([true, false], imageSettingsService.Applied);
+    }
+
+    [Fact]
+    public void ImageScalingIndex_NoSelection_AppliesNothing()
+    {
+        var imageSettingsService = new RecordingImageSettingsService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), new NoLanguageService(), imageSettingsService);
+
+        settings.Extra!.ImageScalingIndex.Value = -1;
+
+        Assert.Empty(imageSettingsService.Applied);
+    }
+
+    [Fact]
+    public void UserLanguage_Changed_LoadsItOnce()
+    {
+        Settings.UIProperties.UserLanguage = "en";
+        var languageService = new RecordingLanguageService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), languageService, new NoImageSettingsService());
+
+        settings.Extra!.UserLanguage.Value = "da";
+        settings.Extra!.UserLanguage.Value = "DA";
+
+        Assert.Equal(["da"], languageService.Loaded);
+    }
+
+    [Fact]
+    public void UserLanguage_ClearedAndPutBack_LoadsNothing()
+    {
+        Settings.UIProperties.UserLanguage = "da";
+        var languageService = new RecordingLanguageService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), languageService, new NoImageSettingsService());
+
+        settings.Extra!.UserLanguage.Value = null!;
+        settings.Extra!.UserLanguage.Value = "da";
+
+        Assert.Empty(languageService.Loaded);
+    }
+
+    [Fact]
+    public async Task UserLanguage_ChangedDuringALoad_LoadsTheLastOneAfterIt()
+    {
+        Settings.UIProperties.UserLanguage = "en";
+        var languageService = new HeldLanguageService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), languageService, new NoImageSettingsService());
+
+        settings.Extra!.UserLanguage.Value = "da";
+        settings.Extra!.UserLanguage.Value = "de";
+        Assert.Equal(["da"], languageService.Loaded);
+        languageService.FirstLoad.SetResult();
+        await languageService.SecondLoadStarted.Task.WaitAsync(TimeSpan.FromSeconds(10),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["da", "de"], languageService.Loaded);
+        Assert.False(languageService.Overlapped);
+    }
+
+    [Fact]
+    public void UserLanguage_ChangedAndBackBeforeALoadEnds_ShowsTheStoredOne()
+    {
+        Settings.UIProperties.UserLanguage = "en";
+        var languageService = new SlowLanguageService();
+        var settings = NewSettings();
+        using var vm = new SettingsViewModel(new TranslationViewModel(), settings);
+        vm.Initialize(new NoThemeService(), languageService, new NoImageSettingsService());
+
+        settings.Extra!.UserLanguage.Value = "da";
+        settings.Extra!.UserLanguage.Value = "de";
+        languageService.Worker.SetResult();
+        settings.Extra!.UserLanguage.Value = "da";
+        languageService.File.SetResult();
+
+        Assert.Equal("da", Settings.UIProperties.UserLanguage);
+        Assert.Equal("da", languageService.Shown);
+    }
+
+    /// <summary>Loads as the real one does: on a worker, which starts later, and from a file, which takes a while.</summary>
+    private sealed class SlowLanguageService : ILanguageService
+    {
+        public TaskCompletionSource Worker { get; } = new();
+        public TaskCompletionSource File { get; } = new();
+        public string? Shown { get; private set; }
+
+        public async ValueTask ApplyLanguageAsync(string languageCode)
+        {
+            await Worker.Task;
+            await File.Task;
+            Shown = languageCode;
+        }
+
+        public IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages() => [];
+    }
+
+    /// <summary>Holds its first load until the test ends it, and notes a load that starts before then.</summary>
+    private sealed class HeldLanguageService : ILanguageService
+    {
+        public List<string> Loaded { get; } = [];
+        public bool Overlapped { get; private set; }
+        public TaskCompletionSource FirstLoad { get; } = new();
+        public TaskCompletionSource SecondLoadStarted { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ValueTask ApplyLanguageAsync(string languageCode)
+        {
+            Loaded.Add(languageCode);
+            if (Loaded.Count is 1)
+            {
+                return new ValueTask(FirstLoad.Task);
+            }
+
+            Overlapped = !FirstLoad.Task.IsCompleted;
+            SecondLoadStarted.TrySetResult();
+            return ValueTask.CompletedTask;
+        }
+
+        public IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages() => [];
+    }
+
+    /// <summary>Notes what the record says each time the settings are applied.</summary>
     private sealed class RecordingThemeService : IThemeService
     {
-        public WindowBackdrop? LastBackdrop { get; private set; }
-        public void SetTheme(int themeIndex) { }
-        public void SetColorTheme(int colorIndex) { }
-        public void SetBackdrop(WindowBackdrop backdrop) => LastBackdrop = backdrop;
+        public List<string> Applied { get; } = [];
+        public void ApplyTheme() => Applied.Add($"Theme {ThemeChoices.Of(Settings.Theme)}");
+        public void ApplyColorTheme() => Applied.Add($"Color {Settings.Theme.ColorTheme}");
+        public void ApplyBackdrop() => Applied.Add($"Backdrop {WindowBackdrops.Current}");
         public void SetBackground(int backgroundIndex) { }
     }
 
     private sealed class NoThemeService : IThemeService
     {
-        public void SetTheme(int themeIndex) { }
-        public void SetColorTheme(int colorIndex) { }
-        public void SetBackdrop(WindowBackdrop backdrop) { }
+        public void ApplyTheme() { }
+        public void ApplyColorTheme() { }
+        public void ApplyBackdrop() { }
         public void SetBackground(int backgroundIndex) { }
+    }
+
+    /// <summary>Notes each language it is told to load.</summary>
+    private sealed class RecordingLanguageService : ILanguageService
+    {
+        public List<string> Loaded { get; } = [];
+
+        public ValueTask ApplyLanguageAsync(string languageCode)
+        {
+            Loaded.Add(languageCode);
+            return ValueTask.CompletedTask;
+        }
+
+        public IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages() => [];
     }
 
     private sealed class NoLanguageService : ILanguageService
     {
-        public ValueTask UpdateLanguageAsync(string languageCode) => ValueTask.CompletedTask;
+        public ValueTask ApplyLanguageAsync(string languageCode) => ValueTask.CompletedTask;
         public IEnumerable<(string Code, string DisplayName)> GetAvailableLanguages() => [];
     }
 
     private sealed class NoImageSettingsService : IImageSettingsService
     {
-        public void TriggerScalingModeUpdate(bool nearestNeighbor) { }
+        public void ApplyScaling() { }
+    }
+
+    /// <summary>Notes whether the record says nearest neighbor each time the scaling is applied.</summary>
+    private sealed class RecordingImageSettingsService : IImageSettingsService
+    {
+        public List<bool> Applied { get; } = [];
+        public void ApplyScaling() => Applied.Add(Settings.ImageScaling.IsScalingSetToNearestNeighbor);
     }
 
     // A language where every text is its key and a suffix, so a test can tell which language a text is in.
@@ -463,63 +551,18 @@ public class SettingsViewModelTests
         {
             Settings.UIProperties.DoubleClickBehavior = 2;
             var translation = new TranslationViewModel();
-            using var vm = new SettingsViewModel(translation, NewSettings());
+            var settings = NewSettings();
+            using var vm = new SettingsViewModel(translation, settings);
 
             TranslationManager.Swap(Language("b"));
             translation.UpdateLanguage();
 
-            Assert.Equal(2, vm.MouseDoubleClickBehaviorIndex.Value);
+            Assert.Equal(2, settings.Extra!.MouseDoubleClickBehaviorIndex.Value);
             Assert.Equal(2, Settings.UIProperties.DoubleClickBehavior);
         }
         finally
         {
             TranslationManager.Swap(previous);
         }
-    }
-
-    private class ManualFrameProvider : FrameProvider
-    {
-        private readonly List<IFrameRunnerWorkItem> _items = [];
-
-        public override long GetFrameCount() => 0;
-
-        public override void Register(IFrameRunnerWorkItem callback)
-        {
-            _items.Add(callback);
-        }
-
-    }
-
-    [Fact]
-    public void IsPanningUnrestricted_TurnedOn_WritesItAndTurnsOffClickNavigationAndAvoidZoomingOut()
-    {
-        Settings.Navigation.IsNavigatingByClicking = true;
-        Settings.Zoom.AvoidZoomingOut = true;
-        using var vm = Started(NewSettings());
-        vm.IsNavigatingByClicking.Value = true;
-        vm.IsAvoidingZoomingOut.Value = true;
-
-        vm.IsPanningUnrestricted.Value = true;
-
-        Assert.True(Settings.Zoom.IsPanningUnrestricted);
-        Assert.False(vm.IsNavigatingByClicking.Value);
-        Assert.False(vm.IsAvoidingZoomingOut.Value);
-        Assert.False(Settings.Navigation.IsNavigatingByClicking);
-        Assert.False(Settings.Zoom.AvoidZoomingOut);
-    }
-
-    [Fact]
-    public void IsPanningUnrestricted_TurnedOff_LeavesTheOtherTwoAsTheyAre()
-    {
-        using var vm = Started(NewSettings());
-        vm.IsPanningUnrestricted.Value = true;
-        vm.IsAvoidingZoomingOut.Value = true;
-        Settings.Zoom.AvoidZoomingOut = true;
-
-        vm.IsPanningUnrestricted.Value = false;
-
-        Assert.False(Settings.Zoom.IsPanningUnrestricted);
-        Assert.True(vm.IsAvoidingZoomingOut.Value);
-        Assert.True(Settings.Zoom.AvoidZoomingOut);
     }
 }

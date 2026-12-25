@@ -137,8 +137,8 @@ public static class ConfigFolders
 
     /// <summary>
     /// Moves every known config file from <paramref name="from" /> to <paramref name="to" />, overwriting the target.
-    /// An empty source file is deleted instead, so it never replaces a real one. The caller must hold
-    /// <see cref="Gate" />.
+    /// An empty source file is deleted instead, so it never replaces a real one, and so is a temporary file that a
+    /// crash during a save left. The caller must hold <see cref="Gate" />.
     /// </summary>
     /// <returns>False if any file failed; the others are still moved.</returns>
     internal static Task<bool> MoveAllAsync(string from, string to, bool includeSettings) =>
@@ -168,6 +168,7 @@ public static class ConfigFolders
             }
 
             var source = Path.Combine(from, name);
+            AtomicFile.DeleteLeftover(source);
             try
             {
                 var info = new FileInfo(source);

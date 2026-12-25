@@ -1,6 +1,7 @@
 using PicView.Core.Config;
 using PicView.Core.Config.ConfigFileManagement;
 using PicView.Core.Favorites;
+using PicView.Core.FileHandling;
 using PicView.Core.Keybindings;
 
 namespace PicView.Tests.Config;
@@ -73,6 +74,73 @@ public class ConfigFileManagerTests : IDisposable
         Assert.False(await SaveResizeAsync());
 
         Assert.Equal(_local, ConfigFolders.Current);
+    }
+
+    /// <summary>
+    /// The old file keeps its contents under its other name only when the save replaces it. A save that writes into
+    /// the old file cuts it off first, and a crash at that moment leaves it cut off.
+    /// </summary>
+    [Fact]
+    public async Task SaveAsync_ExistingFile_IsReplacedRatherThanWrittenInto()
+    {
+        var path = Path.Combine(_local, "ResizeWindow.json");
+        var otherName = Path.Combine(_root, "other name.json");
+        File.WriteAllText(path, "old");
+        File.CreateHardLink(otherName, path);
+
+        Assert.True(await SaveResizeAsync());
+
+        Assert.StartsWith("{", File.ReadAllText(path));
+        Assert.Equal("old", File.ReadAllText(otherName));
+        Assert.Equal([path], Directory.GetFiles(_local));
+    }
+
+    /// <inheritdoc cref="SaveAsync_ExistingFile_IsReplacedRatherThanWrittenInto" />
+    [Fact]
+    public async Task WriteTextAsync_ExistingFile_IsReplacedRatherThanWrittenInto()
+    {
+        var path = Path.Combine(_local, "keybindings.json");
+        var otherName = Path.Combine(_root, "other name.json");
+        File.WriteAllText(path, "old");
+        File.CreateHardLink(otherName, path);
+
+        Assert.True(await ConfigFileManager.WriteTextAsync(new ConfigFile("keybindings.json"), "{}"));
+
+        Assert.Equal("{}", File.ReadAllText(path));
+        Assert.Equal("old", File.ReadAllText(otherName));
+        Assert.Equal([path], Directory.GetFiles(_local));
+    }
+
+    [Fact]
+    public async Task SaveAsync_AutoAndFileStaysLocked_ReturnsFalseAndMovesNothing()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to replace a file that is open elsewhere");
+        Assert.Equal(ConfigLocation.Auto, Settings!.StartUp!.ConfigLocation);
+        var path = Path.Combine(_local, "ResizeWindow.json");
+        File.WriteAllText(path, "old");
+
+        await using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(await SaveResizeAsync());
+        }
+
+        Assert.Equal("old", File.ReadAllText(path));
+        Assert.Equal(_local, ConfigFolders.Current);
+        Assert.Equal([path], Directory.GetFiles(_local));
+        Assert.Empty(Directory.GetFiles(_roaming));
+    }
+
+    [Fact]
+    public async Task LoadSettings_OnlyATemporaryFileLeftByACrash_IsAFirstRunAndTheNextSaveClearsIt()
+    {
+        var path = Path.Combine(_local, ConfigFolders.SettingsFileName);
+        File.WriteAllText(AtomicFile.TempPathFor(path), "{\"cut off\":");
+
+        Assert.False(LoadSettings());
+        Assert.True(await SaveSettingsAsync());
+
+        Assert.Equal([path], Directory.GetFiles(_local));
+        Assert.True(LoadSettings());
     }
 
     [Fact]

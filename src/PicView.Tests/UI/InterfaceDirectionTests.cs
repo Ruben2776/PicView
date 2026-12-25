@@ -80,8 +80,9 @@ public sealed class InterfaceDirectionTests : IDisposable
     [AvaloniaTheory]
     [InlineData("he-IL", FlowDirection.RightToLeft)]
     [InlineData("ar-EG", FlowDirection.RightToLeft)]
-    // Persian is written right to left, but PicView has no translation, so it is shown in English
-    [InlineData("fa-IR", FlowDirection.LeftToRight)]
+    [InlineData("fa-IR", FlowDirection.RightToLeft)]
+    // Urdu is written right to left, but PicView has no translation, so it is shown in English
+    [InlineData("ur-PK", FlowDirection.LeftToRight)]
     [InlineData("da-DK", FlowDirection.LeftToRight)]
     public void Start_FirstRun_FollowsTheSystemsLanguage(string culture, FlowDirection expected)
     {

@@ -96,14 +96,21 @@ public class SvgFileReaderTests : IDisposable
             }
         }
 
-        var path = Write("bomb.svgz", compressed.ToArray());
-        var before = GC.GetTotalAllocatedBytes(true);
-        var watch = Stopwatch.StartNew();
+        var bomb = compressed.ToArray();
+        var path = Write("bomb.svgz", bomb);
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             SvgFileReader.ReadAsync(path, 1024 * 1024, TestContext.Current.CancellationToken));
-        watch.Stop();
-        var allocated = GC.GetTotalAllocatedBytes(true) - before;
 
+        // Measured on the decompressing alone, which reads from memory and so finishes on this thread. The whole
+        // process's allocations would include those of the tests that run alongside this one
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var watch = Stopwatch.StartNew();
+        var gunzip = SvgFileReader.GunzipAsync(bomb, 1024 * 1024, TestContext.Current.CancellationToken);
+        watch.Stop();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(gunzip.IsCompleted, "Decompressing moved to another thread, so it was not all measured");
+        await Assert.ThrowsAsync<InvalidDataException>(() => gunzip);
         Assert.True(allocated < 30 * 1024 * 1024, $"Allocated {allocated} bytes");
         Assert.True(watch.ElapsedMilliseconds < 5000, $"Took {watch.ElapsedMilliseconds} ms");
     }

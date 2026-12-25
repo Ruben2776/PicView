@@ -52,7 +52,7 @@ public class MouseViewTests
             Assert.Equal(["None-b", "ResetZoom-b", "ToggleFullscreen-b", "ToggleZoomTo100-b"],
                 box.Items.Cast<ComboBoxItem>().Select(item => item.Content));
             Assert.Equal(2, box.SelectedIndex);
-            Assert.Equal(2, settings.MouseDoubleClickBehaviorIndex.Value);
+            Assert.Equal(2, core.GlobalSettings!.Extra!.MouseDoubleClickBehaviorIndex.Value);
             window.Close();
         }
         finally

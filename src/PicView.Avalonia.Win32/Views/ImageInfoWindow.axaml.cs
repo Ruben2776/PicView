@@ -5,7 +5,6 @@ using Avalonia.Media;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.UI;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -62,10 +61,7 @@ public partial class ImageInfoWindow : GenericWindow, IToolWindowShell, IDisposa
             OptimizeButton.Foreground = new SolidColorBrush(color);
             OpenWithButton.Foreground = new SolidColorBrush(color);
             LocateOnDiskButton.Foreground = new SolidColorBrush(color);
-        }
 
-        if (Settings.Theme.GlassTheme || !Settings.Theme.Dark)
-        {
             RecycleButton.Classes.Remove("noBorderHover");
             RecycleButton.Classes.Add("hover");
             
@@ -83,10 +79,6 @@ public partial class ImageInfoWindow : GenericWindow, IToolWindowShell, IDisposa
             
             RemoveRatingButton.Classes.Remove("noBorderHover");
             RemoveRatingButton.Classes.Add("hover");
-        }
-        if (!Settings.Theme.Dark && !Settings.Theme.GlassTheme)
-        {
-            ToolHost.Background = UIHelper.GetMenuBackgroundColor();
         }
     }
 

@@ -61,7 +61,7 @@ public static class BackgroundManager
         
         return Settings.Theme.Dark 
             ? new SolidColorBrush(Color.FromArgb(0xAD, 0x16, 0x16, 0x16)) 
-            : new SolidColorBrush(Color.FromArgb(0xD6, 0xFF, 0xFF, 0xFF));
+            : new SolidColorBrush(Color.FromArgb(0xD6, 0xE7, 0xE9, 0xEC));
     }
 
     /// <summary>
@@ -69,7 +69,7 @@ public static class BackgroundManager
     /// </summary>
     public static Brush GetToolWindowBg() => Settings.Theme.Dark
         ? new SolidColorBrush(Color.FromArgb(254, 37, 37, 37))
-        : new SolidColorBrush(Color.FromArgb(0xD6, 0xFF, 0xFF, 0xFF));
+        : new SolidColorBrush(Color.FromArgb(254, 0xF3, 0xF4, 0xF6));
 
     /// <summary>
     /// Moves the window's background choice on to the next one in the cycle, which the B key does. Its follower paints

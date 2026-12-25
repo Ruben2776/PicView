@@ -147,6 +147,12 @@ public class GalleryCoordinator : IDisposable
     }
 
     /// <summary>
+    /// Runs <paramref name="work"/> on the queue, off the caller's thread, once the changes made so far are applied and
+    /// before the next one: for a view that starts following a gallery that has items already.
+    /// </summary>
+    public void RunBetweenChanges(Action work) => _ = Enqueue(work);
+
+    /// <summary>
     /// Completes once the changes queued so far are applied. For tests.
     /// </summary>
     internal Task Idle

@@ -34,3 +34,4 @@ Before this, `SettingsUpdater` held ten toggles that each hand-wrote the static,
 - Superseded in part by ADR-0041: Thumbnail Stretch, the item sizes and the Gallery Display Mode are Window Settings of their Main Window, in `WindowGallerySettings`, with no write-through; `GallerySharedSettingsViewModel` keeps the spacings and the motion photo badge.
 - Updated by ADR-0048: the sort is no longer a Window Setting. It is the File Order of a Listed Directory, which every tab that lists the directory follows, in any Main Window.
 - Superseded in part by ADR-0057: the settings are not made eagerly. Every tab and Main Window is handed one `GlobalSettingsAccess`, whose settings are made after the first image renders.
+- Superseded in part by ADR-0058: the Settings window's plain values publish their changes as the others do, on `GlobalSettingsViewModel.Extra`, and the global and gallery settings share one save with the sort and the toolbar.

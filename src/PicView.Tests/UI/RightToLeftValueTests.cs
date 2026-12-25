@@ -7,9 +7,9 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.Views.Main;
+using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Core.Config;
 using PicView.Core.FileSearch;
@@ -301,15 +301,15 @@ public sealed class RightToLeftValueTests : IDisposable
     }));
 
     [AvaloniaTheory]
-    [InlineData(ToolbarButtonIds.Next10)]
-    [InlineData(ToolbarButtonIds.Previous10)]
+    [InlineData("Next10")]
+    [InlineData("Previous10")]
     [InlineData(ToolbarButtonIds.Next100)]
-    [InlineData(ToolbarButtonIds.Previous100)]
+    [InlineData("Previous100")]
     [InlineData(ToolbarButtonIds.NextArchive)]
     [InlineData(ToolbarButtonIds.PreviousArchive)]
     public void ToolbarButton_SignedStep_HasItsSignFirst(string id) => RightToLeft(() =>
     {
-        var button = ToolbarButtonDragDrop.CreateButton(id)!;
+        var button = ToolbarButtonFactory.Create(id)!;
         Show(new Border { Child = button }, _ =>
             AssertReadsLeftToRight(button.GetVisualDescendants().OfType<TextBlock>().Single().TextLayout));
     });

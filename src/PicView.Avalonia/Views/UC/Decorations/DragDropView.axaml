@@ -1,5 +1,5 @@
 <UserControl
-    Background="{StaticResource PopUpBackgroundColor}"
+    Background="{DynamicResource PopUpBackgroundColor}"
     IsHitTestVisible="False"
     ZIndex="99"
     mc:Ignorable="d"

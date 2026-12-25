@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text;
 using ImageMagick;
 using PicView.Core.Exif;
 using PicView.Core.Metadata;
@@ -71,6 +73,27 @@ public class RemoveImageMetaDataTests
         }
     }
 
+    // ImageMagick reads an SVG as pixels, so encoding it again would leave a bitmap in place of the drawing
+    [Theory]
+    [InlineData(".svg")]
+    [InlineData(".svgz")]
+    public async Task RemoveImageMetaData_Svg_ReturnsFalseAndKeepsTheFile(string extension)
+    {
+        var path = WriteSvg(extension);
+        try
+        {
+            var before = File.ReadAllBytes(path);
+
+            Assert.False(await ExifWriter.RemoveImageMetaData(new FileInfo(path)));
+
+            Assert.Equal(before, File.ReadAllBytes(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     // SdTestFiles.WritePng is not decodable, so a real PNG gets the parameters chunk
     private static string WriteA1111Png()
     {
@@ -82,6 +105,26 @@ public class RemoveImageMetaDataTests
 
         var path = Path.Combine(Path.GetTempPath(), $"picview_rm_{Guid.NewGuid():N}.png");
         File.WriteAllBytes(path, SdTestFiles.InsertTextChunk(png, "parameters", Parameters));
+        return path;
+    }
+
+    private static string WriteSvg(string extension)
+    {
+        var svg = Encoding.UTF8.GetBytes(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><metadata>Ann</metadata>" +
+            "<rect width=\"40\" height=\"20\" fill=\"red\"/></svg>");
+        var path = Path.Combine(Path.GetTempPath(), $"picview_rm_{Guid.NewGuid():N}{extension}");
+        using var file = File.Create(path);
+        if (extension is ".svgz")
+        {
+            using var gzip = new GZipStream(file, CompressionLevel.Optimal);
+            gzip.Write(svg);
+        }
+        else
+        {
+            file.Write(svg);
+        }
+
         return path;
     }
 }

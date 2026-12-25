@@ -42,7 +42,7 @@
                 CommandParameter="{x:Static keybindings:Actions.Save}"
                 Header="{CompiledBinding Translation.Save.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                IsEnabled="{CompiledBinding Availability.CanSave.Value,
                                             FallbackValue=False,
                                             Mode=OneWay}">
                 <MenuItem.Icon>
@@ -115,8 +115,7 @@
                 CommandParameter="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value}"
                 Header="{CompiledBinding Translation.RemoveImageData.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                            Converter={x:Static ObjectConverters.IsNotNull},
+                IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value,
                                             FallbackValue=False}"
                 x:Name="RemoveImageDataMenuItem">
                 <MenuItem.Icon>
@@ -527,6 +526,8 @@
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
                             <customControls:NumTextBox
                                 Classes="TStyle x"
+                                IsEnabled="{CompiledBinding Availability.CanSave.Value,
+                                                            Mode=OneWay}"
                                 Text="{CompiledBinding Exif.PixelWidth.Value,
                                                        Mode=OneWay}"
                                 ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
@@ -554,6 +555,8 @@
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
                             <customControls:NumTextBox
                                 Classes="TStyle x"
+                                IsEnabled="{CompiledBinding Availability.CanSave.Value,
+                                                            Mode=OneWay}"
                                 Text="{CompiledBinding Exif.PixelHeight.Value,
                                                        Mode=OneWay}"
                                 ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
@@ -1244,7 +1247,7 @@
                                                            Mode=OneWay}"
                                     Width="{CompiledBinding InfoWindow.TextWidth}" />
                                 <customControls:FuncTextBox
-                                    Background="{DynamicResource TextBoxTextBoxDisabledBackgroundColor}"
+                                    Background="{DynamicResource TextBoxDisabledBackgroundColor}"
                                     Classes=" TStyle x"
                                     FlowDirection="LeftToRight"
                                     Command="{CompiledBinding Exif.SetLongitudeCommand}"

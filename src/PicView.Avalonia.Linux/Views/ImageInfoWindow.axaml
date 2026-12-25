@@ -1,5 +1,5 @@
 <Window
-    BorderBrush="{StaticResource WindowBorderColor}"
+    BorderBrush="{DynamicResource WindowBorderColor}"
     BorderThickness="1"
     ExtendClientAreaTitleBarHeightHint="-1"
     Height="320"
@@ -255,7 +255,7 @@
                 Height="1"
                 Width="{Binding Path=Bounds.Width, ElementName=ParentBorder}"
                 x:Name="BorderRectangle" />
-            <Border Background="{StaticResource NoisyTexture}" x:Name="ToolHost" />
+            <Border Background="{DynamicResource NoisyTexture}" x:Name="ToolHost" />
         </DockPanel>
     </Border>
 </Window>

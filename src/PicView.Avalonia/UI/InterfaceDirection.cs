@@ -11,7 +11,7 @@ namespace PicView.Avalonia.UI;
 /// <summary>
 /// The direction the interface is laid out in: that of PicView's language, not the system's. Every window, menu and
 /// tooltip takes it from one resource in its theme, so a language change turns the open ones too. What shows an image
-/// stays left to right (ADR-0058).
+/// stays left to right (ADR-0060).
 /// </summary>
 public static class InterfaceDirection
 {

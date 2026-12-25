@@ -4,6 +4,8 @@ A **Tool Window** that works on what its **Main Window** shows has a **Tool Wind
 
 No state has a header of the framework's own. A right-click menu on the view, the same in all three states, offers Windowed, Floating, the two sides and Close; a Windowed tool's title bar may offer the same choices too. The choices are radio items bound to the state on the tool's view model, so a tool that moves on its own, by a drag that docks or tears it off, shows its new state in every menu. A Floating window is moved by dragging its empty background. Escape and the tool's own Action close it in every state.
 
+Resize closes after a save when it is Windowed or Floating, as a dialog does. Docked, it stays open and starts over from the image as saved, since a tool kept at the side is there for the next image too. In every state it follows the active tab, starting over from what that shows.
+
 A Main Window holds at most one Tool Window per side. A taken side is disabled in the menu; nothing is displaced. A Docked Tool Window sits at the window's side, the whole height of the window, outside the per-tab **Docked Gallery**, and spans every tab. It is **Reserved Space**, so an **AutoFit** window grows by its width.
 
 A Docked Tool Window's width is set in one of three ways, chosen per tool:

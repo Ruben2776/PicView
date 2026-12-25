@@ -21,7 +21,13 @@ public class TabOverviewViewModel
 {
     public BindableReactiveProperty<ObservableCollection<TabViewModel>> Tabs { get; } = new([]);
     public BindableReactiveProperty<TabViewModel> ActiveTab { get; }
-    
+
+    /// <summary>
+    /// The active tab, given again each time another becomes active or it shows something else, and at once when
+    /// subscribed. Like <see cref="TabViewModel.Shown"/>, it fires on the thread that showed the image.
+    /// </summary>
+    public Observable<TabViewModel> ActiveTabShown { get; }
+
     // The services every Main Window shares, composed once at App Start
     private CoreViewModel? Core => _parentVm?.Core;
     public INavigationService? SharedNavigation => Core?.SharedNavigationService;
@@ -65,6 +71,13 @@ public class TabOverviewViewModel
             ActiveTab = new BindableReactiveProperty<TabViewModel>(firstTab);
         }
         ActiveTab.Value.IsSelected = true;
+
+        // Shown is followed before the tab is given, so an image shown meanwhile is not missed
+        ActiveTabShown = ActiveTab
+            .Select(static tab => Observable.Merge(
+                tab.Shown.Select(tab, static (_, shown) => shown),
+                Observable.Return(tab)))
+            .Switch();
 
         // The order of the directory the active tab lists, again when the tab, its directory or that directory's order
         // changes. A tab that lists nothing has the Default File Order

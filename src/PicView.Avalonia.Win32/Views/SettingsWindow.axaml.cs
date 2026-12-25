@@ -19,7 +19,6 @@ public partial class SettingsWindow : GenericWindow
         InitializeComponent();
         if (!Settings.Theme.Dark)
         {
-            SettingsButton.Background = Brushes.White;
             if (Application.Current.TryGetResource("TitleBarBorderColor",
                     Application.Current.RequestedThemeVariant, out var borderColor)
                 && borderColor is Color color)

@@ -195,6 +195,12 @@ public sealed class AppLifecycle
         }
 
         await SaveSharedFilesAsync().ConfigureAwait(true);
+        // A save that ends late would write back the settings file that Reset Settings deletes. The Settings window can
+        // still change a setting meanwhile, which starts another save, so wait until none runs
+        while (!_core.SettingsSave.Saving.IsCompleted)
+        {
+            await _core.SettingsSave.Saving.ConfigureAwait(true);
+        }
         TempFileManager.Cleanup();
         if (restart is not null)
         {
@@ -468,10 +474,12 @@ public sealed class AppLifecycle
             Settings.Theme.UseSystemAccent = true;
         }
 
-        var colorTheme = Settings.Theme.UseSystemAccent && ColorManager.TryGetSystemColorTheme(out var systemTheme)
-            ? systemTheme
-            : Settings.Theme.ColorTheme;
-        ColorManager.UpdateAccentColors(colorTheme);
+        if (Settings.Theme.UseSystemAccent && ColorManager.TryGetSystemColorTheme(out var systemTheme))
+        {
+            Settings.Theme.ColorTheme = systemTheme;
+        }
+
+        ColorManager.UpdateAccentColors();
     }
 
     // The shared gallery settings start once the first Main Window is open, so it shows without the cost. The global
@@ -569,7 +577,7 @@ public sealed class AppLifecycle
             new TabServices(_core.SharedCache, thumbnails, fileWatcher, imageLoader,
                 platform, _core.AppSettings)
             {
-                Orders = new DirectoryOrders(platform.FolderOrders),
+                Orders = new DirectoryOrders(platform.FolderOrders, save: _core.SettingsSave),
                 Dates = new FileDates(platform.FileDates),
                 TakenDates = new FileDates(new ExifFileDates())
             },

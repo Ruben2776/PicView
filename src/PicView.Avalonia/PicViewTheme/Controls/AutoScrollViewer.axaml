@@ -113,6 +113,7 @@
                     </ScrollContentPresenter>
 
                     <customControls:IconButton
+                        Background="{DynamicResource ScrollArrowBackground}"
                         Command="{Binding PageUp, RelativeSource={RelativeSource TemplatedParent}}"
                         Cursor="Hand"
                         Data="{StaticResource FilledArrowUpGeometry}"
@@ -123,17 +124,10 @@
                         IconWidth="16"
                         IsVisible="{Binding CanScrollUp, RelativeSource={RelativeSource TemplatedParent}}"
                         VerticalAlignment="Top"
-                        VerticalContentAlignment="Center">
-                        <customControls:IconButton.Background>
-                            <LinearGradientBrush EndPoint="50%,100%" Opacity=".7" StartPoint="50%,0%">
-                                <GradientStop Color="#EE161616" Offset="0" />
-                                <GradientStop Color="#9B161616" Offset="1" />
-                            </LinearGradientBrush>
-                        </customControls:IconButton.Background>
-
-                    </customControls:IconButton>
+                        VerticalContentAlignment="Center" />
 
                     <customControls:IconButton
+                        Background="{DynamicResource ScrollArrowBackground}"
                         Command="{Binding PageDown, RelativeSource={RelativeSource TemplatedParent}}"
                         Cursor="Hand"
                         Data="{StaticResource FilledArrowDownGeometry}"
@@ -144,14 +138,7 @@
                         IconWidth="16"
                         IsVisible="{Binding CanScrollDown, RelativeSource={RelativeSource TemplatedParent}}"
                         VerticalAlignment="Bottom"
-                        VerticalContentAlignment="Center">
-                        <customControls:IconButton.Background>
-                            <LinearGradientBrush EndPoint="50%,100%" Opacity=".7" StartPoint="50%,0%">
-                                <GradientStop Color="#EE161616" Offset="0" />
-                                <GradientStop Color="#9B161616" Offset="1" />
-                            </LinearGradientBrush>
-                        </customControls:IconButton.Background>
-                    </customControls:IconButton>
+                        VerticalContentAlignment="Center" />
 
                     <ScrollBar
                         Name="PART_HorizontalScrollBar"

@@ -1,10 +1,5 @@
 using ImageMagick;
-using PicView.Core.Models;
-using PicView.Core.Navigation;
 using PicView.Core.ViewModels;
-using PicView.Tests.Config;
-using PicView.Tests.Navigation;
-using R3;
 
 namespace PicView.Tests.Resizing;
 
@@ -16,13 +11,10 @@ public class ResizeImageViewModelPercentageTests : IDisposable
 {
     private readonly string _testDirectory = Path.Combine(Path.GetTempPath(), "PicViewResizePercentTests_" + Guid.NewGuid());
     private readonly List<IDisposable> _disposables = [];
-    private readonly FrameProvider _previousFrameProvider = ObservableSystem.DefaultFrameProvider;
 
     public ResizeImageViewModelPercentageTests()
     {
         SetDefaults();
-        // The dialog follows the shown image each frame; no frame runs here, so the size it asks for is the test's
-        ObservableSystem.DefaultFrameProvider = new NoFrames();
         Directory.CreateDirectory(_testDirectory);
     }
 
@@ -33,7 +25,6 @@ public class ResizeImageViewModelPercentageTests : IDisposable
             disposable.Dispose();
         }
 
-        ObservableSystem.DefaultFrameProvider = _previousFrameProvider;
         try
         {
             Directory.Delete(_testDirectory, true);
@@ -154,30 +145,11 @@ public class ResizeImageViewModelPercentageTests : IDisposable
             await image.WriteAsync(path, TestContext.Current.CancellationToken);
         }
 
-        var core = new CoreViewModel(null, file =>
-        {
-            var info = new MagickImageInfo(file);
-            return new ImageModel { FileInfo = file, PixelWidth = info.Width, PixelHeight = info.Height };
-        });
-        core.InitializeNavigation(TestTabServices.For(core.SharedCache), new NavigationService());
-        var mainVm = new MainWindowViewModel(core, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
-            new GallerySharedSettingsViewModel());
+        var (mainVm, tab) = await ResizeToolStub.CreateWindowAsync(path);
         _disposables.Add(mainVm);
-        var tab = mainVm.WindowTabs.ActiveTab.CurrentValue;
         _disposables.Add(tab);
-        await tab.Load.LoadAsync(path);
-
-        var resizeVm = new ResizeImageViewModel();
+        var resizeVm = new ResizeToolStub().CreateFor(mainVm);
         _disposables.Add(resizeVm);
-        resizeVm.Initialize(mainVm);
-        resizeVm.DesiredPixelWidth.Value = width.ToString();
-        resizeVm.DesiredPixelHeight.Value = height.ToString();
         return resizeVm;
-    }
-
-    private sealed class NoFrames : FrameProvider
-    {
-        public override long GetFrameCount() => 0;
-        public override void Register(IFrameRunnerWorkItem callback) { }
     }
 }

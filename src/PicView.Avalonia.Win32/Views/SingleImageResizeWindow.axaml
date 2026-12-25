@@ -55,7 +55,7 @@
                 Click="Minimize"
                 Data="{StaticResource MinimizeGeometry}"
                 DockPanel.Dock="Right"
-                Foreground="{StaticResource MainTextColor}"
+                Foreground="{DynamicResource MainTextColor}"
                 IconHeight="12"
                 IconWidth="12"
                 IsRepeatEnabled="False"

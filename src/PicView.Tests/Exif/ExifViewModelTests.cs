@@ -87,6 +87,38 @@ public class ExifViewModelTests
     }
 
     [Fact]
+    public void UpdateGpsValues_Location_SetsBothLinks_AndNoLocationClearsThem()
+    {
+        var profile = new ExifProfile();
+        SetLocation(profile);
+        using var viewModel = new ExifViewModel();
+
+        viewModel.UpdateGpsValues(profile);
+        Assert.Equal("https://www.google.com/maps/search/?api=1&query=55.5,12.25", viewModel.GoogleLink.Value);
+        Assert.Equal("https://bing.com/maps/default.aspx?cp=55.5~12.25&lvl=16.0&sty=c", viewModel.BingLink.Value);
+
+        viewModel.UpdateGpsValues(null);
+        Assert.All(new[] { viewModel.Latitude, viewModel.Longitude, viewModel.GoogleLink, viewModel.BingLink },
+            box => Assert.Equal(string.Empty, box.Value));
+    }
+
+    [Fact]
+    public void UpdateExifValues_PhotoWithLocation_SetsTheLinks()
+    {
+        var path = WriteJpeg(SetLocation);
+        try
+        {
+            using var viewModel = Show(path);
+
+            Assert.Equal("https://www.google.com/maps/search/?api=1&query=55.5,12.25", viewModel.GoogleLink.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task CommitAsync_MalformedFNumber_ShowsTheFilesValueAgain()
     {
         var path = WriteJpeg(profile => profile.SetValue(ExifTag.FNumber, new Rational(28, 10)));
@@ -213,6 +245,15 @@ public class ExifViewModelTests
         return path;
     }
 
+    // 55°30' N, 12°15' E
+    private static void SetLocation(ExifProfile profile)
+    {
+        profile.SetValue(ExifTag.GPSLatitude, [new Rational(55), new Rational(30), new Rational(0)]);
+        profile.SetValue(ExifTag.GPSLatitudeRef, "N");
+        profile.SetValue(ExifTag.GPSLongitude, [new Rational(12), new Rational(15), new Rational(0)]);
+        profile.SetValue(ExifTag.GPSLongitudeRef, "E");
+    }
+
     private static ExifViewModel Show(string path)
     {
         var viewModel = new ExifViewModel();
@@ -331,6 +372,64 @@ public class ExifViewModelTests
         {
             File.Delete(photo);
             File.Delete(notAnImage);
+        }
+    }
+
+    [Fact]
+    public void UpdateExifValues_EmptyGpsTagsAfterAPhotoWithALocation_ClearsTheLocation()
+    {
+        var located = WriteJpeg(profile => SetGps(profile, new Rational(55, 1), new Rational(30, 1), new Rational(0, 1)));
+        // What a camera writes when it has no fix
+        var empty = new Rational(0, 0, false);
+        var noFix = WriteJpeg(profile => SetGps(profile, empty, empty, empty));
+        try
+        {
+            using var viewModel = Show(located);
+            Assert.Equal("55°30'0\"N", viewModel.Latitude.Value);
+            Assert.Equal("55°30'0\"E", viewModel.Longitude.Value);
+            Assert.Equal("https://www.google.com/maps/search/?api=1&query=55.5,55.5", viewModel.GoogleLink.Value);
+            Assert.Equal("https://bing.com/maps/default.aspx?cp=55.5~55.5&lvl=16.0&sty=c", viewModel.BingLink.Value);
+
+            viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(noFix), PixelWidth = 4, PixelHeight = 4 });
+
+            Assert.Equal(string.Empty, viewModel.Latitude.Value);
+            Assert.Equal(string.Empty, viewModel.Longitude.Value);
+            Assert.Equal(string.Empty, viewModel.GoogleLink.Value);
+            Assert.Equal(string.Empty, viewModel.BingLink.Value);
+        }
+        finally
+        {
+            File.Delete(located);
+            File.Delete(noFix);
+        }
+
+        static void SetGps(ExifProfile profile, params Rational[] parts)
+        {
+            profile.SetValue(ExifTag.GPSLatitude, parts);
+            profile.SetValue(ExifTag.GPSLatitudeRef, "N");
+            profile.SetValue(ExifTag.GPSLongitude, parts);
+            profile.SetValue(ExifTag.GPSLongitudeRef, "E");
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0, "")] // What a camera writes when it has no fix
+    [InlineData(120, 0, "")]
+    [InlineData(0, 1, "0 Meter")]
+    [InlineData(1200, 10, "120 Meter")]
+    public void UpdateExifValues_Altitude_IsBlankOnlyWithoutADenominator(uint numerator, uint denominator, string expected)
+    {
+        var path = WriteJpeg(profile =>
+            profile.SetValue(ExifTag.GPSAltitude, new Rational(numerator, denominator, false)));
+        try
+        {
+            using var viewModel = Show(path);
+
+            Assert.Equal(expected, viewModel.Altitude.Value);
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 

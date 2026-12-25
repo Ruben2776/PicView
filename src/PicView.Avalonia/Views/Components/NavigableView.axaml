@@ -10,7 +10,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
         Left to right in every language: the image, its gallery and the arrows over it match the arrow keys, and left and
-        right name sides of the screen. Only the hover bar, a toolbar, follows the interface (ADR-0058)
+        right name sides of the screen. Only the hover bar, a toolbar, follows the interface (ADR-0060)
     -->
     <!--  The gallery docks to an edge of this filling DockPanel (GalleryAnimationControl), so it is never reparented  -->
     <DockPanel LastChildFill="True">

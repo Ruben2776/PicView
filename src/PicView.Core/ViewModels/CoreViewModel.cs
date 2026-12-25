@@ -1,3 +1,4 @@
+using PicView.Core.Config;
 using PicView.Core.IPlatform;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
@@ -15,20 +16,23 @@ public class CoreViewModel
     /// need it (such as the shell decoder) don't have to look it up.
     /// </param>
     /// <param name="globalSettings">The access to the settings every tab follows; a test hands in one whose factory
-    /// makes settings with a fake save. Null means settings with the real save, made once activated.</param>
-    /// <param name="saveGallerySettings">Saves the gallery settings; a test hands in one that writes no file.</param>
+    /// makes settings with a fake save. Null means settings that save through <see cref="SettingsSave"/>, made once
+    /// activated.</param>
+    /// <param name="saveSettings">Saves the App Settings; null means <see cref="SettingsManager.SaveSettingsAsync"/>.
+    /// A test hands in one that writes no file.</param>
     public CoreViewModel(
         IPlatformSpecificService? platformSpecificService,
         Func<FileInfo, CoreViewModel, ImageModel> imageLoader,
         GlobalSettingsAccess? globalSettings = null,
-        Func<ValueTask<bool>>? saveGallerySettings = null)
+        Func<ValueTask<bool>>? saveSettings = null)
     {
+        SettingsSave = new CoalescedSave(saveSettings ?? SaveSettingsAsync);
         PlatformService = platformSpecificService;
         // One closure for the life of the app, not one per load.
         SharedCache = new SharedImageCache(file => imageLoader(file, this));
         // Makes no settings: they are made once the first image has rendered (ADR-0005, ADR-0034)
-        AppSettings = globalSettings ?? new GlobalSettingsAccess();
-        GallerySettings = new GallerySharedSettingsViewModel(saveGallerySettings);
+        AppSettings = globalSettings ?? new GlobalSettingsAccess(() => new GlobalSettingsViewModel(SettingsSave));
+        GallerySettings = new GallerySharedSettingsViewModel(SettingsSave);
         Writer = new ShownFileWriter(tab => tab.ParentWindowContext?.Effects);
     }
 
@@ -37,12 +41,15 @@ public class CoreViewModel
         IPlatformSpecificService? platformSpecificService,
         Func<FileInfo, ImageModel> imageLoader,
         GlobalSettingsAccess? globalSettings = null,
-        Func<ValueTask<bool>>? saveGallerySettings = null)
-        : this(platformSpecificService, (file, _) => imageLoader(file), globalSettings, saveGallerySettings)
+        Func<ValueTask<bool>>? saveSettings = null)
+        : this(platformSpecificService, (file, _) => imageLoader(file), globalSettings, saveSettings)
     {
     }
 
     // Shared Services
+    /// <summary>The one coalesced save that the writers of the App Settings share.</summary>
+    public CoalescedSave SettingsSave { get; }
+
     public IPlatformSpecificService? PlatformService { get; }
     public SharedImageCache SharedCache { get; }
 

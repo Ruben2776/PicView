@@ -1,4 +1,6 @@
+using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Threading;
 using ImageMagick;
@@ -320,6 +322,44 @@ public class ImageInfoViewTests : IDisposable
         }
     }
 
+    // As the Remove image data button of each platform's window: only where the metadata can be written
+    [AvaloniaTheory]
+    [InlineData("photo.jpg", true)]
+    [InlineData("drawing.svg", false)]
+    [InlineData("animated.webp", false)]
+    [InlineData("animated.png", false)]
+    public void RemoveImageDataMenuItem_IsEnabledOnlyWhereTheMetadataCanBeWritten(string name, bool isEnabled)
+    {
+        var vm = CreateViewModel();
+        vm.WindowTabs.ActiveTab.CurrentValue.Display(isEnabled ? Image(name, 640, 480) : Unwritable(name, 640, 480));
+
+        var view = new ImageInfoView { DataContext = vm };
+        // The menu opens in the overlay, which a window without the theme does not have
+        var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = view };
+        typeof(VisualLayerManager)
+            .GetProperty("EnablePopupOverlayLayer", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(layers, true);
+        var window = new Window { Content = layers };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(WaitFor(() => vm.Exif!.PixelWidth.Value == 640));
+
+            view.MainContextMenu.Open();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(view.MainContextMenu.IsOpen);
+            Assert.Equal(isEnabled, view.RemoveImageDataMenuItem.IsEffectivelyEnabled);
+            Assert.Equal(isEnabled, view.AuthorsBox.IsEffectivelyEnabled);
+        }
+        finally
+        {
+            view.MainContextMenu.Close();
+            Close(window, vm);
+        }
+    }
+
     // A photo with no EXIF has no Date Taken: the box stays blank instead of showing the current date
     [AvaloniaFact]
     public void ImageInfoView_PhotoWithoutExif_LeavesDateTakenBlank()
@@ -452,6 +492,27 @@ public class ImageInfoViewTests : IDisposable
             image.Format = MagickFormat.Jpeg;
             image.Write(path);
         }
+        return new ImageModel { FileInfo = new FileInfo(path), PixelWidth = width, PixelHeight = height };
+    }
+
+    // An SVG or an animation, by the extension of its name: writing its metadata would damage it
+    private ImageModel Unwritable(string name, uint width, uint height)
+    {
+        var path = Path.Combine(_directory, name);
+        switch (Path.GetExtension(name))
+        {
+            case ".webp":
+                AnimatedTestFiles.WriteWebP(path, "a cat");
+                break;
+            case ".png":
+                AnimatedTestFiles.WritePng(path, "a cat");
+                break;
+            default:
+                File.WriteAllText(path,
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"640\" height=\"480\"><rect width=\"640\" height=\"480\"/></svg>");
+                break;
+        }
+
         return new ImageModel { FileInfo = new FileInfo(path), PixelWidth = width, PixelHeight = height };
     }
 

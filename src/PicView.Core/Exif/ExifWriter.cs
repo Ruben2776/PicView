@@ -12,7 +12,8 @@ public static class ExifWriter
 {
     /// <summary>
     /// Whether PicView can write the Exif of a file of this format. TIFF (ImageMagick drops its Exif on re-encode),
-    /// HEIC, HEIF, DNG, camera RAW, AVIF, JPEG XL, GIF and BMP are read-only.
+    /// HEIC, HEIF, DNG, camera RAW, AVIF, JPEG XL, GIF and BMP are read-only. So is an animated PNG or WebP, which the
+    /// format does not tell: <see cref="Metadata.MetadataSnapshot.IsExifWritable"/> is the answer for a file.
     /// </summary>
     /// <param name="format">The format the file pinged as, or <see langword="null"/> when it is unknown.</param>
     public static bool CanWrite(MagickFormat? format) => format switch
@@ -595,6 +596,7 @@ public static class ExifWriter
 
     /// <summary>
     /// Removes the metadata from the specified image file: Exif, XMP, IPTC and comments. The colour profile is kept.
+    /// An SVG, and a file with several frames, pages or layers, is left as it is, since writing it would damage it.
     /// </summary>
     /// <param name="fileInfo">The file information of the image from which the EXIF data will be removed.</param>
     /// <returns>A task representing the asynchronous operation, containing a boolean value that indicates whether the EXIF data was successfully removed.</returns>

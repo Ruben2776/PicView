@@ -32,7 +32,7 @@ public class GalleryItemBadgeTests
     {
         RunWithDispatcher(Dispatcher.UIThread.InvokeAsync<bool>(() =>
         {
-            _gallerySettings = new GallerySharedSettingsViewModel();
+            _gallerySettings = new GallerySharedSettingsViewModel(TestSave.None());
             var mainVm = new MainWindowViewModel(null!, new TranslationViewModel(),
                 GlobalSettingsAccess.Active(StartedSettings.New()), _gallerySettings);
             _itemVm = new GalleryItemViewModel { IsMotionPhoto = { Value = true } };

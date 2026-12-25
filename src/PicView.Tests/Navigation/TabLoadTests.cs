@@ -1305,7 +1305,7 @@ public class TabLoadTests : IDisposable
         var access = new GlobalSettingsAccess(() =>
         {
             Interlocked.Increment(ref made);
-            return new GlobalSettingsViewModel(static () => ValueTask.FromResult(true));
+            return new GlobalSettingsViewModel(TestSave.None());
         });
         var tab = CreateTab(_testDirectory, access: access);
         await tab.Load.LoadAsync(a);

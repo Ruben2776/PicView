@@ -32,8 +32,7 @@
         </Style>
 
         <Style Selector="^:on /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource AccentColor}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
+            <Setter Property="Background" Value="{DynamicResource BottomBarButtonHoverBackground}" />
         </Style>
 
         <Style Selector="^:on:pointerover /template/ ContentPresenter#PART_ContentPresenter">

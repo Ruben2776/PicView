@@ -94,7 +94,7 @@
                 CommandParameter="{x:Static keybindings:Actions.Save}"
                 Header="{CompiledBinding Translation.Save.Value,
                                          Mode=OneWay}"
-                IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                IsEnabled="{CompiledBinding Availability.CanSave.Value,
                                             Mode=OneWay}">
                 <MenuItem.Icon>
                     <Path
@@ -248,7 +248,7 @@
                     Classes="accent"
                     Command="{Binding RunActionCommand}"
                     CommandParameter="{x:Static keybindings:Actions.Save}"
-                    IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                    IsEnabled="{CompiledBinding Availability.CanSave.Value,
                                                 Mode=OneWay}"
                     Width="195"
                     x:Name="SaveButton">

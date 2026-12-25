@@ -65,9 +65,13 @@ public enum WriteOutcome
     NameTaken,
     NothingToWrite,
 
-    /// <summary>A turned, flipped or edited SVG would have been encoded as pixels into a file with an SVG
-    /// extension; nothing was written.</summary>
+    /// <summary>The edits ask for something a file with an SVG extension can only take as pixels, such as a cut;
+    /// nothing was written.</summary>
     SvgNotRasterized,
+
+    /// <summary>An SVG that states no size was to be turned, flipped or resized into a file with an SVG extension;
+    /// nothing was written.</summary>
+    SvgHasNoSize,
 
     Failed
 }

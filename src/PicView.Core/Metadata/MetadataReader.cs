@@ -6,8 +6,8 @@ using PicView.Core.ImageDecoding;
 namespace PicView.Core.Metadata;
 
 /// <summary>
-/// Reads the metadata of an image file from one ping: the full read Image Information shows, and the date taken the
-/// Date order sorts by.
+/// Reads the metadata of an image file from one ping: the full read Image Information shows, the Exif profile on its
+/// own, and the date taken the Date order sorts by.
 /// </summary>
 public static class MetadataReader
 {
@@ -47,7 +47,7 @@ public static class MetadataReader
                 magick.Depth,
                 orientation,
                 aiMetadata,
-                ExifWriter.CanWrite(format),
+                ExifWriter.CanWrite(format) && !IsAnimated(file, format),
                 aiMetadata is null && IsStealthCandidate(file),
                 HasFile: true);
         }
@@ -60,12 +60,12 @@ public static class MetadataReader
     }
 
     /// <summary>
-    /// Reads the Exif date taken of the image at <paramref name="path"/>, as the local time Exif carries.
+    /// Reads only the Exif profile of <paramref name="file"/>.
     /// </summary>
-    /// <returns>Null when the image has no date taken or cannot be read.</returns>
-    public static DateTime? ReadDateTaken(string path)
+    /// <returns>Null when the file has no Exif, is a container, or cannot be read.</returns>
+    public static ExifProfile? ReadExifProfile(FileInfo file)
     {
-        if (ImageSizeReader.IsContainer(Path.GetExtension(path.AsSpan())))
+        if (ImageSizeReader.IsContainer(file.Extension))
         {
             return null;
         }
@@ -73,12 +73,33 @@ public static class MetadataReader
         try
         {
             using var magick = new MagickImage();
-            var profile = PingProfile(magick, new FileInfo(path));
-            return profile is null ? null : ExifReader.GetDateTaken(profile);
+            var profile = PingProfile(magick, file);
+
+            // A file without Exif can still get an empty profile, mapped from attributes that hold no Exif. Reading
+            // the values also parses a file's own profile here, inside the try
+            return profile?.Values.Any() == true ? profile : null;
         }
         catch (Exception e)
         {
-            // Not an image, or a file gone or locked meanwhile: the caller falls back to the creation time
+            // Not an image, or a file gone or locked meanwhile
+            DebugHelper.LogDebug(nameof(MetadataReader), nameof(ReadExifProfile), e);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the Exif date taken of the image at <paramref name="path"/>, as the local time Exif carries.
+    /// </summary>
+    /// <returns>Null when the image has no date taken or cannot be read.</returns>
+    public static DateTime? ReadDateTaken(string path)
+    {
+        try
+        {
+            return ReadExifProfile(new FileInfo(path)) is { } profile ? ExifReader.GetDateTaken(profile) : null;
+        }
+        catch (Exception e)
+        {
+            // A path or a profile that cannot be parsed: the caller falls back to the creation time
             DebugHelper.LogDebug(nameof(MetadataReader), nameof(ReadDateTaken), e);
             return null;
         }
@@ -106,6 +127,26 @@ public static class MetadataReader
 
         // Formats such as camera RAW keep their metadata in attributes rather than a profile
         return MagickAttributeExifMapper.Map(magick);
+    }
+
+    /// <summary>
+    /// Whether the PNG or WebP <paramref name="file"/> is animated. Of the formats whose Exif is written, a JPEG never is.
+    /// </summary>
+    private static bool IsAnimated(FileInfo file, MagickFormat format)
+    {
+        if (format is MagickFormat.WebP)
+        {
+            return ImageAnalyzer.IsAnimated(file);
+        }
+
+        if (format is not MagickFormat.Png)
+        {
+            return false;
+        }
+
+        using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        return ImageAnalyzer.IsAnimatedPng(stream);
     }
 
     /// <summary>

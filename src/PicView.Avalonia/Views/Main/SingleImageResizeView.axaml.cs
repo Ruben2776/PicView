@@ -6,7 +6,6 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using PicView.Avalonia.Animations;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.UI;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
@@ -45,7 +44,7 @@ public partial class SingleImageResizeView : AdaptiveView
     }
 
     /// <summary>
-    /// Asks the tool to close, as Cancel and a finished save do. Set by the tool that shows the view.
+    /// Asks the tool to close, as Cancel does. Set by the tool that shows the view.
     /// </summary>
     public Action? CloseRequested { get; set; }
 
@@ -57,12 +56,6 @@ public partial class SingleImageResizeView : AdaptiveView
     {
         _conversionPulse.Dispose();
         _disposables.Dispose();
-        if (DataContext is MainWindowViewModel mainVm)
-        {
-            mainVm.ResizeImageViewModel?.Dispose();
-            mainVm.ResizeImageViewModel = null;
-        }
-
         PixelWidthTextBox.KeyDown -= TextBoxOnKeyDown;
         PixelHeightTextBox.KeyDown -= TextBoxOnKeyDown;
         PercentWidthTextBox.KeyDown -= TextBoxOnKeyDown;
@@ -85,38 +78,19 @@ public partial class SingleImageResizeView : AdaptiveView
     // Loaded again each time the view moves to another state, so set up once
     private void OnLoaded(object? sender, EventArgs e)
     {
-        if (_isInitialized || DataContext is not MainWindowViewModel mainVm)
+        if (_isInitialized || DataContext is not MainWindowViewModel { ResizeImageViewModel: { } vm })
         {
             return;
         }
 
         _isInitialized = true;
-        mainVm.ResizeImageViewModel.Initialize(mainVm);
-        var vm = mainVm.ResizeImageViewModel;
-
-        vm.CloseAction = SafeClose;
-        vm.PickFileAction = SafePickAsync;
-        vm.ShowMessageAction = message => TooltipHelper.ShowTooltipMessage(mainVm, message, true);
-
-        RegisterEventHandlers(mainVm);
-
-        vm.ShowReset.Value = false;
-        CloseMenuItem.Click += SafeClose;
+        RegisterEventHandlers(vm);
     }
 
-    private void SafeClose(object? sender, RoutedEventArgs e) =>
-        SafeClose();
+    private void Close(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 
-    private void SafeClose() => Dispatcher.Invoke(() =>
-        CloseRequested?.Invoke());
-
-    private static async ValueTask<string?> SafePickAsync(string file, string extension) =>
-        await FilePicker.PickFileForSavingAsync(file, extension).ConfigureAwait(false);
-
-    private void RegisterEventHandlers(MainWindowViewModel mainVm)
+    private void RegisterEventHandlers(ResizeImageViewModel vm)
     {
-        var vm = mainVm.ResizeImageViewModel!;
-
         // VM -> UI sync
         var state = (Self: this, Vm: vm);
         var logUnit = DebugHelper.LogError<(SingleImageResizeView Self, ResizeImageViewModel Vm)>(
@@ -161,7 +135,8 @@ public partial class SingleImageResizeView : AdaptiveView
         SaveButton.Click += async (_, _) => await vm.SaveImage().ConfigureAwait(false);
         SaveAsButton.Click += async (_, _) => await vm.SaveImageAs().ConfigureAwait(false);
         ResetButton.Click += (_, _) => vm.ResetSettings();
-        CancelButton.Click += (_, _) => vm.CloseAction?.Invoke();
+        CancelButton.Click += Close;
+        CloseMenuItem.Click += Close;
         LinkChainButton.Click += (_, _) => vm.ToggleAspectRatio();
 
         PixelWidthTextBox.KeyDown += TextBoxOnKeyDown;
@@ -185,12 +160,10 @@ public partial class SingleImageResizeView : AdaptiveView
 
     private void TextBoxOnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is not Key.Enter || DataContext is not MainWindowViewModel mainVm)
+        if (e.Key is Key.Enter && DataContext is MainWindowViewModel { ResizeImageViewModel: { } vm })
         {
-            return;
+            _ = vm.SaveImage();
         }
-        var vm = mainVm.ResizeImageViewModel;
-        _ = vm.SaveImage();
     }
 
     private void SetLoadingState(bool isLoading)

@@ -492,26 +492,11 @@ public class ExifViewModel : IDisposable
 
             ExifRating.Value = profile?.GetValue(ExifTag.Rating)?.Value ?? 0;
 
-            var gpsValues = GpsHelper.GetGpsValues(profile);
-
-            if (gpsValues is not null)
-            {
-                Latitude.Value = gpsValues[0];
-                Longitude.Value = gpsValues[1];
-
-                GoogleLink.Value = gpsValues[2];
-                BingLink.Value = gpsValues[3];
-            }
-            else
-            {
-                Latitude.Value =
-                    Longitude.Value =
-                        GoogleLink.Value =
-                            BingLink.Value = string.Empty;
-            }
+            UpdateGpsValues(profile);
 
             var altitude = profile?.GetValue(ExifTag.GPSAltitude)?.Value;
-            Altitude.Value = altitude.HasValue
+            // Some cameras write 0/0 when they have no fix. A real zero, at sea level, is 0/1
+            Altitude.Value = altitude is { Denominator: not 0 }
                 ? $"{altitude.Value.ToDouble()} {meter}"
                 : string.Empty;
             var getAuthors = profile?.GetValue(ExifTag.Artist)?.Value;
@@ -560,6 +545,30 @@ public class ExifViewModel : IDisposable
             // The AI Metadata of the image shown before must not stay editable against this one's file
             CancelStealthScan();
             ClearSdMetadataValues();
+        }
+    }
+
+    /// <summary>
+    /// Sets the location and the map links from <paramref name="profile"/>, and empties them when it has no location.
+    /// </summary>
+    public void UpdateGpsValues(IExifProfile? profile)
+    {
+        var gpsValues = GpsHelper.GetGpsValues(profile);
+
+        if (gpsValues is not null)
+        {
+            Latitude.Value = gpsValues[0];
+            Longitude.Value = gpsValues[1];
+
+            GoogleLink.Value = gpsValues[2];
+            BingLink.Value = gpsValues[3];
+        }
+        else
+        {
+            Latitude.Value =
+                Longitude.Value =
+                    GoogleLink.Value =
+                        BingLink.Value = string.Empty;
         }
     }
 

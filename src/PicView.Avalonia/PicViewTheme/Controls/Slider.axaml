@@ -52,8 +52,8 @@
                                     <ControlTemplate>
                                         <Rectangle
                                             Name="thumb"
-                                            Fill="{DynamicResource ScrollbarThumbColor}"
-                                            Stroke="{DynamicResource ScrollbarThumbBorderColor}"
+                                            Fill="{DynamicResource SliderThumbColor}"
+                                            Stroke="{DynamicResource SliderThumbBorderColor}"
                                             StrokeThickness="1.5" />
                                     </ControlTemplate>
                                 </Thumb.Template>
@@ -104,8 +104,8 @@
                                     <ControlTemplate>
                                         <Rectangle
                                             Name="thumb"
-                                            Fill="{DynamicResource ScrollbarThumbColor}"
-                                            Stroke="{DynamicResource ScrollbarThumbBorderColor}"
+                                            Fill="{DynamicResource SliderThumbColor}"
+                                            Stroke="{DynamicResource SliderThumbBorderColor}"
                                             StrokeThickness="1.5" />
                                     </ControlTemplate>
                                 </Thumb.Template>
@@ -173,8 +173,8 @@
                                     <ControlTemplate>
                                         <Rectangle
                                             Name="thumb"
-                                            Fill="{DynamicResource ScrollbarThumbColor}"
-                                            Stroke="{DynamicResource ScrollbarThumbBorderColor}"
+                                            Fill="{DynamicResource SliderThumbColor}"
+                                            Stroke="{DynamicResource SliderThumbBorderColor}"
                                             StrokeThickness="1.5" />
                                     </ControlTemplate>
                                 </Thumb.Template>

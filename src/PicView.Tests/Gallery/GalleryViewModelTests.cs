@@ -1,5 +1,6 @@
 using PicView.Core.Gallery;
 using PicView.Core.ViewModels;
+using PicView.Tests.Config;
 using R3;
 
 namespace PicView.Tests.Gallery;
@@ -18,7 +19,7 @@ public class GalleryViewModelTests
     public void ShownMode_WhenChangedFromExpandedToDocked_ResetsSelectedGalleryItemIndex()
     {
         using var gallery = new GalleryViewModel();
-        gallery.Initialize(new GallerySharedSettingsViewModel());
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         gallery.Switcher.Start(true);
 
         gallery.Switcher.ToggleExpanded();
@@ -33,7 +34,7 @@ public class GalleryViewModelTests
     public async Task ShownMode_WhenChangedFromExpandedToClosed_ResetsSelectedGalleryItemIndex()
     {
         using var gallery = new GalleryViewModel();
-        gallery.Initialize(new GallerySharedSettingsViewModel());
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
 
         gallery.Switcher.ToggleExpanded();
         gallery.SelectedGalleryItemIndex.Value = 3;
@@ -47,7 +48,7 @@ public class GalleryViewModelTests
     public void ContractCommand_WhenExpanded_ResetsSelectedGalleryItemIndex()
     {
         using var gallery = new GalleryViewModel();
-        gallery.Initialize(new GallerySharedSettingsViewModel());
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
 
         gallery.Switcher.ToggleExpanded();
         gallery.SelectedGalleryItemIndex.Value = 4;
@@ -89,7 +90,7 @@ public class GalleryViewModelTests
     public async Task Appearance_FollowsTheShownMode()
     {
         using var gallery = new GalleryViewModel();
-        gallery.Initialize(new GallerySharedSettingsViewModel());
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
 
         gallery.Switcher.Start(true);
         Assert.Equal(GalleryMode.Docked, gallery.Appearance.Value.Mode);
@@ -105,7 +106,7 @@ public class GalleryViewModelTests
     public void Appearance_HiddenGallery_IsClosed()
     {
         using var gallery = new GalleryViewModel();
-        gallery.Initialize(new GallerySharedSettingsViewModel());
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         gallery.Switcher.Start(true);
 
         gallery.Switcher.SetHidden(true);
@@ -119,7 +120,7 @@ public class GalleryViewModelTests
     public void Appearance_DockPositionChanged_FollowsIt()
     {
         using var gallery = new GalleryViewModel();
-        gallery.Initialize(new GallerySharedSettingsViewModel());
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         var window = FollowedWindow(gallery);
         gallery.Switcher.Start(true);
 
@@ -136,7 +137,7 @@ public class GalleryViewModelTests
     public async Task Appearance_DockAtNewEdgeWhileClosed_HasTheNewEdgeWhenTheChangeIsPublished()
     {
         using var gallery = new GalleryViewModel();
-        gallery.Initialize(new GallerySharedSettingsViewModel());
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         FollowedWindow(gallery);
         gallery.Switcher.Start(true);
         await gallery.Switcher.Close();
@@ -154,7 +155,7 @@ public class GalleryViewModelTests
     public void Appearance_DockedItemSizeChanged_FollowsIt()
     {
         using var gallery = new GalleryViewModel();
-        gallery.Initialize(new GallerySharedSettingsViewModel());
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         var window = FollowedWindow(gallery);
         gallery.Switcher.Start(true);
 
@@ -167,7 +168,7 @@ public class GalleryViewModelTests
     public void Appearance_ExpandedStretchChanged_WhileDocked_KeepsDockedStretch()
     {
         using var gallery = new GalleryViewModel();
-        gallery.Initialize(new GallerySharedSettingsViewModel());
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         var window = FollowedWindow(gallery);
         window.DockedGalleryStretchMode.Value = GalleryStretchMode.Uniform;
         gallery.Switcher.Start(true);
@@ -180,7 +181,7 @@ public class GalleryViewModelTests
     [Fact]
     public void Initialize_SharedItemSpacingChanged_AppearanceTakesItAtOnce()
     {
-        var shared = new GallerySharedSettingsViewModel(NoSave);
+        var shared = new GallerySharedSettingsViewModel(TestSave.None());
         using var gallery = new GalleryViewModel();
         gallery.Initialize(shared);
         gallery.Switcher.ToggleExpanded();
@@ -193,7 +194,7 @@ public class GalleryViewModelTests
     [Fact]
     public void Initialize_SharedLineSpacingChanged_LineSpacingTakesItAtOnce()
     {
-        var shared = new GallerySharedSettingsViewModel(NoSave);
+        var shared = new GallerySharedSettingsViewModel(TestSave.None());
         using var gallery = new GalleryViewModel();
         gallery.Initialize(shared);
 
@@ -400,7 +401,7 @@ public class GalleryViewModelTests
         gallery.Switcher.ToggleExpanded();
         Assert.Equal(GalleryDisplayMode.Rows, gallery.Appearance.Value.DisplayMode);
 
-        gallery.Initialize(new GallerySharedSettingsViewModel(NoSave));
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
         Assert.Equal(GalleryDisplayMode.Rows, gallery.Appearance.Value.DisplayMode);
     }
 

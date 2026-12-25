@@ -1,5 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using ImageMagick;
+using PicView.Core.Config;
 using PicView.Core.Gallery;
 using PicView.Core.ImageDecoding;
 using PicView.Core.IPlatform;
@@ -101,7 +102,7 @@ public class GalleryLoadBenchmarks
     {
         var tab = new TabViewModel(null!, new TabServices(cache, new Thumbnails(new NoThumbnailDecoder(), cache),
             new NoFileWatcher(), new NoImageModelLoader(), new OrdinalPlatform(),
-            GlobalSettingsAccess.Active(new GlobalSettingsViewModel(static () => ValueTask.FromResult(true)))))
+            GlobalSettingsAccess.Active(new GlobalSettingsViewModel(new CoalescedSave(static () => ValueTask.FromResult(true))))))
         {
             Model = new ImageModel { FileInfo = file }
         };

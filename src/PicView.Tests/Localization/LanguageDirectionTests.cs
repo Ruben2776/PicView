@@ -19,6 +19,7 @@ public sealed class LanguageDirectionTests : IDisposable
     [Theory]
     [InlineData("he", true)]
     [InlineData("ar", true)]
+    [InlineData("fa", true)]
     [InlineData("en", false)]
     [InlineData("sr-Cyrl", false)]
     [InlineData("zh-TW", false)]
@@ -29,13 +30,13 @@ public sealed class LanguageDirectionTests : IDisposable
         Assert.Equal(expected, TranslationManager.IsRightToLeft);
     }
 
-    // Persian is right to left but has no translation, so the English text it falls back to is laid out as English
+    // Urdu is right to left but has no translation, so the English text it falls back to is laid out as English
     [Fact]
     public void LoadLanguage_NoFileForARightToLeftLanguage_FollowsTheFallbackLanguage()
     {
         TranslationManager.LoadLanguage("he");
 
-        TranslationManager.LoadLanguage("fa");
+        TranslationManager.LoadLanguage("ur");
 
         Assert.False(TranslationManager.IsRightToLeft);
     }

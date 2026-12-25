@@ -39,7 +39,7 @@
             CommandParameter="{x:Static keybindings:Actions.Save}"
             Header="{CompiledBinding Translation.Save.Value,
                                      Mode=OneWay}"
-            IsEnabled="{Binding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSave.Value, FallbackValue=False, Mode=OneWay}"
             Theme="{StaticResource MainBg}">
             <MenuItem.Icon>
                 <Path Classes="SavePath" />
@@ -406,6 +406,7 @@
             Command="{Binding RunActionCommand}"
             CommandParameter="{x:Static keybindings:Actions.ResizeWindow}"
             Header="{Binding Translation.ResizeImage.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanResize.Value}"
             Theme="{StaticResource MainBg}">
             <MenuItem.Icon>
                 <Image

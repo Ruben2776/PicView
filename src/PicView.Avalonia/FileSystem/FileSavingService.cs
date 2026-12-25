@@ -1,5 +1,6 @@
 using PicView.Avalonia.UI;
 using PicView.Core.FileHandling;
+using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Saving;
 using PicView.Core.ViewModels;
@@ -19,8 +20,7 @@ public class FileSavingService(ISavePathPicker pathPicker, ShownFileWriter write
     private static readonly char[] InvalidFileNameChars = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 
     /// <summary>
-    /// Saves the tab's image over its file, or asks where to save it when it is not a file. A turned or flipped SVG is
-    /// not saved over itself, which would replace its vectors with pixels; the user is told so instead.
+    /// Saves the tab's image over its file, or asks where to save it when it is not a file.
     /// </summary>
     public async ValueTask<bool> SaveAsync(TabViewModel tab)
     {
@@ -31,12 +31,7 @@ public class FileSavingService(ISavePathPicker pathPicker, ShownFileWriter write
             return await SaveAsAsync(tab).ConfigureAwait(false);
         }
 
-        if (result.Outcome is WriteOutcome.SvgNotRasterized && tab.ParentWindowContext is { ToolTip: not null } vm &&
-            TranslationManager.Translation.TurnedSvgNotSaved is { } message)
-        {
-            TooltipHelper.ShowTooltipMessage(vm, message, center: true);
-        }
-
+        ShowIfSvgNotSaved(tab, tab.ParentWindowContext, result);
         return result.Outcome is WriteOutcome.Written;
     }
 
@@ -62,7 +57,28 @@ public class FileSavingService(ISavePathPicker pathPicker, ShownFileWriter write
     {
         var result = await writer.WriteAsync(tab, new ShownFileWrite(WriteSource.SaveSource, default,
             new WriteDestination.Copy(destination))).ConfigureAwait(false);
+        ShowIfSvgNotSaved(tab, tab.ParentWindowContext, result);
         return result.Outcome is WriteOutcome.Written;
+    }
+
+    /// <summary>
+    /// Tells the user when <paramref name="tab"/> shows an SVG that was not saved: because it states no size, or because
+    /// the write failed, as for one that is shown but is not sound XML. Neither is known before a path is picked or the
+    /// file is read whole, so no control can be disabled for it beforehand.
+    /// </summary>
+    internal static void ShowIfSvgNotSaved(TabViewModel tab, MainWindowViewModel? vm, WriteResult result)
+    {
+        var message = result.Outcome switch
+        {
+            WriteOutcome.SvgHasNoSize => TranslationManager.Translation.SvgWithoutSizeNotSaved,
+            WriteOutcome.Failed when tab.ImageType.CurrentValue is ImageType.Svg =>
+                TranslationManager.Translation.UnexpectedError,
+            _ => null
+        };
+        if (message is not null && vm is { ToolTip: not null })
+        {
+            TooltipHelper.ShowTooltipMessage(vm, message, center: true);
+        }
     }
 
     /// <summary>

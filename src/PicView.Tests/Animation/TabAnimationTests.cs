@@ -41,6 +41,14 @@ public class TabAnimationTests
     }
 
     [Fact]
+    public void Display_AnimatedPng_GivesPrimaryAPlayback()
+    {
+        _tab.Display(Model("a.png", ImageType.AnimatedPng));
+
+        Assert.Equal(ImageType.AnimatedPng, _tab.Animation.Primary.Value?.ImageType);
+    }
+
+    [Fact]
     public void Display_StillImage_GivesNoPlayback()
     {
         _tab.Display(Model("a.jpg", ImageType.Bitmap));

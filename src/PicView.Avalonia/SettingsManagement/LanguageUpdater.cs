@@ -19,13 +19,14 @@ public static class LanguageUpdater
         translationViewModel.UpdateLanguage();
     }
 
-    public static async Task UpdateLanguageAsync(TranslationViewModel translationViewModel, bool settingsExists)
-    {
-        await Task.Run(() =>
+    /// <summary>
+    /// Loads the language with the code <paramref name="languageCode"/> on a worker, whatever the settings record holds
+    /// by then.
+    /// </summary>
+    public static Task UpdateLanguageAsync(TranslationViewModel translationViewModel, string languageCode) =>
+        Task.Run(() =>
         {
-#pragma warning disable MA0042
-            UpdateLanguage(translationViewModel, settingsExists);
-#pragma warning restore MA0042
-        }).ConfigureAwait(false);
-    }
+            TranslationManager.LoadLanguage(languageCode);
+            translationViewModel.UpdateLanguage();
+        });
 }

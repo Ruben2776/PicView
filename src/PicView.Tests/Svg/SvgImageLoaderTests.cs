@@ -120,6 +120,24 @@ public class SvgImageLoaderTests : IDisposable
         Assert.Equal(20u, model.PixelHeight);
     }
 
+    [AvaloniaTheory]
+    [InlineData(Viewport, false, false)]
+    // The parser does not draw these, so both are the fallback; only the last gives nothing to turn or resize by
+    [InlineData(Viewport, true, false)]
+    [InlineData("", false, true)]
+    public async Task GetImageModel_SvgThatStatesNoSize_IsFlagged(string root, bool hasText, bool expected)
+    {
+        const string shape = "<rect x='5' y='5' width='10' height='10' fill='red'/>";
+        var file = Write("sized.svg", Document(hasText ? shape + "<text x='20' y='15'>Hi</text>" : shape, root));
+
+        using var model = await GetImageModel.GetImageModelAsync(file);
+        using var syncModel = GetImageModel.GetImageModelSync(file);
+
+        Assert.Equal(ImageType.Svg, model.ImageType);
+        Assert.Equal(expected, model.IsSvgWithoutSize);
+        Assert.Equal(expected, syncModel.IsSvgWithoutSize);
+    }
+
     [AvaloniaFact]
     public async Task Displayable_ConvertedAndFallback_HaveSameSize()
     {
