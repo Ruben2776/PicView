@@ -28,9 +28,10 @@ public sealed class FileDates(IFileDateSource? source = null)
     // Enough for the folders a session browses, and dropped whole past it rather than tracked by age
     private const int MostKept = 200_000;
 
-    // By path, with the last write time the date was read at, so a file written since is read again
+    // By path, with the last write time the date was read at, so a file written since is read again.
+    // Windows paths ignore case; paths on other systems can differ only by case and are separate files.
     private readonly ConcurrentDictionary<string, (DateTime Written, DateTime Date)> _read =
-        new(StringComparer.OrdinalIgnoreCase);
+        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
     /// <summary>
     /// Whether dates can be read here at all.

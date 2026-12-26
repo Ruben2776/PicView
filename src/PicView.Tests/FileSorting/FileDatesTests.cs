@@ -33,6 +33,14 @@ public sealed class FileDatesTests : IDisposable
         }
     }
 
+    private sealed class PathSource : IFileDateSource
+    {
+        public ConcurrentDictionary<string, DateTime> Dates { get; } = new(StringComparer.Ordinal);
+
+        public DateTime? DateOf(string path) =>
+            Dates.TryGetValue(path, out var date) ? date : DateTime.MinValue;
+    }
+
     private FileInfo Write(string name, DateTime written)
     {
         var path = Path.Combine(_folder, name);
@@ -60,6 +68,29 @@ public sealed class FileDatesTests : IDisposable
         // Shown no date, which is known too: it goes before every dated file
         Assert.Equal(DateTime.MinValue, dates.Known(files[1]));
         Assert.Equal(["a.jpg", "b.jpg"], source.Asked.Order());
+    }
+
+    [Fact]
+    public async Task ReadAsync_KeepsCaseOnlyDifferentPathsApartOnCaseSensitiveFileSystems()
+    {
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        var source = new PathSource();
+        var upper = Write("A.jpg", Day);
+        var lower = Write("a.jpg", Day);
+        var upperDate = Day.AddYears(-10);
+        var lowerDate = Day.AddYears(-20);
+        source.Dates[upper.FullName] = upperDate;
+        source.Dates[lower.FullName] = lowerDate;
+        var dates = new FileDates(source);
+
+        await dates.ReadAsync([upper, lower], TestContext.Current.CancellationToken);
+
+        Assert.Equal(upperDate, dates.Known(upper));
+        Assert.Equal(lowerDate, dates.Known(lower));
     }
 
     [Fact]
