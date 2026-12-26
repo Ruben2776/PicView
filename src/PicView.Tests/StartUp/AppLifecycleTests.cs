@@ -2770,6 +2770,44 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.Empty(_steps);
     }
 
+    // Wayland lets PicView come to the front from behind another program only with the token the desktop gave to the
+    // PicView that the other program started
+    [AvaloniaTheory]
+    [InlineData(OpeningMode.SameWindow, true)]
+    [InlineData(OpeningMode.SameWindow, false)]
+    [InlineData(OpeningMode.NewTab, true)]
+    public async Task ReceiveHandOver_WithAnActivationToken_BringsTheActiveMainWindowToTheFrontWithIt(OpeningMode mode,
+        bool withSource)
+    {
+        Settings.UIProperties.OpeningMode = mode;
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var first = app.MainWindows.Open[0];
+        await WaitUntilOpenedAsync(first);
+        var handedOver = withSource ? await WriteImageAsync("handed over.jpg") : null;
+        var platform = new ActivatingPlatform();
+        var previous = Application.Current!.DataContext;
+        Application.Current.DataContext = new CoreViewModel(platform, _ => new ImageModel());
+        try
+        {
+            Assert.True(app.ReceiveHandOver(handedOver, "token"));
+            await WaitUntilAsync(() => platform.Activated.Count > 0 && ShownFileOf(first) == handedOver);
+        }
+        finally
+        {
+            Application.Current.DataContext = previous;
+        }
+
+        Assert.Equal([(first, "token")], platform.Activated);
+    }
+
+    private sealed class ActivatingPlatform : TestTabServices.OrdinalPlatform, IWindowActivator
+    {
+        public List<(Window Window, string? Token)> Activated { get; } = [];
+
+        public void Activate(Window window, string? token) => Activated.Add((window, token));
+    }
+
     // That it comes back in the Window Mode it had is the switcher's rule, tested with it; the headless platform
     // reports a maximized window back as Normal
     [AvaloniaTheory]

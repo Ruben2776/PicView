@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.ImageHandling;
+using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Linux.Views;
 using PicView.Avalonia.Linux.WindowImpl;
 using PicView.Avalonia.StartUp;
@@ -23,6 +24,7 @@ using PicView.Core.Linux.FileFunctions;
 using PicView.Core.Linux.FileHandling;
 using PicView.Core.Linux.Imaging;
 using PicView.Core.Linux.Wallpaper;
+using PicView.Core.Linux.Windows;
 using PicView.Core.ProcessHandling;
 using PicView.Core.ViewModels;
 using SkiaSharp;
@@ -32,7 +34,7 @@ using SkiaSharp;
 namespace PicView.Avalonia.Linux;
 
 
-public class App : Application, IPlatformSpecificService
+public class App : Application, IPlatformSpecificService, IWindowActivator, IWindowShifter
 {
     private static CoreViewModel? _coreViewModel;
 
@@ -123,6 +125,27 @@ public class App : Application, IPlatformSpecificService
     public bool PlacesWindows => UsedWindowSystem.IsX11;
 
     public bool GivesBackdrops => false;
+
+    // On a desktop too old to offer it (a surface before version 5), the window keeps its top left corner
+    public void Shift(Window window, int x, int y) => WaylandSurface.Use(window, surface =>
+    {
+        if (surface.IsOffsetAvailable)
+        {
+            surface.Offset(x, y);
+        }
+    }, withNextFrame: true);
+
+    public void Activate(Window window, string? token)
+    {
+        if (!UsedWindowSystem.IsX11)
+        {
+            WaylandActivation.Activate(window, token);
+        }
+        else if (window.TryGetPlatformHandle() is not { } handle || !X11WindowActivation.TryActivate(handle.Handle))
+        {
+            window.Activate();
+        }
+    }
 
     public bool OffersWindowSystem => UsedWindowSystem.IsOffered;
 

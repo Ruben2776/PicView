@@ -9,5 +9,6 @@ public partial class PrintPreviewWindow : GenericWindow
     {
         InitializeComponent();
         ThemeManager.ApplyBackdrop(this, ParentBorder);
+        WindowEdgeResizing.Attach(this);
     }
 }

@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
@@ -8,6 +10,7 @@ using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Comparison;
 using PicView.Core.Config;
 using PicView.Core.Gallery;
+using PicView.Core.IPlatform;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
@@ -1652,10 +1655,262 @@ public class WindowFitterTests
         window.Close();
     }
 
+    // Wayland keeps the top left corner of a window that changes its size, and tells no one where that is
+    [AvaloniaFact]
+    public void DesktopPlacesWindows_ResizeForAnImage_ShiftsAroundTheCenter()
+    {
+        WithDesktopThatPlaces(static (desktop, _, vm, _) =>
+        {
+            ShowDrawnImage(vm, 800, 600);
+            Assert.Equal([(-200, -150)], desktop.Shifts);
+
+            ShowDrawnImage(vm, 400, 300);
+            Assert.Equal([(-200, -150), (200, 150)], desktop.Shifts);
+        });
+    }
+
+    [AvaloniaFact]
+    public void DesktopPlacesWindows_ResizeForAnImage_ShiftsBeforeTheNewSizeIsDrawn()
+    {
+        WithDesktopThatPlaces(static (desktop, _, vm, window) =>
+        {
+            var shiftsAsTheFrameLeaves = -1;
+            using var resizes = window.GetPropertyChangedObservable(Window.ClientSizeProperty).ToObservable()
+                .Subscribe(_ => ElementComposition.GetElementVisual(window)!.Compositor.RequestCompositionUpdate(
+                    () => shiftsAsTheFrameLeaves = desktop.Shifts.Count));
+
+            ShowDrawnImage(vm, 800, 600);
+
+            // A later shift would show the window in the wrong place first, or not move it at all
+            Assert.Equal(1, shiftsAsTheFrameLeaves);
+        });
+    }
+
+    // GNOME repeats the size it knows as a window comes to the front, which PicView may get to only once it has fitted the
+    // next image
+    [AvaloniaFact]
+    public void DesktopPlacesWindows_OldSizeComesInOnceTheNewOneIsDrawn_MovesNoFurther()
+    {
+        WithDesktopThatPlaces(static (desktop, _, vm, window) =>
+        {
+            var told = (WindowToldItsSize)window;
+            vm.WindowTabs.ActiveTab.Value.Display(Model("800x600.jpg", 800, 600));
+            // Fitted, and its frame has left, while what follows the layout is still to come
+            RunJobsAheadOfBackground();
+            Assert.Equal(new Size(800, 600), window.ClientSize);
+            Assert.Equal((-200, -150), desktop.Moved);
+
+            told.Tell(new Size(400, 300));
+            told.Tell(new Size(800, 600));
+            DrawFrame();
+
+            Assert.Equal(new Size(800, 600), window.ClientSize);
+            Assert.Equal((-200, -150), desktop.Moved);
+        }, new WindowToldItsSize());
+
+        static void RunJobsAheadOfBackground()
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                Dispatcher.UIThread.RunJobs(DispatcherPriority.Input);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void DesktopPlacesWindows_ThereAndBackThroughOddSizes_EndsWhereItStarted()
+    {
+        WithDesktopThatPlaces(static (desktop, _, vm, _) =>
+        {
+            ShowDrawnImage(vm, 801, 601);
+            ShowDrawnImage(vm, 633, 477);
+            ShowDrawnImage(vm, 951, 333);
+            ShowDrawnImage(vm, 400, 300);
+
+            Assert.Equal(4, desktop.Shifts.Count);
+            Assert.Equal((0, 0), (desktop.Shifts.Sum(static s => s.X), desktop.Shifts.Sum(static s => s.Y)));
+        });
+    }
+
+    [AvaloniaFact]
+    public void DesktopPlacesWindows_SizeFromTheDesktop_StaysWhereItPutTheWindow()
+    {
+        WithDesktopThatPlaces(static (desktop, _, vm, window) =>
+        {
+            // As it does with a window dragged to half of the screen, and back
+            window.SizeToContent = SizeToContent.Manual;
+            (window.Width, window.Height) = (960, 1040);
+            Dispatcher.UIThread.RunJobs();
+            (window.Width, window.Height) = (400, 300);
+            Dispatcher.UIThread.RunJobs();
+            DrawFrame();
+            Assert.Equal(new Size(400, 300), window.ClientSize);
+            Assert.Empty(desktop.Shifts);
+
+            (window.Width, window.Height) = (960, 1040);
+            Dispatcher.UIThread.RunJobs();
+            (window.Width, window.Height) = (double.NaN, double.NaN);
+            ShowDrawnImage(vm, 800, 600);
+            Assert.Equal([(80, 220)], desktop.Shifts);
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(400, 300, 0, 0)]
+    [InlineData(800, 600, -200, -150)]
+    public void DesktopPlacesWindows_ReturnsFromFullscreen_ShiftsFromTheSizeItHadBefore(uint width, uint height,
+        int x, int y)
+    {
+        WithDesktopThatPlaces((desktop, _, vm, window) =>
+        {
+            var switcher = new WindowModeSwitcher(window, new NativeStateAdapter());
+            switcher.ToggleFullscreen();
+            Dispatcher.UIThread.RunJobs();
+            (window.Width, window.Height) = (1920, 1080);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new Size(1920, 1080), window.ClientSize);
+            ShowDrawnImage(vm, width, height);
+
+            // The desktop gives it back the size it had, and PicView the one the image needs
+            switcher.ToggleFullscreen();
+            (window.Width, window.Height) = (400, 300);
+            Dispatcher.UIThread.RunJobs();
+            (window.Width, window.Height) = (double.NaN, double.NaN);
+            Dispatcher.UIThread.RunJobs();
+
+            DrawFrame();
+
+            Assert.Equal(new Size(width, height), window.ClientSize);
+            Assert.Equal((x, y), (desktop.Shifts.Sum(static s => s.X), desktop.Shifts.Sum(static s => s.Y)));
+        });
+    }
+
+    [AvaloniaFact]
+    public void DesktopPlacesWindows_AutoFitTurnsOn_ShiftsFromTheSizeTheUserGave()
+    {
+        WithDesktopThatPlaces(static (desktop, _, _, window) =>
+        {
+            var switcher = new WindowModeSwitcher(window, new NativeStateAdapter());
+            switcher.SetAutoFit(false);
+            Dispatcher.UIThread.RunJobs();
+            (window.Width, window.Height) = (600, 500);
+            Dispatcher.UIThread.RunJobs();
+            DrawFrame();
+            Assert.Empty(desktop.Shifts);
+
+            (window.Width, window.Height) = (double.NaN, double.NaN);
+            switcher.SetAutoFit(true);
+            Dispatcher.UIThread.RunJobs();
+            DrawFrame();
+
+            Assert.Equal(new Size(400, 300), window.ClientSize);
+            Assert.Equal((100, 100), (desktop.Shifts.Sum(static s => s.X), desktop.Shifts.Sum(static s => s.Y)));
+        });
+    }
+
+    [AvaloniaFact]
+    public void PicViewPlacesWindows_ResizeForAnImage_ShiftsNothing()
+    {
+        WithDesktopThatPlaces(static (desktop, _, vm, window) =>
+        {
+            window.Position = new PixelPoint(500, 300);
+            var center = CenterOf(window);
+
+            ShowDrawnImage(vm, 800, 600);
+
+            Assert.Empty(desktop.Shifts);
+            Assert.Equal(center, CenterOf(window));
+        }, placesWindows: true);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="check"/> on an AutoFit window that shows an image of 400 by 300.
+    /// </summary>
+    private void WithDesktopThatPlaces(Action<PlacingDesktop, WindowFitter, MainWindowViewModel, MainWindow> check,
+        TestMainWindow? shown = null, bool placesWindows = false)
+    {
+        var desktop = new PlacingDesktop { PlacesWindows = placesWindows };
+        var previous = Application.Current!.DataContext;
+        Application.Current.DataContext = new CoreViewModel(desktop, _ => new ImageModel());
+        try
+        {
+            var (fitter, vm, window) = CreateShownAutoFitWindow(() => Screen(1920, 1040), shown);
+            // The window is as large as its image, without the bars' room
+            vm.WindowSettings.ShowInterface.Value = false;
+            using var following = fitter.Follow();
+            ShowDrawnImage(vm, 400, 300);
+            desktop.StartOver();
+            check(desktop, fitter, vm, window);
+            window.Close();
+        }
+        finally
+        {
+            Application.Current.DataContext = previous;
+        }
+    }
+
+    // The headless platform gives a new size only in a later job
+    private sealed class WindowToldItsSize() : TestMainWindow(new NativeStateAdapter())
+    {
+        public void Tell(Size size) => ClientSize = size;
+    }
+
+    private sealed class PlacingDesktop : TestTabServices.OrdinalPlatform, IPlatformSpecificService, IWindowShifter
+    {
+        public bool PlacesWindows { get; init; }
+
+        public List<(int X, int Y)> Shifts { get; } = [];
+
+        /// <summary>
+        /// How far the window went. Of the shifts asked for before a frame only the last one counts, as on Wayland.
+        /// </summary>
+        public (int X, int Y) Moved { get; private set; }
+
+        private (int X, int Y)? _withNextFrame;
+
+        public void StartOver()
+        {
+            Shifts.Clear();
+            Moved = default;
+        }
+
+        public void Shift(Window window, int x, int y)
+        {
+            Shifts.Add((x, y));
+            if (_withNextFrame is null)
+            {
+                ElementComposition.GetElementVisual(window)!.Compositor.RequestCompositionUpdate(() =>
+                {
+                    Moved = (Moved.X + _withNextFrame!.Value.X, Moved.Y + _withNextFrame.Value.Y);
+                    _withNextFrame = null;
+                });
+            }
+
+            _withNextFrame = (x, y);
+        }
+    }
+
     private static void ShowImage(MainWindowViewModel vm, uint width, uint height)
     {
         vm.WindowTabs.ActiveTab.Value.Display(Model($"{width}x{height}.jpg", width, height));
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void ShowDrawnImage(MainWindowViewModel vm, uint width, uint height)
+    {
+        ShowImage(vm, width, height);
+        DrawFrame();
+    }
+
+    // The headless platform draws only when told, and a frame waits for the one before it
+    private static void DrawFrame()
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     private static void MoveByDrag(WindowFitter fitter, Window window, PixelPoint position)

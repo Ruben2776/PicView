@@ -6,6 +6,7 @@
     x:Class="PicView.Avalonia.Linux.Views.AboutWindow"
     x:DataType="viewModels:CoreViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
     xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -19,14 +20,64 @@
             <DockPanel
                 Background="{DynamicResource WindowTitleBackgroundColor}"
                 Height="28"
+                LastChildFill="True"
                 PointerPressed="MoveWindow"
                 VerticalAlignment="Top">
 
+                <Border
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
+                    BorderBrush="{DynamicResource WindowBorderColor}"
+                    BorderThickness="0,0,1,0"
+                    DockPanel.Dock="Left"
+                    x:Name="IconBorder">
+                    <Image
+                        Height="25"
+                        Margin="7,1,7,1"
+                        Source="{StaticResource LogoImage}"
+                        Width="20" />
+                </Border>
+
+                <customControls:IconButton
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
+                    Classes="hover"
+                    Click="Close"
+                    ClickMode="Release"
+                    Data="{StaticResource CloseGeometry}"
+                    DockPanel.Dock="Right"
+                    Foreground="{DynamicResource MainTextColor}"
+                    IconHeight="10"
+                    IconWidth="10"
+                    IsRepeatEnabled="False"
+                    ToolTip.Tip="{CompiledBinding Translation.Close.Value,
+                                                  Mode=OneWay}"
+                    Width="30"
+                    WindowDecorationProperties.ElementRole="CloseButton"
+                    x:Name="CloseButton" />
+
+                <customControls:IconButton
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
+                    BorderBrush="{DynamicResource WindowBorderColor}"
+                    BorderThickness="1,0,1,0"
+                    Classes="hover"
+                    Click="Minimize"
+                    ClickMode="Release"
+                    Data="{StaticResource MinimizeGeometry}"
+                    DockPanel.Dock="Right"
+                    Foreground="{DynamicResource MainTextColor}"
+                    IconHeight="12"
+                    IconWidth="12"
+                    IsRepeatEnabled="False"
+                    Width="30"
+                    x:Name="MinimizeButton" />
+
                 <TextBlock
-                    Classes="txt"
+                    Classes="txt windowTitle"
+                    Foreground="{DynamicResource MainTextColor}"
+                    LineHeight="28"
                     Text="{CompiledBinding Translation.About.Value,
                                            Mode=OneWay}"
-                    TextAlignment="Center" />
+                    TextAlignment="Center"
+                    x:Name="TitleText" />
             </DockPanel>
 
             <main:AboutView

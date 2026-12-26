@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using PicView.Avalonia.Linux.WindowImpl;
+using PicView.Core.Linux.Windows;
 using PicView.Core.ProcessHandling;
 
 namespace PicView.Avalonia.Linux;
@@ -20,8 +21,8 @@ internal class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        // A PicView that is already running opens what this one was started with
-        if (SingleProcess.HandOverAtStart(args))
+        // A PicView that is already running opens what this one was started with, and comes to the front for it
+        if (SingleProcess.HandOverAtStart(args, activationToken: ActivationToken.Take()))
         {
             return;
         }

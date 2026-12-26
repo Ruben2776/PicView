@@ -19,11 +19,14 @@ public static class HandOverSender
     /// none does, which is what a start with no other PicView running costs.</param>
     /// <param name="acknowledgeTimeout">How long to wait for the listening PicView to answer.</param>
     /// <param name="connected">Called with the pipe once connected, before anything is sent.</param>
+    /// <param name="activationToken">What the desktop gave this PicView to bring a window to the front with, or null.
+    /// The running PicView needs it, as the window that shows the Source is its own. Without it the Source is handed
+    /// over all the same.</param>
     /// <returns>True only when the running PicView answered that it is ready and was told to go ahead. False for
     /// anything else: no PicView listening, no answer in time, a refusal, a broken pipe, or a Source the one-line
     /// message cannot carry. The running PicView then opens nothing, and the caller starts normally.</returns>
     public static async Task<bool> TrySendAsync(string pipeName, string? source, TimeSpan connectTimeout,
-        TimeSpan acknowledgeTimeout, Action<SafePipeHandle>? connected = null)
+        TimeSpan acknowledgeTimeout, Action<SafePipeHandle>? connected = null, string? activationToken = null)
     {
         if (!HandOverMessage.CanCarry(source))
         {
@@ -54,7 +57,7 @@ public static class HandOverSender
 
                 // Not under the timeout: once this is written the running PicView opens the Source, so a write that
                 // went through must never be reported as one that did not
-                var confirm = Encoding.UTF8.GetBytes(HandOverMessage.Confirmed + "\n");
+                var confirm = Encoding.UTF8.GetBytes(HandOverMessage.WriteConfirmation(activationToken));
                 await pipe.WriteAsync(confirm, CancellationToken.None).ConfigureAwait(false);
                 await pipe.FlushAsync(CancellationToken.None).ConfigureAwait(false);
                 return true;

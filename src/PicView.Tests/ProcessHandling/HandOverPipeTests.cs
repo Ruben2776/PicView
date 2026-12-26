@@ -21,6 +21,7 @@ public class HandOverPipeTests : IDisposable
     private readonly string _pipe = "PicViewTests-" + Guid.NewGuid().ToString("N");
     private readonly List<HandOverListener> _listeners = [];
     private readonly ConcurrentQueue<string?> _received = new();
+    private readonly ConcurrentQueue<string?> _receivedTokens = new();
     private readonly ConcurrentQueue<string?> _startedAlone = new();
     private readonly List<string> _lockFiles = [];
 
@@ -49,8 +50,9 @@ public class HandOverPipeTests : IDisposable
     private HandOverListener NewReceivingListener()
     {
         var listener = NewListener();
-        listener.Attach(source =>
+        listener.Attach((source, activationToken) =>
         {
+            _receivedTokens.Enqueue(activationToken);
             _received.Enqueue(source);
             return true;
         });
@@ -65,7 +67,8 @@ public class HandOverPipeTests : IDisposable
         return file;
     }
 
-    private Task<bool> SendAsync(string? source) => HandOverSender.TrySendAsync(_pipe, source, Connect, Acknowledge);
+    private Task<bool> SendAsync(string? source, string? activationToken = null) =>
+        HandOverSender.TrySendAsync(_pipe, source, Connect, Acknowledge, activationToken: activationToken);
 
     // The listener gets a Source once the PicView that sent it has confirmed, a moment after that one was answered
     private static async Task WaitUntilAsync(Func<bool> condition)
@@ -111,6 +114,84 @@ public class HandOverPipeTests : IDisposable
 
         await WaitUntilAsync(() => _received.Count == 1);
         Assert.Equal([null], _received);
+        Assert.Equal([null], _receivedTokens);
+    }
+
+    [Theory]
+    [InlineData(@"C:\a.jpg")]
+    [InlineData(null)]
+    public async Task TrySend_WithAnActivationToken_DeliversItWithTheSource(string? source)
+    {
+        NewReceivingListener();
+
+        Assert.True(await SendAsync(source, "token_TIME42"));
+
+        await WaitUntilAsync(() => _received.Count == 1);
+        Assert.Equal([source], _received);
+        Assert.Equal(["token_TIME42"], _receivedTokens);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("to\nken")]
+    public async Task TrySend_WithATokenTheMessageCannotCarry_DeliversTheSourceWithoutIt(string token)
+    {
+        NewReceivingListener();
+
+        Assert.True(await SendAsync(@"C:\a.jpg", token));
+
+        await WaitUntilAsync(() => _received.Count == 1);
+        Assert.Equal([@"C:\a.jpg"], _received);
+        Assert.Equal([null], _receivedTokens);
+    }
+
+    [Fact]
+    public async Task TrySend_WithAnActivationTokenToAnOlderPicView_SendsTheLinesThatOneKnows()
+    {
+        // One from before tokens reads a line, answers, reads the confirmation and closes
+        var older = new NamedPipeServerStream(_pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        string? first;
+        string? second;
+        Task<bool> sending;
+        await using (older.ConfigureAwait(true))
+        {
+            var connected = older.WaitForConnectionAsync(TestContext.Current.CancellationToken);
+            sending = SendAsync(@"C:\a.jpg", "token");
+            await connected;
+            using var reader = new StreamReader(older, Encoding.UTF8, false, 1024, leaveOpen: true);
+            first = await reader.ReadLineAsync(TestContext.Current.CancellationToken);
+            await older.WriteAsync(Encoding.UTF8.GetBytes(HandOverMessage.Ready + "\n"),
+                TestContext.Current.CancellationToken);
+            second = await reader.ReadLineAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(await sending);
+        Assert.Equal(HandOverMessage.Write(@"C:\a.jpg"), first);
+        Assert.Equal(HandOverMessage.Confirmed, second);
+    }
+
+    [Fact]
+    public async Task Listener_ThePicViewThatConfirmedNeverCloses_StillOpensTheSource()
+    {
+        NewReceivingListener();
+        var stuck = new NamedPipeClientStream(".", _pipe, PipeDirection.InOut,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await using (stuck.ConfigureAwait(true))
+        {
+            await stuck.ConnectAsync(2000, TestContext.Current.CancellationToken);
+            await stuck.WriteAsync(Encoding.UTF8.GetBytes(HandOverMessage.Write(@"C:\a.jpg") + "\n"),
+                TestContext.Current.CancellationToken);
+            using var reader = new StreamReader(stuck, Encoding.UTF8, false, 256, leaveOpen: true);
+            Assert.Equal(HandOverMessage.Ready, await reader.ReadLineAsync(TestContext.Current.CancellationToken));
+            await stuck.WriteAsync(Encoding.UTF8.GetBytes(HandOverMessage.Confirmed + "\n"),
+                TestContext.Current.CancellationToken);
+
+            await WaitUntilAsync(() => _received.Count == 1);
+        }
+
+        Assert.Equal([@"C:\a.jpg"], _received);
+        Assert.Equal([null], _receivedTokens);
     }
 
     [Fact]
@@ -130,7 +211,7 @@ public class HandOverPipeTests : IDisposable
     {
         // The PicView that sent it has exited by then, so refusing would lose the Source
         var listener = NewListener();
-        listener.Attach(_ => false);
+        listener.Attach((_, _) => false);
         Assert.True(listener.TryStart());
 
         Assert.True(await SendAsync(@"C:\a.jpg"));
@@ -170,21 +251,21 @@ public class HandOverPipeTests : IDisposable
     [Fact]
     public async Task TrySend_BeforeAppStartTakesHandOvers_IsHeldUntilItDoes()
     {
-        var received = new List<string?>();
+        var received = new List<(string?, string?)>();
         var listener = NewListener();
         Assert.True(listener.TryStart());
 
-        Assert.True(await SendAsync(@"C:\a.jpg"));
+        Assert.True(await SendAsync(@"C:\a.jpg", "token"));
         await WaitUntilAsync(() => listener.Held == 1);
         Assert.True(await SendAsync(null));
         await WaitUntilAsync(() => listener.Held == 2);
-        listener.Attach(source =>
+        listener.Attach((source, activationToken) =>
         {
-            received.Add(source);
+            received.Add((source, activationToken));
             return true;
         });
 
-        Assert.Equal([@"C:\a.jpg", null], received);
+        Assert.Equal([(@"C:\a.jpg", "token"), (null, null)], received);
         Assert.Equal(0, listener.Held);
     }
 
@@ -350,7 +431,7 @@ public class HandOverPipeTests : IDisposable
         var first = NewListener();
         Assert.True(first.TryStart());
         var second = NewListener();
-        second.Attach(source =>
+        second.Attach((source, _) =>
         {
             _received.Enqueue(source);
             return true;

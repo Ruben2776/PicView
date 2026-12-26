@@ -94,8 +94,8 @@ public static class ThemeManager
     public const string BackdropMicaClass = "backdrop-mica";
 
     /// <summary>
-    /// The style class, styled in the Window theme, that paints a window the desktop made see-through in place of the
-    /// material its backdrop asks for (<see cref="LacksItsMaterial"/>).
+    /// The style class, styled in the Window theme, that paints a window the desktop made see-through in place of what
+    /// its backdrop asks for (<see cref="IsSeeThroughInstead"/>).
     /// </summary>
     public const string BackdropMissingClass = "backdrop-missing";
 
@@ -178,14 +178,14 @@ public static class ThemeManager
 
     private static void PaintBackground(Window window)
     {
-        var lacksItsMaterial = LacksItsMaterial(window);
-        window.Classes.Set(BackdropMissingClass, lacksItsMaterial);
+        var isSeeThroughInstead = IsSeeThroughInstead(window);
+        window.Classes.Set(BackdropMissingClass, isSeeThroughInstead);
 
         var background = BackgroundOf(window);
         background.Override?.Dispose();
         background.Override = null;
         // Without a material behind it, a tool window needs a background of its own to be readable
-        if (HasBackdropEffect && !lacksItsMaterial ||
+        if (HasBackdropEffect && !isSeeThroughInstead ||
             background.View is not { } view || BackgroundPropertyOf(view) is not { } property)
         {
             return;
@@ -198,11 +198,12 @@ public static class ThemeManager
     }
 
     /// <summary>
-    /// Whether the desktop gave the window a see-through background in place of the material its backdrop asks for, as
-    /// Linux desktops that do not blur (<see cref="PicView.Core.IPlatform.IPlatformSpecificService.GivesBackdrops"/>).
+    /// Whether the desktop gave the window a see-through background in place of the one its backdrop asks for, as Linux
+    /// desktops do for the solid one and, where they do not blur, for a material
+    /// (<see cref="PicView.Core.IPlatform.IPlatformSpecificService.GivesBackdrops"/>).
     /// </summary>
-    private static bool LacksItsMaterial(Window window) =>
-        HasBackdropEffect &&
+    private static bool IsSeeThroughInstead(Window window) =>
+        WindowBackdrops.Current is not WindowBackdrop.Transparent &&
         window.ActualTransparencyLevel == WindowTransparencyLevel.Transparent &&
         Application.Current?.DataContext is CoreViewModel { PlatformService.GivesBackdrops: false };
 

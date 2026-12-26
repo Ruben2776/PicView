@@ -70,7 +70,7 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
 
-        <!--  Set by ThemeManager when the desktop made the window see-through instead of giving it the material asked for  -->
+        <!--  Set by ThemeManager when the desktop made the window see-through instead of giving it the backdrop asked for  -->
         <Style Selector="^.backdrop-missing /template/ Border#PART_MissingBackdrop">
             <Setter Property="IsVisible" Value="True" />
         </Style>

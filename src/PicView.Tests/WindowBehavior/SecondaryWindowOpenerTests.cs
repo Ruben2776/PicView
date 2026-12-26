@@ -9,9 +9,11 @@ using PicView.Avalonia.Printing;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Config;
+using PicView.Core.Models;
 using PicView.Core.Sizing;
 using PicView.Core.Update;
 using PicView.Core.ViewModels;
+using PicView.Tests.Navigation;
 
 namespace PicView.Tests.WindowBehavior;
 
@@ -42,6 +44,39 @@ public class SecondaryWindowOpenerTests
         Assert.NotNull(first);
         Assert.Same(first, second);
         Assert.Equal(1, _creates);
+    }
+
+    // Wayland leaves an open window behind the others when only Avalonia is asked to activate it
+    [AvaloniaTheory]
+    [InlineData(WindowState.Normal)]
+    [InlineData(WindowState.Minimized)]
+    public async Task OpenAsync_AlreadyOpen_AsksThePlatformToBringItToTheFront(WindowState state)
+    {
+        var platform = new ActivatingPlatform();
+        var previous = Application.Current!.DataContext;
+        Application.Current.DataContext = new CoreViewModel(platform, _ => new ImageModel());
+        try
+        {
+            var opener = CreateOpener();
+            var window = await opener.OpenAsync(SecondaryWindowKind.About, Spec());
+            Assert.Empty(platform.Activated);
+
+            window!.WindowState = state;
+            await opener.OpenAsync(SecondaryWindowKind.About, Spec());
+
+            Assert.Same(window, Assert.Single(platform.Activated));
+        }
+        finally
+        {
+            Application.Current.DataContext = previous;
+        }
+    }
+
+    private sealed class ActivatingPlatform : TestTabServices.OrdinalPlatform, IWindowActivator
+    {
+        public List<Window> Activated { get; } = [];
+
+        public void Activate(Window window, string? token) => Activated.Add(window);
     }
 
     [AvaloniaFact]
