@@ -135,8 +135,8 @@ public sealed class ToolbarButtonEntry
         }
 
         return window.Availability
-            .WatchActiveTab(rule, static (tab, rule) => Observable.CombineLatest(
-                ActionAvailability.NavigationFlag(tab, rule), tab.Gallery.IsGalleryExpanded,
+            .WatchActiveTab(rule, static (tab, rule) => 
+                ActionAvailability.NavigationFlag(tab, rule).CombineLatest(tab.Gallery.IsGalleryExpanded,
                 static (canNavigate, isExpanded) => canNavigate || isExpanded))
             .DistinctUntilChanged();
     }
