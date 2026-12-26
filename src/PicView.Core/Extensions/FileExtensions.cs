@@ -26,6 +26,48 @@ public static class FileExtensions
     }
 
     /// <summary>
+    /// The most characters <see cref="TryFormatReadableFileSize"/> writes: "1023.99 KB".
+    /// </summary>
+    public const int MaxReadableFileSizeLength = 10;
+
+    /// <summary>
+    /// Writes what <see cref="GetReadableFileSize"/> returns into <paramref name="destination"/>, without allocating
+    /// a string for it. For text that is built into a longer string, such as the window title.
+    /// </summary>
+    /// <param name="fileSize">FileInfo.Length</param>
+    /// <param name="destination">Where to write; <see cref="MaxReadableFileSizeLength"/> characters always fit.</param>
+    /// <param name="charsWritten">The number of characters written.</param>
+    /// <returns>False when <paramref name="destination"/> is too small.</returns>
+    public static bool TryFormatReadableFileSize(this long fileSize, Span<char> destination, out int charsWritten)
+    {
+        if (destination.Length < MaxReadableFileSizeLength)
+        {
+            charsWritten = 0;
+            return false;
+        }
+
+        if (fileSize <= 0)
+        {
+            "0 B".CopyTo(destination);
+            charsWritten = 3;
+            return true;
+        }
+
+        var magnitude = BitOperations.Log2((ulong)fileSize) / 10;
+        if (magnitude is 0)
+        {
+            fileSize.TryFormat(destination, out var written);
+            destination[written++] = ' ';
+            destination[written++] = 'B';
+            charsWritten = written;
+            return true;
+        }
+
+        charsWritten = WriteWithSuffix(destination, GetSuffixLayout(fileSize, magnitude, out _));
+        return true;
+    }
+
+    /// <summary>
     /// Formats a file size in bytes using string. String.Create for zero-allocation construction.
     /// </summary>
     private static string FormatBytes(long bytes)
@@ -54,6 +96,17 @@ public static class FileExtensions
     /// </summary>
     private static string FormatWithSuffix(long fileSize, int magnitude)
     {
+        var state = GetSuffixLayout(fileSize, magnitude, out var totalLen);
+
+        return string.Create(totalLen, state, static (span, s) => WriteWithSuffix(span, s));
+    }
+
+    /// <summary>
+    /// Works out what <see cref="WriteWithSuffix"/> writes for a size of at least 1 KB, and how long it is.
+    /// </summary>
+    private static (long whole, int magnitude, bool hasDecimal, int firstDigit, bool showSecond, int secondDigit)
+        GetSuffixLayout(long fileSize, int magnitude, out int totalLen)
+    {
         var divisor = 1L << (magnitude * 10);
         var whole = fileSize / divisor;
         var fraction = fileSize % divisor;
@@ -78,7 +131,7 @@ public static class FileExtensions
         var wholeLen = whole < 10 ? 1 : (whole < 100 ? 2 : whole < 1000 ? 3 : 4);
         
         // Base length: Whole + " X" + "B" (3 chars for suffix part)
-        var totalLen = wholeLen + 3;
+        totalLen = wholeLen + 3;
 
         if (hasDecimal)
         {
@@ -86,36 +139,40 @@ public static class FileExtensions
             if (showSecond) totalLen += 1; // + SecondDigit
         }
 
-        // 4. Create String
-        var state = (whole, magnitude, hasDecimal, firstDigit, showSecond, secondDigit);
-        
-        return string.Create(totalLen, state, (span, s) =>
-        {
-            var (num, mag, decimalPart, d1, showD2, d2) = s;
-            
-            // Write Whole Number
-            num.TryFormat(span, out var written);
-            
-            // Write Decimals
-            if (decimalPart)
-            {
-                // Write Separator
-                span[written++] = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator[0];
-                
-                // Write First Digit
-                span[written++] = (char)('0' + d1);
-                
-                // Write Second Digit
-                if (showD2)
-                {
-                    span[written++] = (char)('0' + d2);
-                }
-            }
+        return (whole, magnitude, hasDecimal, firstDigit, showSecond, secondDigit);
+    }
 
-            // Write Suffix
-            span[written++] = ' ';
-            span[written++] = Suffixes[mag];
-            span[written] = 'B';
-        });
+    /// <summary>
+    /// Writes a size laid out by <see cref="GetSuffixLayout"/> and returns the number of characters written.
+    /// </summary>
+    private static int WriteWithSuffix(Span<char> span,
+        (long whole, int magnitude, bool hasDecimal, int firstDigit, bool showSecond, int secondDigit) s)
+    {
+        var (num, mag, decimalPart, d1, showD2, d2) = s;
+
+        // Write Whole Number
+        num.TryFormat(span, out var written);
+
+        // Write Decimals
+        if (decimalPart)
+        {
+            // Write Separator
+            span[written++] = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator[0];
+
+            // Write First Digit
+            span[written++] = (char)('0' + d1);
+
+            // Write Second Digit
+            if (showD2)
+            {
+                span[written++] = (char)('0' + d2);
+            }
+        }
+
+        // Write Suffix
+        span[written++] = ' ';
+        span[written++] = Suffixes[mag];
+        span[written++] = 'B';
+        return written;
     }
 }

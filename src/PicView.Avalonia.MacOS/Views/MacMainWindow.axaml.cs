@@ -3,9 +3,8 @@ using Avalonia.Controls;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.MacOS.WindowImpl;
-using PicView.Core.DebugTools;
+using PicView.Core.Config;
 using PicView.Core.ViewModels;
-using R3;
 
 namespace PicView.Avalonia.MacOS.Views;
 
@@ -16,55 +15,29 @@ public partial class MacMainWindow : MainWindow
     }
 
     /// <param name="firstTab">A tab moved out of another Main Window, for a window that opens with it.</param>
-    public MacMainWindow(CoreViewModel? core, TabViewModel? firstTab = null)
+    public MacMainWindow(CoreViewModel? core, TabViewModel? firstTab = null, WindowSettings? windowSettings = null)
     {
-        core ??= Application.Current?.DataContext as CoreViewModel;
+        core ??= Application.Current.DataContext as CoreViewModel;
         if (core is null)
         {
             return;
         }
-        var mainWindowViewModel = new MainWindowViewModel(core, core.Translation, this, core.GlobalSettings, core.GallerySettings, firstTab);
+        var mainWindowViewModel = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings, firstTab, windowSettings);
         DataContext = mainWindowViewModel;
 
         InitializeComponent();
         
         SharedBottomBar = BottomBar;
-        SharedTitleBar = Titlebar;
+        ShowTitleBar(CreateTitleBar(mainWindowViewModel.AppSettings.TitlebarStyle));
         SharedMainView = MainView;
+        SharedToolDock = ToolDock;
         UIHelper.Initialize(this);
-
-        Loaded += delegate
-        {
-            if (DataContext is not MainWindowViewModel vm)
-            {
-                return;
-            }
-            
-            // Hide macOS traffic lights buttons when interface is hidden
-            Observable.EveryValueChanged(vm, x => x.IsTopToolbarShown.CurrentValue, FrameProvider).Subscribe(shown =>
-            {
-                if (vm.IsFullscreen.Value)
-                {
-                    WindowDecorations = WindowDecorations.Full;
-                }
-                else
-                {
-                    WindowDecorations = shown ? WindowDecorations.Full : WindowDecorations.None;
-                }
-            }, static result =>
-            {
-#if DEBUG
-                if (result is { IsFailure: true, Exception: not null })
-                {
-                    DebugHelper.LogDebug(nameof(MacMainWindow), nameof(vm.IsTopToolbarShown), result.Exception);
-                }
-#endif
-            })
-            .AddTo(Disposables);
-        };
     }
 
-    protected override IWindowProvider CreateWindowProvider() => new MacWindowProvider();
+    protected override Decorator TitleBarHost => TitlebarHost;
 
-    public override int CombinedTitleButtonsWidth { get; set; } = 165;
+    protected override MainTitleBar CreateTitleBar(TitlebarStyle style) =>
+        style == TitlebarStyle.Simple ? new MacOSSimpleTitlebar() : new MacOSTitlebar();
+
+    protected override IWindowProvider CreateWindowProvider() => new MacWindowProvider();
 }

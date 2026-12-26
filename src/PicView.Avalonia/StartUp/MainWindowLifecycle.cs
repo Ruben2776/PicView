@@ -1,9 +1,9 @@
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Functions;
 using PicView.Avalonia.Input;
@@ -11,14 +11,13 @@ using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Navigation;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.WindowBehavior;
-using PicView.Core.FileSorting;
+using PicView.Core.DebugTools;
+using PicView.Core.FileHistory;
 using PicView.Core.Navigation;
-using PicView.Core.Sizing;
-using PicView.Core.Titles;
 using PicView.Core.ViewModels;
 using R3;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Avalonia.StartUp;
 
@@ -33,6 +32,10 @@ public sealed class MainWindowLifecycle
     private readonly AppLifecycle _app;
     private readonly List<MainWindow> _open = [];
     private readonly HashSet<MainWindow> _closing = [];
+
+    // The dispatcher of the thread the app was made on, which every Main Window is made on. A pool thread can have
+    // a dispatcher of its own, so what Dispatcher.UIThread is there is not asked
+    private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
 
     internal MainWindowLifecycle(CoreViewModel core, IWindowProvider provider, AppLifecycle app)
     {
@@ -66,60 +69,117 @@ public sealed class MainWindowLifecycle
     public MainWindow? MostRecentlyActive { get; private set; }
 
     /// <summary>
-    /// Opens a new Main Window that shows the start-up menu.
+    /// Opens a new Main Window, on top of the window it is opened from and at its size, with a copy of that window's
+    /// Window Settings, and brings it to the front. Its tab derives the start-up menu, or shows
+    /// <paramref name="source"/> when one is given.
     /// </summary>
-    /// <returns>Completes once the window is set up, after it is shown.</returns>
-    public async Task<MainWindow> OpenNewAsync()
+    /// <param name="senderWindow">The window it is opened from, or null when no Main Window is open, as while only
+    /// Batch Resize is; it then starts from the settings record, where the last Main Window was.</param>
+    /// <param name="source">What the new window shows; it says Loading from the start, so no menu is made for it. The
+    /// window is already visible and sized, so the Source loads through Core, not in the startup order (ADR-0005).</param>
+    /// <returns>Completes once the window is set up, after it is shown, and its Source has loaded or failed.</returns>
+    public async Task<MainWindow> OpenNewAsync(MainWindow? senderWindow, string? source = null)
     {
-        var window = Create();
-        var vm = ViewModelOf(window);
-        var settingUp = ApplyWindowSettingsAsync(vm, isAppStart: false);
+        // Callable from any thread: everything here but the load itself touches windows
+        if (!_dispatcher.CheckAccess())
+        {
+            return await _dispatcher.InvokeAsync(() => OpenNewAsync(senderWindow, source)).ConfigureAwait(false);
+        }
+
+        // The new window starts with a copy of its opener's Window Settings, in the mode the opener is in
+        WindowSettings? windowSettings = null;
+        if (senderWindow?.DataContext is MainWindowViewModel opener)
+        {
+            // A first Main Window that App Start has not shown yet has no size or place to pass on
+            if (senderWindow.IsVisible)
+            {
+                WindowFunctions.RememberBounds(senderWindow);
+            }
+
+            windowSettings = opener.WindowSettings.CopyFor(opener.WindowModeState.CurrentValue.Remembered);
+        }
+
+        var window = Create(opensSource: source is not null, windowSettings: windowSettings);
+
         WindowFunctions.HandleWindowScalingMode(window, isAppStart: false);
-        vm.WindowTabs.ActiveTab.Value.CurrentView.Value = CreateStartUpMenu(window, vm.WindowTabs.ActiveTab.CurrentValue);
         window.Show();
-        await Task.WhenAll(settingUp, SetUpShownWindow(window, isAppStart: false)).ConfigureAwait(true);
+        window.Activate();
+
+        await SetUpShownWindow(window, isAppStart: false).ConfigureAwait(true);
+        if (source is null)
+        {
+            return window;
+        }
+
+        // The ticket Create's Loading had is replaced, so a Source that opens nothing leaves no Loading behind
+        var tab = ViewModelOf(window).WindowTabs.ActiveTab.CurrentValue;
+        var ticket = tab.SetLoading();
+        var loaded = false;
+        try
+        {
+            // Off the UI thread, as every Source opens
+            var result = await Task.Run(() => SourceOpener.OpenAsync(window, _core, source, tab: tab).AsTask())
+                .ConfigureAwait(true);
+            loaded = result.Outcome is LoadOutcome.Loaded;
+        }
+        finally
+        {
+            if (!loaded)
+            {
+                tab.EndLoading(ticket);
+            }
+        }
+
         return window;
     }
 
     /// <summary>
-    /// Opens a Main Window with a tab moved out of another one, placed where the tab was dropped.
+    /// Opens a Main Window with a tab moved out of another one, placed where the tab was dropped, with a copy of that
+    /// window's Window Settings.
     /// </summary>
     /// <param name="tab">The tab, already taken out of its window, that the new window opens with.</param>
     /// <returns>Completes once the window is set up, after it is shown.</returns>
     public async Task<MainWindow> OpenForMovedTabAsync(TabViewModel tab, PixelPoint position, double width, double height)
     {
-        var window = Create(tab);
-        var vm = ViewModelOf(window);
-        var settingUp = ApplyWindowSettingsAsync(vm, isAppStart: false);
+        // The tab still names the window it was moved out of, whose Window Settings the new window starts with
+        var windowSettings = tab.ParentWindowContext is { } source
+            ? source.WindowSettings.CopyFor(source.WindowModeState.CurrentValue.Remembered)
+            : null;
+        var window = Create(tab, windowSettings: windowSettings);
         window.Position = position;
         window.Width = width;
         window.Height = height;
         WindowFunctions.HandleWindowScalingMode(window, isAppStart: false, adjustPos: false);
         window.Show();
-        await Task.WhenAll(settingUp, SetUpShownWindow(window, isAppStart: false)).ConfigureAwait(true);
+        await SetUpShownWindow(window, isAppStart: false).ConfigureAwait(true);
         return window;
     }
 
     /// <summary>
     /// Opens the first Main Window at App Start, following the order in <see cref="QuickLoad"/>.
     /// </summary>
-    /// <param name="source">What to open, or null for the start-up menu or the last file.</param>
-    /// <param name="launchFileArrived">When given, a launch file may still arrive; the start-up menu or last file is
+    /// <param name="source">What to open, or null for what the start-up behavior opens: the start-up menu, the Last
+    /// File or the Last Session.</param>
+    /// <param name="launchFileArrived">When given, a launch file may still arrive; what the start-up behavior opens is
     /// shown only if none has by the time the window is idle.</param>
     /// <returns>The window, and a task that completes once it is set up.</returns>
     internal (MainWindow Window, Task SetUp) OpenAtAppStart(string? source, Func<bool>? launchFileArrived)
     {
-        var window = Create(null, false);
-        var vm = ViewModelOf(window);
-        var settingUp = ApplyWindowSettingsAsync(vm, isAppStart: true);
-        WindowFunctions.HandleWindowScalingMode(window, isAppStart: true, adjustPos: !Settings.WindowProperties.AutoFit);
+        // Once, after App Start has loaded the file history it reads
+        var plan = source is null ? DecideStartUp() : StartUpPlan.Menu;
+        // A window that opens a source says Loading from the start, so no menu is made for it; QuickLoad replaces the
+        // ticket with its own
+        var opensSource = source is not null || (launchFileArrived is null && !plan.ShowsMenu);
+        var window = Create(null, false, opensSource);
+        WindowFunctions.HandleWindowScalingMode(window, isAppStart: true,
+            adjustPos: !ViewModelOf(window).WindowSettings.StartingMode.AutoFit);
         if (source is not null)
         {
             OpenStartSource(window, source, continueFromLeftOff: false);
         }
         else if (launchFileArrived is null)
         {
-            ShowStartUpMenuOrLastFile(window);
+            ShowStartUpMenuOrLastFile(window, plan);
         }
         else
         {
@@ -127,71 +187,147 @@ public sealed class MainWindowLifecycle
             {
                 if (!launchFileArrived())
                 {
-                    ShowStartUpMenuOrLastFile(window);
+                    ShowStartUpMenuOrLastFile(window, plan);
                 }
             }, DispatcherPriority.Background);
         }
 
-        return (window, Task.WhenAll(settingUp, SetUpShownWindow(window, isAppStart: true)));
+        return (window, SetUpShownWindow(window, isAppStart: true));
     }
 
     /// <summary>
     /// Opens the source PicView was launched with in the first Main Window, sizing it first with AutoFit. QuickLoad says
     /// Loading from the start until the source shows, and the tab's Load from when it begins; a start without a source
-    /// never enters the phase, so its titles say No image.
+    /// never enters the phase, so its titles say No image, while a start with a source enters it at creation
+    /// (ADR-0022).
     /// </summary>
-    internal void OpenStartSource(MainWindow window, string source, bool continueFromLeftOff)
+    internal void OpenStartSource(MainWindow window, string source, bool continueFromLeftOff) =>
+        _ = Task.Run(() => OpenStartSourceAsync(window, source, continueFromLeftOff));
+
+    private async Task OpenStartSourceAsync(MainWindow window, string source, bool continueFromLeftOff)
     {
-        _ = Task.Run(() => SourceOpener.OpenAsync(window, _core, source,
-            new OpenOptions(IsStartup: true, ContinueFromLeftOff: continueFromLeftOff)).AsTask());
+        try
+        {
+            var tab = window.ViewModel!.WindowTabs.ActiveTab.CurrentValue;
+            var result = await SourceOpener.OpenAsync(window, _core, source,
+                new OpenOptions(IsStartup: true, ContinueFromLeftOff: continueFromLeftOff), tab).ConfigureAwait(false);
+            // A decoded image reports its own draw. A decode error can still return Loaded with no bitmap.
+            if (result.Outcome == LoadOutcome.Superseded || tab.Model.Image is not null)
+            {
+                return;
+            }
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(MainWindowLifecycle), nameof(OpenStartSourceAsync), e);
+        }
+
+        FirstFrameActivation.Settle(window);
     }
 
-    private void ShowStartUpMenuOrLastFile(MainWindow window)
+    private static StartUpPlan DecideStartUp() =>
+        StartUpPlan.Decide(Settings.StartUp.Behavior, Settings.Navigation.IsFileHistoryEnabled,
+            FileHistoryManager.LastFile, FileHistoryManager.LastSession, File.Exists);
+
+    /// <summary>
+    /// Shows the start-up menu, or opens what <paramref name="plan"/> opens: its active Source in the startup order,
+    /// continuing from where the user left off, then the other tabs of the Last Session.
+    /// </summary>
+    private void ShowStartUpMenuOrLastFile(MainWindow window, StartUpPlan plan)
     {
-        if (Settings.StartUp.OpenLastFile && !string.IsNullOrWhiteSpace(Settings.StartUp.LastFile))
+        if (!plan.ShowsMenu)
         {
-            OpenStartSource(window, Settings.StartUp.LastFile, continueFromLeftOff: true);
+            _ = Task.Run(async () =>
+            {
+                await OpenStartSourceAsync(window, plan.ActiveSource!, continueFromLeftOff: true).ConfigureAwait(false);
+
+                if (plan.HasOtherTabs)
+                {
+                    await RestoreOtherTabsAsync(window, plan).ConfigureAwait(false);
+                }
+            });
             return;
         }
 
         Dispatcher.UIThread.Post(() =>
         {
-            var vm = ViewModelOf(window);
-            var tab = vm.WindowTabs.ActiveTab.CurrentValue;
-            tab.CurrentView.Value = CreateStartUpMenu(window, tab);
+            // Only the first menu at App Start is fitted to its opening size, before the window is shown, so an AutoFit
+            // window opens at the menu's size; a window opened later takes the size of the window that opened it
+            if (ViewModelOf(window).WindowTabs.ActiveTab.CurrentValue.CurrentView.Value is StartUpMenu menu)
+            {
+                window.WindowFitter.FitStartUpMenu(menu);
+            }
             window.Show();
-            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            if (Application.Current.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
                 desktop.MainWindow = window;
             }
-        }, DispatcherPriority.Send);
 
-        if (!Settings.StartUp.OpenLastFile && window.WindowModeState.AutoFit && OperatingSystem.IsMacOS())
+            // The start-up menu is the start's final state: the settings are made once it has rendered
+            FirstFrameActivation.Settle(window);
+        }, DispatcherPriority.Send);
+    }
+
+    /// <summary>
+    /// Opens the Last Session's other tabs around the active one, in order, once it shows; the window is shown and
+    /// sized by then, so each loads through Core (ADR-0005). Only the active tab lists from the start-up directory.
+    /// Each local path is checked off the UI thread, as one on a network path can block for long, and one that is gone
+    /// gets no tab; the rest keep the session's order.
+    /// </summary>
+    private async Task RestoreOtherTabsAsync(MainWindow window, StartUpPlan plan)
+    {
+        // Which of the plan's sources have a tab in the window, the active one from the start
+        var inWindow = new bool[plan.Sources.Count];
+        inWindow[plan.ActiveIndex] = true;
+        for (var i = 0; i < plan.Sources.Count; i++)
         {
-            WindowFunctions.CenterWindowOnScreen(window);
+            if (i == plan.ActiveIndex)
+            {
+                continue;
+            }
+
+            var source = plan.Sources[i];
+            try
+            {
+                if (!StartUpPlan.IsUrl(source) && !await Task.Run(() => File.Exists(source)).ConfigureAwait(false))
+                {
+                    continue;
+                }
+
+                // After the tabs of the sources before it that are in the window
+                var at = 0;
+                for (var j = 0; j < i; j++)
+                {
+                    if (inWindow[j])
+                    {
+                        at++;
+                    }
+                }
+
+                // The window's view model is read on the UI thread too, as its DataContext lives there. A window
+                // closed meanwhile gets no more tabs
+                var tab = await _dispatcher.InvokeAsync(() =>
+                    MayBecomeActive(window) ? ViewModelOf(window).WindowTabs.InsertTab(at) : null);
+                if (tab is null)
+                {
+                    return;
+                }
+
+                inWindow[i] = true;
+                // Off the UI thread, as every Source opens; the insert may have resumed on it
+                await Task.Run(() => SourceOpener.OpenAsync(window, _core, source, tab: tab).AsTask())
+                    .ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                DebugHelper.LogDebug(nameof(MainWindowLifecycle), nameof(RestoreOtherTabsAsync), e);
+            }
         }
     }
 
     /// <summary>
-    /// Creates the start-up menu a window opens with, sized before it is shown so an AutoFit window opens at the
-    /// menu's size instead of shrinking to its minimum.
-    /// </summary>
-    private static StartUpMenu CreateStartUpMenu(MainWindow window, TabViewModel tab)
-    {
-        var menu = new StartUpMenu
-        {
-            Buttons =
-            {
-                DataContext = tab
-            }
-        };
-        window.WindowFitter.FitStartUpMenu(menu);
-        return menu;
-    }
-
-    /// <summary>
-    /// Closes a Main Window and its Tool Windows: remembers its file and size, cleans up its tabs and saves what every
-    /// Main Window shares. Closing the last one runs App Shutdown.
+    /// Closes a Main Window and its Tool Windows: remembers its file, stores its Window Settings in the settings record,
+    /// cleans up its tabs and saves what every Main Window shares. Closing the last one runs App Shutdown.
     /// </summary>
     public Task CloseAsync(MainWindow window) => CloseAsync(window, closeNatively: true);
 
@@ -206,7 +342,7 @@ public sealed class MainWindowLifecycle
         var remembers = !_app.IsShuttingDown;
         if (remembers)
         {
-            WindowFunctions.SaveSize(window);
+            StoreWindowSettings(window);
         }
 
         await Dispatcher.UIThread.InvokeAsync(window.Hide);
@@ -215,19 +351,25 @@ public sealed class MainWindowLifecycle
             RememberFile(window);
         }
         // On macOS most Tool Windows have no owner, so they would outlive their Main Window
-        window.MainWindowInitializer?.CloseToolWindows();
+        window.MainWindowInitializer.CloseToolWindows();
         vm.WindowTabs.TearDown();
-
-        if (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.CurrentValue is IDisposable disposable)
-        {
-            disposable.Dispose();
-        }
+        // It follows the app-wide settings too, so it would go on deriving over the closed tabs
+        vm.Availability.Dispose();
+        // A map button makes one without Image Information, which would otherwise dispose it
+        vm.Exif?.Dispose();
+        vm.Exif = null;
+        vm.WindowSettings.Dispose();
 
         _core.MainWindows.MainWindows.Remove(vm);
         _open.Remove(window);
         if (MostRecentlyActive == window)
         {
             MostRecentlyActive = _open.Count > 0 ? _open[^1] : null;
+        }
+
+        if (_core.MainWindows.ActiveWindow.Value == vm)
+        {
+            _core.MainWindows.ActiveWindow.Value = MostRecentlyActive?.DataContext as MainWindowViewModel;
         }
 
         if (closeNatively)
@@ -247,7 +389,22 @@ public sealed class MainWindowLifecycle
     }
 
     /// <summary>
-    /// Remembers what the window shows, for the next App Start to open when it opens the last file.
+    /// Remembers the window's bounds and stores its Window Settings in the record.
+    /// </summary>
+    internal static void StoreWindowSettings(MainWindow window)
+    {
+        if (window.DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        WindowFunctions.RememberBounds(window);
+        vm.StoreWindowSettings(Settings);
+    }
+
+    /// <summary>
+    /// Remembers what the window shows, for the next App Start to open when it opens the last file, and what its tabs
+    /// show, for it to open when it continues the last session.
     /// </summary>
     internal static void RememberFile(MainWindow window)
     {
@@ -257,23 +414,46 @@ public sealed class MainWindowLifecycle
         }
 
         LastFile.Remember(vm.WindowTabs.ActiveTab.CurrentValue);
+        FileHistoryManager.RecordSession(LastSession.Of(vm.WindowTabs.Tabs.Value, vm.WindowTabs.ActiveTab.CurrentValue));
     }
 
-    private MainWindow Create(TabViewModel? firstTab = null, bool setMainWindow = true)
+    private MainWindow Create(TabViewModel? firstTab = null, bool setMainWindow = true, bool opensSource = false, WindowSettings? windowSettings = null)
     {
-        var window = _provider.CreateMainWindow(firstTab);
+        var window = _provider.CreateMainWindow(firstTab, windowSettings);
         var vm = ViewModelOf(window);
         // A window keeps the view model it is created with, so hand it over once here
         window.ViewModel = vm;
         vm.WindowModeSwitcher = window.WindowModeSwitcher;
         vm.WindowTabs.SetHookups(new NavigationSubscriptions(window, vm));
-        window.Disposables.Add(ShowLoadingIndicatorWhileLoading(vm));
+        if (opensSource)
+        {
+            // Before the factory attaches, so no menu is made for a window that opens a source
+            vm.WindowTabs.ActiveTab.Value.SetLoading();
+        }
+
+        vm.WindowTabs.SetViewFactory(new TabViews(window));
+        // Before the window is shown and its mode applied, so the first image, which a startup source shows before the
+        // window is set up, and the starting mode are Fit inputs like any later one. After the factory, so the view
+        // adapter reacts to a new image before the fitter does
+        window.Disposables.Add(window.WindowFitter.Follow());
+        window.Disposables.Add(window.WindowFitter);
+        // Paints the window's two background brushes from its own seeded choice now, so it shows with them; a window
+        // copied from another derives its own, as the copy carries no brushes. The rest of its followers start once
+        // it is shown, in FollowSettings
+        window.Disposables.Add(BackgroundManager.Follow(vm.WindowSettings));
         _core.MainWindows.MainWindows.Add(vm);
         _core.MainWindows.ActiveWindow.Value = vm;
         _open.Add(window);
         MostRecentlyActive = window;
         window.Lifecycle = this;
-        window.Activated += (_, _) => MostRecentlyActive = window;
+        window.Activated += (_, _) =>
+        {
+            // An activation that arrives once the window is closing would make App Shutdown store a closed window
+            if (MayBecomeActive(window))
+            {
+                MostRecentlyActive = window;
+            }
+        };
         window.Closed += (_, _) =>
         {
             _open.Remove(window);
@@ -289,80 +469,45 @@ public sealed class MainWindowLifecycle
     }
 
     /// <summary>
-    /// Shows the window's loading indicator while the titlebar is hidden and its active tab's Title Phase is Loading or
-    /// Downloading. The titlebar already says Loading or Downloading, so the indicator shows that text's state when the
-    /// titlebar is hidden. It follows the phase, not the tab's Load, so a startup open, which says Loading while it
-    /// decodes before its Load begins, shows it too.
+    /// Whether an activation of <paramref name="window"/> may make it the active one: only while it is open and not
+    /// closing, as a closing window's settings are about to be disposed.
     /// </summary>
-    private static IDisposable ShowLoadingIndicatorWhileLoading(MainWindowViewModel vm)
-    {
-        var saysLoading = vm.WindowTabs.ActiveTab
-            .Select(static tab => SaysLoading(tab.Titles))
-            .Switch();
-        return Observable.CombineLatest(saysLoading, vm.IsTopToolbarShown,
-                static (loading, titlebarShown) => loading && !titlebarShown)
-            .Subscribe(show => vm.IsLoadingIndicatorShown.Value = show);
-    }
-
-    /// <summary>
-    /// Whether <paramref name="titles"/> say Loading or Downloading, now and on each change. A tab that never loads
-    /// stays in no phase, so it says false.
-    /// </summary>
-    private static Observable<bool> SaysLoading(TabTitles titles) =>
-        Observable.Create<bool, TabTitles>(titles, static (observer, titles) =>
-        {
-            PropertyChangedEventHandler onChanged = (_, _) => PublishPhase(observer, titles);
-            titles.PropertyChanged += onChanged;
-            // After subscribing, so a phase entered meanwhile is not missed
-            PublishPhase(observer, titles);
-            return Disposable.Create(() => titles.PropertyChanged -= onChanged);
-        }).DistinctUntilChanged();
-
-    // The Titles change from any thread, so a change published late could leave an older phase last. Reading the phase
-    // again after publishing, and publishing again until it holds, leaves the phase as it is now last
-    private static void PublishPhase(Observer<bool> observer, TabTitles titles)
-    {
-        var says = IsLoadingPhase(titles.Phase);
-        while (true)
-        {
-            observer.OnNext(says);
-            var now = IsLoadingPhase(titles.Phase);
-            if (now == says)
-            {
-                return;
-            }
-
-            says = now;
-        }
-    }
-
-    private static bool IsLoadingPhase(TitlePhase phase) => phase is TitlePhase.Loading or TitlePhase.Downloading;
+    internal bool MayBecomeActive(MainWindow window) => _open.Contains(window) && !_closing.Contains(window);
 
     private static MainWindowViewModel ViewModelOf(MainWindow window) =>
         window.DataContext as MainWindowViewModel
         ?? throw new InvalidOperationException("A main window needs a MainWindowViewModel as its DataContext.");
 
     /// <summary>
-    /// Gives a window the bars the remembered settings ask for. Only the first window at App Start may start fullscreen,
-    /// which hides them.
+    /// Every Main Window follows its own top most and, once the global settings are published, the shared taskbar
+    /// progress setting (ADR-0020). Until then the taskbar progress is read from the record. Its own background is
+    /// followed from when it is made, before it shows (<see cref="BackgroundManager.Follow"/>).
     /// </summary>
-    private static Task ApplyWindowSettingsAsync(MainWindowViewModel vm, bool isAppStart)
+    internal static IDisposable FollowSettings(MainWindow window)
     {
-        var startsFullscreen = WindowModeSwitcher.Starting(isAppStart).Mode is WindowMode.Fullscreen;
-        return Task.Run(() =>
-        {
-            vm.TitlebarHeight.Value = startsFullscreen || !Settings.UIProperties.ShowInterface
-                ? 0
-                : SizeDefaults.MainTitlebarHeight;
-            vm.BottombarHeight.Value = startsFullscreen || !Settings.UIProperties.ShowInterface
-                ? 0
-                : SizeDefaults.BottombarHeight;
-            vm.IsSideBySide.Value = Settings.ImageScaling.ShowImageSideBySide;
-            vm.IsUIShown.Value = Settings.UIProperties.ShowInterface;
-            vm.IsTopToolbarShown.Value = Settings.UIProperties.ShowInterface;
-            vm.IsBottomToolbarShown.Value = Settings.UIProperties.ShowBottomNavBar &&
-                                            Settings.UIProperties.ShowInterface;
-        });
+        var vm = ViewModelOf(window);
+        return Disposable.Combine(
+            // Not Skip(1), so a new window takes its top most as it is seeded
+            vm.WindowSettings.IsTopMost.Subscribe(window,
+                static (topMost, window) => Dispatcher.UIThread.Post(() => window.Topmost = topMost),
+                DebugHelper.LogError<MainWindow>(nameof(MainWindowLifecycle), nameof(FollowSettings))),
+            vm.AppSettings.WhenActive(vm, static (settings, vm) =>
+                settings.IsShowingTaskbarProgress.Skip(1).Subscribe(vm, static (shown, vm) => Dispatcher.UIThread.Post(() =>
+                {
+                    if (shown)
+                    {
+                        UpdateImage.SetTaskbarProgress(vm, vm.WindowTabs.ActiveTab.CurrentValue);
+                    }
+                    else
+                    {
+                        vm.Core.PlatformService?.StopTaskbarProgress();
+                    }
+                }), DebugHelper.LogError<MainWindowViewModel>(nameof(MainWindowLifecycle), nameof(FollowSettings)))),
+            // The titlebar was built in the style of the time; a later change swaps it
+            vm.AppSettings.WhenActive(window, static (settings, window) =>
+                settings.TitlebarStyle.Skip(1).Subscribe(window, static (style, window) =>
+                    Dispatcher.UIThread.Post(() => window.ApplyTitlebarStyle(style)),
+                    DebugHelper.LogError<MainWindow>(nameof(MainWindowLifecycle), nameof(FollowSettings)))));
     }
 
     /// <summary>
@@ -372,44 +517,28 @@ public sealed class MainWindowLifecycle
     {
         var vm = ViewModelOf(window);
         window.WindowModeSwitcher.Start(isAppStart);
-        window.Disposables.Add(window.WindowFitter.FollowFitInputs());
-        if (vm.IsFullscreen.Value)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (vm.IsFullscreen.Value)
-                {
-                    ToggleUIVisibility.FullscreenHideInterface(vm);
-                }
-                window.WindowFitter.Refit();
-                WindowFunctions.CenterWindowOnScreen(window, top: true);
-            }, DispatcherPriority.ApplicationIdle);
-        }
+        // Its own gallery commands, for each window however it opened, as the shared gallery settings start once the
+        // first window is shown (ADR-0034); a copy from another window needs its own start
+        vm.WindowSettings.Gallery.Start();
+        window.Disposables.Add(FollowSettings(window));
 
-        var settingUp = Task.Run(() =>
-        {
-            vm.ActionRunner = new FunctionsMapper(vm, window);
-            vm.IsScrollingEnabled.Value = Settings.Zoom.ScrollEnabled;
-            if (Settings.WindowProperties.TopMost)
-            {
-                Dispatcher.UIThread.Invoke(() => { window.Topmost = true; });
-            }
-            vm.WindowTabs.SetSortOrder((SortFilesBy)Settings.Sorting.SortPreference);
-        });
+        var settingUp = Task.Run(() => vm.ActionRunner = new FunctionsMapper(vm, window));
 
         AddInputHandlers(window);
         Dispatcher.UIThread.Post(() =>
         {
             window.SetClipboardCopyService();
-            // The menus go into the main view, which a headless test window has none of
-            if (window.UIHelper.GetMainView is not null)
+            // The menus go into the main view, which a headless test window has none of. A window started with the
+            // simple titlebar gets its drop-down menu when it switches to the standard one
+            if (window.UIHelper.GetMainView is not null && window.SharedTitleBar is not { IsSimple: true })
             {
                 window.UIHelper.AddDropDownMenu(window);
-                window.UIHelper.AddFileMenu(vm);
-                window.UIHelper.AddSettingsMenu(vm);
             }
 
             vm.ToolTip ??= new ToolTipViewModel();
+            // Messages handed to the view model, such as from a Tool Window, show in this window
+            window.Disposables.Add(TooltipHelper.FollowMessages(vm.ToolTip,
+                (message, center, interval) => TooltipHelper.ShowTooltipMessageAsync(message, center, window, interval)));
         }, DispatcherPriority.Background);
 
         return settingUp;
@@ -425,28 +554,35 @@ public sealed class MainWindowLifecycle
         window.Deactivated += delegate { window.KeybindRouter.Deactivated(); };
     }
 
-    private static void OnKeyDown(object? sender, KeyEventArgs e)
+    private static async ValueTask OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is MainWindow window)
         {
-            _ = window.KeybindRouter.KeyDownAsync(new Keybind(e.Key, e.KeyModifiers),
-                window.FocusManager?.GetFocusedElement());
+            var keybind = new Keybind(e.Key, e.KeyModifiers);
+            var focused = window.FocusManager?.GetFocusedElement();
+            // A Docked Tool Window with focus closes on Escape and types in its own text boxes
+            if (window.MainWindowInitializer.ToolWindows.KeyDown(keybind, focused))
+            {
+                return;
+            }
+
+            await window.KeybindRouter.KeyDownAsync(keybind, focused).ConfigureAwait(false);
         }
     }
 
-    private static void OnKeyUp(object? sender, KeyEventArgs e)
+    private static async ValueTask OnKeyUp(object? sender, KeyEventArgs e)
     {
         if (sender is MainWindow window)
         {
-            _ = window.KeybindRouter.KeyUpAsync(e.Key);
+            await window.KeybindRouter.KeyUpAsync(e.Key).ConfigureAwait(false);
         }
     }
 
-    private static void OnPointerPressed(object? sender, PointerPressedEventArgs e)
+    private static async ValueTask OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (sender is MainWindow window)
         {
-            _ = ImageViewerClickBehavior.PointerPressedAsync(e, window);
+            await ImageViewerClickBehavior.PointerPressedAsync(e, window).ConfigureAwait(false);
         }
     }
 }

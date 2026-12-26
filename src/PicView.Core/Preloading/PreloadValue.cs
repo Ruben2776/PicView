@@ -15,9 +15,19 @@ internal sealed class PreLoadValue
     private int _isDisposed;
 
     /// <summary>
+    /// The ticket of the value's latest wait for disposal. Read and written under the cache's disposal lock.
+    /// </summary>
+    public long DisposalTicket { get; set; }
+
+    /// <summary>
     /// Marks the value disposed, returning <see langword="false"/> if it already was.
     /// </summary>
     public bool TryMarkDisposed() => Interlocked.Exchange(ref _isDisposed, 1) is 0;
+
+    /// <summary>
+    /// Whether <see cref="TryMarkDisposed"/> has run.
+    /// </summary>
+    public bool IsDisposed => Volatile.Read(ref _isDisposed) is not 0;
     
     /// <summary>
     /// Initializes a new instance of the <see cref="PreLoadValue"/> class.

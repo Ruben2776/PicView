@@ -37,6 +37,106 @@ public class GetImageTests : IDisposable
         Assert.Equal(ReadPremulBgra(expected), ReadPremulBgra(actual));
     }
 
+    [AvaloniaTheory]
+    [InlineData("png")]
+    [InlineData("jpg")]
+    [InlineData("webp")]
+    public void GetSkBitmap_EmbeddedAdobeRgbProfile_ConvertsToSrgb(string extension)
+    {
+        var path = CreateAdobeRgbImage(extension);
+
+        using var actual = GetImage.GetSkBitmap(new FileInfo(path));
+
+        Assert.NotNull(actual);
+        AssertCloseTo(ReadMagickAsSrgb(path), ReadPremulBgra(actual), tolerance: 3);
+    }
+
+    [AvaloniaFact]
+    public void GetSkBitmap_NoColorProfile_KeepsThePixelsAsTheyAre()
+    {
+        var path = CreateGradientImage("png", withAlpha: false);
+
+        using var actual = GetImage.GetSkBitmap(new FileInfo(path));
+
+        Assert.NotNull(actual);
+        Assert.Equal(ReadMagickAsSrgb(path), ReadPremulBgra(actual));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("png")]
+    [InlineData("jpg")]
+    public void GetImageModelSync_EmbeddedAdobeRgbProfile_ShowsItInSrgb(string extension)
+    {
+        var path = CreateAdobeRgbImage(extension);
+
+        var model = GetImageModel.GetImageModelSync(new FileInfo(path));
+
+        var actual = Assert.IsAssignableFrom<Bitmap>(model.Image);
+        AssertCloseTo(ReadMagickAsSrgb(path), ReadPremulBgra(actual), tolerance: 3);
+        actual.Dispose();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("png")]
+    [InlineData("jpg")]
+    [InlineData("webp")]
+    public void PlanDecode_EmbeddedAdobeRgbProfile_StaysOnSkia(string extension)
+    {
+        // Skia converts the profile as it decodes, so the slower ImageMagick path is not needed
+        var path = CreateAdobeRgbImage(extension);
+        using var pinged = GetImage.CreateAndPingMagickImage(new FileInfo(path));
+
+        Assert.Equal(GetImageModel.Decoder.Skia, GetImageModel.PlanDecode(pinged).Decoder);
+    }
+
+    /// <summary>The gradient, its values meant as Adobe RGB, which differs from sRGB most in saturated colors.</summary>
+    private string CreateAdobeRgbImage(string extension)
+    {
+        var gradient = CreateGradientImage("png", withAlpha: false);
+        using var image = new MagickImage(gradient);
+        image.SetProfile(ColorProfiles.AdobeRGB1998);
+        var path = Path.Combine(_directory, $"adobe-rgb.{extension}");
+        if (extension == "jpg")
+        {
+            image.Quality = 100;
+        }
+
+        image.Write(path);
+        return path;
+    }
+
+    /// <summary>What ImageMagick shows for the file once converted to sRGB, as premultiplied BGRA.</summary>
+    private static byte[] ReadMagickAsSrgb(string path)
+    {
+        using var image = new MagickImage(path);
+        if (image.GetColorProfile() is not null)
+        {
+            image.TransformColorSpace(ColorProfiles.SRGB);
+        }
+
+        using var bitmap = image.ToWriteableBitmap();
+        return ReadPremulBgra(bitmap);
+    }
+
+    private static void AssertCloseTo(byte[] expected, byte[] actual, int tolerance)
+    {
+        Assert.Equal(expected.Length, actual.Length);
+        var worst = 0;
+        var worstIndex = 0;
+        for (var i = 0; i < expected.Length; i++)
+        {
+            var difference = Math.Abs(expected[i] - actual[i]);
+            if (difference > worst)
+            {
+                worst = difference;
+                worstIndex = i;
+            }
+        }
+
+        Assert.True(worst <= tolerance,
+            $"Byte {worstIndex} differs by {worst}: expected {expected[worstIndex]}, found {actual[worstIndex]}");
+    }
+
     [AvaloniaFact]
     public void GetSkBitmap_UnrecognizedFile_FallsBackToStreamDecodeAndThrows()
     {
@@ -83,7 +183,7 @@ public class GetImageTests : IDisposable
 
         using var stream = File.OpenRead(path);
         using var expected = Bitmap.DecodeToHeight(stream, (int)height);
-        using var actual = await GetThumbnails.GetThumbAsync(new FileInfo(path), height);
+        using var actual = GetThumbnails.Decode(new FileInfo(path), height);
 
         Assert.NotNull(actual);
         Assert.Equal(expected.PixelSize, actual.PixelSize);
@@ -104,7 +204,7 @@ public class GetImageTests : IDisposable
         magickImage.AutoOrient();
         magickImage.Thumbnail(new MagickGeometry(0, 100));
         using var expected = magickImage.ToWriteableBitmap();
-        using var actual = await GetThumbnails.GetThumbAsync(new FileInfo(path), 100);
+        using var actual = GetThumbnails.Decode(new FileInfo(path), 100);
 
         Assert.NotNull(actual);
         Assert.Equal(PixelFormat.Bgra8888, actual.Format);
@@ -125,10 +225,93 @@ public class GetImageTests : IDisposable
             image.Write(path, format);
         }
 
-        using var actual = await GetThumbnails.GetThumbAsync(new FileInfo(path), 100);
+        using var actual = GetThumbnails.Decode(new FileInfo(path), 100);
 
         Assert.NotNull(actual);
         Assert.Equal(new PixelSize(133, 100), actual.PixelSize);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("svg")]
+    [InlineData("svgz")]
+    public async Task GetThumbAsync_Svg_ReturnsThumbnailAtHeight(string extension)
+    {
+        const string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\">" +
+                           "<rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" fill=\"red\"/></svg>";
+        var path = Path.Combine(_directory, $"shape.{extension}");
+        if (extension == "svgz")
+        {
+            using var file = File.Create(path);
+            using var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionLevel.Fastest);
+            gzip.Write(System.Text.Encoding.UTF8.GetBytes(svg));
+        }
+        else
+        {
+            File.WriteAllText(path, svg);
+        }
+
+        using var actual = GetThumbnails.Decode(new FileInfo(path), 100);
+
+        Assert.NotNull(actual);
+        Assert.Equal(new PixelSize(200, 100), actual.PixelSize);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(100u)] // 128 is the closest stored size
+    [InlineData(40u)] // 48 is the closest stored size
+    public async Task GetThumbAsync_IconWithDifferentPicturePerSize_ShowsTheFrameTheViewerShows(uint height)
+    {
+        // Each size has its own color, so a thumbnail made from another size than the main image shows it
+        var path = CreateIcon((256, MagickColors.White), (128, MagickColors.Black), (48, MagickColors.Red));
+
+        using var viewed = GetImage.GetSkBitmap(new FileInfo(path));
+        using var actual = GetThumbnails.Decode(new FileInfo(path), height);
+
+        Assert.NotNull(viewed);
+        Assert.Equal(new PixelSize(256, 256), viewed.PixelSize);
+        Assert.NotNull(actual);
+        Assert.Equal(new PixelSize((int)height, (int)height), actual.PixelSize);
+        var pixels = ReadPremulBgra(actual);
+        var center = (actual.PixelSize.Height / 2 * actual.PixelSize.Width + actual.PixelSize.Width / 2) * 4;
+        Assert.Equal(new byte[] { 255, 255, 255, 255 }, pixels[center..(center + 4)]);
+    }
+
+    /// <summary>
+    /// Writes an .ico file that stores each size as a PNG filled with its own color.
+    /// </summary>
+    private string CreateIcon(params (int Size, MagickColor Color)[] frames)
+    {
+        var images = frames.Select(f =>
+        {
+            using var image = new MagickImage(f.Color, (uint)f.Size, (uint)f.Size);
+            return image.ToByteArray(MagickFormat.Png32);
+        }).ToArray();
+
+        var path = Path.Combine(_directory, "sizes.ico");
+        using var writer = new BinaryWriter(File.Create(path));
+        writer.Write((ushort)0); // Reserved
+        writer.Write((ushort)1); // Icon
+        writer.Write((ushort)frames.Length);
+        var offset = 6 + 16 * frames.Length;
+        for (var i = 0; i < frames.Length; i++)
+        {
+            writer.Write((byte)(frames[i].Size % 256)); // 0 means 256
+            writer.Write((byte)(frames[i].Size % 256));
+            writer.Write((byte)0); // Palette colors
+            writer.Write((byte)0); // Reserved
+            writer.Write((ushort)1); // Planes
+            writer.Write((ushort)32); // Bits per pixel
+            writer.Write(images[i].Length);
+            writer.Write(offset);
+            offset += images[i].Length;
+        }
+
+        foreach (var image in images)
+        {
+            writer.Write(image);
+        }
+
+        return path;
     }
 
     private string CreateGradientImage(string extension, bool withAlpha, int width = 61, int height = 37)
@@ -197,5 +380,183 @@ public class GetImageTests : IDisposable
         }
 
         return pixels;
+    }
+
+    private static (byte R, byte G, byte B) Red => (255, 0, 0);
+    private static (byte R, byte G, byte B) Blue => (0, 0, 255);
+    private static (byte R, byte G, byte B) Green => (0, 255, 0);
+    private static (byte R, byte G, byte B) White => (255, 255, 255);
+
+    /// <summary>
+    /// A picture whose left half is one color and whose right half is another, so where the colors end up shows how
+    /// it was turned.
+    /// </summary>
+    private static MagickImage CreateSplitImage(int width, int height, (byte R, byte G, byte B) left,
+        (byte R, byte G, byte B) right)
+    {
+        var pixels = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var (r, g, b) = x < width / 2 ? left : right;
+                var i = (y * width + x) * 4;
+                pixels[i] = r;
+                pixels[i + 1] = g;
+                pixels[i + 2] = b;
+                pixels[i + 3] = byte.MaxValue;
+            }
+        }
+
+        var image = new MagickImage();
+        image.ReadPixels(pixels, new PixelReadSettings((uint)width, (uint)height, StorageType.Char, PixelMapping.RGBA));
+        return image;
+    }
+
+    /// <summary>
+    /// Writes a JPEG stored 800 wide and 600 tall, red on the left and blue on the right, that says how to turn it.
+    /// </summary>
+    private string WriteSplitJpeg(string name, Orientation orientation, ExifProfile exif)
+    {
+        using var image = CreateSplitImage(800, 600, Red, Blue);
+        // Magick writes the orientation tag only with both an EXIF profile and the property set
+        image.SetProfile(exif);
+        image.Orientation = orientation;
+        var path = Path.Combine(_directory, name);
+        image.Write(path, MagickFormat.Jpeg);
+        return path;
+    }
+
+    private static ExifProfile OrientationProfile(int exifOrientation)
+    {
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.Orientation, (ushort)exifOrientation);
+        return exif;
+    }
+
+    /// <summary>
+    /// The split JPEG, turned a quarter clockwise to show, with an embedded EXIF thumbnail stored 200 wide and 150 tall,
+    /// green on the left and white on the right. Magick.NET cannot write an embedded thumbnail, so the EXIF block is
+    /// written by hand: IFD0 holds the orientation, IFD1 says where the thumbnail's JPEG bytes are.
+    /// </summary>
+    private string WriteTurnedJpegWithExifThumbnail()
+    {
+        using var embedded = CreateSplitImage(200, 150, Green, White);
+        var thumbnail = embedded.ToByteArray(MagickFormat.Jpeg);
+
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("Exif\0\0"u8);
+        writer.Write("II"u8); // Little-endian TIFF header; the offsets below count from here
+        writer.Write((ushort)42);
+        writer.Write(8u); // IFD0 starts at 8
+        writer.Write((ushort)1); // One entry
+        writer.Write((ushort)0x0112); // Orientation
+        writer.Write((ushort)3); // SHORT
+        writer.Write(1u);
+        writer.Write(6u); // Rotate 90 CW
+        writer.Write(26u); // IFD1 starts at 26
+        writer.Write((ushort)2); // Two entries
+        writer.Write((ushort)0x0201); // JPEGInterchangeFormat: where the thumbnail starts
+        writer.Write((ushort)4); // LONG
+        writer.Write(1u);
+        writer.Write(56u);
+        writer.Write((ushort)0x0202); // JPEGInterchangeFormatLength
+        writer.Write((ushort)4);
+        writer.Write(1u);
+        writer.Write((uint)thumbnail.Length);
+        writer.Write(0u); // No further IFD
+        writer.Write(thumbnail);
+        writer.Flush();
+
+        return WriteSplitJpeg("with-thumbnail.jpg", Orientation.RightTop, new ExifProfile(stream.ToArray()));
+    }
+
+    /// <summary>
+    /// Checks the pixel at the given fractions of the bitmap's width and height, loosely, as JPEG shifts colors a little.
+    /// </summary>
+    private static void AssertColor(Bitmap bitmap, double x, double y, (byte R, byte G, byte B) expected)
+    {
+        var pixels = ReadPremulBgra(bitmap);
+        var size = bitmap.PixelSize;
+        var i = ((int)(y * size.Height) * size.Width + (int)(x * size.Width)) * 4;
+        var (b, g, r) = (pixels[i], pixels[i + 1], pixels[i + 2]);
+        Assert.True(Math.Abs(r - expected.R) < 60 && Math.Abs(g - expected.G) < 60 && Math.Abs(b - expected.B) < 60,
+            $"Expected {expected} at ({x}, {y}) but found R{r} G{g} B{b}");
+    }
+
+    [AvaloniaTheory]
+    // Turned a quarter clockwise to show: the stored left side is the top
+    [InlineData(6, Orientation.RightTop, 75, 100, 0.5, 0.25, 0.5, 0.75)]
+    // Turned a quarter counterclockwise: the stored left side is the bottom
+    [InlineData(8, Orientation.LeftBottom, 75, 100, 0.5, 0.75, 0.5, 0.25)]
+    // Turned upside down: the stored left side is the right
+    [InlineData(3, Orientation.BottomRight, 133, 100, 0.75, 0.5, 0.25, 0.5)]
+    public void Decode_JpegWithExifOrientation_GivesItUpright(int exifOrientation, Orientation orientation,
+        int width, int height, double redX, double redY, double blueX, double blueY)
+    {
+        var path = WriteSplitJpeg($"turned{exifOrientation}.jpg", orientation, OrientationProfile(exifOrientation));
+
+        using var actual = GetThumbnails.Decode(new FileInfo(path), 100);
+
+        Assert.NotNull(actual);
+        Assert.Equal(new PixelSize(width, height), actual.PixelSize);
+        AssertColor(actual, redX, redY, Red);
+        AssertColor(actual, blueX, blueY, Blue);
+    }
+
+    [AvaloniaFact]
+    public void Decode_JpegThatSaysItIsUpright_MatchesDecodeToHeight()
+    {
+        // Most camera files carry orientation 1. They must stay on the Skia decode, pinned here byte for byte
+        var path = WriteSplitJpeg("upright.jpg", Orientation.TopLeft, OrientationProfile(1));
+
+        using var stream = File.OpenRead(path);
+        using var expected = Bitmap.DecodeToHeight(stream, 100);
+        using var actual = GetThumbnails.Decode(new FileInfo(path), 100);
+
+        Assert.NotNull(actual);
+        Assert.Equal(expected.PixelSize, actual.PixelSize);
+        Assert.Equal(ReadPremulBgra(expected), ReadPremulBgra(actual));
+    }
+
+    [AvaloniaFact]
+    public void Decode_TurnedJpegWhoseExifThumbnailIsTallEnoughUpright_GivesThatThumbnailUpright()
+    {
+        // Upright the embedded thumbnail is 200 tall: enough for 180, which its stored height of 150 is not
+        var path = WriteTurnedJpegWithExifThumbnail();
+
+        using var actual = GetThumbnails.Decode(new FileInfo(path), 180);
+
+        Assert.NotNull(actual);
+        Assert.Equal(new PixelSize(150, 200), actual.PixelSize);
+        AssertColor(actual, 0.5, 0.25, Green);
+        AssertColor(actual, 0.5, 0.75, White);
+    }
+
+    [AvaloniaFact]
+    public void Decode_TurnedJpegWhoseExifThumbnailIsTooShortUpright_DecodesTheFileUpright()
+    {
+        var path = WriteTurnedJpegWithExifThumbnail();
+
+        using var actual = GetThumbnails.Decode(new FileInfo(path), 220);
+
+        Assert.NotNull(actual);
+        Assert.Equal(new PixelSize(165, 220), actual.PixelSize);
+        AssertColor(actual, 0.5, 0.25, Red);
+        AssertColor(actual, 0.5, 0.75, Blue);
+    }
+
+    [AvaloniaFact]
+    public void GetReadyMade_TurnedJpegWithExifThumbnail_GivesTheThumbnailUpright()
+    {
+        var path = WriteTurnedJpegWithExifThumbnail();
+
+        using var actual = GetThumbnails.GetReadyMade(new FileInfo(path), 100);
+
+        Assert.NotNull(actual);
+        Assert.Equal(new PixelSize(150, 200), actual.PixelSize);
+        AssertColor(actual, 0.5, 0.25, Green);
+        AssertColor(actual, 0.5, 0.75, White);
     }
 }

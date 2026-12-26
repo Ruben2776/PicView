@@ -10,6 +10,7 @@ public class SupportedFilesTests
     [InlineData("scan.Jpeg", true)]
     [InlineData("image.PNG", true)]
     [InlineData("picture.jfif", true)]
+    [InlineData("animation.apng", false)]
     [InlineData("photo.heic", false)]
     [InlineData("scan.TIF", false)]
     [InlineData("noextension", false)]
@@ -18,4 +19,11 @@ public class SupportedFilesTests
         Assert.Equal(expected, fileName.IsCommon());
         Assert.Equal(expected, new FileInfo(fileName).IsCommon());
     }
+
+    [Theory]
+    [InlineData("animation.apng", true)]
+    [InlineData("ANIMATION.APNG", true)]
+    [InlineData("notes.txt", false)]
+    public void IsSupported_Extension_IgnoresCase(string fileName, bool expected) =>
+        Assert.Equal(expected, fileName.IsSupported());
 }

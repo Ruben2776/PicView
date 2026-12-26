@@ -11,21 +11,21 @@ public class DropDownMenuViewModel : IDisposable
     
     public BindableReactiveProperty<int> GalleryCarouselIndex { get; } = new(0);
     public BindableReactiveProperty<bool> IsGalleryCarouselVisible { get; } = new(true);
-
-    public BindableReactiveProperty<int> SlideshowCarouselIndex { get; } = new(0);
-    public BindableReactiveProperty<bool> IsSlideshowCarouselVisible { get; } = new(true);
     
     public BindableReactiveProperty<int> SettingsCarouselIndex { get; } = new(0);
     public BindableReactiveProperty<bool> IsSettingsCarouselVisible { get; } = new(true);
     
-    public BindableReactiveProperty<bool> IsFileHistoryVisible { get; } = new(false);
+    public IReadOnlyBindableReactiveProperty<bool> IsFileHistoryVisible { get; }
     
     public BindableReactiveProperty<bool> IsExtraButtonsVisible { get; } = new(true);
     
     public ReactiveCommand CloseMenuCommand { get; }
     
-    public DropDownMenuViewModel()
+    public DropDownMenuViewModel(GlobalSettingsAccess? settings = null)
     {
+        IsFileHistoryVisible = (settings?.ObserveFileHistory() ?? Observable.Return(false))
+            .CombineLatest(IsExpandedOptionsOpened, static (on, open) => on && !open)
+            .ToReadOnlyBindableReactiveProperty();
         CloseMenuCommand = new ReactiveCommand(CloseMenus);
     }
 
@@ -55,13 +55,10 @@ public class DropDownMenuViewModel : IDisposable
     public void OpenGalleryOptions()
     {
         GalleryCarouselIndex.Value = 1;
-        SlideshowCarouselIndex.Value = 0;
         SettingsCarouselIndex.Value = 0;
         IsGalleryCarouselVisible.Value = true;
         IsExpandedOptionsOpened.Value = true;
-        IsSlideshowCarouselVisible.Value = false;
         IsSettingsCarouselVisible.Value = false;
-        IsFileHistoryVisible.Value = false;
         IsExtraButtonsVisible.Value = false;
     }
 
@@ -69,28 +66,6 @@ public class DropDownMenuViewModel : IDisposable
     {
         GalleryCarouselIndex.Value = 0;
         await CloseCarousel().ConfigureAwait(false);
-        IsFileHistoryVisible.Value = Settings.Navigation.IsFileHistoryEnabled;
-        IsExtraButtonsVisible.Value = true;
-    }
-
-    public void OpenSlideshowOptions()
-    {
-        SlideshowCarouselIndex.Value = 1;
-        GalleryCarouselIndex.Value = 0;
-        SettingsCarouselIndex.Value = 0;
-        IsExpandedOptionsOpened.Value = true;
-        IsSlideshowCarouselVisible.Value = true;
-        IsGalleryCarouselVisible.Value = false;
-        IsSettingsCarouselVisible.Value = false;
-        IsFileHistoryVisible.Value = false;
-        IsExtraButtonsVisible.Value = false;
-    }
-
-    public async ValueTask CloseSlideshowOptions()
-    {
-        SlideshowCarouselIndex.Value = 0;
-        await CloseCarousel().ConfigureAwait(false);
-        IsFileHistoryVisible.Value = Settings.Navigation.IsFileHistoryEnabled;
         IsExtraButtonsVisible.Value = true;
     }
 
@@ -99,22 +74,17 @@ public class DropDownMenuViewModel : IDisposable
         await Task.Delay(DefaultDelay).ConfigureAwait(false);
         IsExpandedOptionsOpened.Value = false;
         IsGalleryCarouselVisible.Value = true;
-        IsSlideshowCarouselVisible.Value = true;
         IsSettingsCarouselVisible.Value = true;
-        IsFileHistoryVisible.Value = Settings.Navigation.IsFileHistoryEnabled;
         IsExtraButtonsVisible.Value = true;
     }
 
     public void CloseToDefault()
     {
-        SlideshowCarouselIndex.Value = 0;
         GalleryCarouselIndex.Value = 0;
         SettingsCarouselIndex.Value = 0;
         IsExpandedOptionsOpened.Value = false;
         IsGalleryCarouselVisible.Value = true;
-        IsSlideshowCarouselVisible.Value = true;
         IsSettingsCarouselVisible.Value = true;
-        IsFileHistoryVisible.Value = Settings.Navigation.IsFileHistoryEnabled;
         IsExtraButtonsVisible.Value = true;
     }
     
@@ -122,12 +92,9 @@ public class DropDownMenuViewModel : IDisposable
     {
         SettingsCarouselIndex.Value = 1;
         GalleryCarouselIndex.Value = 0;
-        SlideshowCarouselIndex.Value = 0;
         IsExpandedOptionsOpened.Value = true;
         IsGalleryCarouselVisible.Value = false;
-        IsSlideshowCarouselVisible.Value = false;
         IsSettingsCarouselVisible.Value = true;
-        IsFileHistoryVisible.Value = false;
         IsExtraButtonsVisible.Value = false;
     }
     
@@ -142,6 +109,7 @@ public class DropDownMenuViewModel : IDisposable
         IsFileMenuVisible.Dispose();
         IsSettingsMenuVisible.Dispose();
         CloseMenuCommand.Dispose();
+        IsFileHistoryVisible.Dispose();
         GC.SuppressFinalize(this);
     }
 

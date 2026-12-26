@@ -1,41 +1,32 @@
-using Avalonia;
-using Avalonia.Media;
+using Avalonia.Controls;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Interfaces;
+using PicView.Avalonia.Views.Main;
+using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Win32.Views;
 
-public partial class EffectsWindow : GenericWindow
+public partial class EffectsWindow : GenericWindow, IToolWindowShell
 {
-    public EffectsWindow()
+    public EffectsWindow(MainWindowViewModel vm)
     {
+        DataContext = vm;
         InitializeComponent();
-
-        if (Settings.Theme.GlassTheme)
+        ThemeManager.ApplyBackdrop(this, ToolHost);
+        // The title bar's Clear Effects does what the same item in the view's context menu does
+        ClearEffectsItem.Click += async (_, _) =>
         {
-            IconBorder.Background = Brushes.Transparent;
-            IconBorder.BorderThickness = new Thickness(0);
-            MinimizeButton.Background = Brushes.Transparent;
-            MinimizeButton.BorderThickness = new Thickness(0);
-            CloseButton.Background = Brushes.Transparent;
-            CloseButton.BorderThickness = new Thickness(0);
-            BorderRectangle.Height = 0;
-            TitleText.Background = Brushes.Transparent;
-            TitleBarPanel.Background = Brushes.Transparent;
-            
-            if (!Application.Current.TryGetResource("SecondaryTextColor",
-                    Application.Current.RequestedThemeVariant, out var textColor))
+            if (ToolView is EffectsView effectsView)
             {
-                return;
+                await effectsView.RemoveEffects().ConfigureAwait(false);
             }
+        };
+    }
 
-            if (textColor is not Color color)
-            {
-                return;
-            }
-            
-            TitleText.Foreground = new SolidColorBrush(color);
-            MinimizeButton.Foreground = new SolidColorBrush(color);
-            CloseButton.Foreground = new SolidColorBrush(color);
-        }
+    public Control? ToolView
+    {
+        get => ToolHost.Child;
+        set => ToolHost.Child = value;
     }
 }

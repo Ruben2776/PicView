@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -26,6 +25,8 @@ public class DraggableTabControl : TabControl
     // --- Constants ---
     private const double DragThreshold = 4.0;
     private const double DetachThreshold = 50.0;
+    
+    private const double SwapThresholdRatio = 0.7;
 
     // Auto-Scroll Settings
     private const double ScrollTriggerZone = 30.0; // Distance from edge to trigger scroll
@@ -97,7 +98,6 @@ public class DraggableTabControl : TabControl
     /// A tab was dragged to another place in this strip.
     /// </summary>
     public event EventHandler<TabReorderedEventArgs>? TabReordered;
-    public event EventHandler<TabCreatedEventArgs>? TabCreated;
 
     #region Auto-Scroll Logic
 
@@ -148,11 +148,6 @@ public class DraggableTabControl : TabControl
         {
             return;
         }
-
-        if (item is TabViewModel { IsClosing: false })
-        {
-            TabCreated?.Invoke(this, new TabCreatedEventArgs(item, index));
-        }
         
         tabItem.AddHandler(PointerPressedEvent, OnItemPointerPressed,
             RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
@@ -178,6 +173,7 @@ public class DraggableTabControl : TabControl
             tabItem.RemoveHandler(PointerPressedEvent, OnItemPointerPressed);
             tabItem.RemoveHandler(PointerMovedEvent, OnItemPointerMoved);
             tabItem.RemoveHandler(PointerReleasedEvent, OnItemPointerReleased);
+            tabItem.RemoveHandler(PointerWheelChangedEvent, OnPointerWheelChanged);
             tabItem.PointerCaptureLost -= OnPointerCaptureLost;
 
             if (tabItem.DataContext is TabViewModel { IsClosing: true } && _pressedTab == tabItem)
@@ -197,6 +193,13 @@ public class DraggableTabControl : TabControl
 
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
+        // A sideways step (a touchpad swipe or a tilted wheel) is scrolled by the scroll viewer itself.
+        // Only a vertical wheel step is turned into a sideways scroll of the strip here
+        if (_scrollViewer is null || Math.Abs(e.Delta.X) >= Math.Abs(e.Delta.Y))
+        {
+            return;
+        }
+
         if (e.Delta.Y > 0)
         {
             _scrollViewer.LineLeft();
@@ -495,17 +498,23 @@ public class DraggableTabControl : TabControl
             return;
         }
 
-        // 1. Calculate Target Index
-        var newTargetIndex = _sourceIndex;
+        // 1. Calculate Target Index: the dragged tab lands after every other tab whose center it has passed, so
+        // overshooting the first tab still lands first, and the same distance is needed to move left as right
+        var newTargetIndex = 0;
         for (var i = 0; i < realizedItems.Length; i++)
         {
             var tab = realizedItems[i];
-            var tabStartX = _originalXPositions.TryGetValue(tab, out var val) ? val : tab.Bounds.X;
-            var tabCenter = tabStartX + tab.Bounds.Width / 2;
-
-            if (dragCenter > tabCenter)
+            if (tab == _pressedTab)
             {
-                newTargetIndex = i;
+                continue;
+            }
+
+            var tabStartX = _originalXPositions.TryGetValue(tab, out var val) ? val : tab.Bounds.X;
+            var swapThreshold = tabStartX + tab.Bounds.Width * SwapThresholdRatio;
+
+            if (dragCenter > swapThreshold)
+            {
+                newTargetIndex++;
             }
         }
 
@@ -601,7 +610,7 @@ public class DraggableTabControl : TabControl
 
         var screenPosPixel = _pressedTab.PointToScreen(e.GetPosition(_pressedTab));
 
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (Application.Current.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             foreach (var window in desktop.Windows)
             {
@@ -622,35 +631,37 @@ public class DraggableTabControl : TabControl
                 var tabPoint = tabControl.PointToClient(screenPosPixel);
                 var tabStripBounds = new Rect(0, 0, tabControl.Bounds.Width, DetachThreshold);
 
-                if (tabStripBounds.Contains(tabPoint))
+                if (!tabStripBounds.Contains(tabPoint))
                 {
-                    if (tabControl != TabDragContext.CurrentTarget)
-                    {
-                        if (TabDragContext.CurrentTarget != null && TabDragContext.CurrentTarget != this)
-                        {
-                            TabDragContext.CurrentTarget.ExternalDragLeave();
-                        }
+                    continue;
+                }
 
-                        TabDragContext.CurrentTarget = tabControl;
-                        if (tabControl != this)
-                        {
-                            tabControl.ExternalDragEnter(_draggedTabSnapshot, _draggedTabWidth);
-                        }
+                if (tabControl != TabDragContext.CurrentTarget)
+                {
+                    if (TabDragContext.CurrentTarget != null && TabDragContext.CurrentTarget != this)
+                    {
+                        TabDragContext.CurrentTarget.ExternalDragLeave();
                     }
 
+                    TabDragContext.CurrentTarget = tabControl;
                     if (tabControl != this)
                     {
-                        tabControl.ExternalDragOver(screenPosPixel);
-                        _ghostWindow?.Hide();
+                        tabControl.ExternalDragEnter(_draggedTabSnapshot, _draggedTabWidth);
                     }
-                    else
-                    {
-                        UpdateGhostWindowPosition(e);
-                        _ghostWindow?.Show();
-                    }
-
-                    return;
                 }
+
+                if (tabControl != this)
+                {
+                    tabControl.ExternalDragOver(screenPosPixel);
+                    _ghostWindow?.Hide();
+                }
+                else
+                {
+                    UpdateGhostWindowPosition(e);
+                    _ghostWindow?.Show();
+                }
+
+                return;
             }
         }
 
@@ -779,9 +790,11 @@ public class DraggableTabControl : TabControl
             return;
         }
 
-        var window = TopLevel.GetTopLevel(this) as Window;
-        var windowWidth = window?.Width ?? double.NaN;
-        var windowHeight = window?.Height ?? double.NaN;
+        // The origin window's size as it is, not its Width and Height: an AutoFit window follows its content, so it has
+        // no explicit size, and the ghost would open at the platform's default size
+        var windowSize = TopLevel.GetTopLevel(this)?.ClientSize;
+        var windowWidth = windowSize?.Width ?? double.NaN;
+        var windowHeight = windowSize?.Height ?? double.NaN;
         var cornerRadius = new CornerRadius(16);
         var isMacOs = OperatingSystem.IsMacOS();
 
@@ -836,7 +849,10 @@ public class DraggableTabControl : TabControl
         _ghostWindow = null;
     }
 
-    private static Bitmap? CaptureVisual(Visual? visual)
+    /// <summary>
+    /// Takes a picture of <paramref name="visual"/> as it looks on the screen.
+    /// </summary>
+    internal static Bitmap? CaptureVisual(Visual? visual)
     {
         if (visual == null)
         {
@@ -854,12 +870,36 @@ public class DraggableTabControl : TabControl
             var pixelSize = new PixelSize((int)bounds.Width, (int)bounds.Height);
             var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96, 96));
             bitmap.Render(visual);
-            return bitmap;
+            if (!IsMirrored(visual.GetVisualParent()))
+            {
+                return bitmap;
+            }
+
+            // Rendered apart from its parents, it lacks their mirroring, which a right to left interface has
+            using (bitmap)
+            {
+                return Mirror(bitmap);
+            }
         }
         catch
         {
             return null;
         }
+    }
+
+    private static bool IsMirrored(Visual? visual) =>
+        TopLevel.GetTopLevel(visual) is { } topLevel && visual?.TransformToVisual(topLevel) is { M11: < 0 };
+
+    private static RenderTargetBitmap Mirror(RenderTargetBitmap bitmap)
+    {
+        var mirrored = new RenderTargetBitmap(bitmap.PixelSize, bitmap.Dpi);
+        using var context = mirrored.CreateDrawingContext();
+        using (context.PushTransform(new Matrix(-1, 0, 0, 1, bitmap.Size.Width, 0)))
+        {
+            context.DrawImage(bitmap, new Rect(bitmap.Size));
+        }
+
+        return mirrored;
     }
 
     #endregion
@@ -880,12 +920,6 @@ public class TabReorderedEventArgs(object tab, int newIndex) : EventArgs
 {
     public object Tab { get; } = tab;
     public int NewIndex { get; } = newIndex;
-}
-
-public class TabCreatedEventArgs(object createdItem, int index) : EventArgs
-{
-    public object CreatedItem { get; } = createdItem;
-    public int Index { get; } = index;
 }
 
 // Helper for Shared Drag State

@@ -3,6 +3,7 @@ using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.ImageEffects;
 using PicView.Core.Localization;
+using PicView.Core.ToolWindows;
 using R3;
 
 namespace PicView.Core.ViewModels;
@@ -14,6 +15,7 @@ public class EffectsViewModel : IDisposable
     private readonly Func<FileInfo, ImageEffectConfig, CancellationToken, Task<MagickImage?>> _render;
     private FileInfo? _target;
     private readonly Subject<MagickImage> _rendered = new();
+    private readonly Subject<Unit> _renderChanged = new();
     private int _discards;
     private bool _isDiscarding;
     public BindableReactiveProperty<ImageEffectConfig?> EffectConfig { get; } = new();
@@ -29,7 +31,22 @@ public class EffectsViewModel : IDisposable
     /// Emits each image rendered with the current effects, on a background thread.
     /// </summary>
     public Observable<MagickImage> Rendered => _rendered;
+
+    /// <summary>
+    /// Emits each time what <see cref="CloneRender"/> gives changes, also when the effects are discarded. On any thread.
+    /// </summary>
+    public Observable<Unit> RenderChanged => _renderChanged;
+
     public EffectsWindowConfig? WindowConfig { get; set; }
+
+    /// <summary>Where the tool is shown: in its own window, floating over the Main Window, or docked at a side.</summary>
+    public BindableReactiveProperty<ToolWindowState> State { get; } = new(ToolWindowState.Windowed);
+
+    /// <summary>Whether the tool may dock at the left, as another tool may already hold that side.</summary>
+    public BindableReactiveProperty<bool> CanDockLeft { get; } = new(true);
+
+    /// <inheritdoc cref="CanDockLeft"/>
+    public BindableReactiveProperty<bool> CanDockRight { get; } = new(true);
 
     #region Properties
 
@@ -96,16 +113,17 @@ public class EffectsViewModel : IDisposable
         SelectedPreset
             .Skip(1)
             .WhereNotNull()
-            .Subscribe(preset => preset.Apply())
+            .Subscribe(static preset => preset.Apply(),
+                DebugHelper.LogError(nameof(EffectsViewModel), nameof(SelectedPreset)))
             .AddTo(ref _disposables);
         InitPipeline();
         // TODO: add a setting to choose whether to warn with a popup before discarding effects
         target
-            .Subscribe(file =>
+            .Subscribe(this, static (file, self) =>
             {
-                _target = file;
-                DiscardEffects();
-            })
+                self._target = file;
+                self.DiscardEffects();
+            }, DebugHelper.LogError<EffectsViewModel>(nameof(EffectsViewModel), nameof(DiscardEffects)))
             .AddTo(ref _disposables);
     }
 
@@ -149,7 +167,8 @@ public class EffectsViewModel : IDisposable
     private void InitPipeline()
     {
         ValueChanges()
-            .Subscribe(_ => IsResetVisible.Value = !IsDefault())
+            .Subscribe(this, static (_, self) => self.IsResetVisible.Value = !self.IsDefault(),
+                DebugHelper.LogError<EffectsViewModel>(nameof(EffectsViewModel), nameof(IsResetVisible)))
             .AddTo(ref _disposables);
 
         ValueChanges()
@@ -172,20 +191,20 @@ public class EffectsViewModel : IDisposable
                 var magick = await _render(file, config, ct).ConfigureAwait(false);
                 return (Magick: magick, File: (FileInfo?)file, IsDefault: isDefault, Discards: discards);
             }, AwaitOperation.Switch)
-            .Subscribe(result =>
+            .Subscribe(this, static (result, self) =>
             {
-                if (result.Discards != Volatile.Read(ref _discards))
+                if (result.Discards != Volatile.Read(ref self._discards))
                 {
                     result.Magick?.Dispose();
                 }
                 else if (result.Magick is not null)
                 {
-                    lock (_effectsRenderLock)
+                    lock (self._effectsRenderLock)
                     {
                         // Back at the defaults, the render only shows the file as it is, so it is not kept
-                        SetEffectsRender(result.IsDefault ? null : result.Magick, result.File);
+                        self.SetEffectsRender(result.IsDefault ? null : result.Magick, result.File);
                         // Inside the lock, so a discard cannot dispose it while subscribers read it
-                        _rendered.OnNext(result.Magick);
+                        self._rendered.OnNext(result.Magick);
                     }
 
                     if (result.IsDefault)
@@ -193,8 +212,8 @@ public class EffectsViewModel : IDisposable
                         result.Magick.Dispose();
                     }
                 }
-                IsLoading.Value = false;
-            }, DebugHelper.LogError(nameof(EffectsViewModel), nameof(InitPipeline)))
+                self.IsLoading.Value = false;
+            }, DebugHelper.LogError<EffectsViewModel>(nameof(EffectsViewModel), nameof(InitPipeline)))
             .AddTo(ref _disposables);
     }
 
@@ -385,15 +404,22 @@ public class EffectsViewModel : IDisposable
     /// </summary>
     private void SetEffectsRender(MagickImage? render, FileInfo? file)
     {
+        bool changes;
         lock (_effectsRenderLock)
         {
-            if (!ReferenceEquals(_effectsRender, render))
+            changes = !ReferenceEquals(_effectsRender, render);
+            if (changes)
             {
                 _effectsRender?.Dispose();
             }
 
             _effectsRender = render;
             _effectsRenderFile = file;
+        }
+
+        if (changes)
+        {
+            _renderChanged.OnNext(Unit.Default);
         }
     }
 
@@ -562,7 +588,11 @@ public class EffectsViewModel : IDisposable
         _rendered.Dispose();
         SelectedPreset.Dispose();
         IsResetVisible.Dispose();
+        State.Dispose();
+        CanDockLeft.Dispose();
+        CanDockRight.Dispose();
         SetEffectsRender(null, null);
+        _renderChanged.Dispose();
     }
 }
 

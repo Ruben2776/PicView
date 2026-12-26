@@ -1,0 +1,64 @@
+﻿<ResourceDictionary
+    x:ClassModifier="internal"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Design.PreviewWith>
+        <customControls:DateTimeInput />
+    </Design.PreviewWith>
+
+    <ControlTheme TargetType="customControls:DateTimeInput" x:Key="{x:Type customControls:DateTimeInput}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    MinHeight="35"
+                    Name="border"
+                    Padding="{TemplateBinding Padding}">
+                    <!--
+                        This is the panel where the text boxes will be dynamically added. Dates and times are written left to
+                        right in right to left languages too
+                    -->
+                    <DockPanel
+                        FlowDirection="LeftToRight"
+                        HorizontalAlignment="Left"
+                        Name="PART_Container"
+                        VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
+        <Setter Property="FontFamily" Value="/Assets/Fonts/Roboto-Medium.ttf#Roboto" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ToolWindowButtonBorderColor}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="2" />
+        <Setter Property="Margin" Value="5,0,0,0" />
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="MinWidth" Value="180" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+
+        <!--  Active style  -->
+        <Style Selector="^:pointerover /template/ Border#border">
+            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxHoverBorderColor}" />
+        </Style>
+        <Style Selector="^:focus-within /template/ Border#border">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
+        </Style>
+
+        <!--  Disabled  -->
+        <Style Selector="^:disabled /template/ Border#border">
+            <Setter Property="BorderBrush" Value="{TemplateBinding BorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource TextBoxDisabledBackgroundColor}" />
+        </Style>
+
+        <!--  Error  -->
+        <Style Selector="^:error /template/ Border#border">
+            <Setter Property="BorderBrush" Value="{StaticResource ErrorBrush}" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

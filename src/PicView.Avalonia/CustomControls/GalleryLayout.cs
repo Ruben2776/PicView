@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Layout;
+using PicView.Core.Gallery;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.CustomControls;
@@ -10,20 +12,30 @@ namespace PicView.Avalonia.CustomControls;
 /// <param name="LayoutScale">
 ///     Device pixels per DIP, as layout rounding uses it: <see cref="LayoutHelper.GetLayoutScale" /> of the panel.
 /// </param>
+/// <param name="DisplayMode">
+///     How the Expanded Gallery lays out its items. The Docked Gallery ignores it.
+/// </param>
+/// <param name="WrapWidthOverride">
+///     The width the Expanded Gallery wraps at instead of the available width. NaN, or not above 0, means not set.
+/// </param>
+[StructLayout(LayoutKind.Auto)]
 public readonly record struct GalleryLayoutOptions(Orientation Orientation, bool IsExpanded, double ItemHeight,
-    double ItemWidth, double ItemSpacing, double LineSpacing, double WrapHeightOverride, double LayoutScale = 1);
+    double ItemWidth, double ItemSpacing, double LineSpacing, double LayoutScale = 1,
+    GalleryDisplayMode DisplayMode = GalleryDisplayMode.Grid, double WrapWidthOverride = double.NaN);
 
 /// <summary>
 ///     Where each Gallery Item sits, and the offsets along the scroll axis that center or hold one.
-///     The scroll axis is Y in the vertical Docked Gallery and X everywhere else.
+///     The scroll axis is Y in the Expanded Gallery and in the vertical Docked Gallery, and X in the horizontal
+///     Docked Gallery. In the Expanded Gallery every edge is on a whole device pixel, and an item's top never
+///     decreases with its index.
 ///     <para>
 ///         The bounds are in the panel's coordinates. The offsets are the scroll viewer's, which scrolls over the
 ///         panel's margin too, as the Expanded Gallery has one: the items start that margin into what it scrolls.
 ///     </para>
 ///     <para>
-///         Widths and spacings are whole device pixels, so along a row and across the Expanded Gallery's columns every
-///         item starts on a device pixel, where layout rounding puts its container, and a width read later moves the
-///         items after it by whole device pixels. The offsets that center an item there, and the moves of a view, are
+///         Widths and spacings are whole device pixels, so along a row every item starts on a device pixel, where
+///         layout rounding puts its container, and a width read later moves the items after it by whole device
+///         pixels. The offsets that center an item there, and the moves of a view, are
 ///         whole device pixels too. A view that moves with the items then keeps each one it shows on its pixel: layout
 ///         rounds the strip's origin and each container on their own, and anything off the pixels would round them a
 ///         pixel apart. The side-docked strip stacks its items at their height, which is not rounded, so when the item
@@ -47,6 +59,46 @@ public sealed class GalleryLayout
     private double _scale = 1;
 
     /// <summary>
+    ///     The Masonry placer's buffer for its columns' heights, kept so a layout calculated again allocates nothing.
+    /// </summary>
+    private double[] _columnHeights = [];
+
+    /// <summary>
+    ///     Whether the last <see cref="Calculate" /> placed the Expanded Gallery, whose items are searched by their top.
+    /// </summary>
+    private bool _searchesByTop;
+
+    /// <summary>
+    ///     Whether the bounds are a Masonry, Rows or spanning Grid placement that the next <see cref="Calculate" /> can keep. Scrolling
+    ///     measures the panel at every step and moves no tile, so such a placement is kept for as long as what it was
+    ///     made from stays the same: <see cref="_placedItems" />, <see cref="_placedOptions" />,
+    ///     <see cref="_placedMode" /> and <see cref="_placedDetailsVersion" />.
+    /// </summary>
+    private bool _hasPlacement;
+
+    private IReadOnlyList<object?>? _placedItems;
+    private GalleryPlacementOptions _placedOptions;
+    private GalleryDisplayMode _placedMode;
+
+    /// <summary>
+    ///     <see cref="GalleryItemViewModel.DetailsVersion" /> as it was just before the placement read the items.
+    /// </summary>
+    private long _placedDetailsVersion;
+
+    /// <summary>
+    ///     Whether <see cref="InvalidateItems" /> was called since the placement.
+    /// </summary>
+    private bool _itemsInvalidated;
+
+    /// <summary>
+    ///     How many Masonry or spanning Grid items from the start keep their bounds whatever details they are given: the
+    ///     items the panel has shown, and every one before them, since an item's place depends on the items before it. Set by
+    ///     <see cref="KeepPlacedThrough" />, cut back to an edit by <see cref="InvalidateItems" />, and back to 0
+    ///     whenever the placement is made from scratch: other options, another display mode or list, or none kept.
+    /// </summary>
+    private int _lockedCount;
+
+    /// <summary>
     ///     The bounds of every item, in item order. <see cref="Calculate" /> and <see cref="Clear" /> change the list
     ///     in place, so read it again after either.
     /// </summary>
@@ -58,124 +110,233 @@ public sealed class GalleryLayout
     public Size Extent { get; private set; }
 
     /// <summary>
-    ///     Whether the last <see cref="Calculate" /> stacked the items in a single column, so the scroll axis is Y.
+    ///     Whether the last <see cref="Calculate" /> scrolls along Y: it stacked the items in a single column, or placed
+    ///     the Expanded Gallery.
     /// </summary>
     public bool ScrollsVertically { get; private set; }
 
     /// <summary>
-    ///     Whether a panel with these properties stacks its items in a single column, so its scroll axis is Y. That is
-    ///     the vertical Docked Gallery; the horizontal one and the Expanded Gallery's columns scroll along X.
+    ///     Whether a panel with these properties scrolls along Y. That is the Expanded Gallery, whatever the
+    ///     orientation and display mode, and the vertical Docked Gallery, which stacks its items in a single column;
+    ///     the horizontal Docked Gallery scrolls along X.
     /// </summary>
     public static bool ScrollsVerticallyFor(Orientation orientation, bool isExpanded)
-        => !isExpanded && orientation == Orientation.Vertical;
+        => isExpanded || orientation == Orientation.Vertical;
 
     /// <summary>
-    ///     Places every item, replacing the earlier bounds and extent.
+    ///     Places every item, replacing the earlier bounds and extent. Masonry and Rows keep the earlier placement when
+    ///     nothing it was made from changed: the same list with as many items, the same options and wrap width, no
+    ///     <see cref="InvalidateItems" /> and no item given details since. The Grid keeps its placement the same way
+    ///     when it spans items across columns. Masonry places again only from the first item whose height changed, and
+    ///     neither it nor the spanning Grid ever before the items <see cref="KeepPlacedThrough" /> locked.
     /// </summary>
     /// <param name="items">
     ///     The items in order. Each is <see cref="GalleryLayoutOptions.ItemWidth" /> wide when that is set. Otherwise a
     ///     <see cref="GalleryItemViewModel" /> that has its details takes its width from their aspect ratio, and any
-    ///     other item is a square. Each width is rounded to whole device pixels.
+    ///     other item is a square. Each width is rounded to whole device pixels. The Expanded Gallery's Masonry and Rows
+    ///     ignore <see cref="GalleryLayoutOptions.ItemWidth" /> and clamp the aspect ratio from 1/3 to 4. Its Grid
+    ///     gives every item a cell of the same size, whatever its details, when the item width is set; otherwise each
+    ///     item spans whole columns by its clamped aspect ratio (see <see cref="GridSpanPlacement" />).
     /// </param>
     /// <param name="options">The panel's layout properties.</param>
     /// <param name="availableSize">The size the panel was given.</param>
     public void Calculate(IReadOnlyList<object?> items, GalleryLayoutOptions options, Size availableSize)
     {
-        _bounds.Clear();
         ScrollsVertically = ScrollsVerticallyFor(options.Orientation, options.IsExpanded);
         _scale = options.LayoutScale > 0 && double.IsFinite(options.LayoutScale) ? options.LayoutScale : 1;
-        var itemSpacing = Snap(options.ItemSpacing);
-        var lineSpacing = Snap(options.LineSpacing);
-
-        double currentX = 0;
-        double currentY = 0;
-        double currentColumnMaxWidth = 0;
-        double maxExtentY = 0;
-        var currentColumnStartIndex = 0; // Track where the current column starts
-
-        // Use the override if provided, otherwise use the actual available height
-        var availableHeight = double.IsNaN(options.WrapHeightOverride) || options.WrapHeightOverride <= 0
-            ? availableSize.Height
-            : options.WrapHeightOverride;
-
-        foreach (var item in items)
+        _searchesByTop = options.IsExpanded;
+        var wrapWidth = double.IsNaN(options.WrapWidthOverride) || options.WrapWidthOverride <= 0
+            ? availableSize.Width
+            : options.WrapWidthOverride;
+        if (options.IsExpanded && (GalleryDisplayModes.ShowsTiles(options.DisplayMode) || SpansColumns(options)))
         {
-            var itemWidth = options.ItemHeight; // Fallback for square
-
-            // 1. Check if the user forced a specific width (e.g., Square Stretch Mode)
-            if (!double.IsNaN(options.ItemWidth))
+            var placement = new GalleryPlacementOptions(wrapWidth, options.ItemHeight, options.ItemSpacing,
+                options.LineSpacing, _scale);
+            // Read before the items are, so details that arrive while they are read count as arriving after
+            var detailsVersion = GalleryItemViewModel.DetailsVersion;
+            var sameOptions = _hasPlacement && _placedMode == options.DisplayMode && _placedOptions == placement;
+            if (sameOptions && !_itemsInvalidated && ReferenceEquals(_placedItems, items) &&
+                _bounds.Count == items.Count && _placedDetailsVersion == detailsVersion)
             {
-                itemWidth = options.ItemWidth;
-            }
-            // 2. Otherwise, dynamically calculate based on aspect ratio.
-            // Another thread replaces Details whole, so read it once and take width and height from that one read.
-            else if (item is GalleryItemViewModel { Details: { PixelHeight: > 0 } details })
-            {
-                var aspectRatio = (double)details.PixelWidth / details.PixelHeight;
-                itemWidth = options.ItemHeight * aspectRatio;
+                return;
             }
 
-            itemWidth = Snap(itemWidth);
-
-            if (options.IsExpanded)
+            if (!sameOptions || !ReferenceEquals(_placedItems, items))
             {
-                // Vertical Wrapping: Use the locked availableHeight
-                if (currentY + options.ItemHeight > availableHeight && currentY > 0)
-                {
-                    for (var j = currentColumnStartIndex; j < _bounds.Count; j++)
-                    {
-                        var rect = _bounds[j];
-                        _bounds[j] = new Rect(rect.X, rect.Y, currentColumnMaxWidth, rect.Height);
-                    }
-
-                    currentY = 0;
-                    currentX += currentColumnMaxWidth + lineSpacing;
-                    currentColumnMaxWidth = 0; // Reset for the new column
-                    currentColumnStartIndex = _bounds.Count;
-                }
-
-                _bounds.Add(new Rect(currentX, currentY, itemWidth, options.ItemHeight));
-                currentY += options.ItemHeight + itemSpacing;
-                currentColumnMaxWidth = Math.Max(currentColumnMaxWidth, itemWidth);
-                maxExtentY = Math.Max(maxExtentY, currentY - itemSpacing);
+                _lockedCount = 0;
             }
-            else if (options.Orientation == Orientation.Vertical)
+
+            if (options.DisplayMode is GalleryDisplayMode.Rows)
             {
-                // Vertical Docked Mode (Single Column) - items fill available width
-                _bounds.Add(new Rect(currentX, currentY, availableSize.Width, options.ItemHeight));
-                currentY += options.ItemHeight;
+                _bounds.Clear();
+                Extent = RowsPlacement.Place(items, placement, _bounds);
+            }
+            else if (options.DisplayMode is GalleryDisplayMode.Grid)
+            {
+                Extent = GridSpanPlacement.Place(items, placement, _bounds, _lockedCount);
             }
             else
             {
-                // Horizontal Docked Mode (Single Row) - NO SPACING
-                _bounds.Add(new Rect(currentX, currentY, itemWidth, options.ItemHeight));
-                currentX += itemWidth;
+                Extent = MasonryPlacement.Place(items, placement, _bounds, ref _columnHeights, sameOptions,
+                    _lockedCount);
             }
-        }
 
-        if (options.IsExpanded && currentColumnStartIndex < _bounds.Count)
-        {
-            // Apply max width to the very last column
-            for (var j = currentColumnStartIndex; j < _bounds.Count; j++)
-            {
-                var rect = _bounds[j];
-                _bounds[j] = new Rect(rect.X, rect.Y, currentColumnMaxWidth, rect.Height);
-            }
-        }
-
-        if (!options.IsExpanded)
-        {
-            // Exact extent without deducting spacing
-            Extent = options.Orientation == Orientation.Vertical
-                ? new Size(availableSize.Width, currentY)
-                : new Size(currentX, options.ItemHeight);
+            _hasPlacement = true;
+            _placedItems = items;
+            _placedOptions = placement;
+            _placedMode = options.DisplayMode;
+            _placedDetailsVersion = detailsVersion;
+            _itemsInvalidated = false;
             return;
         }
 
-        var totalWidth = currentX + currentColumnMaxWidth;
-        // Guard against Infinity if height is temporarily unconstrained during layout passes
-        var totalHeight = double.IsInfinity(availableSize.Height) ? maxExtentY : availableSize.Height;
-        Extent = new Size(totalWidth, totalHeight);
+        _bounds.Clear();
+        ForgetPlacement();
+        if (options.IsExpanded)
+        {
+            Extent = PlaceGrid(items, options, wrapWidth);
+            return;
+        }
+
+        double position = 0;
+        if (options.Orientation == Orientation.Vertical)
+        {
+            // Docked at a side: a single column, the items as wide as the strip
+            for (var i = 0; i < items.Count; i++)
+            {
+                _bounds.Add(new Rect(0, position, availableSize.Width, options.ItemHeight));
+                position += options.ItemHeight;
+            }
+
+            Extent = new Size(availableSize.Width, position);
+            return;
+        }
+
+        // Docked at the top or the bottom: a single row, with no spacing
+        foreach (var item in items)
+        {
+            var itemWidth = ItemWidthOf(item, options);
+            _bounds.Add(new Rect(position, 0, itemWidth, options.ItemHeight));
+            position += itemWidth;
+        }
+
+        Extent = new Size(position, options.ItemHeight);
+    }
+
+    /// <summary>
+    ///     Places the Expanded Gallery's Grid when the item width is set (Square and Fill square): cells of
+    ///     <see cref="GalleryLayoutOptions.ItemWidth" /> by the item height in even columns, filled row by row, whatever
+    ///     the items' details; what is left of the width stays free at the right.
+    ///     <see cref="GalleryLayoutOptions.ItemSpacing" /> is between the columns and
+    ///     <see cref="GalleryLayoutOptions.LineSpacing" /> between the rows. All maths is in whole device pixels and
+    ///     divided by the scale only when a <see cref="Rect" /> is made, so every edge is on a device pixel.
+    /// </summary>
+    /// <returns>The extent: the wrap width, or the one row without a usable one, by the bottom of the last row.</returns>
+    private Size PlaceGrid(IReadOnlyList<object?> items, GalleryLayoutOptions options, double wrapWidth)
+    {
+        if (items.Count is 0)
+        {
+            return default;
+        }
+
+        var columnGap = Math.Round(options.ItemSpacing * _scale);
+        var rowGap = Math.Round(options.LineSpacing * _scale);
+        var rowHeight = Math.Max(1, Math.Round(options.ItemHeight * _scale));
+        var cellWidth = Math.Max(1, Math.Round(options.ItemWidth * _scale));
+
+        // Without a usable width nothing is ever wider than it: one row
+        var wraps = double.IsFinite(wrapWidth) && wrapWidth > 0;
+        var columns = items.Count;
+        if (wraps)
+        {
+            var width = Math.Floor(wrapWidth * _scale + GalleryPlacementOptions.PixelTolerance);
+            columns = Math.Max(1, (int)Math.Floor((width + columnGap) / (cellWidth + columnGap)));
+        }
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            var column = i % columns;
+            var row = i / columns;
+            _bounds.Add(new Rect(column * (cellWidth + columnGap) / _scale, row * (rowHeight + rowGap) / _scale,
+                cellWidth / _scale, rowHeight / _scale));
+        }
+
+        var rows = (items.Count + columns - 1) / columns;
+        return new Size(wraps ? wrapWidth : (columns * cellWidth + (columns - 1) * columnGap) / _scale,
+            (rows * rowHeight + (rows - 1) * rowGap) / _scale);
+    }
+
+    /// <summary>
+    ///     Whether the Expanded Grid spans items across columns: its item width is not set, as for Uniform and
+    ///     Uniform to fill.
+    /// </summary>
+    private static bool SpansColumns(GalleryLayoutOptions options) =>
+        options.DisplayMode is GalleryDisplayMode.Grid && double.IsNaN(options.ItemWidth);
+
+    /// <summary>
+    ///     The item's width in whole device pixels: <see cref="GalleryLayoutOptions.ItemWidth" /> when that is set,
+    ///     else from the aspect ratio of its details, else a square.
+    /// </summary>
+    private double ItemWidthOf(object? item, GalleryLayoutOptions options)
+    {
+        if (!double.IsNaN(options.ItemWidth))
+        {
+            return Snap(options.ItemWidth);
+        }
+
+        // Another thread replaces Details whole, so read it once and take width and height from that one read
+        return item is GalleryItemViewModel { Details: { PixelHeight: > 0 } details }
+            ? Snap(options.ItemHeight * ((double)details.PixelWidth / details.PixelHeight))
+            : Snap(options.ItemHeight);
+    }
+
+    /// <summary>
+    ///     Tells the layout that the items list changed in place: items were added, removed, replaced or moved. The
+    ///     next <see cref="Calculate" /> then reads the items again, where it would otherwise keep a Masonry or Rows
+    ///     placement of the same list with as many items. Details given to an item need no call.
+    /// </summary>
+    /// <param name="firstChangedIndex">
+    ///     The first index the change touched. The Masonry or spanning Grid items before it stay locked; the lock ends there.
+    /// </param>
+    public void InvalidateItems(int firstChangedIndex = 0)
+    {
+        _itemsInvalidated = true;
+        _lockedCount = Math.Min(_lockedCount, Math.Max(0, firstChangedIndex));
+    }
+
+    /// <summary>
+    ///     Keeps the Masonry items, or the spanning Grid's rows, up to and including <paramref name="lastIndex" /> where
+    ///     they are now, whatever details they are given later, as the panel does for the items it shows. The lock only
+    ///     grows, until the placement is made again from scratch. Does nothing in other layouts.
+    /// </summary>
+    public void KeepPlacedThrough(int lastIndex)
+    {
+        if (_hasPlacement && _placedMode is (GalleryDisplayMode.Masonry or GalleryDisplayMode.Grid) && lastIndex >= 0)
+        {
+            var locked = Math.Min(lastIndex + 1, _bounds.Count);
+            if (_placedMode is GalleryDisplayMode.Grid && locked > 0)
+            {
+                // The rest of a shown row is shown too: widening or moving a tile beside a shown one would move it
+                var rowTop = _bounds[locked - 1].Y;
+                while (locked < _bounds.Count && _bounds[locked].Y == rowTop)
+                {
+                    locked++;
+                }
+            }
+
+            _lockedCount = Math.Max(_lockedCount, locked);
+        }
+    }
+
+    /// <summary>
+    ///     Forgets what the bounds were placed from, so the next <see cref="Calculate" /> places every item.
+    /// </summary>
+    private void ForgetPlacement()
+    {
+        _hasPlacement = false;
+        _placedItems = null;
+        _itemsInvalidated = false;
+        _lockedCount = 0;
     }
 
     /// <summary>
@@ -184,9 +345,11 @@ public sealed class GalleryLayout
     public void Clear()
     {
         _bounds.Clear();
+        ForgetPlacement();
         Extent = default;
         ScrollsVertically = false;
         _scale = 1;
+        _searchesByTop = false;
     }
 
     /// <summary>
@@ -248,8 +411,9 @@ public sealed class GalleryLayout
     }
 
     /// <summary>
-    ///     The index of the item whose <see cref="Middle" /> is nearest the position. When two are equally near, or
-    ///     several share a middle as a column of the Expanded Gallery does, the lowest index wins.
+    ///     The index of the item whose <see cref="Middle" /> is nearest the position in the Docked Gallery, or whose
+    ///     top is nearest in the Expanded Gallery. When two are equally near, or several share a top as a row does,
+    ///     the lowest index wins.
     /// </summary>
     /// <returns>The index, or -1 when there are no bounds.</returns>
     public int IndexNearest(double position)
@@ -259,7 +423,7 @@ public sealed class GalleryLayout
             return -1;
         }
 
-        // Middle never decreases with the index, so the nearest middle is next to where the position would go
+        // The search position never decreases with the index, so the nearest is next to where the position would go
         var after = FirstIndexAtOrAfter(position);
         if (after == 0)
         {
@@ -268,16 +432,16 @@ public sealed class GalleryLayout
 
         if (after == _bounds.Count)
         {
-            return FirstIndexAtOrAfter(Middle(_bounds.Count - 1));
+            return FirstIndexAtOrAfter(SearchPosition(_bounds.Count - 1));
         }
 
-        var before = Middle(after - 1);
-        return position - before <= Middle(after) - position ? FirstIndexAtOrAfter(before) : after;
+        var before = SearchPosition(after - 1);
+        return position - before <= SearchPosition(after) - position ? FirstIndexAtOrAfter(before) : after;
     }
 
     /// <summary>
     ///     The first and last index of the items that intersect the area, as the panel needs to realize them. Items
-    ///     between the two can miss the area, as a column's lower items do in the Expanded Gallery.
+    ///     between the two can miss the area, as the items of a masonry's other columns do.
     /// </summary>
     /// <returns>(-1, -1) when none intersect.</returns>
     public (int First, int Last) IndicesIn(Rect area)
@@ -312,8 +476,9 @@ public sealed class GalleryLayout
     }
 
     /// <summary>
-    ///     The first index whose <see cref="Middle" /> is not before the position, or the count when all are. Middle never
-    ///     decreases with the index, so this is a binary search.
+    ///     The first index whose search position, the <see cref="Middle" /> in the Docked Gallery and the top in the
+    ///     Expanded Gallery, is not before the position, or the count when all are.
+    ///     The search position never decreases with the index, so this is a binary search.
     /// </summary>
     private int FirstIndexAtOrAfter(double position)
     {
@@ -322,7 +487,7 @@ public sealed class GalleryLayout
         while (low < high)
         {
             var mid = low + (high - low) / 2;
-            if (Middle(mid) < position)
+            if (SearchPosition(mid) < position)
             {
                 low = mid + 1;
             }
@@ -334,6 +499,12 @@ public sealed class GalleryLayout
 
         return low;
     }
+
+    /// <summary>
+    ///     What <see cref="IndexNearest" /> compares: the item's top in the Expanded Gallery, its
+    ///     <see cref="Middle" /> in the Docked Gallery.
+    /// </summary>
+    private double SearchPosition(int index) => _searchesByTop ? _bounds[index].Y : Middle(index);
 
     /// <summary>
     ///     Where a view at <paramref name="offset" /> moves to on its way to <paramref name="target" />, on whole device

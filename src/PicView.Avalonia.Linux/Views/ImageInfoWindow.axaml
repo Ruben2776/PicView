@@ -1,48 +1,45 @@
 <Window
+    BorderBrush="{DynamicResource WindowBorderColor}"
+    BorderThickness="1"
+    ExtendClientAreaTitleBarHeightHint="-1"
+    Height="320"
+    MinHeight="320"
+    MinWidth="400"
+    Title="Loading..."
+    Width="400"
     x:Class="PicView.Avalonia.Linux.Views.ImageInfoWindow"
+    x:DataType="coreVm:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:keybindings="using:PicView.Core.Keybindings"
     xmlns:buttons="clr-namespace:PicView.Avalonia.Views.UC.Buttons;assembly=PicView.Avalonia"
     xmlns:coreVm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
-    xmlns:main="clr-namespace:PicView.Avalonia.Views.Main;assembly=PicView.Avalonia"
-    Title="Loading..."
-    Width="400"
-    Height="320"
-    MinWidth="400"
-    MinHeight="320"
-    x:DataType="coreVm:MainWindowViewModel"
-    BorderBrush="{StaticResource MainBorderColor}"
-    BorderThickness="1"
-    ExtendClientAreaTitleBarHeightHint="-1">
+    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Border
-        x:Name="ParentBorder"
         BorderBrush="{DynamicResource WindowBorderColor}"
         BorderThickness="1"
-        PointerPressed="MoveWindow">
+        PointerPressed="MoveWindow"
+        x:Name="ParentBorder">
         <DockPanel Background="Transparent">
             <DockPanel
-                x:Name="TopWindowBorder"
-                Height="28"
-                Margin="0,-1,-1,0"
-                Background="{DynamicResource WindowBackgroundColor}"
+                Background="{DynamicResource WindowMainBackgroundColor}"
                 DockPanel.Dock="Top"
-                LastChildFill="True">
+                Height="28"
+                LastChildFill="True"
+                Margin="0,-1,-1,0"
+                x:Name="TopWindowBorder">
 
                 <Image
-                    Width="20"
+                    DockPanel.Dock="Left"
                     Height="25"
                     Margin="7,1,7,1"
-                    DockPanel.Dock="Left"
-                    Source="{StaticResource LogoImage}" />
+                    Source="{StaticResource LogoImage}"
+                    Width="20" />
 
 
                 <customControls:IconButton
-                    x:Name="CloseButton"
-                    Width="29"
-                    Background="{DynamicResource MainButtonBackgroundColor}"
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
                     Classes="hover"
                     Click="Close"
                     ClickMode="Release"
@@ -52,13 +49,13 @@
                     IconHeight="10"
                     IconWidth="10"
                     IsRepeatEnabled="False"
-                    WindowDecorationProperties.ElementRole="CloseButton" />
+                    Width="29"
+                    WindowDecorationProperties.ElementRole="CloseButton"
+                    x:Name="CloseButton" />
 
                 <customControls:IconButton
-                    x:Name="MinimizeButton"
-                    Width="29"
-                    Background="{DynamicResource MainButtonBackgroundColor}"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="1,0,1,0"
                     Classes="hover"
                     Click="Minimize"
@@ -68,20 +65,20 @@
                     Foreground="{DynamicResource MainTextColor}"
                     IconHeight="12"
                     IconWidth="12"
-                    IsRepeatEnabled="False" />
+                    IsRepeatEnabled="False"
+                    Width="29"
+                    x:Name="MinimizeButton" />
 
                 <buttons:StarOutlineButtons
-                    x:Name="StarOutlineButtons"
-                    Background="{DynamicResource SecondaryButtonBackgroundColor}"
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
                     DockPanel.Dock="Right"
                     IsEnabled="{CompiledBinding Exif.IsExifAvailable.Value,
-                                                FallbackValue=False}" />
+                                                FallbackValue=False}"
+                    x:Name="StarOutlineButtons" />
 
                 <customControls:IconButton
-                    x:Name="RemoveRatingButton"
-                    Width="35"
-                    Background="{DynamicResource SecondaryButtonBackgroundColor}"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    Background="{DynamicResource WindowButtonBackgroundColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="noBorderHover"
                     Command="{Binding Exif.SetExifRating0Command}"
@@ -92,43 +89,43 @@
                     IconHeight="17"
                     IconWidth="17"
                     IsEnabled="{Binding Exif.IsExifAvailable.Value, FallbackValue=False}"
-                    ToolTip.Tip="{Binding Translation.RemoveStarRating.Value, Mode=OneWay}" />
+                    ToolTip.Tip="{Binding Translation.RemoveStarRating.Value, Mode=OneWay}"
+                    Width="35"
+                    x:Name="RemoveRatingButton" />
 
                 <Rectangle
-                    Width="1"
-                    Height="28"
                     DockPanel.Dock="Right"
-                    Fill="{DynamicResource MainBorderColor}"
-                    IsVisible="{CompiledBinding !InfoWindow.IsExtraButtonsEnabled.Value}" />
+                    Fill="{DynamicResource TitleBarButtonBorder}"
+                    Height="28"
+                    IsVisible="{CompiledBinding !InfoWindow.IsExtraButtonsEnabled.Value}"
+                    Width="1" />
 
                 <customControls:TextIconButton
-                    x:Name="RecycleButton"
-                    Height="28"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="errorHover"
                     ClickMode="Release"
-                    Command="{CompiledBinding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
                     Data="{StaticResource RecycleGeometry}"
                     DockPanel.Dock="Right"
                     Foreground="{DynamicResource MainTextColor}"
+                    Height="28"
                     IconHeight="17"
                     IconMargin="10,0,5,0"
                     IconWidth="17"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull}}"
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
                     IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                     Text="{CompiledBinding Translation.DeleteFile.Value,
                                            Mode=OneWay}"
                     TextMargin="5,0,5,0"
                     TextMaxWidth="{CompiledBinding InfoWindow.ExtraTextBoxMaxWidth.Value}"
                     ToolTip.Tip="{CompiledBinding Translation.DeleteFile.Value,
-                                                  Mode=OneWay}" />
+                                                  Mode=OneWay}"
+                    x:Name="RecycleButton" />
 
                 <customControls:TextIconButton
-                    x:Name="RemoveImageDataButton"
-                    Height="28"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="errorHover"
                     ClickMode="Release"
@@ -136,6 +133,7 @@
                     CommandParameter="{Binding WindowTabs.ActiveTab.Value.FileInfo.Value}"
                     DockPanel.Dock="Right"
                     Foreground="{DynamicResource MainTextColor}"
+                    Height="28"
                     Icon="{StaticResource OffImage}"
                     IconHeight="17"
                     IconMargin="10,0,5,0"
@@ -148,80 +146,80 @@
                     TextMargin="5,0,5,0"
                     TextMaxWidth="{CompiledBinding InfoWindow.TextBoxMaxWidth.Value}"
                     ToolTip.Tip="{CompiledBinding Translation.RemoveImageData.Value,
-                                                  Mode=OneWay}" />
+                                                  Mode=OneWay}"
+                    x:Name="RemoveImageDataButton" />
 
                 <customControls:TextIconButton
-                    x:Name="OptimizeButton"
-                    Height="28"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="noBorderHover"
-                    Command="{Binding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
+                    Command="{Binding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
                     DockPanel.Dock="Right"
                     Foreground="{DynamicResource MainTextColor}"
+                    Height="28"
                     Icon="{StaticResource PortalImage}"
                     IconHeight="17"
                     IconMargin="10,0,5,0"
                     IconWidth="17"
-                    IsEnabled="{Binding WindowTabs.ActiveTab.Value.ShouldOptimizeImageBeEnabled.Value, Mode=OneWay}"
+                    IsEnabled="{Binding Availability.CanOptimize.Value, Mode=OneWay}"
                     IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                     Text="{CompiledBinding Translation.OptimizeImage.Value,
                                            Mode=OneWay}"
                     TextMargin="5,0,5,0"
                     TextMaxWidth="{CompiledBinding InfoWindow.TextBoxMaxWidth.Value}"
                     ToolTip.Tip="{CompiledBinding Translation.OptimizeImage.Value,
-                                                  Mode=OneWay}" />
+                                                  Mode=OneWay}"
+                    x:Name="OptimizeButton" />
 
                 <customControls:TextIconButton
-                    x:Name="OpenWithButton"
-                    Height="28"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="noBorderHover"
-                    Command="{CompiledBinding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.OpenWith}"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.OpenWith}"
                     DockPanel.Dock="Right"
                     Foreground="{DynamicResource MainTextColor}"
+                    Height="28"
                     Icon="{StaticResource OpenExternalImage}"
                     IconHeight="17"
                     IconMargin="10,0,5,0"
                     IconWidth="17"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull}}"
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
                     IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                     Text="{CompiledBinding Translation.OpenWith.Value,
                                            Mode=OneWay}"
                     TextMargin="5,0,5,0"
                     TextMaxWidth="{CompiledBinding InfoWindow.TextBoxMaxWidth.Value}"
                     ToolTip.Tip="{CompiledBinding Translation.OpenWith.Value,
-                                                  Mode=OneWay}" />
+                                                  Mode=OneWay}"
+                    x:Name="OpenWithButton" />
 
                 <customControls:TextIconButton
-                    x:Name="DuplicateButton"
-                    Height="28"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     Classes="noBorderHover"
-                    Command="{CompiledBinding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.DuplicateFile}"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.DuplicateFile}"
                     Data="{StaticResource DuplicateGeometry}"
                     DockPanel.Dock="Right"
                     Foreground="{DynamicResource MainTextColor}"
+                    Height="28"
                     IconHeight="17"
                     IconMargin="10,0,5,0"
                     IconWidth="17"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull}}"
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
                     IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
                     Text="{CompiledBinding Translation.DuplicateFile.Value,
                                            Mode=OneWay}"
                     TextMargin="5,0,5,0"
                     TextMaxWidth="{CompiledBinding InfoWindow.ExtraTextBoxMaxWidth.Value}"
                     ToolTip.Tip="{CompiledBinding Translation.DuplicateFile.Value,
-                                                  Mode=OneWay}" />
+                                                  Mode=OneWay}"
+                    x:Name="DuplicateButton" />
 
                 <customControls:TextIconButton
-                    x:Name="LocateOnDiskButton"
-                    Height="28"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="1,0,1,0"
                     Classes="noBorderHover"
                     Command="{CompiledBinding RunActionCommand}"
@@ -229,18 +227,19 @@
                     Data="{StaticResource ShowInFolderGeometry}"
                     DockPanel.Dock="Right"
                     Foreground="{DynamicResource MainTextColor}"
+                    Height="28"
                     IconHeight="17"
                     IconMargin="10,0,5,0"
                     IconWidth="17"
-                    IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
-                                                Converter={x:Static ObjectConverters.IsNotNull}}"
+                    IsEnabled="{CompiledBinding Availability.HasFile.Value, Mode=OneWay}"
                     IsVisible="{CompiledBinding InfoWindow.IsExtraButtonsEnabled.Value}"
-                    Text="{CompiledBinding Translation.DuplicateFile.Value,
+                    Text="{CompiledBinding Translation.ShowInFolder.Value,
                                            Mode=OneWay}"
                     TextMargin="5,0,5,0"
                     TextMaxWidth="{CompiledBinding InfoWindow.ExtraTextBoxMaxWidth.Value}"
                     ToolTip.Tip="{CompiledBinding Translation.ShowInFolder.Value,
-                                                  Mode=OneWay}" />
+                                                  Mode=OneWay}"
+                    x:Name="LocateOnDiskButton" />
 
                 <TextBlock
                     Classes="txt"
@@ -251,12 +250,12 @@
                     TextAlignment="Center" />
             </DockPanel>
             <Rectangle
-                x:Name="BorderRectangle"
-                Width="{Binding Path=Bounds.Width, ElementName=ParentBorder}"
-                Height="1"
                 DockPanel.Dock="Top"
-                Fill="{DynamicResource MainBorderColor}" />
-            <main:ImageInfoView x:Name="ExifView" Background="{StaticResource NoisyTexture}" />
+                Fill="{DynamicResource TitleBarButtonBorder}"
+                Height="1"
+                Width="{Binding Path=Bounds.Width, ElementName=ParentBorder}"
+                x:Name="BorderRectangle" />
+            <Border Background="{DynamicResource NoisyTexture}" x:Name="ToolHost" />
         </DockPanel>
     </Border>
 </Window>

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.DebugTools;
+using PicView.Core.FileHistory;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.ViewModels;
@@ -21,7 +22,7 @@ public static class UINavigationHelper
 
         vm.TopTitlebarViewModel.DropDownMenu.IsDropDownMenuVisible.Value = false;
 
-        var core = await Dispatcher.UIThread.InvokeAsync(() => Application.Current?.DataContext as CoreViewModel);
+        var core = await Dispatcher.UIThread.InvokeAsync(() => Application.Current.DataContext as CoreViewModel);
         if (core is null)
         {
             return;
@@ -53,7 +54,7 @@ public static class UINavigationHelper
 
     public static async Task OpenLastFile(MainWindow mainWindow, MainWindowViewModel vm)
     {
-        await OpenPathAsync(mainWindow, vm, Settings.StartUp.LastFile).ConfigureAwait(false);
+        await OpenPathAsync(mainWindow, vm, FileHistoryManager.LastFile).ConfigureAwait(false);
     }
 
     private static async ValueTask StepAsync(MainWindow mainWindow, MainWindowViewModel vm, bool forwards)
@@ -101,7 +102,7 @@ public static class UINavigationHelper
                     tab.SourceURL = entry.Path;
                 }
 
-                UpdateImage.SetSingleImage(vm, mainWindow, entry.Model!, entry.SingleImageType, entry.Title ?? string.Empty);
+                UpdateImage.SetSingleImage(vm, entry.Model!, entry.SingleImageType, entry.Title ?? string.Empty);
                 break;
             case ViewHistoryKind.File:
                 if (entry.Page >= 0)

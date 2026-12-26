@@ -23,34 +23,34 @@ public partial class QuickSettingsDialog : AnimatedPopUp
     {
         Observable.FromEventHandler<RoutedEventArgs>(h => AllSettingsButton.Click += h,
                 h => AllSettingsButton.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
                 // Taken before closing, which takes the dialog out of its window
-                var vm = (TopLevel.GetTopLevel(this) as MainWindow)?.ViewModel;
-                _ = AnimatedClosing();
+                var vm = (TopLevel.GetTopLevel(self) as MainWindow)?.ViewModel;
+                _ = self.AnimatedClosing();
                 if (vm is null)
                 {
                     return;
                 }
 
                 await vm.ActionRunner.Run(Actions.SettingsWindow).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(QuickSettingsDialog), Actions.SettingsWindow))
+            }, DebugHelper.LogError<QuickSettingsDialog>(nameof(QuickSettingsDialog), Actions.SettingsWindow))
             .AddTo(ref _disposables);
         
         Observable.FromEventHandler<RoutedEventArgs>(h => AboutButton.Click += h,
                 h => AboutButton.Click -= h)
-            .SubscribeAwait(async (_, _) =>
+            .SubscribeAwait(this, static async (_, self, _) =>
             {
                 // Taken before closing, which takes the dialog out of its window
-                var vm = (TopLevel.GetTopLevel(this) as MainWindow)?.ViewModel;
-                _ = AnimatedClosing();
+                var vm = (TopLevel.GetTopLevel(self) as MainWindow)?.ViewModel;
+                _ = self.AnimatedClosing();
                 if (vm is null)
                 {
                     return;
                 }
 
                 await vm.ActionRunner.Run(Actions.AboutWindow).ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(QuickSettingsDialog), Actions.AboutWindow))
+            }, DebugHelper.LogError<QuickSettingsDialog>(nameof(QuickSettingsDialog), Actions.AboutWindow))
             .AddTo(ref _disposables);
     }
 

@@ -1,19 +1,19 @@
 ﻿using Avalonia.Controls;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.Printing;
 using PicView.Avalonia.MacOS.PlatformUpdate;
-using PicView.Avalonia.MacOS.Views;
 using PicView.Avalonia.MacOS.Printing;
+using PicView.Avalonia.MacOS.Views;
+using PicView.Avalonia.Printing;
+using PicView.Core.Config;
 using PicView.Core.Update;
 using PicView.Core.ViewModels;
-using PicView.Core.Config;
 
 namespace PicView.Avalonia.MacOS.WindowImpl;
 
 public class MacWindowProvider : IWindowProvider
 {
-    public MainWindow CreateMainWindow(TabViewModel? firstTab = null) => new MacMainWindow(null, firstTab);
+    public MainWindow CreateMainWindow(TabViewModel? firstTab = null, WindowSettings? windowSettings = null) => new MacMainWindow(null, firstTab, windowSettings);
 
     public IWindowModeAdapter CreateWindowModeAdapter() => new MacWindowModeAdapter();
 
@@ -23,9 +23,10 @@ public class MacWindowProvider : IWindowProvider
     
     public Window CreateFileAssociationsWindow() => null!;
 
-    public Window CreateConvertWindow() => new ConvertWindow();
 
-    public Window CreateEffectsWindow() => new EffectsWindow();
+    public Window CreateCropWindow(MainWindowViewModel vm) => new CropWindow(vm);
+
+    public Window CreateEffectsWindow(MainWindowViewModel vm) => new EffectsWindow(vm);
 
     public Window CreateImageInfoWindow(MainWindowViewModel vm) => new ImageInfoWindow(vm);
 
@@ -41,6 +42,6 @@ public class MacWindowProvider : IWindowProvider
 
     public async Task HandlePlatformUpdate(UpdateInfo updateInfo, string tempPath)
     {
-        await MacUpdateHelper.HandleMacOSUpdate(updateInfo, tempPath);
+        await MacUpdateHelper.HandleMacOSUpdate(updateInfo, tempPath).ConfigureAwait(false);
     }
 }

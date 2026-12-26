@@ -1,55 +1,37 @@
-﻿using Avalonia;
-using Avalonia.Controls;
+using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using ImageMagick;
-using PicView.Avalonia.Animations;
-using PicView.Avalonia.Clipboard;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.ImageHandling;
-using PicView.Avalonia.Views.UC;
-using PicView.Avalonia.WindowBehavior;
+using PicView.Avalonia.ImageTransformations;
 using PicView.Core.DebugTools;
-using PicView.Core.Gallery;
+using PicView.Core.ImageTransformations;
 using PicView.Core.IPlatform;
+using PicView.Core.Keybindings;
 using PicView.Core.Localization;
-using PicView.Core.Preloading;
+using PicView.Core.Saving;
 using PicView.Core.ViewModels;
 using R3;
+using Orientation = PicView.Core.ImageTransformations.Orientation;
 
 namespace PicView.Avalonia.Crop;
 
 public class CropService(TabViewModel tabViewModel, MainWindow mainWindow) : ICropService
 {
     public bool IsCropping { get; private set; }
-    
-    private object? _backUpView;
 
     public async Task StartCropControlAsync()
     {
-        if (!CropManager.SetIfCropEnabled(mainWindow) || mainWindow.DataContext is not MainWindowViewModel vm)
+        if (mainWindow.DataContext is not MainWindowViewModel vm || !vm.Availability.Allows(Actions.Crop))
         {
             return;
         }
-        
-        _backUpView = tabViewModel.CurrentView.Value;
 
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            // Cropping hides the gallery, so fit before reading the size the crop area takes
-            tabViewModel.Crop = new CropViewModel();
-            mainWindow.WindowFitter.Refit();
-            tabViewModel.Crop.AspectRatio = tabViewModel.Zoom.FitScale;
-
-            var cropControl = new CropControl
-            {
-                DataContext = tabViewModel,
-                Width = vm.ImageWidth.CurrentValue,
-                Height = vm.ImageHeight.CurrentValue,
-                Margin = new Thickness(0)
-            };
-            tabViewModel.CurrentView.Value = cropControl;
+            tabViewModel.Crop = new CropViewModel(tabViewModel.Zoom, tabViewModel.Model.PixelWidth,
+                tabViewModel.Model.PixelHeight, tabViewModel.Orientation);
         });
 
         IsCropping = true;
@@ -58,20 +40,20 @@ public class CropService(TabViewModel tabViewModel, MainWindow mainWindow) : ICr
 
         if (tabViewModel.Crop is not null)
         {
-            tabViewModel.Crop.CloseCropCommand.Subscribe(_ =>
+            tabViewModel.Crop.CloseCropCommand.Subscribe(this, static (_, self) =>
             {
-                CloseCropControl();
-            },DebugHelper.LogError(nameof(CropService), nameof(CloseCropControl)));
+                self.CloseCropControl();
+            }, DebugHelper.LogError<CropService>(nameof(CropService), nameof(CloseCropControl)));
             
-            tabViewModel.Crop.CopyCropImageCommand.SubscribeAwait(async (_, _) =>
+            tabViewModel.Crop.CopyCropImageCommand.SubscribeAwait(this, static async (_, self, _) =>
             {
-                await CopyCroppedImageAsync().ConfigureAwait(false);
-            },DebugHelper.LogError(nameof(CropService), nameof(CloseCropControl)));
+                await self.CopyCroppedImageAsync().ConfigureAwait(false);
+            }, DebugHelper.LogError<CropService>(nameof(CropService), nameof(CloseCropControl)));
             
-            tabViewModel.Crop.CropImageCommand.SubscribeAwait(async (_, _) =>
+            tabViewModel.Crop.CropImageCommand.SubscribeAwait(this, static async (_, self, _) =>
             {
-                await SaveCropAsAsync().ConfigureAwait(false);
-            },DebugHelper.LogError(nameof(CropService), nameof(CloseCropControl)));
+                await self.SaveCropAsAsync().ConfigureAwait(false);
+            }, DebugHelper.LogError<CropService>(nameof(CropService), nameof(CloseCropControl)));
         }
     }
 
@@ -90,28 +72,37 @@ public class CropService(TabViewModel tabViewModel, MainWindow mainWindow) : ICr
             return null;
         }
 
-        var x = Convert.ToInt32(tabViewModel.Crop.SelectionX.CurrentValue / tabViewModel.Crop.AspectRatio);
-        var y = Convert.ToInt32(tabViewModel.Crop.SelectionY.CurrentValue / tabViewModel.Crop.AspectRatio);
-        var rect = new PixelRect(x, y, (int)tabViewModel.Crop.PixelSelectionWidth.CurrentValue, (int)tabViewModel.Crop.PixelSelectionHeight.CurrentValue);
+        return RenderSelection(sourceBitmap, tabViewModel.Crop);
+    }
 
-        var croppedBitmap = new CroppedBitmap(sourceBitmap, rect);
-        return BitmapHelper.ConvertCroppedBitmapToBitmap(croppedBitmap);
+    /// <summary>
+    /// The crop's selection of <paramref name="source"/> as shown, with the crop's turn and flip in its pixels.
+    /// </summary>
+    internal static Bitmap RenderSelection(Bitmap source, CropViewModel crop)
+    {
+        var area = crop.SourceSelection;
+        var cut = BitmapHelper.ConvertCroppedBitmapToBitmap(
+            new CroppedBitmap(source, new PixelRect(area.X, area.Y, (int)area.Width, (int)area.Height)));
+        if (crop.Orientation == Orientation.Upright)
+        {
+            return cut;
+        }
+
+        // The turned copy is not disposed by callers, since pasting in PicView can show that same bitmap in a tab
+        var turned = OrientedBitmap.Render(cut, crop.Orientation);
+        cut.Dispose();
+        return turned;
     }
 
     public void CloseCropControl()
     {
-        if (_backUpView is not null)
-        {
-            tabViewModel.CurrentView.Value = _backUpView;
-            _backUpView = null;
-        }
-
         IsCropping = false;
-        
-        tabViewModel.Crop = null;
 
-        // Leaving crop shows the gallery again, if the tab has one
-        mainWindow.WindowFitter.Refit();
+        // Taken off the tab first, so the tab's view and everything that reads the tab's crop is done with it, then
+        // disposed, so it stops following the tab's Orientation and its commands end the service's subscriptions
+        var crop = tabViewModel.Crop;
+        tabViewModel.Crop = null;
+        crop?.Dispose();
     }
 
     public async Task SaveCropAsAsync()
@@ -120,87 +111,47 @@ public class CropService(TabViewModel tabViewModel, MainWindow mainWindow) : ICr
         {
             return;
         }
-        
-        var (fileName, fileInfo, bitmap) = PrepareCropData();
-        
-        var saveFileDialogResult = await FilePicker.PickFileForSavingAsync(fileName).ConfigureAwait(false);
-        if (saveFileDialogResult is null)
+
+        // A Single Image, such as a pasted one, has no file, so its crop is offered as a new PNG
+        var suggested = tabViewModel.FileInfo.CurrentValue is { Exists: true } file
+            ? file.FullName
+            : $"{TranslationManager.Translation.Crop} {Random.Shared.Next(9999)}.png";
+        var picked = await FilePicker.PickFileForSavingAsync(suggested).ConfigureAwait(false);
+        if (picked is null)
         {
             return;
         }
-        await SaveCroppedImage(saveFileDialogResult, fileInfo, bitmap).ConfigureAwait(false);
-    }
 
-    private async Task SaveCroppedImage(string fileName, FileInfo fileInfo, Bitmap bitmap)
-    {
         var vm = await Dispatcher.UIThread.InvokeAsync(() => mainWindow.DataContext as MainWindowViewModel);
         if (vm is null)
         {
             return;
         }
-        vm.IsLoadingIndicatorShown.Value = true;
-        await SaveImage(fileName, fileInfo, bitmap).ConfigureAwait(false);
-        if (string.Equals(tabViewModel.FileInfo.Value.FullName, fileName, StringComparison.Ordinal))
+
+        await SaveCropToAsync(vm.Core.Writer, picked).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Writes the crop's selection of the tab's file, or of its Single Image, to <paramref name="path"/> through the save
+    /// module, over the file itself when that is the path, then closes the crop. A file already at the path gets the
+    /// module's Recycle Bin Backup. The crop stays open when nothing was written.
+    /// </summary>
+    internal async Task<bool> SaveCropToAsync(ShownFileWriter writer, string path)
+    {
+        if (tabViewModel.Crop is not { } crop)
         {
-            var newModel = await GetImageModel.GetImageModelAsync(fileInfo).ConfigureAwait(false);
-            tabViewModel.ImageIterator.Cache.Put(tabViewModel.Id, fileInfo, newModel);
-            tabViewModel.Display(newModel, tabViewModel.SecondaryModel);
+            return false;
         }
-        
+
+        var job = new ShownFileWrite(WriteSource.Unedited, new WriteEdits(Cut: crop.SourceSelection),
+            new WriteDestination.Copy(path));
+        var result = await writer.WriteAsync(tabViewModel, job).ConfigureAwait(false);
+        if (result.Outcome is not WriteOutcome.Written)
+        {
+            return false;
+        }
+
         await Dispatcher.UIThread.InvokeAsync(CloseCropControl);
-        vm.IsLoadingIndicatorShown.Value = false;
-    }
-
-    private (string fileName, FileInfo? fileInfo, Bitmap? bitmap) PrepareCropData()
-    {
-        if (tabViewModel.FileInfo is null || !tabViewModel.FileInfo.CurrentValue.Exists)
-        {
-            return CreateNewCroppedImage();
-        }
-
-        return (tabViewModel.FileInfo.Value.FullName, tabViewModel.FileInfo.Value, null);
-    }
-
-    private (string fileName, FileInfo fileInfo, Bitmap bitmap) CreateNewCroppedImage()
-    {
-        var fileName = $"{TranslationManager.Translation.Crop} {new Random().Next(9999)}.png";
-        var crop = tabViewModel.Crop!;
-        var x = Convert.ToInt32(crop.SelectionX.CurrentValue / crop.AspectRatio);
-        var y = Convert.ToInt32(crop.SelectionY.CurrentValue / crop.AspectRatio);
-        var width = (int)crop.PixelSelectionWidth.CurrentValue;
-        var height = (int)crop.PixelSelectionHeight.CurrentValue;
-        var croppedBitmap = new CroppedBitmap(tabViewModel.Image.CurrentValue as Bitmap, new PixelRect(x, y, width, height));
-        var bitmap = BitmapHelper.ConvertCroppedBitmapToBitmap(croppedBitmap);
-        return (fileName, new FileInfo(fileName), bitmap);
-    }
-
-    private async ValueTask<Bitmap?> SaveImage(string saveFilePath, FileInfo? fileInfo, Bitmap? bitmap)
-    {
-        if (bitmap is not null)
-        {
-            bitmap.Save(saveFilePath, PngBitmapEncoderOptions.Default);
-            return bitmap;
-        }
-
-        if (fileInfo is not null && tabViewModel.Crop is not null)
-        {
-            return await SaveWithMagickImage(tabViewModel.Crop, saveFilePath, fileInfo).ConfigureAwait(false);
-        }
-
-        return null;
-    }
-
-    private static async ValueTask<Bitmap> SaveWithMagickImage(CropViewModel crop, string saveFilePath, FileInfo fileInfo)
-    {
-        using var image = new MagickImage(fileInfo.FullName);
-        var x = Convert.ToInt32(crop.SelectionX.CurrentValue / crop.AspectRatio);
-        var y = Convert.ToInt32(crop.SelectionY.CurrentValue / crop.AspectRatio);
-        var width = crop.PixelSelectionWidth.CurrentValue;
-        var height = crop.PixelSelectionHeight.CurrentValue;
-        var geometry = new MagickGeometry(x, y, width, height);
-
-        image.Crop(geometry);
-        await image.WriteAsync(saveFilePath).ConfigureAwait(false);
-        return image.ToWriteableBitmap();
+        return true;
     }
 }

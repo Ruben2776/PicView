@@ -1,0 +1,58 @@
+<customControls:AnimatedPopUp
+    ClickingOutsideCloses="True"
+    x:Class="PicView.Avalonia.Views.UC.Interactable.DateTimePopup"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:interactable="clr-namespace:PicView.Avalonia.Views.UC.Interactable"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--  Shrinks, keeping the layout, when Image Info is narrower or shorter than the pop-up  -->
+    <Viewbox StretchDirection="DownOnly" x:Name="Fit">
+        <StackPanel HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" x:Name="PickersRow">
+                <Calendar
+                    AllowTapRangeSelection="True"
+                    Background="{DynamicResource MenuBackgroundColor}"
+                    BorderBrush="{DynamicResource MenuBorderColor}"
+                    BorderThickness="1,1,1,0"
+                    CornerRadius="4,0,0,0"
+                    DisplayDateStart="1601/01/01"
+                    Height="336"
+                    Width="330"
+                    x:Name="PartCalendar" />
+                <interactable:AnalogClock x:Name="Clock" />
+            </StackPanel>
+            <Border
+                Background="{DynamicResource MenuBackgroundColor}"
+                BorderBrush="{DynamicResource MenuBorderColor}"
+                BorderThickness="1"
+                CornerRadius="0,0,4,4">
+                <Grid ColumnDefinitions="*,*">
+                    <customControls:IconButton
+                        Background="Transparent"
+                        Classes="MenuItemHover"
+                        CornerRadius="0,0,0,4"
+                        Data="{StaticResource CloseGeometry}"
+                        Foreground="{DynamicResource MainTextColor}"
+                        Grid.Column="0"
+                        Height="30"
+                        HorizontalAlignment="Stretch"
+                        IconHeight="12"
+                        IconWidth="12"
+                        x:Name="CancelButton" />
+                    <customControls:IconButton
+                        Background="{DynamicResource AccentColor}"
+                        Classes="PrimaryBtnHover"
+                        CornerRadius="0,0,4,0"
+                        Foreground="{DynamicResource AccentButtonForegroundColor}"
+                        Grid.Column="1"
+                        Height="30"
+                        HorizontalAlignment="Stretch"
+                        Icon="{StaticResource CheckmarkImage}"
+                        IconHeight="14"
+                        IconWidth="14"
+                        x:Name="AcceptButton" />
+                </Grid>
+            </Border>
+        </StackPanel>
+    </Viewbox>
+</customControls:AnimatedPopUp>

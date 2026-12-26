@@ -1,336 +1,568 @@
 <UserControl
     x:Class="PicView.Avalonia.Views.Config.GallerySettingsView"
+    x:DataType="viewModels:CoreViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:gallery="clr-namespace:PicView.Core.Gallery;assembly=PicView.Core"
-    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:previews="clr-namespace:PicView.Avalonia.Views.UC.Previews"
     xmlns:ui="clr-namespace:PicView.Avalonia.UI"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
-    x:DataType="viewModels:CoreViewModel">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <StackPanel HorizontalAlignment="Center">
 
         <StackPanel Classes="searchHeader">
             <Image
-                Width="18"
                 Height="18"
-                Source="{StaticResource GalleryImage}" />
+                Source="{StaticResource GalleryImage}"
+                Width="18" />
             <TextBlock
-                Margin="0,20,0,20"
                 Classes="txt bold"
+                Margin="0,20,0,20"
                 Text="{CompiledBinding Translation.GallerySettings.Value,
                                        Mode=OneWay}" />
         </StackPanel>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.GalleryDockSearchTags}" Classes="searchBorder">
-            <StackPanel>
-                <customControls:TextIconButton
-                    x:Name="ShowBottomDockedGalleryButton"
-                    Padding="9,8,8,8"
-                    Classes="MenuItemHover settingsTextIconButton"
+        <Border Classes="searchBorder" ui:SearchProperties.Key="HideDockedGallery">
+            <customControls:TextIconButton
+                Classes="MenuItemHover settingsTextIconButton"
+                Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.ToggleDockedCommand}"
+                Data="{StaticResource CloseGeometry}"
+                IconHeight="12"
+                IconMargin="7,0,7,0"
+                IconWidth="12"
+                IsEnabled="{Binding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsDocked.Value}"
+                Margin="6"
+                Text="{CompiledBinding Translation.HideDockedGallery.Value,
+                                       Mode=OneWay}"
+                TextMargin="5,0,5,0"
+                TextMaxWidth="240"
+                x:Name="HideDockedGalleryButton" />
+        </Border>
+
+        <Border Classes="searchBorder" ui:SearchProperties.Key="ShowDockedGallery">
+            <customControls:TextIconButton
+                Classes="MenuItemHover settingsTextIconButton"
+                Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.ToggleDockedCommand}"
+                Icon="{StaticResource GalleryImage}"
+                IconHeight="16"
+                IconMargin="7,0,7,0"
+                IconWidth="16"
+                IsEnabled="{Binding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsDocked.Value}"
+                Margin="6"
+                Text="{CompiledBinding Translation.ShowDockedGallery.Value,
+                                       Mode=OneWay}"
+                TextMargin="5,0,5,0"
+                TextMaxWidth="240"
+                x:Name="ShowDockedGalleryButton" />
+        </Border>
+
+        <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryDockPosition">
+            <StackPanel IsEnabled="{Binding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsDocked.Value}">
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsBottomDocked.Value}"
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.DockAtCommand}"
                     CommandParameter="{x:Static gallery:GalleryDockPosition.Bottom}"
-                    Icon="{StaticResource GalleryImage}"
-                    IconHeight="16"
-                    IconMargin="0,0,7,0"
-                    IconWidth="16"
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsBottomDocked.Value}"
-                    Text="{CompiledBinding Translation.ShowDockedGalleryAtBottom.Value,
-                                           Mode=OneWay}"
-                    TextMargin="5,0,5,0"
-                    TextMaxWidth="240" />
+                    x:Name="ShowBottomDockedGalleryButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Bottom}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.ShowDockedGalleryAtBottom.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
 
-                <customControls:TextIconButton
-                    x:Name="ShowTopDockedGalleryButton"
-                    Padding="9,8,8,8"
-                    Classes="MenuItemHover settingsTextIconButton"
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsTopDocked.Value}"
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.DockAtCommand}"
                     CommandParameter="{x:Static gallery:GalleryDockPosition.Top}"
-                    Icon="{StaticResource GalleryImage}"
-                    IconHeight="16"
-                    IconMargin="0,0,7,0"
-                    IconWidth="16"
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsTopDocked.Value}"
-                    Text="{CompiledBinding Translation.ShowDockedGalleryAtTop.Value,
-                                           Mode=OneWay}"
-                    TextMargin="5,0,5,0"
-                    TextMaxWidth="240" />
+                    x:Name="ShowTopDockedGalleryButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Top}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.ShowDockedGalleryAtTop.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
 
-                <customControls:TextIconButton
-                    x:Name="ShowRightDockedGalleryButton"
-                    Padding="9,8,8,8"
-                    Classes="MenuItemHover settingsTextIconButton"
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsRightDocked.Value}"
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.DockAtCommand}"
                     CommandParameter="{x:Static gallery:GalleryDockPosition.Right}"
-                    Icon="{StaticResource GalleryImage}"
-                    IconHeight="16"
-                    IconMargin="0,0,7,0"
-                    IconWidth="16"
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsRightDocked.Value}"
-                    Text="{CompiledBinding Translation.ShowDockedGalleryToTheRight.Value,
-                                           Mode=OneWay}"
-                    TextMargin="5,0,5,0"
-                    TextMaxWidth="240" />
+                    x:Name="ShowRightDockedGalleryButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Right}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.ShowDockedGalleryToTheRight.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
 
-                <customControls:TextIconButton
-                    x:Name="ShowLeftDockedGalleryButton"
-                    Padding="9,8,8,8"
-                    Classes="MenuItemHover settingsTextIconButton"
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsLeftDocked.Value}"
                     Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.DockAtCommand}"
                     CommandParameter="{x:Static gallery:GalleryDockPosition.Left}"
-                    Icon="{StaticResource GalleryImage}"
-                    IconHeight="16"
-                    IconMargin="0,0,7,0"
-                    IconWidth="16"
                     IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsLeftDocked.Value}"
-                    Text="{CompiledBinding Translation.ShowDockedGalleryToTheLeft.Value,
-                                           Mode=OneWay}"
-                    TextMargin="5,0,5,0"
-                    TextMaxWidth="240" />
+                    x:Name="ShowLeftDockedGalleryButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryDockPreview Position="{x:Static gallery:GalleryDockPosition.Left}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.ShowDockedGalleryToTheLeft.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.GalleryVisibilitySearchTags}" Classes="searchBorder">
-            <StackPanel>
-                <customControls:TextIconButton
-                    x:Name="ToggleDockedGalleryButton"
-                    Margin="6"
-                    Classes="MenuItemHover settingsTextIconButton"
-                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.ToggleDockedCommand}"
-                    Icon="{StaticResource GalleryImage}"
-                    IconHeight="16"
-                    IconMargin="7,0,7,0"
-                    IconWidth="16"
-                    Text="{CompiledBinding MainWindows.ActiveWindow.Value.DockedGalleryToggleHeader.Value,
-                                           Mode=OneWay}"
-                    TextMargin="5,0,5,0"
-                    TextMaxWidth="240" />
-
-                <customControls:TextToggleButton
-                    x:Name="MotionPhotoBadgesToggleButton"
-                    Classes="MenuItemHover settingsToggleButton"
-                    IsChecked="{CompiledBinding GallerySettings.ShowMotionPhotoBadges.Value,
-                                                Mode=TwoWay}"
-                    Text="{CompiledBinding Translation.ShowMotionPhotoBadges.Value,
-                                           Mode=OneWay}" />
-            </StackPanel>
-        </Border>
-
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.GallerySizeSearchTags}" Classes="searchBorder">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="DockedGalleryItemSize">
             <StackPanel>
 
                 <TextBlock
-                    MaxWidth="300"
+                    Classes="txt bold"
+                    FontSize="12"
                     Margin="0,10,0,10"
-                    Classes="txt"
+                    MaxWidth="300"
                     Text="{CompiledBinding Translation.DockedGalleryItemSize.Value,
                                            Mode=OneWay}" />
+
+                <previews:GalleryDockPreview
+                    HorizontalAlignment="Center"
+                    Icon="{StaticResource ScalingImage}"
+                    IconSize="22"
+                    Position="{x:Static gallery:GalleryDockPosition.Bottom}"
+                    x:Name="DockedGallerySizePreview" />
+
                 <customControls:CustomSlider
-                    x:Name="DockedGallerySlider"
-                    Width="300"
                     Height="30"
-                    Margin="0,1,0,1"
                     HorizontalAlignment="Center"
                     IsSnapToTickEnabled="True"
+                    Margin="0,5,0,1"
                     Maximum="{CompiledBinding GallerySettings.DockedGalleryMaxItemSize.Value}"
                     Minimum="{CompiledBinding GallerySettings.DockedGalleryMinItemSize.Value}"
                     TickFrequency="1"
                     TickPlacement="BottomRight"
-                    Value="{CompiledBinding GallerySettings.DockedGalleryItemSize.Value}" />
+                    Value="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.DockedGalleryItemSize.Value}"
+                    Width="300"
+                    x:Name="DockedGallerySlider" />
 
                 <TextBlock
+                    Classes="txt"
                     Margin="0,0,0,15"
-                    Classes="txt"
-                    Text="{CompiledBinding GallerySettings.DockedGalleryItemSize.Value,
+                    Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.DockedGalleryItemSize.Value,
                                            Mode=OneWay}" />
+            </StackPanel>
+        </Border>
 
+        <Border Classes="searchBorder" ui:SearchProperties.Key="ExpandedGalleryItemSize">
+            <StackPanel>
                 <TextBlock
-                    MaxWidth="300"
+                    Classes="txt bold"
+                    FontSize="12"
                     Margin="0,10,0,10"
-                    Classes="txt"
-                    FontFamily="/Assets/Fonts/Roboto-Bold.ttf#Roboto"
+                    MaxWidth="300"
                     Text="{CompiledBinding Translation.ExpandedGalleryItemSize.Value,
                                            Mode=OneWay}" />
+
+                <previews:GalleryMasonryPreview
+                    HorizontalAlignment="Center"
+                    Icon="{StaticResource ScalingImage}"
+                    x:Name="ExpandedGallerySizePreview" />
+
                 <customControls:CustomSlider
-                    x:Name="ExpandedGallerySlider"
-                    Width="300"
                     Height="30"
-                    Margin="0,1,0,1"
                     HorizontalAlignment="Center"
                     IsSnapToTickEnabled="True"
+                    Margin="0,5,0,1"
                     Maximum="{CompiledBinding GallerySettings.ExpandedGalleryMaxItemSize.Value}"
                     Minimum="{CompiledBinding GallerySettings.ExpandedGalleryMinItemSize.Value}"
                     TickFrequency="1"
                     TickPlacement="BottomRight"
-                    Value="{CompiledBinding GallerySettings.ExpandedGalleryItemSize.Value}" />
+                    Value="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.ExpandedGalleryItemSize.Value}"
+                    Width="300"
+                    x:Name="ExpandedGallerySlider" />
 
                 <TextBlock
+                    Classes="txt"
                     Margin="0,0,0,15"
-                    Classes="txt"
-                    Text="{CompiledBinding GallerySettings.ExpandedGalleryItemSize.Value,
+                    Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.ExpandedGalleryItemSize.Value,
                                            Mode=OneWay}" />
+            </StackPanel>
+        </Border>
 
+        <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryItemSpacing">
+            <StackPanel>
                 <TextBlock
-                    MaxWidth="300"
+                    Classes="txt bold"
+                    FontSize="12"
                     Margin="0,10,0,10"
-                    Classes="txt"
+                    MaxWidth="300"
                     Text="{CompiledBinding Translation.ItemSpacing.Value,
                                            Mode=OneWay}" />
+
+                <previews:GalleryMasonryPreview
+                    HorizontalAlignment="Center"
+                    Icon="{StaticResource AlignHorizontalSpaceAroundImage}"
+                    x:Name="ItemSpacingPreview" />
+
                 <customControls:CustomSlider
-                    Width="300"
                     Height="30"
-                    Margin="0,1,0,1"
                     HorizontalAlignment="Center"
                     IsSnapToTickEnabled="True"
-                    Maximum="70"
-                    Minimum="0"
+                    Margin="0,5,0,1"
+                    Maximum="{x:Static gallery:GalleryDefaults.MaxItemSpacing}"
+                    Minimum="{x:Static gallery:GalleryDefaults.MinItemSpacing}"
                     TickFrequency="1"
                     TickPlacement="BottomRight"
-                    Value="{CompiledBinding GallerySettings.GalleryItemSpacing.Value}" />
+                    Value="{CompiledBinding GallerySettings.GalleryItemSpacing.Value}"
+                    Width="300"
+                    x:Name="ItemSpacingSlider" />
 
                 <TextBlock
-                    Margin="0,0,0,15"
                     Classes="txt"
+                    Margin="0,0,0,15"
                     Text="{CompiledBinding GallerySettings.GalleryItemSpacing.Value,
                                            Mode=OneWay}" />
+            </StackPanel>
+        </Border>
 
+        <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryLineSpacing">
+            <StackPanel>
                 <TextBlock
-                    MaxWidth="300"
+                    Classes="txt bold"
+                    FontSize="12"
                     Margin="0,10,0,10"
-                    Classes="txt"
+                    MaxWidth="300"
                     Text="{CompiledBinding Translation.LineSpacing.Value,
                                            Mode=OneWay}" />
+
+                <previews:GalleryMasonryPreview
+                    HorizontalAlignment="Center"
+                    Icon="{StaticResource AlignVerticalSpaceAroundImage}"
+                    x:Name="LineSpacingPreview" />
+
                 <customControls:CustomSlider
-                    Width="300"
                     Height="30"
-                    Margin="0,1,0,1"
                     HorizontalAlignment="Center"
                     IsSnapToTickEnabled="True"
-                    Maximum="70"
-                    Minimum="0"
+                    Margin="0,5,0,1"
+                    Maximum="{x:Static gallery:GalleryDefaults.MaxLineSpacing}"
+                    Minimum="{x:Static gallery:GalleryDefaults.MinLineSpacing}"
                     TickFrequency="1"
                     TickPlacement="BottomRight"
-                    Value="{CompiledBinding GallerySettings.GalleryLineSpacing.Value}" />
+                    Value="{CompiledBinding GallerySettings.GalleryLineSpacing.Value}"
+                    Width="300"
+                    x:Name="LineSpacingSlider" />
 
                 <TextBlock
-                    Margin="0,0,0,15"
                     Classes="txt"
+                    Margin="0,0,0,15"
                     Text="{CompiledBinding GallerySettings.GalleryLineSpacing.Value,
                                            Mode=OneWay}" />
             </StackPanel>
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.GalleryStretchSearchTags}" Classes="searchBorder">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryDisplayMode">
             <StackPanel>
                 <TextBlock
-                    MaxWidth="300"
+                    Classes="txt bold"
                     Margin="0,10,0,15"
-                    Classes="txt"
-                    FontFamily="/Assets/Fonts/Roboto-Bold.ttf#Roboto"
-                    Text="{CompiledBinding Translation.GalleryThumbnailStretch.Value,
-                                           Mode=OneWay}" />
-                <ComboBox
-                    x:Name="FullGalleryComboBox"
-                    Width="300"
-                    Margin="0,5,0,15"
-                    Padding="5,7,0,7"
-                    BorderThickness="1"
-                    FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
-                    Foreground="{DynamicResource MainTextColor}"
-                    SelectionChanged="StretchComboBox_OnSelectionChanged">
-                    <ComboBoxItem
-                        x:Name="FullGalleryUniformItem"
-                        Content="{CompiledBinding Translation.Uniform.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.Uniform}" />
-                    <ComboBoxItem
-                        x:Name="FullGalleryUniformToFillItem"
-                        Content="{CompiledBinding Translation.UniformToFill.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.UniformToFill}" />
-                    <ComboBoxItem
-                        x:Name="FullGallerySquareItem"
-                        Content="{CompiledBinding Translation.Square.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.Square}" />
-                    <ComboBoxItem
-                        x:Name="FullGalleryFillSquareItem"
-                        Content="{CompiledBinding Translation.FillSquare.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.FillSquare}" />
-                </ComboBox>
-
-                <TextBlock
                     MaxWidth="300"
-                    Margin="0,3,0,15"
-                    Classes="txt"
-                    FontFamily="/Assets/Fonts/Roboto-Bold.ttf#Roboto"
+                    Text="{CompiledBinding Translation.GalleryDisplayMode.Value,
+                                           Mode=OneWay}" />
+
+                <!--  Grid  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeGrid.Value}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedDisplayModeCommand}"
+                    CommandParameter="{x:Static gallery:GalleryDisplayMode.Grid}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeGrid.Value}"
+                    x:Name="DisplayModeGridButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryGridPreview Icon="{StaticResource LayoutGridImage}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.Grid.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <!--  Masonry  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeMasonry.Value}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedDisplayModeCommand}"
+                    CommandParameter="{x:Static gallery:GalleryDisplayMode.Masonry}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeMasonry.Value}"
+                    x:Name="DisplayModeMasonryButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryMasonryPreview Icon="{StaticResource LayoutPanelLeftImage}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.Masonry.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <!--  Rows  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeRows.Value}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedDisplayModeCommand}"
+                    CommandParameter="{x:Static gallery:GalleryDisplayMode.Rows}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeRows.Value}"
+                    x:Name="DisplayModeRowsButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryRowsPreview Icon="{StaticResource LayoutPanelTopImage}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.Rows.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="searchBorder" ui:SearchProperties.Key="GridThumbnailStretch">
+            <StackPanel>
+                <TextBlock
+                    Classes="txt bold"
+                    Margin="0,10,0,15"
+                    MaxWidth="300"
+                    Text="{CompiledBinding Translation.GridThumbnailStretch.Value,
+                                           Mode=OneWay}" />
+
+                <!--  Only the Grid display mode stretches its thumbnails, so in the others every one is disabled  -->
+                <StackPanel IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedDisplayModeGrid.Value}">
+                    <!--  Uniform  -->
+                    <Button
+                        Classes="galleryDockButton"
+                        Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchUniform.Value}"
+                        Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedStretchModeCommand}"
+                        CommandParameter="{x:Static gallery:GalleryStretchMode.Uniform}"
+                        IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchUniform.Value}"
+                        x:Name="GridStretchUniformButton">
+                        <StackPanel Spacing="8">
+                            <previews:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Uniform}" />
+                            <TextBlock
+                                Classes="txt medium"
+                                MaxWidth="260"
+                                Text="{CompiledBinding Translation.Uniform.Value,
+                                                       Mode=OneWay}"
+                                TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <!--  Uniform to fill  -->
+                    <Button
+                        Classes="galleryDockButton"
+                        Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchUniformToFill.Value}"
+                        Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedStretchModeCommand}"
+                        CommandParameter="{x:Static gallery:GalleryStretchMode.UniformToFill}"
+                        IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchUniformToFill.Value}"
+                        x:Name="GridStretchUniformToFillButton">
+                        <StackPanel Spacing="8">
+                            <previews:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.UniformToFill}" />
+                            <TextBlock
+                                Classes="txt medium"
+                                MaxWidth="260"
+                                Text="{CompiledBinding Translation.UniformToFill.Value,
+                                                       Mode=OneWay}"
+                                TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <!--  Square  -->
+                    <Button
+                        Classes="galleryDockButton"
+                        Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchSquare.Value}"
+                        Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedStretchModeCommand}"
+                        CommandParameter="{x:Static gallery:GalleryStretchMode.Square}"
+                        IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchSquare.Value}"
+                        x:Name="GridStretchSquareButton">
+                        <StackPanel Spacing="8">
+                            <previews:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Square}" />
+                            <TextBlock
+                                Classes="txt medium"
+                                MaxWidth="260"
+                                Text="{CompiledBinding Translation.Square.Value,
+                                                       Mode=OneWay}"
+                                TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <!--  Fill square  -->
+                    <Button
+                        Classes="galleryDockButton"
+                        Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchSquareFill.Value}"
+                        Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetExpandedStretchModeCommand}"
+                        CommandParameter="{x:Static gallery:GalleryStretchMode.FillSquare}"
+                        IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsExpandedStretchSquareFill.Value}"
+                        x:Name="GridStretchFillSquareButton">
+                        <StackPanel Spacing="8">
+                            <previews:GalleryGridStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.FillSquare}" />
+                            <TextBlock
+                                Classes="txt medium"
+                                MaxWidth="260"
+                                Text="{CompiledBinding Translation.FillSquare.Value,
+                                                       Mode=OneWay}"
+                                TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="searchBorder" ui:SearchProperties.Key="DockedGalleryThumbnailStretch">
+            <StackPanel>
+                <TextBlock
+                    Classes="txt bold"
+                    Margin="0,10,0,15"
+                    MaxWidth="300"
                     Text="{CompiledBinding Translation.DockedGalleryThumbnailStretch.Value,
                                            Mode=OneWay}" />
-                <ComboBox
-                    x:Name="DockedGalleryComboBox"
-                    Width="300"
-                    Margin="0,5,0,15"
-                    Padding="5,7,0,7"
-                    BorderThickness="1"
-                    FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
-                    Foreground="{DynamicResource MainTextColor}"
-                    SelectionChanged="StretchComboBox_OnSelectionChanged">
-                    <ComboBoxItem
-                        x:Name="DockedGalleryUniformItem"
-                        Content="{CompiledBinding Translation.Uniform.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.Uniform}" />
-                    <ComboBoxItem
-                        x:Name="DockedGalleryUniformToFillItem"
-                        Content="{CompiledBinding Translation.UniformToFill.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.UniformToFill}" />
-                    <ComboBoxItem
-                        x:Name="DockedGallerySquareItem"
-                        Content="{CompiledBinding Translation.Square.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.Square}" />
-                    <ComboBoxItem
-                        x:Name="DockedGalleryFillSquareItem"
-                        Content="{CompiledBinding Translation.FillSquare.Value,
-                                                  Mode=OneWay}"
-                        Foreground="{DynamicResource MainTextColor}"
-                        Tag="{x:Static gallery:GalleryStretchMode.FillSquare}" />
-                </ComboBox>
+
+                <!--  Uniform  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchUniform.Value}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetDockedStretchModeCommand}"
+                    CommandParameter="{x:Static gallery:GalleryStretchMode.Uniform}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchUniform.Value}"
+                    x:Name="DockedStretchUniformButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Uniform}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.Uniform.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <!--  Uniform to fill  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchUniformToFill.Value}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetDockedStretchModeCommand}"
+                    CommandParameter="{x:Static gallery:GalleryStretchMode.UniformToFill}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchUniformToFill.Value}"
+                    x:Name="DockedStretchUniformToFillButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.UniformToFill}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.UniformToFill.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <!--  Square  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchSquare.Value}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetDockedStretchModeCommand}"
+                    CommandParameter="{x:Static gallery:GalleryStretchMode.Square}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchSquare.Value}"
+                    x:Name="DockedStretchSquareButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.Square}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.Square.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <!--  Fill square  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchSquareFill.Value}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.Gallery.SetDockedStretchModeCommand}"
+                    CommandParameter="{x:Static gallery:GalleryStretchMode.FillSquare}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.Gallery.IsDockedStretchSquareFill.Value}"
+                    x:Name="DockedStretchFillSquareButton">
+                    <StackPanel Spacing="8">
+                        <previews:GalleryDockedStretchPreview StretchMode="{x:Static gallery:GalleryStretchMode.FillSquare}" />
+                        <TextBlock
+                            Classes="txt medium"
+                            MaxWidth="260"
+                            Text="{CompiledBinding Translation.FillSquare.Value,
+                                                   Mode=OneWay}"
+                            TextAlignment="Center" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </Border>
 
         <!--  Gallery Mouse wheel  -->
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.GalleryDockSearchTags}" Classes="searchBorder">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryMouseWheel">
             <StackPanel>
                 <TextBlock
-                    MaxWidth="300"
-                    Margin="0,10,0,10"
                     Classes="txt"
                     FontFamily="/Assets/Fonts/Roboto-Bold.ttf#Roboto"
+                    Margin="0,10,0,10"
+                    MaxWidth="300"
                     Text="{CompiledBinding Translation.GalleryMouseWheel.Value,
                                            Mode=OneWay}" />
                 <ComboBox
-                    Width="300"
-                    Margin="0,6,0,15"
-                    Padding="5,7,0,7"
                     BorderThickness="1"
                     FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                     Foreground="{DynamicResource MainTextColor}"
+                    Margin="0,6,0,15"
+                    Padding="5,7,0,7"
                     SelectedIndex="{CompiledBinding GlobalSettings.GalleryMouseWheelBehavior.Value,
-                                                    Mode=TwoWay}">
+                                                    Mode=TwoWay}"
+                    Width="300">
                     <ComboBoxItem Content="{CompiledBinding Translation.Scroll.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
                     <ComboBoxItem Content="{CompiledBinding Translation.Navigate.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
                 </ComboBox>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="searchBorder" ui:SearchProperties.Key="MotionPhotoBadges">
+            <StackPanel>
+                <customControls:TextToggleButton
+                    Classes="MenuItemHover settingsToggleButton"
+                    IsChecked="{CompiledBinding GallerySettings.ShowMotionPhotoBadges.Value,
+                                                Mode=TwoWay}"
+                    Text="{CompiledBinding Translation.ShowMotionPhotoBadges.Value,
+                                           Mode=OneWay}"
+                    x:Name="MotionPhotoBadgesToggleButton" />
             </StackPanel>
         </Border>
     </StackPanel>

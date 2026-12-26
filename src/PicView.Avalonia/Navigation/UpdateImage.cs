@@ -1,8 +1,5 @@
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
-using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.ImageHandling;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.Gallery;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
@@ -12,121 +9,94 @@ using PicView.Core.ViewModels;
 namespace PicView.Avalonia.Navigation;
 
 /// <summary>
-/// What a Main Window does around what its tab shows: the reaction to a tab's <see cref="TabViewModel.Shown"/> change,
-/// and showing a Single Image in the active tab. It sets none of the tab's shown-state bindables: the tab is their one
-/// writer.
+/// What a Main Window does around what its tab shows: the taskbar progress, and showing a Single Image in the active
+/// tab. It sets none of the tab's shown-state bindables: the tab is their one writer.
 /// </summary>
 public static class UpdateImage
 {
     /// <summary>
-    /// What the window does once <paramref name="tab"/> shows something new. For a new image: zoom and orientation
-    /// reset when the setting asks, a Fit and the motion photo overlays. For a shown file that changed on disk: the
-    /// taskbar progress. Nothing while the tab's view is not the image viewer. Call on the UI thread.
+    /// Shows how far <paramref name="tab"/> is through its files on the taskbar. A Single Image is one of no
+    /// files, so showing one in the active tab takes the progress of the files before it away.
     /// </summary>
-    public static void ReactToShown(MainWindow mainWindow, TabViewModel tab, MainWindowViewModel vm, ShownChange change)
+    internal static void SetTaskbarProgress(MainWindowViewModel vm, TabViewModel tab)
     {
-        if (tab.CurrentView.CurrentValue is not ImageViewer imageViewer)
+        if (!Settings.UIProperties.IsTaskbarProgressEnabled || vm.Core.PlatformService is not { } platform)
         {
             return;
         }
 
-        if (change is ShownChange.Image)
+        // By the Single Image and not by a missing iterator: the tab drops its iterator only after it shows the image
+        if (tab.SingleImageType is not SingleImageType.None)
         {
-            var resets = Settings.Zoom.ResetZoomOnChange;
-            if (resets)
+            if (ReferenceEquals(tab, vm.WindowTabs.ActiveTab.CurrentValue))
             {
-                // Upright before the Fit, which reads the Quarter Turn
-                tab.Orientation.Reset();
+                platform.StopTaskbarProgress();
             }
 
-            // The Fit writes the tab's Fit Scale, which marks the tab's Titles when the percent changes (ADR-0016)
-            mainWindow.WindowFitter.Refit();
-            if (resets)
-            {
-                // The tab reset its Zoom Factor when it published; the control's transform follows here, after the
-                // Fit, so the scale it reports meets the new Fit Scale (ADR-0016)
-                imageViewer.ResetZoomSlim();
-            }
-
-            imageViewer.UpdateMotionPhoto(tab);
+            return;
         }
 
-        SetTaskbarProgress(vm, tab);
-    }
-
-    private static void SetTaskbarProgress(MainWindowViewModel vm, TabViewModel tab)
-    {
-        if (Settings.UIProperties.IsTaskbarProgressEnabled && vm.Core.PlatformService is { } platform &&
-            tab.ImageIterator is { CurrentIndex: > -1 } iterator && iterator.Files.Count > 0)
+        if (tab.ImageIterator is { CurrentIndex: > -1 } iterator && iterator.Files.Count > 0)
         {
             platform.SetTaskbarProgress((ulong)iterator.CurrentIndex, (ulong)iterator.Files.Count);
         }
     }
 
-    public static void SetSingleImage(MainWindowViewModel vm, MainWindow mainWindow, Bitmap image, SingleImageType type, string name)
+    /// <param name="tab">The tab to show it in; the active one when null.</param>
+    public static void SetSingleImage(MainWindowViewModel vm, Bitmap image, SingleImageType type, string name,
+        TabViewModel? tab = null)
     {
         // Its own model, so the previous file's cached model keeps its own size
-        SetSingleImage(vm, mainWindow, new ImageModel
+        SetSingleImage(vm, new ImageModel
         {
             Image = image,
             PixelWidth = (uint)image.PixelSize.Width,
             PixelHeight = (uint)image.PixelSize.Height,
             ImageType = ImageType.Bitmap
-        }, type, name);
+        }, type, name, tab);
     }
 
     /// <summary>
     /// Shows <paramref name="model"/> as the active tab's Single Image. Showing a kept Single Image again passes back the
     /// model it kept, never a copy, since View History finds the entry by that instance.
     /// </summary>
-    public static void SetSingleImage(MainWindowViewModel vm, MainWindow mainWindow, ImageModel model, SingleImageType type, string title)
+    /// <param name="tab">
+    /// The tab to show it in when that is not simply the active one: a load that takes a while passes the tab it
+    /// started in, so switching tabs meanwhile does not send the image to another tab.
+    /// </param>
+    public static void SetSingleImage(MainWindowViewModel vm, ImageModel model, SingleImageType type, string title,
+        TabViewModel? tab = null)
     {
-        var tabViewModel = vm.WindowTabs.ActiveTab.CurrentValue;
+        var tabViewModel = tab ?? vm.WindowTabs.ActiveTab.CurrentValue;
 
-        // Upright before fitting, since the new image is shown unturned and unflipped
-        tabViewModel.Orientation.Reset();
-        tabViewModel.DisplaySingleImage(model, type, title);
+        // A slow load of a file that was still running would replace this image once it ends
+        tabViewModel.SupersedeLoads();
 
-        // Fitted once its view is ready, with AutoFit or without, as a file is
-        Dispatcher.UIThread.Invoke(() =>
-        {
-            if (tabViewModel.CurrentView?.CurrentValue is not ImageViewer imageViewer)
-            {
-                tabViewModel.CurrentView.Value = new ImageViewer(tabViewModel);
-                mainWindow.WindowFitter.Refit();
-                if (Settings.WindowProperties.KeepCentered)
-                {
-                    mainWindow.WindowFitter.Center();
-                }
-                return;
-            }
+        // Stop browsing before showing, as a URL Load does: dropping the iterator clears FileInfo and ends the playback,
+        // so done afterwards it would undo what showing a kept URL image sets (its temp file, its animation).
+        // SourceOpener creates a new iterator when browsing files again.
+        tabViewModel.DisposeImageIterator();
 
-            // The Fit first, so the scale the control's reset reports meets the new Fit Scale (ADR-0016)
-            mainWindow.WindowFitter.Refit();
-            imageViewer.ResetZoomSlim();
-            imageViewer.UpdateMotionPhoto(tabViewModel);
-
-            if (Settings.WindowProperties.KeepCentered)
-            {
-                mainWindow.WindowFitter.Center();
-            }
-        });
-
+        // The window's fitter follows the new image, and its viewer follows that Fit (ADR-0026).
         // The title follows from the tab's Titles, which derive it once the Single Image shows (ADR-0015)
-        tabViewModel.DisposeImageIterator(); // SourceOpener creates a new one when browsing files again
+        tabViewModel.DisplaySingleImage(model, type, title);
     }
 
-    public static async ValueTask SetSingeBase64ImageAsync(string base64, MainWindowViewModel vm, MainWindow mainWindow, CancellationToken ct)
+    /// <param name="tab">The tab to show it in; the active one when null.</param>
+    /// <returns>Whether it shows: false when the text decodes to no image, or the decoding was cancelled.</returns>
+    public static async ValueTask<bool> SetSingeBase64ImageAsync(string base64, MainWindowViewModel vm,
+        CancellationToken ct, TabViewModel? tab = null)
     {
         var base64Model =
             await GetImageModel.GetBase64ImageModelAsync(base64, ct)
                 .ConfigureAwait(false);
 
-        if (base64Model is null)
+        if (base64Model?.Image is not Bitmap bitmap)
         {
-            return;
+            return false;
         }
 
-        SetSingleImage(vm, mainWindow, base64Model.Image as Bitmap, SingleImageType.Base64, TranslationManager.Translation.Base64Image);
+        SetSingleImage(vm, bitmap, SingleImageType.Base64, TranslationManager.Translation.Base64Image, tab);
+        return true;
     }
 }

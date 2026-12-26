@@ -39,6 +39,18 @@ public class AvaloniaHeadlessFilePickingTests
     }
 
     [AvaloniaFact]
+    public void SelectFiles_HeadlessNoopProvider_ShouldReturnEmpty()
+    {
+        var window = new Window();
+        var sp = window.StorageProvider;
+
+        var service = new FilePickerService(sp);
+        var result = RunWithDispatcher(service.SelectFiles());
+
+        Assert.Empty(result);
+    }
+
+    [AvaloniaFact]
     public void SelectDirectory_HeadlessNoopProvider_ShouldReturnEmptyString()
     {
         var window = new Window();

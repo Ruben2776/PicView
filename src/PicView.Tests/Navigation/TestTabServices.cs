@@ -1,10 +1,12 @@
-using ImageMagick;
 using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
+using PicView.Core.Thumbnailing;
 using PicView.Core.ViewModels;
+using PicView.Tests.Config;
+using PicView.Tests.Thumbnailing;
 
 namespace PicView.Tests.Navigation;
 
@@ -14,23 +16,23 @@ namespace PicView.Tests.Navigation;
 /// </summary>
 public static class TestTabServices
 {
-    public static TabServices For(SharedImageCache cache, IThumbnailCache thumbnails, IThumbnailLoader thumbnailLoader,
+    public static TabServices For(SharedImageCache cache, Thumbnails? thumbnails = null,
         IFileWatcherService? watcher = null, IImageModelLoader? imageLoader = null,
-        IPlatformSpecificService? platform = null) =>
-        new(cache, thumbnails, thumbnailLoader, watcher ?? new NoFileWatcher(), imageLoader ?? new NoImageModelLoader(),
-            platform ?? new OrdinalPlatform());
+        IPlatformSpecificService? platform = null, GlobalSettingsAccess? globalSettings = null,
+        IFileDateSource? takenDates = null) =>
+        new(cache, thumbnails ?? NoThumbnails(cache), watcher ?? new NoFileWatcher(),
+            imageLoader ?? new NoImageModelLoader(), platform ?? new OrdinalPlatform(),
+            globalSettings ?? GlobalSettingsAccess.Active(StartedSettings.New()))
+        {
+            // No source reads no real file: the EXIF dates taken are a test's own, when it gives any
+            TakenDates = new FileDates(takenDates)
+        };
 
     /// <summary>
-    /// Gives no thumbnails, for a suite whose tabs need a thumbnail loader but show no gallery.
+    /// Thumbnails that are never given, for a suite whose tabs need them but show no gallery.
     /// </summary>
-    public sealed class NoThumbnailLoader : IThumbnailLoader
-    {
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null,
-            MagickImage? magick = null) => ValueTask.FromResult<object?>(null);
-
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
-    }
+    public static Thumbnails NoThumbnails(SharedImageCache cache) =>
+        new(new FakeThumbnailDecoder { HasReadyMade = false, CanDecode = false, CanScaleDown = false }, cache);
 
     // Watches nothing
     private sealed class NoFileWatcher : IFileWatcherService
@@ -47,21 +49,21 @@ public static class TestTabServices
             ValueTask.FromResult(new ImageModel { FileInfo = file });
     }
 
-    // Sorts names ordinally and lists a file's folder; does nothing natively
-    private sealed class OrdinalPlatform : IPlatformSpecificService
+    /// <summary>
+    /// Sorts names ordinally and lists a file's folder; does nothing natively. A test overrides the name comparison to
+    /// hold a listing or a sort.
+    /// </summary>
+    public class OrdinalPlatform : IPlatformSpecificService
     {
         public void SetTaskbarProgress(ulong progress, ulong maximum) { }
         public void StopTaskbarProgress() { }
         public void SetCursorPos(int x, int y) { }
-        public void DisableScreensaver() { }
-        public void EnableScreensaver() { }
-        public List<FileInfo> GetFiles(FileInfo fileInfo) => FileListRetriever.RetrieveFiles(fileInfo, CompareStrings);
-        public int CompareStrings(string str1, string str2) => string.CompareOrdinal(str1, str2);
+        public virtual int CompareStrings(string str1, string str2) => string.CompareOrdinal(str1, str2);
         public void OpenWith(string path) { }
         public void LocateOnDisk(string path) { }
         public void ShowFileProperties(string path) { }
-        public Task SetAsWallpaper(string path, int wallpaperStyle) => Task.CompletedTask;
-        public bool SetAsLockScreen(string path) => false;
+        public Task SetAsWallpaper(string path, WallpaperStyle style) => Task.CompletedTask;
+        public Task<bool> SetAsLockScreen(string path) => Task.FromResult(false);
         public Task<bool> ExtractWithLocalSoftwareAsync(string path, string tempDirectory) => Task.FromResult(false);
         public string DefaultJsonKeyMap() => "{}";
         public void InitiateFileAssociationService() { }

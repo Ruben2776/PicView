@@ -1,0 +1,184 @@
+<customControls:MainTitleBar
+    Height="{Binding TitlebarHeight.Value, Mode=OneWay}"
+    IsVisible="{Binding IsTopToolbarShown.Value, Mode=OneWay}"
+    x:Class="PicView.Avalonia.Views.Components.CustomTitleBar"
+    x:DataType="vm:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:interactable="clr-namespace:PicView.Avalonia.Views.UC.Interactable"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border
+        Background="{DynamicResource TitleBarBackgroundColor}"
+        BorderBrush="{DynamicResource TitleBarBorderColor}"
+        BorderThickness="0,0,0,1"
+        x:Name="TopWindowBorder">
+        <DockPanel LastChildFill="True" x:Name="TitleBarPanel">
+
+            <Border
+                Background="{DynamicResource WindowLogoColor}"
+                BorderBrush="{DynamicResource WindowBorderColor}"
+                BorderThickness="0,0,1,0"
+                x:Name="LogoBorder">
+                <Image
+                    Height="25"
+                    Margin="7,1,7,1"
+                    Source="{StaticResource LogoImage}"
+                    Width="20" />
+            </Border>
+
+            <customControls:IconButton
+                Background="{DynamicResource TitleBarButtonBackground}"
+                BorderBrush="{DynamicResource TitleBarButtonBorder}"
+                BorderThickness="0,0,1,0"
+                Classes="AltHover"
+                Command="{CompiledBinding TopTitlebarViewModel.OpenMenuCommand}"
+                Foreground="{DynamicResource TitleBarForeground}"
+                Icon="{StaticResource MenuImage}"
+                IconHeight="16"
+                IconWidth="16"
+                IsRepeatEnabled="False"
+                IsVisible="{Binding TopTitlebarViewModel.IsMenuButtonVisible.Value}"
+                Margin="0"
+                Width="30"
+                x:Name="MenuButton" />
+
+            <customControls:IconButton
+                Background="Transparent"
+                Classes="AltHover"
+                Command="{Binding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.Search}"
+                CornerRadius="6"
+                DockPanel.Dock="Left"
+                Foreground="{DynamicResource TitleBarForeground}"
+                Icon="{StaticResource SearchImage}"
+                IconHeight="15"
+                IconWidth="15"
+                IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}"
+                IsTabStop="False"
+                IsVisible="{Binding TopTitlebarViewModel.IsMenuButtonVisible.Value}"
+                Margin="2,3,7,3"
+                Width="30"
+                x:Name="SearchButton" />
+
+            <StackPanel
+                DockPanel.Dock="Right"
+                IsVisible="{CompiledBinding TopTitlebarViewModel.IsBtnPanelVisible.Value}"
+                Orientation="Horizontal"
+                x:Name="WinBtnPanel">
+
+                <customControls:IconButton
+                    Background="{DynamicResource TitleBarButtonBackground}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
+                    BorderThickness="1,0,0,0"
+                    Classes="hover "
+                    ClickMode="Release"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.Minimize}"
+                    Data="{StaticResource MinimizeGeometry}"
+                    Foreground="{DynamicResource TitleBarForeground}"
+                    IconHeight="2"
+                    IconWidth="12"
+                    IsRepeatEnabled="False"
+                    Margin="0,0"
+                    Width="30"
+                    x:Name="MinimizeButton" />
+
+                <customControls:IconButton
+                    Background="{DynamicResource TitleBarButtonBackground}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
+                    BorderThickness="1,0,1,0"
+                    Classes="hover"
+                    ClickMode="Release"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleFullscreen}"
+                    Data="{StaticResource FullscreenGeometry}"
+                    Foreground="{DynamicResource TitleBarForeground}"
+                    IconHeight="12"
+                    IconWidth="12"
+                    IsRepeatEnabled="False"
+                    IsVisible="{CompiledBinding ShouldMaximizeBeShown.Value,
+                                                Mode=OneWay}"
+                    Width="30"
+                    x:Name="FullscreenButton" />
+
+                <customControls:IconButton
+                    Background="{DynamicResource TitleBarButtonBackground}"
+                    Classes="hover"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.Restore}"
+                    Data="{StaticResource RestoreGeometry}"
+                    Foreground="{DynamicResource TitleBarForeground}"
+                    IconHeight="12"
+                    IconWidth="12"
+                    IsRepeatEnabled="False"
+                    IsVisible="{CompiledBinding !ShouldMaximizeBeShown.Value,
+                                                Mode=OneWay}"
+                    Width="30"
+                    x:Name="RestoreButton" />
+
+                <customControls:IconButton
+                    Background="{DynamicResource TitleBarButtonBackground}"
+                    Classes="hover"
+                    ClickMode="Release"
+                    Command="{CompiledBinding RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.CloseWindow}"
+                    Data="{StaticResource CloseGeometry}"
+                    Foreground="{DynamicResource TitleBarForeground}"
+                    IconHeight="10"
+                    IconWidth="10"
+                    IsRepeatEnabled="False"
+                    Width="30"
+                    WindowDecorationProperties.ElementRole="CloseButton"
+                    x:Name="CloseButton" />
+
+            </StackPanel>
+
+            <customControls:IconButton
+                Background="Transparent"
+                BorderBrush="{DynamicResource TitleBarBorderColor}"
+                Classes="AltHover"
+                Command="{CompiledBinding TopTitlebarViewModel.ToggleDropDownMenuCommand}"
+                CommandParameter="{CompiledBinding}"
+                CornerRadius="6"
+                DockPanel.Dock="Right"
+                Foreground="{DynamicResource TitleBarForeground}"
+                Icon="{StaticResource ChevronDownImage}"
+                IconHeight="13"
+                IconWidth="13"
+                IsRepeatEnabled="False"
+                IsTabStop="False"
+                IsVisible="{Binding TopTitlebarViewModel.IsMenuButtonVisible.Value}"
+                Margin="2,3,7,3"
+                Width="30"
+                x:Name="DropDownMenuButton" />
+
+            <customControls:IconButton
+                Background="Transparent"
+                BorderBrush="{DynamicResource TitleBarBorderColor}"
+                Classes="AltHover"
+                Command="{CompiledBinding RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.NewTab}"
+                CornerRadius="6"
+                DockPanel.Dock="Right"
+                Foreground="{DynamicResource TitleBarForeground}"
+                Icon="{StaticResource PlusImage}"
+                IconHeight="13"
+                IconWidth="13"
+                IsRepeatEnabled="False"
+                IsTabStop="False"
+                Margin="0,3,2,3"
+                Width="30"
+                x:Name="CreateTabButton" />
+
+            <interactable:EditableTitlebar
+                Background="{DynamicResource EditableTitlebarBackground}"
+                Foreground="{DynamicResource EditableTitlebarForeground}"
+                IsVisible="{Binding TopTitlebarViewModel.IsEditableTitlebarVisible.Value}"
+                x:Name="EditableTitlebar" />
+
+        </DockPanel>
+    </Border>
+</customControls:MainTitleBar>

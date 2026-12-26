@@ -1,4 +1,5 @@
 using PicView.Avalonia.Input;
+using PicView.Core.Config;
 using PicView.Core.Favorites;
 using PicView.Core.FileHistory;
 using PicView.Core.IPlatform;
@@ -16,7 +17,7 @@ internal interface ISharedFiles
     Task LoadAsync();
 
     /// <summary>
-    /// Saves the settings, the Keymap and file history.
+    /// Saves file history, the settings, the Keymap and, when a comparison read them, the comparison preferences.
     /// </summary>
     Task SaveAsync();
 }
@@ -30,15 +31,19 @@ internal sealed class SharedFiles(IPlatformSpecificService? platform) : ISharedF
         Task.WhenAll(
             Task.Run(() =>
             {
-                FileHistoryManager.Initialize();
+                // App Start may have loaded it already; a second load would drop what was added since
+                FileHistoryManager.EnsureInitialized();
                 FavoritesManager.Initialize();
             }),
             Task.Run(() => Keymaps.Load(platform)));
 
     public async Task SaveAsync()
     {
+        // File history first: the settings save drops the Last File the record held before, so a crash between the two
+        // must not leave it in neither
+        await FileHistoryManager.SaveToFileAsync().ConfigureAwait(true);
         await SaveSettingsAsync().ConfigureAwait(true);
         await Keymaps.SaveAsync().ConfigureAwait(true);
-        await FileHistoryManager.SaveToFileAsync().ConfigureAwait(true);
+        await ComparisonConfig.SaveAsync().ConfigureAwait(true);
     }
 }

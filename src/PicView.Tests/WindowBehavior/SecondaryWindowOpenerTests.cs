@@ -550,13 +550,13 @@ public class SecondaryWindowOpenerTests
 
         public bool DisposableAbout { get; set; }
 
-        public MainWindow CreateMainWindow(TabViewModel? firstTab = null) => throw new NotSupportedException();
+        public MainWindow CreateMainWindow(TabViewModel? firstTab = null, WindowSettings? windowSettings = null) => throw new NotSupportedException();
         public IWindowModeAdapter CreateWindowModeAdapter() => throw new NotSupportedException();
         public Window CreateAboutWindow() => DisposableAbout ? new DisposableWindow() : new Window();
         public Window CreateBatchResizeWindow() => new();
         public Window CreateFileAssociationsWindow() => NoFileAssociations ? null! : new Window();
-        public Window CreateConvertWindow() => new();
-        public Window CreateEffectsWindow() => new();
+        public Window CreateCropWindow(MainWindowViewModel vm) => new();
+        public Window CreateEffectsWindow(MainWindowViewModel vm) => new();
         public Window CreateImageInfoWindow(MainWindowViewModel vm) => new();
         public Window CreateKeybindingsWindow() => new();
         public Window CreateSettingsWindow(SettingsWindowConfig config) => new();

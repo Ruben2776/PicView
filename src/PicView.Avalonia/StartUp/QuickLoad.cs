@@ -1,16 +1,13 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
-using ImageMagick;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.Navigation;
-using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
-using PicView.Avalonia.WindowBehavior;
 using PicView.Core.DebugTools;
+using PicView.Core.FileHistory;
 using PicView.Core.FileSorting;
-using PicView.Core.Models;
+using PicView.Core.ImageDecoding;
 using PicView.Core.Navigation;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
@@ -49,11 +46,13 @@ public static class QuickLoad
                     break;
                 case FileTypeResolver.LoadAbleFileType.Directory:
                     // Listed once: the tab's Load browses these files instead of listing the folder again
-                    var files = FileListRetriever.RetrieveFiles(new FileInfo(check.Value.Data),
-                        core.PlatformService.CompareStrings);
-                    result = files.Count is 0
+                    var folder = check.Value.Data;
+                    var listing = await ListAsync(core,
+                        static (listing, folder) => listing.FolderAsync(folder, ListingReuse.Any, default), folder)
+                        .ConfigureAwait(false);
+                    result = listing.Files.Count is 0
                         ? LoadResult.Failed()
-                        : await LoadFileAsync(mainWindow, core, files[0], continueFromLeftOff, files)
+                        : await LoadFileAsync(mainWindow, core, listing.Files[0], continueFromLeftOff, listing)
                             .ConfigureAwait(false);
                     break;
                 case FileTypeResolver.LoadAbleFileType.Zip:
@@ -81,7 +80,6 @@ public static class QuickLoad
             if (result.Outcome is LoadOutcome.Failed)
             {
                 SourceOpener.ShowError(mainWindow.ViewModel!, result);
-                ViewChangeHelper.SwitchToStartUpMenu(mainWindow.ViewModel!);
                 mainWindow.Show();
             }
             if (Application.Current.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -102,69 +100,48 @@ public static class QuickLoad
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             mainWindow.Show();
-            tab.CurrentView.Value = new ImageViewer(tab);
         }, DispatcherPriority.Send);
-        if (vm.WindowModeState.CurrentValue.AutoFit)
-        {
-            WindowFunctions.CenterWindowOnScreen(mainWindow);
-        }
 
         TabNavigationInitializer.Initialize(core, vm, tab);
 
-        var result = await tab.Load.LoadAsync(source).ConfigureAwait(false);
-
-        if (!result.IsLoaded)
-        {
-            return result;
-        }
-
-        SourceOpener.ShowHoverBarIfNeeded(tab);
-        if (vm.WindowModeState.CurrentValue.AutoFit)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => mainWindow.WindowFitter.Center(), DispatcherPriority.Render);
-        }
-        return result;
+        return await tab.Load.LoadAsync(source).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Files and directories: show the image before the tab's Load lists the files around it.
     /// </summary>
-    /// <param name="files">The files of the folder opened at startup, which <paramref name="fileInfo"/> is the first of,
-    /// for the tab to browse without listing them again.</param>
+    /// <param name="listed">The Listing of the folder opened at startup, which <paramref name="fileInfo"/> is the first
+    /// of, for the tab to browse without listing it again.</param>
     private static async ValueTask<LoadResult> LoadFileAsync(MainWindow mainWindow, CoreViewModel core,
         FileInfo fileInfo,
         bool continueFromLeftOff,
-        List<FileInfo>? files = null)
+        Listing? listed = null)
     {
         var vm = mainWindow.ViewModel!;
         var tab = vm.WindowTabs.ActiveTab.CurrentValue;
 
         var rootDirectory = continueFromLeftOff ? SourceOpener.GetStartUpDirectory(fileInfo.FullName) : null;
-        tab.Gallery.Switcher.Start(Settings.Gallery.IsGalleryDocked);
+        // Docked or not as the window says a new tab starts
+        tab.Gallery.Switcher.Start();
 
         LoadResult result;
-        if (Settings.ImageScaling.ShowImageSideBySide)
+        if (tab.PairSettings().ShowsPair)
         {
-            // Listed once, to find the image beside the opened one; the tab's Load browses the same files
-            var listFrom = rootDirectory is null ? fileInfo : new FileInfo(rootDirectory);
-            result = await LoadSideBySideAsync(mainWindow, core, vm, tab, fileInfo,
-                files ?? core.PlatformService.GetFiles(listFrom), rootDirectory).ConfigureAwait(false);
+            // Listed once, to find the image beside the opened one; the tab's Load browses the same files. From the
+            // remembered start-up directory only when the file is among its files, as the Load itself lists
+            listed ??= await ListAsync(core,
+                    (listing, file) => listing.AroundAsync(file, rootDirectory, ListingReuse.Any, default), fileInfo)
+                .ConfigureAwait(false);
+
+            result = await LoadSideBySideAsync(mainWindow, core, vm, tab, fileInfo, listed.Value, rootDirectory)
+                .ConfigureAwait(false);
         }
         else
         {
-            result = await LoadSingleAsync(mainWindow, core, vm, tab, fileInfo, files, rootDirectory)
+            result = await LoadSingleAsync(mainWindow, core, vm, tab, fileInfo, listed, rootDirectory)
                 .ConfigureAwait(false);
         }
 
-        if (vm.WindowModeState.CurrentValue.AutoFit)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                mainWindow.WindowFitter.Center();
-            }, DispatcherPriority.Send);
-        }
-
-        SourceOpener.ShowHoverBarIfNeeded(tab);
         if (Settings.UIProperties.IsTaskbarProgressEnabled && tab.ImageIterator is { } iterator)
         {
             core.PlatformService.SetTaskbarProgress((ulong)iterator.CurrentIndex, (ulong)iterator.Files.Count);
@@ -172,39 +149,46 @@ public static class QuickLoad
 
         if (rootDirectory is not null)
         {
-            Settings.StartUp.StartUpDirectory = rootDirectory;
+            FileHistoryManager.StartUpDirectory = rootDirectory;
         }
         return result;
     }
 
-    /// <param name="files">The files around <paramref name="fileInfo"/> when they are listed already; the tab's Load
+    /// <param name="listed">The files around <paramref name="fileInfo"/> when they are listed already; the tab's Load
     /// lists them otherwise, from <paramref name="rootDirectory"/> when given.</param>
     private static async ValueTask<LoadResult> LoadSingleAsync(MainWindow mainWindow, CoreViewModel core,
-        MainWindowViewModel vm, TabViewModel tab, FileInfo fileInfo, IReadOnlyList<FileInfo>? files,
+        MainWindowViewModel vm, TabViewModel tab, FileInfo fileInfo, Listing? listed,
         string? rootDirectory)
     {
-        using var magickImage = new MagickImage();
-        var isPinged = false;
-        try
+        var size = ImageSizeReader.Read(fileInfo);
+        if (size.IsEmpty)
         {
-#pragma warning disable MA0042
-            // ReSharper disable once MethodHasAsyncOverloadWithCancellation
-            // ReSharper disable once MethodHasAsyncOverload
-            magickImage.Ping(fileInfo);
-#pragma warning restore MA0042
-            isPinged = true;
-            var sizes = new PixelSizes(magickImage.Width, magickImage.Height);
+            // A file whose size cannot be read still loads; the window shows without waiting for it
+            ShowNow(mainWindow);
+        }
+        else
+        {
+            var sizes = new PixelSizes(size.Width, size.Height);
 
             // Need to set size for the Maximize or fullscreen functions to work
-            // Predict window size and center beforehand for pleasant opening when double-clicking a file
+            // Predict window size beforehand, so it opens centered at its size when double-clicking a file
             if (vm.WindowModeState.CurrentValue.AutoFit)
             {
                 // Using await and DispatcherPriority.Render fixes cases where the window is not staying in place
                 // after resizing the next image
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                try
                 {
-                    ShowSized(mainWindow, sizes);
-                }, DispatcherPriority.Render);
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        ShowSized(mainWindow, sizes);
+                    }, DispatcherPriority.Render);
+                }
+                catch (Exception e)
+                {
+                    // A window that could not be sized still shows, and the image loads into it
+                    ShowNow(mainWindow);
+                    DebugHelper.LogDebug(nameof(QuickLoad), nameof(LoadSingleAsync), e);
+                }
             }
             else
             {
@@ -213,23 +197,15 @@ public static class QuickLoad
                     ShowSized(mainWindow, sizes);
                 }, DispatcherPriority.Send);
             }
-
-        }
-        catch (Exception e)
-        {
-            // Pinging can lead to crashes when the file cannot be read.
-            // Just catching the exception here means it will still load correctly regardless
-            ShowNow(mainWindow);
-            DebugHelper.LogDebug(nameof(QuickLoad), nameof(LoadSingleAsync), e);
         }
 
-        // Decoded while the viewer is set up and the tab hooked up, so the first image's reaction comes from the same
-        // subscription as every later one's. The pinged size rides on the decoded model
-        var decoding = GetImageModel.GetImageModelAsync(fileInfo, isPinged ? magickImage : null);
-        await ShowImageViewerAndHookUpAsync(tab).ConfigureAwait(false);
+        // Decoded while the tab is hooked up, so the first image's reaction comes from the same subscription as every
+        // later one's
+        var decoding = GetImageModel.GetImageModelAsync(fileInfo, core: core);
+        await HookUpAsync(tab).ConfigureAwait(false);
         var model = await decoding.ConfigureAwait(false);
         return await ShowThroughTheLoadAsync(core, tab, fileInfo,
-            new LoadOptions(Model: model, Files: files, RootDirectory: rootDirectory)).ConfigureAwait(false);
+            new LoadOptions(Model: model, Listing: listed, RootDirectory: rootDirectory)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -237,14 +213,17 @@ public static class QuickLoad
     /// is sized for both images before it is shown; without it, the window shows at once and the images follow.
     /// </summary>
     private static async ValueTask<LoadResult> LoadSideBySideAsync(MainWindow mainWindow, CoreViewModel core,
-        MainWindowViewModel vm, TabViewModel tab, FileInfo fileInfo, List<FileInfo> files, string? rootDirectory)
+        MainWindowViewModel vm, TabViewModel tab, FileInfo fileInfo, Listing listed, string? rootDirectory)
     {
+        var files = listed.Files;
         var index = SideBySidePair.IndexOf(files, fileInfo) ?? 0;
+        var (showsPair, looping) = tab.PairSettings();
+        var (primary, partner) = SideBySidePair.PairAt(index, files.Count, showsPair, looping);
 
         // Without another image there is no pair to size or show, so the image loads as a single one
-        if (SideBySidePair.PartnerOf(index, files.Count) is not { } nextIndex)
+        if (partner is not { } partnerIndex)
         {
-            return await LoadSingleAsync(mainWindow, core, vm, tab, fileInfo, files, rootDirectory)
+            return await LoadSingleAsync(mainWindow, core, vm, tab, fileInfo, listed, rootDirectory)
                 .ConfigureAwait(false);
         }
 
@@ -253,57 +232,54 @@ public static class QuickLoad
             ShowNow(mainWindow);
         }
 
-        var nextFileInfo = files[nextIndex];
+        // The other image of the pair: the one after the opened file, or before it when that is the last (ADR-0024)
+        var isOpenedFirst = primary == index;
+        var nextFileInfo = files[isOpenedFirst ? partnerIndex : primary];
 
-        using var firstMagick = new MagickImage();
-        using var secondMagick = new MagickImage();
-        var isPinged = false;
         if (vm.WindowModeState.CurrentValue.AutoFit)
         {
-            try
-            {
-#pragma warning disable MA0042
-                // ReSharper disable MethodHasAsyncOverloadWithCancellation
-                // ReSharper disable MethodHasAsyncOverload
-                firstMagick.Ping(fileInfo);
-                secondMagick.Ping(nextFileInfo);
-                // ReSharper restore MethodHasAsyncOverloadWithCancellation
-                // ReSharper restore MethodHasAsyncOverload
-#pragma warning restore MA0042
-                isPinged = true;
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    var sizes = new PixelSizes(firstMagick.Width, firstMagick.Height, secondMagick.Width,
-                        secondMagick.Height);
-                    if (!ShowSized(mainWindow, sizes))
-                    {
-                        mainWindow.Show();
-                    }
-                }, DispatcherPriority.Send);
-            }
-            catch (Exception e)
+            var firstSize = ImageSizeReader.Read(fileInfo);
+            var secondSize = ImageSizeReader.Read(nextFileInfo);
+            if (firstSize.IsEmpty || secondSize.IsEmpty)
             {
                 ShowNow(mainWindow);
-                DebugHelper.LogDebug(nameof(QuickLoad), nameof(LoadSideBySideAsync), e);
+            }
+            else
+            {
+                // Sized in the order the pair shows, left to right
+                var sizes = isOpenedFirst
+                    ? new PixelSizes(firstSize.Width, firstSize.Height, secondSize.Width, secondSize.Height)
+                    : new PixelSizes(secondSize.Width, secondSize.Height, firstSize.Width, firstSize.Height);
+                try
+                {
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        if (!ShowSized(mainWindow, sizes))
+                        {
+                            mainWindow.Show();
+                        }
+                    }, DispatcherPriority.Send);
+                }
+                catch (Exception e)
+                {
+                    // A window that could not be sized still shows, and the pair loads into it
+                    ShowNow(mainWindow);
+                    DebugHelper.LogDebug(nameof(QuickLoad), nameof(LoadSideBySideAsync), e);
+                }
             }
         }
 
-        // Both decode while the viewer is set up, and the tab's Load shows them as the pair with the files listed above
-        var decodingFirst = GetImageModel.GetImageModelAsync(fileInfo, isPinged ? firstMagick : null);
-        var decodingSecond = GetImageModel.GetImageModelAsync(nextFileInfo, isPinged ? secondMagick : null);
-        await ShowImageViewerAndHookUpAsync(tab).ConfigureAwait(false);
+        // Both decode while the tab is hooked up, and the tab's Load shows them as the pair with the files listed above
+        var decodingFirst = GetImageModel.GetImageModelAsync(fileInfo, core: core);
+        var decodingSecond = GetImageModel.GetImageModelAsync(nextFileInfo, core: core);
+        await HookUpAsync(tab).ConfigureAwait(false);
         var first = await decodingFirst.ConfigureAwait(false);
         var second = await decodingSecond.ConfigureAwait(false);
         var result = await ShowThroughTheLoadAsync(core, tab, fileInfo,
-            new LoadOptions(Model: first, SecondaryModel: second, Files: files, RootDirectory: rootDirectory))
+            new LoadOptions(Model: first, SecondaryModel: second, Listing: listed, RootDirectory: rootDirectory))
             .ConfigureAwait(false);
 
-        Dispatcher.UIThread.Post(() =>
-        {
-            mainWindow.Show();
-            mainWindow.WindowFitter.Refit();
-            mainWindow.SetLayoutSizeAndVisibility(mainWindow.Bounds.Width);
-        }, DispatcherPriority.Background);
+        ShowNow(mainWindow, DispatcherPriority.Background);
         return result;
     }
 
@@ -337,21 +313,40 @@ public static class QuickLoad
         return true;
     }
 
-    private static void ShowNow(MainWindow mainWindow) =>
-        Dispatcher.UIThread.Post(() =>
+    /// <summary>
+    /// Lists through the one listing every tab uses (ADR-0053), on the thread pool, so the window's thread is never
+    /// held by the file manager or the disk. It adds no work to App Start beyond the one ask and one read QuickLoad
+    /// always made (ADR-0005).
+    /// </summary>
+    private static async ValueTask<Listing> ListAsync<T>(CoreViewModel core,
+        Func<DirectoryListing, T, ValueTask<Listing>> list, T arg)
+    {
+        var listing = core.DirectoryListing;
+        return await Task.Run(() => list(listing, arg).AsTask()).ConfigureAwait(false);
+    }
+
+    private static void ShowNow(MainWindow mainWindow) => ShowNow(mainWindow, DispatcherPriority.Normal);
+
+    private static void ShowNow(MainWindow mainWindow, DispatcherPriority priority) =>
+        mainWindow.Dispatcher.Post(static state =>
         {
-            mainWindow.Show();
-            mainWindow.SetLayoutSizeAndVisibility(mainWindow.Bounds.Width);
-        });
+            var window = (MainWindow)state!;
+            if (window.Lifecycle?.MayBecomeActive(window) == false)
+            {
+                return;
+            }
+
+            window.Show();
+            window.SetLayoutSizeAndVisibility(window.Bounds.Width);
+        }, mainWindow, priority);
 
     /// <summary>
-    /// Gives the tab its image viewer and hooks it up to its window before its first image shows, so the window reacts
-    /// to that image as it does to every later one. The window's hookups exist since the lifecycle created it.
+    /// Hooks the tab up to its window before its first image shows, so the window reacts to that image as it does to
+    /// every later one. The window's hookups exist since the lifecycle created it.
     /// </summary>
-    private static async ValueTask ShowImageViewerAndHookUpAsync(TabViewModel tab) =>
+    private static async ValueTask HookUpAsync(TabViewModel tab) =>
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            tab.CurrentView.Value = new ImageViewer(tab);
             tab.ParentWindowContext.WindowTabs.HookUp(tab);
         }, DispatcherPriority.Send);
 }

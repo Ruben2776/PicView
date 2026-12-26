@@ -1,8 +1,12 @@
 ﻿using Avalonia;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using PicView.Core.ColorHandling;
+using PicView.Core.DebugTools;
+using PicView.Avalonia.SettingsManagement;
 using PicView.Core.ViewModels;
+using R3;
 
 // ReSharper disable PossibleLossOfFraction
 
@@ -29,13 +33,10 @@ public static class BackgroundManager
     /// </summary>
     public static Brush GetBackgroundBrush(BackgroundType backgroundType) => backgroundType switch
     {
-        BackgroundType.Transparent => new SolidColorBrush(Colors.Transparent),
+        BackgroundType.Transparent => DetermineAndGetTransparentBg(),
         BackgroundType.NoiseTexture => GetNoiseTextureBrush(),
         BackgroundType.Checkerboard => CreateCheckerboardBrush(),
-        BackgroundType.CheckerboardAlternative => CreateCheckerboardBrush(
-            Color.FromRgb(235, 235, 235), 
-            Color.FromRgb(40, 40, 40), 
-            AlternativeCheckerboardSize),
+        BackgroundType.CheckerboardAlternative => CreateCheckerboardBrushAlt(),
         BackgroundType.White => new SolidColorBrush(Colors.White),
         BackgroundType.LightGray => new SolidColorBrush(Color.FromRgb(200, 200, 200)),
         BackgroundType.MediumGray => new SolidColorBrush(Color.FromRgb(155, 155, 155)),
@@ -44,48 +45,52 @@ public static class BackgroundManager
         BackgroundType.NearBlack => new SolidColorBrush(Color.FromRgb(5, 5, 5)),
         BackgroundType.DarkGray => new SolidColorBrush(Color.FromRgb(48, 48, 48)),
         BackgroundType.MainBackgroundColor => new SolidColorBrush(Color.FromRgb(43, 43, 43)),
-        _ => new SolidColorBrush(Colors.Transparent)
+        _ => DetermineAndGetTransparentBg()
     };
 
     /// <summary>
-    /// Changes the background to the next option in the cycle and updates the view model.
+    /// The Transparent background: clear over a backdrop material (the blur or Mica), or a tint in the theme's color
+    /// without one.
     /// </summary>
-    /// <param name="vm">The main view model where the background is updated.</param>
-    public static void ChangeBackground(MainWindowViewModel vm)
+    public static Brush DetermineAndGetTransparentBg()
     {
-        // Cycle to the next background choice
-        var nextChoice = (Settings.UIProperties.BgColorChoice + 1) % ((int)BackgroundType.MaxValue + 1);
-        SetBackground(vm, nextChoice);
-    }
-    
-    
-    /// <inheritdoc cref="ChangeBackground(MainWindowViewModel)" />
-    public static async Task ChangeBackgroundAsync(MainWindowViewModel vm)
-    {
-        await Dispatcher.UIThread.InvokeAsync(() => ChangeBackground(vm));
-        await SaveSettingsAsync().ConfigureAwait(false);
+        if (ThemeManager.HasBackdropEffect)
+        {
+            return new SolidColorBrush(Colors.Transparent);
+        }
+        
+        return Settings.Theme.Dark 
+            ? new SolidColorBrush(Color.FromArgb(0xAD, 0x16, 0x16, 0x16)) 
+            : new SolidColorBrush(Color.FromArgb(0xD6, 0xE7, 0xE9, 0xEC));
     }
 
     /// <summary>
-    /// Sets the background of the view model to a specific background choice.
+    /// A tool window's background without a backdrop material, in the theme's colour.
     /// </summary>
-    /// <param name="vm">The main view model where the background is set.</param>
-    /// <param name="choice">The background choice to set.</param>
-    public static void SetBackground(MainWindowViewModel vm, int choice)
+    public static Brush GetToolWindowBg() => Settings.Theme.Dark
+        ? new SolidColorBrush(Color.FromArgb(254, 37, 37, 37))
+        : new SolidColorBrush(Color.FromArgb(254, 0xF3, 0xF4, 0xF6));
+
+    /// <summary>
+    /// Moves the window's background choice on to the next one in the cycle, which the B key does. Its follower paints
+    /// the new brushes; nothing is written to the settings record, which the window stores when it closes.
+    /// </summary>
+    public static void ChangeBackground(WindowSettings settings) =>
+        ToggleHelper.ChangeWindowSetting(settings, static s => s.BackgroundChoice,
+            static choice => (choice + 1) % ((int)BackgroundType.MaxValue + 1));
+
+    /// <summary>
+    /// Sets the Active Main Window's background choice, as the Settings window's palette does; does nothing when no
+    /// Main Window is active.
+    /// </summary>
+    public static void SetBackground(MainWindowOverviewViewModel? mainWindows, int choice)
     {
-        Settings.UIProperties.BgColorChoice = choice;
-        if (Settings.UIProperties.IsConstrainBackgroundColorEnabled)
+        if (mainWindows?.ActiveWindow.Value?.WindowSettings is not { } settings)
         {
-            vm.GlobalSettings.ImageBackground.Value = new SolidColorBrush(Colors.Transparent);
-            vm.GlobalSettings.ConstrainedImageBackground.Value = GetBackgroundBrush((BackgroundType)choice);
+            return;
         }
-        else
-        {
-            vm.GlobalSettings.ImageBackground.Value = GetBackgroundBrush((BackgroundType)choice);
-            vm.GlobalSettings.ConstrainedImageBackground.Value = new SolidColorBrush(Colors.Transparent);
-        }
-        
-        vm.GlobalSettings.BackgroundChoice.Value = choice;
+
+        ToggleHelper.ChangeWindowSetting(settings, static s => s.BackgroundChoice, _ => choice);
     }
 
     /// <summary>
@@ -94,7 +99,7 @@ public static class BackgroundManager
     /// <returns>A brush containing the noise texture or a transparent brush if unavailable.</returns>
     private static Brush GetNoiseTextureBrush()
     {
-        if (Application.Current.TryGetResource("NoisyTexture", Application.Current.RequestedThemeVariant, out var texture) && 
+        if (Application.Current.TryGetResource("NoisyTexture", ThemeVariant.Dark, out var texture) && 
             texture is ImageBrush imageBrush)
         {
             return imageBrush;
@@ -110,10 +115,21 @@ public static class BackgroundManager
     /// <returns>A drawing brush representing the alternative checkerboard pattern.</returns>
     public static DrawingBrush CreateCheckerboardBrushAlt(int size = AlternativeCheckerboardSize)
     {
-        return CreateCheckerboardBrush(
-            Color.FromRgb(235, 235, 235),
-            Color.FromRgb(40, 40, 40), 
-            size);
+        var secondaryColor = ThemeManager.HasBackdropEffect
+            ? Color.FromRgb(40, 40, 40)
+            : Colors.Black;
+
+        return CreateCheckerboardBrush(Color.FromRgb(235, 235, 235), secondaryColor, size);
+    }
+
+    public static DrawingBrush CreateCheckerboardBrush()
+    {
+        var primaryColor = Colors.White;
+        var secondaryColor = ThemeManager.HasBackdropEffect
+            ? Color.Parse("#F81F1F1F")
+            : Colors.Black;
+
+        return CreateCheckerboardBrush(primaryColor, secondaryColor);
     }
 
     /// <summary>
@@ -123,7 +139,7 @@ public static class BackgroundManager
     /// <param name="secondaryColor">The secondary color for the checkerboard squares. Defaults to a dark gray.</param>
     /// <param name="size">The size of the checkerboard squares in pixels. Defaults to 30.</param>
     /// <returns>A drawing brush representing the checkerboard pattern.</returns>
-    public static DrawingBrush CreateCheckerboardBrush(Color primaryColor = default, Color secondaryColor = default,
+    public static DrawingBrush CreateCheckerboardBrush(Color primaryColor, Color secondaryColor = default,
         int size = DefaultCheckerboardSize)
     {
         // Default colors if not provided
@@ -140,8 +156,9 @@ public static class BackgroundManager
             {
                 Children =
                 {
-                    new RectangleGeometry(new Rect(0, 0, size, size)),
-                    new RectangleGeometry(new Rect(size, size, size, size))
+                    // The whole tile; the secondary squares are drawn over two of its quarters. Nothing may
+                    // reach past the tile, or Stretch.None centres the larger drawing and crops them away
+                    new RectangleGeometry(new Rect(0, 0, size, size))
                 }
             }
         };
@@ -173,30 +190,57 @@ public static class BackgroundManager
         };
     }
     
-    public static void SetBackground(int backgroundIndex)
+    /// <summary>
+    /// Paints a Main Window's two brushes from its own background choice and constrain setting, now when it is made,
+    /// so it shows with them, and again on each change. The brushes are made on the UI thread whichever thread
+    /// changed the setting. Ends when the window's settings are disposed as it closes, and paints nothing after that.
+    /// </summary>
+    /// <remarks>Call on the UI thread, before the window shows.</remarks>
+    public static IDisposable Follow(WindowSettings settings)
     {
-        if (Application.Current.DataContext is not CoreViewModel core)
+        return settings.BackgroundChoice.CombineLatest(settings.IsConstrainingBackgroundColor, static (_, _) => Unit.Default)
+            .Subscribe(settings, static (_, settings) =>
+            {
+                if (Dispatcher.UIThread.CheckAccess())
+                {
+                    Paint(settings);
+                }
+                else
+                {
+                    Dispatcher.UIThread.Post(static state => Paint((WindowSettings)state!), settings);
+                }
+            }, DebugHelper.LogError<WindowSettings>(nameof(BackgroundManager), nameof(Follow)));
+    }
+
+    /// <summary>
+    /// Paints a Main Window's two brushes again, for a change they depend on that its settings do not hold, such as
+    /// the blur being turned on or off.
+    /// </summary>
+    /// <remarks>Call on the UI thread.</remarks>
+    public static void Repaint(WindowSettings settings) => Paint(settings);
+
+    /// <summary>
+    /// Makes the two brushes from what the settings say now, on the UI thread.
+    /// </summary>
+    private static void Paint(WindowSettings settings)
+    {
+        // A change posted just before the window closed
+        if (settings.IsDisposed)
         {
             return;
         }
-        
-        var globalSettings = core.GlobalSettings;
 
-        Settings.UIProperties.BgColorChoice = backgroundIndex;
-                 
-        var brush = GetBackgroundBrush((BackgroundType)backgroundIndex);
-                 
-        if (Settings.UIProperties.IsConstrainBackgroundColorEnabled)
+        var brush = GetBackgroundBrush((BackgroundType)settings.BackgroundChoice.Value);
+        var transparent = new SolidColorBrush(Colors.Transparent);
+        if (settings.IsConstrainingBackgroundColor.Value)
         {
-            globalSettings.ImageBackground.Value = new SolidColorBrush(Colors.Transparent);
-            globalSettings.ConstrainedImageBackground.Value = brush;
+            settings.ImageBackground.Value = transparent;
+            settings.ConstrainedImageBackground.Value = brush;
         }
         else
         {
-            globalSettings.ImageBackground.Value = brush;
-            globalSettings.ConstrainedImageBackground.Value = new SolidColorBrush(Colors.Transparent);
+            settings.ImageBackground.Value = brush;
+            settings.ConstrainedImageBackground.Value = transparent;
         }
-                 
-        globalSettings.BackgroundChoice.Value = backgroundIndex;
     }
 }

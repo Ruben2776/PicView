@@ -1,0 +1,30 @@
+<UserControl
+    x:Class="PicView.Avalonia.Views.UC.Decorations.FileThumbnailToolTip"
+    x:DataType="decorations:FileThumbnailToolTip"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <converters:DisplayableConverter x:Key="DisplayableConverter" />
+    </UserControl.Resources>
+    <StackPanel
+        MaxHeight="700"
+        MaxWidth="300"
+        x:Name="Root">
+        <customControls:ThumbImage
+            Height="150"
+            HorizontalAlignment="Center"
+            MaxWidth="250"
+            Source="{CompiledBinding Thumbnail^,
+                                     Converter={StaticResource DisplayableConverter},
+                                     TargetNullValue={StaticResource LogoImage}}"
+            x:Name="Thumb" />
+        <TextBlock
+            Classes="txt"
+            FlowDirection="LeftToRight"
+            Foreground="{DynamicResource ContextMenuForegroundColor}"
+            Text="{CompiledBinding FilePath}" />
+    </StackPanel>
+</UserControl>

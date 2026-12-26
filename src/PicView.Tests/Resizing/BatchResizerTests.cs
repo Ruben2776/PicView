@@ -63,6 +63,25 @@ public class BatchResizerTests : IDisposable
         Assert.Equal(format, written.Format);
     }
 
+    [Fact]
+    public async Task RunAsync_Apng_WritesAResizedPng()
+    {
+        var png = CreateImage("photo.png");
+        var apng = Path.ChangeExtension(png.FullName, ".apng");
+        png.MoveTo(apng);
+        var job = Job([new FileInfo(apng)]) with
+        {
+            Resize = ResizeMode.Width,
+            Width = 40,
+            Thumbnails = [new BatchThumbnail("small", ThumbnailSize.Width, 20)]
+        };
+
+        await BatchResizer.RunAsync(job, _ => { }, TestContext.Current.CancellationToken);
+
+        Assert.Equal((40u, 20u), SizeOf(Path.Combine(_output, "photo.apng"), MagickFormat.Png));
+        Assert.Equal((20u, 10u), SizeOf(Path.Combine(_output, "small", "photo.apng"), MagickFormat.Png));
+    }
+
     [Theory]
     [InlineData(ResizeMode.None, 0u, 0u, 100, true, 100u, 50u)]
     [InlineData(ResizeMode.Percentage, 0u, 0u, 50, true, 50u, 25u)]

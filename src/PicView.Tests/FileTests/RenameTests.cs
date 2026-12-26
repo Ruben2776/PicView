@@ -1,9 +1,11 @@
 using ImageMagick;
 using PicView.Avalonia.UI;
 using PicView.Core.FileHandling;
+using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.ViewModels;
+using PicView.Tests.Config;
 using PicView.Tests.Navigation;
 
 namespace PicView.Tests.FileTests;
@@ -101,6 +103,27 @@ public class RenameTests : IDisposable
     }
 
     [Fact]
+    public async Task RenameAction_NameTakenInARightToLeftLanguage_KeepsTheNameInOrder()
+    {
+        var source = WriteImage("a.png", MagickColors.Red);
+        WriteImage("1.png", MagickColors.Blue);
+        var (vm, _) = CreateTab(source);
+
+        TranslationManager.LoadLanguage("he");
+        try
+        {
+            Assert.False(await RenameHelper.RenameAction(vm, "1.png"));
+        }
+        finally
+        {
+            TranslationManager.LoadLanguage("en");
+        }
+
+        // Without the marks around it, which are invisible, the name would read "png.1"
+        Assert.EndsWith("\u20661.png\u2069", vm.ToolTip!.ToolTipMessageSource.CurrentValue, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task RenameAction_NewExtensionTargetExists_KeepsBothFilesAndTheTab()
     {
         var source = WriteImage("a.png", MagickColors.Red);
@@ -148,12 +171,12 @@ public class RenameTests : IDisposable
     // after, and went back to path
     private (MainWindowViewModel Vm, TabViewModel Tab) CreateTabInCore(string path, string after)
     {
-        var core = new CoreViewModel(null, file => ValueTask.FromResult(new ImageModel { FileInfo = file, Image = new object() }));
+        var core = new CoreViewModel(null, file => new ImageModel { FileInfo = file, Image = new object() });
         core.InitializeNavigation(
-            TestTabServices.For(core.SharedCache, core.SharedThumbnailCache, new TestTabServices.NoThumbnailLoader()),
-            new NavigationService(string.CompareOrdinal));
-        var vm = new MainWindowViewModel(core, new TranslationViewModel(), null!, new GlobalSettingsViewModel(),
-            new GallerySharedSettingsViewModel()) { ToolTip = new ToolTipViewModel() };
+            TestTabServices.For(core.SharedCache, null),
+            new NavigationService());
+        var vm = new MainWindowViewModel(core, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
+            new GallerySharedSettingsViewModel(TestSave.None())) { ToolTip = new ToolTipViewModel() };
         core.MainWindows.MainWindows.Add(vm);
         var tab = vm.WindowTabs.ActiveTab.Value;
         tab.Initialize();
@@ -167,8 +190,8 @@ public class RenameTests : IDisposable
 
     private (MainWindowViewModel Vm, TabViewModel Tab) CreateTab(string path)
     {
-        var vm = new MainWindowViewModel(null!, new TranslationViewModel(), null!, new GlobalSettingsViewModel(),
-            new GallerySharedSettingsViewModel()) { ToolTip = new ToolTipViewModel() };
+        var vm = new MainWindowViewModel(null!, new TranslationViewModel(), GlobalSettingsAccess.Active(StartedSettings.New()),
+            new GallerySharedSettingsViewModel(TestSave.None())) { ToolTip = new ToolTipViewModel() };
         var tab = vm.WindowTabs.ActiveTab.Value;
         var fileInfo = new FileInfo(path);
         tab.FileInfo.Value = fileInfo;

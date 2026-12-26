@@ -23,7 +23,7 @@
         </StackPanel>
 
         <!--  Subdirectories  -->
-        <Border Classes="searchBorder" ui:SearchProperties.Keywords="{Binding SettingsViewModel.SearchData.NavigationSubdirectorySearchTags}">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="SearchSubdirectory">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"
                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleSubdirectories}"
@@ -33,12 +33,12 @@
         </Border>
 
         <!--  Looping  -->
-        <Border Classes="searchBorder" ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.NavigationLoopSearchTags}">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="Looping">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"
                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleLooping}"
-                IsChecked="{Binding GlobalSettings.IsLooping.Value, Mode=TwoWay}"
-                Text="{CompiledBinding Translation.IsLooping.Value,
+                IsChecked="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.IsLooping.Value, Mode=OneWay}"
+                Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.LoopingText.Value,
                                        Mode=OneWay}"
                 ToolTip.Tip="{CompiledBinding Translation.ToggleLooping.Value,
                                               Mode=OneWay}"
@@ -46,11 +46,11 @@
         </Border>
 
         <!--  Taskbar  -->
-        <Border Classes="searchBorder" ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.NavigationTaskbarSearchTags}">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="TaskbarProgress">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"
                 Command="{Binding MainWindows.ActiveWindow.CurrentValue.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleTaskbarProgress}"
-                IsChecked="{CompiledBinding SettingsViewModel.IsShowingTaskbarProgress.Value,
+                IsChecked="{CompiledBinding GlobalSettings.IsShowingTaskbarProgress.Value,
                                             Mode=OneWay}"
                 Text="{CompiledBinding Translation.ToggleTaskbarProgress.Value,
                                        Mode=OneWay}"
@@ -58,10 +58,10 @@
         </Border>
 
         <!--  Respect folder structure inside archives  -->
-        <Border Classes="searchBorder" ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.NavigationArchiveSearchTags}">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="ArchiveFolderStructure">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsRespectingArchiveStructure.Value,
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsRespectingArchiveStructure.Value,
                                             Mode=TwoWay}"
                 Text="{CompiledBinding Translation.RespectArchiveFolderStructure.Value,
                                        Mode=OneWay}"
@@ -69,18 +69,19 @@
         </Border>
 
         <!--  Is navigating by clicking  -->
-        <Border Classes="searchBorder" ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.IsNavigatingByClickingSearchTags}">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="NavigateByClicking">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsNavigatingByClicking.Value,
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsNavigatingByClicking.Value,
                                             Mode=TwoWay}"
+                IsEnabled="{CompiledBinding !GlobalSettings.Extra.IsPanningUnrestricted.Value}"
                 Text="{CompiledBinding Translation.NavigateByClicking.Value,
                                        Mode=OneWay}"
                 x:Name="IsNavigatingByClickingToggleButton" />
         </Border>
 
         <!--  Nav speed  -->
-        <Border Classes="searchBorder" ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.NavigationSpeedSearchTags}">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="NavigationSpeed">
             <StackPanel>
                 <TextBlock
                     Classes="txt bold"
@@ -97,7 +98,7 @@
                     Minimum="0.05"
                     TickFrequency="0.01"
                     TickPlacement="BottomRight"
-                    Value="{CompiledBinding SettingsViewModel.NavSpeed.Value,
+                    Value="{CompiledBinding GlobalSettings.Extra.NavSpeed.Value,
                                             Mode=TwoWay}"
                     Width="300" />
 
@@ -107,7 +108,8 @@
                     Foreground="{DynamicResource MainTextColor}"
                     Margin="0,0,0,15"
                     Opacity=".9">
-                    <Run Text="{CompiledBinding SettingsViewModel.GetNavSpeed.Value, Mode=OneWay}" />
+                    <Run Text="{CompiledBinding GlobalSettings.Extra.NavSpeed.Value,
+                                                Mode=OneWay, StringFormat={}{0:0.##}}" />
                     <Run Text="{CompiledBinding Translation.SecAbbreviation.Value, Mode=OneWay}" />
                 </TextBlock>
             </StackPanel>

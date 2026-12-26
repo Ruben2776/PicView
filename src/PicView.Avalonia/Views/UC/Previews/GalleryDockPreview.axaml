@@ -1,0 +1,71 @@
+<UserControl
+    FlowDirection="LeftToRight"
+    x:Class="PicView.Avalonia.Views.UC.Previews.GalleryDockPreview"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border
+        Background="{DynamicResource StartUpMenuBackground}"
+        BorderBrush="{DynamicResource GalleryItemBorderColor}"
+        BorderThickness="1"
+        ClipToBounds="True"
+        CornerRadius="4"
+        Height="85"
+        Width="290"
+        x:Name="Frame">
+        <DockPanel>
+            <Border
+                Background="{DynamicResource GalleryBackgroundColor}"
+                BorderBrush="{DynamicResource GalleryBorderColor}"
+                DockPanel.Dock="Bottom"
+                MinHeight="22"
+                MinWidth="22"
+                x:Name="Strip">
+                <customControls:GalleryDockDots x:Name="Dots" />
+            </Border>
+            <Viewbox Margin="14" x:Name="IconBox">
+                <Image Source="{StaticResource LogoImage}" x:Name="Logo" />
+            </Viewbox>
+        </DockPanel>
+    </Border>
+
+    <UserControl.Styles>
+        <!--
+            The line between the docked gallery's strip and the window content: the strip carries the class of its dock
+            position
+        -->
+        <Style Selector="Border#Strip.bottom">
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+        </Style>
+        <Style Selector="Border#Strip.top">
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style Selector="Border#Strip.left">
+            <Setter Property="BorderThickness" Value="0,0,1,0" />
+        </Style>
+        <Style Selector="Border#Strip.right">
+            <Setter Property="BorderThickness" Value="1,0,0,0" />
+        </Style>
+
+        <!--
+            The dots standing in for the docked gallery: as many dots of DotSize as fit along the strip, at least MinGap
+            apart and Inset in from each end, with the leftover length shared out between the gaps
+        -->
+        <!--  Docked at the top or the bottom  -->
+        <Style Selector="customControls|GalleryDockDots[Orientation=Horizontal]">
+            <Setter Property="DotSize" Value="6" />
+            <Setter Property="MinGap" Value="8" />
+            <Setter Property="Inset" Value="14" />
+            <Setter Property="Fill" Value="{DynamicResource StartUpMenuForeground}" />
+        </Style>
+
+        <!--  Docked at the left or the right  -->
+        <Style Selector="customControls|GalleryDockDots[Orientation=Vertical]">
+            <Setter Property="DotSize" Value="5" />
+            <Setter Property="MinGap" Value="4" />
+            <Setter Property="Inset" Value="12" />
+            <Setter Property="Fill" Value="{DynamicResource StartUpMenuForeground}" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

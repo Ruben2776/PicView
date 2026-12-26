@@ -1,10 +1,8 @@
-using PicView.Avalonia.Navigation;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.MacOS.Views;
 using PicView.Avalonia.MacOS.WindowImpl;
@@ -12,6 +10,7 @@ using PicView.Avalonia.StartUp;
 using PicView.Core.FileAssociations;
 using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
+using PicView.Core.Keybindings;
 using PicView.Core.Localization;
 using PicView.Core.MacOS;
 using PicView.Core.MacOS.Cursor;
@@ -19,11 +18,8 @@ using PicView.Core.MacOS.FileAssociation;
 using PicView.Core.MacOS.FileFunctions;
 using PicView.Core.MacOS.Imaging;
 using PicView.Core.MacOS.Wallpaper;
-using PicView.Core.ProcessHandling;
 using PicView.Core.ViewModels;
-using MainWindowViewModel = PicView.Core.ViewModels.MainWindowViewModel;
 using ShellThumbnailNative = PicView.Core.MacOS.Imaging.ShellThumbnailNative;
-using PicView.Core.Keybindings;
 
 #pragma warning disable CS0618 // Type or member is obsolete
 
@@ -77,7 +73,7 @@ public class App : Application, IPlatformSpecificService
         var settingsExists = LoadSettings();
         TranslationManager.Init();
 
-        _coreViewModel = new CoreViewModel(this, GetImageModel.GetImageModelAsync);
+        _coreViewModel = new CoreViewModel(this, static (file, core) => GetImageModel.GetImageModelSync(file, core: core));
         DataContext = _coreViewModel;
 
         _app = new AppLifecycle(_coreViewModel, new MacWindowProvider());
@@ -94,7 +90,11 @@ public class App : Application, IPlatformSpecificService
    public async Task<bool> CutFile(string filePath)
    {
        // Cut isn't a supported operation on macOS
-       await _coreViewModel.MainWindows.ActiveWindow.CurrentValue.ActionRunner.Run(Actions.CopyFile);
+       if (_coreViewModel.MainWindows.ActiveWindow.CurrentValue is { } activeWindow)
+       {
+           await activeWindow.ActionRunner.Run(Actions.CopyFile).ConfigureAwait(false);
+       }
+
        return true;
    }
     
@@ -114,14 +114,14 @@ public class App : Application, IPlatformSpecificService
         MacOSCursor.SetCursorPos(x, y);
     }
 
-    public List<FileInfo> GetFiles(FileInfo fileInfo)
-    {
-        return FileListRetriever.RetrieveFiles(fileInfo, CompareStrings);
-    }
+    /// <summary>
+    /// How Finder's open windows show a folder (ADR-0050).
+    /// </summary>
+    public IFolderOrderSource FolderOrders { get; } = new PicView.Core.MacOS.FileSorting.FinderFolderOrder();
 
     public int CompareStrings(string str1, string str2)
     {
-        return string.CompareOrdinal(str1, str2);
+        return NaturalStringComparer.Compare(str1, str2);
     }
 
     public void OpenWith(string path)
@@ -148,31 +148,21 @@ public class App : Application, IPlatformSpecificService
         // TODO: make interface async
     }
 
-    public async Task SetAsWallpaper(string path, int wallpaperStyle)
+    public async Task SetAsWallpaper(string path, WallpaperStyle style)
     {
-         await WallpaperHelper.SetWallpaper(path);
+         await WallpaperHelper.SetWallpaper(path).ConfigureAwait(false);
     }
 
-    public bool SetAsLockScreen(string path)
+    public Task<bool> SetAsLockScreen(string path)
     {
         // wallpaper and lockscreen are the same in macOS
-        return false;
+        return Task.FromResult(false);
     }
 
     public Task<bool> ExtractWithLocalSoftwareAsync(string path, string tempDirectory)
     {
         // TODO: Implement ExtractWithLocalSoftwareAsync
         return Task.FromResult(false);
-    }
-    
-    public void DisableScreensaver()
-    {
-        // TODO: Implement DisableScreensaver
-    }
-    
-    public void EnableScreensaver()
-    {
-        // TODO: Implement EnableScreensaver
     }
 
     public string DefaultJsonKeyMap()
@@ -190,9 +180,9 @@ public class App : Application, IPlatformSpecificService
     {
         if (recycle)
         {
-            return await Task.Run(() => OsxFileHelper.MoveFileToRecycleBinAsync(path));
+            return await Task.Run(() => OsxFileHelper.MoveFileToRecycleBinAsync(path)).ConfigureAwait(false);
         }
-        await Task.Run(() => File.Delete(path));
+        await Task.Run(() => File.Delete(path)).ConfigureAwait(false);
         return !File.Exists(path); 
     }
 

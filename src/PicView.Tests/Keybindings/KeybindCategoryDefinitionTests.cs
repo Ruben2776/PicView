@@ -6,6 +6,18 @@ namespace PicView.Tests.Keybindings;
 
 public class KeybindCategoryDefinitionTests
 {
+    [Theory]
+    [InlineData(Actions.ZoomTo50)]
+    [InlineData(Actions.ZoomTo100)]
+    [InlineData(Actions.ZoomTo150)]
+    [InlineData(Actions.ZoomTo200)]
+    public void ZoomPresets_TransformTheImageAndAreListedUnderZoom(string action)
+    {
+        Assert.True(KeybindCategoryDefinition.TransformsImage(action));
+        Assert.Contains(KeybindCategoryDefinition.GetZoomEntries(new LanguageModel { Zoom = "Zoom" }),
+            e => e.FunctionName == action && e.DisplayName == $"Zoom {action[6..]}%");
+    }
+
     [Fact]
     public void GetNavigationEntries_ContainsExpectedFunctionNames()
     {
@@ -96,6 +108,26 @@ public class KeybindCategoryDefinitionTests
     }
 
     [Fact]
+    public void GetCopyEntries_CopyAxamlFollowsCopyBase64()
+    {
+        var languageModel = TranslationManager.GetLanguageModel(new CultureInfo("en-US"));
+        var entries = KeybindCategoryDefinition.GetCopyEntries(languageModel);
+        var index = entries.FindIndex(e => e.FunctionName == Actions.CopyBase64);
+        Assert.True(index >= 0);
+        Assert.Equal((Actions.CopyAxaml, "Copy AXAML"), entries[index + 1]);
+    }
+
+    [Fact]
+    public void GetCopyEntries_CopySvgFollowsCopyAxaml()
+    {
+        var languageModel = TranslationManager.GetLanguageModel(new CultureInfo("en-US"));
+        var entries = KeybindCategoryDefinition.GetCopyEntries(languageModel);
+        var index = entries.FindIndex(e => e.FunctionName == Actions.CopyAxaml);
+        Assert.True(index >= 0);
+        Assert.Equal((Actions.CopySvg, "Copy SVG"), entries[index + 1]);
+    }
+
+    [Fact]
     public void GetCopyEntries_PlatformSpecificCutFile()
     {
         var languageModel = TranslationManager.GetLanguageModel(new CultureInfo("en-US"));
@@ -120,7 +152,24 @@ public class KeybindCategoryDefinitionTests
         var entries = KeybindCategoryDefinition.GetContextualEntries(languageModel);
 
         Assert.Equal(KeybindCategoryDefinition.ContextualActionNames, entries.Select(e => e.FunctionName));
-        Assert.Equal(["Confirm", "Play / pause"], entries.Select(e => e.DisplayName));
+        Assert.Equal(
+            [
+                "Confirm", "Play / pause", "Next frame", "Previous frame", "Speed up", "Slow down", "Normal speed",
+                languageModel.Up, languageModel.Down, languageModel.Left, languageModel.Right
+            ],
+            entries.Select(e => e.DisplayName));
+    }
+
+    [Fact]
+    public void GetScrollAndRotateEntries_ListsRotateRightAndRotateLeft()
+    {
+        var languageModel = TranslationManager.GetLanguageModel(new CultureInfo("en-US"));
+
+        var entries = KeybindCategoryDefinition.GetScrollAndRotateEntries(languageModel);
+
+        Assert.Contains(("RotateRight", languageModel.RotateRight ?? string.Empty), entries);
+        Assert.Contains(("RotateLeft", languageModel.RotateLeft ?? string.Empty), entries);
+        Assert.DoesNotContain(entries, e => e.FunctionName is "Up" or "Down");
     }
 
     [Fact]
@@ -133,5 +182,31 @@ public class KeybindCategoryDefinitionTests
             .Select(e => e.FunctionName);
 
         Assert.DoesNotContain(functionNames, KeybindCategoryDefinition.IsContextualAction);
+    }
+
+    [Fact]
+    public void IsWindowAction_IsTheToolWindowsCategoryAndFileAssociations()
+    {
+        var expected = KeybindCategoryDefinition.GetToolWindowsEntries(new LanguageModel())
+            .Select(e => e.FunctionName)
+            .Append(Actions.FileAssociationsWindow)
+            .Order(StringComparer.Ordinal);
+
+        var windowActions = KeybindCategoryDefinition.ActionNames
+            .Where(KeybindCategoryDefinition.IsWindowAction)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(expected, windowActions);
+    }
+
+    [Theory]
+    [InlineData("Print")]
+    [InlineData("ShowFileProperties")]
+    [InlineData("OpenWith")]
+    [InlineData("Crop")]
+    [InlineData("")]
+    public void IsWindowAction_OtherActions_IsFalse(string action)
+    {
+        Assert.False(KeybindCategoryDefinition.IsWindowAction(action));
     }
 }

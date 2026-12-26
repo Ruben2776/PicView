@@ -1,3 +1,5 @@
+using PicView.Core.Availability;
+using PicView.Core.Config;
 using PicView.Core.IPlatform;
 using PicView.Core.Sizing;
 using R3;
@@ -9,27 +11,49 @@ public class MainWindowViewModel : IDisposable
     #region Properties
     public CoreViewModel Core { get; }
     public IActionRunner? ActionRunner { get; set; }
-    public IPlatformWindowService? PlatformWindowService { get; }
     public FileHistoryViewModel? FileHistory { get; set; }
     public FavoritesViewModel? Favorites { get; set; }
     public TranslationViewModel Translation { get;  } 
     public GallerySharedSettingsViewModel GallerySettings { get; }
-    public GlobalSettingsViewModel GlobalSettings { get; }
-    public TopTitlebarViewModel TopTitlebarViewModel { get; }  = new();
+    /// <summary>The one access to the settings every window shares; the first window reads its scalars.</summary>
+    public GlobalSettingsAccess AppSettings { get; }
+
+    /// <summary>
+    /// The published settings, null until activated. For the Settings editors, Keybindings and Crop, which activate
+    /// them before they are made; the first window binds to <see cref="AppSettings"/> instead.
+    /// </summary>
+    public GlobalSettingsViewModel? GlobalSettings => AppSettings.Current;
+    public TopTitlebarViewModel TopTitlebarViewModel { get; }
     public TabOverviewViewModel WindowTabs { get; }
     public ToolTipViewModel? ToolTip { get; set; }
     public PrintPreviewViewModel? PrintPreview { get; set; }
     public ImageInfoWindowViewModel? InfoWindow { get; set; } 
     public ExifViewModel? Exif { get; set; }
+
+    /// <summary>The Resize tool's, while that is open.</summary>
     public ResizeImageViewModel? ResizeImageViewModel { get; set; }
+
+    private readonly ReactiveProperty<EffectsViewModel?> _effects = new();
+
+    /// <summary>The Effects tool's, made when that first opens and kept from then on.</summary>
+    public EffectsViewModel? Effects
+    {
+        get => _effects.Value;
+        set => _effects.Value = value;
+    }
+
+    /// <summary>
+    /// Emits each time the Effects Render a save would write changes, also once the Effects tool first opens. On any
+    /// thread.
+    /// </summary>
+    public Observable<Unit> EffectsRenderChanged => _effects
+        .Select(static effects => effects?.RenderChanged ?? Observable.Empty<Unit>())
+        .Switch();
 
     #region Window state
     public ClickedButton ClickedButton { get; set; }
 
-    // Hidden with the interface, as the window applies its settings, so a Fit before that already leaves it out
-    public BindableReactiveProperty<bool> IsBottomToolbarShown { get; } =
-        new(Settings.UIProperties.ShowBottomNavBar && Settings.UIProperties.ShowInterface);
-    public BindableReactiveProperty<bool> IsSideBySide { get; } = new(Settings.ImageScaling.ShowImageSideBySide);
+    public IReadOnlyBindableReactiveProperty<bool> IsBottomToolbarShown { get; }
     
     public BindableReactiveProperty<double> ScrollViewerWidth { get; } = new(double.NaN);
     
@@ -52,15 +76,34 @@ public class MainWindowViewModel : IDisposable
     /// </summary>
     public BindableReactiveProperty<double> ImageHeight { get; } = new(double.NaN);
 
-    public BindableReactiveProperty<double> TitlebarHeight { get; } = new();
+    /// <summary>
+    /// The width of the area the zoomed image is shown in while zoom resizes the window (ADR-0047), before the
+    /// image's quarter turns, or NaN when the window does not follow the zoom. Written by the window's Fit.
+    /// </summary>
+    public BindableReactiveProperty<double> ViewportWidth { get; } = new(double.NaN);
 
-    public BindableReactiveProperty<double> BottombarHeight { get; } = new();
+    /// <inheritdoc cref="ViewportWidth"/>
+    public BindableReactiveProperty<double> ViewportHeight { get; } = new(double.NaN);
+
+    /// <summary>
+    /// The Zoom Factor from which the window has stopped growing with the zoom, or 0 when the window does not follow
+    /// the zoom. A zoom step below it resizes the window, so it is not animated. Written by the window's Fit.
+    /// </summary>
+    public BindableReactiveProperty<double> WindowGrowthLimit { get; } = new(0);
+
+    public IReadOnlyBindableReactiveProperty<double> TitlebarHeight { get; }
+
+    public IReadOnlyBindableReactiveProperty<double> BottombarHeight { get; }
 
     /// <summary>
     /// This window's Window Mode, which only its <see cref="WindowModeSwitcher"/> changes.
     /// </summary>
-    public ReactiveProperty<WindowModeState> WindowModeState { get; } =
-        new(Sizing.WindowModeState.Opening(Settings.WindowProperties.AutoFit));
+    public ReactiveProperty<WindowModeState> WindowModeState { get; }
+
+    /// <summary>
+    /// The settings this window owns, seeded when it opened.
+    /// </summary>
+    public WindowSettings WindowSettings { get; }
 
     public IWindowModeSwitcher? WindowModeSwitcher { get; set; }
 
@@ -79,19 +122,35 @@ public class MainWindowViewModel : IDisposable
     /// </summary>
     public IReadOnlyBindableReactiveProperty<string?> DockedGalleryToggleHeader { get; }
 
-    public BindableReactiveProperty<bool> IsLoadingIndicatorShown { get; } = new();
+    /// <summary>
+    /// Whether this window shows its loading indicator: while its active tab is Busy, or while the tab says Loading or
+    /// Downloading and the titlebar is hidden, since the titlebar already says Loading (ADR-0025). Derived; nothing
+    /// sets it.
+    /// </summary>
+    public IReadOnlyBindableReactiveProperty<bool> IsLoadingIndicatorShown { get; }
 
-    public BindableReactiveProperty<bool> IsUIShown { get; } = new();
-    public BindableReactiveProperty<bool> IsTopToolbarShown { get; } = new(Settings.UIProperties.ShowInterface);
+    public IReadOnlyBindableReactiveProperty<bool> IsUIShown { get; }
+
+    /// <summary>
+    /// <see cref="IsUIShown"/> under the name its bindings use.
+    /// </summary>
+    public IReadOnlyBindableReactiveProperty<bool> IsTopToolbarShown => IsUIShown;
+
+    /// <summary>
+    /// Which bars this window shows, their heights and whether the hover bar may show, derived from its own three
+    /// interface settings and its Window Mode (ADR-0021).
+    /// </summary>
+    public IReadOnlyBindableReactiveProperty<InterfaceVisibility> Interface { get; }
+
+    public IReadOnlyBindableReactiveProperty<bool> IsHoverBarShown { get; }
 
     public BindableReactiveProperty<bool> IsEditableTitlebarOpen { get; } = new(false);
-    
-    public BindableReactiveProperty<bool> IsScrollingEnabled { get; } = new(Settings.Zoom.ScrollEnabled);
 
-    public BindableReactiveProperty<bool> IsZoomedToFit { get; } = new(Settings.ImageScaling.ZoomToFit);
-    
-    public BindableReactiveProperty<bool> IsTopMost { get; } = new(Settings.WindowProperties.TopMost);
-    
+    /// <summary>
+    /// Whether each Action can run for this window's active tab, derived once per rule (ADR-0054).
+    /// </summary>
+    public ActionAvailability Availability { get; }
+
     #endregion
     
     #endregion
@@ -107,12 +166,15 @@ public class MainWindowViewModel : IDisposable
     #endregion
 
     /// <param name="firstTab">A tab moved out of another Main Window, for a window that opens with it.</param>
-    public MainWindowViewModel(CoreViewModel core, TranslationViewModel translations, IPlatformWindowService windowService, GlobalSettingsViewModel globalSettings, GallerySharedSettingsViewModel gallerySettings, TabViewModel? firstTab = null)
+    /// <param name="windowSettings">The Window Settings the window starts with; the record's when none is given.</param>
+    public MainWindowViewModel(CoreViewModel core, TranslationViewModel translations, GlobalSettingsAccess globalSettings, GallerySharedSettingsViewModel gallerySettings, TabViewModel? firstTab = null, WindowSettings? windowSettings = null)
     {
+        WindowSettings = windowSettings ?? WindowSettings.FromRecord(Settings, translations);
+        WindowModeState = new(Sizing.WindowModeState.Opening(WindowSettings.StartingMode.AutoFit));
         Core = core;
         Translation = translations;
-        PlatformWindowService = windowService;
-        GlobalSettings = globalSettings;
+        AppSettings = globalSettings;
+        TopTitlebarViewModel = new(globalSettings);
         GallerySettings = gallerySettings;
         WindowTabs = new TabOverviewViewModel(this, firstTab);
 
@@ -126,27 +188,63 @@ public class MainWindowViewModel : IDisposable
         ShouldMaximizeBeShown = mode.Select(static m => m is not WindowMode.Maximized)
             .ToReadOnlyBindableReactiveProperty();
 
+        // Interface Visibility: from this window's own three interface settings and its Window Mode (ADR-0021)
+        Interface = Observable.CombineLatest(WindowSettings.ShowInterface, WindowSettings.ShowBottomBar,
+                WindowSettings.ShowHoverBar, WindowModeState,
+                static (showInterface, showBottomBar, showHoverBar, state) =>
+                    InterfaceVisibility.For(showInterface, showBottomBar, showHoverBar, state.Shown))
+            .ToReadOnlyBindableReactiveProperty();
+        IsHoverBarShown = Interface.AsObservable().Select(static v => v.ShowsHoverBar).ToReadOnlyBindableReactiveProperty();
+        IsUIShown = Interface.AsObservable().Select(static v => v.IsInterfaceShown).ToReadOnlyBindableReactiveProperty();
+        IsLoadingIndicatorShown = WindowTabs.ActiveTab
+            .Select(static tab => tab.IsBusy.AsObservable()
+                .CombineLatest(tab.Titles.SaysLoading, static (busy, loading) => (busy, loading)))
+            .Switch()
+            .CombineLatest(IsTopToolbarShown.AsObservable(),
+                static (tab, titlebarShown) => tab.busy || (tab.loading && !titlebarShown))
+            .DistinctUntilChanged()
+            .ToReadOnlyBindableReactiveProperty();
+        IsBottomToolbarShown = Interface.AsObservable().Select(static v => v.IsBottomBarShown).ToReadOnlyBindableReactiveProperty();
+        TitlebarHeight = Interface.AsObservable().Select(static v => v.TitlebarHeight).ToReadOnlyBindableReactiveProperty();
+        BottombarHeight = Interface.AsObservable().Select(static v => v.BottombarHeight).ToReadOnlyBindableReactiveProperty();
+
         // Each tab has its own gallery mode, and every window shares one TranslationViewModel, so the text is per window
         var isDocked = WindowTabs.ActiveTab.Select(static tab => tab.Gallery.Switcher.IsDocked.AsObservable()).Switch();
         DockedGalleryToggleHeader = (translations is null
-                ? isDocked.Select(static _ => (string?)null)
-                : Observable.CombineLatest(isDocked, translations.HideDockedGallery, translations.ShowDockedGallery,
+                ? isDocked.Select(static string? (_) => null)
+                : isDocked.CombineLatest(translations.HideDockedGallery, translations.ShowDockedGallery,
                     static (docked, hide, show) => docked ? hide : show))
             .ToReadOnlyBindableReactiveProperty(StringComparer.Ordinal);
 
         RunActionCommand = new ReactiveCommand<string>(RunAction);
+
+        // Last, as it follows the tabs and settings made above
+        Availability = new ActionAvailability(this);
     }
+
+    /// <summary>
+    /// Writes this window's Window Settings, its remembered Window Mode included, into the record.
+    /// </summary>
+    public void StoreWindowSettings(AppSettings record) =>
+        WindowSettings.Store(record, WindowModeState.CurrentValue.Remembered);
 
     public void Dispose()
     {
+        // Null unless the tool is open
+        ResizeImageViewModel?.Dispose();
+        Effects?.Dispose();
+        _effects.Dispose();
+        Availability.Dispose();
         Disposable.Dispose(
-            ResizeImageViewModel,
             ScrollViewerWidth,
             ScrollViewerHeight,
             WindowMaxWidth,
             WindowMaxHeight,
             ImageWidth,
             ImageHeight,
+            ViewportWidth,
+            ViewportHeight,
+            WindowGrowthLimit,
             TitlebarHeight,
             BottombarHeight,
             WindowModeState,
@@ -157,15 +255,14 @@ public class MainWindowViewModel : IDisposable
             DockedGalleryToggleHeader,
             IsLoadingIndicatorShown,
             IsUIShown,
-            IsTopToolbarShown,
             IsEditableTitlebarOpen,
             RunActionCommand,
             IsBottomToolbarShown,
             IsAutoFit,
-            IsSideBySide,
             IsFullscreen,
-            IsScrollingEnabled,
-            IsZoomedToFit
+            Interface,
+            IsHoverBarShown,
+            TopTitlebarViewModel.DropDownMenu
         );
         GC.SuppressFinalize(this);
     }

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using PicView.Avalonia.Svg;
 using PicView.Core.Printing;
 using PicView.Core.ViewModels;
 using SkiaSharp;
@@ -54,11 +55,25 @@ internal sealed class PrintSource : IDisposable
     /// </summary>
     public static PrintSource? From(TabViewModel tab)
     {
-        if (tab.Image.CurrentValue is not Bitmap { PixelSize: { Width: > 0, Height: > 0 } size } bitmap)
+        // An Effects Render or a fallback SVG is a Bitmap, and is printed as shown; an SVG drawing is rendered
+        var rendered = tab.Image.CurrentValue is Bitmap ? null : SvgFallback.RenderShown(tab);
+        try
         {
-            return null;
-        }
+            if ((tab.Image.CurrentValue as Bitmap ?? rendered) is not { PixelSize: { Width: > 0, Height: > 0 } size } bitmap)
+            {
+                return null;
+            }
 
+            return Copy(tab, bitmap, size);
+        }
+        finally
+        {
+            rendered?.Dispose();
+        }
+    }
+
+    private static PrintSource Copy(TabViewModel tab, Bitmap bitmap, PixelSize size)
+    {
         var pixels = new SKBitmap(new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
         try
         {

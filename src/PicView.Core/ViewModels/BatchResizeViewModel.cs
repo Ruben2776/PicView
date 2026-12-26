@@ -15,7 +15,7 @@ namespace PicView.Core.ViewModels;
 /// </summary>
 public sealed class BatchResizeViewModel : IDisposable
 {
-    private readonly Func<FileInfo, List<FileInfo>> _getFiles;
+    private readonly Func<FileInfo, ValueTask<IReadOnlyList<FileInfo>>> _getFiles;
     private readonly RememberedSettings _remembered;
     private readonly Lock _lock = new();
     private CancellationTokenSource? _cts;
@@ -24,13 +24,13 @@ public sealed class BatchResizeViewModel : IDisposable
     private bool _isLinkingSize;
 
     /// <param name="selectDirectory">Asks the user for a folder.</param>
-    /// <param name="selectFile">Asks the user for a file.</param>
+    /// <param name="selectFiles">Asks the user for one or more files; empty when cancelled.</param>
     /// <param name="getFiles">Lists the images in the folder of a file.</param>
     /// <param name="locateOnDisk">Shows a folder in the file manager.</param>
     /// <param name="remembered">The settings the last Batch Resize window left, which <see cref="RememberSettings"/>
     /// writes back to.</param>
-    public BatchResizeViewModel(Func<Task<string>> selectDirectory, Func<Task<string?>> selectFile,
-        Func<FileInfo, List<FileInfo>> getFiles, Action<string> locateOnDisk, RememberedSettings remembered)
+    public BatchResizeViewModel(Func<Task<string>> selectDirectory, Func<Task<IReadOnlyList<string>>> selectFiles,
+        Func<FileInfo, ValueTask<IReadOnlyList<FileInfo>>> getFiles, Action<string> locateOnDisk, RememberedSettings remembered)
     {
         _getFiles = getFiles;
         _remembered = remembered;
@@ -88,10 +88,11 @@ public sealed class BatchResizeViewModel : IDisposable
         });
         SelectAndAddFolderCommand = new ReactiveCommand(async (_, _) =>
         {
-            var directory = await selectDirectory().ConfigureAwait(false);
+            // Back on the clicking thread each time, which the list's bindings are on: the files are listed off it
+            var directory = await selectDirectory().ConfigureAwait(true);
             if (!string.IsNullOrWhiteSpace(directory))
             {
-                foreach (var file in _getFiles(new FileInfo(directory)))
+                foreach (var file in await _getFiles(new FileInfo(directory)).ConfigureAwait(true))
                 {
                     SelectedFiles.Value.Add(file);
                 }
@@ -99,10 +100,13 @@ public sealed class BatchResizeViewModel : IDisposable
         });
         SelectAndAddFileCommand = new ReactiveCommand(async (_, _) =>
         {
-            var file = await selectFile().ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(file))
+            // Back on the clicking thread, which the list's bindings are on
+            foreach (var file in await selectFiles().ConfigureAwait(true))
             {
-                SelectedFiles.Value.Add(new FileInfo(file));
+                if (!string.IsNullOrWhiteSpace(file))
+                {
+                    SelectedFiles.Value.Add(new FileInfo(file));
+                }
             }
         });
         PickOutputFolderCommand = new ReactiveCommand(async (_, _) =>
@@ -134,19 +138,27 @@ public sealed class BatchResizeViewModel : IDisposable
             _disposables.Add(command);
         }
 
-        Width.Skip(1).Subscribe(width => LinkSize(fromWidth: true, width)).AddTo(ref _disposables);
-        Height.Skip(1).Subscribe(height => LinkSize(fromWidth: false, height)).AddTo(ref _disposables);
-        IsKeepingAspectRatio.Where(static isKeeping => isKeeping).Subscribe(_ =>
-        {
-            if (Width.Value > 0 && Height.Value > 0)
-            {
-                _aspectRatio = (double)Width.Value / Height.Value;
-            }
-        }).AddTo(ref _disposables);
-        ThumbnailAmount.Skip(1).Subscribe(amount => SetThumbnails(BatchThumbnail.Defaults(amount)))
+        Width.Skip(1).Subscribe(this, static (width, self) => self.LinkSize(fromWidth: true, width),
+                DebugHelper.LogError<BatchResizeViewModel>(nameof(BatchResizeViewModel), nameof(LinkSize)))
             .AddTo(ref _disposables);
-        FilterText.Skip(1).Subscribe(_ => UpdateFilteredFiles(),
-            DebugHelper.LogError(nameof(BatchResizeViewModel), nameof(UpdateFilteredFiles))).AddTo(ref _disposables);
+        Height.Skip(1).Subscribe(this, static (height, self) => self.LinkSize(fromWidth: false, height),
+                DebugHelper.LogError<BatchResizeViewModel>(nameof(BatchResizeViewModel), nameof(LinkSize)))
+            .AddTo(ref _disposables);
+        IsKeepingAspectRatio.Where(static isKeeping => isKeeping).Subscribe(this, static (_, self) =>
+        {
+            if (self.Width.Value > 0 && self.Height.Value > 0)
+            {
+                self._aspectRatio = (double)self.Width.Value / self.Height.Value;
+            }
+        }, DebugHelper.LogError<BatchResizeViewModel>(nameof(BatchResizeViewModel), nameof(IsKeepingAspectRatio)))
+        .AddTo(ref _disposables);
+        ThumbnailAmount.Skip(1).Subscribe(this,
+                static (amount, self) => self.SetThumbnails(BatchThumbnail.Defaults(amount)),
+                DebugHelper.LogError<BatchResizeViewModel>(nameof(BatchResizeViewModel), nameof(SetThumbnails)))
+            .AddTo(ref _disposables);
+        FilterText.Skip(1).Subscribe(this, static (_, self) => self.UpdateFilteredFiles(),
+            DebugHelper.LogError<BatchResizeViewModel>(nameof(BatchResizeViewModel), nameof(UpdateFilteredFiles)))
+            .AddTo(ref _disposables);
     }
 
     public IReadOnlyList<Choice<ConversionTarget>> ConversionChoices { get; }
@@ -210,11 +222,11 @@ public sealed class BatchResizeViewModel : IDisposable
     public BindableReactiveProperty<ObservableCollection<BatchLogEntry>> ProcessedFiles { get; } = new([]);
 
     /// <summary>
-    /// Fills the file list and output folder from the folder of a file, and the size from its image.
+    /// Fills the output folder from the folder of a file and the size from its image at once, then the file list from
+    /// the files around it, once they are listed.
     /// </summary>
-    public void Prefill(FileInfo? file, uint pixelWidth, uint pixelHeight)
+    public async Task PrefillAsync(FileInfo? file, uint pixelWidth, uint pixelHeight)
     {
-        SelectedFiles.Value = file is null ? [] : new ObservableCollection<FileInfo>(_getFiles(file));
         if (!string.IsNullOrWhiteSpace(file?.DirectoryName))
         {
             OutputFolder.Value = Path.Combine(file.DirectoryName, TranslationManager.Translation.BatchResize ?? "");
@@ -225,6 +237,21 @@ public sealed class BatchResizeViewModel : IDisposable
         Height.Value = pixelHeight;
         _isLinkingSize = false;
         _aspectRatio = pixelWidth > 0 && pixelHeight > 0 ? (double)pixelWidth / pixelHeight : 0;
+
+        if (file is null)
+        {
+            SelectedFiles.Value = [];
+            return;
+        }
+
+        var untouched = SelectedFiles.Value = [];
+        // Back on the caller's thread, which the list's bindings are on
+        var listed = await _getFiles(file).ConfigureAwait(true);
+        // The window is open while the folder lists, so files the user added or removed meanwhile are theirs to keep
+        if (ReferenceEquals(SelectedFiles.Value, untouched) && untouched.Count is 0)
+        {
+            SelectedFiles.Value = new ObservableCollection<FileInfo>(listed);
+        }
     }
 
     /// <summary>

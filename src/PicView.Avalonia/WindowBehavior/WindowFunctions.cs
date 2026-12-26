@@ -1,9 +1,9 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
+using PicView.Core.Config;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 
@@ -14,17 +14,26 @@ public static class WindowFunctions
     #region Window State
     
     /// <summary>
-    /// Sizes and places a new window for the mode it is about to start in, before it is shown.
+    /// Sizes and places a new window for the mode it is about to start in, before it is shown. An AutoFit window at App
+    /// Start opens centered on its screen; with <paramref name="adjustPos"/>, a window takes the size and position in its
+    /// Window Settings, which a window opened while PicView runs copied from its opener.
     /// </summary>
     /// <param name="isAppStart">Whether this is the first window at app start, the only one that may start fullscreen.</param>
+    /// <param name="adjustPos">Whether to give the window the size and position in its Window Settings; false when it is
+    /// placed already.</param>
     public static void HandleWindowScalingMode(MainWindow window, bool isAppStart, bool adjustPos = true)
     {
         if (Settings.WindowProperties.Margin < 0)
         {
-            Settings.WindowProperties.Margin = 45;
+            Settings.WindowProperties.Margin = GlobalSettingsViewModel.NegativeMarginReplacement;
         }
 
-        var starting = WindowModeSwitcher.Starting(isAppStart);
+        if (window.DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        var starting = WindowModeSwitcher.Starting(vm, isAppStart);
         if (starting.Mode is not WindowMode.Normal)
         {
             InitializeWindowPosition(window);
@@ -34,15 +43,8 @@ public static class WindowFunctions
             window.SizeToContent = SizeToContent.WidthAndHeight;
             if (adjustPos)
             {
-                if (!Settings.WindowProperties.KeepCentered)
-                {
-                    window.WindowStartupLocation = WindowStartupLocation.Manual;
-                    InitializeWindowSizeAndPosition(window);
-                }
-                else
-                {
-                    CenterWindowOnScreen(window);
-                }
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                InitializeWindowSizeAndPosition(window);
             }
             else
             {
@@ -67,61 +69,15 @@ public static class WindowFunctions
         window.Focus();
     }
 
-    public static async Task ToggleTopMost(MainWindowViewModel vm)
-    {
-        if (Application.Current.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            return;
-        }
-
-        var shouldBeTopMost = !Settings.WindowProperties.TopMost;
-        desktop.MainWindow.Topmost = shouldBeTopMost;
-        Settings.WindowProperties.TopMost = shouldBeTopMost;
-        vm.IsTopMost.Value = shouldBeTopMost;
-
-        await SaveSettingsAsync().ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Turns AutoFit on or off in every main window, the opposite of what it is in <paramref name="vm"/>'s window.
-    /// </summary>
-    public static Task ToggleAutoFit(MainWindowViewModel vm) =>
-        SetAutoFitInEveryWindow(!vm.WindowModeState.CurrentValue.AutoFit);
-
-    /// <summary>
-    /// Turns AutoFit on or off in every main window, and centers the windows that turn it on.
-    /// </summary>
-    public static async Task SetAutoFitInEveryWindow(bool autoFit)
-    {
-        if (Application.Current.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            return;
-        }
-
-        foreach (var window in desktop.Windows.OfType<MainWindow>().ToArray())
-        {
-            if (window.DataContext is not MainWindowViewModel windowVm)
-            {
-                continue;
-            }
-
-            var wasAutoFit = windowVm.WindowModeState.CurrentValue.AutoFit;
-            await window.WindowModeSwitcher.SetAutoFit(autoFit).ConfigureAwait(true);
-            if (autoFit && !wasAutoFit)
-            {
-                CenterWindowOnScreen(window);
-            }
-        }
-    }
-
     #endregion
 
     #region Window Size and Position
 
     /// <summary>
-    /// Remembers the window's position, and its size unless it is maximized or fullscreen.
+    /// Remembers the window's size and position in its Window Settings when it is in Normal mode. A window in another
+    /// mode, or one the operating system shows in another state, keeps the last Normal ones.
     /// </summary>
-    public static void SaveSize(Window window)
+    public static void RememberBounds(Window window)
     {
         if (Dispatcher.CurrentDispatcher.CheckAccess())
         {
@@ -136,19 +92,21 @@ public static class WindowFunctions
 
         void Set()
         {
-            Settings.WindowProperties.Top = window.Position.Y;
-            Settings.WindowProperties.Left = window.Position.X;
-            if (window.DataContext is MainWindowViewModel { WindowModeState.CurrentValue.Mode: not WindowMode.Normal })
+            if (window.DataContext is not MainWindowViewModel vm
+                || vm.WindowModeState.CurrentValue.Mode is not WindowMode.Normal
+                || window.WindowState is not WindowState.Normal)
             {
                 return;
             }
-            Settings.WindowProperties.Width = window.Bounds.Width;
-            Settings.WindowProperties.Height = window.Bounds.Height;
+
+            vm.WindowSettings.Bounds = new NormalBounds(window.Position.X, window.Position.Y, window.Bounds.Width,
+                window.Bounds.Height);
         }
     }
 
     /// <summary>
-    /// Centers the window in the work area of its own screen, after the next render, once its new size is laid out.
+    /// Centers the window in the work area of its own screen, after the next render, from the size it has then. It
+    /// serves the user's Center action, where the window's size is not changing.
     /// </summary>
     /// <param name="top">Keeps it at the top of the work area instead of centering it vertically.</param>
     public static void CenterWindowOnScreen(MainWindow window, bool top = false) =>
@@ -158,20 +116,26 @@ public static class WindowFunctions
     {
         if (Dispatcher.UIThread.CheckAccess())
         {
-            window.Position = new PixelPoint((int)Settings.WindowProperties.Left,
-                (int)Settings.WindowProperties.Top);
-            window.Width = Settings.WindowProperties.Width;
-            window.Height = Settings.WindowProperties.Height;
+            Set();
         }
         else
         {
-            Dispatcher.UIThread.Post(() =>
+            Dispatcher.UIThread.Post(Set);
+        }
+
+        return;
+
+        void Set()
+        {
+            if (window.DataContext is not MainWindowViewModel vm)
             {
-                window.Position = new PixelPoint((int)Settings.WindowProperties.Left,
-                    (int)Settings.WindowProperties.Top);
-                window.Width = Settings.WindowProperties.Width;
-                window.Height = Settings.WindowProperties.Height;
-            });
+                return;
+            }
+
+            var bounds = vm.WindowSettings.Bounds;
+            window.Width = bounds.Width;
+            window.Height = bounds.Height;
+            PlaceFromSettings(window);
         }
     }
 
@@ -188,12 +152,49 @@ public static class WindowFunctions
 
         return;
 
-        void Set()
+        void Set() => PlaceFromSettings(window);
+    }
+
+    /// <summary>
+    /// Puts a window that is not shown yet at the position in its Window Settings, or in the center of the screen when
+    /// that position is on none of the screens connected now, such as Windows' minimized position (-32000, -32000) or a
+    /// monitor that has since been unplugged. Positions left of or above the primary screen are negative and valid.
+    /// </summary>
+    private static void PlaceFromSettings(Window window)
+    {
+        if (window.DataContext is not MainWindowViewModel vm)
         {
-            window.WindowStartupLocation = WindowStartupLocation.Manual;
-            window.Position = new PixelPoint((int)Settings.WindowProperties.Left,
-                (int)Settings.WindowProperties.Top);
+            return;
         }
+
+        var bounds = vm.WindowSettings.Bounds;
+        var left = (int)bounds.Left;
+        var top = (int)bounds.Top;
+        if (!RememberedPlacement.IsOnAScreen(left, top, bounds.Width, bounds.Height, ScreenAreas(window)))
+        {
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            return;
+        }
+
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Position = new PixelPoint(left, top);
+    }
+
+    /// <summary>
+    /// The screens a window can open on, in the physical pixels its position is in. Empty when the platform reports
+    /// none.
+    /// </summary>
+    public static ScreenArea[] ScreenAreas(Window window)
+    {
+        var screens = window.Screens.All;
+        var areas = new ScreenArea[screens.Count];
+        for (var i = 0; i < areas.Length; i++)
+        {
+            var bounds = screens[i].Bounds;
+            areas[i] = new ScreenArea(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+        }
+
+        return areas;
     }
 
     #endregion
@@ -204,7 +205,7 @@ public static class WindowFunctions
     {
         if (e.ClickCount == 2 && e.GetCurrentPoint(window).Properties.IsLeftButtonPressed)
         {
-            _ = window.WindowModeSwitcher.ToggleMaximized();
+            window.WindowModeSwitcher.ToggleMaximized();
             return;
         }
 
@@ -212,15 +213,11 @@ public static class WindowFunctions
     }
 
     /// <summary>
-    /// Drags the window, and fits it to the monitor it was dragged to.
+    /// Drags the window. The fitter fits it to the monitor it was dragged to.
     /// </summary>
     public static void WindowDragBehavior(MainWindow window, PointerPressedEventArgs e)
     {
         window.BeginMoveDrag(e);
-        if (window.WindowFitter.IsOnAnotherScreen())
-        {
-            window.WindowFitter.Refit();
-        }
     }
 
     #endregion

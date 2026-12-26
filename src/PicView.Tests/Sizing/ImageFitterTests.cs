@@ -133,10 +133,11 @@ public class ImageFitterTests
     [Fact]
     public void Fit_Scroll_FitsWidthAndScrollsTheRest()
     {
+        // The window and the scroll area are 30 wider than the image, for the vertical scrollbar beside it
         var fit = Fit(Input(1000, 3000) with { ScrollEnabled = true });
 
-        AssertSizes(fit, 1000, 1025, 1000, 3000);
-        Assert.Equal(1000, fit.ScrollViewerWidth, Precision);
+        AssertSizes(fit, 1030, 1025, 1000, 3000);
+        Assert.Equal(1030, fit.ScrollViewerWidth, Precision);
         Assert.Equal(967, fit.ScrollViewerHeight, Precision);
     }
 
@@ -146,9 +147,9 @@ public class ImageFitterTests
         // Shown 1000 wide and 3000 high, the same as an unturned 1000x3000 image
         var fit = Fit(Input(3000, 1000) with { ScrollEnabled = true, QuarterTurns = 1 });
 
-        AssertSizes(fit, 1000, 1025, 3000, 1000);
+        AssertSizes(fit, 1030, 1025, 3000, 1000);
         Assert.Equal(1, fit.Scale, Precision);
-        Assert.Equal(1000, fit.ScrollViewerWidth, Precision);
+        Assert.Equal(1030, fit.ScrollViewerWidth, Precision);
         Assert.Equal(967, fit.ScrollViewerHeight, Precision);
     }
 
@@ -187,7 +188,7 @@ public class ImageFitterTests
     [Fact]
     public void Fit_ScrollAndZoomToFitInFixedWindowWithShortImage_ScrollAreaFillsAvailableHeight()
     {
-        // Scaled 1.6 to fill the 800 wide area, which leaves it 480 high
+        // Scaled 1.54 to fill the 800 wide area beside the 30 wide scrollbar, which leaves it 462 high
         var fit = Fit(Input(500, 300, FitMode.FixedWindow) with
         {
             ScrollEnabled = true,
@@ -196,10 +197,85 @@ public class ImageFitterTests
             WindowContentHeight = 600
         });
 
-        Assert.Equal(800, fit.Width, Precision);
-        Assert.Equal(480, fit.Height, Precision);
+        Assert.Equal(770, fit.Width, Precision);
+        Assert.Equal(462, fit.Height, Precision);
         Assert.Equal(800, fit.ScrollViewerWidth, Precision);
         Assert.Equal(600, fit.ScrollViewerHeight, Precision);
+    }
+
+    [Fact]
+    public void Fit_ScrollWithWideImage_AutoFitWindowStaysInsideWorkAreaMinusMargin()
+    {
+        // The image shrinks to 1905 - 30 wide, so image and scrollbar together fill the 1905 the window may take
+        var fit = Fit(Input(4000, 6000) with { ScrollEnabled = true });
+
+        AssertSizes(fit, 1905, 1025, 1875, 2812.5);
+        Assert.Equal(0.46875, fit.Scale, Precision);
+        Assert.Equal(1905, fit.ScrollViewerWidth, Precision);
+        Assert.Equal(967, fit.ScrollViewerHeight, Precision);
+    }
+
+    [Fact]
+    public void Fit_ScrollInFixedWindowWithWideImage_ImageFitsBesideVerticalScrollbar()
+    {
+        var fit = Fit(Input(4000, 6000, FitMode.FixedWindow) with
+        {
+            ScrollEnabled = true,
+            WindowContentWidth = 800,
+            WindowContentHeight = 600
+        });
+
+        Assert.Equal(770, fit.Width, Precision);
+        Assert.Equal(1155, fit.Height, Precision);
+        Assert.Equal(800, fit.ScrollViewerWidth, Precision);
+    }
+
+    /// <summary>
+    /// The scroll viewer always shows its vertical scrollbar while scrolling is on, and the scrollbar takes its
+    /// width from the viewport. An image wider than what is left makes the viewer scroll sideways, and
+    /// middle-click auto-scroll then moves the image left and right as well.
+    /// </summary>
+    [Theory]
+    [InlineData(FitMode.AutoFit, 1000, 3000, false)]
+    [InlineData(FitMode.AutoFit, 1000, 3000, true)]
+    [InlineData(FitMode.AutoFit, 4000, 6000, false)]
+    [InlineData(FitMode.AutoFit, 1890, 3000, false)]
+    [InlineData(FitMode.AutoFit, 400, 300, true)]
+    [InlineData(FitMode.FixedWindow, 4000, 6000, false)]
+    [InlineData(FitMode.FixedWindow, 790, 3000, false)]
+    [InlineData(FitMode.FixedWindow, 500, 300, true)]
+    [InlineData(FitMode.Fullscreen, 4000, 6000, false)]
+    [InlineData(FitMode.Fullscreen, 500, 3000, true)]
+    public void Fit_Scroll_ImageNeverWiderThanViewportBesideVerticalScrollbar(FitMode mode, double width,
+        double height, bool zoomToFit)
+    {
+        var fit = Fit(Input(width, height, mode) with
+        {
+            ScrollEnabled = true,
+            ZoomToFit = zoomToFit,
+            WindowContentWidth = 800,
+            WindowContentHeight = 600
+        });
+
+        Assert.True(fit.Width + SizeDefaults.VerticalScrollbarSize <= fit.ScrollViewerWidth + 1e-9,
+            $"Image {fit.Width} wide does not fit beside the scrollbar in a {fit.ScrollViewerWidth} wide scroll area");
+    }
+
+    [Theory]
+    [InlineData(1000, 3000, 1000, 3000)]
+    [InlineData(3000, 3000, 2000, 1500)]
+    public void Fit_ScrollWithPair_PairFitsBesideVerticalScrollbarInsideWorkArea(double width, double height,
+        double secondWidth, double secondHeight)
+    {
+        var fit = Fit(Input(width, height) with
+        {
+            ScrollEnabled = true,
+            SecondImageWidth = secondWidth,
+            SecondImageHeight = secondHeight
+        });
+
+        Assert.True(fit.Width + SizeDefaults.VerticalScrollbarSize <= fit.ScrollViewerWidth + 1e-9);
+        Assert.True(fit.WindowWidth <= Screen.WorkingAreaWidth - 15 + 1e-9);
     }
 
     [Fact]
@@ -318,6 +394,102 @@ public class ImageFitterTests
         Assert.Equal(700, width);
         Assert.Equal(600 - 32 - 26, height);
     }
+
+    #region Zoom Resizes Window (ADR-0047)
+
+    [Fact]
+    public void Fit_WindowZoomFactor_WindowWrapsTheZoomedImage()
+    {
+        var fit = Fit(Input(400, 400) with { WindowZoomFactor = 2 });
+
+        // The image keeps its fitted size and Fit Scale; the window and the area it is shown in take the zoomed size
+        AssertSizes(fit, 800, 858, 400, 400);
+        Assert.Equal(1, fit.Scale, Precision);
+        Assert.Equal(800, fit.ViewportWidth, Precision);
+        Assert.Equal(800, fit.ViewportHeight, Precision);
+    }
+
+    [Fact]
+    public void Fit_WindowZoomFactorPastTheAvailableArea_WindowStopsThere()
+    {
+        // Available area: 1905 wide, 1040 - 15 - 58 = 967 high
+        var fit = Fit(Input(1000, 500) with { WindowZoomFactor = 3 });
+
+        AssertSizes(fit, 1905, 1025, 1000, 500);
+        Assert.Equal(1905, fit.ViewportWidth, Precision);
+        Assert.Equal(967, fit.ViewportHeight, Precision);
+    }
+
+    [Fact]
+    public void Fit_WindowZoomFactor_GrowthLimitIsWhereBothSidesFillTheAvailableArea()
+    {
+        var fit = Fit(Input(1000, 500) with { WindowZoomFactor = 1 });
+
+        // The width is full at 1.905, the height at 1.934
+        Assert.Equal(967 / 500d, fit.WindowGrowthLimit, Precision);
+    }
+
+    [Fact]
+    public void Fit_WindowZoomFactorBelowOne_WindowShrinksWithTheImage()
+    {
+        var fit = Fit(Input(1000, 800) with { WindowZoomFactor = 0.5 });
+
+        AssertSizes(fit, 500, 458, 1000, 800);
+        Assert.Equal(500, fit.ViewportWidth, Precision);
+        Assert.Equal(400, fit.ViewportHeight, Precision);
+    }
+
+    [Fact]
+    public void Fit_WindowZoomFactorBelowOne_WindowKeepsItsMinimumSize()
+    {
+        var fit = Fit(Input(400, 400) with { WindowZoomFactor = 0.25 });
+
+        Assert.Equal(SizeDefaults.WindowMinSize, fit.WindowWidth);
+        Assert.Equal(SizeDefaults.WindowMinSize, fit.WindowHeight);
+        Assert.Equal(100, fit.ViewportWidth, Precision);
+    }
+
+    [Fact]
+    public void Fit_WindowZoomFactorOnATurnedImage_ViewportIsBeforeTheTurn()
+    {
+        var fit = Fit(Input(400, 300) with { WindowZoomFactor = 2, QuarterTurns = 1 });
+
+        // Shown 300 wide and 400 high, so the window is 600 by 800 plus the bars
+        AssertSizes(fit, 600, 858, 400, 300);
+        Assert.Equal(800, fit.ViewportWidth, Precision);
+        Assert.Equal(600, fit.ViewportHeight, Precision);
+    }
+
+    [Fact]
+    public void Fit_WindowZoomFactorOnAPair_WindowWrapsTheZoomedPair()
+    {
+        var fit = Fit(Input(400, 300) with
+        {
+            SecondImageWidth = 400, SecondImageHeight = 300, WindowZoomFactor = 1.5
+        });
+
+        AssertSizes(fit, 1200, 508, 800, 300);
+    }
+
+    [Theory]
+    [InlineData(FitMode.FixedWindow, false)]
+    [InlineData(FitMode.Fullscreen, false)]
+    [InlineData(FitMode.AutoFit, true)]
+    public void Fit_WindowZoomFactor_OnlyAnAutoFitWindowThatDoesNotScrollFollowsIt(FitMode mode, bool scrolls)
+    {
+        var input = Input(400, 300, mode) with
+        {
+            ScrollEnabled = scrolls, WindowContentWidth = 800, WindowContentHeight = 600
+        };
+
+        var fit = Fit(input with { WindowZoomFactor = 2 });
+
+        Assert.Equal(Fit(input), fit);
+        Assert.Equal(0, fit.ViewportWidth);
+        Assert.Equal(0, fit.WindowGrowthLimit);
+    }
+
+    #endregion
 
     [Fact]
     public void StartUpMenuWindowSize_LargeScreen_IsItsOwnSize()

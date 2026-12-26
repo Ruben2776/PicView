@@ -27,6 +27,25 @@ public class ActionListContractTests
         Assert.Empty(unresolved);
     }
 
+    [Theory]
+    [InlineData("ComparisonModeSynced")]
+    [InlineData("ComparisonModeNext")]
+    [InlineData("ComparisonModePrev")]
+    [InlineData("ComparisonPickA")]
+    [InlineData("ComparisonPickB")]
+    public void ComparisonActions_AreActionNamesThatResolve(string action)
+    {
+        Assert.Contains(action, (IReadOnlySet<string>)KeybindCategoryDefinition.ActionNames);
+        Assert.NotNull(_mapper.GetFunctionByName(action));
+    }
+
+    [Fact]
+    public void ActionNames_DoNotIncludeToggleOpeningInSameWindow()
+    {
+        Assert.DoesNotContain("ToggleOpeningInSameWindow", (IReadOnlySet<string>)KeybindCategoryDefinition.ActionNames);
+        Assert.Null(_mapper.GetFunctionByName("ToggleOpeningInSameWindow"));
+    }
+
     [Fact]
     public void ActionNames_AllResolveThroughFunctionsMapper()
     {
@@ -127,12 +146,18 @@ public class ActionListContractTests
     }
 
     [Fact]
-    public void ContextualActions_AreConfirmAndPlayPause()
+    public void ContextualActions_AreConfirmPlayPauseAnimationAndArrows()
     {
-        Assert.Equal(["Confirm", "PlayPause"], KeybindCategoryDefinition.ContextualActionNames);
+        Assert.Equal(
+            [
+                "Confirm", "PlayPause", "NextFrame", "PrevFrame", "SpeedUp", "SlowDown", "ResetSpeed",
+                "Up", "Down", "Left", "Right"
+            ],
+            KeybindCategoryDefinition.ContextualActionNames);
         Assert.All(KeybindCategoryDefinition.ContextualActionNames,
             name => Assert.True(KeybindCategoryDefinition.IsContextualAction(name), name));
         Assert.False(KeybindCategoryDefinition.IsContextualAction("Next"));
+        Assert.False(KeybindCategoryDefinition.IsContextualAction("RotateRight"));
         Assert.False(KeybindCategoryDefinition.IsContextualAction("Copy"));
         Assert.False(KeybindCategoryDefinition.IsContextualAction("Cancel"));
     }

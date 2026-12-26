@@ -1,9 +1,6 @@
-using ImageMagick;
-using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
-using PicView.Core.Navigation.Interfaces;
 using PicView.Core.ViewModels;
 using PicView.Tests.Navigation;
 using R3;
@@ -26,8 +23,7 @@ public class TabZoomTests
         SetDefaults();
         TranslationManager.LoadLanguage("en");
         _tab = new TabViewModel(null!,
-            TestTabServices.For(new SharedImageCache(f => ValueTask.FromResult(Model(f.Name))!), new ThumbnailCache(),
-                new MockThumbnailLoader()));
+            TestTabServices.For(new SharedImageCache(f => Model(f.Name)!)));
     }
 
     private static ImageModel Model(string name) => new()
@@ -56,6 +52,43 @@ public class TabZoomTests
         Assert.Equal(50, _tab.Zoom.Level.CurrentValue);
         _tab.Zoom.SetFitScale(0.5);
         Assert.Equal(100, _tab.Zoom.Level.CurrentValue);
+    }
+
+    [Fact]
+    public void FactorForLevel_DividesByTheFitScale()
+    {
+        _tab.Zoom.SetFitScale(0.25);
+        Assert.Equal(4.0, _tab.Zoom.FactorForLevel(100), 9);
+        Assert.Equal(2.0, _tab.Zoom.FactorForLevel(50), 9);
+        Assert.Equal(8.0, _tab.Zoom.FactorForLevel(200), 9);
+    }
+
+    [Fact]
+    public void FactorForLevel_ThenSetFactor_GivesThatLevel()
+    {
+        _tab.Zoom.SetFitScale(0.49);
+        _tab.Zoom.SetFactor(_tab.Zoom.FactorForLevel(150));
+        Assert.Equal(150, _tab.Zoom.Level.CurrentValue);
+    }
+
+    [Fact]
+    public void FitLevel_IsTheLevelAtFactorOne_WhateverTheFactor()
+    {
+        _tab.Zoom.SetFitScale(0.494);
+        _tab.Zoom.SetFactor(3);
+        Assert.Equal(49, _tab.Zoom.FitLevel);
+    }
+
+    [Fact]
+    public void IsAtLevel_AtTheFit_IsFalseEvenWhenTheLevelMatches()
+    {
+        _tab.Zoom.SetFitScale(1);
+        Assert.True(_tab.Zoom.IsAtFit);
+        Assert.False(_tab.Zoom.IsAtLevel(100));
+
+        _tab.Zoom.SetFactor(2);
+        Assert.False(_tab.Zoom.IsAtFit);
+        Assert.True(_tab.Zoom.IsAtLevel(200));
     }
 
     [Fact]
@@ -113,6 +146,7 @@ public class TabZoomTests
         Assert.Equal(2, _tab.Zoom.Factor);
     }
 
+#if DEBUG
     [Fact]
     public void Titles_ZoomThenSameFitImage_BuildOncePerImage()
     {
@@ -132,6 +166,7 @@ public class TabZoomTests
         Assert.Equal(3, _tab.Titles.BuildCount);
         Assert.DoesNotContain("%", _tab.Titles.Title, StringComparison.Ordinal);
     }
+#endif
 
     [Fact]
     public void SetFactor_HundredWrites_AllocatesNothing()
@@ -148,16 +183,6 @@ public class TabZoomTests
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
-    private sealed class MockThumbnailLoader : IThumbnailLoader
-    {
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, CoreViewModel core) => ValueTask.FromResult<object?>(null);
-
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null,
-            MagickImage? magick = null) => ValueTask.FromResult<object?>(null);
-
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
-    }
 
     private sealed class MockFrameProvider : FrameProvider
     {

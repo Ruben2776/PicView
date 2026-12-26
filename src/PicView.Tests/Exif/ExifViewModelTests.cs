@@ -1,5 +1,6 @@
 using System.Text;
 using ImageMagick;
+using PicView.Core.Exif;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Titles;
@@ -31,9 +32,8 @@ public class ExifViewModelTests
                 PixelHeight = 1
             };
             using var viewModel = new ExifViewModel();
-            var imageWithExif = new MagickImage(path);
 
-            viewModel.UpdateExifValues(model, imageWithExif);
+            viewModel.UpdateExifValues(model);
 
             Assert.Equal("中文", viewModel.Comment.Value);
         }
@@ -86,6 +86,181 @@ public class ExifViewModelTests
         Assert.Equal((uint)0, viewModel.ExifRating.Value);
     }
 
+    [Fact]
+    public void UpdateGpsValues_Location_SetsBothLinks_AndNoLocationClearsThem()
+    {
+        var profile = new ExifProfile();
+        SetLocation(profile);
+        using var viewModel = new ExifViewModel();
+
+        viewModel.UpdateGpsValues(profile);
+        Assert.Equal("https://www.google.com/maps/search/?api=1&query=55.5,12.25", viewModel.GoogleLink.Value);
+        Assert.Equal("https://bing.com/maps/default.aspx?cp=55.5~12.25&lvl=16.0&sty=c", viewModel.BingLink.Value);
+
+        viewModel.UpdateGpsValues(null);
+        Assert.All(new[] { viewModel.Latitude, viewModel.Longitude, viewModel.GoogleLink, viewModel.BingLink },
+            box => Assert.Equal(string.Empty, box.Value));
+    }
+
+    [Fact]
+    public void UpdateExifValues_PhotoWithLocation_SetsTheLinks()
+    {
+        var path = WriteJpeg(SetLocation);
+        try
+        {
+            using var viewModel = Show(path);
+
+            Assert.Equal("https://www.google.com/maps/search/?api=1&query=55.5,12.25", viewModel.GoogleLink.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task CommitAsync_MalformedFNumber_ShowsTheFilesValueAgain()
+    {
+        var path = WriteJpeg(profile => profile.SetValue(ExifTag.FNumber, new Rational(28, 10)));
+        try
+        {
+            using var viewModel = Show(path);
+            var fileValue = viewModel.FNumber.Value;
+            Assert.False(string.IsNullOrEmpty(fileValue));
+
+            // The box's two-way binding has already put the typed text in the property
+            viewModel.FNumber.Value = "not a number";
+            var written = await viewModel.CommitAsync(f => ExifWriter.AddFNumber(f, "not a number"));
+
+            Assert.False(written);
+            Assert.Equal(fileValue, viewModel.FNumber.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task SetCommentCommand_NonAscii_ShowsTheTextAgain()
+    {
+        var path = WriteJpeg(_ => { });
+        try
+        {
+            using var viewModel = Show(path);
+
+            viewModel.Comment.Value = "中文";
+            var written = await viewModel.CommitAsync(f => ExifWriter.AddComment(f, "中文"));
+
+            Assert.True(written);
+            Assert.Equal("中文", viewModel.Comment.Value);
+            using var image = new MagickImage(path);
+            Assert.Equal("中文", ExifReader.GetUserComment(image.GetExifProfile()));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task CommitAsync_Written_ShowsWhatTheFileHolds()
+    {
+        var path = WriteJpeg(_ => { });
+        try
+        {
+            using var viewModel = Show(path);
+
+            viewModel.Authors.Value = "Ann";
+            var written = await viewModel.CommitAsync(f => ExifWriter.AddAuthors(f, "Ann"));
+
+            Assert.True(written);
+            Assert.Equal("Ann", viewModel.Authors.Value);
+            using var image = new MagickImage(path);
+            Assert.Equal("Ann", image.GetExifProfile()?.GetValue(ExifTag.Artist)?.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task CommitAsync_FileGone_DoesNotKeepTheTypedText()
+    {
+        var path = WriteJpeg(_ => { });
+        using var viewModel = Show(path);
+        File.Delete(path);
+
+        viewModel.MaxAperture.Value = "4";
+        var written = await viewModel.CommitAsync(f => ExifWriter.AddMaxAperture(f, "4"));
+
+        Assert.False(written);
+        Assert.Equal(string.Empty, viewModel.MaxAperture.Value);
+    }
+
+    [Fact]
+    public async Task CommitAsync_ShowingAnotherImageMeanwhile_KeepsItsValues()
+    {
+        var first = WriteJpeg(_ => { });
+        var second = WriteJpeg(profile => profile.SetValue(ExifTag.Artist, "Bob"));
+        try
+        {
+            using var viewModel = Show(first);
+
+            var written = await viewModel.CommitAsync(async f =>
+            {
+                // The tab moves on to another image while the write runs
+                viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(second), PixelWidth = 4, PixelHeight = 4 });
+                return await ExifWriter.AddAuthors(f, "Ann");
+            });
+
+            Assert.True(written);
+            Assert.Equal("Bob", viewModel.Authors.Value);
+            using var image = new MagickImage(first);
+            Assert.Equal("Ann", image.GetExifProfile()?.GetValue(ExifTag.Artist)?.Value);
+        }
+        finally
+        {
+            File.Delete(first);
+            File.Delete(second);
+        }
+    }
+
+    private static string WriteJpeg(Action<ExifProfile> fill, IColorProfile? colorProfile = null)
+    {
+        TranslationManager.LoadLanguage("en");
+        var path = Path.Combine(Path.GetTempPath(), $"picview-exif-commit-{Guid.NewGuid():N}.jpg");
+        using var image = new MagickImage(MagickColors.White, 4, 4);
+        image.Format = MagickFormat.Jpeg;
+        var profile = new ExifProfile();
+        profile.SetValue(ExifTag.Software, "PicViewTest");
+        fill(profile);
+        image.SetProfile(profile);
+        if (colorProfile is not null)
+        {
+            image.SetProfile(colorProfile);
+        }
+        image.Write(path);
+        return path;
+    }
+
+    // 55°30' N, 12°15' E
+    private static void SetLocation(ExifProfile profile)
+    {
+        profile.SetValue(ExifTag.GPSLatitude, [new Rational(55), new Rational(30), new Rational(0)]);
+        profile.SetValue(ExifTag.GPSLatitudeRef, "N");
+        profile.SetValue(ExifTag.GPSLongitude, [new Rational(12), new Rational(15), new Rational(0)]);
+        profile.SetValue(ExifTag.GPSLongitudeRef, "E");
+    }
+
+    private static ExifViewModel Show(string path)
+    {
+        var viewModel = new ExifViewModel();
+        viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(path), PixelWidth = 4, PixelHeight = 4 });
+        return viewModel;
+    }
+
     private static Task<uint> WaitForRating(ExifViewModel viewModel, uint rating, TimeSpan? timeout = null)
     {
         var completion = new TaskCompletionSource<uint>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -117,13 +292,155 @@ public class ExifViewModelTests
     }
 
     [Fact]
+    public void UpdateExifValues_Png_IsExifAvailable() => AssertExifAvailable(MagickFormat.Png, ".png");
+
+    [Fact]
+    public void UpdateExifValues_WebP_IsExifAvailable() => AssertExifAvailable(MagickFormat.WebP, ".webp");
+
+    private static void AssertExifAvailable(MagickFormat format, string extension)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview-exif-writable-{Guid.NewGuid():N}{extension}");
+        try
+        {
+            TranslationManager.LoadLanguage("en");
+            using (var image = new MagickImage(MagickColors.White, 4, 4))
+            {
+                image.Format = format;
+                image.Write(path);
+            }
+
+            // Only the view model's own read, as Image Information shows the file
+            using var viewModel = Show(path);
+
+            Assert.True(viewModel.IsExifAvailable.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void UpdateExifValues_JpegWithoutExif_DateTakenIsBlank()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"picview-exif-nodate-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            TranslationManager.LoadLanguage("en");
+            using (var image = new MagickImage(MagickColors.White, 4, 4))
+            {
+                image.Format = MagickFormat.Jpeg;
+                image.Write(path);
+            }
+
+            using var viewModel = Show(path);
+
+            Assert.Null(viewModel.DateTaken.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void UpdateExifValues_FailedReadAfterAFileWithExif_ClearsTheExifValues()
+    {
+        var photo = WriteJpeg(profile =>
+        {
+            profile.SetValue(ExifTag.Artist, "Ann");
+            profile.SetValue(ExifTag.Make, "TestMake");
+        });
+        var notAnImage = Path.Combine(Path.GetTempPath(), $"picview-exif-text-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            File.WriteAllText(notAnImage, "This is not an image");
+            using var viewModel = Show(photo);
+            Assert.Equal("Ann", viewModel.Authors.Value);
+            Assert.Equal("TestMake", viewModel.CameraMaker.Value);
+            Assert.True(viewModel.IsExifAvailable.Value);
+
+            viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(notAnImage), PixelWidth = 8, PixelHeight = 6 });
+
+            Assert.Equal(string.Empty, viewModel.Authors.Value);
+            Assert.Equal(string.Empty, viewModel.CameraMaker.Value);
+            Assert.False(viewModel.IsExifAvailable.Value);
+            Assert.Equal((uint)8, viewModel.PixelWidth.Value);
+            Assert.Equal((uint)6, viewModel.PixelHeight.Value);
+        }
+        finally
+        {
+            File.Delete(photo);
+            File.Delete(notAnImage);
+        }
+    }
+
+    [Fact]
+    public void UpdateExifValues_EmptyGpsTagsAfterAPhotoWithALocation_ClearsTheLocation()
+    {
+        var located = WriteJpeg(profile => SetGps(profile, new Rational(55, 1), new Rational(30, 1), new Rational(0, 1)));
+        // What a camera writes when it has no fix
+        var empty = new Rational(0, 0, false);
+        var noFix = WriteJpeg(profile => SetGps(profile, empty, empty, empty));
+        try
+        {
+            using var viewModel = Show(located);
+            Assert.Equal("55°30'0\"N", viewModel.Latitude.Value);
+            Assert.Equal("55°30'0\"E", viewModel.Longitude.Value);
+            Assert.Equal("https://www.google.com/maps/search/?api=1&query=55.5,55.5", viewModel.GoogleLink.Value);
+            Assert.Equal("https://bing.com/maps/default.aspx?cp=55.5~55.5&lvl=16.0&sty=c", viewModel.BingLink.Value);
+
+            viewModel.UpdateExifValues(new ImageModel { FileInfo = new FileInfo(noFix), PixelWidth = 4, PixelHeight = 4 });
+
+            Assert.Equal(string.Empty, viewModel.Latitude.Value);
+            Assert.Equal(string.Empty, viewModel.Longitude.Value);
+            Assert.Equal(string.Empty, viewModel.GoogleLink.Value);
+            Assert.Equal(string.Empty, viewModel.BingLink.Value);
+        }
+        finally
+        {
+            File.Delete(located);
+            File.Delete(noFix);
+        }
+
+        static void SetGps(ExifProfile profile, params Rational[] parts)
+        {
+            profile.SetValue(ExifTag.GPSLatitude, parts);
+            profile.SetValue(ExifTag.GPSLatitudeRef, "N");
+            profile.SetValue(ExifTag.GPSLongitude, parts);
+            profile.SetValue(ExifTag.GPSLongitudeRef, "E");
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0, "")] // What a camera writes when it has no fix
+    [InlineData(120, 0, "")]
+    [InlineData(0, 1, "0 Meter")]
+    [InlineData(1200, 10, "120 Meter")]
+    public void UpdateExifValues_Altitude_IsBlankOnlyWithoutADenominator(uint numerator, uint denominator, string expected)
+    {
+        var path = WriteJpeg(profile =>
+            profile.SetValue(ExifTag.GPSAltitude, new Rational(numerator, denominator, false)));
+        try
+        {
+            using var viewModel = Show(path);
+
+            Assert.Equal(expected, viewModel.Altitude.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void UpdateExifValues_NullFileInfo_DoesNotThrow()
     {
         TranslationManager.LoadLanguage("en");
         using var viewModel = new ExifViewModel();
         var model = new ImageModel { FileInfo = null, PixelWidth = 800, PixelHeight = 600 };
         
-        viewModel.UpdateExifValues(model, null);
+        viewModel.UpdateExifValues(model);
         
         Assert.Equal((uint)800, viewModel.PixelWidth.Value);
         Assert.Equal((uint)600, viewModel.PixelHeight.Value);
@@ -187,7 +504,7 @@ public class ExifViewModelTests
 
             Assert.Equal(72.0, viewModel.DpiX.Value);
             Assert.Equal(72.0, viewModel.DpiY.Value);
-            Assert.Equal(0, viewModel.Orientation.Value);
+            Assert.Equal(-1, viewModel.Orientation.SelectedIndex.Value);
             Assert.Equal(MagickFormat.Jpeg, viewModel.ImageFormat.Value);
         }
         finally
@@ -280,6 +597,36 @@ public class ExifViewModelTests
             {
                 File.Delete(path);
             }
+        }
+    }
+
+    [Fact]
+    public async Task RemoveImageMetaDataCommand_KeepsTheColorProfileAndShowsTheFileAgain()
+    {
+        var path = WriteJpeg(profile =>
+        {
+            profile.SetValue(ExifTag.Artist, "Ann");
+            profile.SetValue(ExifTag.ColorSpace, (ushort)1);
+            profile.SetValue(ExifTag.MeteringMode, (ushort)3);
+        }, ColorProfiles.SRGB);
+        try
+        {
+            using var viewModel = Show(path);
+            Assert.NotEqual(0, viewModel.ColorRepresentation.SelectedIndex.Value);
+
+            var written = await viewModel.CommitAsync(ExifWriter.RemoveImageMetaData);
+
+            Assert.True(written);
+            Assert.Equal(string.Empty, viewModel.Authors.Value);
+            Assert.Equal(0, viewModel.ColorRepresentation.SelectedIndex.Value);
+            Assert.Equal(0, viewModel.MeteringMode.SelectedIndex.Value);
+            using var image = new MagickImage(path);
+            Assert.Null(image.GetExifProfile());
+            Assert.NotNull(image.GetColorProfile());
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 

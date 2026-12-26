@@ -5,7 +5,9 @@ using Avalonia.Threading;
 using ImageMagick;
 using PicView.Avalonia.FileSystem;
 using PicView.Core.ImageDecoding;
+using PicView.Core.Localization;
 using PicView.Core.Models;
+using PicView.Core.Saving;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -23,6 +25,15 @@ internal sealed class StubSavePathPicker(string? pickedPath) : ISavePathPicker
         SuggestedName = suggestedName;
         return Task.FromResult(pickedPath);
     }
+}
+
+/// <summary>
+/// A save module that reads Single Images through Avalonia, as the app does.
+/// </summary>
+internal static class SavingTestWriter
+{
+    public static ShownFileWriter Create(EffectsViewModel? effects) =>
+        new(() => effects) { SingleImagePixels = new AvaloniaSingleImagePixels() };
 }
 
 [Collection("Sequential")]
@@ -56,7 +67,7 @@ public class FileSavingServiceTests : IDisposable
 
     private static TabViewModel CreateClipboardTab(int width, int height)
     {
-        var vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
         var tab = new TabViewModel(vm);
         var bitmap = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888,
             AlphaFormat.Premul);
@@ -78,7 +89,7 @@ public class FileSavingServiceTests : IDisposable
     {
         var destination = Path.Combine(_tempDir, fileName);
         var tab = CreateClipboardTab(8, 6);
-        var service = new FileSavingService(new StubSavePathPicker(destination), () => null);
+        var service = new FileSavingService(new StubSavePathPicker(destination), SavingTestWriter.Create(null));
 
         var isSaved = RunWithDispatcher(service.SaveAsAsync(tab));
 
@@ -95,7 +106,7 @@ public class FileSavingServiceTests : IDisposable
         var destination = Path.Combine(_tempDir, "rotated.png");
         var tab = CreateClipboardTab(8, 6);
         tab.Orientation.TurnTo(1);
-        var service = new FileSavingService(new StubSavePathPicker(destination), () => null);
+        var service = new FileSavingService(new StubSavePathPicker(destination), SavingTestWriter.Create(null));
 
         var isSaved = RunWithDispatcher(service.SaveAsAsync(tab));
 
@@ -110,7 +121,7 @@ public class FileSavingServiceTests : IDisposable
     {
         var picker = new StubSavePathPicker(null);
         var tab = CreateClipboardTab(8, 6);
-        var service = new FileSavingService(picker, () => null);
+        var service = new FileSavingService(picker, SavingTestWriter.Create(null));
 
         var isSaved = RunWithDispatcher(service.SaveAsync(tab));
 
@@ -128,12 +139,12 @@ public class FileSavingServiceTests : IDisposable
         {
             image.Write(path);
         }
-        var vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
         var tab = new TabViewModel(vm);
         tab.FileInfo.Value = new FileInfo(path);
         tab.Orientation.TurnTo(1);
         var picker = new StubSavePathPicker(null);
-        var service = new FileSavingService(picker, () => null);
+        var service = new FileSavingService(picker, SavingTestWriter.Create(null));
 
         var isSaved = RunWithDispatcher(service.SaveAsync(tab));
 
@@ -168,12 +179,12 @@ public class FileSavingServiceTests : IDisposable
     {
         var source = WriteMarkedPng("source.png");
         var destination = Path.Combine(_tempDir, "flipped.png");
-        var vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
         var tab = new TabViewModel(vm);
         tab.FileInfo.Value = new FileInfo(source);
         tab.Orientation.TurnTo(quarterTurns);
         tab.Orientation.Flip();
-        var service = new FileSavingService(new StubSavePathPicker(null), () => null);
+        var service = new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(null));
 
         var isSaved = RunWithDispatcher(service.SaveToAsync(tab, destination));
 
@@ -212,11 +223,11 @@ public class FileSavingServiceTests : IDisposable
     {
         var source = WriteRedPng("source.png");
         var destination = Path.Combine(_tempDir, "copy.png");
-        var vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
         var tab = new TabViewModel(vm);
         tab.FileInfo.Value = new FileInfo(source);
         using var effects = CreateEffectsWithRender(new FileInfo(source));
-        var service = new FileSavingService(new StubSavePathPicker(null), () => effects);
+        var service = new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(effects));
 
         var isSaved = RunWithDispatcher(service.SaveToAsync(tab, destination));
 
@@ -226,15 +237,109 @@ public class FileSavingServiceTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void SaveAsync_WithEffects_ResetsThem()
+    {
+        var source = WriteRedPng("source.png");
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
+        var tab = new TabViewModel(vm);
+        tab.FileInfo.Value = new FileInfo(source);
+        using var effects = CreateEffectsWithRender(new FileInfo(source));
+        Assert.Equal(5, effects.Sharpen.Value);
+        var service = new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(effects));
+
+        var isSaved = RunWithDispatcher(service.SaveAsync(tab));
+
+        Assert.True(isSaved);
+        Assert.Equal(0, effects.Sharpen.Value);
+    }
+
+    [Fact]
+    public async Task SaveAsync_TurnedSvg_WritesTheTurnIntoIt()
+    {
+        var (service, tab, vm) = await TurnedSvgAsync("width=\"2\" height=\"1\"");
+
+        Assert.True(await service.SaveAsync(tab));
+
+        Assert.Contains("width=\"1\" height=\"2\"",
+            await File.ReadAllTextAsync(tab.FileInfo.Value!.FullName, TestContext.Current.CancellationToken),
+            StringComparison.Ordinal);
+        Assert.NotEqual("No size", vm.ToolTip!.ToolTipMessageSource.Value);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Save_TurnedSvgThatStatesNoSize_KeepsTheFileAndTellsTheUser(bool isSaveAs)
+    {
+        var (service, tab, vm) = await TurnedSvgAsync(string.Empty);
+        var source = tab.FileInfo.Value!.FullName;
+        var copy = Path.Combine(_tempDir, "copy.svg");
+        var svg = await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken);
+        var previous = TranslationManager.Swap(new LanguageModel { SvgWithoutSizeNotSaved = "No size" });
+        try
+        {
+            Assert.False(isSaveAs ? await service.SaveToAsync(tab, copy) : await service.SaveAsync(tab));
+
+            Assert.Equal("No size", vm.ToolTip!.ToolTipMessageSource.Value);
+            Assert.Equal(svg, await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken));
+            Assert.False(File.Exists(copy));
+        }
+        finally
+        {
+            TranslationManager.Swap(previous);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Save_TurnedSvgThatIsNotSoundXml_KeepsTheFileAndTellsTheUser(bool isSaveAs)
+    {
+        // The attribute is there twice
+        var (service, tab, vm) = await TurnedSvgAsync("width=\"2\" height=\"1\" height=\"1\"");
+        var source = tab.FileInfo.Value!.FullName;
+        var svg = await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken);
+        var previous = TranslationManager.Swap(new LanguageModel { UnexpectedError = "Failed" });
+        try
+        {
+            Assert.False(isSaveAs
+                ? await service.SaveToAsync(tab, Path.Combine(_tempDir, "copy.svg"))
+                : await service.SaveAsync(tab));
+
+            Assert.Equal("Failed", vm.ToolTip!.ToolTipMessageSource.Value);
+            Assert.Equal(svg, await File.ReadAllTextAsync(source, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            TranslationManager.Swap(previous);
+        }
+    }
+
+    // A tab showing a turned SVG with the size given by its root's attributes, and a service that saves it
+    private async Task<(FileSavingService Service, TabViewModel Tab, MainWindowViewModel Vm)> TurnedSvgAsync(string size)
+    {
+        var source = Path.Combine(_tempDir, "drawing.svg");
+        await File.WriteAllTextAsync(source,
+            $"""<svg xmlns="http://www.w3.org/2000/svg" {size}><rect width="2" height="1" fill="red"/></svg>""",
+            TestContext.Current.CancellationToken);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!) { ToolTip = new ToolTipViewModel() };
+        var tab = new TabViewModel(vm);
+        tab.FileInfo.Value = new FileInfo(source);
+        tab.ImageType.Value = ImageType.Svg;
+        tab.Orientation.TurnTo(1);
+        return (new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(null)), tab, vm);
+    }
+
+    [AvaloniaFact]
     public void SaveToAsync_EffectsRenderOfOtherFile_SavesFile()
     {
         var source = WriteRedPng("source.png");
         var destination = Path.Combine(_tempDir, "copy.jpg");
-        var vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
         var tab = new TabViewModel(vm);
         tab.FileInfo.Value = new FileInfo(source);
         using var effects = CreateEffectsWithRender(new FileInfo(Path.Combine(_tempDir, "other.png")));
-        var service = new FileSavingService(new StubSavePathPicker(null), () => effects);
+        var service = new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(effects));
 
         var isSaved = RunWithDispatcher(service.SaveToAsync(tab, destination));
 
@@ -248,10 +353,10 @@ public class FileSavingServiceTests : IDisposable
     public void ExportCommonFormatAsync_UntouchedPng_ReturnsFilePath()
     {
         var source = WriteRedPng("source.png");
-        var vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
         var tab = new TabViewModel(vm);
         tab.FileInfo.Value = new FileInfo(source);
-        var service = new FileSavingService(new StubSavePathPicker(null), () => null);
+        var service = new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(null));
 
         var exported = RunWithDispatcher(service.ExportCommonFormatAsync(tab));
 
@@ -262,11 +367,11 @@ public class FileSavingServiceTests : IDisposable
     public void ExportCommonFormatAsync_RotatedTab_ExportsRotatedPng()
     {
         var source = WriteRedPng("source.png");
-        var vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
         var tab = new TabViewModel(vm);
         tab.FileInfo.Value = new FileInfo(source);
         tab.Orientation.TurnTo(1);
-        var service = new FileSavingService(new StubSavePathPicker(null), () => null);
+        var service = new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(null));
 
         var exported = RunWithDispatcher(service.ExportCommonFormatAsync(tab));
 

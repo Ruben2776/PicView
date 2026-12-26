@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace PicView.Core.WindowsNT;
 
@@ -15,30 +16,36 @@ public static partial class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetCursorPos(int x, int y);    
     
+    [LibraryImport("User32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AllowSetForegroundWindow(uint dwProcessId);
+
+    // Whether Windows arranged the window, as snapping it with Win+Left or Win+Right does. Missing before Windows 10
+    // build 20348
+    [LibraryImport("User32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindowArranged(IntPtr hwnd);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeServerProcessId(SafePipeHandle Pipe, out uint ServerProcessId);
+
+    /// <summary>
+    /// Lets the process at the other end of <paramref name="pipe"/> bring a window of its own to the front. Windows
+    /// only lets the process the user just started do that, so a PicView that hands its Source over passes the right
+    /// on to the running PicView, which shows the Source.
+    /// </summary>
+    public static void AllowPipeServerToTakeForeground(SafePipeHandle pipe)
+    {
+        if (GetNamedPipeServerProcessId(pipe, out var processId))
+        {
+            AllowSetForegroundWindow(processId);
+        }
+    }
+
     // Notify the system about the change
     [LibraryImport("shell32.dll")]
     public static partial void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2);
-
-    #region Disable Screensaver and Power options
-
-    private const uint ES_CONTINUOUS = 0x80000000;
-    private const uint ES_SYSTEM_REQUIRED = 0x00000001;
-    private const uint ES_DISPLAY_REQUIRED = 0x00000002;
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    public static partial uint SetThreadExecutionState(uint esFlags);
-    
-    public static void DisableScreensaver()
-    {
-        _ = SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
-    }
-    
-    public static void EnableScreensaver()
-    {
-        _ = SetThreadExecutionState(ES_CONTINUOUS);
-    }
-
-    #endregion Disable Screensaver and Power options
     
     #region Printing
 

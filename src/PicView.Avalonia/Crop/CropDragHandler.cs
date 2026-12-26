@@ -1,116 +1,63 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using PicView.Avalonia.Views.UC;
+using PicView.Core.ImageTransformations;
 using PicView.Core.ViewModels;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
 
 namespace PicView.Avalonia.Crop;
-public class CropDragHandler(CropControl control)
+
+/// <summary>Tracks a drag on the selection or one of its handles, always relative to the press.</summary>
+internal sealed class CropDragHandler(CropControl control)
 {
-    private Point _dragStart;
-    private bool _isDragging;
-    private Rect _originalRect;
-    
-    private const double ButtonLeftOffset = 11;
-    private const double ButtonTopOffset = 3;
+    private IPointer? _pointer;
+    private Point _start;
+    private CropHandle _handle;
+    private PixelArea _origin;
 
-    public void OnDragStart(object? sender, PointerPressedEventArgs e)
+    public void Attach(Control target, CropHandle handle)
     {
-        if (!e.GetCurrentPoint(control).Properties.IsLeftButtonPressed || 
-            control.DataContext is not TabViewModel tab)
-        {
-            return;
-        }
-
-        if (tab.Crop == null)
-        {
-            return;
-        }
-        
-        _dragStart = e.GetPosition(control.RootCanvas);
-        
-        // Get current left and top values; ensure they are initialized
-        var currentLeft = Canvas.GetLeft(control.MainRectangle);
-        var currentTop = Canvas.GetTop(control.MainRectangle);
-        
-        // Set default values if NaN
-        if (double.IsNaN(currentLeft))
-        {
-            currentLeft = 0;
-        }
-        
-        if (double.IsNaN(currentTop))
-        {
-            currentTop = 0;
-        }
-        
-        _originalRect = new Rect(currentLeft, currentTop, tab.Crop.SelectionWidth.CurrentValue, tab.Crop.SelectionHeight.CurrentValue);
-        _isDragging = true;
+        target.PointerPressed += (_, e) => Start(e, handle);
+        target.PointerMoved += Move;
+        target.PointerReleased += (_, e) => End(e.Pointer);
+        target.PointerCaptureLost += (_, e) => End(e.Pointer);
     }
 
-    public void OnDragMove(object? sender, PointerEventArgs e)
+    private void Start(PointerPressedEventArgs e, CropHandle handle)
     {
-        if (!e.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
-        {
-            return;
-        }
-        
-        if (control.DataContext is not TabViewModel tab)
+        if (!e.GetCurrentPoint(control).Properties.IsLeftButtonPressed ||
+            control.DataContext is not TabViewModel { Crop: { } crop })
         {
             return;
         }
 
-        if (tab.Crop == null)
-        {
-            return;
-        }
-        
-        if (!_isDragging)
-        {
-            return;
-        }
-        
-        var vm = tab.ParentWindowContext;
-        if (vm == null)
-        {
-            return;
-        }
-        var currentPos = e.GetPosition(control.RootCanvas); // Ensure it's relative to RootCanvas
-        var delta = currentPos - _dragStart;
-        
-        // Calculate new left and top positions, ensure _originalRect is valid
-        var newLeft = _originalRect.X + delta.X;
-        var newTop = _originalRect.Y + delta.Y;
-        
-        // Clamp the newLeft and newTop values to keep the rectangle within bounds
-        newLeft = Math.Max(0, Math.Min(vm.ImageWidth.CurrentValue - tab.Crop.SelectionWidth.CurrentValue, newLeft));
-        newTop = Math.Max(0, Math.Min(vm.ImageHeight.CurrentValue - tab.Crop.SelectionHeight.CurrentValue, newTop));
-        
-        // Only proceed if new positions are valid (i.e., not NaN)
-        if (double.IsNaN(newLeft) || double.IsNaN(newTop))
-        {
-            return;
-        }
-        
-        // Update the main rectangle's position
-        Canvas.SetLeft(control.MainRectangle, newLeft);
-        Canvas.SetTop(control.MainRectangle, newTop);
-        
-        Canvas.SetLeft(control.SizeBorder, newLeft + ButtonLeftOffset);
-        Canvas.SetTop(control.SizeBorder, newTop - control.SizeBorder.Bounds.Height - ButtonTopOffset);
-        
-        // Update view model values
-        tab.Crop.SelectionX.Value = Convert.ToInt32(newLeft);
-        tab.Crop.SelectionY.Value = Convert.ToInt32(newTop);
+        _pointer = e.Pointer;
+        _start = e.GetPosition(control.RootCanvas);
+        _origin = crop.ShownSelection;
+        _handle = handle;
     }
 
-    public void OnDragEnd(object? sender, PointerReleasedEventArgs e)
+    private void Move(object? sender, PointerEventArgs e)
     {
-        Reset();
+        if (_pointer != e.Pointer || !e.GetCurrentPoint(control).Properties.IsLeftButtonPressed ||
+            control.DataContext is not TabViewModel { Crop: { } crop })
+        {
+            return;
+        }
+
+        var delta = e.GetPosition(control.RootCanvas) - _start;
+        crop.DragSelection(_origin, _handle, delta.X, delta.Y, control.VisibleArea(),
+            (e.KeyModifiers & KeyModifiers.Shift) != KeyModifiers.None);
+        control.UpdateSelectionLayout();
     }
 
-    public void Reset()
+    private void End(IPointer pointer)
     {
-        _isDragging = false;
+        if (pointer == _pointer)
+        {
+            Reset();
+        }
     }
+
+    public void Reset() => _pointer = null;
 }

@@ -4,10 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using PicView.Avalonia.Input;
 using PicView.Core.IPlatform;
+using PicView.Core.Keybindings;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using MouseButton = PicView.Avalonia.Input.MouseButton;
-using PicView.Core.Keybindings;
 
 namespace PicView.Tests.Input;
 
@@ -27,7 +27,7 @@ public class KeybindRouterTests
     public KeybindRouterTests()
     {
         SetDefaults();
-        _vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        _vm = new MainWindowViewModel(null!, null!, null!, null!);
         var actionRunner = new RecordingActionRunner();
         _calls = actionRunner.Calls;
         _vm.ActionRunner = actionRunner;
@@ -55,6 +55,44 @@ public class KeybindRouterTests
         Assert.True(router.IsKeyHeldDown);
 
         await router.KeyUpAsync(Key.Right);
+        Assert.False(router.IsKeyHeldDown);
+    }
+
+    [Fact]
+    public async Task KeyDown_RepeatedModifier_IsNotHeldDown()
+    {
+        var router = Router();
+
+        // Windows repeats a held Ctrl, as while it is held to navigate with Ctrl and the wheel
+        await router.KeyDownAsync(new Keybind(Key.LeftCtrl, KeyModifiers.Control), null);
+        await router.KeyDownAsync(new Keybind(Key.LeftCtrl, KeyModifiers.Control), null);
+        await router.KeyDownAsync(new Keybind(Key.LeftCtrl, KeyModifiers.Control), null);
+
+        Assert.False(router.IsKeyHeldDown);
+    }
+
+    [Fact]
+    public async Task KeyDown_KeyAfterAHeldModifier_IsNotHeldDownUntilItRepeats()
+    {
+        _keymap = Keymap.Empty.Assign(new Keybind(Key.Right, KeyModifiers.Control), "Next");
+        var router = Router();
+        await router.KeyDownAsync(new Keybind(Key.LeftCtrl, KeyModifiers.Control), null);
+        await router.KeyDownAsync(new Keybind(Key.LeftCtrl, KeyModifiers.Control), null);
+
+        await router.KeyDownAsync(new Keybind(Key.Right, KeyModifiers.Control), null);
+        Assert.False(router.IsKeyHeldDown);
+        await router.KeyDownAsync(new Keybind(Key.Right, KeyModifiers.Control), null);
+        Assert.True(router.IsKeyHeldDown);
+    }
+
+    [Fact]
+    public async Task KeyDown_DifferentKey_IsNotHeldDown()
+    {
+        var router = Router();
+        await router.KeyDownAsync(new Keybind(Key.Left), null);
+
+        await router.KeyDownAsync(new Keybind(Key.Right), null);
+
         Assert.False(router.IsKeyHeldDown);
     }
 
@@ -94,7 +132,8 @@ public class KeybindRouterTests
     public async Task Escape_HeldDown_DoesNotCloseTheWindow()
     {
         var router = Router();
-        await router.KeyDownAsync(new Keybind(Key.Right), null);
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+        _calls.Clear();
 
         await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
 
@@ -143,27 +182,13 @@ public class KeybindRouterTests
         Settings.WindowProperties.EscLeavesFullscreen = true;
         _vm.WindowModeState.Value = WindowModeState.Opening(autoFit: false).ToggleFullscreen();
         var router = Router();
-        await router.KeyDownAsync(new Keybind(Key.Right), null);
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+        _windowModeCalls.Clear();
 
         await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
 
         Assert.Empty(_windowModeCalls);
         Assert.DoesNotContain(Actions.Close, _calls);
-    }
-
-    [Fact]
-    public async Task Escape_SlideshowClaimsItInFullscreen_DoesNotLeaveFullscreen()
-    {
-        Settings.WindowProperties.EscLeavesFullscreen = true;
-        _state = new InputModeState(IsSlideshowRunning: true);
-        _vm.WindowModeState.Value = WindowModeState.Opening(autoFit: false).ToggleFullscreen();
-        var router = new KeybindRouter(() => _vm, () => _state, () => _keymap, _ => ClaimingContextualActions.Instance,
-            () => _secondaryWindow);
-
-        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
-
-        Assert.Empty(_windowModeCalls);
-        Assert.Empty(_calls);
     }
 
     [AvaloniaFact]
@@ -186,6 +211,30 @@ public class KeybindRouterTests
         await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
 
         Assert.Contains(Actions.Close, _calls);
+    }
+
+    [AvaloniaFact]
+    public async Task Escape_ToolDockedAndSecondaryWindowOpen_ClosesTheDockedToolFirst()
+    {
+        var docked = 1;
+        var closed = false;
+        _secondaryWindow = new Window();
+        _secondaryWindow.Closed += (_, _) => closed = true;
+        _secondaryWindow.Show();
+        var router = new KeybindRouter(() => _vm, () => _state, () => _keymap, _ => NoContextualActions.Instance,
+            () => _secondaryWindow, () => docked-- > 0);
+
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+
+        Assert.Equal(0, docked);
+        Assert.False(closed);
+        Assert.True(router.IsIgnoredUntilReleased(Key.Escape));
+
+        await router.KeyUpAsync(Key.Escape);
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+
+        Assert.True(closed);
+        Assert.DoesNotContain(Actions.Close, _calls);
     }
 
     [Fact]
@@ -232,6 +281,50 @@ public class KeybindRouterTests
         Assert.Empty(_calls);
     }
 
+    [AvaloniaFact]
+    public async Task KeyDown_DialogWithTextBoxFocused_LeavesTheTextBoxAPlainWindowKeybind()
+    {
+        _state = Dialog;
+        _keymap = Keymap.Empty.Assign(new Keybind(Key.S), "SettingsWindow");
+
+        await Router().KeyDownAsync(new Keybind(Key.S), new TextBox());
+
+        Assert.Empty(_calls);
+    }
+
+    [AvaloniaFact]
+    public async Task KeyDown_DialogWithTextBoxFocused_RunsAChordedWindowKeybind()
+    {
+        _state = Dialog;
+        _keymap = Keymap.Empty.Assign(new Keybind(Key.S, KeyModifiers.Control), "SettingsWindow");
+
+        await Router().KeyDownAsync(new Keybind(Key.S, KeyModifiers.Control), new TextBox());
+
+        Assert.Equal(["SettingsWindow"], _calls);
+    }
+
+    [Fact]
+    public async Task KeyDown_Cropping_RunsAWindowKeybind()
+    {
+        _state = new InputModeState(IsCropping: true);
+        _keymap = Keymap.Empty.Assign(new Keybind(Key.F1), "SettingsWindow");
+
+        await Router().KeyDownAsync(new Keybind(Key.F1), null);
+
+        Assert.Equal(["SettingsWindow"], _calls);
+    }
+
+    [Fact]
+    public async Task MouseButton_InDialog_DoesNotRunAWindowAction()
+    {
+        _state = Dialog;
+        _keymap = Keymap.Empty.Assign(new Keybind(MouseButton.XButton1), "SettingsWindow");
+
+        await Router().MouseButtonAsync(new Keybind(MouseButton.XButton1));
+
+        Assert.Empty(_calls);
+    }
+
     [Fact]
     public async Task MouseButton_InDialog_DoesNothing()
     {
@@ -256,7 +349,7 @@ public class KeybindRouterTests
     [Fact]
     public async Task Wheel_ImageTallerThanTheViewer_ScrollsInsteadOfRunningAnAction()
     {
-        Settings.Zoom.ScrollEnabled = true;
+        _vm.WindowSettings.IsScrollingEnabled.Value = true;
         _keymap = Keymap.Empty.Assign(new Keybind(MouseButton.WheelDown), "Next");
         var viewer = new FakeViewer { CanScrollVertically = true };
 
@@ -265,6 +358,28 @@ public class KeybindRouterTests
         Assert.True(used);
         Assert.Equal(["ScrollLine(down)"], viewer.Calls);
         Assert.Empty(_calls);
+    }
+
+    [Fact]
+    public async Task Wheel_ScrollingOnInThisWindowOnly_ScrollsHere_AndZoomsThere()
+    {
+        // Each window reads its own scrolling, never the record's
+        Settings.Zoom.ScrollEnabled = false;
+        _keymap = Keymap.Empty.Assign(new Keybind(MouseButton.WheelDown), "ZoomOut");
+        var other = new MainWindowViewModel(null!, null!, null!, null!);
+        var otherRouter = new KeybindRouter(() => other, () => _state, () => _keymap,
+            _ => NoContextualActions.Instance, () => null);
+        _vm.WindowSettings.IsScrollingEnabled.Value = true;
+        var here = new FakeViewer { CanScrollVertically = true };
+        var there = new FakeViewer { CanScrollVertically = true };
+
+        await Router().WheelAsync(new Keybind(MouseButton.WheelDown), false, new Point(1, 2), here);
+        await otherRouter.WheelAsync(new Keybind(MouseButton.WheelDown), false, new Point(1, 2), there);
+
+        Assert.Equal(["ScrollLine(down)"], here.Calls);
+        Assert.Equal(["ZoomAt(out, 1, 2)"], there.Calls);
+        Assert.False(other.WindowSettings.IsScrollingEnabled.Value);
+        Assert.False(Settings.Zoom.ScrollEnabled);
     }
 
     [Fact]
@@ -332,6 +447,8 @@ public class KeybindRouterTests
 
         public bool CanScrollVertically { get; init; }
 
+        public bool IsImageTallerThanViewer => CanScrollVertically;
+
         public void ScrollLine(bool down) => Calls.Add(down ? "ScrollLine(down)" : "ScrollLine(up)");
 
         public void ScrollToHome()
@@ -347,6 +464,10 @@ public class KeybindRouterTests
         }
 
         public void ZoomOut()
+        {
+        }
+
+        public void ZoomToFactor(double factor, bool showsPreview = true)
         {
         }
 
@@ -369,7 +490,9 @@ public class KeybindRouterTests
                 return ValueTask.CompletedTask;
             }
 
-            return targetMethod.ReturnType.IsValueType ? Activator.CreateInstance(targetMethod.ReturnType) : null;
+            return targetMethod.ReturnType.IsValueType && targetMethod.ReturnType != typeof(void)
+                ? Activator.CreateInstance(targetMethod.ReturnType)
+                : null;
         }
     }
 }

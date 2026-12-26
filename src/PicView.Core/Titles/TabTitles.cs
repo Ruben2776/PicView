@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -25,8 +26,8 @@ public enum TitlePhase
 /// Every input only marks them stale and raises one <see cref="PropertyChanged"/>; the four strings are built once
 /// when the next reader asks and kept until the next mark, so a tab nobody binds builds nothing, and a shown image
 /// that resets the zoom builds once, since the tab resets the Zoom Factor before it marks (ADR-0016). The tab is the
-/// only writer: it marks from its own methods and through three subscriptions on its zoom level and its file list
-/// position (ADR-0015).
+/// only writer: it marks from its own methods and through five subscriptions, three on its zoom level and its file
+/// list position and two on the settings it reads, side by side and the full path in the titlebar (ADR-0015).
 /// </summary>
 public sealed class TabTitles : INotifyPropertyChanged, IDisposable
 {
@@ -38,23 +39,62 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
     private readonly IDisposable _subscriptions;
 
     private bool _stale = true;
-    private TitlePhase _phase;
     private string? _phaseText;
     private int _ticket;
     private string _title = string.Empty;
     private string _titleTooltip = string.Empty;
     private string _windowTitle = string.Empty;
     private string _tabTitle = string.Empty;
-    private int _buildCount;
 
     internal TabTitles(TabViewModel tab)
     {
         _tab = tab;
+        var logMark = DebugHelper.LogError<TabTitles>(nameof(TabTitles), nameof(Mark));
         _subscriptions = Disposable.Combine(
-            tab.Zoom.Level.Subscribe(_ => Mark()),
-            tab.NavigationIndex.Subscribe(_ => Mark()),
-            tab.MaxIndex.Subscribe(_ => Mark()));
+            tab.Zoom.Level.Subscribe(this, static (_, self) => self.Mark(), logMark),
+            tab.NavigationIndex.Subscribe(this, static (_, self) => self.Mark(), logMark),
+            tab.MaxIndex.Subscribe(this, static (_, self) => self.Mark(), logMark),
+            tab.IsShowingPair.Skip(1).Subscribe(this, static (_, self) => self.Mark(), logMark),
+            // Once the settings are published; until then the title reads the record
+            tab.Services?.AppSettings.WhenActive(this, static (settings, titles) =>
+                settings.IsShowingFullPathInTitleBar.Skip(1).Subscribe(titles, static (_, t) => t.Mark(),
+                    DebugHelper.LogError<TabTitles>(nameof(TabTitles), nameof(Mark))))
+            ?? Disposable.Empty);
+        SaysLoading = Observable.Create<bool, TabTitles>(this, static (observer, titles) =>
+        {
+            PropertyChangedEventHandler onChanged = (_, _) => PublishPhase(observer, titles);
+            titles.PropertyChanged += onChanged;
+            // After subscribing, so a phase entered meanwhile is not missed
+            PublishPhase(observer, titles);
+            return Disposable.Create(() => titles.PropertyChanged -= onChanged);
+        }).DistinctUntilChanged();
     }
+
+    /// <summary>
+    /// Whether the titles' Title Phase is Loading or Downloading, now and on each change. A tab that never loads
+    /// stays in no phase, so it says false.
+    /// </summary>
+    public Observable<bool> SaysLoading { get; }
+
+    // The Titles change from any thread, so a change published late could leave an older phase last. Reading the phase
+    // again after publishing, and publishing again until it holds, leaves the phase as it is now last
+    private static void PublishPhase(Observer<bool> observer, TabTitles titles)
+    {
+        var says = IsLoadingPhase(titles.Phase);
+        while (true)
+        {
+            observer.OnNext(says);
+            var now = IsLoadingPhase(titles.Phase);
+            if (now == says)
+            {
+                return;
+            }
+
+            says = now;
+        }
+    }
+
+    private static bool IsLoadingPhase(TitlePhase phase) => phase is TitlePhase.Loading or TitlePhase.Downloading;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -99,19 +139,12 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>The Title Phase the tab is in.</summary>
-    public TitlePhase Phase => _phase;
+    public TitlePhase Phase { get; private set; }
 
-    /// <summary>Whether the tab is cropping, which replaces the titlebar text and its tooltip.</summary>
-    public bool IsCropping => _tab.Crop is not null;
-
+#if DEBUG
     /// <summary>How many times the four strings were built. For tests.</summary>
-    internal int BuildCount => _buildCount;
-
-    /// <summary>
-    /// Builds the Titles again on the next read. The two title settings, the full path in the titlebar and side by
-    /// side, have no change notification, so their toggles call this; nothing else needs to.
-    /// </summary>
-    public void Refresh() => Mark();
+    internal int BuildCount { get; private set; }
+#endif
 
     internal void Mark()
     {
@@ -131,7 +164,7 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
         int ticket;
         lock (_lock)
         {
-            _phase = phase;
+            Phase = phase;
             _phaseText = text;
             ticket = ++_ticket;
         }
@@ -146,7 +179,7 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
         {
             lock (_lock)
             {
-                _phase = TitlePhase.None;
+                Phase = TitlePhase.None;
                 _phaseText = null;
             }
         }
@@ -173,11 +206,13 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
     // Callers hold _lock
     private void EndLoadingLocked()
     {
-        if (_phase is TitlePhase.Loading or TitlePhase.Downloading)
+        if (Phase is not (TitlePhase.Loading or TitlePhase.Downloading))
         {
-            _phase = TitlePhase.None;
-            _phaseText = null;
+            return;
         }
+
+        Phase = TitlePhase.None;
+        _phaseText = null;
     }
 
     private void BuildIfStale()
@@ -197,7 +232,9 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
             // Cleared before building, so a mark that lands while the inputs are read makes the next read build again
             _stale = false;
             Build();
-            _buildCount++;
+#if DEBUG
+            BuildCount++;
+#endif
         }
     }
 
@@ -205,7 +242,7 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
     private void Build()
     {
         var translation = TranslationManager.Translation;
-        switch (_phase)
+        switch (Phase)
         {
             case TitlePhase.Loading:
                 SetAll(translation?.Loading ?? string.Empty);
@@ -252,13 +289,13 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
         {
             var count = iterator.Files.Count;
             var first = new ImageTitleInfo(file, width, height, iterator.CurrentIndex, count);
-            var sideBySide = Settings.ImageScaling.ShowImageSideBySide && secondary?.FileInfo is not null;
+            var showsPair = _tab.PairSettings().ShowsPair && secondary?.FileInfo is not null;
             WindowTitles titles;
             if (model.TiffNavigation is { } tiff)
             {
                 titles = ImageTitleFormatter.GenerateTiffTitleStrings(first, zoom, tiff.CurrentPage, tiff.PageCount);
             }
-            else if (sideBySide)
+            else if (showsPair)
             {
                 var second = new ImageTitleInfo(secondary!.FileInfo!, secondary.PixelWidth, secondary.PixelHeight,
                     iterator.SecondaryCurrentIndex, count);
@@ -269,10 +306,13 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
                 titles = ImageTitleFormatter.GenerateTitleStrings(first, zoom);
             }
 
-            _title = Settings.UIProperties.ShowFullPathInTitleBar ? titles.FilePathTitle : titles.BaseTitle;
+            // The published value, as a binding reads the titles inside its notification, maybe before the write-through
+            var fullPath = _tab.Services?.AppSettings.IsShowingFullPathInTitleBar
+                           ?? Settings.UIProperties.ShowFullPathInTitleBar;
+            _title = fullPath ? titles.FilePathTitle : titles.BaseTitle;
             _windowTitle = titles.TitleWithAppName;
             _titleTooltip = titles.FilePathTitle;
-            _tabTitle = sideBySide
+            _tabTitle = showsPair
                 ? StringExtensions.CombineWithSeparator(file.Name, secondary!.FileInfo!.Name)
                 : file.Name;
         }
@@ -292,7 +332,9 @@ public sealed class TabTitles : INotifyPropertyChanged, IDisposable
     {
         _title = text;
         _titleTooltip = text;
-        _tabTitle = text;
+        // The tab strip shows its text left to right, as it is mostly a file name. The mark, which is invisible, keeps
+        // the dots of a Hebrew "Loading..." after the word
+        _tabTitle = TranslationManager.IsRightToLeft ? text + "\u200F" : text;
         _windowTitle = StringExtensions.CombineWithAppName(text);
     }
 

@@ -1,9 +1,10 @@
-﻿using PicView.Core.Config;
-using PicView.Core.Conversion;
-using PicView.Core.Exif;
+﻿using System.Globalization;
+using PicView.Core.Config;
 using PicView.Core.Models;
+using PicView.Core.Saving;
 using PicView.Core.Sizing;
 using PicView.Core.Titles;
+using PicView.Core.ToolWindows;
 using R3;
 
 namespace PicView.Core.ViewModels;
@@ -11,11 +12,29 @@ namespace PicView.Core.ViewModels;
 public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
 {
     public ImageInfoWindowConfig? ImageInfoWindowConfig { get; set; }
+
+    /// <summary>
+    /// Where the tool is shown: in its own window, floating over the Main Window, or docked at a side of it. Set by the
+    /// menu to move the tool, and kept in step by the tool when it moves on its own, as when it is dragged to a side.
+    /// </summary>
+    public BindableReactiveProperty<ToolWindowState> State { get; } = new(ToolWindowState.Windowed);
+
+    /// <summary>
+    /// Whether the tool may dock at the left: the side is free, or already its own. The menu disables a side another
+    /// Tool Window holds. Kept in step by the tool while it is open.
+    /// </summary>
+    public BindableReactiveProperty<bool> CanDockLeft { get; } = new(true);
+
+    /// <inheritdoc cref="CanDockLeft"/>
+    public BindableReactiveProperty<bool> CanDockRight { get; } = new(true);
     
     public int TextWidth => 100;
     public int CopyButtonWidth => 37;
     
     private const int TextMaxWidth = 135;
+
+    // The largest side a resize asks for; more is a typing slip, and most formats take no more
+    private const double MaxSide = 65535;
     
     public BindableReactiveProperty<double> TextBoxMaxWidth { get; } = new(TextMaxWidth);
     public BindableReactiveProperty<double> ExtraTextBoxMaxWidth { get; } = new(TextMaxWidth);
@@ -94,45 +113,29 @@ public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
         {
             vm.Exif.UpdateExifValues(imageModel);
         }, cancellationToken).ConfigureAwait(false);
-
-        var tab = vm.WindowTabs.ActiveTab.Value;
-        tab.ShouldOptimizeImageBeEnabled.Value = ConversionHelper.DetermineIfOptimizeImageShouldBeEnabled(tab.Model.FileInfo);
-        vm.Exif.IsExifAvailable.Value = vm.Exif.ImageFormat.CurrentValue.IsExifImage();
     }
 
     public async Task ResizeImageAsync(bool isWidth, string widthText, string heightText)
     {
+        // The tab the window resizes, kept for the whole write even if another tab becomes active meanwhile
+        var tab = vm.WindowTabs.ActiveTab.CurrentValue;
         IsLoading.Value = true;
         try
         {
-            if (!double.TryParse(widthText, out var w) && w > 0 || !double.TryParse(heightText, out var h) && h > 0)
+            var text = isWidth ? widthText : heightText;
+            // double.TryParse reads "NaN" and "Infinity" too, which are no size
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var size) ||
+                !double.IsFinite(size) || size < 1 || size > MaxSide)
             {
                 return;
             }
 
-            switch (isWidth)
-            {
-                case true when w > 0:
-                {
-                    var success = await ConversionHelper.ResizeByWidth(vm.WindowTabs.ActiveTab.Value.Model.FileInfo, w).ConfigureAwait(false);
-                    if (success)
-                    {
-                        await vm.WindowTabs.ActiveTab.CurrentValue.ImageIterator.ReloadAsync().ConfigureAwait(false);
-                    }
-
-                    break;
-                }
-                case false when h > 0:
-                {
-                    var success = await ConversionHelper.ResizeByHeight(vm.WindowTabs.ActiveTab.Value.Model.FileInfo, h).ConfigureAwait(false);
-                    if (success)
-                    {
-                        await vm.WindowTabs.ActiveTab.CurrentValue.ImageIterator.ReloadAsync().ConfigureAwait(false);
-                    }
-
-                    break;
-                }
-            }
+            // The other side is 0, which keeps the aspect. A Single Image has no file to write over: nothing is written
+            var side = (uint)size;
+            var edits = new WriteEdits(Width: isWidth ? side : 0, Height: isWidth ? 0 : side);
+            await vm.Core.Writer.WriteAsync(tab,
+                new ShownFileWrite(WriteSource.SaveSource, edits, new WriteDestination.OverItself()))
+                .ConfigureAwait(false);
         }
         finally
         {
@@ -150,27 +153,24 @@ public class ImageInfoWindowViewModel(MainWindowViewModel vm) : IDisposable
         vm.Exif.SizeMp.Value = printSizes.SizeMp;
 
         var gcd = AspectRatioFormatter.GCD(width, height);
-        vm.Exif.AspectRatio.Value = AspectRatioFormatter.GetFormattedAspectRatio(gcd, vm.WindowTabs.ActiveTab.Value.Model.PixelWidth,
-                vm.WindowTabs.ActiveTab.Value.Model.PixelHeight);
+        vm.Exif.AspectRatio.Value = AspectRatioFormatter.GetFormattedAspectRatio(gcd, width, height);
     }
 
-    public async Task AddExifPropertyAsync<T>(Func<FileInfo?, T, Task<bool>> addAction, T value)
-    {
-        await addAction(vm.WindowTabs.ActiveTab.Value.Model.FileInfo, value).ConfigureAwait(false);
-    }
-    
     public void Dispose()
     {
         Disposable.Dispose(
             TextBoxMaxWidth,
-            TextBoxMaxWidth,
+            ExtraTextBoxMaxWidth,
             TextBoxWidth,
             TextBoxXlWidth,
             TextBoxXxlWidth,
             HalfLineWidth,
             IsCopyButtonEnabled,
             IsExtraButtonsEnabled,
-            IsLoading);
+            IsLoading,
+            State,
+            CanDockLeft,
+            CanDockRight);
         
         GC.SuppressFinalize(this);
     }

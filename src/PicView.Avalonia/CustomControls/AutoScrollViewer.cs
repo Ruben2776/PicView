@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using PicView.Avalonia.UI;
+using PicView.Core.DebugTools;
 using R3;
 using CompositeDisposable = R3.CompositeDisposable;
 
@@ -36,7 +37,7 @@ internal enum CanScrollDirection
 /// <summary>
 /// A custom ScrollViewer that supports auto-scrolling when the middle mouse button is pressed.
 /// </summary>
-[TemplatePart("PART_AutoScrollSign", typeof(AutoScrollSign))]
+[TemplatePart("PART_AutoScrollSign", typeof(Views.UC.Decorations.AutoScrollSign))]
 [PseudoClasses(ScrollingPseudoClass)]
 public class AutoScrollViewer : ScrollViewer
 {
@@ -44,7 +45,7 @@ public class AutoScrollViewer : ScrollViewer
     protected override Type StyleKeyOverride => typeof(AutoScrollViewer);
 
     private readonly Subject<bool> _autoScrollingSubject = new();
-    private readonly CompositeDisposable _disposables = new();
+    private DisposableBag _disposables;
 
     /// <summary>
     /// Defines the <see cref="CanScrollUp"/> property.
@@ -207,12 +208,13 @@ public class AutoScrollViewer : ScrollViewer
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        var autoScrollSign = e.NameScope.Find<AutoScrollSign>("PART_AutoScrollSign");
+        var autoScrollSign = e.NameScope.Find<Views.UC.Decorations.AutoScrollSign>("PART_AutoScrollSign");
 
         _autoScrollingSubject
-            .Subscribe(isAutoScrolling =>
+            .Subscribe((Self: this, Sign: autoScrollSign), static (isAutoScrolling, state) =>
             {
-                var canScroll = CanScroll();
+                var autoScrollSign = state.Sign;
+                var canScroll = state.Self.CanScroll();
                 switch (canScroll)
                 {
                     default:
@@ -232,8 +234,9 @@ public class AutoScrollViewer : ScrollViewer
                         Canvas.SetLeft(autoScrollSign, AutoScrollOrigin.X);
                         break;
                 }
-            })
-            .AddTo(_disposables);
+            }, DebugHelper.LogError<(AutoScrollViewer Self, Views.UC.Decorations.AutoScrollSign? Sign)>(
+                nameof(AutoScrollViewer), nameof(OnApplyTemplate)))
+            .AddTo(ref _disposables);
 
         // Handle all types of focus loss events to end auto-scrolling
         LostFocus += (_, _) => IsAutoScrolling = false;
@@ -300,8 +303,9 @@ public class AutoScrollViewer : ScrollViewer
 
         Observable.Interval(TimeSpan.FromMilliseconds(16))
             .TakeUntil(_autoScrollingSubject.Where(isScrolling => !isScrolling))
-            .Subscribe(_ => PerformAutoScroll())
-            .AddTo(_disposables);
+            .Subscribe(this, static (_, self) => self.PerformAutoScroll(),
+                DebugHelper.LogError<AutoScrollViewer>(nameof(AutoScrollViewer), nameof(PerformAutoScroll)))
+            .AddTo(ref _disposables);
     }
 
     /// <summary>

@@ -5,8 +5,7 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Views.Gallery;
-using PicView.Avalonia.Views.Menu;
-using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Views.Components;
 using PicView.Core.Gallery;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -14,6 +13,7 @@ using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using PicView.Tests.WindowBehavior;
 using R3;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Tests.Gallery;
 
@@ -31,7 +31,7 @@ public class DockedGalleryWindowFitTests
 
     public DockedGalleryWindowFitTests()
     {
-        // The tab's appearance and dock flags follow the setting on the app's frames, which RenderFrame ticks
+        // The app's frames, which RenderFrame ticks
         _frameProvider = new ManualFrameProvider();
         ObservableSystem.DefaultFrameProvider = _frameProvider;
         SetDefaults();
@@ -53,8 +53,8 @@ public class DockedGalleryWindowFitTests
         {
             var before = WindowMaxSize(vm);
 
-            // What docking at another edge does to a tab that is docked, without saving the settings file
-            Settings.Gallery.DockPosition = to;
+            // What docking at another edge in this window does to a tab of it that is docked
+            vm.WindowSettings.Gallery.DockPosition.Value = to;
             RenderFrame(window);
 
             Assert.Equal(ExpectedWindowSize(vm, from), before);
@@ -65,10 +65,12 @@ public class DockedGalleryWindowFitTests
     // The gallery view loads its XAML only when the application's DataContext is a CoreViewModel
     private static void WithDockedGallery(Action<MainWindow, MainWindowViewModel> test)
     {
-        var core = new CoreViewModel(null, _ => ValueTask.FromResult(new ImageModel()));
+        var core = new CoreViewModel(null, _ => new ImageModel());
         var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, window, core.GlobalSettings!, core.GallerySettings);
+        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         window.DataContext = vm;
+        // The window follows the gallery's appearance itself, as the application starts it doing
+        using var following = window.WindowFitter.Follow();
         // Resizing the window lays out its bars
         window.SharedTitleBar = new CustomTitleBar();
         window.SharedBottomBar = new BottomBar();
@@ -117,8 +119,8 @@ public class DockedGalleryWindowFitTests
     private static Size ExpectedWindowSize(MainWindowViewModel vm, GalleryDockPosition dock)
     {
         var isSide = dock is GalleryDockPosition.Left or GalleryDockPosition.Right;
-        var reserved = ReservedSpace.For(1, vm.TitlebarHeight.Value, vm.IsTopToolbarShown.Value,
-            vm.IsBottomToolbarShown.Value, isSide ? GalleryDefaults.GetDockedGalleryWidth(Settings.Gallery.DockedGalleryItemSize) : 0,
+        var reserved = ReservedSpace.For(1, vm.Interface.Value,
+            isSide ? GalleryDefaults.GetDockedGalleryWidth(Settings.Gallery.DockedGalleryItemSize) : 0,
             isSide ? 0 : GalleryDefaults.GetDockedGalleryHeight(Settings.Gallery.DockedGalleryItemSize));
         return new Size(ImageWidth + reserved.GalleryWidth,
             ImageHeight + reserved.Top + reserved.Bottom + reserved.GalleryHeight);

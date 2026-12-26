@@ -2,6 +2,7 @@ using System.Diagnostics;
 using PicView.Core.ImageDecoding;
 using PicView.Core.MotionPhoto;
 using PicView.Core.Navigation.Tiff;
+using PicView.Core.Panorama;
 
 namespace PicView.Core.Models;
 
@@ -15,7 +16,25 @@ public class ImageModel : IDisposable
     public ImageType ImageType { get; set; }
     public TiffNavigationInfo? TiffNavigation { get; set; }
     public MotionPhotoInfo? MotionPhoto { get; set; }
-    
+
+    /// <summary>
+    /// The sphere a 360° photo is shown in, or null when the image is not a panorama. Only the geometry is
+    /// recorded here; the pixels come from the cached bitmap when the sphere opens.
+    /// </summary>
+    public PanoramaInfo? Panorama { get; set; }
+
+    /// <summary>
+    /// The SVG file a Single Image was drawn from, when the model names no <see cref="FileInfo"/>: the temp file
+    /// that holds pasted SVG code. It is there to read the SVG's source again, never to browse from.
+    /// </summary>
+    public string? SvgSourcePath { get; set; }
+
+    /// <summary>
+    /// Whether <see cref="FileInfo"/> is an SVG that states no size, so it cannot be written turned, flipped or resized
+    /// and still be an SVG.
+    /// </summary>
+    public bool IsSvgWithoutSize { get; set; }
+
     public void Dispose()
     {
         if (Image is IDisposable img)

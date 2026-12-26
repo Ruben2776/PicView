@@ -159,10 +159,16 @@ public static class AnimationsHelper
 
     /// <summary>
     /// Displays a brief animation to indicate a clipboard operation occurred.
-    /// Fades a semi-transparent rectangle in and out to provide visual feedback.
+    /// Fades a semi-transparent rectangle in and out to provide visual feedback. Shows nothing when copying
+    /// animation is turned off.
     /// </summary>
     public static async Task CopyAnimation(MainWindow mainWindow)
     {
+        if (Settings.Animation!.DisableCopyAnimation)
+        {
+            return;
+        }
+
         const double speed = 0.2;
         const double opacity = 0.4;
         var startOpacityAnimation = OpacityAnimation(0, opacity, speed);

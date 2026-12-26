@@ -1,6 +1,4 @@
 ﻿using PicView.Avalonia.CustomControls;
-using PicView.Core.ImageDecoding;
-using PicView.Core.ImageTransformations;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Crop;
@@ -30,36 +28,6 @@ public static class CropManager
         return service;
     }
 
-    public static bool SetIfCropEnabled(MainWindow mainWindow)
-    {
-        if (IsCropping(mainWindow) || mainWindow.UIHelper.GetMainView.DataContext is not MainWindowViewModel vm)
-        {
-            return false;
-        }
-        var tab = vm.WindowTabs.ActiveTab.CurrentValue;
-        
-        // Only allow cropping of bitmaps, not animated images or SVGs. TODO add support for cropping animated images
-        if (tab.ImageType.CurrentValue is not ImageType.Bitmap || Settings.ImageScaling.ShowImageSideBySide)
-        {
-            tab.ShouldCropBeEnabled.Value = false;
-            return false;
-        }
-        
-        if (vm.IsEditableTitlebarOpen.CurrentValue)
-        {
-            return false;
-        }
-        
-        if (tab.Orientation.Current.CurrentValue == Orientation.Upright)
-        {
-            tab.ShouldCropBeEnabled.Value = true;
-            return true;
-        }
-        
-        tab.ShouldCropBeEnabled.Value = false;
-        return false;
-    }
-
     /// <summary>
     /// Starts the cropping functionality by setting up the ImageCropperViewModel 
     /// and adding the CropControl to the main view.
@@ -77,6 +45,8 @@ public static class CropManager
             return;
         }
 
+        // Cropping is an explicit demand; the crop control binds to the published settings, so they exist first
+        vm.AppSettings.Activate();
         if (activeTab.CropService is not CropService service)
         {
             activeTab.CropService = service = new CropService(activeTab, mainWindow);

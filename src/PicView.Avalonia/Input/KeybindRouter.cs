@@ -20,6 +20,7 @@ public sealed class KeybindRouter
     private readonly Func<Keymap> _keymap;
     private readonly Func<MainWindowViewModel, IContextualActionHandler> _contextualActions;
     private readonly Func<Window?> _newestSecondaryWindow;
+    private readonly Func<bool> _closeDockedTools;
 
     private readonly HashSet<Key> _ignoredUntilReleased = [];
     private IContextualActionHandler? _contextualActionHandler;
@@ -31,24 +32,29 @@ public sealed class KeybindRouter
         () => InputModes.StateOf(window),
         () => Keymaps.Current,
         vm => new ContextualActionHandler(window, vm),
-        () => window.MainWindowInitializer?.NewestOpenWindow)
+        () => window.MainWindowInitializer.NewestOpenWindow,
+        () => window.MainWindowInitializer.ToolWindows.CloseDockedOnEscape())
     {
     }
 
     /// <param name="newestSecondaryWindow">The secondary window this main window opened most recently that is
-    /// still open, which Escape closes first.</param>
+    /// still open, which Escape closes once no Docked Tool Window is left.</param>
+    /// <param name="closeDockedTools">Closes this window's Docked Tool Windows that Escape closes, and says whether it
+    /// closed any; Escape asks it before the secondary windows. None when null.</param>
     internal KeybindRouter(
         Func<MainWindowViewModel?> viewModel,
         Func<InputModeState> inputMode,
         Func<Keymap> keymap,
         Func<MainWindowViewModel, IContextualActionHandler> contextualActions,
-        Func<Window?> newestSecondaryWindow)
+        Func<Window?> newestSecondaryWindow,
+        Func<bool>? closeDockedTools = null)
     {
         _viewModel = viewModel;
         _inputMode = inputMode;
         _keymap = keymap;
         _contextualActions = contextualActions;
         _newestSecondaryWindow = newestSecondaryWindow;
+        _closeDockedTools = closeDockedTools ?? (static () => false);
     }
 
     /// <summary>
@@ -71,13 +77,17 @@ public sealed class KeybindRouter
         }
 #endif
 
+        var previous = _lastKeyDown;
         _lastKeyDown = keybind;
-        _keyDownCount++;
-        IsKeyHeldDown = _keyDownCount > 1;
+        // Windows repeats a held modifier too, so only a repeat of the same other key is held down. Holding Ctrl to
+        // navigate with Ctrl and the wheel would otherwise throttle each step to the navigation speed
         if (IsModifierKey(keybind.Key))
         {
             return;
         }
+
+        _keyDownCount = previous.Key == keybind.Key ? _keyDownCount + 1 : 1;
+        IsKeyHeldDown = _keyDownCount > 1;
 
         var state = _inputMode();
         // A text box or Keybind box in a dialog keeps the keys it edits with, such as a Confirm bound to a letter
@@ -147,7 +157,8 @@ public sealed class KeybindRouter
             return false;
         }
 
-        if (Settings.Zoom.ScrollEnabled && viewer.CanScrollVertically)
+        // The window's own scrolling, read from what the view model already holds, so a wheel step allocates nothing
+        if (vm.WindowSettings.IsScrollingEnabled.CurrentValue && viewer.CanScrollVertically)
         {
             viewer.ScrollLine(down: keybind.MouseButton is MouseButton.WheelDown);
             return true;
@@ -199,15 +210,22 @@ public sealed class KeybindRouter
         _contextualActionHandler ??= new EscapeFallback(this, vm, _contextualActions(vm));
 
     /// <summary>
-    /// What Escape does when no Input Mode claims it: closes the main menu (open while the UI is hidden), else the
-    /// newest secondary window this window opened, else, unless Escape is held down, leaves fullscreen when the
-    /// settings say so, or closes this window.
+    /// What Escape does when no Input Mode claims it: closes the main menu (open while the UI is hidden), else this
+    /// window's Docked Tool Windows, else the newest secondary window this window opened, else, unless Escape is held down, leaves the active tab's
+    /// comparison, else leaves fullscreen when the settings say so, or closes this window.
     /// </summary>
     private async ValueTask CloseOnEscapeAsync(MainWindowViewModel vm)
     {
         if (vm.TopTitlebarViewModel.IsMainMenuVisible.CurrentValue)
         {
             vm.TopTitlebarViewModel.CloseMenu();
+            return;
+        }
+
+        // Escape is still held as the closed tools give up focus, and would go on to close this window too
+        if (_closeDockedTools())
+        {
+            IgnoreUntilReleased(Key.Escape);
             return;
         }
 
@@ -223,10 +241,17 @@ public sealed class KeybindRouter
             return;
         }
 
+        // Comparing is the active tab's own, and Escape returns it to the image viewer
+        if (vm.WindowTabs.ActiveTab.CurrentValue is { } activeTab && activeTab.IsComparing.Value)
+        {
+            activeTab.SetComparing(false);
+            return;
+        }
+
         if (Settings.WindowProperties.EscLeavesFullscreen &&
             vm.WindowModeState.CurrentValue.Mode is WindowMode.Fullscreen && vm.WindowModeSwitcher is { } switcher)
         {
-            await switcher.LeaveTopMode().ConfigureAwait(false);
+            switcher.LeaveTopMode();
             return;
         }
 

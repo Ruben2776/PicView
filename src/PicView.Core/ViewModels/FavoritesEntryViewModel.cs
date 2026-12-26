@@ -1,3 +1,4 @@
+using PicView.Core.DebugTools;
 using PicView.Core.Favorites;
 using R3;
 
@@ -28,9 +29,9 @@ public class FavoritesEntryViewModel : IDisposable
         Slot.Value = slot;
         IsCurrentItem.Value = isCurrentItem;
 
-        OpenCommand.SubscribeAwait(Open);
-        RemoveCommand.SubscribeAwait(Remove);
-        OpenEditDialogCommand.Subscribe(Edit);
+        OpenCommand.SubscribeAwait(Open, DebugHelper.LogError(nameof(FavoritesEntryViewModel), nameof(Open)));
+        RemoveCommand.SubscribeAwait(Remove, DebugHelper.LogError(nameof(FavoritesEntryViewModel), nameof(Remove)));
+        OpenEditDialogCommand.Subscribe(Edit, DebugHelper.LogError(nameof(FavoritesEntryViewModel), nameof(Edit)));
     }
 
     private void Edit(Unit unit)

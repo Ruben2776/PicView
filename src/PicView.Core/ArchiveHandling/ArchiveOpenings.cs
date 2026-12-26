@@ -1,4 +1,5 @@
 using PicView.Core.DebugTools;
+using PicView.Core.FileSorting;
 using PicView.Core.Navigation;
 using PicView.Core.ViewModels;
 using R3;
@@ -120,13 +121,17 @@ public sealed class ArchiveOpenings
     /// <param name="extractWithLocalSoftwareAsync">
     ///     Extracts an archive that needs local software, such as a .7z, whole into the folder given.
     /// </param>
-    /// <param name="compareNames">How the tab sorts file names, which the pages are listed by.</param>
+    /// <param name="ordering">
+    ///     The tab's File Ordering, which the pages are put in from the archive's entries: the start page, when none is
+    ///     asked for, is the first in it, and the rest are extracted nearest it first. The pages extracted later are placed
+    ///     by the ordering the tab's file list keeps, which should be this one.
+    /// </param>
     public async ValueTask<ArchiveOpening?> OpenAsync(string archive, string? startEntry,
-        Func<string, string, Task<bool>> extractWithLocalSoftwareAsync, Func<string, string, int> compareNames,
+        Func<string, string, Task<bool>> extractWithLocalSoftwareAsync, FileOrdering ordering,
         CancellationToken ct)
     {
         var number = Interlocked.Increment(ref _openings);
-        var preparation = await _extraction.PrepareArchiveAsync(archive, extractWithLocalSoftwareAsync, compareNames)
+        var preparation = await _extraction.PrepareArchiveAsync(archive, extractWithLocalSoftwareAsync, ordering)
             .ConfigureAwait(false);
         if (preparation is not { } prep)
         {
@@ -147,13 +152,12 @@ public sealed class ArchiveOpenings
         {
             if (prep.IsFullyExtracted)
             {
-                // Local software wrote every file, so the pages are listed from the paths it wrote
+                // Local software wrote every file, laid out flat since, so the pages are listed from those files
                 var files = Array.ConvertAll(prep.EntryKeys, path => new FileInfo(path));
                 var startFile = startEntry is null
                     ? null
                     : Array.Find(files, f => string.Equals(_extraction.EntryOf(f.FullName), startEntry, StringComparison.Ordinal));
-                return new ArchiveOpening(this, archive, folder, files, startFile ?? files[0], [], [], files.Length,
-                    compareNames);
+                return new ArchiveOpening(this, archive, folder, files, startFile ?? files[0], [], [], files.Length);
             }
 
             var keys = prep.EntryKeys;
@@ -161,7 +165,11 @@ public sealed class ArchiveOpenings
             // The start page alone, with its side-by-side partner, so it shows before anything else is extracted: with ten
             // pages first, an archive of ten showed nothing until it was extracted whole. A start page that fails to
             // extract, such as a corrupt entry, is left out for the page after it
-            var partner = SideBySidePair.PartnerOf(start, keys.Length);
+            // The other page of the pair that holds the start page: the page after it, or before it when the start is
+            // the last page (ADR-0024)
+            var (showsPair, looping) = _tab.PairSettings();
+            var (primary, partnerIndex) = SideBySidePair.PairAt(start, keys.Length, showsPair, looping);
+            int? partner = partnerIndex is { } p ? primary == start ? p : primary : null;
             var extracted = new List<string>();
             var end = start;
             do
@@ -181,7 +189,7 @@ public sealed class ArchiveOpenings
             var startPath = _extraction.ExtractedPathOf(keys[start]);
             var shown = startPath is null ? seed[0] : Array.Find(seed, f => string.Equals(f.FullName, startPath, StringComparison.Ordinal)) ?? seed[0];
             var (afterKeys, beforeKeys) = RemainingKeys(keys, start, end, partner);
-            return new ArchiveOpening(this, archive, folder, seed, shown, afterKeys, beforeKeys, keys.Length, compareNames);
+            return new ArchiveOpening(this, archive, folder, seed, shown, afterKeys, beforeKeys, keys.Length);
         }
         catch (OperationCanceledException)
         {
@@ -272,7 +280,7 @@ public sealed class ArchiveOpenings
         {
             if (!opening.IsStopped && _tab.ImageIterator is { } iterator)
             {
-                iterator.InsertMissing([path], opening.Folder, opening.CompareNames);
+                iterator.InsertMissing([path], opening.Folder);
             }
         }
         catch (Exception ex)

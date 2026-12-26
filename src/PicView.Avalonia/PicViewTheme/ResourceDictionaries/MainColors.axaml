@@ -1,7 +1,7 @@
 <ResourceDictionary
+    x:ClassModifier="internal"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    x:ClassModifier="internal">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ResourceDictionary.ThemeDictionaries>
 
@@ -13,6 +13,10 @@
             <Color x:Key="MainTextColor">#E2E0E0</Color>
             <Color x:Key="MainTextColorFaded">#d6d4d4</Color>
             <Color x:Key="SecondaryTextColor">#fff</Color>
+            <!--  Icons and labels on a neutral hover background; those on an accent background take SecondaryTextColor  -->
+            <Color x:Key="NeutralHoverForegroundColor">#fff</Color>
+            <Color x:Key="AccentButtonForegroundColor">#E2E0E0</Color>
+            <Color x:Key="AboutForegroundColor">#fff</Color>
 
             <!--  Global Window  -->
             <Color x:Key="WindowTitleBackgroundColor">#FF2C2C2C</Color>
@@ -20,6 +24,7 @@
             <Color x:Key="WindowBorderColor">#FF3A3A3A</Color>
             <Color x:Key="WindowLogoColor">#FF303030</Color>
             <Color x:Key="WindowMainBackgroundColor">#DF252525</Color>
+            <Color x:Key="WindowFallbackColor">#333</Color>
 
             <!--  TOP TITLE BAR  -->
             <Color x:Key="TitleBarBackgroundColor">#FF303030</Color>
@@ -52,10 +57,16 @@
 
             <Color x:Key="HoverBarHoverColor">#4D4D4D</Color>
 
+            <!--  Compare bar  -->
+            <Color x:Key="ComparePillGroupBackground">#FF363636</Color>
+            <Color x:Key="ComparePillActiveBackground">#24FFFFFF</Color>
+            <Color x:Key="ComparePillActiveBorder">#40FFFFFF</Color>
+
             <!--  MENUS & DROPDOWNS  -->
             <Color x:Key="MenuBackgroundColor">#F3292929</Color>
             <Color x:Key="MenuButtonBackground">#303030</Color>
             <Color x:Key="MenuBorderColor">#373535</Color>
+            <Color x:Key="MainMenuBorderColor">Transparent</Color>
 
             <Color x:Key="DisabledMenuBackgroundColor">#FA373737</Color>
             <Color x:Key="DisabledMenuForegroundColor">#A9A5AC</Color>
@@ -97,6 +108,16 @@
             <Color x:Key="ScrollbarIconColor">#EEDFDFDF</Color>
             <Color x:Key="ScrollbarIconBorderColor">#EE747474</Color>
 
+            <!--  Behind the page up and page down arrows laid over scrolled content  -->
+            <LinearGradientBrush EndPoint="50%,100%" Opacity=".7" StartPoint="50%,0%" x:Key="ScrollArrowBackground">
+                <GradientStop Color="#EE161616" Offset="0" />
+                <GradientStop Color="#9B161616" Offset="1" />
+            </LinearGradientBrush>
+
+            <!--  Slider  -->
+            <Color x:Key="SliderThumbColor">#EE2E2E2E</Color>
+            <Color x:Key="SliderThumbBorderColor">#EE4A4A4A</Color>
+
             <!--  Gallery  -->
             <Color x:Key="GalleryBackgroundColor">#CE212121</Color>
             <Color x:Key="GalleryBorderColor">#FF323232</Color>
@@ -104,17 +125,27 @@
             <Color x:Key="GalleryItemBackgroundColor">#CE212121</Color>
             <Color x:Key="GalleryItemBorderColor">#FF3A3A3A</Color>
 
+            <Color x:Key="GalleryItemDetailsBackground">Transparent</Color>
+            <Color x:Key="GalleryItemDetailsForeground">#fff</Color>
+            <Color x:Key="GalleryItemDetailsShadow">#000</Color>
+
             <!--  Image info window  -->
             <Color x:Key="ImageInfoSeparatorColor">#FF3A3A3A</Color>
 
             <!--  StartUpMenu  -->
             <ImageBrush
-                x:Key="StartUpMenuBackground"
                 DestinationRect="0,0,200,200"
                 Opacity=".5"
                 Source="/PicViewTheme/Resources/noisy-texture-200x200-o4-d31-c-161616-t0.png"
                 Stretch="Fill"
-                TileMode="FlipXY" />
+                TileMode="FlipXY"
+                x:Key="StartUpMenuBackground" />
+            <ImageBrush
+                DestinationRect="0,0,200,200"
+                Source="/PicViewTheme/Resources/noisy-texture-200x200-o4-d31-c-161616-t0.png"
+                Stretch="Fill"
+                TileMode="FlipXY"
+                x:Key="StartUpMenuBackgroundNoTransparency" />
             <Color x:Key="StartUpMenuForeground">#DDDDDD</Color>
 
             <!--  PopUp  -->
@@ -131,12 +162,17 @@
             <Color x:Key="ToolWindowButtonHover">#4C4C4C</Color>
             <Color x:Key="ToolWindowButtonBorderHover">#CCA2A2A2</Color>
 
+            <Color x:Key="ColorSwatchActiveBorderColor">#FFFFFF</Color>
+
             <!--  TextBox  -->
             <Color x:Key="TextBoxBackgroundColor">#FF292929</Color>
             <Color x:Key="TextBoxBorderColor">#373535</Color>
             <Color x:Key="TextBoxHoverBorderColor">#777</Color>
 
             <Color x:Key="TextBoxDisabledBackgroundColor">#CC3E3E3E</Color>
+
+            <!--  RadioButton  -->
+            <Color x:Key="RadioButtonBackgroundColor">#2E000000</Color>
 
             <!--  ComboBox  -->
             <Color x:Key="ComboBoxDropDownBackgroundColor">#282828</Color>
@@ -149,15 +185,17 @@
 
             <!--  EFFECTS & MISC  -->
             <Color x:Key="ErrorColor">#B51522</Color>
-            <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
+            <SolidColorBrush Color="{StaticResource ErrorColor}" x:Key="ErrorBrush" />
 
             <ImageBrush
-                x:Key="NoisyTexture"
                 DestinationRect="0,0,200,200"
                 Opacity=".6"
                 Source="/PicViewTheme/Resources/noisy-texture-200x200-o4-d31-c-161616-t0.png"
                 Stretch="Fill"
-                TileMode="FlipXY" />
+                TileMode="FlipXY"
+                x:Key="NoisyTexture" />
+            <!--  The Noise Texture background looks the same in every theme, so the light theme leaves this one out  -->
+            <StaticResource ResourceKey="NoisyTexture" x:Key="NoiseSwatchBackground" />
 
             <Color x:Key="CropBackground">#A7000000</Color>
 
@@ -168,163 +206,179 @@
 
         <!--  ==========================================  -->
         <!--  LIGHT THEME  -->
+        <!--  Built from four surfaces, brighter the closer they are to the user, as in the dark theme:  -->
+        <!--  #E7E9EC canvas (behind the image, gallery, start-up menu)  -->
+        <!--  #F3F4F6 body of a tool window  -->
+        <!--  #FAFAFB bars and title bars  -->
+        <!--  #FFFFFF inputs and buttons; menus and popups are #FCFCFD  -->
+        <!--  The glass theme uses this dictionary too  -->
         <!--  ==========================================  -->
         <ResourceDictionary x:Key="Light">
             <!--  Global Text  -->
-            <Color x:Key="MainTextColor">#424242</Color>
-            <Color x:Key="MainTextColorFaded">#FFAAA9C2</Color>
+            <Color x:Key="MainTextColor">#26282C</Color>
+            <Color x:Key="MainTextColorFaded">#5F636B</Color>
+            <Color x:Key="NeutralHoverForegroundColor">#111215</Color>
+            <Color x:Key="AccentButtonForegroundColor">#fff</Color>
+            <Color x:Key="AboutForegroundColor">#26282C</Color>
 
             <!--  Global Window  -->
-            <Color x:Key="WindowTitleBackgroundColor">#fff</Color>
-            <Color x:Key="WindowButtonBackgroundColor">#fff</Color>
-            <Color x:Key="WindowBorderColor">#fff</Color>
-            <Color x:Key="WindowLogoColor">#fff</Color>
-            <ConicGradientBrush x:Key="WindowMainBackgroundColor" Center="50%,50%">
-                <GradientStop Offset="0.0" Color="#fff" />
-                <GradientStop Offset="0.5" Color="#FFF4F3FF" />
-                <GradientStop Offset="1.0" Color="#fff" />
-            </ConicGradientBrush>
+            <Color x:Key="WindowTitleBackgroundColor">#FAFAFB</Color>
+            <Color x:Key="WindowButtonBackgroundColor">#FAFAFB</Color>
+            <Color x:Key="WindowBorderColor">#C9CDD3</Color>
+            <Color x:Key="WindowLogoColor">#FAFAFB</Color>
+            <Color x:Key="WindowMainBackgroundColor">#F2F3F4F6</Color>
+            <Color x:Key="WindowFallbackColor">#E7E9EC</Color>
 
             <!--  TOP TITLE BAR  -->
-            <Color x:Key="TitleBarBackgroundColor">#fff</Color>
-            <Color x:Key="TitleBarForeground">#EE51516C</Color>
-            <Color x:Key="TitleBarBorderColor">Gainsboro</Color>
-            <Color x:Key="TitleBarButtonBackground">#fff</Color>
-            <Color x:Key="TitleBarButtonBorder">#fff</Color>
-            <Color x:Key="TitleBarBackgroundHoverColor">#80ADA8E9</Color>
+            <Color x:Key="TitleBarBackgroundColor">#FAFAFB</Color>
+            <Color x:Key="TitleBarForeground">#3A3D43</Color>
+            <Color x:Key="TitleBarBorderColor">#D5D8DD</Color>
+            <Color x:Key="TitleBarButtonBackground">#FAFAFB</Color>
+            <Color x:Key="TitleBarButtonBorder">#E4E6EA</Color>
+            <Color x:Key="TitleBarBackgroundHoverColor">#80C4C9D1</Color>
 
             <Color x:Key="EditableTitlebarBackground">Transparent</Color>
-            <Color x:Key="EditableTitlebarForeground">#FF494949</Color>
+            <Color x:Key="EditableTitlebarForeground">#33363B</Color>
 
             <!--  BOTTOM TOOLBAR  -->
-            <Color x:Key="BottomBarBackgroundColor">#fff</Color>
-            <Color x:Key="BottomBarForegroundColor">#EE393939</Color>
-            <Color x:Key="BottomBarBorderColor">Gainsboro</Color>
+            <Color x:Key="BottomBarBackgroundColor">#FAFAFB</Color>
+            <Color x:Key="BottomBarForegroundColor">#33363B</Color>
+            <Color x:Key="BottomBarBorderColor">#D5D8DD</Color>
 
-            <Color x:Key="BottomBarButtonBackgroundColor">#FCFCFC</Color>
-            <Color x:Key="BottomBarButtonBorderColor">#fff</Color>
-            <Color x:Key="BottomBarNavBtnBackground">#fff</Color>
-            <Color x:Key="BottomBarToolBtnBackground">#fff</Color>
-            <Color x:Key="BottomBarButtonHoverBackground">#DB3D3D3D</Color>
+            <Color x:Key="BottomBarButtonBackgroundColor">#FAFAFB</Color>
+            <Color x:Key="BottomBarButtonBorderColor">#ECEEF1</Color>
+            <Color x:Key="BottomBarNavBtnBackground">#F1F2F4</Color>
+            <Color x:Key="BottomBarToolBtnBackground">#FAFAFB</Color>
+            <Color x:Key="BottomBarButtonHoverBackground">#DFE2E7</Color>
 
             <!--  Hover bar  -->
-            <Color x:Key="HoverBarBackgroundColor">#fff</Color>
-            <Color x:Key="HoverBarBorderColor">#D9DAF7</Color>
+            <Color x:Key="HoverBarBackgroundColor">#FCFCFD</Color>
+            <Color x:Key="HoverBarBorderColor">#C9CDD3</Color>
 
-            <ConicGradientBrush x:Key="HoverBarTrackColor" Center="50%,50%">
-                <GradientStop Offset="0.0" Color="#D9DAF7" />
-                <GradientStop Offset="0.5" Color="#D4D3DF" />
-                <GradientStop Offset="1.0" Color="#D9DAF7" />
-            </ConicGradientBrush>
-            <Color x:Key="HoverBarThumbColor">#EE8D8AAB</Color>
+            <Color x:Key="HoverBarTrackColor">#D3D6DC</Color>
+            <Color x:Key="HoverBarThumbColor">#6B707A</Color>
 
-            <Color x:Key="HoverBarHoverColor">#C7C3EB</Color>
+            <Color x:Key="HoverBarHoverColor">#E2E5E9</Color>
+
+            <!--  Compare bar  -->
+            <Color x:Key="ComparePillGroupBackground">#E9EBEE</Color>
+            <Color x:Key="ComparePillActiveBackground">#FFFFFF</Color>
+            <Color x:Key="ComparePillActiveBorder">#C3C7CE</Color>
 
             <!--  MENUS & DROPDOWNS  -->
-            <Color x:Key="MenuBackgroundColor">#fff</Color>
-            <Color x:Key="MenuButtonBackground">#fff</Color>
-            <Color x:Key="MenuBorderColor">#FFDBDBDB</Color>
+            <Color x:Key="MenuBackgroundColor">#FCFCFD</Color>
+            <Color x:Key="MenuButtonBackground">#F3F4F6</Color>
+            <Color x:Key="MenuBorderColor">#D5D8DD</Color>
+            <Color x:Key="MainMenuBorderColor">#C9CDD3</Color>
 
-            <Color x:Key="DisabledMenuBackgroundColor">#E3DFE7</Color>
-            <Color x:Key="DisabledMenuForegroundColor">#A9A5AC</Color>
+            <Color x:Key="DisabledMenuBackgroundColor">#F1F2F4</Color>
+            <Color x:Key="DisabledMenuForegroundColor">#92969E</Color>
 
-            <Color x:Key="ContextMenuBackgroundColor">#F7F9FC</Color>
-            <Color x:Key="ContextMenuForegroundColor">#1E2633</Color>
-            <Color x:Key="ContextMenuBorderColor">#B5C0CE</Color>
+            <Color x:Key="ContextMenuBackgroundColor">#FCFCFD</Color>
+            <Color x:Key="ContextMenuForegroundColor">#26282C</Color>
+            <Color x:Key="ContextMenuBorderColor">#C9CDD3</Color>
 
-            <Color x:Key="MenuItemHoverBackground">#D9DEF2</Color>
+            <Color x:Key="MenuItemHoverBackground">#E4E7EB</Color>
 
             <!--  Drop menu  -->
-            <Color x:Key="DropMenuSurroundingBorderColor">#B5C0CE</Color>
-            <Color x:Key="DropMenuBackgroundColor">#FEF9FBFF</Color>
-            <Color x:Key="DropMenuBorderColor">#FFCCCCCC</Color>
+            <Color x:Key="DropMenuSurroundingBorderColor">#C9CDD3</Color>
+            <Color x:Key="DropMenuBackgroundColor">#FCFCFD</Color>
+            <Color x:Key="DropMenuBorderColor">#DCDFE4</Color>
 
-            <Color x:Key="DropDownMenuBackgroundColor">#FEF9FBFF</Color>
-            <Color x:Key="DropDownMenuButtonBackground">#fff</Color>
-            <Color x:Key="DropDownMenuButtonForeground">#FF656565</Color>
-            <Color x:Key="DropDownMenuButtonBorderColor">#F4EFF1F5</Color>
+            <Color x:Key="DropDownMenuBackgroundColor">#FCFCFD</Color>
+            <Color x:Key="DropDownMenuButtonBackground">#F1F2F4</Color>
+            <Color x:Key="DropDownMenuButtonForeground">#33363B</Color>
+            <Color x:Key="DropDownMenuButtonBorderColor">#E4E6EA</Color>
 
             <!--  TABS  -->
-            <Color x:Key="BehindTabBackground">#fff</Color>
+            <Color x:Key="BehindTabBackground">#DFE2E6</Color>
 
-            <Color x:Key="TabItemSelectedBackground">#fff</Color>
-            <Color x:Key="TabItemUnSelectedBackground">#F2F5F9</Color>
-            <Color x:Key="TabItemBorderColor">#9ABCBCBC</Color>
-            <Color x:Key="TabItemHoverBackground">#FFEBF3FF</Color>
+            <Color x:Key="TabItemSelectedBackground">#FAFAFB</Color>
+            <Color x:Key="TabItemUnSelectedBackground">#ECEEF1</Color>
+            <Color x:Key="TabItemBorderColor">#CDD1D7</Color>
+            <Color x:Key="TabItemHoverBackground">#F5F6F8</Color>
 
-            <Color x:Key="FloatingTabSelectedBackground">#A23C3C3C</Color>
-            <Color x:Key="FloatingTabSelectedBorder">#F4595959</Color>
+            <Color x:Key="FloatingTabSelectedBackground">#FFFFFF</Color>
+            <Color x:Key="FloatingTabSelectedBorder">#C9CDD3</Color>
 
             <!--  Scrollbar  -->
-            <Color x:Key="ScrollbarBackgroundColor">#fff</Color>
-            <Color x:Key="ScrollbarBorderColor">#FFDDDDDD</Color>
+            <Color x:Key="ScrollbarBackgroundColor">#EEF0F2</Color>
+            <Color x:Key="ScrollbarBorderColor">#D5D8DD</Color>
 
-            <Color x:Key="ScrollbarThumbColor">#fff</Color>
-            <Color x:Key="ScrollbarThumbBorderColor">#B1BCE7</Color>
+            <Color x:Key="ScrollbarThumbColor">#C6CAD1</Color>
+            <Color x:Key="ScrollbarThumbBorderColor">#B1B6BF</Color>
 
-            <Color x:Key="ScrollbarIconColor">#EEF5F4FF</Color>
-            <Color x:Key="ScrollbarIconBorderColor">#FFBBCCFF</Color>
+            <Color x:Key="ScrollbarIconColor">#5F636B</Color>
+            <Color x:Key="ScrollbarIconBorderColor">#5F636B</Color>
+
+            <LinearGradientBrush EndPoint="50%,100%" StartPoint="50%,0%" x:Key="ScrollArrowBackground">
+                <GradientStop Color="#F2E4E6EA" Offset="0" />
+                <GradientStop Color="#D9E4E6EA" Offset="1" />
+            </LinearGradientBrush>
+
+            <!--  Slider  -->
+            <Color x:Key="SliderThumbColor">#FFFFFF</Color>
+            <Color x:Key="SliderThumbBorderColor">#8A8F99</Color>
 
             <!--  Gallery  -->
-            <LinearGradientBrush x:Key="GalleryBackgroundColor" StartPoint="50%,0%" EndPoint="50%,100%">
-                <GradientStop Offset="0.0" Color="#fff" />
-                <GradientStop Offset="0.5" Color="#D4D3DF" />
-                <GradientStop Offset="1.0" Color="#fff" />
-            </LinearGradientBrush>
-            <Color x:Key="GalleryBorderColor">#FFCCCCCC</Color>
+            <Color x:Key="GalleryBackgroundColor">#F2E2E4E8</Color>
+            <Color x:Key="GalleryBorderColor">#CDD1D7</Color>
 
-            <Color x:Key="GalleryItemBackgroundColor">#FFF</Color>
-            <Color x:Key="GalleryItemBorderColor">#FFCCCCCC</Color>
+            <Color x:Key="GalleryItemBackgroundColor">#F7F8F9</Color>
+            <Color x:Key="GalleryItemBorderColor">#CDD1D7</Color>
+
+            <Color x:Key="GalleryItemDetailsBackground">#BFFCFCFD</Color>
+            <Color x:Key="GalleryItemDetailsForeground">#26282C</Color>
+            <Color x:Key="GalleryItemDetailsShadow">Transparent</Color>
 
             <!--  Image info window  -->
-            <Color x:Key="ImageInfoSeparatorColor">#FF3A3A3A</Color>
+            <Color x:Key="ImageInfoSeparatorColor">#D9DCE1</Color>
 
             <!--  StartUpMenu  -->
-            <ConicGradientBrush x:Key="StartUpMenuBackground" Center="50%,50%">
-                <GradientStop Offset="0.0" Color="#ECECECFF" />
-                <GradientStop Offset="0.5" Color="#C6CDF1" />
-                <GradientStop Offset="1.0" Color="#ECECECFF" />
-            </ConicGradientBrush>
-            <Color x:Key="StartUpMenuForeground">#FF616161</Color>
+            <Color x:Key="StartUpMenuBackground">#D9E7E9EC</Color>
+            <Color x:Key="StartUpMenuBackgroundNoTransparency">#E7E9EC</Color>
+            <Color x:Key="StartUpMenuForeground">#33363B</Color>
 
             <!--  PopUp  -->
-            <Color x:Key="PopUpOverlayColor">#86555555</Color>
-            <Color x:Key="PopUpBackgroundColor">#EBFFFFFF</Color>
-            <Color x:Key="PopUpMainBorderColor">#FF828282</Color>
+            <Color x:Key="PopUpOverlayColor">#66202329</Color>
+            <Color x:Key="PopUpBackgroundColor">#F7FCFCFD</Color>
+            <Color x:Key="PopUpMainBorderColor">#C9CDD3</Color>
 
             <!--  Tool window styles  -->
-            <Color x:Key="ToolWindowFooterBackground">#ADE6E5EF</Color>
+            <Color x:Key="ToolWindowFooterBackground">#E9EBEE</Color>
 
-            <Color x:Key="ToolWindowButtonBackground">#FFF9F9F9</Color>
-            <Color x:Key="ToolWindowButtonBorderColor">#CCD2D2D2</Color>
+            <Color x:Key="ToolWindowButtonBackground">#FFFFFF</Color>
+            <Color x:Key="ToolWindowButtonBorderColor">#CDD1D7</Color>
 
-            <Color x:Key="ToolWindowButtonHover">#C7CBEB</Color>
-            <Color x:Key="ToolWindowButtonBorderHover">#CC909090</Color>
+            <Color x:Key="ToolWindowButtonHover">#E2E5E9</Color>
+            <Color x:Key="ToolWindowButtonBorderHover">#969BA5</Color>
+
+            <Color x:Key="ColorSwatchActiveBorderColor">#26282C</Color>
 
             <!--  TextBox  -->
-            <Color x:Key="TextBoxBackgroundColor">#CC2b2b2b</Color>
-            <Color x:Key="TextBoxBorderColor">#373535</Color>
-            <Color x:Key="TextBoxHoverBorderColor">#CC3F3F54</Color>
+            <Color x:Key="TextBoxBackgroundColor">#FFFFFF</Color>
+            <Color x:Key="TextBoxBorderColor">#CDD1D7</Color>
+            <Color x:Key="TextBoxHoverBorderColor">#8A8F99</Color>
 
-            <Color x:Key="TextBoxDisabledBackgroundColor">#CCD0D0D0</Color>
+            <Color x:Key="TextBoxDisabledBackgroundColor">#EBEDF0</Color>
+
+            <!--  RadioButton  -->
+            <Color x:Key="RadioButtonBackgroundColor">#FFFFFF</Color>
 
             <!--  ComboBox  -->
-            <Color x:Key="ComboBoxDropDownBackgroundColor">#FFFCFCFC</Color>
-            <Color x:Key="ComboBoxDropDownBorderColor">#D7C9C9C9</Color>
+            <Color x:Key="ComboBoxDropDownBackgroundColor">#FCFCFD</Color>
+            <Color x:Key="ComboBoxDropDownBorderColor">#C9CDD3</Color>
 
             <!--  Log panel background  -->
-            <Color x:Key="LogPanelHeaderColor">#EBFBFBFF</Color>
-            <LinearGradientBrush x:Key="LogPanelBackgroundColor" StartPoint="50%,0%" EndPoint="50%,100%">
-                <GradientStop Offset="0.0" Color="#fff" />
-                <GradientStop Offset="0.5" Color="#D7FBFBFB" />
-                <GradientStop Offset="1.0" Color="#fff" />
-            </LinearGradientBrush>
-            <Color x:Key="LogPanelBorderColor">#8DD0D0D0</Color>
+            <Color x:Key="LogPanelHeaderColor">#ECEEF1</Color>
+            <Color x:Key="LogPanelBackgroundColor">#FCFCFD</Color>
+            <Color x:Key="LogPanelBorderColor">#D5D8DD</Color>
 
             <!--  EFFECTS & MISC  -->
-            <Color x:Key="NoisyTexture">#17FFFFFF</Color>
+            <!--  The light theme has no texture; this is the body of a tool window  -->
+            <Color x:Key="NoisyTexture">#F2F3F4F6</Color>
 
-            <Color x:Key="SeparatorColor">Gainsboro</Color>
+            <Color x:Key="SeparatorColor">#D9DCE1</Color>
         </ResourceDictionary>
 
     </ResourceDictionary.ThemeDictionaries>

@@ -1,23 +1,32 @@
+using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Gallery;
-using PicView.Avalonia.Views.UC;
+using PicView.Core.DebugTools;
+using PicView.Core.Gallery;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Avalonia.WindowBehavior;
 
 /// <summary>
 /// Fits one window to what its active tab shows, against the screen the window is on: the image's Fit, the window
-/// size its Window Mode and AutoFit give it, and where an AutoFit window sits.
+/// size its Window Mode and AutoFit give it, and where an AutoFit window sits. The window follows its Fit inputs
+/// (<see cref="Follow"/>) and publishes its Fits; App Start fits before showing (<see cref="FitBeforeShowing"/>,
+/// <see cref="FitStartUpMenu"/>).
 /// </summary>
 /// <param name="readContentSize">Reads the size of the window's content as it is now; the main view's by default.</param>
 /// <param name="readScreen">Reads the screen the window is on now; the one Avalonia reports by default.</param>
+/// <param name="contentBounds">Publishes the size of the window's content each time it is laid out at another size;
+/// the main view's bounds by default.</param>
+/// <param name="screenChanges">Publishes each time the window's scaling or position changes, which may mean it is on
+/// another screen; the window's own events by default.</param>
 public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize = null,
-    Func<ScreenSize>? readScreen = null)
+    Func<ScreenSize>? readScreen = null, Observable<Size>? contentBounds = null,
+    Observable<Unit>? screenChanges = null) : IDisposable
 {
     // Used when the window is not on any screen yet
     private static readonly ScreenSize NoScreen = new()
@@ -31,12 +40,70 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     private readonly Func<ScreenSize> _readScreen = readScreen ?? (() =>
         ScreenOf(window));
 
+    private readonly Subject<Fitted> _fits = new();
+    private readonly Subject<Size> _placed = new();
+
     private ScreenSize? _fittedScreen;
     private int _isFitBeforeFramePending;
     private int _isFitAfterLayoutPending;
+    private int _isFitForNewImagePending;
+
+    // Set on Dispose; read by Fits posted earlier, which may run on a tab that is disposed by then
+    private volatile bool _isDisposed;
+
+    // Whether the window has opened: shown, and past the size it takes as it shows. Read and written on the UI thread
+    private bool _hasOpened;
+
+    // The window's size before the first change of its size that the pending placement is for, or null when none is
+    // pending. Read and written on the UI thread
+    private Size? _sizeBeforePlacement;
+
+    // The window's horizontal center in physical pixels the last time it was settled in Normal, natively too, or null
+    // before it was. Kept here since the Window Settings' bounds miss a maximize by the operating system, as Win+Up
+    // does, which leaves Normal before the switcher could store them. Read and written on the UI thread
+    private double? _normalCenterXPixels;
+
+    // Whether a pending job will record _normalCenterXPixels. Read and written on the UI thread
+    private bool _isNormalCenterPending;
+
+    // The active tab whose new image the pending Fit is for; written on the thread that showed it, taken by the Fit
+    private TabViewModel? _tabWithNewImage;
+
+    // The tabs that show a new image no applied Fit has followed yet: the active tab until its Fit applies, and a tab
+    // that showed it in the background until it is shown and fitted. Each tab keeps its own viewer, which resets on the
+    // NewImage Fit, so the debt is per tab. Read and written on the UI thread
+    private readonly HashSet<TabViewModel> _tabsOwingNewImageFit = [];
 
     // The window size the last image's Fit gave, or the start-up menu's before any, which a tab without an image keeps
     private Size? _fittedWindowSize;
+
+    /// <summary>
+    /// Each Fit the window applied, with its cause, published on the UI thread after the tab's Fit Scale, the view
+    /// model's sizes and the window's sizing were set. A Fit that could not be made publishes nothing.
+    /// </summary>
+    public Observable<Fitted> Fits => _fits;
+
+    /// <summary>
+    /// The window's new client size each time it was moved after a change of its size, published on the UI thread
+    /// once it sits where its Placement puts it.
+    /// </summary>
+    public Observable<Size> Placed => _placed;
+
+    /// <summary>
+    /// Whether <paramref name="tab"/> showed a new image that no applied Fit has followed yet. Read on the UI thread.
+    /// </summary>
+    internal bool IsNewImageFitOwed(TabViewModel tab) => _tabsOwingNewImageFit.Contains(tab);
+
+    /// <summary>
+    /// Ends <see cref="Fits"/> and <see cref="Placed"/>, and stops the Fits already posted, which may run after the
+    /// window tore down its tabs.
+    /// </summary>
+    public void Dispose()
+    {
+        _isDisposed = true;
+        _fits.Dispose();
+        _placed.Dispose();
+    }
 
     /// <summary>
     /// The screen the window is on now. Read on the UI thread.
@@ -60,11 +127,53 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     }
 
     /// <summary>
-    /// Places an AutoFit window after its size changed: centered in its work area with Stay centered, else on its own
-    /// center.
+    /// Moves the window to the origin of its screen, where a fullscreen window sits. Call on the UI thread.
     /// </summary>
-    /// <returns>Whether the window was placed; not when either size is empty.</returns>
-    public bool PlaceAfterResize(Size oldSize, Size newSize)
+    public void MoveToScreenOrigin()
+    {
+        var position = WindowPlacement.ScreenOrigin(_readScreen());
+        window.Position = new PixelPoint(position.X, position.Y);
+    }
+
+    // An AutoFit window is placed after each change of its size, a Fit included. A window that has not opened is not:
+    // while hidden, or while it shows and takes the size it was given, its opener has placed it, or App Start centers
+    // it as it shows. Nor is one that is not Normal, keeps its size or is between Window Modes. Normal also natively:
+    // the operating system maximizes a window, as Win+Up does, before its Window Mode follows. Decided one dispatcher
+    // turn after the change, since Windows sets the new size before the native state for one WM_SIZE, and a drag of
+    // the border turns AutoFit off only once its size is set. At Send, so no frame shows the window unplaced. Changes
+    // until then give one placement, from the size before the first to the size after the last
+    private void PlaceAfterResizeSoon(MainWindowViewModel vm, Size oldSize)
+    {
+        // A change before the window opened is its opener's, even when the decision runs once it has
+        if (!_hasOpened || _sizeBeforePlacement is not null)
+        {
+            return;
+        }
+
+        _sizeBeforePlacement = oldSize;
+        Dispatcher.UIThread.Post(() =>
+        {
+            var sizeBefore = _sizeBeforePlacement.GetValueOrDefault();
+            _sizeBeforePlacement = null;
+            var state = vm.WindowModeState.CurrentValue;
+            if (_isDisposed || !_hasOpened || state.Mode is not WindowMode.Normal ||
+                window.WindowState is not WindowState.Normal || !state.AutoFit || window.IsChangingWindowState ||
+                _placed.IsDisposed)
+            {
+                return;
+            }
+
+            var newSize = window.ClientSize;
+            if (PlaceAfterResize(vm, sizeBefore, newSize))
+            {
+                _placed.OnNext(newSize);
+            }
+        }, DispatcherPriority.Send);
+    }
+
+    // Centered in its work area with Stay Centered, else on its own center. Whether the window moved; not when either
+    // size is empty
+    private bool PlaceAfterResize(MainWindowViewModel vm, Size oldSize, Size newSize)
     {
         if (oldSize.Width is 0 || oldSize.Height is 0 || newSize.Width is 0 || newSize.Height is 0)
         {
@@ -72,26 +181,421 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }
 
         var position = WindowPlacement.AfterResize(_readScreen(), new PixelPosition(window.Position.X, window.Position.Y),
-            oldSize.Width, oldSize.Height, newSize.Width, newSize.Height, Settings.WindowProperties.KeepCentered);
+            oldSize.Width, oldSize.Height, newSize.Width, newSize.Height, vm.WindowSettings.IsStayingCentered.Value);
         var prevPos = window.Position;
         window.Position = new PixelPoint(position.X, position.Y);
         return window.Position != prevPos;
     }
 
     /// <summary>
-    /// Fits the window to what its active tab shows now. It waits instead while a size is not known yet. Called from
-    /// another thread, it returns once the image and the window have their size.
+    /// Fits the window again whenever one of the Fit inputs it watches changes: the active tab shows a new image,
+    /// another tab becomes active, the active tab is turned or flipped, the tab strip or a bar shows or hides, the
+    /// Window Mode changes, zoom to fit, scrolling or side by side turns on or off, Zoom Resizes Window turns on or off
+    /// or, with it on in an AutoFit window, the active tab's Zoom Factor changes, the active tab's gallery changes
+    /// its mode, dock, size or stretch, or whether its Expanded Gallery returns to docked, a Tool Window docks,
+    /// leaves its edge or changes its docked size, the active tab changes its
+    /// Tab View, as a crop opens or closes, or, in a Fixed Window, its content is laid out at another size, or the
+    /// window's scaling or position puts it on another screen than the one it was last fitted against. A new image is
+    /// fitted at the highest priority and published with the cause <see cref="FitCause.NewImage"/>; a tab that shows
+    /// one in the background owes that cause to the first Fit for it once it is active. Other changes that come together give one Fit, before the next
+    /// frame is drawn, so the window never shows them at the old size. Without AutoFit the Fit reads the laid-out
+    /// view, so it is fitted once more after layout. An opened AutoFit window in Normal is also placed after each change
+    /// of its size, a Fit included, and published as <see cref="Placed"/> when that moved it, which places it when
+    /// AutoFit turns on too. When AutoFit takes the window over, as it turns on or as the window returns to Normal from
+    /// fullscreen or maximized with it, the window keeps its horizontal center and is centered vertically in the work
+    /// area of its screen, or centered in it with Stay Centered.
     /// </summary>
-    public void Refit()
+    /// <returns>What stops following the inputs.</returns>
+    public IDisposable Follow()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (window.DataContext is not MainWindowViewModel vm)
         {
-            Dispatcher.UIThread.Invoke(Refit, DispatcherPriority.Send);
+            return Disposable.Empty;
+        }
+
+        // A window followed once it is shown has opened already
+        _hasOpened = window.IsVisible;
+        var state = (Fitter: this, Vm: vm);
+        var logFit = DebugHelper.LogError<WindowFitter>(nameof(WindowFitter), nameof(FitSoon));
+        var logFollow = DebugHelper.LogError<(WindowFitter Fitter, MainWindowViewModel Vm)>(
+            nameof(WindowFitter), nameof(Follow));
+        return Disposable.Combine(
+            Observable.FromEventHandler(h => window.Opened += h, h => window.Opened -= h)
+                .Subscribe(this, static (_, fitter) => fitter._hasOpened = true,
+                    DebugHelper.LogError<WindowFitter>(nameof(WindowFitter), nameof(Follow))),
+            FollowEveryTabsImages(vm),
+            vm.WindowTabs.ActiveTab.Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            // Only the shown tab's Orientation, so turning a tab in the background fits nothing
+            vm.WindowTabs.ActiveTab.Select(static tab => tab.Orientation.Current.Skip(1)).Switch()
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.WindowTabs.IsTabStripShown.Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.Interface.AsObservable().Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.WindowModeState.Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.WindowModeState.Pairwise().Subscribe(state, static (pair, s) =>
+                s.Fitter.PlaceWhenAutoFitTakesOver(s.Vm, pair.Previous, pair.Current), logFollow),
+            // The window's own Zoom to Fit and scrolling; another window's toggle fits nothing here
+            vm.WindowSettings.IsZoomedToFit.Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.WindowSettings.IsScrollingEnabled.Skip(1)
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            // Zoom Resizes Window (ADR-0047): the setting, and only the shown tab's Zoom Factor while the window
+            // follows it, so a zoom step in any other window fits nothing. The tab may reset its factor off the UI
+            // thread as it shows another image, which FitSoon allows
+            vm.WindowSettings.IsZoomResizingWindow.Skip(1)
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            vm.WindowTabs.ActiveTab.Select(static tab => tab.Zoom.FactorValue.Skip(1)).Switch()
+                .Subscribe(state, static (_, s) =>
+                {
+                    if (s.Vm.WindowSettings.IsZoomResizingWindow.CurrentValue &&
+                        s.Vm.WindowModeState.CurrentValue.FitMode is FitMode.AutoFit)
+                    {
+                        s.Fitter.FitSoon();
+                    }
+                }, logFollow),
+            // Only the shown tab's pair
+            vm.WindowTabs.ActiveTab.Select(static t => t.IsShowingPair.Skip(1)).Switch()
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            // Whether the shown tab's comparison lays its pair out beside each other: a comparison made or dropped
+            // changes the kind, and the synced mode puts the pair side by side
+            vm.WindowTabs.ActiveTab.Select(static t => t.ViewKind.AsObservable()
+                    .Select(_ => t.Comparison?.IsSynced.AsObservable() ?? Observable.Return(false)).Switch())
+                .Switch().Skip(1)
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            // Only the shown tab's docked compare bar: its thickness and its side change the Reserved Space
+            vm.WindowTabs.ActiveTab.Select(static t => t.ViewKind.AsObservable()
+                    .Select(_ => t.Comparison is { } c
+                        ? c.BarExtent.CombineLatest(c.BarPosition, static (_, _) => Unit.Default)
+                        : Observable.Return(Unit.Default)).Switch())
+                .Switch().Skip(1)
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            // Once the settings are published; until then every Fit reads the stored margin, which they start from,
+            // so publishing them fits nothing again
+            vm.AppSettings.WhenActive(this, static (settings, fitter) =>
+                settings.WindowMargin.Skip(1).Subscribe(fitter, static (_, f) => f.FitSoon(),
+                    DebugHelper.LogError<WindowFitter>(nameof(WindowFitter), nameof(FitSoon)))),
+            // Only the shown tab's gallery, so a gallery docking in a background tab fits nothing. It may change off the
+            // UI thread, as FitSoon allows
+            vm.WindowTabs.ActiveTab.Select(static tab => tab.Gallery.Appearance.AsObservable().Skip(1)).Switch()
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            // An Expanded Gallery reserves the docked thickness it returns to, so choosing whether it returns to docked
+            // changes the Reserved Space without changing its appearance
+            vm.WindowTabs.ActiveTab.Select(static tab => tab.Gallery.Switcher.IsDocked.Skip(1)).Switch()
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            // Only the shown tab's Tab View. A crop hides the docked gallery, so it changes the Reserved Space. The kind
+            // may change off the UI thread, as a load does, which FitSoon allows. The Fit posts at Normal, before the
+            // crop control lays out at Render, so the control meets its size
+            vm.WindowTabs.ActiveTab.Select(static tab => tab.ViewKind.AsObservable().Skip(1)).Switch()
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
+            FollowContentBounds(vm),
+            // A Tool Window docks, leaves its edge or is resized by its splitter, which changes the Reserved Space
+            window.SharedToolDock?.ReservedWidth.Skip(1)
+                .Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit) ?? Disposable.Empty,
+            // Only this window's size, as it changes on the UI thread
+            window.GetPropertyChangedObservable(Window.ClientSizeProperty).ToObservable()
+                .Subscribe(state, static (change, s) =>
+                    s.Fitter.PlaceAfterResizeSoon(s.Vm, ((AvaloniaPropertyChangedEventArgs<Size>)change).OldValue
+                        .GetValueOrDefault()), logFollow),
+            // Where it was last settled in Normal, which AutoFit gives back as it returns to Normal
+            Observable.Merge(
+                    window.GetPropertyChangedObservable(Window.ClientSizeProperty).ToObservable()
+                        .Select(static _ => Unit.Default),
+                    Observable.FromEventHandler<PixelPointEventArgs>(h => window.PositionChanged += h,
+                        h => window.PositionChanged -= h).Select(static _ => Unit.Default))
+                .Subscribe(state, static (_, s) => s.Fitter.RememberNormalCenterSoon(s.Vm), logFollow),
+            // A move within the same screen fits nothing; a drag to another monitor or a scaling change does
+            (screenChanges ?? ScreenChangesOf(window)).Subscribe(this, static (_, fitter) =>
+            {
+                if (fitter.IsOnAnotherScreen())
+                {
+                    fitter.FitSoon();
+                }
+            }, logFit));
+    }
+
+    // When AutoFit takes a window over, as it turns on in Normal or as the window returns to Normal from fullscreen or
+    // maximized with it, the window keeps its horizontal center and is centered vertically in the work area of its
+    // screen, so a window that grows or shrinks never hangs off its top or bottom edge; with Stay Centered it is
+    // centered. The center is read as the change happens: a returning window is still fullscreen or maximized then,
+    // so it is the center of its last Normal bounds, which the switcher stored as it left Normal. The operating
+    // system's restore moves it while it is between Window Modes, which the after-resize rule leaves alone. Posted by
+    // the change itself, not by the Fit that follows it, since a window showing the start-up menu fits no image. At
+    // Loaded, below Render, so it reads the window's size after the layout that follows that Fit, and comes after the
+    // after-resize rule, which runs at Send
+    private void PlaceWhenAutoFitTakesOver(MainWindowViewModel vm, WindowModeState previous, WindowModeState next)
+    {
+        if (next is not { Mode: WindowMode.Normal, AutoFit: true })
+        {
             return;
         }
 
-        if (window.DataContext is not MainWindowViewModel { WindowTabs.ActiveTab.CurrentValue: { } tab } vm ||
-            PixelSizes.Of(tab, vm.WindowTabs.SharedCache, Settings.ImageScaling.ShowImageSideBySide) is not { } sizes)
+        double? centerX;
+        if (previous.Mode is WindowMode.Fullscreen or WindowMode.Maximized)
+        {
+            // Where it was last settled in Normal; else, for a window that started maximized or fullscreen, its
+            // Window Settings' bounds
+            var scaling = ScalingOf(_readScreen());
+            var bounds = vm.WindowSettings.Bounds;
+            centerX = _normalCenterXPixels is { } pixels ? pixels / scaling
+                : bounds.Width > 0 ? bounds.Left / scaling + bounds.Width / 2
+                : null;
+        }
+        else if (previous is { Mode: WindowMode.Normal, AutoFit: false })
+        {
+            centerX = CurrentCenterX();
+        }
+        else
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_isDisposed || !window.IsVisible || window.WindowState is not WindowState.Normal ||
+                vm.WindowModeState.CurrentValue is not { Mode: WindowMode.Normal, AutoFit: true })
+            {
+                return;
+            }
+
+            if (vm.WindowSettings.IsStayingCentered.Value)
+            {
+                Center();
+                return;
+            }
+
+            var position = WindowPlacement.CenteredVertically(_readScreen(), centerX ?? CurrentCenterX(),
+                window.ClientSize.Width, window.ClientSize.Height);
+            window.Position = new PixelPoint(position.X, position.Y);
+        }, DispatcherPriority.Loaded);
+    }
+
+    // Records where the window is once it has settled in Normal, natively too. Decided one dispatcher turn after its
+    // size or position changed, since Windows sets the new size before the native state as it maximizes, and not
+    // while it is between Window Modes, as the operating system's restore moves it then. At Send, so the record is
+    // made before a Window Mode change the user can trigger next
+    private void RememberNormalCenterSoon(MainWindowViewModel vm)
+    {
+        if (_isNormalCenterPending)
+        {
+            return;
+        }
+
+        _isNormalCenterPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _isNormalCenterPending = false;
+            if (_isDisposed || !window.IsVisible || window.WindowState is not WindowState.Normal ||
+                window.IsChangingWindowState || vm.WindowModeState.CurrentValue.Mode is not WindowMode.Normal ||
+                window.ClientSize.Width is 0)
+            {
+                return;
+            }
+
+            _normalCenterXPixels = window.Position.X + window.ClientSize.Width * ScalingOf(_readScreen()) / 2;
+        }, DispatcherPriority.Send);
+    }
+
+    // The window's horizontal center, in device-independent pixels
+    private double CurrentCenterX() => window.Position.X / ScalingOf(_readScreen()) + window.ClientSize.Width / 2;
+
+    private static double ScalingOf(ScreenSize screen) => screen.Scaling > 0 ? screen.Scaling : 1;
+
+    private static Observable<Unit> ScreenChangesOf(MainWindow window) =>
+        Observable.Merge(
+            Observable.FromEvent<EventHandler, Unit>(onNext => (_, _) => onNext(Unit.Default),
+                h => window.ScalingChanged += h, h => window.ScalingChanged -= h),
+            Observable.FromEventHandler<PixelPointEventArgs>(h => window.PositionChanged += h,
+                h => window.PositionChanged -= h).Select(static _ => Unit.Default));
+
+    // A Fixed Window fits its image to the room its content has, so it fits again when the content is laid out at
+    // another size. An AutoFit window's content follows the window it sized itself, so it never listens
+    private IDisposable FollowContentBounds(MainWindowViewModel vm)
+    {
+        var state = (Fitter: this, Vm: vm);
+        var logFit = DebugHelper.LogError<(WindowFitter Fitter, MainWindowViewModel Vm)>(
+            nameof(WindowFitter), nameof(FitIfFixedWindow));
+
+        if (contentBounds is not null)
+        {
+            return contentBounds.Subscribe(state, static (_, s) => s.Fitter.FitIfFixedWindow(s.Vm), logFit);
+        }
+
+        var subscription = new SerialDisposable();
+        void ObserveMainView()
+        {
+            if (window.UIHelper.GetMainView is { } view)
+            {
+                subscription.Disposable = view.GetObservable(Visual.BoundsProperty).ToObservable()
+                    .Subscribe(state, static (_, s) => s.Fitter.FitIfFixedWindow(s.Vm), logFit);
+            }
+        }
+
+        if (window.UIHelper.GetMainView is not null)
+        {
+            ObserveMainView();
+            return subscription;
+        }
+
+        // The main view is created when the window opens
+        void OnOpened(object? sender, EventArgs e)
+        {
+            window.Opened -= OnOpened;
+            ObserveMainView();
+        }
+
+        window.Opened += OnOpened;
+        return Disposable.Combine(subscription, Disposable.Create(() => window.Opened -= OnOpened));
+    }
+
+    private void FitIfFixedWindow(MainWindowViewModel vm)
+    {
+        if (vm.WindowModeState.CurrentValue.FitMode is FitMode.FixedWindow)
+        {
+            FitSoon();
+        }
+    }
+
+    // Every tab of the window, not only the active one: a tab that shows a new image in the background, as when the
+    // folder watcher replaces its shown file, reset its Zoom Factor, so its viewer must reset when it is shown again.
+    // Tabs come and go on the UI thread, as the tab strip shows them
+    private IDisposable FollowEveryTabsImages(MainWindowViewModel vm)
+    {
+        var tabs = vm.WindowTabs.Tabs.Value;
+        var watched = new Dictionary<TabViewModel, IDisposable>();
+
+        void Watch(TabViewModel tab)
+        {
+            if (watched.ContainsKey(tab))
+            {
+                return;
+            }
+
+            watched[tab] = tab.Shown.Subscribe((Fitter: this, Vm: vm, Tab: tab), static (change, s) =>
+            {
+                if (change is ShownChange.Image)
+                {
+                    s.Fitter.OnNewImage(s.Vm, s.Tab);
+                }
+            }, DebugHelper.LogError<(WindowFitter Fitter, MainWindowViewModel Vm, TabViewModel Tab)>(
+                nameof(WindowFitter), nameof(OnNewImage)));
+        }
+
+        // Later, not as the tab is removed: a reorder removes a tab and inserts it again, and keeps what it owes
+        void ForgetTabsThatLeft()
+        {
+            List<TabViewModel>? left = null;
+            foreach (var tab in watched.Keys)
+            {
+                if (!tabs.Contains(tab))
+                {
+                    (left ??= []).Add(tab);
+                }
+            }
+
+            if (left is null)
+            {
+                return;
+            }
+
+            foreach (var tab in left)
+            {
+                watched.Remove(tab, out var subscription);
+                subscription?.Dispose();
+                _tabsOwingNewImageFit.Remove(tab);
+            }
+        }
+
+        void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.Action is NotifyCollectionChangedAction.Reset)
+            {
+                foreach (var tab in tabs)
+                {
+                    Watch(tab);
+                }
+            }
+            else if (e.NewItems is { } added)
+            {
+                foreach (TabViewModel tab in added)
+                {
+                    Watch(tab);
+                }
+            }
+
+            if (e.Action is NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Replace
+                or NotifyCollectionChangedAction.Reset)
+            {
+                Dispatcher.UIThread.Post(ForgetTabsThatLeft);
+            }
+        }
+
+        foreach (var tab in tabs)
+        {
+            Watch(tab);
+        }
+
+        tabs.CollectionChanged += OnTabsChanged;
+        return Disposable.Create(() =>
+        {
+            tabs.CollectionChanged -= OnTabsChanged;
+            foreach (var subscription in watched.Values)
+            {
+                subscription.Dispose();
+            }
+
+            watched.Clear();
+            _tabsOwingNewImageFit.Clear();
+        });
+    }
+
+    // The tab may show its image on a thread-pool thread, as a Load does. Posted, never invoked, so that thread does
+    // not wait for the window, and at the highest priority, so the Fit runs before work posted after the image showed
+    private void OnNewImage(MainWindowViewModel vm, TabViewModel tab)
+    {
+        if (!ReferenceEquals(tab, vm.WindowTabs.ActiveTab.CurrentValue))
+        {
+            // Rare, and fits nothing: the tab is only marked as owing its Fit
+            Dispatcher.UIThread.Post(() => FitNewImage(tab), DispatcherPriority.Send);
+            return;
+        }
+
+        // Many images of the active tab, as a held key shows them, give one Fit
+        var previous = Interlocked.Exchange(ref _tabWithNewImage, tab);
+        if (previous is not null && !ReferenceEquals(previous, tab))
+        {
+            // Another tab's image whose Fit has not run yet, as when the user switched tabs meanwhile: it still owes it
+            Dispatcher.UIThread.Post(() => FitNewImage(previous), DispatcherPriority.Send);
+        }
+
+        if (Interlocked.Exchange(ref _isFitForNewImagePending, 1) is not 0)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            Interlocked.Exchange(ref _isFitForNewImagePending, 0);
+            FitNewImage(Interlocked.Exchange(ref _tabWithNewImage, null));
+        }, DispatcherPriority.Send);
+    }
+
+    private void FitNewImage(TabViewModel? tab)
+    {
+        if (_isDisposed || window.DataContext is not MainWindowViewModel vm || tab is null)
+        {
+            return;
+        }
+
+        // Owed until a Fit for the tab applies: the tab already reset its Zoom Factor, so its viewer must still reset
+        // its control to meet it, also when this Fit cannot be made, or the tab is not shown, and a later Fit is the
+        // first that applies for it. A tab closed or moved out meanwhile owes nothing
+        if (!vm.WindowTabs.Tabs.Value.Contains(tab))
+        {
+            return;
+        }
+
+        _tabsOwingNewImageFit.Add(tab);
+        if (!ReferenceEquals(tab, vm.WindowTabs.ActiveTab.CurrentValue) ||
+            vm.WindowModeState.CurrentValue.Mode is WindowMode.Minimized ||
+            PixelSizes.Of(tab, vm.WindowTabs.SharedCache, ShowsPairBeside(tab, vm.WindowSettings)) is not { } sizes)
         {
             return;
         }
@@ -100,32 +604,15 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     }
 
     /// <summary>
-    /// Fits the window again whenever one of the Fit inputs it watches changes: another tab becomes active, the active
-    /// tab is turned or flipped, the tab strip or a bar shows or hides, or the Window Mode changes. Changes that come together give one Fit, before the
-    /// next frame is drawn, so the window never shows them at the old size. Without AutoFit the Fit reads the laid-out
-    /// view, so it is fitted once more after layout.
+    /// Whether the window fits <paramref name="tab"/>'s pair beside each other, passing the second size: side-by-side
+    /// does, and a comparison only in its synced mode, as the others stack the pair, so the window fits one image.
+    /// Side-by-side is read from the window's <paramref name="settings"/> as they publish it, or the record's without
+    /// them.
     /// </summary>
-    /// <remarks>A new image, screen changes, resizing by hand, the gallery and the fit settings still ask for a Fit
-    /// themselves: the image path reads the Fit's zoom right after it.</remarks>
-    /// <returns>What stops following the inputs.</returns>
-    public IDisposable FollowFitInputs()
-    {
-        if (window.DataContext is not MainWindowViewModel vm)
-        {
-            return Disposable.Empty;
-        }
-
-        return Disposable.Combine(
-            vm.WindowTabs.ActiveTab.Skip(1).Subscribe(_ => FitSoon()),
-            // Only the shown tab's Orientation, so turning a tab in the background fits nothing
-            vm.WindowTabs.ActiveTab.Select(static tab => tab.Orientation.Current.Skip(1)).Switch()
-                .Subscribe(_ => FitSoon()),
-            vm.WindowTabs.IsTabStripShown.Skip(1).Subscribe(_ => FitSoon()),
-            vm.IsTopToolbarShown.Skip(1).Subscribe(_ => FitSoon()),
-            vm.IsBottomToolbarShown.Skip(1).Subscribe(_ => FitSoon()),
-            vm.TitlebarHeight.Skip(1).Subscribe(_ => FitSoon()),
-            vm.WindowModeState.Skip(1).Subscribe(_ => FitSoon()));
-    }
+    internal static bool ShowsPairBeside(TabViewModel tab, WindowSettings? settings) =>
+        tab.Comparison is { } c
+            ? c.IsSynced.Value
+            : settings?.IsSideBySide.CurrentValue ?? WindowSettings.IsSideBySideWithoutWindow(Settings);
 
     private void FitSoon()
     {
@@ -150,7 +637,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
 
     private void FitWhatIsShown(bool afterLayout)
     {
-        if (window.DataContext is not MainWindowViewModel { WindowTabs.ActiveTab.CurrentValue: { } tab } vm)
+        if (_isDisposed || window.DataContext is not MainWindowViewModel { WindowTabs.ActiveTab.CurrentValue: { } tab } vm)
         {
             return;
         }
@@ -162,12 +649,13 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             return;
         }
 
-        if (PixelSizes.Of(tab, vm.WindowTabs.SharedCache, Settings.ImageScaling.ShowImageSideBySide) is { } sizes)
+        if (PixelSizes.Of(tab, vm.WindowTabs.SharedCache, ShowsPairBeside(tab, vm.WindowSettings)) is { } sizes)
         {
             Fit(vm, sizes);
         }
-        else if (tab.CurrentView.CurrentValue is StartUpMenu menu)
+        else if (tab.CurrentView.Value is StartUpMenu menu)
         {
+            TellDockTheUnusedSpace(double.NaN, double.NaN);
             FitStartUpMenu(menu);
         }
     }
@@ -206,7 +694,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }
 
         var (width, height) = ImageFitter.WindowAvailableArea(windowSize.Width, windowSize.Height,
-            GetReservedSpace(vm));
+            GetReservedSpace(vm, DockedTools()));
         menu.Width = width;
         menu.Height = height;
     }
@@ -242,12 +730,14 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }
     }
 
+    // Published with the cause NewImage when it is the first Fit that applies for the active tab since that tab showed a
+    // new image, whatever asked for it, as the switch to a tab that showed it in the background; else with Input
     private bool Fit(MainWindowViewModel vm, PixelSizes sizes)
     {
         var state = vm.WindowModeState.CurrentValue;
         var contentSize = _readContentSize();
         var screen = _readScreen();
-        var fit = ImageFitter.Fit(new FitInput
+        var input = new FitInput
         {
             ImageWidth = sizes.Width,
             ImageHeight = sizes.Height,
@@ -255,29 +745,80 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             SecondImageHeight = sizes.SecondHeight,
             QuarterTurns = sizes.QuarterTurns,
             Mode = state.FitMode,
-            ZoomToFit = Settings.ImageScaling.ZoomToFit,
-            ScrollEnabled = Settings.Zoom.ScrollEnabled,
+            // The window's own values as published; nothing writes them to the record until the window closes
+            ZoomToFit = vm.WindowSettings.IsZoomedToFit.CurrentValue,
+            ScrollEnabled = vm.WindowSettings.IsScrollingEnabled.CurrentValue,
+            WindowZoomFactor = WindowZoomFactor(vm),
             Screen = screen,
-            ScreenMargin = Settings.WindowProperties.Margin,
+            ScreenMargin = vm.AppSettings.WindowMargin,
             WindowContentWidth = contentSize.Width,
             WindowContentHeight = contentSize.Height,
-            ReservedSpace = GetReservedSpace(vm)
-        });
+            ReservedSpace = GetReservedSpace(vm, DockedTools())
+        };
+        // A docked tool takes the Unused Space: the screen's beside an AutoFit window, else the window's beside the
+        // image. Neither depends on the tools' width, so the dock takes its new width first, and the image is fitted
+        // once, beside it
+        if (state.FitMode is FitMode.AutoFit)
+        {
+            TellDockTheUnusedSpace(double.NaN, ImageFitter.UnusedScreenWidth(input));
+        }
+        else
+        {
+            TellDockTheUnusedSpace(ImageFitter.UsedWidth(input), double.NaN);
+        }
+
+        var tools = DockedTools();
+        input = input with
+        {
+            // The content is laid out beside the width the tools took at the last layout until the next one
+            WindowContentWidth = Math.Max(0,
+                input.WindowContentWidth - (tools - (window.SharedToolDock?.LaidOutReservedWidth ?? tools))),
+            ReservedSpace = input.ReservedSpace with { ToolWidth = tools }
+        };
+        var fit = ImageFitter.Fit(input);
         if (fit.WindowWidth is 0 || fit.WindowHeight is 0)
         {
             return false;
         }
 
+        // A docked tool's least width holds the window wider than a very narrow image needs
+        if (window.SharedToolDock?.LeastDockWidth.CurrentValue is { } least && fit.WindowWidth < least)
+        {
+            fit = fit with { WindowWidth = least };
+        }
+
         _fittedScreen = screen;
         _fittedWindowSize = new Size(fit.WindowWidth, fit.WindowHeight);
-        vm.WindowTabs.ActiveTab.CurrentValue.Zoom.SetFitScale(fit.Scale);
+        var tab = vm.WindowTabs.ActiveTab.CurrentValue;
+        tab.Zoom.SetFitScale(fit.Scale);
         vm.ScrollViewerWidth.Value = fit.ScrollViewerWidth;
         vm.ScrollViewerHeight.Value = fit.ScrollViewerHeight;
         vm.ImageWidth.Value = fit.Width;
         vm.ImageHeight.Value = fit.Height;
+        vm.ViewportWidth.Value = fit.ViewportWidth > 0 ? fit.ViewportWidth : double.NaN;
+        vm.ViewportHeight.Value = fit.ViewportHeight > 0 ? fit.ViewportHeight : double.NaN;
+        vm.WindowGrowthLimit.Value = fit.WindowGrowthLimit;
 
         Apply(vm, WindowSizingPlan.For(state.Mode, state.AutoFit, window.IsVisible, fit, screen));
+        var cause = _tabsOwingNewImageFit.Remove(tab) ? FitCause.NewImage : FitCause.Input;
+        // A Fit posted before the window disposed its fitter still runs, and must not throw
+        if (_fits.IsDisposed)
+        {
+            return true;
+        }
+
+        _fits.OnNext(new Fitted(fit, cause));
         return true;
+    }
+
+    // The Zoom Factor the window takes its size at, or 0 when zoom does not resize it (ADR-0047): only the image
+    // viewer's zoom does, since the crop and the comparison zoom inside the window through controls of their own
+    private static double WindowZoomFactor(MainWindowViewModel vm)
+    {
+        var tab = vm.WindowTabs.ActiveTab.CurrentValue;
+        return vm.WindowSettings.IsZoomResizingWindow.CurrentValue && tab.ViewKind.Value is TabViewKind.ImageViewer
+            ? tab.Zoom.Factor
+            : 0;
     }
 
     private void Apply(MainWindowViewModel vm, WindowSizingPlan plan)
@@ -331,11 +872,32 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         };
     }
 
-    private static ReservedSpace GetReservedSpace(MainWindowViewModel vm)
+    private void TellDockTheUnusedSpace(double imageUsedWidth, double unusedScreenWidth)
     {
-        var (galleryWidth, galleryHeight) = GalleryHelper.GetGallerySize(vm);
+        window.SharedToolDock?.SetUnusedSpace(imageUsedWidth, unusedScreenWidth);
+    }
+
+    // The room this window's Docked Tool Windows take, which is none in a window without a dock
+    private double DockedTools() => window.SharedToolDock?.ReservedWidth.CurrentValue ?? 0;
+
+    /// <param name="dockedToolsWidth">The width the window's Docked Tool Windows take.</param>
+    internal static ReservedSpace GetReservedSpace(MainWindowViewModel vm, double dockedToolsWidth = 0)
+    {
+        var tab = vm.WindowTabs.ActiveTab.CurrentValue;
+        var gallery = tab.Gallery;
+        var (galleryWidth, galleryHeight) =
+            GalleryDocking.ReservedBy(gallery.Appearance.Value, gallery.Switcher.IsDocked.CurrentValue);
+        // A comparison's bar docks inside the gallery, at an edge of the view, so it takes room from the image too
+        if (tab.ViewKind.Value is TabViewKind.Comparison && tab.Comparison is { } comparison)
+        {
+            var (barWidth, barHeight) =
+                ComparisonBarDocking.ReservedBy(comparison.BarPosition.Value, comparison.BarExtent.Value);
+            galleryWidth += barWidth;
+            galleryHeight += barHeight;
+        }
+
         // What the window shows, not the settings: hiding the interface hides the bottom bar but keeps its setting
-        return ReservedSpace.For(vm.WindowTabs.Tabs.CurrentValue.Count, vm.TitlebarHeight.CurrentValue,
-            vm.IsTopToolbarShown.Value, vm.IsBottomToolbarShown.Value, galleryWidth, galleryHeight);
+        return ReservedSpace.For(vm.WindowTabs.Tabs.CurrentValue.Count, vm.Interface.Value, galleryWidth,
+            galleryHeight) with { ToolWidth = dockedToolsWidth };
     }
 }

@@ -116,7 +116,7 @@ public class DialogConfirmTests : IDisposable
         var oldPath = Path.Combine(_tempRoot, "old.txt");
         File.WriteAllText(oldPath, "x");
         var newPath = Path.Combine(_tempRoot, "new.txt");
-        var vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        var vm = new MainWindowViewModel(null!, null!, null!, null!);
         var tab = new TabViewModel(vm);
         tab.FileInfo.Value = new FileInfo(oldPath);
         vm.WindowTabs.ActiveTab.Value = tab;
@@ -163,6 +163,18 @@ public class DialogConfirmTests : IDisposable
     public void FocusedTextBox_LeavesConfirmCancelAndChordsToTheWindow(Key key, KeyModifiers modifiers)
     {
         Assert.False(FocusedInput.OwnsKeybind(new TextBox(), new Keybind(key, modifiers)));
+    }
+
+    [AvaloniaTheory]
+    // Option types text on macOS, such as Option+S for "ß"
+    [InlineData(KeyModifiers.Alt, true, true)]
+    [InlineData(KeyModifiers.Alt | KeyModifiers.Shift, true, true)]
+    [InlineData(KeyModifiers.Alt | KeyModifiers.Meta, true, false)]
+    [InlineData(KeyModifiers.Alt | KeyModifiers.Control, true, false)]
+    [InlineData(KeyModifiers.Alt, false, false)]
+    public void FocusedTextBox_OwnsOptionLettersOnMacOSOnly(KeyModifiers modifiers, bool isMacOS, bool owns)
+    {
+        Assert.Equal(owns, FocusedInput.OwnsKeybind(new TextBox(), new Keybind(Key.S, modifiers), isMacOS));
     }
 
     [AvaloniaFact]

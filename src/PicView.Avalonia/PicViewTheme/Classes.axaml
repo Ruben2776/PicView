@@ -44,7 +44,7 @@
         <Setter Property="CornerRadius" Value="2" />
     </Style>
 
-    <Style Selector="TextBox.TStyle, CalendarDatePicker.TStyle, customControls|DateTimeInput">
+    <Style Selector="TextBox.TStyle, CalendarDatePicker.TStyle">
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
         <Setter Property="FontFamily" Value="/Assets/Fonts/Roboto-Medium.ttf#Roboto" />
@@ -92,6 +92,25 @@
         <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
     </Style>
 
+    <!--
+        A gallery dock position with its preview. The current one is disabled, as docking there again does nothing, and
+        fades like any disabled button; with no Main Window open, every one is disabled and none is current
+    -->
+    <Style Selector="Button.galleryDockButton">
+        <Setter Property="Padding" Value="0,10" />
+        <Setter Property="Width" Value="300" />
+        <Setter Property="Margin" Value="0,0,0,10" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
+
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MenuItemHoverBackground}" />
+        </Style>
+
+    </Style>
+
     <Style Selector="Button.btn, RepeatButton.btn">
         <Setter Property="Canvas.Top" Value="-1" />
         <Setter Property="Width" Value="52" />
@@ -118,33 +137,25 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Margin" Value="0" />
+        <!--  Transparent rather than unset, so the pulse fades in from something  -->
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Transitions">
             <Transitions>
                 <BrushTransition Duration="0:0:0.4" Property="BorderBrush" />
+                <BrushTransition Duration="0:0:0.4" Property="Background" />
             </Transitions>
         </Setter>
     </Style>
 
-    <Style Selector="StackPanel.searchHeader">
-        <Setter Property="Opacity" Value="1.0" />
-        <Setter Property="Orientation" Value="Horizontal" />
-        <Setter Property="Spacing" Value="12" />
-    </Style>
-
-    <Style Selector="StackPanel.searchHeaderDim">
-        <Setter Property="Opacity" Value="0.2" />
-        <Setter Property="Orientation" Value="Horizontal" />
-        <Setter Property="Spacing" Value="12" />
-    </Style>
-
-    <Style Selector="Border.searchMatch">
-        <Setter Property="Opacity" Value="1.0" />
+    <!--  A setting row a search suggestion led to. SettingsSearchController adds the tinted background and takes both away again  -->
+    <Style Selector="Border.searchBorder.searchPulse">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}" />
     </Style>
 
-    <Style Selector="Border.searchDim">
-        <Setter Property="Opacity" Value="0.2" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+    <Style Selector="StackPanel.searchHeader">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="12" />
     </Style>
 
 
@@ -212,6 +223,46 @@
         <Setter Property="Height" Value="12" />
         <Setter Property="Width" Value="12" />
         <Setter Property="Stretch" Value="Fill" />
+    </Style>
+
+    <!--
+        Right to left, layout mirrors every shape and no image. The shapes of menu items, such as a turning arrow, are kept
+        from it. So is a PathIcon, whose theme says so
+    -->
+    <Style Selector="MenuItem &gt; Path, Path.notMirrored, Path.CopyPath">
+        <Setter Property="FlowDirection" Value="LeftToRight" />
+    </Style>
+
+    <!--  A button that shows a name, as "2026-12 trip", whose parts would change places right to left  -->
+    <Style Selector="Button.leftToRightText TextBlock">
+        <Setter Property="FlowDirection" Value="LeftToRight" />
+    </Style>
+
+    <!--
+        The title of a tool window, centered between its icon and its two buttons by a padding at the icon's side. A
+        text's own padding is not mirrored with the layout
+    -->
+    <Style Selector="TextBlock.windowTitle">
+        <Setter Property="Padding" Value="30,0,0,0" />
+        <Style Selector="^[FlowDirection=RightToLeft]">
+            <Setter Property="Padding" Value="0,0,30,0" />
+        </Style>
+    </Style>
+
+    <!--
+        A right to left line that wraps keeps the space it wraps at, which can push its first letter out of the text by
+        the space's width. It is shown rather than cut off
+    -->
+    <Style Selector="TextBlock[TextWrapping=Wrap][FlowDirection=RightToLeft]">
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+
+    <!--  The grip in a window's bottom corner, at the left in a right to left interface  -->
+    <Style Selector="Path.resizeGrip">
+        <Setter Property="WindowDecorationProperties.ElementRole" Value="ResizeSE" />
+        <Style Selector="^[FlowDirection=RightToLeft]">
+            <Setter Property="WindowDecorationProperties.ElementRole" Value="ResizeSW" />
+        </Style>
     </Style>
 
     <Style Selector="Path.ClosePath">
@@ -324,8 +375,8 @@
     </Style>
 
     <Style Selector="Path.Xl">
-        <Setter Property="Height" Value="15" />
-        <Setter Property="Width" Value="15" />
+        <Setter Property="Height" Value="19" />
+        <Setter Property="Width" Value="19" />
         <Setter Property="Stretch" Value="Fill" />
     </Style>
 </Styles>

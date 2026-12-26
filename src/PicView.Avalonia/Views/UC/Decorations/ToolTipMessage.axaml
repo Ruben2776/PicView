@@ -1,0 +1,21 @@
+﻿<UserControl
+    IsHitTestVisible="False"
+    Opacity="0"
+    ZIndex="99"
+    x:Class="PicView.Avalonia.Views.UC.Decorations.ToolTipMessage"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border
+        Background="{DynamicResource PopUpBackgroundColor}"
+        BorderBrush="{DynamicResource PopUpMainBorderColor}"
+        BorderThickness="1"
+        CornerRadius="6">
+
+        <TextBlock
+            Classes="txt bold"
+            Padding="12"
+            x:Name="ToolTipMessageText" />
+    </Border>
+</UserControl>

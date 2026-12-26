@@ -1,8 +1,8 @@
-using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using PicView.Avalonia.Controllers;
+using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Views.Main;
 
@@ -48,7 +48,6 @@ public partial class SettingsView : UserControl
     
     private void MainPanelOnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        _controller?.ResetFilters();
         _controller?.ClosePopup();
 
         if (!e.Properties.IsRightButtonPressed)
@@ -68,8 +67,20 @@ public partial class SettingsView : UserControl
 
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        _controller?.HandleScrollChanged(ContentScrollViewer.Offset.Y, ContentPanel.Spacing * 2);
+        var offset = ContentScrollViewer.Offset.Y;
+        if (DataContext is CoreViewModel { SettingsViewModel: { } settings })
+        {
+            settings.ScrollOffset = offset;
+        }
+
+        _controller?.HandleScrollChanged(offset, ContentPanel.Spacing * 2);
     }
+
+    /// <summary>
+    /// Scrolls to the remembered spot if restoring the tab left it waiting. Before this view has loaded, its
+    /// controller takes it when it starts instead.
+    /// </summary>
+    public void ScrollToPendingOffset() => _controller?.TryScrollToPendingOffset();
 
     private void CloseItem_OnClick(object? sender, RoutedEventArgs e)
     {

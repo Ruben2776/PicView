@@ -1,7 +1,7 @@
 using PicView.Core.DebugTools;
 using PicView.Core.MotionPhoto;
 using PicView.Core.Navigation;
-using PicView.Core.Navigation.Interfaces;
+using PicView.Core.Thumbnailing;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -16,12 +16,6 @@ namespace PicView.Core.Gallery;
 public class GalleryCoordinator : IDisposable
 {
     /// <summary>
-    /// Shared by every gallery, so thumbnail loading never puts more than a few reads on the disk at once.
-    /// Without a cap each realized item starts its own read, the thread pool grows to match, and the disk thrashes.
-    /// </summary>
-    private static readonly SemaphoreSlim ThumbnailSlots = new(Math.Clamp(Environment.ProcessorCount / 2, 2, 4));
-
-    /// <summary>
     /// How many files on each side of the current image a load reads before it adds the items.
     /// </summary>
     private const int NeighborsEachSide = 20;
@@ -32,8 +26,7 @@ public class GalleryCoordinator : IDisposable
     private const int BatchSize = 20;
 
     private readonly TabViewModel _tab;
-    private readonly IThumbnailLoader _thumbnailLoader;
-    private readonly IThumbnailCache _thumbnailCache;
+    private readonly Thumbnails _thumbnails;
     private readonly IDisposable _shownSubscription;
 
     private readonly Lock _queueLock = new();
@@ -53,15 +46,33 @@ public class GalleryCoordinator : IDisposable
     private CancellationTokenSource? _cts;
     private bool _isShown;
 
-    public GalleryCoordinator(TabViewModel tab, IThumbnailLoader thumbnailLoader, IThumbnailCache thumbnailCache)
+    /// <summary>
+    /// The thumbnail height the items were made for, at their load. Changed only on the queue.
+    /// </summary>
+    private uint _heldHeight;
+
+    private readonly IDisposable _windowSubscription;
+
+    /// <summary>
+    /// Whether the file list is at or over <see cref="Config.Gallery.HideGalleryAtFileCount"/>. The gallery is hidden
+    /// then and, unlike for crop and a Single Image, has no items: there is nothing to show (ADR-0011).
+    /// </summary>
+    private bool _isOverLimit;
+
+    public GalleryCoordinator(TabViewModel tab, Thumbnails thumbnails)
     {
         _tab = tab;
-        _thumbnailLoader = thumbnailLoader;
-        _thumbnailCache = thumbnailCache;
+        _thumbnails = thumbnails;
         _shownSubscription = tab.Gallery.Switcher.Mode
             .Select(mode => mode is not GalleryMode.Closed)
             .DistinctUntilChanged()
             .Subscribe(OnShownChanged, DebugHelper.LogError(nameof(GalleryCoordinator), nameof(OnShownChanged)));
+        // Only entering another window asks again: a size changed in the same window keeps the items, as before.
+        // Queued, so it runs after the gallery took the new window's look, which it does as the window is published
+        _windowSubscription = tab.CurrentWindowSettings
+            .Skip(1)
+            .Subscribe(OnWindowEntered,
+                DebugHelper.LogError(nameof(GalleryCoordinator), nameof(OnWindowEntered)));
     }
 
     /// <summary>
@@ -82,26 +93,64 @@ public class GalleryCoordinator : IDisposable
     /// and a load that has not added its items yet applies the change once they are in, rather than starting again:
     /// an archive's pages are inserted one by one as they are extracted.
     /// </summary>
-    internal void FilesChanged(FileListChange change) => _ = Enqueue(() =>
+    internal void FilesChanged(FileListChange change)
     {
-        if (change.Kind is FileListChangeKind.Listed)
+        // Published now, on the iterator's thread, so the gallery hides as the list arrives rather than after the
+        // queue; the tab's position reaches the UI the same way
+        var overLimit = IsOverLimit(change.Files.Count);
+        Gallery.Switcher.SetOverLimit(overLimit);
+        _ = Enqueue(() =>
         {
-            Listed(change.Files, change.Index);
-            return;
-        }
+            var wasOverLimit = _isOverLimit;
+            _isOverLimit = overLimit;
+            if (change.Kind is FileListChangeKind.Listed)
+            {
+                Listed(change.Files, change.Index);
+                return;
+            }
 
-        _files = change.Files;
-        switch (Gallery.LoadingState)
-        {
-            case GalleryLoadingState.Starting:
-                _pendingEdits.Add(change);
-                break;
-            case GalleryLoadingState.Loading:
-            case GalleryLoadingState.Loaded:
-                Edit(change);
-                break;
-        }
-    });
+            _files = change.Files;
+            if (overLimit)
+            {
+                // Crossing the limit, as an archive's pages are inserted, drops the items; already over, there are none
+                Drop();
+                return;
+            }
+
+            if (wasOverLimit)
+            {
+                // Back under the limit, as a file is deleted: the gallery shows again and loads
+                LoadIfShown(_tab.NavigationIndex.CurrentValue);
+                return;
+            }
+
+            switch (Gallery.LoadingState)
+            {
+                case GalleryLoadingState.Starting:
+                    _pendingEdits.Add(change);
+                    break;
+                case GalleryLoadingState.Loading:
+                case GalleryLoadingState.Loaded:
+                    Edit(change);
+                    break;
+            }
+        });
+    }
+
+    /// <summary>
+    /// Whether a list of <paramref name="count"/> files is at or over the file limit; a limit of 0 or less is none.
+    /// </summary>
+    private static bool IsOverLimit(int count)
+    {
+        var limit = Settings.Gallery.HideGalleryAtFileCount;
+        return limit > 0 && count >= limit;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> on the queue, off the caller's thread, once the changes made so far are applied and
+    /// before the next one: for a view that starts following a gallery that has items already.
+    /// </summary>
+    public void RunBetweenChanges(Action work) => _ = Enqueue(work);
 
     /// <summary>
     /// Completes once the changes queued so far are applied. For tests.
@@ -159,12 +208,15 @@ public class GalleryCoordinator : IDisposable
 
         var previous = _files;
         _files = files;
+        if (_isOverLimit)
+        {
+            Drop();
+            return;
+        }
+
         if (SameOrder(previous, files))
         {
-            if (Gallery.LoadingState is GalleryLoadingState.NotLoaded && _isShown)
-            {
-                StartLoad(currentIndex);
-            }
+            LoadIfShown(currentIndex);
             return;
         }
 
@@ -177,10 +229,7 @@ public class GalleryCoordinator : IDisposable
         }
 
         Drop();
-        if (_isShown)
-        {
-            StartLoad(currentIndex);
-        }
+        LoadIfShown(currentIndex);
     }
 
     private void Edit(FileListChange change)
@@ -231,10 +280,18 @@ public class GalleryCoordinator : IDisposable
         var old = Gallery.GalleryItems[index];
         var item = CreateItem(file, old.Details);
         item.Image.Value = old.Image.Value;
-        item.IsMotionPhoto.Value = old.IsMotionPhoto.Value;
-        if (old.Image.Value is { } thumbnail)
+        if (old.IsMotionPhotoChecked)
         {
-            _thumbnailCache.Add(_tab.Id, file.FullName, thumbnail);
+            item.IsMotionPhoto.Value = old.IsMotionPhoto.Value;
+            item.IsMotionPhotoChecked = true;
+        }
+
+        item.TileHeightShown = old.TileHeightShown;
+        _thumbnails.Relocate(_tab.Id, old.FileInfo!.FullName, file.FullName);
+        // A tile-sized bitmap must never be kept in the tab's store as a small thumbnail
+        if (old.TileHeightShown is 0 && old.Image.Value is { } thumbnail)
+        {
+            _thumbnails.Keep(_tab.Id, file.FullName, thumbnail, old.ThumbnailHeight);
         }
         Gallery.GalleryItems[index] = item;
     }
@@ -317,14 +374,41 @@ public class GalleryCoordinator : IDisposable
 
     #region Loading
 
+    /// <summary>
+    /// For a tab that entered another window: when that window's look needs taller thumbnails than the items were
+    /// made for, the items are made again at the new height, once, so the thumbnails are asked for again rather than
+    /// shown stretched. Items that need no taller thumbnail are kept (ADR-0010).
+    /// </summary>
+    private void AskAgainIfTaller()
+    {
+        if (Gallery.LoadingState is GalleryLoadingState.NotLoaded || ThumbnailHeight() <= _heldHeight)
+        {
+            // Without items, the next load asks at the new height anyway
+            return;
+        }
+
+        Drop();
+        LoadIfShown(_tab.NavigationIndex.CurrentValue);
+    }
+
+    private void OnWindowEntered(WindowSettings? settings) => _ = Enqueue(AskAgainIfTaller);
+
     private void OnShownChanged(bool isShown) => _ = Enqueue(() =>
     {
         _isShown = isShown;
-        if (isShown && Gallery.LoadingState is GalleryLoadingState.NotLoaded && _files.Count > 0)
-        {
-            StartLoad(_tab.NavigationIndex.CurrentValue);
-        }
+        LoadIfShown(_tab.NavigationIndex.CurrentValue);
     });
+
+    /// <summary>
+    /// Starts a load when the gallery is shown, under the file limit, and has files but no items yet.
+    /// </summary>
+    private void LoadIfShown(int currentIndex)
+    {
+        if (_isShown && !_isOverLimit && Gallery.LoadingState is GalleryLoadingState.NotLoaded && _files.Count > 0)
+        {
+            StartLoad(currentIndex);
+        }
+    }
 
     /// <summary>
     /// Forgets the items and their thumbnails, for a list they no longer match.
@@ -338,7 +422,7 @@ public class GalleryCoordinator : IDisposable
         {
             Gallery.GalleryItems.Clear();
         }
-        _thumbnailCache.RemoveOwner(_tab.Id);
+        _thumbnails.Release(_tab.Id);
     }
 
     /// <summary>
@@ -360,7 +444,9 @@ public class GalleryCoordinator : IDisposable
         var files = _files;
         // Taken now, as a restart can dispose the source before the thread pool runs the load
         var ct = cts.Token;
-        _ = Task.Run(() => LoadAsync(files, currentIndex, ct), ct);
+        var height = ThumbnailHeight();
+        _heldHeight = height;
+        _ = Task.Run(() => LoadAsync(files, currentIndex, height, ct), ct);
     }
 
     /// <summary>
@@ -368,11 +454,10 @@ public class GalleryCoordinator : IDisposable
     /// around the current image, before the items are shared, then the rest in batches, nearest the current image
     /// first.
     /// </summary>
-    private async Task LoadAsync(IReadOnlyList<FileInfo> files, int currentIndex, CancellationToken ct)
+    private async Task LoadAsync(IReadOnlyList<FileInfo> files, int currentIndex, uint maxHeight, CancellationToken ct)
     {
         try
         {
-            var maxHeight = ThumbnailHeight();
             var parallelOptions = new ParallelOptions
             {
                 CancellationToken = ct,
@@ -387,14 +472,16 @@ public class GalleryCoordinator : IDisposable
             });
 
             // The current image and the surrounding files come first. Nothing else sees these items yet, so their
-            // details need no queue
+            // details need no queue. Files are read one at a time: ImageMagick serializes its reads, so reading in
+            // parallel only queues them behind each other
             var center = Math.Clamp(currentIndex, 0, Math.Max(0, files.Count - 1));
             var start = Math.Max(0, center - NeighborsEachSide);
             var end = Math.Min(files.Count, center + NeighborsEachSide + 1);
-            Parallel.For(start, end, parallelOptions, i =>
+            for (var i = start; i < end; i++)
             {
+                ct.ThrowIfCancellationRequested();
                 items[i].SetDetails(ReadDetails(files[i]) ?? GalleryFileDetails.Unreadable);
-            });
+            }
 
             // Cancellation happens on the queue too, so a change that started the load again owns the items
             await Enqueue(() =>
@@ -432,12 +519,13 @@ public class GalleryCoordinator : IDisposable
                     break;
                 }
 
-                // Read the batch's details in parallel; the array keeps them in the batch's order
+                // Read the batch's details one at a time; the array keeps them in the batch's order
                 var details = new GalleryFileDetails[batch.Length];
-                Parallel.For(0, batch.Length, parallelOptions, i =>
+                for (var i = 0; i < batch.Length; i++)
                 {
+                    ct.ThrowIfCancellationRequested();
                     details[i] = ReadDetails(batch[i].FileInfo!) ?? GalleryFileDetails.Unreadable;
-                });
+                }
 
                 await Enqueue(() =>
                 {
@@ -535,62 +623,94 @@ public class GalleryCoordinator : IDisposable
     /// </summary>
     private GalleryItemViewModel CreateItem(FileInfo file, GalleryFileDetails? details, double maxHeight)
     {
-        var core = _tab.ParentWindowContext?.Core;
-        var item = new GalleryItemViewModel { FileInfo = file };
-
-        var thumbData = GalleryThumbInfo.GalleryThumbHolder.GetThumbData(file);
-        item.FileName.Value = thumbData.FileName;
-        item.FileSize.Value = thumbData.FileSize;
-        item.FileDate.Value = thumbData.FileDate;
-        item.FileLocation.Value = thumbData.FileLocation;
+        var item = new GalleryItemViewModel { FileInfo = file, Coordinator = this, ThumbnailHeight = (uint)maxHeight };
         // The size text comes with the details, so an item whose details aren't read yet shows no size rather than 0 x 0
         if (details is not null)
         {
             item.SetDetails(details);
         }
 
-        // Assign the lazy-loading logic, but don't execute it!
-        item.ThumbnailLoaderFunc = async cancellationToken =>
-        {
-            if (_thumbnailCache.TryGet(file.FullName, out var cached) && cached is not null)
-            {
-                return cached;
-            }
-
-            // Items that scroll out of view cancel while they wait, so the slots go to what is visible
-            await ThumbnailSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                var thumb = await _thumbnailLoader.GetThumbnailAsync(file, (uint)maxHeight, core)
-                    .ConfigureAwait(false);
-                if (thumb is not null)
-                {
-                    _thumbnailCache.Add(_tab.Id, file.FullName, thumb);
-                }
-
-                // Detection reads the file again up to three times, so skip it while the badges are hidden
-                if (Settings.Gallery.ShowMotionPhotoBadges)
-                {
-                    item.IsMotionPhoto.Value = MotionPhotoDetector.TryDetect(
-                        item.FileInfo, item.Details?.XmpPacket, fastMode: true) is not null;
-                }
-
-                return thumb;
-            }
-            finally
-            {
-                ThumbnailSlots.Release();
-            }
-        };
-
         return item;
     }
 
-    private static double ThumbnailHeight()
+    /// <summary>
+    /// Loads <paramref name="item"/>'s thumbnail when the item is shown, which the tab then keeps. The motion photo
+    /// badge is detected along with it, once, while the badges are shown and the item is still in view.
+    /// </summary>
+    /// <param name="cancellationToken">Cancelled when the item scrolls out of view.</param>
+    /// <returns>The thumbnail, or null when the file gives none or the request was cancelled.</returns>
+    internal async ValueTask<object?> LoadThumbnailAsync(GalleryItemViewModel item, CancellationToken cancellationToken)
     {
-        var maxHeight = Math.Max(Settings.Gallery.DockedGalleryItemSize, Settings.Gallery.ExpandedGalleryItemSize);
-        return maxHeight <= 0 ? GalleryDefaults.DefaultDockedGalleryHeight : maxHeight;
+        // Items that scroll out of view cancel while they wait for their turn, so the decoding goes to what is visible
+        var request = _thumbnails.GetAsync(item.FileInfo!, item.ThumbnailHeight, _tab.Id, cancellationToken);
+        if (request.IsCompleted)
+        {
+            // A kept thumbnail, which comes back at once, on the caller's thread: an item never checked, such as one
+            // that scrolled out before its check, is checked off it
+            var kept = await request.ConfigureAwait(false);
+            DetectMotionPhotoInBackground(item, cancellationToken);
+            return kept;
+        }
+
+        var thumbnail = await request.ConfigureAwait(false);
+
+        // Off the UI thread now
+        DetectMotionPhoto(item, cancellationToken);
+        return thumbnail;
     }
+
+    /// <summary>
+    /// Whether <paramref name="item"/>'s motion photo badge is still to be detected: the badges are shown, the item is
+    /// in view and it was not checked before. Detection reads the file again up to three times, so it is skipped
+    /// otherwise.
+    /// </summary>
+    private static bool ShouldDetectMotionPhoto(GalleryItemViewModel item, CancellationToken cancellationToken) =>
+        Settings.Gallery.ShowMotionPhotoBadges && !cancellationToken.IsCancellationRequested &&
+        !item.IsMotionPhotoChecked;
+
+    /// <summary>
+    /// Detects <paramref name="item"/>'s motion photo badge off the caller's thread, if it is still to be detected, for
+    /// an item that is shown without loading its thumbnail: one that shows a kept thumbnail, or one already shown
+    /// when the badges are turned on.
+    /// </summary>
+    /// <param name="cancellationToken">Cancelled when the item scrolls out of view.</param>
+    internal static void DetectMotionPhotoInBackground(GalleryItemViewModel item, CancellationToken cancellationToken)
+    {
+        if (ShouldDetectMotionPhoto(item, cancellationToken))
+        {
+            _ = Task.Run(() => DetectMotionPhoto(item, cancellationToken), CancellationToken.None);
+        }
+    }
+
+    // Off the UI thread
+    private static void DetectMotionPhoto(GalleryItemViewModel item, CancellationToken cancellationToken)
+    {
+        if (!ShouldDetectMotionPhoto(item, cancellationToken))
+        {
+            return;
+        }
+
+        item.IsMotionPhoto.Value = MotionPhotoDetector.TryDetect(
+            item.FileInfo!, xmpPacket: null, fastMode: true) is not null;
+        item.IsMotionPhotoChecked = true;
+    }
+
+    /// <summary>
+    /// The thumbnail kept for <paramref name="item"/>'s file, a Tile Thumbnail before a small one.
+    /// </summary>
+    internal bool TryGetKeptThumbnail(GalleryItemViewModel item, out object? thumbnail, out uint tileHeight) =>
+        _thumbnails.TryGetKept(item.FileInfo!, out thumbnail, out tileHeight);
+
+    /// <summary>
+    /// Loads <paramref name="item"/>'s Tile Thumbnail made at <paramref name="height"/>.
+    /// </summary>
+    /// <returns>The thumbnail, or null when the file gives none or the request was cancelled.</returns>
+    internal ValueTask<object?> LoadTileThumbnailAsync(GalleryItemViewModel item, uint height,
+        CancellationToken cancellationToken) =>
+        _thumbnails.GetTileAsync(item.FileInfo!, height, cancellationToken);
+
+    // The height of the look of the window the tab is in
+    private uint ThumbnailHeight() => Gallery.Look.CurrentValue.ThumbnailHeight;
 
     #endregion
 
@@ -610,6 +730,7 @@ public class GalleryCoordinator : IDisposable
     public void Dispose()
     {
         _shownSubscription.Dispose();
+        _windowSubscription.Dispose();
         _ = Enqueue(Cancel);
         GC.SuppressFinalize(this);
     }

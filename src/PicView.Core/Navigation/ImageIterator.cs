@@ -1,39 +1,60 @@
 using PicView.Core.ArchiveHandling;
+using PicView.Core.DebugTools;
 using PicView.Core.FileSorting;
 using PicView.Core.Models;
 using PicView.Core.Navigation.Interfaces;
+using PicView.Core.Thumbnailing;
 using PicView.Core.ViewModels;
 
 namespace PicView.Core.Navigation;
 
 /// <param name="filesChanged">Hears every change to the file list, in order, while the list is locked. The gallery
 /// follows the list through it (ADR-0010), so it must not call back into the iterator.</param>
-public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, IThumbnailLoader thumbnailLoader, TabViewModel tab,
+public class ImageIterator(SharedImageCache cache, Thumbnails thumbnails, TabViewModel tab,
     Action<FileListChange>? filesChanged = null) : IImageIterator
 {
-    public SharedImageCache Cache { get; } = cache ?? throw new ArgumentNullException(nameof(cache));
+    private SharedImageCache Cache { get; } = cache ?? throw new ArgumentNullException(nameof(cache));
     public string? CurrentDirectory => Files.Count > 0 ? Files[0].DirectoryName : null;
 
-    private readonly IThumbnailCache _thumbCache = thumbCache ?? throw new ArgumentNullException(nameof(thumbCache));
+    private readonly Thumbnails _thumbnails = thumbnails ?? throw new ArgumentNullException(nameof(thumbnails));
     private readonly TabViewModel _tab = tab ?? throw new ArgumentNullException(nameof(tab));
-    private readonly IThumbnailLoader _thumbnailLoader = thumbnailLoader ?? throw new ArgumentNullException(nameof(thumbnailLoader));
     private DateTime _lastRepeatTime = DateTime.MinValue;
 
     private readonly Lock _filesLock = new();
     private FileInfo[] _files = [];
 
+    // Written under _filesLock together with _files, so the list and the ordering it is in never disagree
+    private FileOrdering _ordering = tab.Order.Ordering;
+
     /// <inheritdoc />
     public IReadOnlyList<FileInfo> Files => Volatile.Read(ref _files);
+
+    /// <inheritdoc />
+    public FileOrdering Ordering => Volatile.Read(ref _ordering);
+
+    /// <inheritdoc />
+    public (IReadOnlyList<FileInfo> Files, FileOrdering Ordering) Snapshot()
+    {
+        lock (_filesLock)
+        {
+            return (_files, _ordering);
+        }
+    }
+
     public int CurrentIndex { get; private set; } = -1;
     public int SecondaryCurrentIndex { get; private set; } = -1;
     public bool IsReversed { get; private set; }
 
-    public void Initialize(IReadOnlyList<FileInfo> files, int initialIndex = 0)
+    /// <inheritdoc />
+    public void Initialize(IReadOnlyList<FileInfo> files, int initialIndex = 0, FileOrdering? ordering = null)
     {
+        // Read before the lock, as the tab's ordering reads its window's settings
+        ordering ??= _tab.Order.Ordering;
         lock (_filesLock)
         {
             CurrentIndex = initialIndex;
             var list = files?.ToArray() ?? [];
+            Volatile.Write(ref _ordering, ordering);
             Publish(list, new FileListChange(FileListChangeKind.Listed, list, CurrentIndex));
         }
         PublishPosition();
@@ -45,7 +66,7 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
     #region File list changes
 
     /// <inheritdoc />
-    public int Insert(FileInfo file, Func<string, string, int> compareNames, FileDetailsSource? details = null)
+    public int Insert(FileInfo file, FileDetailsSource? details = null)
     {
         int index;
         lock (_filesLock)
@@ -58,29 +79,35 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
                 return index;
             }
 
-            index = InsertInOrder(file, compareNames, details);
+            index = InsertInOrder(file, details);
         }
         PublishPosition();
         return index;
     }
 
     /// <inheritdoc />
-    public int InsertMissing(IReadOnlyCollection<string> paths, string folder, Func<string, string, int> compareNames)
+    public int InsertMissing(IReadOnlyCollection<string> paths, string folder)
     {
         // Looked up before the lock, as it reads the disk: whether each file is there, which also reads its size and
-        // dates, so a sort by those compares them under the lock without reading the disk. One set of the listed paths,
-        // compared as IsSamePath does, keeps the look linear for an archive of thousands of pages
+        // dates, so a sort by those compares them under the lock without reading the disk. For several paths, one set of
+        // the listed ones, compared as IsSamePath does, keeps the look linear for thousands of pages. An archive being
+        // extracted lists one page at a time, and a set made for each would cost more than looking through the list
         var files = Volatile.Read(ref _files);
-        var listed = new HashSet<string>(files.Length, StringComparer.OrdinalIgnoreCase);
-        foreach (var listedFile in files)
+        HashSet<string>? listed = null;
+        if (paths.Count > 1)
         {
-            listed.Add(listedFile.FullName);
+            listed = new HashSet<string>(files.Length, StringComparer.OrdinalIgnoreCase);
+            foreach (var listedFile in files)
+            {
+                listed.Add(listedFile.FullName);
+            }
         }
 
         List<FileInfo>? missing = null;
         foreach (var path in paths)
         {
-            if (!listed.Contains(path) && new FileInfo(path) is { Exists: true } file)
+            var isListed = listed?.Contains(path) ?? IndexOf(files, path) >= 0;
+            if (!isListed && new FileInfo(path) is { Exists: true } file)
             {
                 (missing ??= []).Add(file);
             }
@@ -103,26 +130,31 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
             {
                 if (IndexOf(_files, file.FullName) < 0)
                 {
-                    InsertInOrder(file, compareNames, details: null);
+                    InsertInOrder(file, details: null);
                     inserted++;
                 }
             }
         }
 
-        if (inserted > 0)
+        if (inserted <= 0)
         {
-            PublishPosition();
-            // The pages after the shown one are loaded ahead as they are listed, so a Next finds them loaded
-            TriggerPreload();
+            return inserted;
         }
+
+        PublishPosition();
+        // The pages after the shown one are loaded ahead as they are listed, so a Next finds them loaded
+        TriggerPreload();
         return inserted;
     }
 
-    // Inserts a file the list does not have at its sorted position. Callers hold _filesLock
-    private int InsertInOrder(FileInfo file, Func<string, string, int> compareNames, FileDetailsSource? details)
+    // Inserts a file the list does not have at its place in the list's ordering. Callers hold _filesLock
+    private int InsertInOrder(FileInfo file, FileDetailsSource? details)
     {
-        var list = new List<FileInfo>(_files);
-        var index = FileSortOrder.InsertSorted(list, file, compareNames);
+        var index = _ordering.InsertPosition(_files, file);
+        var files = new FileInfo[_files.Length + 1];
+        Array.Copy(_files, 0, files, 0, index);
+        files[index] = file;
+        Array.Copy(_files, index, files, index + 1, _files.Length - index);
         if (CurrentIndex >= 0 && index <= CurrentIndex)
         {
             CurrentIndex++;
@@ -132,7 +164,6 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
         {
             SecondaryCurrentIndex++;
         }
-        var files = list.ToArray();
         Publish(files, new FileListChange(FileListChangeKind.Inserted, files, index, file, details));
         return index;
     }
@@ -204,8 +235,7 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
     }
 
     /// <inheritdoc />
-    public (int Removed, int Inserted) Move(string oldPath, FileInfo newFile, Func<string, string, int> compareNames,
-        FileDetailsSource? details = null)
+    public (int Removed, int Inserted) Move(string oldPath, FileInfo newFile, FileDetailsSource? details = null)
     {
         int removed, inserted;
         lock (_filesLock)
@@ -218,7 +248,11 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
             {
                 list.RemoveAt(removed);
             }
-            inserted = FileSortOrder.InsertSorted(list, newFile, compareNames);
+            // In a random order a renamed file keeps its place, where an insert would put it at the end
+            inserted = removed >= 0 && _ordering.Order.By is SortFilesBy.Random
+                ? removed
+                : _ordering.InsertPosition(list, newFile);
+            list.Insert(inserted, newFile);
 
             // Follow the current file, and the one beside it, under the new name if it was the one moved
             CurrentIndex = IndexFollowing(currentPath, CurrentIndex);
@@ -251,6 +285,67 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
     }
 
     /// <inheritdoc />
+    public void Resort(FileOrdering ordering, bool again = false)
+    {
+        ArgumentNullException.ThrowIfNull(ordering);
+        var (showsPair, looping) = PairSettings();
+        while (true)
+        {
+            // Sorted outside the lock, as a sort by size or date reads the disk for a file it has not read yet. A change
+            // to the list meanwhile sorts it again, so no insert or remove is lost
+            var listed = Volatile.Read(ref _files);
+            // An empty list has no order to publish, and one emptied meanwhile was dropped by the tab, whose next
+            // iterator reuses the gallery coordinator a Listed change would reach
+            if (listed.Length is 0 || (!again && IsSameOrder(ordering)))
+            {
+                return;
+            }
+
+            var sorted = ordering.Sort(listed).ToArray();
+            lock (_filesLock)
+            {
+                if (!ReferenceEquals(listed, _files))
+                {
+                    continue;
+                }
+
+                if (!again && IsSameOrder(ordering))
+                {
+                    return;
+                }
+
+                var shown = FileAt(_files, CurrentIndex);
+                var beside = FileAt(_files, SecondaryCurrentIndex);
+                var index = shown is null ? CurrentIndex : IndexOf(sorted, shown.FullName);
+                if (showsPair && shown is not null)
+                {
+                    // The shown file keeps its pair rule, so the last file shows beside the one before it (ADR-0024)
+                    var (primary, partner) = SideBySidePair.PairAt(index, sorted.Length, showsPair, looping);
+                    CurrentIndex = primary;
+                    SecondaryCurrentIndex = partner ?? -1;
+                }
+                else
+                {
+                    CurrentIndex = index;
+                    SecondaryCurrentIndex = beside is null ? SecondaryCurrentIndex : IndexOf(sorted, beside.FullName);
+                }
+
+                Volatile.Write(ref _ordering, ordering);
+                Publish(sorted, new FileListChange(FileListChangeKind.Listed, sorted, CurrentIndex));
+                break;
+            }
+        }
+
+        PublishPosition();
+        // As for a new listing: the shown file's place is new, whether or not its index changed (ADR-0015)
+        _tab.Titles.Mark();
+    }
+
+    // Random shuffles again however often it is asked for
+    private bool IsSameOrder(FileOrdering ordering) =>
+        ordering.Order == Volatile.Read(ref _ordering).Order && ordering.Order.By is not SortFilesBy.Random;
+
+    /// <inheritdoc />
     public int[] RenameFolder(string oldFolder, string newFolder)
     {
         lock (_filesLock)
@@ -266,16 +361,18 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
                 }
             }
 
-            if (moved.Count > 0)
+            if (moved.Count <= 0)
             {
-                Volatile.Write(ref _files, files);
-                Cache.SetFiles(_tab.Id, files);
-                foreach (var index in moved)
-                {
-                    filesChanged?.Invoke(new FileListChange(FileListChangeKind.Relocated, files, index, files[index]));
-                }
-                SignalFilesChanged();
+                return moved.ToArray();
             }
+
+            Volatile.Write(ref _files, files);
+            Cache.SetFiles(_tab.Id, files);
+            foreach (var index in moved)
+            {
+                filesChanged?.Invoke(new FileListChange(FileListChangeKind.Relocated, files, index, files[index]));
+            }
+            SignalFilesChanged();
             return moved.ToArray();
         }
     }
@@ -287,7 +384,15 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
     private void Publish(FileInfo[] files, FileListChange change)
     {
         Volatile.Write(ref _files, files);
-        Cache.SetFiles(_tab.Id, files);
+        if (change.Kind is FileListChangeKind.Inserted)
+        {
+            Cache.InsertFile(_tab.Id, files, change.Index);
+        }
+        else
+        {
+            Cache.SetFiles(_tab.Id, files);
+        }
+
         filesChanged?.Invoke(change);
         SignalFilesChanged();
     }
@@ -302,6 +407,14 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
     
     #region Core Navigation Logic
     
+    // A step to another image, backwards when reversed. The cache hears each one, as it loads deepest in the direction
+    // the tab travels; a preload after a change to the list is no step, and tells it nothing
+    private void NoteStep(bool isReversed)
+    {
+        IsReversed = isReversed;
+        Cache.NoteStep(_tab.Id, isReversed);
+    }
+
     // Where the iterator is, told to the tab, which derives whether Next and Prev run from it (ADR-0017)
     private void PublishPosition() => PublishPosition(CurrentIndex, Files.Count);
 
@@ -314,94 +427,117 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
             return;
         }
 
-        if (Settings.ImageScaling.ShowImageSideBySide)
+        var (showsPair, looping) = PairSettings();
+        var (iteration, isReversed) = showsPair
+            ? SideBySidePair.Navigate(from.Index, from.Files.Length, navigateTo, skipAmount, looping)
+            : IterationHelper.GetIteration(from.Index, from.Files.Length, navigateTo, skipAmount, looping);
+        NoteStep(isReversed);
+        if (ShouldNavigateTiffEntry(navigateTo, skipAmount))
         {
-            var (currentIndex, secondaryIndex, isReversed) = SideBySidePair.Navigate(from.Index, from.Files.Length, navigateTo, skipAmount);
-            IsReversed = isReversed;
-            if (ShouldNavigateTiffEntry(navigateTo, skipAmount))
-            {
-                return;
-            }
-
-            if (secondaryIndex is { } secondary)
-            {
-                await IterateToIndicesAsync(from.Files, currentIndex, secondary, ct).ConfigureAwait(false);
-            }
-            else
-            {
-                await IterateToIndexAsync(from.Files, currentIndex, ct).ConfigureAwait(false);
-            }
+            return;
+        }
+        var (primary, partner) = SideBySidePair.PairAt(iteration, from.Files.Length, showsPair, looping);
+        if (partner is { } secondary)
+        {
+            await ShowPairAsync(from.Files, primary, secondary, ct).ConfigureAwait(false);
         }
         else
         {
-            var (iteration, isReversed) = IterationHelper.GetIteration(from.Index, from.Files.Length, navigateTo, skipAmount);
-            IsReversed = isReversed;
-            if (ShouldNavigateTiffEntry(navigateTo, skipAmount))
-            {
-                return;
-            }
-
-            await IterateToIndexAsync(from.Files, iteration, ct).ConfigureAwait(false);
+            await ShowAloneAsync(from.Files, primary, ct).ConfigureAwait(false);
         }
     }
 
     public ValueTask IterateToIndexAsync(int index, CancellationTokenSource ct) =>
-        IterateToIndexAsync(Volatile.Read(ref _files), index, ct);
+        ShowAtAsync(Volatile.Read(ref _files), index, ct);
+
+    /// <summary>
+    /// Shows what a tab shows at <paramref name="index"/>: the image there alone, or with a pair shown (side-by-side or
+    /// comparison), the pair that holds it (ADR-0024).
+    /// </summary>
+    private ValueTask ShowAtAsync(FileInfo[] files, int index, CancellationTokenSource ct)
+    {
+        var (showsPair, looping) = PairSettings();
+        var (primary, partner) = SideBySidePair.PairAt(index, files.Length, showsPair, looping);
+        return partner is { } secondary
+            ? ShowPairAsync(files, primary, secondary, ct)
+            : ShowAloneAsync(files, primary, ct);
+    }
+
+    private (bool ShowsPair, bool Looping) PairSettings() =>
+        _tab.PairSettings();
 
     /// <param name="files">The list <paramref name="index"/> counts in. The file there is shown wherever it is in the
     /// list now, as an archive's extraction inserts pages before it meanwhile.</param>
-    private async ValueTask IterateToIndexAsync(FileInfo[] files, int index, CancellationTokenSource ct)
+    private async ValueTask ShowAloneAsync(FileInfo[] files, int index, CancellationTokenSource ct)
     {
-        if (index < 0 || index >= files.Length)
-        {
-            return;
-        }
-
-        var targetFile = files[index];
         // A single image has no secondary, and a pair that is still loading is no longer the current one
         if (MakeCurrent(files, index, -1) is null)
         {
             return;
         }
+        var targetFile = files[index];
 
         var request = Cache.GetAsync(_tab.Id, targetFile, ct.Token);
-        if (!request.IsCompleted)
+        if (request.IsCompleted)
         {
-            // Still loading, show thumbnail while waiting
-            var ticket = _tab.SetLoading();
-            try
-            {
-                await Task.Run(async () =>
-                {
-                    var thumb = GetThumbnail(targetFile);
-                    if (IsTargetActive(targetFile))
-                    {
-                        _tab.ShowStandIn(thumb);
-                    }
-                    var model = await request.ConfigureAwait(false);
-                    if (model is not null && IsTargetActive(targetFile))
-                    {
-                        UpdateModel(model);
-                    }
-                }, ct.Token).ConfigureAwait(false);
-            }
-            finally
-            {
-                // A step that showed nothing, as when it was cancelled or overtaken, leaves its Loading; one that showed
-                // an image already ended every phase, and a newer load's phase has a newer ticket
-                _tab.EndLoading(ticket);
-            }
+            UpdateModel(await request.ConfigureAwait(false));
             return;
         }
-        UpdateModel(await request.ConfigureAwait(false));
+        // Still loading, show thumbnail while waiting
+        var ticket = _tab.SetLoading();
+        try
+        {
+            await Task.Run(async () =>
+            {
+                var loading = request.AsTask();
+                var thumbnail = QuickThumbnailAsync(targetFile, ct.Token);
+                // An image that is there first is shown as it is: waiting for its thumbnail would only hold it up
+                await Task.WhenAny(loading, thumbnail).ConfigureAwait(false);
+                if (!loading.IsCompleted && await thumbnail.ConfigureAwait(false) is { IsKnown: true } standIn &&
+                    IsTargetActive(targetFile))
+                {
+                    _tab.ShowStandIn(standIn.Thumbnail);
+                }
+                var model = await loading.ConfigureAwait(false);
+                if (model is not null && IsTargetActive(targetFile))
+                {
+                    UpdateModel(model);
+                }
+            }, ct.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            // A step that showed nothing, as when it was cancelled or overtaken, leaves its Loading; one that showed
+            // an image already ended every phase, and a newer load's phase has a newer ticket
+            _tab.EndLoading(ticket);
+        }
     }
     
-    public ValueTask IterateToIndicesAsync(int index, int secondaryIndex, CancellationTokenSource ct) =>
-        IterateToIndicesAsync(Volatile.Read(ref _files), index, secondaryIndex, ct);
+    // The thumbnail the file or the OS already has, null when it has none. Not known when getting it failed or was
+    // cancelled: a Stand-in is optional, so that must neither stop the image from showing nor clear what is shown
+    private async Task<(bool IsKnown, object? Thumbnail)> QuickThumbnailAsync(FileInfo file, CancellationToken ct)
+    {
+        try
+        {
+            var thumbnail = await _thumbnails
+                .GetQuickAsync(file, _tab.Gallery.Look.CurrentValue.ThumbnailHeight, ct)
+                .ConfigureAwait(false);
+            return (true, thumbnail);
+        }
+        catch (OperationCanceledException)
+        {
+            return default;
+        }
+        catch (Exception ex)
+        {
+            DebugHelper.LogDebug(nameof(ImageIterator), nameof(QuickThumbnailAsync), ex);
+            return default;
+        }
+    }
 
-    /// <param name="files">The list the indices count in, as <see cref="IterateToIndexAsync(FileInfo[], int, CancellationTokenSource)"/>
+    /// <param name="files">The list the indices count in, as <see cref="ShowAloneAsync"/>
     /// takes it.</param>
-    private async ValueTask IterateToIndicesAsync(FileInfo[] files, int index, int secondaryIndex, CancellationTokenSource ct)
+    private async ValueTask ShowPairAsync(FileInfo[] files, int index, int secondaryIndex, CancellationTokenSource ct)
     {
         if (index < 0 || index >= files.Length || secondaryIndex < 0 || secondaryIndex >= files.Length)
         {
@@ -501,45 +637,42 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
             Cache.ReleaseImages(_tab.Id);
         }
 
-        if (Settings.ImageScaling.ShowImageSideBySide)
-        {
-            var (iteration,  secondary, _) = SideBySidePair.Navigate(index, Files.Count, 
-                NavigateTo.Next, SkipAmount.None);
-            if (secondary.HasValue)
-            {
-                await IterateToIndicesAsync(iteration, secondary.Value, ct).ConfigureAwait(false);
-            }
-            return;
-        }
         await IterateToIndexAsync(index, ct).ConfigureAwait(false);
-        
     }
 
     public async ValueTask NavigateByIncrementsAsync(SkipAmount skipAmount, bool forwards, CancellationTokenSource ct)
     {
-        var (iteration, isReversed) = IterationHelper.GetIteration(CurrentIndex, Files.Count, forwards ? NavigateTo.Next : NavigateTo.Previous, skipAmount);
-        IsReversed = isReversed;
+        var (iteration, isReversed) = IterationHelper.GetIteration(CurrentIndex, Files.Count,
+            forwards ? NavigateTo.Next : NavigateTo.Previous, skipAmount, PairSettings().Looping);
+        NoteStep(isReversed);
         await SkipToIndexAsync(iteration, ct).ConfigureAwait(false);
     }
 
     public async ValueTask ReloadAsync(bool clearCache = true)
     {
+        // The shown files may have changed on disk, and a FileInfo keeps the size and dates it read before
+        var files = Volatile.Read(ref _files);
+        var shown = FileAt(files, CurrentIndex);
+        var beside = FileAt(files, SecondaryCurrentIndex);
+        shown?.Refresh();
+        beside?.Refresh();
         if (clearCache)
         {
+            // Releasing alone keeps their models in the cache until their disposal delay ends, so the reload would find
+            // and show the old pixels again
+            if (shown is not null)
+            {
+                Cache.Invalidate(shown.FullName);
+            }
+
+            if (beside is not null)
+            {
+                Cache.Invalidate(beside.FullName);
+            }
+
             Cache.ReleaseImages(_tab.Id);
         }
         var ct = _tab.GetTabCancellation();
-        if (Settings.ImageScaling.ShowImageSideBySide)
-        {
-            var (iteration,  secondary, _) = SideBySidePair.Navigate(CurrentIndex, Files.Count,
-                NavigateTo.Next, SkipAmount.None);
-            if (secondary.HasValue)
-            {
-                KeepTheShownPage();
-                await IterateToIndicesAsync(iteration, secondary.Value, ct).ConfigureAwait(false);
-            }
-            return;
-        }
         KeepTheShownPage();
         await IterateToIndexAsync(CurrentIndex, ct).ConfigureAwait(false);
     }
@@ -573,31 +706,17 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
             return;
         }
 
-        int iteration;
-        bool isReversed;
-        if (Settings.ImageScaling.ShowImageSideBySide)
-        {
-            (iteration, var secondary, isReversed) = SideBySidePair.Navigate(from.Index, from.Files.Length, to, SkipAmount.One);
-            IsReversed = isReversed;
-            if (ShouldNavigateTiffEntry(to, SkipAmount.One))
-            {
-                return;
-            }
-
-            if (secondary.HasValue)
-            {
-                await IterateToIndicesAsync(from.Files, iteration, secondary.Value, ct).ConfigureAwait(false);
-            }
-            return;
-        }
-        (iteration, isReversed) = IterationHelper.GetIteration(from.Index, from.Files.Length, to, SkipAmount.One);
-        IsReversed = isReversed;
+        var (showsPair, looping) = PairSettings();
+        var (iteration, isReversed) = showsPair
+            ? SideBySidePair.Navigate(from.Index, from.Files.Length, to, SkipAmount.One, looping)
+            : IterationHelper.GetIteration(from.Index, from.Files.Length, to, SkipAmount.One, looping);
+        NoteStep(isReversed);
         if (ShouldNavigateTiffEntry(to, SkipAmount.One))
         {
             return;
         }
 
-        await IterateToIndexAsync(from.Files, iteration, ct).ConfigureAwait(false);
+        await ShowAtAsync(from.Files, iteration, ct).ConfigureAwait(false);
     }
 
     public void StopRepeatedNavigation()
@@ -657,7 +776,7 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
 
         // How far past the shown file Next goes: to the next file, or to the second of the next pair
         var step = IterationHelper.SkipAmountToInt(skipAmount);
-        var reach = Settings.ImageScaling.ShowImageSideBySide ? step * 2 + 1 : step;
+        var reach = PairSettings().ShowsPair ? step * 2 + 1 : step;
         if (shown.Index + reach < shown.Files.Length || HasNextTiffPage(skipAmount))
         {
             return ValueTask.FromResult<(int, FileInfo[])?>(shown);
@@ -815,11 +934,6 @@ public class ImageIterator(SharedImageCache cache, IThumbnailCache thumbCache, I
         }
         Cache.Preload(_tab.Id, Files[CurrentIndex], IsReversed, _tab.GetTabCancellation().Token);
     }
-
-    private object? GetThumbnail(FileInfo file) =>
-        !_thumbCache.IsEmpty && _thumbCache.TryGet(file.FullName, out var cachedThumb)
-            ? cachedThumb
-            : _thumbnailLoader.GetThumbQuick(file, _tab.ParentWindowContext?.Core);
 
     #endregion
 

@@ -1,3 +1,4 @@
+using PicView.Core.Thumbnailing;
 using System.Collections.Concurrent;
 using PicView.Core.DebugTools;
 using PicView.Core.FileHandling;
@@ -21,9 +22,8 @@ namespace PicView.Core.Navigation;
 /// a path that is not an image to another one goes here too, since that may be a folder.
 /// </param>
 public class FileWatcherService(
-    Func<string, string, int> stringComparer,
     SharedImageCache cache,
-    IThumbnailCache? thumbnailCache = null,
+    Thumbnails? thumbnails = null,
     IFolderEvents? folderEvents = null,
     Action<string, string>? fileRenamed = null,
     Action<string, string>? folderRenamed = null)
@@ -32,7 +32,6 @@ public class FileWatcherService(
     private readonly IFolderEvents _folderEvents = folderEvents ?? new FileSystemFolderEvents();
     private readonly SharedImageCache _cache = cache ?? throw new ArgumentNullException(nameof(cache));
     private readonly Lock _lock = new();
-    private readonly Func<string, string, int> _stringComparer = stringComparer ?? throw new ArgumentNullException(nameof(stringComparer));
 
     // Maps Directory Path -> (Watch, Subscribers)
     private readonly
@@ -90,6 +89,21 @@ public class FileWatcherService(
         }
     }
 
+    /// <inheritdoc />
+    public bool IsWatching(TabViewModel tab, string directory)
+    {
+        if (FileSorting.DirectoryOrders.KeyOf(directory) is not { } key)
+        {
+            return false;
+        }
+
+        lock (_lock)
+        {
+            return _watchers.TryGetValue(key, out var entry) &&
+                   entry.Subscribers.Exists(wr => wr.TryGetTarget(out var watching) && ReferenceEquals(watching, tab));
+        }
+    }
+
     /// <summary>
     /// Starts every folder watch again with the current Include Subdirectories setting, keeping the tabs watching it.
     /// </summary>
@@ -123,17 +137,22 @@ public class FileWatcherService(
                 watch.Deleted.Select(static e => (Kind: FolderChangeKind.Deleted, e.FullPath, OldFullPath: (string?)null)),
                 watch.Renamed.Select(static e => (Kind: FolderChangeKind.Renamed, e.FullPath, OldFullPath: (string?)e.OldFullPath)),
                 watch.Changed.Select(static e => (Kind: FolderChangeKind.Changed, e.FullPath, OldFullPath: (string?)null)))
-            .SubscribeAwait(async (e, ct) =>
-                    await HandleAsync(directory, e.Kind, e.FullPath, e.OldFullPath, ct).ConfigureAwait(false),
-                DebugHelper.LogError(nameof(FileWatcherService), nameof(HandleAsync)));
+            .SubscribeAwait((Self: this, Directory: directory), static async (e, state, ct) =>
+                    await state.Self.HandleAsync(state.Directory, e.Kind, e.FullPath, e.OldFullPath, ct)
+                        .ConfigureAwait(false),
+                DebugHelper.LogError<(FileWatcherService Self, string Directory)>(
+                    nameof(FileWatcherService), nameof(HandleAsync)));
 
-        var folderGoneSub = watch.Gone.SubscribeAwait(async (_, _) =>
-                await FolderGoneAsync(directory).ConfigureAwait(false),
-            DebugHelper.LogError(nameof(FileWatcherService), nameof(FolderGoneAsync)));
+        var folderGoneSub = watch.Gone.SubscribeAwait((Self: this, Directory: directory), static async (_, state, _) =>
+                await state.Self.FolderGoneAsync(state.Directory).ConfigureAwait(false),
+            DebugHelper.LogError<(FileWatcherService Self, string Directory)>(
+                nameof(FileWatcherService), nameof(FolderGoneAsync)));
 
-        var folderMovedSub = watch.Moved.SubscribeAwait(async (newDirectory, _) =>
-                await FolderRenamedAsync(directory, newDirectory).ConfigureAwait(false),
-            DebugHelper.LogError(nameof(FileWatcherService), nameof(FolderRenamedAsync)));
+        var folderMovedSub = watch.Moved.SubscribeAwait((Self: this, Directory: directory),
+            static async (newDirectory, state, _) =>
+                await state.Self.FolderRenamedAsync(state.Directory, newDirectory).ConfigureAwait(false),
+            DebugHelper.LogError<(FileWatcherService Self, string Directory)>(
+                nameof(FileWatcherService), nameof(FolderRenamedAsync)));
 
         return (watch, Disposable.Combine(fileSub, folderGoneSub, folderMovedSub));
     }
@@ -170,7 +189,7 @@ public class FileWatcherService(
         folderRenamed?.Invoke(directory, newDirectory);
 
         var change = new FolderChange(FolderChangeKind.FolderRenamed, new FileInfo(newDirectory), directory,
-            new FileDetailsSource(new FileInfo(newDirectory), waitUntilReady: false), _stringComparer);
+            new FileDetailsSource(new FileInfo(newDirectory), waitUntilReady: false));
         foreach (var tab in SubscribersOf(newDirectory))
         {
             try
@@ -243,8 +262,9 @@ public class FileWatcherService(
         }
 
         var stalePath = kind is FolderChangeKind.Renamed ? oldFullPath ?? fullPath : fullPath;
-        thumbnailCache?.Remove(stalePath);
+        // The image first, so a thumbnail made after the thumbnail is forgotten does not scale the old image down
         _cache.Invalidate(stalePath);
+        thumbnails?.Forget(stalePath);
 
         // A rename reaches every history before any tab follows it. The tab that shows the file records it under its new
         // name, which a history that doesn't know the name yet takes for a new view, dropping its entries after the cursor
@@ -271,7 +291,7 @@ public class FileWatcherService(
 
         var file = new FileInfo(fullPath);
         var change = new FolderChange(kind, file, oldFullPath,
-            new FileDetailsSource(file, waitUntilReady: kind is not FolderChangeKind.Deleted), _stringComparer);
+            new FileDetailsSource(file, waitUntilReady: kind is not FolderChangeKind.Deleted));
 
         foreach (var tab in SubscribersOf(directory))
         {

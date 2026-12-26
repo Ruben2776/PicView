@@ -66,7 +66,9 @@ public sealed class PrintJob : IDisposable
         ISavePathPicker pdfPathPicker, PrintWindowProperties? remembered, Action closeWindow)
     {
         var job = new PrintJob(vm, systemPrinters, pdfPathPicker, preview, closeWindow);
-        preview.CancelCommand.Subscribe(_ => Dispatcher.UIThread.Post(closeWindow)).AddTo(job._subscriptions);
+        preview.CancelCommand.Subscribe(closeWindow, static (_, close) => Dispatcher.UIThread.Post(close),
+                DebugHelper.LogError<Action>(nameof(PrintJob), nameof(PrintPreviewViewModel.CancelCommand)))
+            .AddTo(job._subscriptions);
         job.Loaded = Task.Run(() => job.LoadPreviewAsync(remembered));
         return job;
     }
@@ -248,34 +250,41 @@ public sealed class PrintJob : IDisposable
 
         Observable.Merge(imageChanges, settingChanges)
             .ObserveOnThreadPool()
-            .SubscribeAwait(async (_, ct) => await RefreshPreviewAsync(ct).ConfigureAwait(false),
-                DebugHelper.LogError(nameof(PrintJob), nameof(RefreshPreviewAsync)), AwaitOperation.Switch, false)
+            .SubscribeAwait(this,
+                static async (_, self, ct) => await self.RefreshPreviewAsync(ct).ConfigureAwait(false),
+                DebugHelper.LogError<PrintJob>(nameof(PrintJob), nameof(RefreshPreviewAsync)),
+                AwaitOperation.Switch, false)
             .AddTo(_subscriptions);
 
         Observable.Merge(
                 settingChanges,
                 _settings.Printer.Skip(1).AsUnitObservable(),
                 _settings.Copies.Skip(1).AsUnitObservable())
-            .Subscribe(_ => _preview!.CanReset.Value = !_settings.Matches(_defaults))
+            .Subscribe(this,
+                static (_, self) => self._preview!.CanReset.Value = !self._settings.Matches(self._defaults),
+                DebugHelper.LogError<PrintJob>(nameof(PrintJob), nameof(PrintPreviewViewModel.CanReset)))
             .AddTo(_subscriptions);
 
         _settings.Printer.Skip(1)
             .Where(static printer => printer is not null)
             .DistinctUntilChanged()
             .ObserveOnThreadPool()
-            .SubscribeAwait(async (printer, ct) => await RefreshPaperSizesAsync(printer!, ct).ConfigureAwait(false),
-                DebugHelper.LogError(nameof(PrintJob), nameof(RefreshPaperSizesAsync)), AwaitOperation.Switch, false)
+            .SubscribeAwait(this,
+                static async (printer, self, ct) =>
+                    await self.RefreshPaperSizesAsync(printer!, ct).ConfigureAwait(false),
+                DebugHelper.LogError<PrintJob>(nameof(PrintJob), nameof(RefreshPaperSizesAsync)),
+                AwaitOperation.Switch, false)
             .AddTo(_subscriptions);
 
         _preview!.PrintCommand
-            .SubscribeAwait(async (_, _) => await SendAsync().ConfigureAwait(false),
-                DebugHelper.LogError(nameof(PrintJob), nameof(SendAsync)), AwaitOperation.Drop)
+            .SubscribeAwait(this, static async (_, self, _) => await self.SendAsync().ConfigureAwait(false),
+                DebugHelper.LogError<PrintJob>(nameof(PrintJob), nameof(SendAsync)), AwaitOperation.Drop)
             .AddTo(_subscriptions);
 
         _preview.ResetCommand
             .ObserveOnThreadPool()
-            .SubscribeAwait(async (_, ct) => await ResetAsync(ct).ConfigureAwait(false),
-                DebugHelper.LogError(nameof(PrintJob), nameof(ResetAsync)), AwaitOperation.Switch, false)
+            .SubscribeAwait(this, static async (_, self, ct) => await self.ResetAsync(ct).ConfigureAwait(false),
+                DebugHelper.LogError<PrintJob>(nameof(PrintJob), nameof(ResetAsync)), AwaitOperation.Switch, false)
             .AddTo(_subscriptions);
     }
 

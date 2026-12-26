@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Diagnostics;
 using ImageMagick;
 using ObservableCollections;
 using PicView.Core.Extensions;
@@ -6,9 +7,10 @@ using PicView.Core.Gallery;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
-using PicView.Core.Navigation.Interfaces;
+using PicView.Core.Thumbnailing;
 using PicView.Core.ViewModels;
 using PicView.Tests.Navigation;
+using PicView.Tests.Thumbnailing;
 using R3;
 
 namespace PicView.Tests.Gallery;
@@ -20,8 +22,9 @@ namespace PicView.Tests.Gallery;
 [Collection("Sequential")]
 public class GalleryFollowsFilesTests : IDisposable
 {
-    private readonly SharedImageCache _cache = new(static f => ValueTask.FromResult(new ImageModel { FileInfo = f }));
-    private readonly RecordingThumbnailCache _thumbnails = new();
+    private readonly SharedImageCache _cache = new(static f => new ImageModel { FileInfo = f });
+    // Gives no thumbnails of its own, so a thumbnail it returns is one a tab keeps
+    private readonly Thumbnails _thumbnails;
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "PicViewGalleryTests_" + Guid.NewGuid());
 
     public GalleryFollowsFilesTests()
@@ -30,6 +33,7 @@ public class GalleryFollowsFilesTests : IDisposable
         SetDefaults();
         TranslationManager.LoadLanguage("en");
         Directory.CreateDirectory(_directory);
+        _thumbnails = TestTabServices.NoThumbnails(_cache);
     }
 
     [Fact]
@@ -86,11 +90,14 @@ public class GalleryFollowsFilesTests : IDisposable
         await WaitUntilLoadedAsync(tab, "a.jpg", "b.jpg");
         Hide(tab);
 
+        _thumbnails.Keep(tab.Id, new FileInfo("kept.jpg").FullName, new object(), 100);
+        Assert.True(await IsKeptAsync("kept.jpg"));
+
         tab.ImageIterator.Initialize(await FilesAsync(Path.Combine("other", "c.jpg")));
         await IdleAsync(tab);
 
         Assert.Empty(tab.Gallery.GalleryItems);
-        Assert.Contains(tab.Id, _thumbnails.RemovedOwners);
+        Assert.False(await IsKeptAsync("kept.jpg"));
         Show(tab);
         await WaitUntilLoadedAsync(tab, "c.jpg");
     }
@@ -156,7 +163,7 @@ public class GalleryFollowsFilesTests : IDisposable
         var tab = await LoadedTabAsync("a.jpg", "c.jpg");
         var inserted = (await FilesAsync("b.jpg"))[0];
 
-        tab.ImageIterator.Insert(inserted, string.CompareOrdinal);
+        tab.ImageIterator.Insert(inserted);
         await IdleAsync(tab);
 
         AssertItems(tab, "a.jpg", "b.jpg", "c.jpg");
@@ -168,7 +175,7 @@ public class GalleryFollowsFilesTests : IDisposable
         var tab = CreateTab();
         tab.ImageIterator.Initialize(await FilesAsync("a.jpg"));
 
-        tab.ImageIterator.Insert((await FilesAsync("b.jpg"))[0], string.CompareOrdinal);
+        tab.ImageIterator.Insert((await FilesAsync("b.jpg"))[0]);
         await IdleAsync(tab);
 
         Assert.Empty(tab.Gallery.GalleryItems);
@@ -187,7 +194,7 @@ public class GalleryFollowsFilesTests : IDisposable
         await WaitUntilAsync(() => tab.Gallery.GalleryItems.Count == 300);
         var items = tab.Gallery.GalleryItems.ToArray();
 
-        tab.ImageIterator.Insert(inserted, string.CompareOrdinal);
+        tab.ImageIterator.Insert(inserted);
         await IdleAsync(tab);
         reader.Release();
 
@@ -211,7 +218,7 @@ public class GalleryFollowsFilesTests : IDisposable
         tab.ImageIterator.Initialize(files);
         await WaitUntilAsync(() => tab.Gallery.LoadingState is GalleryLoadingState.Starting);
 
-        tab.ImageIterator.Insert(inserted, string.CompareOrdinal);
+        tab.ImageIterator.Insert(inserted);
         await IdleAsync(tab);
         reader.Release();
 
@@ -264,7 +271,7 @@ public class GalleryFollowsFilesTests : IDisposable
         var tab = await LoadedTabAsync("a.jpg", "b.jpg");
         var renamed = (await FilesAsync("c.jpg"))[0];
 
-        tab.ImageIterator.Move(Path.Combine(_directory, "a.jpg"), renamed, string.CompareOrdinal);
+        tab.ImageIterator.Move(Path.Combine(_directory, "a.jpg"), renamed);
         await IdleAsync(tab);
 
         AssertItems(tab, "b.jpg", "c.jpg");
@@ -281,7 +288,7 @@ public class GalleryFollowsFilesTests : IDisposable
         }
         var file = new FileInfo(path);
 
-        tab.ImageIterator.Insert(file, string.CompareOrdinal, new FileDetailsSource(file, waitUntilReady: false));
+        tab.ImageIterator.Insert(file, new FileDetailsSource(file, waitUntilReady: false));
         await IdleAsync(tab);
         var item = tab.Gallery.GalleryItems[1];
 
@@ -305,6 +312,53 @@ public class GalleryFollowsFilesTests : IDisposable
 
         Assert.Equal(renamed, tab.Gallery.GalleryItems[1].FileInfo!.DirectoryName);
         Assert.Same(thumbnail, tab.Gallery.GalleryItems[1].Image.Value);
+    }
+
+    [Fact]
+    public async Task RenamedFolder_ItemShowingATileThumbnail_KeepsNoTileSizedBitmapInTheTabsStore()
+    {
+        // A budget of one Tile Thumbnail at 600, so the next one pushes the moved one out
+        var thumbnails = new Thumbnails(new FakeThumbnailDecoder(), _cache, tileBudgetInBytes: 600 * 1000);
+        Directory.CreateDirectory(Path.Combine(_directory, "sub"));
+        var tab = await LoadedTabAsync(thumbnails, "a.jpg", Path.Combine("sub", "b.jpg"));
+        var item = tab.Gallery.GalleryItems[1];
+        var small = await thumbnails.GetAsync(item.FileInfo!, tab.Gallery.Look.CurrentValue.ThumbnailHeight, tab.Id,
+            TestContext.Current.CancellationToken);
+        var tile = await item.LoadTileThumbnailAsync(600, TestContext.Current.CancellationToken);
+        item.Image.Value = tile;
+        item.TileHeightShown = 600;
+        var renamed = Path.Combine(_directory, "renamed");
+        Directory.Move(Path.Combine(_directory, "sub"), renamed);
+
+        tab.ImageIterator.RenameFolder(Path.Combine(_directory, "sub"), renamed);
+        await IdleAsync(tab);
+
+        var moved = tab.Gallery.GalleryItems[1];
+        Assert.NotSame(item, moved);
+        Assert.Same(tile, moved.Image.Value);
+        Assert.Equal(600u, moved.TileHeightShown);
+        // The tab's store holds the small one under the new path, not the tile
+        Assert.Same(small, await thumbnails.GetAsync(moved.FileInfo!, tab.Gallery.Look.CurrentValue.ThumbnailHeight, tab.Id,
+            TestContext.Current.CancellationToken));
+        Assert.True(moved.TryGetKeptThumbnail(out var kept, out var tileHeight));
+        Assert.Same(tile, kept);
+        Assert.Equal(600u, tileHeight);
+
+        // Once the tier lets go of the moved Tile Thumbnail, what is kept for the item is the small one
+        await tab.Gallery.GalleryItems[0].LoadTileThumbnailAsync(600, TestContext.Current.CancellationToken);
+        Assert.True(moved.TryGetKeptThumbnail(out var afterEviction, out var heightAfterEviction));
+        Assert.Same(small, afterEviction);
+        Assert.Equal(0u, heightAfterEviction);
+    }
+
+    [Fact]
+    public void ItemOutsideAGallery_HasNothingKeptAndLoadsNoTileThumbnail()
+    {
+        var item = new GalleryItemViewModel { FileInfo = new FileInfo("a.jpg") };
+
+        Assert.False(item.TryGetKeptThumbnail(out _, out _));
+        Assert.True(item.LoadTileThumbnailAsync(600, CancellationToken.None).IsCompleted);
+        Assert.Equal(0u, item.TileHeightShown);
     }
 
     [Fact]
@@ -350,7 +404,7 @@ public class GalleryFollowsFilesTests : IDisposable
     public async Task FilesListed_TheChangeCarriesTheCurrentIndex()
     {
         var changes = new List<FileListChange>();
-        using var iterator = new ImageIterator(_cache, _thumbnails, new MockThumbnailLoader(), CreateTab(), changes.Add);
+        using var iterator = new ImageIterator(_cache, TestTabServices.NoThumbnails(_cache), CreateTab(), changes.Add);
 
         iterator.Initialize(await FilesAsync("a.jpg", "b.jpg", "c.jpg"), 2);
 
@@ -425,7 +479,7 @@ public class GalleryFollowsFilesTests : IDisposable
     {
         var tab = CreateTab();
         var reader = UseRecordingReader(tab);
-        reader.DetailsOf = name => name == "045.jpg" ? null : new GalleryFileDetails(200, 100, null);
+        reader.DetailsOf = name => name == "045.jpg" ? null : new GalleryFileDetails(200, 100);
         Show(tab);
 
         tab.ImageIterator.Initialize(await FilesAsync(Names(0, 50)));
@@ -440,7 +494,7 @@ public class GalleryFollowsFilesTests : IDisposable
     {
         var tab = CreateTab();
         var reader = UseRecordingReader(tab);
-        reader.DetailsOf = name => name == "000.jpg" ? null : new GalleryFileDetails(200, 100, null);
+        reader.DetailsOf = name => name == "000.jpg" ? null : new GalleryFileDetails(200, 100);
         reader.Pause(afterReads: 41); // the current image and the 20 files on each side, read before the items are added
         Show(tab);
 
@@ -521,7 +575,7 @@ public class GalleryFollowsFilesTests : IDisposable
         var reader = UseRecordingReader(tab);
         reader.DetailsOf = name => name == "100.jpg"
             ? throw new IOException("Cannot read")
-            : new GalleryFileDetails(200, 100, null);
+            : new GalleryFileDetails(200, 100);
         Show(tab);
 
         // Initialize sets the tab's index only after it lists the files, and the first batch is read around that index
@@ -536,9 +590,229 @@ public class GalleryFollowsFilesTests : IDisposable
         Assert.Equal(81, tab.Gallery.GalleryItems.Count(item => item.Details is not null));
     }
 
-    private TabViewModel CreateTab()
+    [Fact]
+    public async Task Load_ReadsOneFileAtATime()
     {
-        var tab = new TabViewModel(null!, TestTabServices.For(_cache, _thumbnails, new MockThumbnailLoader()))
+        // ImageMagick serializes its reads, so reading files in parallel only queues them behind each other
+        var tab = CreateTab();
+        Show(tab);
+        var reader = new OverlapCountingReader();
+        tab.GalleryCoordinator!.ReadDetails = reader.Read;
+        var names = Names(1, 100);
+
+        tab.ImageIterator.Initialize(await FilesAsync(names));
+        await WaitUntilLoadedAsync(tab, names);
+
+        Assert.Equal(1, reader.MostAtOnce);
+    }
+
+    [Fact]
+    public async Task LoadThumbnailAsync_OfALoadedItem_GivesTheMadeThumbnailAndKeepsIt()
+    {
+        var decoder = new FakeThumbnailDecoder();
+        var tab = new TabViewModel(null!, TestTabServices.For(_cache, new Thumbnails(decoder, _cache)))
+        {
+            Model = new ImageModel { FileInfo = new FileInfo(Path.Combine(_directory, "shown.jpg")) }
+        };
+        tab.Initialize();
+        Show(tab);
+        tab.ImageIterator.Initialize(await FilesAsync("a.jpg"));
+        await WaitUntilLoadedAsync(tab, "a.jpg");
+        var item = tab.Gallery.GalleryItems[0];
+
+        var loaded = await item.LoadThumbnailAsync(TestContext.Current.CancellationToken);
+        var again = await item.LoadThumbnailAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("decode", Assert.IsType<FakeThumbnail>(loaded).Source);
+        Assert.Same(loaded, again);
+        Assert.Single(decoder.Calls, "decode:a.jpg");
+    }
+
+    [Fact]
+    public async Task LoadThumbnailAsync_WithAFreeSlot_MakesTheThumbnailOffTheCallersThread()
+    {
+        // The gallery asks for a thumbnail from the UI thread, during layout, and making one can block for seconds
+        var decoder = new CallerRecordingThumbnailDecoder();
+        var tab = new TabViewModel(null!, TestTabServices.For(_cache, new Thumbnails(decoder, _cache)))
+        {
+            Model = new ImageModel { FileInfo = new FileInfo(Path.Combine(_directory, "shown.jpg")) }
+        };
+        tab.Initialize();
+        Show(tab);
+        tab.ImageIterator.Initialize(await FilesAsync("a.jpg"));
+        await WaitUntilLoadedAsync(tab, "a.jpg");
+        var item = tab.Gallery.GalleryItems[0];
+
+        CallerRecordingThumbnailDecoder.IsCallersThread = true;
+        ValueTask<object?> pending;
+        try
+        {
+            pending = item.LoadThumbnailAsync(TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            CallerRecordingThumbnailDecoder.IsCallersThread = false;
+        }
+        await pending;
+
+        Assert.False(decoder.RanOnCallersThread);
+    }
+
+    [Fact]
+    public async Task LoadThumbnailAsync_BadgesShownAndInView_DetectsTheMotionPhoto()
+    {
+        Settings.Gallery.ShowMotionPhotoBadges = true;
+        var decoder = new FakeThumbnailDecoder();
+        var item = await LoadedMotionPhotoAsync(decoder);
+        using var gate = new ManualResetEventSlim(false);
+        decoder.DecodeGate = gate;
+
+        // Decoding is held until the load waits for it. A thumbnail that is there at once counts as a kept one, whose
+        // badge is detected in the background after the load has returned
+        var pending = item.LoadThumbnailAsync(TestContext.Current.CancellationToken);
+        gate.Set();
+        await pending;
+
+        Assert.True(item.IsMotionPhoto.Value);
+        Assert.True(item.IsMotionPhotoChecked);
+    }
+
+    [Fact]
+    public async Task LoadThumbnailAsync_BadgesHidden_DoesNotDetect()
+    {
+        Settings.Gallery.ShowMotionPhotoBadges = false;
+        var item = await LoadedMotionPhotoAsync(new FakeThumbnailDecoder());
+
+        await item.LoadThumbnailAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(item.IsMotionPhoto.Value);
+        Assert.False(item.IsMotionPhotoChecked);
+    }
+
+    [Fact]
+    public async Task LoadThumbnailAsync_ScrolledOutWhileDecoding_DetectsOnlyOnceShownAgain()
+    {
+        Settings.Gallery.ShowMotionPhotoBadges = true;
+        var decoder = new FakeThumbnailDecoder();
+        var item = await LoadedMotionPhotoAsync(decoder);
+        using var gate = new ManualResetEventSlim(false);
+        decoder.DecodeGate = gate;
+        using var cts = new CancellationTokenSource();
+
+        var pending = item.LoadThumbnailAsync(cts.Token);
+        await cts.CancelAsync();
+        gate.Set();
+        var thumbnail = await pending;
+
+        // Decoded, as decoding had begun, but the badge waits for the item to be shown
+        Assert.NotNull(thumbnail);
+        Assert.False(item.IsMotionPhotoChecked);
+
+        // Shown again: the kept thumbnail comes back at once, and the badge is detected off the caller's thread
+        Assert.Same(thumbnail, await item.LoadThumbnailAsync(TestContext.Current.CancellationToken));
+        await WaitUntilAsync(() => item.IsMotionPhotoChecked);
+        Assert.True(item.IsMotionPhoto.Value);
+    }
+
+    /// <summary>
+    /// A loaded gallery of one Google-style motion photo, its video after the JPEG bytes and its XMP saying so.
+    /// </summary>
+    private async Task<GalleryItemViewModel> LoadedMotionPhotoAsync(FakeThumbnailDecoder decoder)
+    {
+        var video = MotionPhoto.MotionPhotoFixtures.BuildMp4Head(64);
+        var file = MotionPhoto.MotionPhotoFixtures.CreateEmbeddedMotionPhoto(_directory, "a.jpg", video,
+            MotionPhoto.MotionPhotoFixtures.NewStandardXmp(video.Length));
+        var tab = new TabViewModel(null!, TestTabServices.For(_cache, new Thumbnails(decoder, _cache)))
+        {
+            Model = new ImageModel { FileInfo = new FileInfo(Path.Combine(_directory, "shown.jpg")) }
+        };
+        tab.Initialize();
+        Show(tab);
+        tab.ImageIterator.Initialize([file]);
+        await WaitUntilLoadedAsync(tab, "a.jpg");
+        return tab.Gallery.GalleryItems[0];
+    }
+
+    #region File limit
+
+    [Fact]
+    public async Task FilesListed_AtTheLimit_HidesTheGalleryAndLoadsNothing()
+    {
+        Settings.Gallery.HideGalleryAtFileCount = 3;
+        var tab = CreateTab();
+        Show(tab);
+
+        tab.ImageIterator.Initialize(await FilesAsync("a.jpg", "b.jpg", "c.jpg"));
+        await IdleAsync(tab);
+
+        Assert.Equal(GalleryMode.Closed, tab.Gallery.ShownMode.Value);
+        Assert.Equal(GalleryMode.Docked, tab.Gallery.Mode.Value);
+        Assert.Empty(tab.Gallery.GalleryItems);
+        Assert.Equal(GalleryLoadingState.NotLoaded, tab.Gallery.LoadingState);
+    }
+
+    [Fact]
+    public async Task FilesListed_OneUnderTheLimit_ShowsTheGalleryAndLoads()
+    {
+        Settings.Gallery.HideGalleryAtFileCount = 3;
+        var tab = CreateTab();
+        Show(tab);
+
+        tab.ImageIterator.Initialize(await FilesAsync("a.jpg", "b.jpg"));
+
+        await WaitUntilLoadedAsync(tab, "a.jpg", "b.jpg");
+        Assert.Equal(GalleryMode.Docked, tab.Gallery.ShownMode.Value);
+    }
+
+    [Fact]
+    public async Task FilesListed_LimitBelowOne_IsNoLimit()
+    {
+        Settings.Gallery.HideGalleryAtFileCount = -1;
+        var tab = CreateTab();
+        Show(tab);
+
+        tab.ImageIterator.Initialize(await FilesAsync("a.jpg", "b.jpg"));
+
+        await WaitUntilLoadedAsync(tab, "a.jpg", "b.jpg");
+    }
+
+    [Fact]
+    public async Task FileInserted_CrossingTheLimit_HidesTheGalleryAndDropsTheItems()
+    {
+        Settings.Gallery.HideGalleryAtFileCount = 3;
+        var tab = await LoadedTabAsync("a.jpg", "c.jpg");
+        _thumbnails.Keep(tab.Id, new FileInfo("kept.jpg").FullName, new object(), 100);
+        Assert.True(await IsKeptAsync("kept.jpg"));
+
+        tab.ImageIterator.Insert((await FilesAsync("b.jpg"))[0]);
+        await IdleAsync(tab);
+
+        Assert.Equal(GalleryMode.Closed, tab.Gallery.ShownMode.Value);
+        Assert.Empty(tab.Gallery.GalleryItems);
+        Assert.Equal(GalleryLoadingState.NotLoaded, tab.Gallery.LoadingState);
+        Assert.False(await IsKeptAsync("kept.jpg"));
+    }
+
+    [Fact]
+    public async Task FileRemoved_BackUnderTheLimit_ShowsTheGalleryAndLoads()
+    {
+        Settings.Gallery.HideGalleryAtFileCount = 3;
+        var tab = CreateTab();
+        Show(tab);
+        tab.ImageIterator.Initialize(await FilesAsync("a.jpg", "b.jpg", "c.jpg"));
+        await IdleAsync(tab);
+
+        tab.ImageIterator.Remove(Path.Combine(_directory, "b.jpg"));
+
+        await WaitUntilLoadedAsync(tab, "a.jpg", "c.jpg");
+        Assert.Equal(GalleryMode.Docked, tab.Gallery.ShownMode.Value);
+    }
+
+    #endregion
+
+    private TabViewModel CreateTab(Thumbnails? thumbnails = null)
+    {
+        var tab = new TabViewModel(null!, TestTabServices.For(_cache, thumbnails ?? _thumbnails))
         {
             Model = new ImageModel { FileInfo = new FileInfo(Path.Combine(_directory, "shown.jpg")) }
         };
@@ -546,9 +820,11 @@ public class GalleryFollowsFilesTests : IDisposable
         return tab;
     }
 
-    private async Task<TabViewModel> LoadedTabAsync(params string[] names)
+    private Task<TabViewModel> LoadedTabAsync(params string[] names) => LoadedTabAsync(null, names);
+
+    private async Task<TabViewModel> LoadedTabAsync(Thumbnails? thumbnails, params string[] names)
     {
-        var tab = CreateTab();
+        var tab = CreateTab(thumbnails);
         Show(tab);
         tab.ImageIterator.Initialize(await FilesAsync(names));
         await WaitUntilLoadedAsync(tab, names.Select(Path.GetFileName).ToArray()!);
@@ -645,22 +921,31 @@ public class GalleryFollowsFilesTests : IDisposable
         }
     }
 
-    private sealed class RecordingThumbnailCache : IThumbnailCache
-    {
-        public List<uint> RemovedOwners { get; } = [];
+    // Whether a thumbnail of the path is kept: the suite's thumbnails give none of their own
+    private async Task<bool> IsKeptAsync(string path) =>
+        await _thumbnails.GetQuickAsync(new FileInfo(path), 100) is not null;
 
-        public void Add(uint ownerId, string path, object thumbnail) { }
-        public bool TryGet(string path, out object? thumbnail) { thumbnail = null; return false; }
-        public void Remove(string path) { }
-        public void RemoveOwner(uint ownerId) => RemovedOwners.Add(ownerId);
-        public bool IsEmpty => true;
-    }
-
-    private sealed class MockThumbnailLoader : IThumbnailLoader
+    /// <summary>Records whether it was asked to decode on the thread that marked itself as the caller.</summary>
+    private sealed class CallerRecordingThumbnailDecoder : IThumbnailDecoder
     {
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null, MagickImage? magick = null) => ValueTask.FromResult<object?>(null);
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
+        [ThreadStatic]
+        public static bool IsCallersThread;
+
+        public bool? RanOnCallersThread { get; private set; }
+
+        public object? GetReadyMade(FileInfo file, uint height) => null;
+
+        public object? Decode(FileInfo file, uint height)
+        {
+            RanOnCallersThread = IsCallersThread;
+            return new object();
+        }
+
+        public object? DecodeWithoutReadyMade(FileInfo file, uint height) => null;
+
+        public long SizeInBytes(object thumbnail) => 0;
+
+        public object? ScaleDown(object image, uint height) => null;
     }
 
     private sealed class MockFrameProvider : FrameProvider
@@ -681,7 +966,7 @@ public class GalleryFollowsFilesTests : IDisposable
         private int _started;
         private int _readsBeforePause = int.MaxValue;
 
-        public Func<string, GalleryFileDetails?> DetailsOf { get; set; } = _ => new GalleryFileDetails(200, 100, null);
+        public Func<string, GalleryFileDetails?> DetailsOf { get; set; } = _ => new GalleryFileDetails(200, 100);
 
         /// <summary>How many reads have begun, held ones included.</summary>
         public int Started => Volatile.Read(ref _started);
@@ -716,6 +1001,38 @@ public class GalleryFollowsFilesTests : IDisposable
                 _reads.Add(file.Name);
             }
             return DetailsOf(file.Name);
+        }
+    }
+
+    /// <summary>
+    /// Stands in for reading files and counts how many reads are in flight at once. Each read takes a moment, so reads
+    /// started together overlap.
+    /// </summary>
+    private sealed class OverlapCountingReader
+    {
+        private int _inFlight;
+        private int _mostAtOnce;
+
+        /// <summary>The most reads that were in flight at the same time.</summary>
+        public int MostAtOnce => Volatile.Read(ref _mostAtOnce);
+
+        public GalleryFileDetails? Read(FileInfo file)
+        {
+            var inFlight = Interlocked.Increment(ref _inFlight);
+            int mostAtOnce;
+            while ((mostAtOnce = Volatile.Read(ref _mostAtOnce)) < inFlight &&
+                   Interlocked.CompareExchange(ref _mostAtOnce, inFlight, mostAtOnce) != mostAtOnce)
+            {
+            }
+
+            var started = Stopwatch.GetTimestamp();
+            while (Stopwatch.GetElapsedTime(started).TotalMicroseconds < 200)
+            {
+                Thread.SpinWait(50);
+            }
+
+            Interlocked.Decrement(ref _inFlight);
+            return new GalleryFileDetails(200, 100);
         }
     }
 }

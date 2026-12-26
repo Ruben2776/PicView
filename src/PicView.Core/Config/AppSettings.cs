@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using PicView.Core.Gallery;
 
 // ReSharper disable All
@@ -19,6 +20,25 @@ public class AppSettings
     public Zoom? Zoom { get; set; }
     public StartUp? StartUp { get; set; }
     public Navigation? Navigation { get; set; }
+    public AnimationSettings? Animation { get; set; }
+}
+
+/// <summary>
+/// Which of PicView's animations are turned off. Every animation is on by default.
+/// </summary>
+public class AnimationSettings
+{
+    /// <summary>Whether the gallery opens, closes and changes mode at once, without its tween.</summary>
+    public bool DisableGalleryAnimation { get; set; } = false;
+
+    /// <summary>Whether copying skips the dark flash over the image.</summary>
+    public bool DisableCopyAnimation { get; set; } = false;
+
+    /// <summary>Whether the hover bar, click arrows, gallery icon and alt buttons show and hide at once, without fading.</summary>
+    public bool DisableFadeAnimation { get; set; } = false;
+
+    /// <summary>Whether pop-up dialogs, the drop-down menu and tooltips show and hide at once, without animating.</summary>
+    public bool DisableMenuAnimation { get; set; } = false;
 }
 
 public class WindowProperties
@@ -104,6 +124,14 @@ public class WindowProperties
     public bool KeepCentered { get; set; } = false;
 
     /// <summary>
+    /// Whether zooming resizes the window, so it takes the size of the zoomed image.
+    /// </summary>
+    /// <remarks>
+    /// Only applies when <see cref="AutoFit"/> is <c>true</c>.
+    /// </remarks>
+    public bool ZoomResizesWindow { get; set; } = false;
+
+    /// <summary>
     /// The vertical spacing between the taskbar, or the dock, and the top of the window.
     /// </summary>
     /// <remarks>
@@ -136,12 +164,29 @@ public class UIProperties
     public bool ShowAltInterfaceButtons { get; set; } = true;
 
     /// <summary>
+    /// How every main window's titlebar looks. Stored as a number.
+    /// </summary>
+    public TitlebarStyle TitlebarStyle { get; set; } = TitlebarStyle.Standard;
+
+    /// <summary>Whether the Crop tool window is shown while cropping.</summary>
+    public bool ShowCropWindow { get; set; } = true;
+    public bool ShowSizePreview { get; set; } = true;
+    public bool HideSizePreviewWhenWindowIsOpen { get; set; } = true;
+
+    /// <summary>
     /// Indicates whether the bottom navigation bar is displayed within the application UI.
     /// </summary>
     /// <remarks>
     /// If <see cref="ShowInterface"/> is <c>false</c> it will be hidden regardless.
     /// </remarks>
     public bool ShowBottomNavBar { get; set; } = true;
+
+    /// <summary>
+    /// The bottom bar's buttons, in order, by their <see cref="ToolbarButtonIds"/>. Null is the default layout,
+    /// <see cref="ToolbarButtonIds.Default"/>. Ids that are not known are skipped.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? ToolbarButtons { get; set; }
 
     public bool ShowHoverNavigationBar { get; set; } = true;
 
@@ -173,17 +218,15 @@ public class UIProperties
     public int BgColorChoice { get; set; } = 0;
 
     /// <summary>
-    /// Gets or sets the time interval, in milliseconds, for the slideshow transition in the application's UI.
-    /// Determines how long each slide is displayed during a slideshow.
+    /// Where a file that is opened from outside the current view goes. Stored as a number.
     /// </summary>
-    public double SlideShowTimer { get; set; } = 5000;
+    public OpeningMode OpeningMode { get; set; } = OpeningMode.NewWindow;
 
     /// <summary>
-    /// Determines whether the application should open pictures in the same window
-    /// or open a new window for each action.
-    /// When set to true, all actions are handled within the existing application window.
+    /// Read only to migrate it; see <see cref="OpeningMode"/>.
     /// </summary>
-    public bool OpenInSameWindow { get; set; } = false;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OpenInSameWindow { get; set; }
 
     /// <summary>
     /// Determines whether a confirmation dialog is displayed when the Escape key is pressed.
@@ -201,6 +244,18 @@ public class UIProperties
     public bool ShowPermanentDeletionConfirmation { get; set; } = true;
 
     /// <summary>
+    /// Whether saving, cropping, resizing, converting and optimizing send the file they write over or replace to the
+    /// Recycle Bin (Trash). When false the file is written over, or deleted, with no copy kept.
+    /// </summary>
+    public bool RecycleOnSave { get; set; } = true;
+
+    /// <summary>
+    /// Whether a picture whose GPano metadata declares a spherical panorama
+    /// is opened as a sphere by itself, without the user asking for it. A plain 2:1 picture stays flat.
+    /// </summary>
+    public bool AutoRecognizePanorama { get; set; } = true;
+
+    /// <summary>
     /// Indicates whether the application limits the background color to just behind the picture.
     /// </summary>
     public bool IsConstrainBackgroundColorEnabled { get; set; } = false;
@@ -211,12 +266,7 @@ public class UIProperties
     public bool ShowPrintPreview { get; set; } = true;
 
     /// <summary>
-    /// Shows the "Set as Wallpaper" option int the menus.
-    /// </summary>
-    public bool ShowSetAsWallpaper { get; set; } = true;
-    
-    /// <summary>
-    /// 0 => None, 1 => Reset zoom, 2 => Toggle fullscreen
+    /// 0 => None, 1 => Reset zoom, 2 => Toggle fullscreen, 3 => Toggle between 100% zoom and the fit
     /// </summary>
     public int DoubleClickBehavior { get; set; } = 1;
     
@@ -240,13 +290,41 @@ public class Theme
     /// Represents the color theme configuration setting, which determines the accent and primary colors used in the application.
     /// </summary>
     public int ColorTheme { get; set; } = 4;
-    // Not used yet...
-    public bool UseSystemTheme { get; set; } = false;
+
+    /// <summary>
+    /// Whether the color theme is matched to the system accent color on every start. Turned on for a first run and a
+    /// reset, and off once a color theme is picked. Off by default, so settings saved before it keep their color.
+    /// </summary>
+    public bool UseSystemAccent { get; set; } = false;
+
+    /// <summary>
+    /// Whether dark or light is matched to the system appearance on every start. Turned off once another theme is
+    /// picked. The glass theme ignores it.
+    /// </summary>
+    public bool UseSystemTheme { get; set; } = true;
 
     /// <summary>
     /// Indicates whether the glass theme is enabled. When it is, light/dark theme is ignored.
     /// </summary>
     public bool GlassTheme { get; set; } = false;
+
+    /// <summary>
+    /// Whether windows blur what is behind them. The glass theme blurs regardless. One of the three window backdrop
+    /// flags; see <see cref="ColorHandling.WindowBackdrops"/>. With all three off, windows are transparent.
+    /// </summary>
+    public bool UseAcrylic { get; set; } = true;
+
+    /// <summary>
+    /// Whether windows use the Mica backdrop, on Windows 11. Elsewhere they blur instead. A window backdrop flag;
+    /// see <see cref="ColorHandling.WindowBackdrops"/>.
+    /// </summary>
+    public bool UseMica { get; set; } = false;
+
+    /// <summary>
+    /// Whether windows are opaque, with no backdrop at all. Wins over the other window backdrop flags; see
+    /// <see cref="ColorHandling.WindowBackdrops"/>.
+    /// </summary>
+    public bool UseNoTransparency { get; set; } = false;
 }
 
 public class Gallery
@@ -268,6 +346,17 @@ public class Gallery
     public GalleryStretchMode DockedGalleryStretchMode { get; set; } = GalleryStretchMode.UniformToFill;
 
     /// <summary>
+    /// How the Expanded Gallery arranges its items. App-wide; the Docked Gallery ignores it.
+    /// </summary>
+    public GalleryDisplayMode ExpandedGalleryDisplayMode { get; set; } = GalleryDisplayMode.Grid;
+
+    /// <summary>
+    /// Whether Rows (true) or Masonry (false) was the last used of the two,
+    /// which is where the Expanded Gallery's switch button goes from Grid.
+    /// </summary>
+    public bool RowsWasLastUsedDisplayMode { get; set; }
+
+    /// <summary>
     /// Determines whether gallery thumbnails of motion photos display the motion photo badge.
     /// </summary>
     public bool ShowMotionPhotoBadges { get; set; } = false;
@@ -285,8 +374,15 @@ public class Gallery
     public double ItemSpacing { get; set; } = 25;
 
     public double LineSpacing { get; set; } = 20;
-    
+
     public GalleryMouseWheel GalleryMouseWheelBehavior { get; set; } = GalleryMouseWheel.Scroll;
+
+    /// <summary>
+    /// The number of files at which a tab hides its gallery: a tab whose file list has this many files or more shows
+    /// no gallery and loads no Gallery Items, without changing its Gallery Mode. 0 or less is no limit. Not shown in
+    /// the Settings window; it is set in the settings file.
+    /// </summary>
+    public int HideGalleryAtFileCount { get; set; } = 0;
 }
 
 public class ImageScaling
@@ -299,10 +395,16 @@ public class ImageScaling
     public bool IsScalingSetToNearestNeighbor { get; set; } = false;
 
     /// <summary>
-    /// Specifies whether images should be displayed side by side in the viewer.
-    /// When enabled, the application shows two images next to each other for comparison purposes.
+    /// Specifies whether two images should be displayed side by side in the viewer.
+    /// Primarily for manga and comic viewing. See <see cref="ComparisonConfig"/> for comparison option.
     /// </summary>
     public bool ShowImageSideBySide { get; set; } = false;
+
+    /// <summary>
+    /// Whether Side-by-Side shows the second image on the left and the first on the right. Only the placement
+    /// changes: the file order and the images stay the same.
+    /// </summary>
+    public bool IsSideBySideRightToLeft { get; set; } = false;
 }
 
 public class Zoom
@@ -317,6 +419,12 @@ public class Zoom
     /// A value indicating whether the application prevents zooming out beyond the original size of the image.
     /// </summary>
     public bool AvoidZoomingOut { get; set; } = true;
+
+    /// <summary>
+    /// Whether the image can be dragged at any zoom level and anywhere, even fully outside the viewer, instead of being
+    /// kept inside it. Does not apply to the crop tool.
+    /// </summary>
+    public bool IsPanningUnrestricted { get; set; }
 
     public bool ResetZoomOnChange { get; set; } = true;
 
@@ -390,7 +498,8 @@ public class Sorting
     /// 3 => Extension,
     /// 4 => LastAccessTime,
     /// 5 => LastWriteTime,
-    /// 6 => Random
+    /// 6 => Random,
+    /// 7 => Date
     /// </remarks>
     public int SortPreference { get; set; } = 0;
 
@@ -398,34 +507,24 @@ public class Sorting
     /// Indicates whether subdirectories should be included during sorting and navigation.
     /// </summary>
     public bool IncludeSubDirectories { get; set; } = false;
+
+    /// <summary>
+    /// Whether a folder is listed in the order the platform's file manager shows it in.
+    /// </summary>
+    public bool FollowSystemSorting { get; set; } = false;
 }
 
 public class StartUp
 {
     /// <summary>
-    /// Indicates whether the application should automatically open the last file used upon startup.
+    /// What PicView does at startup when it was not launched with a file. Stored as a number.
     /// </summary>
-    public bool OpenLastFile { get; set; } = false;
-    // Not used yet...
-    public bool OpenSpecificFile { get; set; } = false;
-    // Not used yet...
-    public string OpenSpecificString { get; set; } = "";
+    public StartUpBehavior Behavior { get; set; } = StartUpBehavior.None;
 
     /// <summary>
-    /// Represents the path to the last file accessed or opened.
+    /// Where the configuration files are stored. Stored as a number.
     /// </summary>
-    /// <remarks>
-    /// Used to load the file when <see cref="OpenLastFile"/> is <c>true</c>.
-    /// </remarks>
-    public string? LastFile { get; set; } = "";
-
-    /// <summary>
-    /// Specifies the initial directory path used by the application at startup.
-    /// </summary>
-    /// <remarks>
-    /// Used to remember directory structure upon startup, when <see cref="OpenLastFile"/> and <see cref="Sorting.IncludeSubDirectories"/> are <c>true</c>.
-    /// </remarks>
-    public string? StartUpDirectory { get; set; } = "";
+    public ConfigLocation ConfigLocation { get; set; } = ConfigLocation.Auto;
 }
 
 
@@ -434,12 +533,12 @@ public class Navigation
     public bool IsNavigatingByClicking { get; set; } = false;
 
     /// <summary>
-    /// The number of iterations to process in the forward direction while navigating through items and preloading.
+    /// The number of images to preload ahead in the direction of travel.
     /// </summary>
     public int PositiveIterations { get; set; } = 7;
 
     /// <summary>
-    /// The number of iterations to process in the backwards direction while navigating through items and preloading.
+    /// The number of images to preload behind, against the direction of travel.
     /// </summary>
     public int NegativeIterations { get; set; } = 3;
     

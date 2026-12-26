@@ -40,10 +40,10 @@ public class KeybindingsViewModel : IDisposable
     {
        // Subscribe to FilterText changes to update IsFiltering and FilteredKeys
        FilterText
-           .Subscribe(filterText =>
+           .Subscribe(this, static (filterText, self) =>
            {
-               IsFiltering.Value = !string.IsNullOrWhiteSpace(filterText);
-               FilteredKeys.Value.Clear();
+               self.IsFiltering.Value = !string.IsNullOrWhiteSpace(filterText);
+               self.FilteredKeys.Value.Clear();
                
                if (string.IsNullOrWhiteSpace(filterText))
                {
@@ -53,18 +53,18 @@ public class KeybindingsViewModel : IDisposable
                // Get all keybinding collections
                var allCollections = new[]
                {
-                   NavigationKeys.Value,
-                   ScrollAndRotateKeys.Value,
-                   ZoomKeys.Value,
-                   ImageControlKeys.Value,
-                   InterfaceConfigurationKeys.Value,
-                   FileManagementKeys.Value,
-                   SortFilesKeys.Value,
-                   CopyKeys.Value,
-                   ToolWindowsKeys.Value,
-                   WindowManagementKeys.Value,
-                   WindowScalingKeys.Value,
-                   StarRatingKeys.Value
+                   self.NavigationKeys.Value,
+                   self.ScrollAndRotateKeys.Value,
+                   self.ZoomKeys.Value,
+                   self.ImageControlKeys.Value,
+                   self.InterfaceConfigurationKeys.Value,
+                   self.FileManagementKeys.Value,
+                   self.SortFilesKeys.Value,
+                   self.CopyKeys.Value,
+                   self.ToolWindowsKeys.Value,
+                   self.WindowManagementKeys.Value,
+                   self.WindowScalingKeys.Value,
+                   self.StarRatingKeys.Value
                };
                
                // Search through all collections and add matches
@@ -74,11 +74,11 @@ public class KeybindingsViewModel : IDisposable
                    {
                        if (MatchesFilter(binding, filterText))
                        {
-                           FilteredKeys.Value.Add(binding);
+                           self.FilteredKeys.Value.Add(binding);
                        }
                    }
                }
-           }, DebugHelper.LogError(nameof(KeybindingsViewModel), nameof(FilterText)))
+           }, DebugHelper.LogError<KeybindingsViewModel>(nameof(KeybindingsViewModel), nameof(FilterText)))
            .AddTo(_disposables);
        
        ClearFilteringCommand = new ReactiveCommand(_ => { FilterText.Value = string.Empty; });

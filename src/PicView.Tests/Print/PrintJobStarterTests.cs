@@ -7,6 +7,7 @@ using PicView.Avalonia.Printing;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Models;
 using PicView.Core.Printing;
+using PicView.Core.Svg;
 using PicView.Core.ViewModels;
 using PicView.Tests.FileTests;
 using PrintWindowProperties = PicView.Core.Config.PrintWindowConfig.PrintWindowProperties;
@@ -24,7 +25,7 @@ public class PrintJobStarterTests : IDisposable
     public PrintJobStarterTests()
     {
         SetDefaults();
-        _vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        _vm = new MainWindowViewModel(null!, null!, null!, null!);
         Directory.CreateDirectory(_tempDir);
         ShowRedImage();
     }
@@ -131,9 +132,30 @@ public class PrintJobStarterTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void SaveAsPdfAsync_SvgDrawing_WritesPdf()
+    {
+        var svgPath = Path.Combine(_tempDir, "shown.svg");
+        File.WriteAllText(svgPath, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\">" +
+                                   "<rect width=\"100\" height=\"50\" fill=\"red\"/></svg>");
+        var tab = new TabViewModel(_vm);
+        tab.DisplaySingleImage(new ImageModel
+        {
+            Image = new SvgDrawing(100, 50, new SvgGroup(null, 1, null, [])), PixelWidth = 100, PixelHeight = 50,
+            FileInfo = new FileInfo(svgPath), ImageType = ImageType.Svg
+        }, SingleImageType.Clipboard, "Svg");
+        _vm.WindowTabs.ActiveTab.Value = tab;
+        var destination = Path.Combine(_tempDir, "svg.pdf");
+
+        RunWithDispatcher(CreateStarter(new PrintWindowProperties { PrinterName = "Office printer", PaperSize = "Letter" },
+            new StubSavePathPicker(destination)).SaveAsPdfAsync(_vm));
+
+        Assert.True(File.Exists(destination));
+    }
+
+    [AvaloniaFact]
     public void PrintAndSaveAsPdf_SideBySide_DoNothing()
     {
-        Settings.ImageScaling.ShowImageSideBySide = true;
+        _vm.WindowSettings.IsSideBySide.Value = true;
         Settings.UIProperties.ShowPrintPreview = true;
         var pathPicker = new StubSavePathPicker(Path.Combine(_tempDir, "saved.pdf"));
         var starter = CreateStarter(new PrintWindowProperties(), pathPicker);

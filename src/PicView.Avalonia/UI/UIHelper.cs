@@ -3,11 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Gallery;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.WindowBehavior;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
+using HoverBar = PicView.Avalonia.Views.Components.HoverBar;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.UI;
 
@@ -26,27 +27,27 @@ public static class UIHelper
     
     public static ClickArrowRight? GetClickArrowRight(MainWindowViewModel vm)
     {
-        if (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.CurrentValue is ImageViewer imageViewer)
+        if (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.Value is NavigableView nav)
         {
-            return imageViewer.ClickArrowRight;
+            return nav.ClickArrowRight;
         }
         return null;
     }
     
     public static ClickArrowLeft? GetClickArrowLeft(MainWindowViewModel vm)
     {
-        if (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.CurrentValue is ImageViewer imageViewer)
+        if (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.Value is NavigableView nav)
         {
-            return imageViewer.ClickArrowLeft;
+            return nav.ClickArrowLeft;
         }
         return null;
     }
     
     public static HoverBar? GetHoverBar(MainWindowViewModel vm)
     {
-        if (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.CurrentValue is ImageViewer imageViewer)
+        if (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.Value is NavigableView nav)
         {
-            return imageViewer.HoverBar;
+            return nav.HoverBar;
         }
 
         return null;
@@ -81,34 +82,6 @@ public static class UIHelper
     {
         button?.Interval = (int)TimeSpan.FromSeconds(Settings.UIProperties.NavSpeed).TotalMilliseconds;
     }
-    
-    public static T? GetResource<T>(object key)
-    {
-        if (!Application.Current.TryGetResource(key, Application.Current.RequestedThemeVariant, out var resource))
-        {
-            return default;
-        }
-
-        if (resource is T value)
-        {
-            return value;
-        }
-#if DEBUG
-        DebugHelper.LogDebug(nameof(UIHelper), nameof(GetResource), "Missing resource: " + key);
-#endif
-        return default;
-    }
-
-    public static DrawingImage? GetIcon(string resourceName)
-    {
-        if (!Application.Current.TryGetResource(resourceName,
-                Application.Current.RequestedThemeVariant, out var icon))
-        {
-            return null;
-        }
-
-        return icon as DrawingImage;
-    }
 
     public static SolidColorBrush GetBrush(string resourceName) =>
         new(GetColor(resourceName));
@@ -124,23 +97,17 @@ public static class UIHelper
         return textColor is not Color color ? default : color;
     }
 
-    public static SolidColorBrush? GetSolidColorBrush(string resourceName)
+    public static SolidColorBrush GetSolidColorBrush(string resourceName)
     {
-        if (!Application.Current.TryGetResource(resourceName,
-        Application.Current.RequestedThemeVariant, out var textColor))
+        if (Application.Current.TryGetResource(resourceName,
+        Application.Current.RequestedThemeVariant, out var textColor) && textColor is SolidColorBrush brush)
         {
-            return null;
+            return brush;
         }
 
-        return textColor as SolidColorBrush ?? null;
+        return new SolidColorBrush(Colors.Transparent);
     }
 
-    public static void SwitchHoverBorderClass(Control control)
-    {
-        control.Classes.Remove("noBorderHover");
-        control.Classes.Add("hover");
-    }
-
-    public static SolidColorBrush? GetMenuBackgroundColor() =>
+    public static SolidColorBrush GetMenuBackgroundColor() =>
         GetBrush("MenuBackgroundColor");
 }

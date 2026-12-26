@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.Data;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.SettingsManagement;
 using PicView.Core.Config;
@@ -46,6 +48,18 @@ public class LanguageAndSettingsUnitTest
     }
 
     [Fact]
+    public void DoubleClickBehavior_ToggleZoomTo100_StaysAfterSavingAndLoading()
+    {
+        var settings = GetDefaults();
+        settings.UIProperties!.DoubleClickBehavior = 3;
+
+        var json = JsonSerializer.Serialize(settings, SettingsGenerationContext.Default.AppSettings);
+        var loaded = JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings);
+
+        Assert.Equal(3, EnsureSettings(loaded!).UIProperties!.DoubleClickBehavior);
+    }
+
+    [Fact]
     public void EscLeavesFullscreen_MissingFromSavedSettings_IsOn()
     {
         const string json = """{ "WindowProperties": { "Fullscreen": true } }""";
@@ -53,6 +67,28 @@ public class LanguageAndSettingsUnitTest
         var loaded = JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings);
 
         Assert.True(EnsureSettings(loaded!).WindowProperties!.EscLeavesFullscreen);
+    }
+
+    [Fact]
+    public void HideGalleryAtFileCount_MissingFromSavedSettings_IsNoLimit()
+    {
+        const string json = """{ "Gallery": { "IsGalleryDocked": true } }""";
+
+        var loaded = JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings);
+
+        Assert.Equal(0, EnsureSettings(loaded!).Gallery!.HideGalleryAtFileCount);
+    }
+
+    [Fact]
+    public void HideGalleryAtFileCount_Set_StaysAfterSavingAndLoading()
+    {
+        var settings = GetDefaults();
+        settings.Gallery!.HideGalleryAtFileCount = 100_000;
+
+        var json = JsonSerializer.Serialize(settings, SettingsGenerationContext.Default.AppSettings);
+        var loaded = JsonSerializer.Deserialize(json, SettingsGenerationContext.Default.AppSettings);
+
+        Assert.Equal(100_000, loaded!.Gallery!.HideGalleryAtFileCount);
     }
 
     [Fact]
@@ -115,6 +151,50 @@ public class LanguageAndSettingsUnitTest
     }
 
     [Fact]
+    public void GetLanguageModel_English_HasTheGalleryDisplayModeTexts()
+    {
+        var en = TranslationManager.GetLanguageModel(new CultureInfo("en-US"));
+
+        Assert.Equal("Gallery display mode", en.GalleryDisplayMode);
+        Assert.Equal("Grid", en.Grid);
+        Assert.Equal("Masonry", en.Masonry);
+        Assert.Equal("Rows", en.Rows);
+        Assert.Equal("Switch gallery display mode", en.ToggleGalleryDisplayMode);
+    }
+
+    [Fact]
+    public void UpdateLanguage_English_PublishesTheGalleryDisplayModeTexts()
+    {
+        TranslationManager.GetLanguageModel(new CultureInfo("en-US"));
+        var vm = new TranslationViewModel();
+
+        vm.UpdateLanguage();
+
+        Assert.Equal("Gallery display mode", vm.GalleryDisplayMode.Value);
+        Assert.Equal("Grid", vm.Grid.Value);
+        Assert.Equal("Masonry", vm.Masonry.Value);
+        Assert.Equal("Rows", vm.Rows.Value);
+        Assert.Equal("Switch gallery display mode", vm.ToggleGalleryDisplayMode.Value);
+    }
+
+    [Fact]
+    public void LanguageFiles_GalleryDisplayModeKeys_HaveText()
+    {
+        string[] keys = ["GalleryDisplayMode", "Grid", "Masonry", "Rows", "ToggleGalleryDisplayMode"];
+
+        foreach (var language in TranslationManager.GetLanguages())
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(language.FullName));
+            foreach (var key in keys)
+            {
+                Assert.True(document.RootElement.TryGetProperty(key, out var value) &&
+                            !string.IsNullOrWhiteSpace(value.GetString()),
+                    $"{key} has no text in {language.Name}");
+            }
+        }
+    }
+
+    [Fact]
     public void GetLanguageModel_LoadsExpectedTranslations()
     {
         var enModel = TranslationManager.GetLanguageModel(new CultureInfo("en-US"));
@@ -166,14 +246,14 @@ public class LanguageAndSettingsUnitTest
     [Fact]
     public void ComboBox_WithDisplayMemberBinding_PopulatesSelectionBoxItemTemplate()
     {
-        var cb = new global::Avalonia.Controls.ComboBox();
+        var cb = new ComboBox();
         var items = new List<LanguageItem>
         {
             new("da", "Danish"),
             new("en", "English")
         };
         cb.ItemsSource = items;
-        cb.DisplayMemberBinding = new global::Avalonia.Data.Binding("DisplayName");
+        cb.DisplayMemberBinding = new Binding("DisplayName");
         cb.SelectedIndex = 0;
 
         Assert.NotNull(cb.SelectionBoxItemTemplate);
@@ -229,6 +309,8 @@ public class LanguageAndSettingsUnitTest
     [InlineData("en-GB", "en")]
     [InlineData("ar-SA", "ar")]
     [InlineData("ar-EG", "ar")]
+    [InlineData("fa-IR", "fa")]
+    [InlineData("fa-AF", "fa")]
     // Unsupported/custom cultures fallback to English
     [InlineData("fi-FI", "en")]
     [InlineData("is-IS", "en")]
@@ -318,7 +400,7 @@ public class LanguageAndSettingsUnitTest
     }
 
     [Fact]
-    public async Task LanguageUpdater_StartupWithNoSettings_SelectsCorrectLanguageAndUpdatesViewModel()
+    public void LanguageUpdater_StartupWithNoSettings_SelectsCorrectLanguageAndUpdatesViewModel()
     {
         LoadSettings();
         Assert.NotNull(Settings);
@@ -329,7 +411,7 @@ public class LanguageAndSettingsUnitTest
             CultureInfo.CurrentUICulture = new CultureInfo("da-DK");
 
             var vm = new TranslationViewModel();
-            await LanguageUpdater.UpdateLanguageAsync(vm, settingsExists: false);
+            LanguageUpdater.UpdateLanguage(vm, settingsExists: false);
 
             Assert.Equal("da", Settings.UIProperties.UserLanguage);
             Assert.Equal("Billede", vm.Image.Value);

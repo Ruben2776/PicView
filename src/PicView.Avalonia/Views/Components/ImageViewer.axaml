@@ -1,0 +1,103 @@
+<UserControl
+    x:Class="PicView.Avalonia.Views.Components.ImageViewer"
+    x:DataType="vm:TabViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:components="clr-namespace:PicView.Avalonia.Views.Components"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:uc="clr-namespace:PicView.Avalonia.Views.UC"
+    xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:zoom="clr-namespace:PicView.Avalonia.CustomControls.Zoom">
+    <UserControl.Resources>
+        <converters:DisplayableConverter x:Key="DisplayableConverter" />
+        <converters:SideBySideDockConverter x:Key="SideBySideDockConverter" />
+    </UserControl.Resources>
+    <!--  The gallery, click arrows, hover bar and gallery shortcut, and the image background, are the NavigableView's  -->
+    <Panel x:Name="MainPanel">
+        <LayoutTransformControl x:Name="MainTransform">
+            <LayoutTransformControl.LayoutTransform>
+                <RotateTransform Angle="{Binding Orientation.Degrees.Value}" />
+            </LayoutTransformControl.LayoutTransform>
+            <!--  Sized by the Fit only while zoom resizes the window (ADR-0047); NaN otherwise  -->
+            <zoom:ZoomPanControl
+                Height="{Binding ParentWindowContext.ViewportHeight.Value}"
+                Width="{Binding ParentWindowContext.ViewportWidth.Value}"
+                WindowGrowthLimit="{Binding ParentWindowContext.WindowGrowthLimit.Value}"
+                x:Name="ZoomPanControl">
+                <customControls:AutoScrollViewer
+                    Focusable="False"
+                    Height="{Binding ParentWindowContext.ScrollViewerHeight.Value}"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Disabled"
+                    Width="{Binding ParentWindowContext.ScrollViewerWidth.Value}"
+                    x:Name="ImageScrollViewer">
+                    <Border
+                        Height="{Binding ParentWindowContext.ImageHeight.Value}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Width="{Binding ParentWindowContext.ImageWidth.Value}"
+                        x:Name="MainBorder">
+                        <!--  Each PicBox paints the constrained background in the exact rectangle of its image  -->
+                        <DockPanel
+                            HorizontalAlignment="Center"
+                            LastChildFill="False"
+                            VerticalAlignment="Center">
+                            <Grid DockPanel.Dock="{CompiledBinding ParentWindowContext.AppSettings.IsSideBySideRightToLeft, Mode=OneWay, Converter={StaticResource SideBySideDockConverter}}">
+                                <customControls:PicBox
+                                    ImageBackground="{CompiledBinding ParentWindowContext.WindowSettings.ConstrainedImageBackground.Value,
+                                                                      Mode=OneWay}"
+                                    ImageType="{Binding ImageType.Value}"
+                                    IsPlaybackSuspended="{Binding Gallery.IsGalleryExpanded.Value}"
+                                    Playback="{Binding Animation.Primary.Value}"
+                                    Source="{CompiledBinding Image.Value,
+                                                             Converter={StaticResource DisplayableConverter}}"
+                                    x:Name="MainImage" />
+                                <components:MotionPhotoView x:Name="MotionPhotoView" />
+                            </Grid>
+                            <Grid
+                                DockPanel.Dock="{CompiledBinding ParentWindowContext.AppSettings.IsSideBySideRightToLeft,
+                                                                 Mode=OneWay,
+                                                                 Converter={StaticResource SideBySideDockConverter},
+                                                                 ConverterParameter=Secondary}"
+                                IsVisible="{CompiledBinding ParentWindowContext.WindowSettings.IsSideBySide.Value,
+                                                            Mode=OneWay}"
+                                x:Name="SecondaryImageHost">
+                                <customControls:PicBox
+                                    ImageBackground="{CompiledBinding ParentWindowContext.WindowSettings.ConstrainedImageBackground.Value,
+                                                                      Mode=OneWay}"
+                                    ImageType="{Binding SecondaryImageType.Value}"
+                                    IsPlaybackSuspended="{Binding Gallery.IsGalleryExpanded.Value}"
+                                    Playback="{Binding Animation.Secondary.Value}"
+                                    Source="{CompiledBinding SecondaryImage.Value,
+                                                             Converter={StaticResource DisplayableConverter}}"
+                                    x:Name="SecondaryImage" />
+                                <components:MotionPhotoView AllowAutoPlay="False" x:Name="SecondaryMotionPhotoView" />
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                </customControls:AutoScrollViewer>
+            </zoom:ZoomPanControl>
+        </LayoutTransformControl>
+        <!--  A 360 photo is shown here, above the flat image, as a sphere the view is turned inside of  -->
+        <uc:PanoramaView
+            x:Name="Panorama"
+            IsVisible="False"
+            ZIndex="3" />
+        <!--  Moved into the NavigableView's overlay host while this viewer is shown, above its chrome  -->
+        <components:ZoomPreviewer
+            HorizontalAlignment="Right"
+            IsVisible="False"
+            Margin="0,0,25,25"
+            VerticalAlignment="Bottom"
+            ZIndex="90"
+            x:Name="ZoomPreview" />
+        <!--
+            Floating host for the motion photo badges. Living outside MainTransform,
+            the badges stay upright while the code-behind anchors each one to the
+            on-screen top-right corner of its image, regardless of rotation,
+            flipping or zooming.
+        -->
+        <Panel ZIndex="2" x:Name="MotionPhotoBadgeHost" />
+    </Panel>
+</UserControl>

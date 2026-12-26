@@ -1,15 +1,15 @@
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Input;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ViewModels;
 using PicView.Core.Keybindings;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
+using StartUpMenu = PicView.Avalonia.Views.Components.StartUpMenu;
 
 namespace PicView.Avalonia.Input;
 
 /// <summary>
-/// What clicking does while the image viewer is shown: a left double-click resets the zoom or toggles fullscreen,
+/// What clicking does while the image viewer is shown: a left double-click resets the zoom, toggles fullscreen or
+/// toggles between 100% and the fit,
 /// a left click navigates when navigating by clicking is on, and the middle and side buttons run their Keybinds.
 /// On the start menu a left double-click on empty space toggles fullscreen when that is the double-click setting.
 /// </summary>
@@ -34,25 +34,20 @@ public static class ImageViewerClickBehavior
             // Handle double click (only for the left mouse button, so that rapid
             // double-clicks of the side buttons don't fall through and trigger the
             // left-button double-click behavior such as toggling fullscreen)
-            if (e.ClickCount is 2)
+            if (IsDoubleClick(e.ClickCount))
             {
                 // Prevent unintended behavior when double-clicking
-                var view = vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.CurrentValue;
-                if (view is ImageViewer imageViewer)
+                var view = vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.Value;
+                switch (view)
                 {
-                    if (imageViewer.GalleryView.IsPointerOver)
-                    {
+                    case NavigableView nav when nav.GalleryView.IsPointerOver || nav.BarHost.IsPointerOver:
                         return;
-                    }
-
-                    if (imageViewer.ClickArrowLeft.IsPointerOver || imageViewer.ClickArrowRight.IsPointerOver)
-                    {
+                    case NavigableView nav when nav.ClickArrowLeft.IsPointerOver || nav.ClickArrowRight.IsPointerOver:
+                    case StartUpMenu startUpMenu when startUpMenu.Buttons.IsPointerOver:
                         return;
-                    }
-                }
-                else if (view is StartUpMenu startUpMenu && startUpMenu.Buttons.IsPointerOver)
-                {
-                    return;
+                    // A quick second alignment point, or a double-click on a split handle, is the viewer's
+                    case NavigableView { Viewer: { } viewer } when viewer.TakesPress(e):
+                        return;
                 }
 
                 if (window.SharedBottomBar.IsPointerOver || window.SharedTitleBar.IsPointerOver)
@@ -60,7 +55,9 @@ public static class ImageViewerClickBehavior
                     return;
                 }
 
-                switch (DoubleClickActionFor(Settings.UIProperties.DoubleClickBehavior, canResetZoom: view is ImageViewer))
+                var canZoom = view is NavigableView;
+                switch (DoubleClickActionFor(Settings.UIProperties.DoubleClickBehavior, canZoom,
+                            isAt100: canZoom && vm.WindowTabs.ActiveTab.CurrentValue.Zoom.IsAtLevel(100)))
                 {
                     case DoubleClickAction.ResetZoom:
                         await vm.ActionRunner.Run(Actions.ResetZoom).ConfigureAwait(false);
@@ -68,31 +65,37 @@ public static class ImageViewerClickBehavior
                     case DoubleClickAction.ToggleFullscreen:
                         await vm.ActionRunner.Run(Actions.ToggleFullscreen).ConfigureAwait(false);
                         return;
+                    case DoubleClickAction.ZoomTo100:
+                        // Not through the Action, which shows the zoom preview
+                        await ViewerActions.ZoomToLevel(vm, Actions.ZoomTo100, 100, showsPreview: false)
+                            .ConfigureAwait(false);
+                        return;
                 }
             }
             else if (Settings.Navigation.IsNavigatingByClicking)
             {
-                if (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.CurrentValue is ImageViewer imageViewer && imageViewer.MainPanel.IsPointerOver)
+                // Any viewer in the slot navigates by clicking, unless it is zoomed, where a press pans, or it takes
+                // the press, as a split handle or an alignment point does. This runs from the window's tunnel, before
+                // the viewer's own controls see the press, so handling it there would not stop this
+                if (vm.WindowTabs.ActiveTab.CurrentValue.CurrentView.Value is NavigableView
+                    {
+                        Viewer: { IsZoomed: false } viewer
+                    } nav &&
+                    nav.ContentPanel.IsPointerOver && !viewer.TakesPress(e))
                 {
-                    if (imageViewer.GalleryView.IsPointerOver)
+                    if (nav.GalleryView.IsPointerOver)
                     {
                         return;
                     }
 
-                    if (imageViewer.ClickArrowLeft.IsPointerOver || imageViewer.ClickArrowRight.IsPointerOver)
+                    if (nav.ClickArrowLeft.IsPointerOver || nav.ClickArrowRight.IsPointerOver)
                     {
                         return;
                     }
 
-                    if (imageViewer.ZoomPanControl.Scale is not 1.0)
-                    {
-                        // Don't conflict with panning when zoomed
-                        return;
-                    }
-                    
-                    var point = e.GetPosition(imageViewer);
-                    var isLeftSide = point.X < imageViewer.Bounds.Width / 2;
-                    var isRightSide = point.X >= imageViewer.Bounds.Width / 2;
+                    var point = e.GetPosition(nav);
+                    var isLeftSide = point.X < nav.Bounds.Width / 2;
+                    var isRightSide = point.X >= nav.Bounds.Width / 2;
                     if (isLeftSide)
                     {
                         await vm.ActionRunner.Run(Actions.Prev).ConfigureAwait(false);
@@ -128,21 +131,22 @@ public static class ImageViewerClickBehavior
     }
 
     /// <summary>
-    /// What a left double-click does with <paramref name="doubleClickBehavior"/> (1 resets the zoom, 2 toggles
-    /// fullscreen). Resetting the zoom only applies where there is an image to zoom, so it does nothing on the start menu.
+    /// Whether a press is a double-click. Avalonia keeps counting while the clicks follow each other quickly, so a
+    /// second double-click right after the first arrives as clicks 3 and 4: every second click is one.
     /// </summary>
-    internal static DoubleClickAction DoubleClickActionFor(int doubleClickBehavior, bool canResetZoom) =>
+    internal static bool IsDoubleClick(int clickCount) => clickCount >= 2 && clickCount % 2 == 0;
+
+    /// <summary>
+    /// What a left double-click does with <paramref name="doubleClickBehavior"/> (1 resets the zoom, 2 toggles
+    /// fullscreen, 3 zooms to 100%, or back to the fit when <paramref name="isAt100"/>). The zoom options only apply
+    /// where there is an image to zoom, so they do nothing on the start menu.
+    /// </summary>
+    internal static DoubleClickAction DoubleClickActionFor(int doubleClickBehavior, bool canZoom, bool isAt100) =>
         doubleClickBehavior switch
         {
-            1 when canResetZoom => DoubleClickAction.ResetZoom,
+            1 when canZoom => DoubleClickAction.ResetZoom,
             2 => DoubleClickAction.ToggleFullscreen,
+            3 when canZoom => isAt100 ? DoubleClickAction.ResetZoom : DoubleClickAction.ZoomTo100,
             _ => DoubleClickAction.None
         };
-}
-
-internal enum DoubleClickAction
-{
-    None,
-    ResetZoom,
-    ToggleFullscreen
 }

@@ -2,18 +2,22 @@ using System.Collections.Frozen;
 using Avalonia.Threading;
 using PicView.Avalonia.Clipboard;
 using PicView.Avalonia.ColorManagement;
+using PicView.Avalonia.Comparison;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.FileSystem;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.ImageTransformations;
 using PicView.Avalonia.Input;
-using PicView.Avalonia.SettingsManagement;
-using PicView.Avalonia.UI;
 using PicView.Avalonia.Navigation;
+using PicView.Avalonia.Panorama;
 using PicView.Avalonia.Printing;
-using PicView.Avalonia.Wallpaper;
+using PicView.Avalonia.SettingsManagement;
+using PicView.Avalonia.StartUp;
+using PicView.Avalonia.UI;
 using PicView.Avalonia.WindowBehavior;
+using PicView.Core.Comparison;
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.Favorites;
 using PicView.Core.FileHistory;
@@ -21,7 +25,6 @@ using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.Keybindings;
 using PicView.Core.Navigation;
-using PicView.Avalonia.StartUp;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Functions;
@@ -86,8 +89,6 @@ public class FunctionsMapper : IActionRunner
             Actions.NextFolder => NextFolder,
             Actions.PrevFolder => PrevFolder,
             
-            Actions.Up => Up,
-            Actions.Down => Down,
             
             Actions.Last => Last,
             Actions.First => First,
@@ -124,6 +125,10 @@ public class FunctionsMapper : IActionRunner
             Actions.ZoomIn => ZoomIn,
             Actions.ZoomOut => ZoomOut,
             Actions.ResetZoom => ResetZoom,
+            Actions.ZoomTo50 => ZoomTo50,
+            Actions.ZoomTo100 => ZoomTo100,
+            Actions.ZoomTo150 => ZoomTo150,
+            Actions.ZoomTo200 => ZoomTo200,
             Actions.ResetZoomAndRotations => ResetZoomAndRotations,
 
             // Toggles
@@ -161,6 +166,8 @@ public class FunctionsMapper : IActionRunner
             Actions.Open => Open,
             Actions.OpenWith => OpenWith,
             Actions.OpenInExplorer => OpenInExplorer,
+            Actions.OpenInGoogleMaps => OpenInGoogleMaps,
+            Actions.OpenInBingMaps => OpenInBingMaps,
             Actions.Save => Save,
             Actions.SaveAs => SaveAs,
             Actions.SaveAsPDF => SaveAsPDF,
@@ -172,6 +179,8 @@ public class FunctionsMapper : IActionRunner
             Actions.CopyFilePath => CopyFilePath,
             Actions.CopyImage => CopyImage,
             Actions.CopyBase64 => CopyBase64,
+            Actions.CopyAxaml => CopyAxaml,
+            Actions.CopySvg => CopySvg,
             Actions.DuplicateFile => DuplicateFile,
             Actions.CutFile => CutFile,
             Actions.Paste => Paste,
@@ -191,6 +200,7 @@ public class FunctionsMapper : IActionRunner
             Actions.SortFilesByCreationTime => SortFilesByCreationTime,
             Actions.SortFilesByLastAccessTime => SortFilesByLastAccessTime,
             Actions.SortFilesByLastWriteTime => SortFilesByLastWriteTime,
+            Actions.SortFilesByDate => SortFilesByDate,
             Actions.SortFilesBySize => SortFilesBySize,
             Actions.SortFilesByExtension => SortFilesByExtension,
             Actions.SortFilesRandomly => SortFilesRandomly,
@@ -201,9 +211,11 @@ public class FunctionsMapper : IActionRunner
             // Image functions
             Actions.ResizeImage => ResizeImage,
             Actions.Crop => Crop,
+            Actions.Panorama => Panorama,
             Actions.Flip => Flip,
             Actions.OptimizeImage => OptimizeImage,
             Actions.ZoomToFit => ZoomToFit,
+            Actions.CloseImage => CloseImage,
 
             // Set stars
             Actions.Set0Star => Set0Star,
@@ -230,7 +242,18 @@ public class FunctionsMapper : IActionRunner
             // Misc
             Actions.ChangeBackground => ChangeBackground,
             Actions.SideBySide => SideBySide,
-            Actions.Slideshow => Slideshow,
+            Actions.Comparison => Comparison,
+            Actions.ComparisonSwap => ComparisonSwap,
+            Actions.ComparisonPin => ComparisonPin,
+            Actions.ComparisonModeNext => ComparisonModeNext,
+            Actions.ComparisonModePrev => ComparisonModePrev,
+            Actions.ComparisonModeOverlay => ComparisonModeOverlay,
+            Actions.ComparisonModeSplit => ComparisonModeSplit,
+            Actions.ComparisonModeBlink => ComparisonModeBlink,
+            Actions.ComparisonModeDifference => ComparisonModeDifference,
+            Actions.ComparisonModeSynced => ComparisonModeSynced,
+            Actions.ComparisonPickA => ComparisonPickA,
+            Actions.ComparisonPickB => ComparisonPickB,
             Actions.ColorPicker => ColorPicker,
             Actions.Restart => Restart,
 
@@ -239,13 +262,16 @@ public class FunctionsMapper : IActionRunner
             Actions.Minimize => Minimize,
             Actions.OpenCloseDockedGallery => OpenCloseDockedGallery,
             Actions.ResetSettings => ResetSettings,
+            Actions.SetConfigLocationAuto => () => SetConfigLocation(ConfigLocation.Auto),
+            Actions.SetConfigLocationPortable => () => SetConfigLocation(ConfigLocation.Portable),
+            Actions.SetConfigLocationRoaming => () => SetConfigLocation(ConfigLocation.Roaming),
             Actions.ToggleBottomToolbar => ToggleBottomToolbar,
             Actions.ToggleConstrainBackgroundColor => ToggleConstrainBackgroundColor,
             Actions.ToggleFileHistory => ToggleFileHistory,
             Actions.ToggleHoverBar => ToggleHoverBar,
-            Actions.ToggleOpeningInSameWindow => ToggleOpeningInSameWindow,
             Actions.ToggleShowFullPathInTitleBar => ToggleShowFullPathInTitleBar,
             Actions.ToggleSubdirectories => ToggleSubdirectories,
+            Actions.ToggleFollowSystemSorting => ToggleFollowSystemSorting,
             Actions.ToggleTaskbarProgress => ToggleTaskbarProgress,
 
             _ when KeybindCategoryDefinition.FavoriteSlot(functionName) is { } slot => () => OpenFavorite(slot),
@@ -323,8 +349,6 @@ public class FunctionsMapper : IActionRunner
     private async ValueTask Search() =>
         await Dispatcher.UIThread.InvokeAsync(_mainWindow.AddFileSearchDialog);
     
-    private ValueTask Up() => ArrowKeyNavigation.Up(_vm, _mainWindow);
-
     /// <inheritdoc cref="RotationManager.RotateRight(MainWindowViewModel, MainWindow)" />
     private ValueTask RotateRight()
     {
@@ -369,8 +393,6 @@ public class FunctionsMapper : IActionRunner
         return ValueTask.CompletedTask;
     }
 
-    private ValueTask Down() => ArrowKeyNavigation.Down(_vm, _mainWindow);
-
     private ValueTask ScrollDown() => ViewerActions.ScrollLine(_vm, down: true);
 
     private ValueTask ScrollUp() => ViewerActions.ScrollLine(_vm, down: false);
@@ -383,6 +405,14 @@ public class FunctionsMapper : IActionRunner
 
     private ValueTask ZoomOut() => ViewerActions.ZoomOut(_vm);
 
+    private ValueTask ZoomTo50() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo50, 50);
+
+    private ValueTask ZoomTo100() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo100, 100);
+
+    private ValueTask ZoomTo150() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo150, 150);
+
+    private ValueTask ZoomTo200() => ViewerActions.ZoomToLevel(_vm, Actions.ZoomTo200, 200);
+
     private ValueTask ResetZoomAndRotations()
     {
         RotationManager.ResetZoomAndRotations(_vm, _mainWindow);
@@ -391,62 +421,10 @@ public class FunctionsMapper : IActionRunner
 
     private ValueTask ResetZoom()
     {
-        RotationManager.ResetZoom(_vm, _mainWindow);
+        RotationManager.ResetZoom(_vm);
         return ValueTask.CompletedTask;
     }
 
-    #endregion
-
-    #region Toggle UI functions
-    
-    /// <inheritdoc cref="SettingsUpdater.ToggleScroll(MainWindowViewModel, MainWindow)" />
-    private async ValueTask ToggleScroll()
-    {
-        await SettingsUpdater.ToggleScroll(_vm, _mainWindow).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc cref="SettingsUpdater.ToggleLooping(MainWindowViewModel, MainWindow)" />
-    private async ValueTask ToggleLooping()
-    {
-        await SettingsUpdater.ToggleLooping(_vm, _mainWindow).ConfigureAwait(false);
-    }
-    
-    /// <inheritdoc cref="ToggleUIVisibility.ToggleInterface(MainWindowViewModel, MainWindow)" />
-    private async ValueTask ToggleInterface()
-    {
-        ToggleUIVisibility.ToggleInterface(_vm, _mainWindow);
-        await SaveSettingsAsync().ConfigureAwait(false);
-    }
-    
-    /// <inheritdoc cref="ToggleUIVisibility.ToggleHoverBar(MainWindowViewModel)" />
-    private async ValueTask ToggleHoverBar()
-    {
-        await ToggleUIVisibility.ToggleHoverBar(_vm).ConfigureAwait(false);
-    }
-    
-    /// <inheritdoc cref="SettingsUpdater.ToggleSubdirectories(MainWindowViewModel)" />
-    private async ValueTask ToggleSubdirectories() =>
-        await SettingsUpdater.ToggleSubdirectories(_vm).ConfigureAwait(false);
-
-    /// <inheritdoc cref="ToggleUIVisibility.ToggleBottomBar(MainWindowViewModel, MainWindow)" />
-    private async ValueTask ToggleBottomToolbar()
-    {
-        ToggleUIVisibility.ToggleBottomBar(_vm, _mainWindow);
-        await SaveSettingsAsync().ConfigureAwait(false);
-    }
-    
-    /// <inheritdoc cref="SettingsUpdater.ToggleTaskbarProgress(MainWindowViewModel)" />
-    private async ValueTask ToggleTaskbarProgress()
-    {
-        await SettingsUpdater.ToggleTaskbarProgress(_vm).ConfigureAwait(false);
-    }
-    
-    /// <inheritdoc cref="SettingsUpdater.ToggleConstrainBackgroundColor()" />
-    private async ValueTask ToggleConstrainBackgroundColor()
-    {
-        await SettingsUpdater.ToggleConstrainBackgroundColor().ConfigureAwait(false);
-    }
-    
     #endregion
 
     #region Gallery functions
@@ -482,16 +460,22 @@ public class FunctionsMapper : IActionRunner
     }
 
     /// <inheritdoc cref="WindowModeSwitcher.ToggleMaximized" />
-    private ValueTask Maximize() =>
+    private ValueTask Maximize()
+    {
         _mainWindow.WindowModeSwitcher.ToggleMaximized();
+        return ValueTask.CompletedTask;
+    }
     
     /// <inheritdoc cref="WindowModeSwitcher.LeaveTopMode" />
-    private ValueTask Restore() =>
+    private ValueTask Restore()
+    {
         _mainWindow.WindowModeSwitcher.LeaveTopMode();
+        return ValueTask.CompletedTask;
+    }
 
     private ValueTask Minimize()
     {
-        _vm.PlatformWindowService.Minimize();
+        _mainWindow.Minimize();
         return ValueTask.CompletedTask;
     }
 
@@ -500,89 +484,127 @@ public class FunctionsMapper : IActionRunner
     {
         if (_mainWindow.Lifecycle is { } lifecycle)
         {
-            await Dispatcher.UIThread.InvokeAsync(lifecycle.OpenNewAsync).ConfigureAwait(false);
+            await lifecycle.OpenNewAsync(_mainWindow).ConfigureAwait(false);
         }
-    }
-
-    public ValueTask ShowStartUpMenu(TabViewModel tab)
-    {
-        ViewChangeHelper.SwitchToStartUpMenu(_vm, tab);
-        return ValueTask.CompletedTask;
     }
 
     private ValueTask AboutWindow()
     {
-        _vm?.PlatformWindowService?.ShowAboutWindow();
+        _mainWindow.MainWindowInitializer.ShowAboutWindow();
         return ValueTask.CompletedTask;
     }
 
-    private ValueTask CheckForUpdates() => PlatformActions.CheckForUpdates(_vm);
+    /// <inheritdoc cref="PlatformActions.CheckForUpdates" />
+    private ValueTask CheckForUpdates() =>
+        PlatformActions.CheckForUpdates(_mainWindow);
 
     private ValueTask ConvertWindow() =>
-        _vm.PlatformWindowService.ShowConvertWindow();
+        _mainWindow.MainWindowInitializer.ShowSingleImageResizeWindow(toConvert: true);
 
     private ValueTask KeybindingsWindow()
     {
-        _vm?.PlatformWindowService?.ShowKeybindingsWindow();
+        _mainWindow.MainWindowInitializer.ShowKeybindingsWindow();
         return ValueTask.CompletedTask;
     }
 
     private ValueTask EffectsWindow()
     {
-        _vm?.PlatformWindowService?.ShowEffectsWindow();
+        _ = _mainWindow.MainWindowInitializer.ShowEffectsWindow();
         return ValueTask.CompletedTask;
     }
 
     private ValueTask ImageInfoWindow()
     {
-        _vm?.PlatformWindowService?.ShowImageInfoWindow();
+        _mainWindow.MainWindowInitializer.ShowImageInfoWindow(_vm);
         return ValueTask.CompletedTask;
     }
 
     private ValueTask ResizeWindow() =>
-        _vm.PlatformWindowService.ShowSingleImageResizeWindow();
+        _vm.Availability.Allows(Actions.ResizeWindow)
+            ? _mainWindow.MainWindowInitializer.ShowSingleImageResizeWindow()
+            : ValueTask.CompletedTask;
 
-    private async ValueTask BatchResizeWindow()
-    {
-        await _vm.PlatformWindowService.ShowBatchResizeWindow().ConfigureAwait(false);
-    }
+    private async ValueTask BatchResizeWindow() => 
+        await _mainWindow.MainWindowInitializer.ShowBatchResizeWindow().ConfigureAwait(false);
 
     private ValueTask FileAssociationsWindow()
     {
-        _vm?.PlatformWindowService?.ShowFileAssociationsWindow();
+        _mainWindow.MainWindowInitializer.ShowFileAssociationsWindow();
         return ValueTask.CompletedTask;
     }
 
     private ValueTask SettingsWindow() =>
-        _vm.PlatformWindowService.ShowSettingsWindow();
+        _mainWindow.MainWindowInitializer.ShowSettingsWindow();
 
     #endregion Windows
 
     #region Image Scaling and Window Behavior
     
-    /// <inheritdoc cref="SettingsUpdater.ToggleZoomToFit" />
-    private async ValueTask ZoomToFit()
-    {
-        await SettingsUpdater.ToggleZoomToFit(_vm, _mainWindow).ConfigureAwait(false);
-    }
-    
-    /// <inheritdoc cref="WindowFunctions.ToggleAutoFit" />
-    private async ValueTask AutoFitWindow() =>
-        await WindowFunctions.ToggleAutoFit(_vm).ConfigureAwait(false);
+    private ValueTask ZoomToFit() => ToggleHelper.Toggle(_vm.WindowSettings, static s => s.IsZoomedToFit);
 
     /// <summary>
-    /// Turns AutoFit off in every window.
+    /// Turns AutoFit on or off in this Main Window.
     /// </summary>
-    private async ValueTask NormalWindow() =>
-        await WindowFunctions.SetAutoFitInEveryWindow(false).ConfigureAwait(false);
+    private ValueTask AutoFitWindow()
+    {
+        _mainWindow.WindowModeSwitcher.SetAutoFit(!_vm.WindowModeState.CurrentValue.AutoFit);
+        return ValueTask.CompletedTask;
+    }
+
+
+    /// <summary>
+    /// Turns AutoFit off in this Main Window.
+    /// </summary>
+    private ValueTask NormalWindow()
+    {
+        _mainWindow.WindowModeSwitcher.SetAutoFit(false);
+        return ValueTask.CompletedTask;
+    }
 
     /// <inheritdoc cref="WindowModeSwitcher.ToggleFullscreen" />
-    private ValueTask ToggleFullscreen() =>
+    private ValueTask ToggleFullscreen()
+    {
         _mainWindow.WindowModeSwitcher.ToggleFullscreen();
+        return ValueTask.CompletedTask;
+    }
+        
     
-    /// <inheritdoc cref="WindowFunctions.ToggleTopMost(MainWindowViewModel)" />
-    private async ValueTask SetTopMost() =>
-        await WindowFunctions.ToggleTopMost(_vm).ConfigureAwait(false);
+    /// <summary>
+    /// Turns top most on or off for this Main Window.
+    /// </summary>
+    private ValueTask SetTopMost() =>
+        ToggleHelper.Toggle(_vm.WindowSettings, static s => s.IsTopMost);
+
+    #endregion
+    
+    #region Toggle UI functions
+
+    private ValueTask ToggleScroll() =>
+        ToggleHelper.ToggleScroll(_vm, _mainWindow);
+
+    private ValueTask ToggleLooping() =>
+        ToggleHelper.ToggleLooping(_vm, _mainWindow);
+
+    private ValueTask ToggleInterface() =>
+        ToggleHelper.ToggleInterface(_vm);
+
+    private ValueTask ToggleHoverBar() =>
+        ToggleHelper.ToggleHoverBar(_vm);
+
+    private ValueTask ToggleSubdirectories() =>
+        ToggleHelper.ToggleSubdirectories(_vm);
+
+    private ValueTask ToggleFollowSystemSorting() =>
+        ToggleHelper.ToggleFollowSystemSorting(_vm);
+
+    private ValueTask ToggleBottomToolbar() =>
+        ToggleHelper.ToggleBottomToolbar(_vm);
+
+    private ValueTask ToggleTaskbarProgress() =>
+        ToggleHelper.ToggleTaskbarProgress(_vm);
+
+    private ValueTask ToggleConstrainBackgroundColor() =>
+        ToggleHelper.ToggleConstrainBackgroundColor(_vm);
 
     #endregion
 
@@ -615,6 +637,12 @@ public class FunctionsMapper : IActionRunner
 
     /// <inheritdoc cref="FileManager.LocateOnDisk(string)" />
     private ValueTask OpenInExplorer() => PlatformActions.OpenInExplorer(_vm);
+
+    /// <inheritdoc cref="MapActions.OpenInGoogleMaps" />
+    private ValueTask OpenInGoogleMaps() => MapActions.OpenInGoogleMaps(_vm);
+
+    /// <inheritdoc cref="MapActions.OpenInBingMaps" />
+    private ValueTask OpenInBingMaps() => MapActions.OpenInBingMaps(_vm);
 
     /// <inheritdoc cref="FileSavingService.SaveAsync(TabViewModel)" />
     private async ValueTask Save() =>
@@ -691,6 +719,30 @@ public class FunctionsMapper : IActionRunner
             .ConfigureAwait(false);
     }
 
+    /// <inheritdoc cref="ICopyClipboard.CopyAxamlAsync(string)" />
+    private async ValueTask CopyAxaml()
+    {
+        if (_mainWindow.ClipboardCopyService is null)
+        {
+            return;
+        }
+        await _mainWindow.ClipboardCopyService
+            .CopyAxamlAsync(ClipboardCopyService.SvgPathOf(_vm.WindowTabs.ActiveTab.CurrentValue))
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc cref="ICopyClipboard.CopySvgAsync(string)" />
+    private async ValueTask CopySvg()
+    {
+        if (_mainWindow.ClipboardCopyService is null)
+        {
+            return;
+        }
+        await _mainWindow.ClipboardCopyService
+            .CopySvgAsync(ClipboardCopyService.SvgPathOf(_vm.WindowTabs.ActiveTab.CurrentValue))
+            .ConfigureAwait(false);
+    }
+
     /// <inheritdoc cref="FileManager.DuplicateFileAsync(string, string, MainWindowViewModel, MainWindow)" />
     private async ValueTask DuplicateFile()
     {
@@ -727,23 +779,65 @@ public class FunctionsMapper : IActionRunner
 
     #region Image Functions
     
-    /// <inheritdoc cref="BackgroundManager.ChangeBackground(MainWindowViewModel)" />
-    private async ValueTask ChangeBackground() =>
-        await BackgroundManager.ChangeBackgroundAsync(_vm).ConfigureAwait(false);
-
-    /// <inheritdoc cref="SettingsUpdater.ToggleSideBySide" />
-    private async ValueTask SideBySide() =>
-        await SettingsUpdater.ToggleSideBySide(_mainWindow).ConfigureAwait(false);
-
-    /// <inheritdoc cref="Core.Navigation.Interfaces.IImageIterator.ReloadAsync"/>
-    private async ValueTask Reload()
+    /// <inheritdoc cref="BackgroundManager.ChangeBackground(WindowSettings)" />
+    private ValueTask ChangeBackground()
     {
-        // A tab that never browsed files, such as a New Tab, has nothing to reload
-        if (_vm.WindowTabs.ActiveTab.CurrentValue.ImageIterator is { } iterator)
-        {
-            await iterator.ReloadAsync().ConfigureAwait(false);
-        }
+        BackgroundManager.ChangeBackground(_vm.WindowSettings);
+        return ValueTask.CompletedTask;
     }
+
+    private ValueTask SideBySide() => ToggleHelper.Toggle(_vm.WindowSettings, static s => s.IsSideBySide);
+
+    // Comparing is the active tab's own
+    private ValueTask Comparison()
+    {
+        var tab = _vm.WindowTabs.ActiveTab.CurrentValue;
+        tab.SetComparing(!tab.IsComparing.Value);
+        return ValueTask.CompletedTask;
+    }
+
+    private ValueTask ComparisonSwap()
+    {
+        _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Swap();
+        return ValueTask.CompletedTask;
+    }
+
+    private ValueTask ComparisonPin()
+    {
+        _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.TogglePin();
+        return ValueTask.CompletedTask;
+    }
+
+    private ValueTask ComparisonModeNext() =>
+        SetComparisonMode(ComparisonViewModel.Next(
+            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? ComparisonConfig.Settings.Mode));
+
+    private ValueTask ComparisonModePrev() =>
+        SetComparisonMode(ComparisonViewModel.Previous(
+            _vm.WindowTabs.ActiveTab.CurrentValue.Comparison?.Mode.Value ?? ComparisonConfig.Settings.Mode));
+
+    private ValueTask ComparisonModeOverlay() => SetComparisonMode(ComparisonMode.Overlay);
+    private ValueTask ComparisonModeSplit() => SetComparisonMode(ComparisonMode.Split);
+    private ValueTask ComparisonModeBlink() => SetComparisonMode(ComparisonMode.Blink);
+    private ValueTask ComparisonModeDifference() => SetComparisonMode(ComparisonMode.Difference);
+    private ValueTask ComparisonModeSynced() => SetComparisonMode(ComparisonMode.Synced);
+
+    private ValueTask ComparisonPickA() => ComparisonPicker.PickAsync(_vm, _mainWindow, ComparisonSlot.A);
+    private ValueTask ComparisonPickB() => ComparisonPicker.PickAsync(_vm, _mainWindow, ComparisonSlot.B);
+
+    // The mode is remembered for the next comparison too, and turns comparing on in the active tab
+    private ValueTask SetComparisonMode(ComparisonMode mode)
+    {
+        var tab = _vm.WindowTabs.ActiveTab.CurrentValue;
+        ComparisonConfig.Settings.Mode = mode;
+        tab.Comparison?.SetMode(mode);
+        tab.SetComparing(true);
+        return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc cref="TabOverviewViewModel.ReloadAsync"/>
+    private ValueTask Reload() =>
+        _vm.WindowTabs.ReloadAsync(checksFileOrder: true);
 
     private async ValueTask ResizeImage() =>
         await ResizeWindow().ConfigureAwait(false);
@@ -752,56 +846,64 @@ public class FunctionsMapper : IActionRunner
     private async ValueTask Crop() =>
         await CropManager.StartCropControlAsync(_vm, _mainWindow).ConfigureAwait(false);
 
+    /// <inheritdoc cref="PanoramaManager.ToggleAsync(MainWindowViewModel)" />
+    private async ValueTask Panorama() =>
+        await PanoramaManager.ToggleAsync(_vm).ConfigureAwait(false);
+
     /// <inheritdoc cref="ImageOptimizer.OptimizeImageAsync(MainWindowViewModel)" />
     private async ValueTask OptimizeImage() =>
         await ImageOptimizer.OptimizeImageAsync(_vm).ConfigureAwait(false);
-
-    /// <inheritdoc cref="Navigation.Slideshow.StartSlideshow(MainWindowViewModel)" />
-    private async ValueTask Slideshow() =>   
-        await Navigation.Slideshow.StartSlideshow(_vm).ConfigureAwait(false);
 
     private ValueTask ColorPicker()
     {
         return ValueTask.CompletedTask;
     }
     
+    /// <inheritdoc cref="TabViewModel.CloseImageAsync" />
+    private ValueTask CloseImage() =>
+        _vm.WindowTabs.ActiveTab.CurrentValue.CloseImageAsync();
+    
     #endregion
 
     #region Sorting
 
-    /// <inheritdoc cref="Core.Navigation.Interfaces.INavigationService.SortAsync(TabViewModel, bool, CancellationTokenSource)" />
+    /// <inheritdoc cref="TabOverviewViewModel.SortAsync(SortFilesBy)" />
     private async ValueTask SortFilesByName() =>
         await _vm.WindowTabs.SortAsync(SortFilesBy.Name).ConfigureAwait(false);
 
-    /// <inheritdoc cref="Core.Navigation.Interfaces.INavigationService.SortAsync(TabViewModel, bool, CancellationTokenSource)" />
+    /// <inheritdoc cref="TabOverviewViewModel.SortAsync(SortFilesBy)" />
     private async ValueTask SortFilesByCreationTime() =>
         await _vm.WindowTabs.SortAsync(SortFilesBy.CreationTime).ConfigureAwait(false);
 
-    /// <inheritdoc cref="Core.Navigation.Interfaces.INavigationService.SortAsync(TabViewModel, bool, CancellationTokenSource)" />
+    /// <inheritdoc cref="TabOverviewViewModel.SortAsync(SortFilesBy)" />
     private async ValueTask SortFilesByLastAccessTime() =>
         await _vm.WindowTabs.SortAsync(SortFilesBy.LastAccessTime).ConfigureAwait(false);
 
-    /// <inheritdoc cref="Core.Navigation.Interfaces.INavigationService.SortAsync(TabViewModel, bool, CancellationTokenSource)" />
+    /// <inheritdoc cref="TabOverviewViewModel.SortAsync(SortFilesBy)" />
     private async ValueTask SortFilesByLastWriteTime() =>
         await _vm.WindowTabs.SortAsync(SortFilesBy.LastWriteTime).ConfigureAwait(false);
 
-    /// <inheritdoc cref="Core.Navigation.Interfaces.INavigationService.SortAsync(TabViewModel, bool, CancellationTokenSource)" />
+    /// <inheritdoc cref="TabOverviewViewModel.SortAsync(SortFilesBy)" />
+    private async ValueTask SortFilesByDate() =>
+        await _vm.WindowTabs.SortAsync(SortFilesBy.Date).ConfigureAwait(false);
+
+    /// <inheritdoc cref="TabOverviewViewModel.SortAsync(SortFilesBy)" />
     private async ValueTask SortFilesBySize() =>
         await _vm.WindowTabs.SortAsync(SortFilesBy.FileSize).ConfigureAwait(false);
 
-    /// <inheritdoc cref="Core.Navigation.Interfaces.INavigationService.SortAsync(TabViewModel, bool, CancellationTokenSource)" />
+    /// <inheritdoc cref="TabOverviewViewModel.SortAsync(SortFilesBy)" />
     private async ValueTask SortFilesByExtension() =>
         await _vm.WindowTabs.SortAsync(SortFilesBy.Extension).ConfigureAwait(false);
 
-    /// <inheritdoc cref="Core.Navigation.Interfaces.INavigationService.SortAsync(TabViewModel, bool, CancellationTokenSource)" />
+    /// <inheritdoc cref="TabOverviewViewModel.SortAsync(SortFilesBy)" />
     private async ValueTask SortFilesRandomly() =>
         await _vm.WindowTabs.SortAsync(SortFilesBy.Random).ConfigureAwait(false);
 
-    /// <inheritdoc cref="Core.Navigation.Interfaces.INavigationService.SortAsync(TabViewModel, bool, CancellationTokenSource)" />
+    /// <inheritdoc cref="TabOverviewViewModel.SortAsync(bool)" />
     private async ValueTask SortFilesAscending() =>
         await _vm.WindowTabs.SortAsync(ascending: true).ConfigureAwait(false);
     
-    /// <inheritdoc cref="Core.Navigation.Interfaces.INavigationService.SortAsync(TabViewModel, bool, CancellationTokenSource)" />
+    /// <inheritdoc cref="TabOverviewViewModel.SortAsync(bool)" />
     private async ValueTask SortFilesDescending() =>
         await _vm.WindowTabs.SortAsync(ascending: false).ConfigureAwait(false);
 
@@ -835,21 +937,22 @@ public class FunctionsMapper : IActionRunner
         await SetAsWallpaperFilled().ConfigureAwait(false);
 
     private async ValueTask SetAsWallpaperTiled() =>
-        await WallpaperManager.SetAsWallpaper(WallpaperStyle.Tile, _vm).ConfigureAwait(false);
+        await PlatformActions.SetAsWallpaper(_vm, WallpaperStyle.Tile).ConfigureAwait(false);
 
     private async ValueTask SetAsWallpaperCentered() =>
-        await WallpaperManager.SetAsWallpaper(WallpaperStyle.Center, _vm).ConfigureAwait(false);
+        await PlatformActions.SetAsWallpaper(_vm, WallpaperStyle.Center).ConfigureAwait(false);
 
     private async ValueTask SetAsWallpaperStretched() =>
-        await WallpaperManager.SetAsWallpaper(WallpaperStyle.Stretch, _vm).ConfigureAwait(false);
+        await PlatformActions.SetAsWallpaper(_vm, WallpaperStyle.Stretch).ConfigureAwait(false);
 
     private async ValueTask SetAsWallpaperFitted() =>
-        await WallpaperManager.SetAsWallpaper(WallpaperStyle.Fit, _vm).ConfigureAwait(false);
+        await PlatformActions.SetAsWallpaper(_vm, WallpaperStyle.Fit).ConfigureAwait(false);
 
     private async ValueTask SetAsWallpaperFilled() =>
-        await WallpaperManager.SetAsWallpaper(WallpaperStyle.Fill, _vm).ConfigureAwait(false);
+        await PlatformActions.SetAsWallpaper(_vm, WallpaperStyle.Fill).ConfigureAwait(false);
 
-    private ValueTask SetAsLockScreen() => PlatformActions.SetAsLockScreen(_vm);
+    private async ValueTask SetAsLockScreen() =>
+        await PlatformActions.SetAsLockScreen(_vm).ConfigureAwait(false);
 
     #endregion
 
@@ -857,11 +960,6 @@ public class FunctionsMapper : IActionRunner
 
     private ValueTask NewTab()
     {
-        if (_vm.WindowTabs.ActiveTab.CurrentValue.Gallery.IsDocked.Value)
-        {
-            // TODO: Consecutive tabs or windows currently not supported when gallery is enabled
-            return ValueTask.CompletedTask;
-        }
         _vm.WindowTabs.CreateTab();
         return ValueTask.CompletedTask;
     }
@@ -885,6 +983,9 @@ public class FunctionsMapper : IActionRunner
         }
     }
 
+    private ValueTask SetConfigLocation(ConfigLocation mode) =>
+        SettingsUpdater.SetConfigLocation(_mainWindow, _vm, mode);
+
     /// <inheritdoc cref="AppLifecycle.RestartAsync" />
     private async ValueTask Restart()
     {
@@ -901,19 +1002,13 @@ public class FunctionsMapper : IActionRunner
     private ValueTask ShowRecentHistoryFile() => PlatformActions.ShowFile(_vm, FileHistoryManager.CurrentFileHistoryFile);
 
     private ValueTask ShowFavoritesFile() => PlatformActions.ShowFile(_vm, FavoritesManager.CurrentFavoritesFile);
-    
-    private async ValueTask ToggleOpeningInSameWindow() =>
-        await SettingsUpdater.ToggleOpeningInSameWindow().ConfigureAwait(false);
-    
-    private async ValueTask ToggleFileHistory() =>
-        await SettingsUpdater.ToggleFileHistory(_vm).ConfigureAwait(false);
-    
-    private async ValueTask ToggleShowFullPathInTitleBar() =>
-        await SettingsUpdater.ToggleShowFullPathInTitleBar(_vm).ConfigureAwait(false);
+
+    private ValueTask ToggleFileHistory() => ToggleHelper.ToggleFileHistory(_vm);
+
+    private ValueTask ToggleShowFullPathInTitleBar() => ToggleHelper.ToggleShowFullPathInTitleBar(_vm);
 
     #endregion
     
     #endregion
 }
-
 

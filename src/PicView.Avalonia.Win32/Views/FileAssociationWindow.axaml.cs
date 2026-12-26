@@ -2,8 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.UI;
+using PicView.Core.DebugTools;
 using PicView.Core.FileAssociations;
 using PicView.Core.Localization;
 using PicView.Core.ViewModels;
@@ -19,6 +21,7 @@ public partial class FileAssociationWindow : GenericWindow
     public FileAssociationWindow()
     {
         InitializeComponent();
+        ThemeManager.ApplyBackdrop(this, BackgroundPanel);
 
         Loaded += delegate
         {
@@ -63,49 +66,54 @@ public partial class FileAssociationWindow : GenericWindow
 
         // Subscribe to changes in the filter text
         Observable.EveryValueChanged(core.AssociationsViewModel, x => x.FilterText.Value)
-            .Subscribe(FilterCheckBoxes)
+            .Subscribe(FilterCheckBoxes, DebugHelper.LogError(nameof(FileAssociationWindow), nameof(FilterCheckBoxes)))
             .AddTo(_disposables);
 
-        core.AssociationsViewModel.ResetCommand.Subscribe(UpdateCheckBoxesFromViewModel).AddTo(_disposables);
-        core.AssociationsViewModel.SelectAllCommand.Subscribe(UpdateCheckBoxesFromViewModel).AddTo(_disposables);
-        core.AssociationsViewModel.UnselectAllCommand.Subscribe(UpdateCheckBoxesFromViewModel).AddTo(_disposables);
+        var logUpdate = DebugHelper.LogError(nameof(FileAssociationWindow), nameof(UpdateCheckBoxesFromViewModel));
+        core.AssociationsViewModel.ResetCommand.Subscribe(UpdateCheckBoxesFromViewModel, logUpdate)
+            .AddTo(_disposables);
+        core.AssociationsViewModel.SelectAllCommand.Subscribe(UpdateCheckBoxesFromViewModel, logUpdate)
+            .AddTo(_disposables);
+        core.AssociationsViewModel.UnselectAllCommand.Subscribe(UpdateCheckBoxesFromViewModel, logUpdate)
+            .AddTo(_disposables);
 
         // Create checkboxes for each file type group and item
+        var logCheckBox = DebugHelper.LogError<FileTypeCheckBox>(
+            nameof(FileAssociationWindow), nameof(InitializeCheckBoxesCollection));
         foreach (var fileTypeGroup in core.AssociationsViewModel.FileTypeGroups)
         {
             if (fileTypeGroup.Name is null)
             {
                 // If going into this view too fast, sometimes the name is null. This is a workaround
-                if (fileTypeGroup.FileTypes.Any(x => x.Extension.StartsWith(".png")))
+                if (fileTypeGroup.FileTypes.Any(x => x.Extension.StartsWith(".png", StringComparison.OrdinalIgnoreCase)))
                 {
                     fileTypeGroup.Name = TranslationManager.Translation.Normal!;
                 }
-                else if (fileTypeGroup.FileTypes.Any(x => x.Extension.StartsWith(".svg")))
+                else if (fileTypeGroup.FileTypes.Any(x => x.Extension.StartsWith(".svg", StringComparison.OrdinalIgnoreCase)))
                 {
                     fileTypeGroup.Name = TranslationManager.Translation.Graphics!;
                 }
-                else if (fileTypeGroup.FileTypes.Any(x => x.Extension.StartsWith(".raw")))
+                else if (fileTypeGroup.FileTypes.Any(x => x.Extension.StartsWith(".raw", StringComparison.OrdinalIgnoreCase)))
                 {
                     fileTypeGroup.Name = TranslationManager.Translation.RawCamera!;
                 }
-                else if (fileTypeGroup.FileTypes.Any(x => x.Extension.StartsWith(".wpg")))
+                else if (fileTypeGroup.FileTypes.Any(x => x.Extension.StartsWith(".wpg", StringComparison.OrdinalIgnoreCase)))
                 {
                     fileTypeGroup.Name = TranslationManager.Translation.Uncommon!;
                 }
-                else if (fileTypeGroup.FileTypes.Any(x => x.Extension.StartsWith(".zip")))
+                else if (fileTypeGroup.FileTypes.Any(x => x.Extension.StartsWith(".zip", StringComparison.OrdinalIgnoreCase)))
                 {
                     fileTypeGroup.Name = TranslationManager.Translation.Archives!;
                 }
             }
 
-            var brush = UIHelper.GetBrush("SecondaryTextColor");
+            var brush = UIHelper.GetBrush("MainTextColor");
 
             // Create group header checkbox
-            var groupCheckBox = new CheckBox
+            var groupCheckBox = new FileTypeCheckBox
             {
                 Classes = { "altHover", "y", "changeColor" },
                 Tag = fileTypeGroup,
-                Foreground = brush,
                 IsChecked = fileTypeGroup.IsSelected.CurrentValue
             };
 
@@ -113,7 +121,6 @@ public partial class FileAssociationWindow : GenericWindow
             {
                 Classes = { "txt" },
                 Text = fileTypeGroup.Name,
-                Foreground = brush,
                 FontFamily = new FontFamily("avares://PicView.Avalonia/Assets/Fonts/Roboto-Bold.ttf#Roboto")
             };
 
@@ -123,11 +130,12 @@ public partial class FileAssociationWindow : GenericWindow
             container.Children.Add(groupCheckBox);
 
             // Add to the collection for filtering
-            _allCheckBoxes.Add((groupCheckBox, fileTypeGroup.Name));
+            _allCheckBoxes.Add((groupCheckBox, fileTypeGroup.Name)!);
 
             // Subscribe to changes in the file type group's IsSelected property
             Observable.EveryValueChanged(fileTypeGroup, x => x.IsSelected.Value)
-                .Subscribe(isSelected => { groupCheckBox.IsChecked = isSelected; })
+                .Subscribe(groupCheckBox, static (isSelected, checkBox) => checkBox.IsChecked = isSelected,
+                    logCheckBox)
                 .AddTo(_disposables);
 
             // Handle group checkbox changes to update all items in the group
@@ -144,7 +152,7 @@ public partial class FileAssociationWindow : GenericWindow
             // Create checkboxes for each file type item in the group
             foreach (var fileType in fileTypeGroup.FileTypes)
             {
-                var fileCheckBox = new CheckBox
+                var fileCheckBox = new FileTypeCheckBox
                 {
                     Classes = { "altHover", "x", "changeColor" },
                     Tag = fileType,
@@ -181,14 +189,19 @@ public partial class FileAssociationWindow : GenericWindow
 
                 // Subscribe to changes in the file type's IsSelected property
                 Observable.EveryValueChanged(fileType, x => x.IsSelected.Value)
-                    .Subscribe(isSelected => { fileCheckBox.IsChecked = isSelected; })
+                    .Subscribe(fileCheckBox, static (isSelected, checkBox) => checkBox.IsChecked = isSelected,
+                        logCheckBox)
                     .AddTo(_disposables);
 
                 // Subscribe to changes in the file type's IsVisible property
                 Observable.EveryValueChanged(fileType, x => x.IsVisible.Value)
-                    .Subscribe(isVisible => { fileCheckBox.IsVisible = isVisible; })
+                    .Subscribe(fileCheckBox, static (isVisible, checkBox) => checkBox.IsVisible = isVisible,
+                        logCheckBox)
                     .AddTo(_disposables);
             }
+
+            // A group's default is selected, even when its file types are mixed
+            UpdateGroupCheckboxState(fileTypeGroup);
         }
     }
 
@@ -275,9 +288,8 @@ public partial class FileAssociationWindow : GenericWindow
                 }
             }
 
-            // Also update the group checkbox
-            var groupCheckBox = checkBoxes.FirstOrDefault(x => x.Tag == group);
-            groupCheckBox?.IsChecked = group.IsSelected.Value;
+            // Also update the group checkbox, from its file types rather than the group's default
+            UpdateGroupCheckboxState(group);
         }
     }
 
@@ -298,15 +310,37 @@ public partial class FileAssociationWindow : GenericWindow
                 checkBox.IsVisible = searchText.Contains(filterText, StringComparison.InvariantCultureIgnoreCase);
             }
         }
-        
+
         if (DataContext is not CoreViewModel core)
         {
             return;
         }
-        
+
         foreach (var group in core.AssociationsViewModel.FileTypeGroups)
         {
             UpdateGroupCheckboxState(group);
+        }
+    }
+
+    /// <summary>
+    /// A file type starts as <c>null</c> (leave the association unchanged), which looks unselected,
+    /// and a group is <c>null</c> when its file types are mixed.
+    /// A two-state <see cref="CheckBox"/> toggles <c>null</c> to <c>false</c>, so a click would deselect it;
+    /// this one selects it instead.
+    /// </summary>
+    private sealed class FileTypeCheckBox : CheckBox
+    {
+        protected override Type StyleKeyOverride => typeof(CheckBox);
+
+        protected override void Toggle()
+        {
+            if (IsChecked is null && !IsThreeState)
+            {
+                SetCurrentValue(IsCheckedProperty, true);
+                return;
+            }
+
+            base.Toggle();
         }
     }
 }

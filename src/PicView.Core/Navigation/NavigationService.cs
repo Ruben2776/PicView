@@ -1,27 +1,13 @@
-using PicView.Core.DebugTools;
 using PicView.Core.FileSorting;
-using PicView.Core.Models;
 using PicView.Core.Navigation.Interfaces;
 using PicView.Core.ViewModels;
 
 namespace PicView.Core.Navigation;
 
-// Loading is the tab's Load's, with the tab's services, so the navigation needs only how to sort names
-public class NavigationService(Func<string, string, int> stringComparer) : INavigationService
+// Loading is the tab's Load's, with the tab's services; stepping through folders and archives takes the tab's ordering
+public class NavigationService : INavigationService
 {
     private FileAndDirectoryNavigator? _navigator;
-
-    public async ValueTask NavigateAsync(TabViewModel tab, NavigateTo to, CancellationTokenSource ct)
-    {
-        // A tab that never browsed files, such as a New Tab, has nothing to step through
-        var iterator = tab.ImageIterator;
-        if (iterator is null)
-        {
-            return;
-        }
-
-        await iterator.NavigateAsync(to, SkipAmount.One, ct).ConfigureAwait(false);
-    }
 
     public async ValueTask NavigateByIncrementsAsync(TabViewModel tab, SkipAmount skipAmount, bool forwards, CancellationTokenSource ct)
     {
@@ -35,14 +21,15 @@ public class NavigationService(Func<string, string, int> stringComparer) : INavi
 
     public async ValueTask NavigateToNextFolderAsync(TabViewModel tab, CancellationTokenSource ct)
     {
-        var currentDir = tab.Model?.FileInfo?.DirectoryName;
+        var currentDir = CurrentFolder(tab);
         if (currentDir == null)
         {
             return;
         }
 
-        _navigator ??= new FileAndDirectoryNavigator(stringComparer);
-        var nextDir = await Task.Run(() => _navigator.FindNextValidDirectory(currentDir), ct.Token).ConfigureAwait(false);
+        _navigator ??= new FileAndDirectoryNavigator();
+        var ordering = tab.Order.Ordering;
+        var nextDir = await Task.Run(() => _navigator.FindNextValidDirectory(currentDir, ordering), ct.Token).ConfigureAwait(false);
         if (nextDir != null)
         {
             await tab.Load.LoadAsync(nextDir).ConfigureAwait(false);
@@ -51,18 +38,25 @@ public class NavigationService(Func<string, string, int> stringComparer) : INavi
 
     public async ValueTask NavigateToPreviousFolderAsync(TabViewModel tab, CancellationTokenSource ct)
     {
-        var currentDir = tab.Model?.FileInfo?.DirectoryName;
+        var currentDir = CurrentFolder(tab);
         if (currentDir == null)
         {
             return;
         }
-        _navigator ??= new FileAndDirectoryNavigator(stringComparer);
-        var prevDir = await Task.Run(() => _navigator.FindPreviousValidDirectory(currentDir), ct.Token).ConfigureAwait(false);
+        _navigator ??= new FileAndDirectoryNavigator();
+        var ordering = tab.Order.Ordering;
+        var prevDir = await Task.Run(() => _navigator.FindPreviousValidDirectory(currentDir, ordering), ct.Token).ConfigureAwait(false);
         if (prevDir != null)
         {
             await tab.Load.LoadAsync(prevDir).ConfigureAwait(false);
         }
     }
+
+    // An archive page is in the extraction folder, but the folder the user browses is the open archive's
+    private static string? CurrentFolder(TabViewModel tab) =>
+        tab.Archives.OpenArchive is { } openArchive
+            ? Path.GetDirectoryName(openArchive)
+            : tab.Model?.FileInfo?.DirectoryName;
 
     public async ValueTask NavigateToNextArchiveAsync(TabViewModel tab, CancellationTokenSource ct)
         => await NavigateArchiveCoreAsync(tab, true, ct).ConfigureAwait(false);
@@ -80,61 +74,13 @@ public class NavigationService(Func<string, string, int> stringComparer) : INavi
         {
             return;
         }
-        _navigator ??= new FileAndDirectoryNavigator(stringComparer);
+        _navigator ??= new FileAndDirectoryNavigator();
+        var ordering = tab.Order.Ordering;
         var nextArchive = await Task.Run(() =>
-            _navigator.FindNextArchive(currentDir, next, currentFile!.FullName), ct.Token).ConfigureAwait(false);
+            _navigator.FindNextArchive(currentDir, next, currentFile!.FullName, ordering), ct.Token).ConfigureAwait(false);
         if (nextArchive != null)
         {
             await tab.Load.LoadAsync(nextArchive).ConfigureAwait(false);
-        }
-    }
-
-    public async ValueTask SortAsync(TabViewModel tab, SortFilesBy sortOrder, CancellationTokenSource ct)
-    {
-        Settings.Sorting.SortPreference = (int)sortOrder;
-        await ApplySortAsync(tab, ct).ConfigureAwait(false);
-    }
-
-    public async ValueTask SortAsync(TabViewModel tab, bool ascending, CancellationTokenSource ct)
-    {
-        Settings.Sorting.Ascending = ascending;
-        await ApplySortAsync(tab, ct).ConfigureAwait(false);
-    }
-
-    // The sort setting is app-wide and saved before this, so a tab without files to sort, such as a New Tab, changes
-    // nothing here
-    private async ValueTask ApplySortAsync(TabViewModel tab, CancellationTokenSource ct)
-    {
-        var iterator = tab.ImageIterator;
-        if (iterator is null || iterator.Files.Count <= 0)
-        {
-            return;
-        }
-
-        try
-        {
-            // Get current file to maintain position
-            var currentFile = tab.Model?.FileInfo;
-            if (currentFile is null)
-            {
-                return;
-            }
-
-            // Retrieve and sort files based on new settings
-            var newFiles = await Task.Run(() => FileListRetriever.RetrieveFiles(currentFile, stringComparer), ct.Token).ConfigureAwait(false);
-
-            if (newFiles.Count is 0)
-            {
-                return;
-            }
-
-            // Update files in iterator, keeping the position on the current file
-            // The titles and the gallery follow the sorted list by themselves
-            iterator.Initialize(newFiles, SideBySidePair.IndexOf(newFiles, currentFile) ?? -1);
-        }
-        catch (Exception e)
-        {
-            DebugHelper.LogDebug(nameof(NavigationService), nameof(ApplySortAsync), e);
         }
     }
 }

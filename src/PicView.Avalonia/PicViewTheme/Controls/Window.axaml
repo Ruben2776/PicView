@@ -1,9 +1,12 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <ControlTheme x:Key="{x:Type Window}" TargetType="Window">
+    <ControlTheme TargetType="Window" x:Key="{x:Type Window}">
+        <!--  The direction of PicView's language, set by InterfaceDirection. Everything in the window inherits it  -->
+        <Setter Property="FlowDirection" Value="{DynamicResource InterfaceFlowDirection}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="TransparencyBackgroundFallback" Value="#000" />
-        <Setter Property="Foreground" Value="{StaticResource MainTextColor}" />
-        <Setter Property="BorderBrush" Value="{StaticResource WindowBorderColor}" />
+        <!--  Painted into PART_TransparencyFallback when the window gets no transparency, as with the None backdrop  -->
+        <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource WindowFallbackColor}" />
+        <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderColor}" />
         <Setter Property="ExtendClientAreaTitleBarHeightHint" Value="-1" />
         <Setter Property="ExtendClientAreaToDecorationsHint" Value="True" />
         <Setter Property="WindowDecorations" Value="Full" />
@@ -11,9 +14,10 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>
+                    <Border IsHitTestVisible="False" Name="PART_TransparencyFallback" />
                     <VisualLayerManager>
                         <Panel>
-                            <ExperimentalAcrylicBorder IsHitTestVisible="False">
+                            <ExperimentalAcrylicBorder IsHitTestVisible="False" Name="PART_AcrylicBorder">
                                 <ExperimentalAcrylicBorder.Material>
                                     <ExperimentalAcrylicMaterial
                                         BackgroundSource="Digger"
@@ -24,16 +28,41 @@
                             </ExperimentalAcrylicBorder>
 
                             <ContentPresenter
-                                Name="PART_ContentPresenter"
-                                Margin="{TemplateBinding Padding}"
-                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                 Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                Margin="{TemplateBinding Padding}"
+                                Name="PART_ContentPresenter"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         </Panel>
                     </VisualLayerManager>
                 </Panel>
             </ControlTemplate>
         </Setter>
+
+        <!--  Set by ThemeManager.ApplyBackdrop in the light theme, whose blur is tinted light instead of black  -->
+        <Style Selector="^.backdrop-light /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
+            <Setter Property="Material">
+                <ExperimentalAcrylicMaterial
+                    BackgroundSource="Digger"
+                    MaterialOpacity="0.85"
+                    TintColor="#E7E9EC"
+                    TintOpacity=".9" />
+            </Setter>
+        </Style>
+
+        <!--  Set by ThemeManager.ApplyBackdrop for every backdrop but the blur, the default above. Tool windows get their background from it  -->
+        <Style Selector="^.backdrop-transparent">
+            <Setter Property="TransparencyLevelHint" Value="Transparent" />
+        </Style>
+        <Style Selector="^.backdrop-none">
+            <Setter Property="TransparencyLevelHint" Value="None" />
+        </Style>
+        <Style Selector="^.backdrop-mica">
+            <Setter Property="TransparencyLevelHint" Value="Mica" />
+        </Style>
+        <Style Selector="^.backdrop-transparent /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-none /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-mica /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
     </ControlTheme>
 </ResourceDictionary>

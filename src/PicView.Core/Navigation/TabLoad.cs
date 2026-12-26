@@ -26,7 +26,6 @@ public sealed class TabLoad
 
     private readonly TabViewModel _tab;
     private readonly TabServices _services;
-    private readonly Func<string, string, int> _compareNames;
     private readonly BindableReactiveProperty<bool> _isLoading = new();
 
     // What IsLoading should say, and a stamp of each change to it, so a change published late cannot overwrite a newer
@@ -39,8 +38,6 @@ public sealed class TabLoad
     {
         _tab = tab;
         _services = services;
-        // The platform is read when files are sorted, not here, so a tab whose services lack one still has a Load
-        _compareNames = CompareNames;
     }
 
     /// <summary>
@@ -141,76 +138,86 @@ public sealed class TabLoad
     private async ValueTask<LoadResult> LoadFileAsync(FileInfo file, LoadOptions options, Run run)
     {
         // A file in the tab's list is stepped to, unless the caller gave its model or its own listing
-        if (options.Model is null && options.RootDirectory is null && options.Files is null &&
-            _tab.ImageIterator is { Files.Count: > 0 } iterator)
+        if (options.Model is not null || options.RootDirectory is not null || options.Listing is not null ||
+            _tab.ImageIterator is not { Files.Count: > 0 } iterator)
         {
-            var index = SideBySidePair.IndexOf(iterator.Files, file);
-            if (index is null && IsInShownFolder(file))
+            return await Task.Run(() => ShowThenListAsync(file, options.Listing, options.Model, options.SecondaryModel,
+                    options.RootDirectory, run).AsTask(),
+                run.Token).ConfigureAwait(false);
+        }
+
+        var index = SideBySidePair.IndexOf(iterator.Files, file);
+        if (index is null && IsInShownFolder(file))
+        {
+            // A file just written next to the shown one, such as a duplicate, is added by the folder watcher,
+            // which also adds it to the gallery, so wait for it rather than rebuilding the list and the gallery
+            if (await iterator.WaitForFileAsync(file.FullName, FolderWatcherWait, run.Token).ConfigureAwait(false))
             {
-                // A file just written next to the shown one, such as a duplicate, is added by the folder watcher,
-                // which also adds it to the gallery, so wait for it rather than rebuilding the list and the gallery
-                if (await iterator.WaitForFileAsync(file.FullName, FolderWatcherWait, run.Token).ConfigureAwait(false))
-                {
-                    index = SideBySidePair.IndexOf(iterator.Files, file);
-                }
-
-                if (!IsCurrent(run))
-                {
-                    return LoadResult.Superseded;
-                }
-
-                if (run.Token.IsCancellationRequested)
-                {
-                    return LoadResult.Failed();
-                }
+                index = SideBySidePair.IndexOf(iterator.Files, file);
             }
 
-            if (index is { } found)
+            if (!IsCurrent(run))
             {
-                await iterator.IterateToIndexAsync(found, run.Cancellation).ConfigureAwait(false);
-                if (!IsCurrent(run))
-                {
-                    return LoadResult.Superseded;
-                }
+                return LoadResult.Superseded;
+            }
 
-                // The step shows nothing when the file left the list meanwhile, or its image could not be read, so
-                // this load showed its file only when the tab shows it now; otherwise its end ends its Loading
-                run.IsShown = IsModelOf(_tab.Model, file);
-                return run.IsShown ? LoadResult.Loaded : LoadResult.Failed();
+            if (run.Token.IsCancellationRequested)
+            {
+                return LoadResult.Failed();
             }
         }
 
-        // TODO: Figure out way to share file list, if another tab is already in the same directory
-        // AsTask, because Task.Run waits for a Task but returns a ValueTask without awaiting it
-        return await Task.Run(() => ShowThenListAsync(file, options.Files, options.Model, options.SecondaryModel,
-                options.RootDirectory, run).AsTask(),
-            run.Token).ConfigureAwait(false);
-    }
+        if (index is not { } found)
+        {
+            return await Task.Run(() => ShowThenListAsync(file, options.Listing, options.Model, options.SecondaryModel,
+                    options.RootDirectory, run).AsTask(),
+                run.Token).ConfigureAwait(false);
+        }
 
-    private async ValueTask<LoadResult> LoadFolderAsync(string folder, Run run)
-    {
-        var files = await Task.Run(() => FileListRetriever.RetrieveFiles(new FileInfo(folder), _compareNames), run.Token)
-            .ConfigureAwait(false);
+        await iterator.IterateToIndexAsync(found, run.Cancellation).ConfigureAwait(false);
         if (!IsCurrent(run))
         {
             return LoadResult.Superseded;
         }
 
-        if (files.Count is 0)
+        // The step shows nothing when the file left the list meanwhile, or its image could not be read, so
+        // this load showed its file only when the tab shows it now, beside the image before it when it is the
+        // last of a pair (ADR-0024); otherwise its end ends its Loading
+        run.IsShown = IsModelOf(_tab.Model, file) || IsModelOf(_tab.SecondaryModel, file);
+        return run.IsShown ? LoadResult.Loaded : LoadResult.Failed();
+
+        // AsTask, because Task.Run waits for a Task but returns a ValueTask without awaiting it
+    }
+
+    private async ValueTask<LoadResult> LoadFolderAsync(string folder, Run run)
+    {
+        var listing =
+            await Task.Run(() => _services.DirectoryListing.FolderAsync(folder, ListingReuse.For(_tab), run.Token).AsTask(),
+                run.Token).ConfigureAwait(false);
+        if (!IsCurrent(run))
+        {
+            return LoadResult.Superseded;
+        }
+
+        if (listing.Files.Count is 0)
         {
             return LoadResult.Failed();
         }
 
-        return await ShowThenListAsync(files[0], files, null, null, null, run).ConfigureAwait(false);
+        return await ShowThenListAsync(listing.Files[0], listing, null, null, null, run).ConfigureAwait(false);
     }
 
     private async ValueTask<LoadResult> LoadArchiveAsync(string archive, string? startEntry, Run run)
     {
         ArchiveOpening? opening = null;
+        // The pages are put in this order from the archive's entries, and the tab's list keeps it, so a change of the
+        // archive's order meanwhile is seen and followed once the list is made. An archive is listed under its own
+        // path, so the tabs that open it share its order
+        var ordering = _tab.Order.OrderingFor(archive);
         try
         {
             opening = await _tab.Archives.OpenAsync(archive, startEntry, _services.Platform.ExtractWithLocalSoftwareAsync,
-                _compareNames, run.Token).ConfigureAwait(false);
+                ordering, run.Token).ConfigureAwait(false);
             // A newer load of a file overtakes this one too, which the opening cannot see
             if (!IsCurrent(run))
             {
@@ -222,7 +229,9 @@ public sealed class TabLoad
                 return LoadResult.Failed();
             }
 
-            var result = await ShowThenListAsync(opening.StartFile, opening.Files, null, null, null, run)
+            // An archive's pages are listed with its entries' order, and the archive is their Listed Directory
+            var pages = new Listing(opening.Files, ordering, archive, Settings.Sorting.IncludeSubDirectories, null);
+            var result = await ShowThenListAsync(opening.StartFile, pages, null, null, null, run)
                 .ConfigureAwait(false);
             if (run.IsShown)
             {
@@ -244,12 +253,7 @@ public sealed class TabLoad
 
     private async ValueTask<LoadResult> LoadUrlAsync(string url, Run run)
     {
-        // Drops the iterator, as for a clipboard image, so browsing files again makes a new one and SourceOpener docks
-        // the gallery again
-        _tab.DisposeImageIterator();
-
         var platform = _services.Platform;
-        platform.StopTaskbarProgress();
         var safeFileName = HttpManager.GetSafeFileName(url);
         var destPath = TempFileManager.GetNewTempFilePath(safeFileName);
 
@@ -275,6 +279,7 @@ public sealed class TabLoad
 
         try
         {
+            platform.StopTaskbarProgress();
             await client.StartDownloadAsync(run.Token).ConfigureAwait(false);
 
             platform.StopTaskbarProgress();
@@ -296,6 +301,10 @@ public sealed class TabLoad
             {
                 return LoadResult.Superseded;
             }
+
+            // Drops the iterator only now, as for a clipboard image, so browsing files again makes a new one and
+            // SourceOpener docks the gallery again. A download that fails leaves the tab browsing what it browsed.
+            _tab.DisposeImageIterator();
 
             // Set before the image is shown, since the tab records the URL then
             _tab.SourceURL = url;
@@ -327,13 +336,15 @@ public sealed class TabLoad
 
     /// <summary>
     /// Shows <paramref name="file"/>, from <paramref name="given"/> or the cache, then lists the files around it:
-    /// <paramref name="files"/>, or those of <paramref name="rootDirectory"/> when the file is inside it, or those of
+    /// <paramref name="listing"/>, or those of <paramref name="rootDirectory"/> when the file is inside it, or those of
     /// its own folder. Side by side, the pair shows once the files are listed, with <paramref name="givenSecondary"/>
     /// beside it when that is the partner's model, else the partner from the cache. Then it watches the folder and
     /// primes the cache. Once a newer load begins, it stops before changing the tab's image, files or gallery, so a slow
     /// load that finishes last cannot overwrite a newer one.
     /// </summary>
-    private async ValueTask<LoadResult> ShowThenListAsync(FileInfo file, IReadOnlyList<FileInfo>? files,
+    /// <param name="listing">The files the caller listed already, as App Start does or an archive's pages; null
+    /// for a listing here.</param>
+    private async ValueTask<LoadResult> ShowThenListAsync(FileInfo file, Listing? listing,
         ImageModel? given, ImageModel? givenSecondary, string? rootDirectory, Run run)
     {
         // A newer load that began meanwhile watches its own folder, which this one must not stop
@@ -360,73 +371,108 @@ public sealed class TabLoad
             return LoadResult.Failed();
         }
 
-        var isSideBySide = Settings.ImageScaling.ShowImageSideBySide;
-        if (!isSideBySide)
+        // Nothing references the opened image until the tab shows it, which a pair does only once its folder is listed
+        // and the other image loaded. Null for a given model, which the cache does not have yet
+        using var opened = cache.Hold(model);
+        var (showsPair, looping) = _tab.PairSettings();
+        if (!showsPair)
         {
             _tab.Display(model);
             run.IsShown = true;
         }
 
         await Task.Yield();
-        var retrieved = files ?? ListAround(file, rootDirectory);
+        var (retrieved, ordering, listedDirectory, withSubdirectories, followed) = listing ??
+            await _services.DirectoryListing.AroundAsync(file, rootDirectory, ListingReuse.For(_tab), run.Token)
+                .ConfigureAwait(false);
         if (!IsCurrent(run))
         {
             return LoadResult.Superseded;
         }
 
         var index = SideBySidePair.IndexOf(retrieved, file) ?? 0;
+        // The opened file shows in the pair that holds it, so the last file shows beside the one before it (ADR-0024)
+        var (primary, partner) = SideBySidePair.PairAt(index, retrieved.Count, showsPair, looping);
         var iterator = EnsureIterator();
-        iterator.Initialize(retrieved, index);
-
-        ImageModel? secondaryModel = null;
-        var secondaryIndex = 0;
-        if (isSideBySide)
+        iterator.Initialize(retrieved, primary, ordering);
+        // With the list, so the tab's order is its directory's from here; a change of it meanwhile is followed below.
+        // Files the caller listed are taken as listed with the setting as it is now
+        _tab.Order.Record(listedDirectory ?? file.DirectoryName, followed, withSubdirectories);
+        // Other files than the tab stepped through, so the way it travelled says nothing about these
+        cache.ResetTravel(_tab.Id);
+        try
         {
-            if (SideBySidePair.PartnerOf(index, iterator.Files.Count) is { } nextIteration)
+            // The image of the pair that is not the opened file, and where it is
+            ImageModel? otherModel = null;
+            var otherIndex = -1;
+            if (showsPair)
             {
-                var secondaryFileInfo = iterator.Files[nextIteration];
-                // The startup path decodes the partner beside the opened file, so it is not decoded again
-                secondaryModel = IsModelOf(givenSecondary, secondaryFileInfo)
-                    ? givenSecondary
-                    : await cache.GetAsync(_tab.Id, secondaryFileInfo, run.Token).ConfigureAwait(false);
-                if (!IsCurrent(run))
+                if (partner is { } partnerIndex)
                 {
-                    return LoadResult.Superseded;
+                    otherIndex = primary == index ? partnerIndex : primary;
+                    var otherFile = retrieved[otherIndex];
+                    // The startup path decodes the other image of the pair beside the opened file, so it is not decoded again
+                    otherModel = IsModelOf(givenSecondary, otherFile)
+                        ? givenSecondary
+                        : await cache.GetAsync(_tab.Id, otherFile, run.Token).ConfigureAwait(false);
+                    if (!IsCurrent(run))
+                    {
+                        return LoadResult.Superseded;
+                    }
+
+                    if (otherModel is null)
+                    {
+                        return LoadResult.Failed();
+                    }
                 }
 
-                if (secondaryModel is null)
+                if (otherModel is null)
                 {
-                    return LoadResult.Failed();
+                    _tab.Display(model);
+                }
+                else if (primary == index)
+                {
+                    _tab.Display(model, otherModel);
+                }
+                else
+                {
+                    _tab.Display(otherModel, model);
                 }
 
-                secondaryIndex = nextIteration;
+                run.IsShown = true;
             }
 
-            _tab.Display(model, secondaryModel);
-            run.IsShown = true;
-        }
-
-        // A newer load that begins after this sets its own files after these
-        if (!IsCurrent(run))
-        {
-            return LoadResult.Superseded;
-        }
-
-        watcher.Watch(_tab, file.DirectoryName);
-        cache.ReleaseImages(_tab.Id);
-        if (iterator.Files.Count > 0)
-        {
-            var currentFile = iterator.Files[index];
-            cache.Put(_tab.Id, currentFile, model);
-            if (secondaryModel is not null)
+            // A newer load that begins after this sets its own files after these
+            if (!IsCurrent(run))
             {
-                cache.Put(_tab.Id, iterator.Files[secondaryIndex], secondaryModel);
+                return LoadResult.Superseded;
             }
 
-            cache.Preload(_tab.Id, currentFile, false, _tab.GetTabCancellation().Token);
-        }
+            watcher.Watch(_tab, file.DirectoryName);
+            cache.ReleaseImages(_tab.Id);
+            // The files the indices count in, as a re-sort since may have changed the list the iterator has
+            if (retrieved.Count > 0)
+            {
+                cache.Put(_tab.Id, retrieved[index], model);
+                if (otherModel is not null)
+                {
+                    cache.Put(_tab.Id, retrieved[otherIndex], otherModel);
+                }
 
-        return LoadResult.Loaded;
+                _tab.HoldShown();
+
+                var currentFile = retrieved[primary];
+
+                cache.Preload(_tab.Id, currentFile, false, _tab.GetTabCancellation().Token);
+            }
+
+            return LoadResult.Loaded;
+        }
+        finally
+        {
+            // Listed in the order the load began with, which the directory may have changed since
+            _tab.Order.Follow(showedPair: run.IsShown);
+        }
     }
 
     /// <summary>
@@ -436,7 +482,11 @@ public sealed class TabLoad
     /// </summary>
     private async ValueTask<LoadResult> RelistAsync(FileInfo file, string? rootDirectory, Run run)
     {
-        var files = await Task.Run(() => ListAround(file, rootDirectory), run.Token).ConfigureAwait(false);
+        // From the disk, never from another tab's list: a relist is how the folder is read again
+        var (files, ordering, listedDirectory, withSubdirectories, followed) = await Task.Run(
+            () => _services.DirectoryListing.AroundAsync(file, rootDirectory, ListingReuse.None, run.Token).AsTask(),
+            run.Token)
+            .ConfigureAwait(false);
         if (!IsCurrent(run))
         {
             return LoadResult.Superseded;
@@ -454,12 +504,16 @@ public sealed class TabLoad
         var watcher = _services.Watcher;
         var iterator = EnsureIterator();
         watcher.Unwatch(_tab);
-        iterator.Initialize(files, index);
+        iterator.Initialize(files, index, ordering);
+        _tab.Order.Record(listedDirectory, followed, withSubdirectories);
         watcher.Watch(_tab, shown.DirectoryName);
         cache.ReleaseImages(_tab.Id);
         PutShown(files, _tab.Model);
         PutShown(files, _tab.SecondaryModel);
+        _tab.HoldShown();
         cache.Preload(_tab.Id, files[index], false, _tab.GetTabCancellation().Token);
+        // Listed in the order the relist began with, which the directory may have changed since
+        _tab.Order.Follow();
         return LoadResult.Loaded;
     }
 
@@ -472,33 +526,8 @@ public sealed class TabLoad
         }
     }
 
-    /// <summary>
-    /// The files around <paramref name="file"/>: those of <paramref name="rootDirectory"/> when the file is inside it
-    /// and the listing has it, else those of the file's own folder.
-    /// </summary>
-    private List<FileInfo> ListAround(FileInfo file, string? rootDirectory)
-    {
-        if (rootDirectory is not null && IsInside(file, rootDirectory))
-        {
-            var fromRoot = FileListRetriever.RetrieveFiles(new FileInfo(rootDirectory), _compareNames);
-            // Without subdirectories, a file deeper in the root is not listed from it
-            if (SideBySidePair.IndexOf(fromRoot, file) is not null)
-            {
-                return fromRoot;
-            }
-        }
-
-        return FileListRetriever.RetrieveFiles(file, _compareNames);
-    }
-
     private static bool IsModelOf(ImageModel? model, FileInfo file) =>
         string.Equals(model?.FileInfo?.FullName, file.FullName, StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsInside(FileInfo file, string directory)
-    {
-        var prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
-        return file.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-    }
 
     /// <summary>
     /// Whether <paramref name="file"/> is an image in the folder of the file the tab shows, which the folder
@@ -520,8 +549,6 @@ public sealed class TabLoad
         _tab.InitializeImageIterator([]);
         return _tab.ImageIterator!;
     }
-
-    private int CompareNames(string x, string y) => _services.Platform.CompareStrings(x, y);
 
     // Whether no newer load began and the tab is still open, so this load may still change the tab
     private bool IsCurrent(Run run) => !_tab.IsDisposed && _tab.IsLatestLoad(run.Version);
@@ -580,8 +607,6 @@ public sealed class TabLoad
     // One load: its version, the tab's cancellation it reads, the Title Phase ticket it ends, and whether it showed
     private sealed class Run(int version)
     {
-        private int _ticket;
-
         public int Version { get; } = version;
 
         public CancellationTokenSource Cancellation { get; set; } = null!;
@@ -591,8 +616,8 @@ public sealed class TabLoad
         // A download's progress reports replace it from the download's thread
         public int Ticket
         {
-            get => Volatile.Read(ref _ticket);
-            set => Volatile.Write(ref _ticket, value);
+            get => Volatile.Read(ref field);
+            set => Volatile.Write(ref field, value);
         }
 
         public bool IsShown { get; set; }

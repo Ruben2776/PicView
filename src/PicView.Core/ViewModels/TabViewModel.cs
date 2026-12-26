@@ -1,16 +1,21 @@
+using PicView.Core.Animation;
 using PicView.Core.ArchiveHandling;
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.FileHistory;
-using PicView.Core.Models;
-using PicView.Core.Navigation;
-using PicView.Core.Navigation.Interfaces;
-using PicView.Core.Navigation.Tiff;
-using PicView.Core.Titles;
+using PicView.Core.FileSorting;
+using PicView.Core.Gallery;
 using PicView.Core.Generators;
 using PicView.Core.ImageDecoding;
 using PicView.Core.ImageTransformations;
 using PicView.Core.IPlatform;
+using PicView.Core.Models;
+using PicView.Core.Navigation;
+using PicView.Core.Navigation.Interfaces;
+using PicView.Core.Navigation.Tiff;
 using PicView.Core.Sizing;
+using PicView.Core.Thumbnailing;
+using PicView.Core.Titles;
 using R3;
 
 namespace PicView.Core.ViewModels;
@@ -23,22 +28,85 @@ namespace PicView.Core.ViewModels;
 /// lifecycle of resources specific to this tab instance.
 /// </para>
 /// </summary>
-public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? services = null,
-    IArchiveEntryWriter? archiveEntryWriter = null) : IDisposable
+public class TabViewModel : IDisposable
 {
+    public TabViewModel(MainWindowViewModel parentWindowContext, TabServices? services = null,
+        IArchiveEntryWriter? archiveEntryWriter = null)
+    {
+        Services = services;
+        ParentWindowContext = parentWindowContext;
+        _archiveEntryWriter = archiveEntryWriter;
+        _fileWatcherService = services?.Watcher;
+        Orientation = new TabOrientation(parentWindowContext?.Translation);
+        _currentWindowSettings = new ReactiveProperty<WindowSettings?>(parentWindowContext?.WindowSettings);
+        // Follows the window from the start, so it is the window's Side-by-Side before anything reads it
+        _isShowingPair = FollowWindowSetting(static w => w.IsSideBySide,
+                WindowSettings.IsSideBySideWithoutWindow(Settings))
+            .CombineLatest(_comparing, static (beside, compares) => beside || compares)
+            .DistinctUntilChanged()
+            .ToReadOnlyReactiveProperty();
+        // The gallery is made before the tab knows its window, so it takes the window's look from here; a tab with no
+        // window keeps the record's
+        Gallery.FollowLook(FollowWindowSetting(static w => w.Gallery.Look,
+            WindowGallerySettings.LookWithoutWindow(Settings?.Gallery)));
+        // What the switcher remembers goes to the window the tab is in at that moment
+        Gallery.Switcher.RemembersIn(() => _currentWindowSettings.CurrentValue?.Gallery);
+    }
+
     #region Tab logic
 
     /// <summary>
     /// The services this tab was created with, which are the same for every tab. Null for a tab created before they
     /// were composed.
     /// </summary>
-    internal TabServices? Services { get; } = services;
+    internal TabServices? Services { get; }
+
+    private readonly IArchiveEntryWriter? _archiveEntryWriter;
 
     /// <summary>
     /// The Main Window that owns this tab. Only that window's <see cref="TabOverviewViewModel"/> changes it, when the
     /// tab moves there.
     /// </summary>
-    public MainWindowViewModel ParentWindowContext { get; internal set; } = parentWindowContext;
+    public MainWindowViewModel ParentWindowContext { get; internal set; }
+
+    private readonly ReactiveProperty<WindowSettings?> _currentWindowSettings;
+
+    /// <summary>
+    /// The Window Settings of the Main Window this tab is in. Publishes again when the tab enters another window;
+    /// null only for a tab without a window (tests).
+    /// </summary>
+    public ReadOnlyReactiveProperty<WindowSettings?> CurrentWindowSettings => _currentWindowSettings;
+
+    /// <summary>
+    /// Publishes the settings of <see cref="ParentWindowContext"/>. Called by <see cref="TabOverviewViewModel"/>, the
+    /// one writer of a tab's window.
+    /// </summary>
+    internal void FollowWindow() => _currentWindowSettings.Value = ParentWindowContext?.WindowSettings;
+
+    /// <summary>
+    /// Follows one value of this tab's current window, switching when the tab enters another window; gives
+    /// <paramref name="withoutWindow"/> for a tab with no window, and never subscribes to a closed window's settings.
+    /// </summary>
+    /// <remarks>
+    /// Each window's value is published at once when the tab enters that window, so a follower catches up with the
+    /// same handler as a change. A closed window's settings are disposed and refuse a subscriber, so a tab that still
+    /// has them, as one moved out of a window that closed before the new window opened, follows nothing from them
+    /// until it enters another window.
+    /// </remarks>
+    internal Observable<T> FollowWindowSetting<T>(Func<WindowSettings, Observable<T>> pick, T withoutWindow) =>
+        _currentWindowSettings
+            .Select(settings => settings is null ? Observable.Return(withoutWindow) : settings.Follow(pick))
+            .Switch();
+
+    /// <summary>
+    /// The tab's share of the File Order: its Listed Directory and its files kept in that directory's order.
+    /// </summary>
+    public TabFileOrder Order => LazyInitializer.EnsureInitialized(ref field, () => new TabFileOrder(this));
+
+    /// <summary>
+    /// The token of the tab's navigation as it is now, cancelled or not, for work that must end with it.
+    /// </summary>
+    internal CancellationToken NavigationToken => NavigationCts.Token;
 
     /// Unique identifier for this tab.
     public uint Id { get; } = TabIDGenerator.GetNextId();
@@ -53,6 +121,27 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     /// <see cref="TabOverviewViewModel"/> sets it.
     /// </summary>
     internal IDisposable? Hookups { get; set; }
+
+    /// <summary>
+    /// The views this tab's Main Window makes for it while it is attached there (ADR-0022). Only the window's
+    /// <see cref="TabOverviewViewModel"/> sets them.
+    /// </summary>
+    internal ITabViews? Views { get; private set; }
+
+    internal void SetViews(ITabViews? views)
+    {
+        _viewsSubscription?.Dispose();
+        Views = views;
+        _viewsSubscription = views?.View.AsObservable().Subscribe(this,
+            static (view, self) => self._currentView.Value = view,
+            DebugHelper.LogError<TabViewModel>(nameof(TabViewModel), nameof(SetViews)));
+        if (views is null)
+        {
+            _currentView.Value = null;
+        }
+    }
+
+    private IDisposable? _viewsSubscription;
 
     /// <summary>
     /// Whether the tab has been opened, which attaches it to its window. A tab that never browsed files is not.
@@ -114,8 +203,158 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
 
     #region UI view models
     
-    public BindableReactiveProperty<object?> CurrentView { get; } = new(null);
-    public HoverbarViewModel Hoverbar { get; } = new();
+    /// <summary>
+    /// The control this tab's Main Window shows for its Tab View, or null for a tab no window has attached. Derived from
+    /// the window's view factory (ADR-0022); nothing assigns it.
+    /// </summary>
+    public IReadOnlyBindableReactiveProperty<object?> CurrentView => _currentView;
+
+    private readonly BindableReactiveProperty<object?> _currentView = new();
+
+    /// <summary>
+    /// Which view the tab shows: the Tab View (ADR-0022). Derived from the Crop, the Title Phase and whether the tab
+    /// shows anything, in the tab's own methods; setting the same kind notifies nothing.
+    /// </summary>
+    public IReadOnlyBindableReactiveProperty<TabViewKind> ViewKind => _viewKind;
+
+    private readonly BindableReactiveProperty<TabViewKind> _viewKind = new(TabViewKind.StartUpMenu);
+
+    private bool Shows => Model.Image is not null || Model.FileInfo is not null;
+
+    // Reads _titles, not Titles, so a tab nothing binds still makes no TabTitles
+    private void DeriveViewKind()
+    {
+        // A load that ends after the tab closed calls this on a disposed tab, which stays harmless
+        if (_viewKind.IsDisposed)
+        {
+            return;
+        }
+
+        if (_crop is not null)
+        {
+            _viewKind.Value = TabViewKind.Crop;
+            return;
+        }
+
+        if (_comparison is not null)
+        {
+            _viewKind.Value = TabViewKind.Comparison;
+            return;
+        }
+
+        var phase = _titles?.Phase ?? TitlePhase.None;
+        _viewKind.Value = Shows || phase is TitlePhase.Loading or TitlePhase.Downloading
+            ? TabViewKind.ImageViewer
+            : TabViewKind.StartUpMenu;
+    }
+
+    #region Panorama
+
+    /// <summary>
+    /// Whether the 360° sphere is opening or open on this tab. Only <see cref="SetPanoramaOpen"/> writes it.
+    /// </summary>
+    public IReadOnlyBindableReactiveProperty<bool> IsPanoramaOpen => _isPanoramaOpen;
+
+    private readonly BindableReactiveProperty<bool> _isPanoramaOpen = new(false);
+
+    /// <summary>
+    /// Marks the sphere as opening or open, or as gone. Does nothing once the tab is disposed.
+    /// </summary>
+    public void SetPanoramaOpen(bool open)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _isPanoramaOpen.Value = open;
+    }
+
+    #endregion
+
+    #region Comparison
+
+    /// <summary>
+    /// Whether this tab compares its pair. It stays on while the tab shows nothing, so the next image it shows
+    /// compares. Only <see cref="SetComparing"/> writes it.
+    /// </summary>
+    public IReadOnlyBindableReactiveProperty<bool> IsComparing => _comparing;
+
+    /// <summary>
+    /// Whether this tab shows a pair: the Side-by-Side of the window it is in, or its own comparing.
+    /// </summary>
+    public ReadOnlyReactiveProperty<bool> IsShowingPair => _isShowingPair;
+
+    /// <summary>
+    /// The tab's comparison, which it has exactly while it compares and shows something, or null.
+    /// </summary>
+    public ComparisonViewModel? Comparison => _comparison;
+
+    private readonly BindableReactiveProperty<bool> _comparing = new(false);
+    private readonly ReadOnlyReactiveProperty<bool> _isShowingPair;
+
+    private ComparisonViewModel? _comparison;
+    private readonly Lock _comparisonGate = new();
+
+    /// <summary>
+    /// Turns comparing on or off for this tab only. On while it shows something makes its <see cref="Comparison"/>;
+    /// off disposes it.
+    /// </summary>
+    public void SetComparing(bool on)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        _comparing.Value = on;
+        UpdateComparison(pairChanged: false);
+    }
+
+    // The tab has a comparison exactly while it compares and shows something. The kind is derived before an old
+    // comparison is disposed, so its view leaves the window first
+    private void UpdateComparison(bool pairChanged)
+    {
+        lock (_comparisonGate)
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            var wanted = _comparing.Value && Shows;
+            if (wanted && _comparison is null)
+            {
+                _comparison = new ComparisonViewModel(Model, SecondaryModel,
+                    Services?.Cache is { } cache ? cache.Hold : null);
+                DeriveViewKind();
+            }
+            else if (!wanted && _comparison is { } old)
+            {
+                _comparison = null;
+                DeriveViewKind();
+                EndComparison(old);
+            }
+            else if (pairChanged && _comparison is { } comparison)
+            {
+                comparison.OnPairChanged(Model, SecondaryModel);
+            }
+        }
+    }
+
+    // The preferences the comparison changed are written as it ends, not on every change, as a drag changes them on
+    // every pointer move
+    private void EndComparison(ComparisonViewModel comparison)
+    {
+        comparison.Dispose();
+        if (Services is not null)
+        {
+            _ = ComparisonConfig.SaveAsync();
+        }
+    }
+
+    #endregion
+
     public GalleryViewModel Gallery { get; } = new();
     
     /// <summary>
@@ -131,6 +370,7 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
             // Cropping replaces the titlebar text until the crop closes, and turns Next and Prev off
             Titles.Mark();
             DeriveCanNavigate();
+            DeriveViewKind();
         }
     }
 
@@ -141,12 +381,19 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     private void UpdateGalleryHidden() =>
         Gallery.Switcher.SetHidden(_crop is not null || _singleImageType is not SingleImageType.None);
     
-    public Gallery.GalleryCoordinator? GalleryCoordinator { get; private set; }
+    public GalleryCoordinator? GalleryCoordinator { get; private set; }
     
     #endregion
     
     #region Image properties
     public ImageModel Model { get; set; } = new();
+
+    /// <summary>
+    /// The SVG file behind what the tab shows: its file, or for a Single Image drawn from SVG code, such as a pasted
+    /// one, the temp file that holds the code. Null when there is neither.
+    /// </summary>
+    public string? SvgPath => FileInfo.CurrentValue?.FullName ?? Model.SvgSourcePath;
+
     public BindableReactiveProperty<object?> Image { get; } = new(null);
     public BindableReactiveProperty<ImageType?> ImageType { get; } = new(null);
     public BindableReactiveProperty<FileInfo?> FileInfo { get; } = new(null);
@@ -177,10 +424,22 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
         if (change is ShownChange.Image && Settings.Zoom.ResetZoomOnChange)
         {
             Zoom.ResetFactor();
+            // Here, before the shown mark, so the fitter reads the upright image in the Fit that follows it (ADR-0026)
+            Orientation.Reset();
+        }
+
+        // A file PicView rewrote with the turn applied shows upright, in the same showing, so it never shows turned
+        // twice. Any other image showing first ends the wait, as the user moved on
+        if (change is ShownChange.Image && Interlocked.Exchange(ref _uprightOnShownPath, null) is { } upright &&
+            string.Equals(Model.FileInfo?.FullName, upright, StringComparison.Ordinal))
+        {
+            Orientation.Reset();
         }
 
         // The titles are marked after the image bindable is set and before the UI reacts
         Titles.OnShown(change);
+        DeriveViewKind();
+        DerivePartnerIndex();
         _shown.OnNext(change);
     }
 
@@ -212,17 +471,21 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     public void DisplaySingleImage(ImageModel model, SingleImageType type, string? title = null)
     {
         SingleImageType = type;
-        _singleImageTitle = title;
+        SingleImageTitle = title;
         ShowModels(model, null);
         RecordShown();
+        // A Single Image is shown upright and unflipped, whatever the zoom setting; a closed tab has no Orientation
+        if (!IsDisposed)
+        {
+            Orientation.Reset();
+        }
         Publish(ShownChange.Image);
     }
 
     // The title of the Single Image the tab shows, which its View History entry keeps
-    private string? _singleImageTitle;
 
     /// <summary>The title <see cref="DisplaySingleImage"/> was given, which the Titles name a Single Image by.</summary>
-    internal string? SingleImageTitle => _singleImageTitle;
+    internal string? SingleImageTitle { get; private set; }
 
     /// <summary>
     /// Turns the multi-page TIFF the tab shows to <paramref name="page"/>, and records it. Does nothing when the tab shows
@@ -289,13 +552,48 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     {
         SecondaryModel = secondary;
         SecondaryImage.Value = secondary?.Image;
-        SecondaryImageType.Value = secondary?.ImageType;
         SecondaryFileInfo.Value = secondary?.FileInfo;
 
         Model = primary;
         FileInfo.Value = primary.FileInfo;
         Image.Value = primary.Image;
+
+        // After both images: a control that loses its player draws its image again, and the old one may be disposed by
+        // now, as when the next file is in another directory. Before the image types, so what reacts to a type finds
+        // the playback already there
+        Animation.Show(primary, secondary);
+        SecondaryImageType.Value = secondary?.ImageType;
         ImageType.Value = primary.ImageType;
+
+        UpdateComparison(pairChanged: true);
+        HoldShown();
+    }
+
+    // The cache references an image for the tab only while it is in the tab's preload window, and a preload that ends
+    // after the tab turned round can evict the shown image from it. So the tab holds what it shows itself
+    private readonly Lock _shownLeaseGate = new();
+    private IDisposable? _shownLease;
+    private IDisposable? _shownSecondaryLease;
+
+    /// <summary>
+    /// Holds the images the tab shows now in the cache, and lets go of the ones it held before. Call after the shown
+    /// models change, and after a shown model is put in the cache, which has nothing to hold before that.
+    /// </summary>
+    internal void HoldShown()
+    {
+        // One at a time, and for what the tab shows by then rather than what a caller showed: two threads may show
+        // different images at once, and whichever comes last must leave the shown one held
+        lock (_shownLeaseGate)
+        {
+            var cache = IsDisposed ? null : Services?.Cache;
+            // The new ones first, as showing the same image again must not let go of it in between
+            var lease = Model is { } primary ? cache?.Hold(primary) : null;
+            var secondaryLease = SecondaryModel is { } secondary ? cache?.Hold(secondary) : null;
+            _shownLease?.Dispose();
+            _shownSecondaryLease?.Dispose();
+            _shownLease = lease;
+            _shownSecondaryLease = secondaryLease;
+        }
     }
 
     /// <summary>
@@ -313,7 +611,7 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
         ViewHistoryEntry entry;
         if (type is not SingleImageType.None)
         {
-            entry = ViewHistoryEntry.ForSingleImage(model, type, _singleImageTitle,
+            entry = ViewHistoryEntry.ForSingleImage(model, type, SingleImageTitle,
                 type is SingleImageType.Url ? SourceURL : null);
         }
         else if (model.FileInfo is not { } file)
@@ -363,11 +661,13 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
         if (IsFileAt(primary, path))
         {
             Follow(primary);
+            Animation.ReplacePrimary(file);
             FileInfo.Value = file;
         }
         else if (IsFileAt(secondary, path))
         {
             Follow(secondary!);
+            Animation.ReplaceSecondary(file);
             SecondaryFileInfo.Value = file;
         }
         else
@@ -398,8 +698,8 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     /// <summary>
     /// Where the archive page <paramref name="entry"/> is in the tab's files, so a step Back or Forward moves to it
     /// there: the tab is still in that archive, and the page is extracted and listed. Null when the archive has to open
-    /// again at the page. For an archive that local software extracted whole it checks the disk, so call it off the UI
-    /// thread.
+    /// again at the page. It looks the page's file up in what the open archive extracted, for an archive local software
+    /// extracted whole as for any other, and reads nothing from the disk.
     /// </summary>
     public int? IndexOfArchivePage(in ViewHistoryEntry entry)
     {
@@ -418,14 +718,16 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     /// <summary>
     /// The tab's Quarter Turn and flip.
     /// </summary>
-    public TabOrientation Orientation { get; } = new(parentWindowContext?.Translation);
-    public BindableReactiveProperty<bool> ShouldCropBeEnabled { get; } = new(false);
-    public BindableReactiveProperty<bool> ShouldOptimizeImageBeEnabled { get; } = new(false);
-    public BindableReactiveProperty<bool> ShouldPrintBeEnabled { get; } = new(true);
+    public TabOrientation Orientation { get; }
     /// <summary>
     /// The tab's Zoom Level and its two inputs, the Fit Scale and the Zoom Factor (ADR-0016).
     /// </summary>
     public TabZoom Zoom { get; } = new();
+
+    /// <summary>
+    /// The playbacks of the animated images the tab shows, one per image shown beside each other.
+    /// </summary>
+    public TabAnimation Animation { get; } = new();
 
     #endregion
 
@@ -446,10 +748,12 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
             {
                 LazyInitializer.EnsureInitialized(ref _archives, () =>
                 {
-                    var openings = new ArchiveOpenings(this, archiveEntryWriter);
+                    var openings = new ArchiveOpenings(this, _archiveEntryWriter);
                     // Replays the current state at once, while _archives is still null: that first derive reads "not
                     // extracting", which the initial state is anyway
-                    _archiveStateSubscription = openings.State.AsObservable().Subscribe(_ => DeriveCanNavigate());
+                    _archiveStateSubscription = openings.State.AsObservable().Subscribe(this,
+                        static (_, self) => self.DeriveCanNavigate(),
+                        DebugHelper.LogError<TabViewModel>(nameof(TabViewModel), nameof(DeriveCanNavigate)));
                     return openings;
                 });
             }
@@ -478,7 +782,7 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
             {
                 throw new InvalidOperationException("The tab has no services");
             }
-            LazyInitializer.EnsureInitialized(ref _load, () => new TabLoad(this, services));
+            LazyInitializer.EnsureInitialized(ref _load, () => new TabLoad(this, Services));
 
             return _load;
         }
@@ -486,10 +790,10 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
 
     private TabLoad? _load;
 
-    // The cache the tab owns thumbnails in, which it leaves when it closes or becomes fresh
-    public IThumbnailCache? ThumbnailCache => Services?.ThumbnailCache;
+    // Makes and keeps the tab's thumbnails, which it releases when it closes or becomes fresh
+    public Thumbnails? Thumbnails => Services?.Thumbnails;
 
-    private readonly IFileWatcherService? _fileWatcherService = services?.Watcher;
+    private readonly IFileWatcherService? _fileWatcherService;
     
     public BindableReactiveProperty<int> NavigationIndex { get; } = new(0);
     public BindableReactiveProperty<int> MaxIndex { get; } = new(0);
@@ -510,18 +814,106 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     {
         NavigationIndex.Value = index;
         MaxIndex.Value = count;
+        DerivePartnerIndex();
         DeriveCanNavigate();
     }
 
     /// <summary>
-    /// The Looping and side-by-side settings have no change notification; their toggles call this for the active tab.
+    /// The index of the image shown beside the one at <see cref="NavigationIndex"/>, or -1 when it shows alone, so the
+    /// gallery marks both images of a Side-by-Side Pair. Derived by the tab; nothing outside it writes it.
     /// </summary>
-    public void RefreshCanNavigate() => DeriveCanNavigate();
+    public IReadOnlyBindableReactiveProperty<int> PartnerIndex => _partnerIndex;
+
+    private readonly BindableReactiveProperty<int> _partnerIndex = new(-1);
+
+    // Derived from where the tab is and whether it shows a pair, by the one pair rule (ADR-0024)
+    private void DerivePartnerIndex()
+    {
+        var partner = -1;
+        if (SecondaryModel is not null)
+        {
+            var (showsPair, looping) = PairSettings();
+            partner = SideBySidePair.PairAt(NavigationIndex.CurrentValue, MaxIndex.CurrentValue, showsPair, looping)
+                .Partner ?? -1;
+        }
+
+        _partnerIndex.Value = partner;
+    }
+
+    private IDisposable? _settingsSubscription;
+
+    /// <summary>
+    /// Whether a pair is shown (the window's Side-by-Side or this tab's comparing) and whether the window loops, as the
+    /// window the tab is in publishes them, or the record's settings for a tab without a window.
+    /// </summary>
+    public (bool ShowsPair, bool Looping) PairSettings() => _currentWindowSettings.CurrentValue is { } window
+        ? (IsShowingPair.CurrentValue, window.IsLooping.CurrentValue)
+        : (WindowSettings.IsSideBySideWithoutWindow(Settings) || IsComparing.Value,
+            WindowSettings.IsLoopingWithoutWindow(Settings));
+
+    /// <summary>
+    /// Follows the settings the tab reads, once: the looping of the window the tab is in derives Next and Prev again,
+    /// showing a pair (the window's Side-by-Side or this tab's comparing) derives them and has the shown file iterated
+    /// to again, including subdirectories lists the folder again, and following the file manager or not sorts files in
+    /// a Date order again by the other rule's dates (ADR-0052). The File Order is not followed here: the tab's
+    /// Listed Directory has it, and <see cref="DirectoryOrders"/> sorts the tab's files again when it changes.
+    /// The window's settings switch to the next window's when the tab moves there, which catches up in the same way.
+    /// </summary>
+    private void FollowSettings()
+    {
+        // A tab closed while its first load ran has disposed what it would subscribe to
+        if (_settingsSubscription is not null || IsDisposed)
+        {
+            return;
+        }
+
+        // The window's settings are followed now; the global ones once published, which this never causes: they are
+        // made after the first image has rendered (ADR-0005). Activation starts the write-throughs before it attaches,
+        // so the relist reads the stored value
+        _settingsSubscription = Disposable.Combine(
+            Services?.AppSettings.WhenActive(this, static (settings, tab) => tab.FollowGlobalSettings(settings))
+            ?? Disposable.Empty,
+            // The first value is not skipped, as a tab whose window had closed hears only its next window's; deriving
+            // again from an unchanged looping changes nothing
+            FollowWindowSetting(static w => w.IsLooping, WindowSettings.IsLoopingWithoutWindow(Settings))
+                .DistinctUntilChanged()
+                .Subscribe(this, static (_, self) => self.DeriveCanNavigate(),
+                    DebugHelper.LogError<TabViewModel>(nameof(TabViewModel), nameof(DeriveCanNavigate))),
+            // The pair is derived from the files, so the shown file is iterated to again, as a pair or alone
+            IsShowingPair.Skip(1).SubscribeAwait(this, static async (_, self, _) =>
+            {
+                self.DeriveCanNavigate();
+                if (self.ImageIterator is { Files.Count: > 0 } iterator)
+                {
+                    await iterator.ReloadAsync(clearCache: false).ConfigureAwait(false);
+                }
+            }, DebugHelper.LogError<TabViewModel>(nameof(TabViewModel), nameof(IsShowingPair))));
+    }
+
+    // Once per tab, when the global settings are published or at once when they already are
+    private IDisposable FollowGlobalSettings(GlobalSettingsViewModel settings)
+    {
+        if (IsDisposed)
+        {
+            return Disposable.Empty;
+        }
+
+        // The Date field takes its dates by another rule when following changes (ADR-0052)
+        Order.FollowDateRule(settings);
+        return settings.IsIncludingSubdirectories.Skip(1).SubscribeAwait(this, static async (_, self, x) =>
+        {
+            if (self.ImageIterator is { Files.Count: > 0 } && self.FileInfo.CurrentValue is { } file)
+            {
+                await Task.Run(() => self.Load.LoadAsync(file.FullName, new LoadOptions(Relist: true)).AsTask(), x).ConfigureAwait(false);
+            }
+        }, DebugHelper.LogError<TabViewModel>(nameof(TabViewModel), nameof(FollowGlobalSettings)));
+    }
 
     /// <summary>
     /// Whether Next and Prev run, derived from the tab's own state (ADR-0017): no iterator or a crop means neither; a
     /// list of one and nothing extracting means neither; else forwards needs an image ahead (a pair when side-by-side
-    /// is on), or looping, or an extraction still listing pages; backwards needs an image behind, or looping.
+    /// or comparison is on), or looping, or an extraction still listing pages; backwards needs an image behind, or
+    /// looping.
     /// </summary>
     private void DeriveCanNavigate()
     {
@@ -545,8 +937,9 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
             }
             else
             {
-                forwards = SideBySidePair.CanNavigateForwards(index, count, extracting);
-                backwards = Settings.UIProperties.Looping || index > 0;
+                var (showsPair, looping) = PairSettings();
+                forwards = SideBySidePair.CanNavigateForwards(index, count, extracting, showsPair, looping);
+                backwards = looping || index > 0;
             }
         }
 
@@ -568,6 +961,16 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     internal int BeginLoad() => Interlocked.Increment(ref _loadVersion);
 
     /// <summary>
+    /// Makes any load still running give way to what the tab shows next without one, such as a pasted image: it is
+    /// superseded and cancelled, so the file it decodes does not replace that image when it ends.
+    /// </summary>
+    public void SupersedeLoads()
+    {
+        BeginLoad();
+        ResetNavigationCts();
+    }
+
+    /// <summary>
     /// Whether no load began after the one with <paramref name="version"/>, so it may still change the tab's image,
     /// files and gallery.
     /// </summary>
@@ -578,7 +981,63 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     /// <summary>
     /// Whether the tab was disposed, after which no load changes it.
     /// </summary>
-    internal bool IsDisposed => Volatile.Read(ref _isDisposed);
+    public bool IsDisposed => Volatile.Read(ref _isDisposed);
+
+    #endregion
+
+    #region Busy
+
+    private int _busyClaims;
+    private readonly BindableReactiveProperty<bool> _isBusy = new();
+    private readonly Lock _busyGate = new();
+
+    /// <summary>
+    /// Whether an operation on this tab, such as a crop save, an optimize or a rename, holds a busy claim.
+    /// </summary>
+    public IReadOnlyBindableReactiveProperty<bool> IsBusy => _isBusy;
+
+    /// <summary>
+    /// Claims the tab Busy until the returned claim is disposed. Claims count, so the tab stays Busy until every
+    /// claim ends; disposing a claim twice releases it once.
+    /// </summary>
+    public IDisposable ClaimBusy()
+    {
+        Interlocked.Increment(ref _busyClaims);
+        PublishBusy();
+        return new BusyClaim(this);
+    }
+
+    // Claims start and end on any thread. Publishing under one lock orders the writes, so the last thread to publish
+    // has already changed the count and publishes the state as it is now; a publish after the tab is disposed does
+    // nothing, since Dispose disposes the property under the same lock
+    private void PublishBusy()
+    {
+        lock (_busyGate)
+        {
+            if (Volatile.Read(ref _isDisposed))
+            {
+                return;
+            }
+
+            _isBusy.Value = Volatile.Read(ref _busyClaims) > 0;
+        }
+    }
+
+    private sealed class BusyClaim(TabViewModel tab) : IDisposable
+    {
+        private int _released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) != 0)
+            {
+                return;
+            }
+
+            Interlocked.Decrement(ref tab._busyClaims);
+            tab.PublishBusy();
+        }
+    }
 
     #endregion
 
@@ -588,30 +1047,53 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     /// Puts the tab in the Loading Title Phase, until the next image shows or <see cref="EndLoading(int)"/>.
     /// </summary>
     /// <returns>The ticket that <see cref="EndLoading(int)"/> takes.</returns>
-    public int SetLoading() => Titles.EnterLoading();
+    public int SetLoading()
+    {
+        var ticket = Titles.EnterLoading();
+        DeriveViewKind();
+        return ticket;
+    }
 
     /// <summary>Puts the tab in the Downloading Title Phase with <paramref name="text"/>, such as a progress report.</summary>
     /// <returns>The ticket that <see cref="EndLoading(int)"/> takes.</returns>
-    public int SetDownloading(string text) => Titles.Enter(TitlePhase.Downloading, text);
+    public int SetDownloading(string text)
+    {
+        var ticket = Titles.Enter(TitlePhase.Downloading, text);
+        DeriveViewKind();
+        return ticket;
+    }
 
     /// <summary>
     /// Puts the tab in the Error Title Phase with <paramref name="text"/>, until the next load or shown image. An Error
     /// has no end call.
     /// </summary>
-    public void SetError(string text) => Titles.Enter(TitlePhase.Error, text);
+    public void SetError(string text)
+    {
+        Titles.Enter(TitlePhase.Error, text);
+        DeriveViewKind();
+    }
 
     /// <summary>
     /// Ends Loading or Downloading when the load that entered it with <paramref name="ticket"/> gave up without showing
     /// anything, unless a newer phase was entered since. An Error stays.
     /// </summary>
-    public void EndLoading(int ticket) => Titles.EndLoading(ticket);
+    public void EndLoading(int ticket)
+    {
+        Titles.EndLoading(ticket);
+        DeriveViewKind();
+    }
 
     /// <summary>
     /// Shows <paramref name="image"/> in place of the shown model's image, as a Stand-in: a thumbnail while the next
     /// image loads, or an Effects Render. What the tab shows is unchanged: neither model changes, nothing is recorded
-    /// and <see cref="Shown"/> does not fire.
+    /// and <see cref="Shown"/> does not fire. A Stand-in ends the animation playbacks.
     /// </summary>
-    public void ShowStandIn(object? image) => Image.Value = image;
+    public void ShowStandIn(object? image)
+    {
+        // The image first: a control that loses its player draws its image again, and the old one may be disposed
+        Image.Value = image;
+        Animation.End();
+    }
 
     /// <summary>
     /// Shows <paramref name="thumbnail"/> as the Stand-in while the next image loads, with the Loading title, and clears
@@ -635,16 +1117,26 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
     /// production code calls it, since the tab's <see cref="Load"/> makes the iterator on its first load.
     /// </summary>
     /// <exception cref="InvalidOperationException">The tab has no services.</exception>
-    internal void Initialize()
+    /// <param name="alsoFilesChanged">Hears every change to the file list after the gallery does, for a test that
+    /// records them.</param>
+    internal void Initialize(Action<FileListChange>? alsoFilesChanged = null)
     {
         if (Services is null)
         {
             throw new InvalidOperationException("The tab has no services");
         }
         GalleryCoordinator?.Dispose();
-        GalleryCoordinator = new Gallery.GalleryCoordinator(this, Services.ThumbnailLoader, Services.ThumbnailCache);
-        ImageIterator = new ImageIterator(Services.Cache, Services.ThumbnailCache, Services.ThumbnailLoader, this,
-            GalleryCoordinator.FilesChanged);
+        var coordinator = new GalleryCoordinator(this, Services.Thumbnails);
+        GalleryCoordinator = coordinator;
+        ImageIterator = new ImageIterator(Services.Cache, Services.Thumbnails, this,
+            alsoFilesChanged is null
+                ? coordinator.FilesChanged
+                : change =>
+                {
+                    coordinator.FilesChanged(change);
+                    alsoFilesChanged(change);
+                });
+        FollowSettings();
         DeriveCanNavigate();
     }
 
@@ -660,9 +1152,10 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
             throw new InvalidOperationException("The tab has no services");
         }
         var cache = Services.Cache;
-        GalleryCoordinator ??= new Gallery.GalleryCoordinator(this, Services.ThumbnailLoader, Services.ThumbnailCache);
-        ImageIterator ??= new ImageIterator(cache, Services.ThumbnailCache, Services.ThumbnailLoader, this,
+        GalleryCoordinator ??= new GalleryCoordinator(this, Services.Thumbnails);
+        ImageIterator ??= new ImageIterator(cache, Services.Thumbnails, this,
             GalleryCoordinator.FilesChanged);
+        FollowSettings();
         DeriveCanNavigate();
         // Browsing files again, so it is no longer fresh
         _hasLostItsFiles = false;
@@ -679,6 +1172,7 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
         if (index > -1 && index < files.Count)
         {
             cache.Put(Id, files[index], Model);
+            HoldShown();
         }
         
         var directory = files.Count > 0 ? files[0].DirectoryName : null;
@@ -715,21 +1209,108 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
 
     /// <summary>
     /// Makes the tab fresh again once all the files it browsed were deleted: it stops following their folder, forgets
-    /// its files, the image it shows and its gallery, and shows the start-up menu.
+    /// its files, the image it shows and its gallery, and shows the start-up menu. Its View History is kept, so Back
+    /// shows the image it showed again.
     /// </summary>
-    internal async ValueTask BecomeFreshAsync()
+    internal ValueTask BecomeFreshAsync()
     {
         _fileWatcherService?.Unwatch(this);
         ResetNavigationCts();
-        ThumbnailCache?.RemoveOwner(Id);
+        Thumbnails?.Release(Id);
         DisposeImageIterator();
         Display(new ImageModel());
+        // The View History is kept, so Back shows what the tab showed again
+        ViewHistory.Leave();
         _hasLostItsFiles = true;
+        return ValueTask.CompletedTask;
+    }
 
-        if (ParentWindowContext?.ActionRunner is { } actionRunner)
+    /// <summary>
+    /// Shows the tab's file again after PicView rewrote it, such as a save over it: decoded anew, with its thumbnail
+    /// forgotten. When <paramref name="turnApplied"/> the file holds the tab's turn and flip, so it shows upright, since
+    /// keeping the turn would show it turned twice and the next save would turn the file twice. The turn is undone as the
+    /// rewritten file shows, so it never shows turned twice even for a moment.
+    /// </summary>
+    public async ValueTask ShowRewrittenAsync(bool turnApplied)
+    {
+        if (FileInfo.CurrentValue is not { } file)
         {
-            await actionRunner.ShowStartUpMenu(this).ConfigureAwait(false);
+            return;
         }
+
+        var path = file.FullName;
+        ForgetRewritten(path);
+        if (ImageIterator is not { } iterator)
+        {
+            return;
+        }
+
+        if (turnApplied)
+        {
+            Volatile.Write(ref _uprightOnShownPath, path);
+        }
+
+        try
+        {
+            await iterator.ReloadAsync(clearCache: false).ConfigureAwait(false);
+        }
+        finally
+        {
+            // A reload that showed nothing must not undo the turn of a later showing of the file
+            Interlocked.CompareExchange(ref _uprightOnShownPath, null, path);
+        }
+    }
+
+    /// <summary>
+    /// Forgets the decoded image and the thumbnail of a file PicView rewrote, without showing it again, as the pixels it
+    /// wrote are what the tab shows already.
+    /// </summary>
+    public void ForgetRewritten(string path)
+    {
+        // The image first, as the file watcher does, so a thumbnail made meanwhile is not made from the old image
+        Services?.Cache.Invalidate(path);
+        Thumbnails?.Forget(path);
+    }
+
+    /// <summary>
+    /// Shows a file PicView wrote in place of the one the tab showed, such as a save under another name or format. When
+    /// <paramref name="turnApplied"/> it holds the tab's turn and flip, so it shows upright.
+    /// </summary>
+    public async ValueTask ShowReplacementAsync(string newPath, bool turnApplied)
+    {
+        if (turnApplied)
+        {
+            Volatile.Write(ref _uprightOnShownPath, newPath);
+        }
+
+        try
+        {
+            await Load.LoadAsync(newPath).ConfigureAwait(false);
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _uprightOnShownPath, null, newPath);
+        }
+    }
+
+    // The rewritten file whose next showing undoes the turn, set by ShowRewrittenAsync and ShowReplacementAsync
+    private string? _uprightOnShownPath;
+
+    /// <summary>
+    /// Closes the image the tab shows and shows the start-up menu, as the Close image action: the tab becomes fresh, as
+    /// when it lost its files, and leaves the archives it opened. Does nothing unless the tab shows the image viewer or
+    /// its comparison, so a crop and the start-up menu stay as they are. Comparing stays on, so the next image the tab
+    /// shows compares.
+    /// </summary>
+    public async ValueTask CloseImageAsync()
+    {
+        if (_viewKind.Value is not (TabViewKind.ImageViewer or TabViewKind.Comparison))
+        {
+            return;
+        }
+
+        await BecomeFreshAsync().ConfigureAwait(false);
+        Archives.Cleanup();
     }
 
     /// <summary>
@@ -741,9 +1322,35 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
         ParentWindowContext.WindowTabs.CloseTab(this);
     }
 
+    /// <summary>
+    /// Closes every other tab of the Main Window that owns this tab.
+    /// </summary>
+    public void CloseOtherTabs() =>
+        ParentWindowContext.WindowTabs.CloseOtherTabs(this);
+
+    /// <summary>
+    /// Closes the tabs to the left of this tab in the Main Window that owns it.
+    /// </summary>
+    public void CloseTabsToTheLeft() =>
+        ParentWindowContext.WindowTabs.CloseTabsToTheLeft(this);
+
+    /// <summary>
+    /// Closes the tabs to the right of this tab in the Main Window that owns it.
+    /// </summary>
+    public void CloseTabsToTheRight() =>
+        ParentWindowContext.WindowTabs.CloseTabsToTheRight(this);
+
     public CancellationTokenSource GetTabCancellation()
     {
-        if ( !NavigationCts.IsCancellationRequested)
+        if (IsDisposed)
+        {
+            // A closed tab's source is cancelled and disposed; a late caller gets a cancelled one, never a live one
+            var cancelled = new CancellationTokenSource();
+            cancelled.Cancel();
+            return cancelled;
+        }
+
+        if (!NavigationCts.IsCancellationRequested)
         {
             return NavigationCts;
         }
@@ -763,11 +1370,17 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
 
     public void DisposeImageIterator()
     {
+        // No files to browse, so their folder is not followed either: a deleted folder must not reset a Single Image
+        _fileWatcherService?.Unwatch(this);
         ImageIterator?.Dispose();
         ImageIterator = null;
+        // No files, so no directory is listed, and its File Order goes with its last tab
+        Order.Record(null);
         FileInfo.Value = null;
         SecondaryFileInfo.Value = null;
         SecondaryModel = null;
+        HoldShown();
+        Animation.End();
         // No files, so the position goes too: a new iterator must not light the buttons from the old list's place
         SetPosition(-1, 0);
     }
@@ -777,19 +1390,48 @@ public class TabViewModel(MainWindowViewModel parentWindowContext, TabServices? 
         // First, so a load still running stops at its next check instead of showing into a disposed tab
         Volatile.Write(ref _isDisposed, true);
         _fileWatcherService?.Unwatch(this);
-        ThumbnailCache?.RemoveOwner(Id);
+        Thumbnails?.Release(Id);
 
+        // Disposed by now, so this lets go of what the tab showed and holds nothing
+        HoldShown();
         ImageIterator?.Dispose();
+        // After the flag above, so a Load that records its directory from here on records none, and the Date rule is
+        // no longer followed
+        Order.Dispose();
         _archiveStateSubscription?.Dispose();
+        _settingsSubscription?.Dispose();
         Archives.Cleanup();
         GalleryCoordinator?.Dispose();
 
+        // Cancel first: a URL download or a preload still holding the token would otherwise run on after the close
+        NavigationCts.Cancel();
         NavigationCts.Dispose();
         Orientation.Dispose();
         Zoom.Dispose();
+        Animation.Dispose();
         Hookups?.Dispose();
+        Views?.Dispose();
+        _viewsSubscription?.Dispose();
+        _currentView.Dispose();
+        _currentWindowSettings.Dispose();
         _titles?.Dispose();
+        lock (_comparisonGate)
+        {
+            if (_comparison is { } comparison)
+            {
+                _comparison = null;
+                EndComparison(comparison);
+            }
+        }
+        _isShowingPair.Dispose();
+        _comparing.Dispose();
+        _isPanoramaOpen.Dispose();
+        _viewKind.Dispose();
         _shown.Dispose();
+        lock (_busyGate)
+        {
+            _isBusy.Dispose();
+        }
         
         GC.SuppressFinalize(this);
     }

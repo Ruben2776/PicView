@@ -1,12 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using PicView.Avalonia.Animations;
-using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.DebugTools;
-using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.UI;
 
@@ -17,7 +15,9 @@ public class HoverFadeButtonHandler : IDisposable
 {
     private readonly Control? _childButton;
     private readonly Control _mainButton;
+    private readonly Control? _trackingArea;
     private CancellationTokenSource? _fadeCts;
+    private bool _isInZone;
 
     /// <summary>
     ///     Initializes the hover fade logic for a button or button group.
@@ -30,6 +30,59 @@ public class HoverFadeButtonHandler : IDisposable
         _childButton = childButton;
 
         AttachEvents();
+    }
+
+    /// <summary>
+    ///     Initializes the hover fade logic where the pointer proximity zone is the bounds of
+    ///     <paramref name="mainButton" />, tracked through pointer movement on <paramref name="trackingArea" />.
+    ///     This lets <paramref name="mainButton" /> have no hit-testable background, so its empty area doesn't take
+    ///     presses (such as panning) from the controls beneath it.
+    /// </summary>
+    /// <param name="mainButton">The control whose bounds are the proximity zone, and which is faded.</param>
+    /// <param name="childButton">Optional child button (e.g., an icon inside the button).</param>
+    /// <param name="trackingArea">An ancestor whose pointer movement is tracked.</param>
+    public HoverFadeButtonHandler(Control mainButton, Control? childButton, Control trackingArea)
+    {
+        _mainButton = mainButton ?? throw new ArgumentNullException(nameof(mainButton));
+        _childButton = childButton;
+        _trackingArea = trackingArea ?? throw new ArgumentNullException(nameof(trackingArea));
+
+        _trackingArea.AddHandler(InputElement.PointerMovedEvent, OnTrackingAreaPointerMoved,
+            RoutingStrategies.Tunnel, handledEventsToo: true);
+        _trackingArea.AddHandler(InputElement.PointerExitedEvent, OnTrackingAreaPointerExited,
+            RoutingStrategies.Direct, handledEventsToo: true);
+    }
+
+    private void OnTrackingAreaPointerMoved(object? sender, PointerEventArgs e)
+    {
+        // A control that is not hit-testable (e.g., the hover bar with its fade buttons off) isn't shown, as before
+        var isInZone = _mainButton.IsEffectivelyVisible && _mainButton.IsHitTestVisible &&
+                       new Rect(_mainButton.Bounds.Size).Contains(e.GetPosition(_mainButton));
+        if (isInZone == _isInZone)
+        {
+            return;
+        }
+
+        _isInZone = isInZone;
+        if (isInZone)
+        {
+            OnPointerEntered(sender, e);
+        }
+        else
+        {
+            FadeTo(0, FadeOutDuration);
+        }
+    }
+
+    private void OnTrackingAreaPointerExited(object? sender, PointerEventArgs e)
+    {
+        if (!_isInZone)
+        {
+            return;
+        }
+
+        _isInZone = false;
+        FadeTo(0, FadeOutDuration);
     }
 
     /// <summary>
@@ -75,33 +128,7 @@ public class HoverFadeButtonHandler : IDisposable
         });
     }
 
-    private bool ShouldShowButton()
-    {
-        if (!Settings.UIProperties.ShowAltInterfaceButtons)
-        {
-            return false;
-        }
-
-        if (_mainButton is not HoverBar hoverBar)
-        {
-            return true;
-        }
-
-        if (!Settings.UIProperties.ShowHoverNavigationBar)
-        {
-            hoverBar.IsVisible = false;
-            return false;
-        }
-
-        if (TopLevel.GetTopLevel(hoverBar) is not MainWindow { ViewModel: { } vm })
-        {
-            return true;
-        }
-
-        var isBottomToolbarShown = vm.IsBottomToolbarShown.CurrentValue;
-        hoverBar.IsVisible = !isBottomToolbarShown;
-        return !isBottomToolbarShown;
-    }
+    private static bool ShouldShowButton() => Settings.UIProperties.ShowAltInterfaceButtons;
 
     /// <summary>
     ///     Checks if the pointer is over the main button or the child button.
@@ -117,13 +144,20 @@ public class HoverFadeButtonHandler : IDisposable
     }
 
     /// <summary>
-    ///     Fades the button(s) from their current opacity to the target value.
+    ///     Fades the button(s) from their current opacity to the target value, or sets it at once when fading
+    ///     animations are turned off. Either way the fade before it stops.
     /// </summary>
     private void FadeTo(double targetOpacity, double durationSeconds)
     {
         _fadeCts?.Cancel();
         var cts = new CancellationTokenSource();
         _fadeCts = cts;
+
+        if (Settings.Animation!.DisableFadeAnimation)
+        {
+            SetOpacity(targetOpacity);
+            return;
+        }
 
         var controls = _childButton != null ? new[] { _mainButton, _childButton } : new[] { _mainButton };
 
@@ -160,6 +194,12 @@ public class HoverFadeButtonHandler : IDisposable
 
     public void Dispose()
     {
+        if (_trackingArea != null)
+        {
+            _trackingArea.RemoveHandler(InputElement.PointerMovedEvent, OnTrackingAreaPointerMoved);
+            _trackingArea.RemoveHandler(InputElement.PointerExitedEvent, OnTrackingAreaPointerExited);
+        }
+
         _mainButton.PointerEntered -= OnPointerEntered;
         _mainButton.PointerExited -= OnPointerExited;
 

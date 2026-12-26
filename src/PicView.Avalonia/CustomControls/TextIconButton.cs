@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using PicView.Avalonia.UI;
 
@@ -148,6 +149,8 @@ public class TextIconButton : Button
         else if (change.Property == ForegroundProperty)
         {
             _textBlock.Foreground = Foreground;
+            _pathIcon.Foreground = Foreground;
+            ApplyInitialIconColors();
         }
         else if (change.Property == FontSizeProperty)
         {
@@ -177,6 +180,26 @@ public class TextIconButton : Button
         {
             StopTimer();
         }
+    }
+
+    /// <summary>
+    /// The width the text takes on one line in its font, even while <see cref="TextMaxWidth"/> clips it. Rounded up
+    /// as layout rounds the text's size, so it adds up to the width the text takes in the row
+    /// </summary>
+    public double MeasureTextWidth()
+    {
+        if (string.IsNullOrEmpty(_textBlock.Text))
+        {
+            return 0;
+        }
+
+        using var layout = new TextLayout(_textBlock.Text,
+            new Typeface(_textBlock.FontFamily, _textBlock.FontStyle, _textBlock.FontWeight), _textBlock.FontSize,
+            foreground: null);
+        var width = layout.WidthIncludingTrailingWhitespace;
+        return _textBlock.UseLayoutRounding
+            ? LayoutHelper.RoundLayoutSizeUp(new Size(width, 0), LayoutHelper.GetLayoutScale(_textBlock)).Width
+            : width;
     }
 
     // --- Icon Clone & Visibility Logic ---
@@ -248,9 +271,9 @@ public class TextIconButton : Button
         if (_localIconCopy?.Drawing is not DrawingGroup drawingGroup) return;
 
         var isGlass = Settings.Theme?.GlassTheme == true;
-        var brush = isGlass 
-            ? UIHelper.GetBrush("SecondaryTextColor") 
-            : UIHelper.GetBrush("MainTextColor");
+        var brush = isGlass
+            ? UIHelper.GetBrush("SecondaryTextColor")
+            : IconBrush;
 
         foreach (var drawing in drawingGroup.Children)
         {
@@ -261,6 +284,10 @@ public class TextIconButton : Button
         }
     }
 
+    // The icon takes a foreground set on the button or by its styles, and the main text color otherwise
+    private IBrush IconBrush =>
+        IsSet(ForegroundProperty) && Foreground is { } foreground ? foreground : UIHelper.GetBrush("MainTextColor");
+
     private void OnPointerEntered(object? sender, PointerEventArgs? e)
     {
         if (Classes.Contains("MenuItemHover"))
@@ -269,10 +296,10 @@ public class TextIconButton : Button
         }
         Dispatcher.UIThread.Post(() =>
         {
-            var secondaryBrush = UIHelper.GetBrush("SecondaryTextColor");
+            var hoverBrush = IconButton.GetHoverBrush(Classes);
 
-            _textBlock.Foreground = secondaryBrush;
-            _pathIcon.Foreground = secondaryBrush;
+            _textBlock.Foreground = hoverBrush;
+            _pathIcon.Foreground = hoverBrush;
 
             if (_localIconCopy?.Drawing is not DrawingGroup drawingGroup)
             {
@@ -283,7 +310,7 @@ public class TextIconButton : Button
             {
                 if (drawing is GeometryDrawing { Pen: Pen pen })
                 {
-                    pen.Brush = secondaryBrush;
+                    pen.Brush = hoverBrush;
                 }
             }
         });
@@ -297,7 +324,7 @@ public class TextIconButton : Button
         }
         Dispatcher.UIThread.Post(() =>
         {
-            _textBlock.Foreground = UIHelper.GetBrush("MainTextColor");
+            _textBlock.Foreground = IconBrush;
             _pathIcon.Foreground = Foreground;
 
             if (Settings.Theme.GlassTheme)
@@ -314,7 +341,7 @@ public class TextIconButton : Button
             {
                 if (drawing is GeometryDrawing { Pen: Pen pen })
                 {
-                    pen.Brush = Foreground;
+                    pen.Brush = IconBrush;
                 }
             }
         });

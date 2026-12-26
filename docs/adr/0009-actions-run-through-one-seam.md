@@ -18,5 +18,5 @@ Next to `Run`, the seam keeps the few operations that are not Actions: `OpenPath
 
 - A new Action is added in two places: a constant (in a category or `HiddenActionNames`) and an arm in the dispatch switch.
 - Settings and window toggles that were only on `IFunctionsMapper`, now `IActionRunner`, such as `ToggleSubdirectories` or `Minimize`, are Hidden Actions now, so a user can bind them in `keybindings.json`.
-- `Run` only dispatches. Input Mode rules such as "a playing motion photo disallows `Crop`" apply to Keybinds in `KeybindRouter`, not to clicks, as before.
+- `Run` only dispatches. Input Mode rules such as "a playing motion photo disallows `Crop`" apply to Keybinds in `KeybindRouter`, not to clicks, as before. Amended by ADR-0054: menus and buttons are greyed out by the same rules, and the guards of Crop, zoom, turn and flip refuse them.
 - An unknown name, such as a stale one in a user's `keybindings.json`, is logged and does nothing.

@@ -11,7 +11,7 @@ public partial class AboutWindow : GenericWindow, IPlatformSpecificUpdate
     public AboutWindow()
     {
         InitializeComponent();
-        if (!Settings.Theme.Dark || Settings.Theme.GlassTheme)
+        if (Settings.Theme.GlassTheme)
         {
             XAboutView.Background = Brushes.Transparent;
         }

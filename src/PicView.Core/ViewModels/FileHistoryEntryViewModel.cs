@@ -1,5 +1,6 @@
+using PicView.Core.DebugTools;
 using PicView.Core.FileHistory;
-using PicView.Core.Thumbnails;
+using PicView.Core.Thumbnailing;
 using R3;
 
 namespace PicView.Core.ViewModels;
@@ -18,7 +19,24 @@ public class FileHistoryEntryViewModel : IDisposable
     public ReactiveCommand<Unit> UnpinCommand { get; } = new();
     public ReactiveCommand<Unit> RemoveCommand { get; } = new();
     
-    public Task<object?> GetThumbnail => ThumbnailHelper.GetThumbnailAsync(FilePath.CurrentValue, _vm);  
+    /// <summary>The height of the thumbnail an entry shows.</summary>
+    private const uint ThumbnailHeight = 150;
+
+    /// <summary>
+    /// The entry's thumbnail, started the first time it is read and kept for the app, since the entry belongs to no tab.
+    /// </summary>
+    public Task<object?> GetThumbnail => field ??= LoadThumbnailAsync();
+
+    private async Task<object?> LoadThumbnailAsync()
+    {
+        var file = new FileInfo(FilePath.CurrentValue);
+        if (_vm.WindowTabs.SharedThumbnails is not { } thumbnails || !file.Exists)
+        {
+            return null;
+        }
+
+        return await thumbnails.GetAsync(file, ThumbnailHeight, Thumbnails.AppOwner).ConfigureAwait(false);
+    }
     
     public void Initialize(string path, string fileName, bool isPinned, bool isCurrentItem, int index, MainWindowViewModel vm)
     {
@@ -30,10 +48,10 @@ public class FileHistoryEntryViewModel : IDisposable
         IsCurrentItem.Value = isCurrentItem;
         Index.Value = index;
 
-        OpenCommand.SubscribeAwait(Open);
-        PinCommand.Subscribe(Pin);
-        UnpinCommand.Subscribe(Unpin);
-        RemoveCommand.Subscribe(Remove);
+        OpenCommand.SubscribeAwait(Open, DebugHelper.LogError(nameof(FileHistoryEntryViewModel), nameof(Open)));
+        PinCommand.Subscribe(Pin, DebugHelper.LogError(nameof(FileHistoryEntryViewModel), nameof(Pin)));
+        UnpinCommand.Subscribe(Unpin, DebugHelper.LogError(nameof(FileHistoryEntryViewModel), nameof(Unpin)));
+        RemoveCommand.Subscribe(Remove, DebugHelper.LogError(nameof(FileHistoryEntryViewModel), nameof(Remove)));
     }
 
     private async ValueTask Open(Unit unit, CancellationToken cancellationToken)

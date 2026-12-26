@@ -4,6 +4,8 @@
     </Design.PreviewWith>
     <ControlTheme TargetType="PathIcon" x:Key="{x:Type PathIcon}">
         <Setter Property="Background" Value="Transparent" />
+        <!--  Not mirrored right to left. An IconButton turns its own when it points somewhere  -->
+        <Setter Property="FlowDirection" Value="LeftToRight" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}">
@@ -22,7 +24,7 @@
                 <Animation Duration=".35" IterationCount="1">
                     <KeyFrame>
                         <Setter Property="Fill">
-                            <SolidColorBrush Color="{StaticResource MainTextColor}" />
+                            <SolidColorBrush Color="{DynamicResource MainTextColor}" />
                         </Setter>
                     </KeyFrame>
                     <KeyFrame Cue="1">

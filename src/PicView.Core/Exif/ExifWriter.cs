@@ -11,6 +11,20 @@ namespace PicView.Core.Exif;
 public static class ExifWriter
 {
     /// <summary>
+    /// Whether PicView can write the Exif of a file of this format. TIFF (ImageMagick drops its Exif on re-encode),
+    /// HEIC, HEIF, DNG, camera RAW, AVIF, JPEG XL, GIF and BMP are read-only. So is an animated PNG or WebP, which the
+    /// format does not tell: <see cref="Metadata.MetadataSnapshot.IsExifWritable"/> is the answer for a file.
+    /// </summary>
+    /// <param name="format">The format the file pinged as, or <see langword="null"/> when it is unknown.</param>
+    public static bool CanWrite(MagickFormat? format) => format switch
+    {
+        MagickFormat.Jpeg => true,
+        MagickFormat.Png => true,
+        MagickFormat.WebP => true,
+        _ => false
+    };
+
+    /// <summary>
     /// Sets the EXIF rating of an image file to the specified value.
     /// </summary>
     /// <param name="fileInfo">The image file to update.</param>
@@ -91,6 +105,26 @@ public static class ExifWriter
         }, nameof(ExifWriter), nameof(AddSubject));
 
     /// <summary>
+    /// Sets the Windows keywords (tags) in the EXIF metadata of an image file.
+    /// </summary>
+    /// <param name="fileInfo">The image file to update.</param>
+    /// <param name="value">The keywords, separated by semicolons as Windows expects.</param>
+    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
+    public static Task<bool> AddKeywords(FileInfo? fileInfo, string? value) =>
+        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
+        {
+            if (value is null)
+            {
+                return false;
+            }
+
+            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
+            profile.SetValue(ExifTag.XPKeywords, Encoding.Unicode.GetBytes(value));
+            magickImage.SetProfile(profile);
+            return true;
+        }, nameof(ExifWriter), nameof(AddKeywords));
+
+    /// <summary>
     /// Adds a title to the EXIF metadata of an image file.
     /// </summary>
     /// <param name="fileInfo">The image file to update.</param>
@@ -117,79 +151,27 @@ public static class ExifWriter
     /// <param name="value">The comment text to add.</param>
     /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
     public static Task<bool> AddComment(FileInfo? fileInfo, string? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (value is null)
-            {
-                return false;
-            }
-
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.UserComment, Encoding.ASCII.GetBytes(value));
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddComment));
+        value is null ? Task.FromResult(false) : SetUserCommentAsync(fileInfo, value, allowEncode: true);
 
     /// <summary>
-    /// Adds the resolution unit to the EXIF metadata of an image file.
+    /// Sets the user comment of an image file, with the Exif character code that fits the text.
     /// </summary>
     /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The resolution unit to set (e.g., 2 for inches, 3 for centimeters).</param>
+    /// <param name="text">The comment text.</param>
+    /// <param name="allowEncode">
+    /// Whether a file whose metadata cannot be rewritten in place may be encoded again. A JPEG that does not fit
+    /// its segments is then left untouched.
+    /// </param>
     /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddResolutionUnit(FileInfo? fileInfo, ushort? value) =>
+    public static Task<bool> SetUserCommentAsync(FileInfo? fileInfo, string text, bool allowEncode) =>
         ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
         {
-            if (value is null)
-            {
-                return false;
-            }
-
             var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.ResolutionUnit, value.Value);
+            var useUtf8 = string.CompareOrdinal(ExifReader.GetExifVersion(profile), "0300") >= 0;
+            profile.SetValue(ExifTag.UserComment, UserCommentEncoder.Encode(text, useUtf8));
             magickImage.SetProfile(profile);
             return true;
-        }, nameof(ExifWriter), nameof(AddResolutionUnit));
-
-    /// <summary>
-    /// Adds the color space information to the EXIF metadata of an image file.
-    /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The color space value to set (e.g., 1 for sRGB).</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddColorSpace(FileInfo? fileInfo, ushort? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (value is null)
-            {
-                return false;
-            }
-
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.ColorSpace, value.Value);
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddResolutionUnit));
-
-    /// <summary>
-    /// Adds the compression type to the EXIF metadata of an image file.
-    /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The compression value to set.</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddCompression(FileInfo? fileInfo, ushort? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (value is null)
-            {
-                return false;
-            }
-
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.Compression, value.Value);
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddCompression));
-
+        }, nameof(ExifWriter), nameof(SetUserCommentAsync), allowEncode);
 
     /// <summary>
     /// Adds the compressed bits per pixel to the EXIF metadata of an image file.
@@ -368,26 +350,6 @@ public static class ExifWriter
             nameof(ExifWriter), nameof(AddExposureTime));
 
     /// <summary>
-    /// Adds the exposure program to the EXIF metadata of an image file.
-    /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The exposure program value to add.</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddExposureProgram(FileInfo? fileInfo, string? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (!ushort.TryParse(value, out var program))
-            {
-                return false;
-            }
-
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.ExposureProgram, program);
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddExposureProgram));
-
-    /// <summary>
     /// Adds the digital zoom ratio to the EXIF metadata of an image file.
     /// </summary>
     /// <param name="fileInfo">The image file to update.</param>
@@ -479,105 +441,49 @@ public static class ExifWriter
         }, nameof(ExifWriter), nameof(AddIsoSpeed));
 
     /// <summary>
-    /// Adds the metering mode to the EXIF metadata of an image file.
+    /// Writes <paramref name="code"/> to the enumerated <paramref name="tag"/> of an image file, such as Contrast, as
+    /// Image Information's dropdown of that tag picks it. A <see langword="null"/> code removes the tag.
     /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The metering mode to add.</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddMeteringMode(FileInfo? fileInfo, string? value) =>
+    /// <returns>True if the file was written; otherwise, false.</returns>
+    public static Task<bool> SetChoiceAsync(FileInfo? fileInfo, ExifTag<ushort> tag, ushort? code) =>
         ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
         {
-            if (!ushort.TryParse(value, out var mode))
+            var profile = magickImage.GetExifProfile();
+            if (code is null)
             {
-                return false;
+                if (profile is null || !profile.RemoveValue(tag))
+                {
+                    return false;
+                }
+
+                // An empty profile is not written, which would leave the old one in the file
+                if (profile.Values.Count is 0)
+                {
+                    magickImage.RemoveProfile(profile);
+                    return true;
+                }
+            }
+            else
+            {
+                profile ??= new ExifProfile();
+                profile.SetValue(tag, code.Value);
             }
 
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.MeteringMode, mode);
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddMeteringMode));
-
-    /// <summary>
-    /// Adds the contrast setting to the EXIF metadata of an image file.
-    /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The contrast setting to add (e.g., 0 = Normal, 1 = Soft, 2 = Hard).</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddContrast(FileInfo? fileInfo, string? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (!ushort.TryParse(value, out var contrast))
+            // The encoder writes the resolution unit from the image's density, over the profile's
+            if (tag == ExifTag.ResolutionUnit)
             {
-                return false;
+                var density = magickImage.Density;
+                magickImage.Density = new Density(density.X, density.Y, code switch
+                {
+                    2 => DensityUnit.PixelsPerInch,
+                    3 => DensityUnit.PixelsPerCentimeter,
+                    _ => DensityUnit.Undefined
+                });
             }
 
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.Contrast, contrast);
             magickImage.SetProfile(profile);
             return true;
-        }, nameof(ExifWriter), nameof(AddContrast));
-
-
-    /// <summary>
-    /// Adds the saturation level to the EXIF metadata of an image file.
-    /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The saturation level to add (e.g., 0 = Normal, 1 = Low, 2 = High).</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddSaturation(FileInfo? fileInfo, string? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (!ushort.TryParse(value, out var saturation))
-            {
-                return false;
-            }
-
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.Saturation, saturation);
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddSaturation));
-
-    /// <summary>
-    /// Adds the sharpness level to the EXIF metadata of an image file.
-    /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The sharpness level to add (e.g., 0 = Normal, 1 = Soft, 2 = Hard).</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddSharpness(FileInfo? fileInfo, string? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (!ushort.TryParse(value, out var sharpness))
-            {
-                return false;
-            }
-
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.Sharpness, sharpness);
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddSharpness));
-
-    /// <summary>
-    /// Adds the white balance mode to the EXIF metadata of an image file.
-    /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The white balance mode to add (e.g., 0 = Auto, 1 = Manual).</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddWhiteBalance(FileInfo? fileInfo, string? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (!ushort.TryParse(value, out var whiteBalance))
-            {
-                return false;
-            }
-
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.WhiteBalance, whiteBalance);
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddWhiteBalance));
+        }, nameof(ExifWriter), nameof(SetChoiceAsync));
 
     /// <summary>
     /// Adds the flash energy to the EXIF metadata of an image file.
@@ -606,46 +512,6 @@ public static class ExifWriter
             nameof(ExifWriter), nameof(AddFlashEnergy));
 
     /// <summary>
-    /// Adds the flash mode to the EXIF metadata of an image file.
-    /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The flash mode to add.</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddFlashMode(FileInfo? fileInfo, string? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (!ushort.TryParse(value, out var flash))
-            {
-                return false;
-            }
-
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.Flash, flash);
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddFlashMode));
-
-    /// <summary>
-    /// Adds the light source to the EXIF metadata of an image file.
-    /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The light source to add.</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddLightSource(FileInfo? fileInfo, string? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (!ushort.TryParse(value, out var source))
-            {
-                return false;
-            }
-
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.LightSource, source);
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddLightSource));
-
-    /// <summary>
     /// Adds the brightness value to the EXIF metadata of an image file.
     /// </summary>
     /// <param name="fileInfo">The image file to update.</param>
@@ -672,26 +538,6 @@ public static class ExifWriter
             magickImage.SetProfile(profile);
             return true;
         }, nameof(ExifWriter), nameof(AddBrightness));
-
-    /// <summary>
-    /// Adds the photometric interpretation to the EXIF metadata of an image file.
-    /// </summary>
-    /// <param name="fileInfo">The image file to update.</param>
-    /// <param name="value">The photometric interpretation value to add (e.g., 2 for RGB, 6 for YCbCr).</param>
-    /// <returns>A task that represents the asynchronous operation. The task result contains true if the operation succeeded; otherwise, false.</returns>
-    public static Task<bool> AddPhotometricInterpretation(FileInfo? fileInfo, string? value) =>
-        ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
-        {
-            if (!ushort.TryParse(value, out var interpretation))
-            {
-                return false;
-            }
-
-            var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.PhotometricInterpretation, interpretation);
-            magickImage.SetProfile(profile);
-            return true;
-        }, nameof(ExifWriter), nameof(AddPhotometricInterpretation));
 
     /// <summary>
     /// Adds the lens manufacturer to the EXIF metadata of an image file.
@@ -749,24 +595,31 @@ public static class ExifWriter
         }, nameof(ExifWriter), nameof(AddExifVersion));
 
     /// <summary>
-    /// Removes the EXIF metadata from the specified image file.
+    /// Removes the metadata from the specified image file: Exif, XMP, IPTC and comments. The colour profile is kept.
+    /// An SVG, and a file with several frames, pages or layers, is left as it is, since writing it would damage it.
     /// </summary>
     /// <param name="fileInfo">The file information of the image from which the EXIF data will be removed.</param>
     /// <returns>A task representing the asynchronous operation, containing a boolean value that indicates whether the EXIF data was successfully removed.</returns>
     public static Task<bool> RemoveImageMetaData(FileInfo fileInfo) =>
         ExifFunctions.TryUpdateImageProfileAsync(fileInfo, magickImage =>
         {
-            magickImage.Strip();
-            
-            var profile = magickImage.GetExifProfile();
-            if (profile is null)
-            {
-                return true;
-            }
-
-            magickImage.RemoveProfile(profile);
+            StripMetadata(magickImage);
             return true;
         }, nameof(ExifWriter), nameof(RemoveImageMetaData));
+
+    /// <summary>
+    /// Removes the metadata from an image about to be encoded: Exif, XMP, IPTC and comments. The colour profile is kept.
+    /// </summary>
+    internal static void StripMetadata(IMagickImage<byte> image)
+    {
+        // Strip drops the colour profile too, which would change the colours of a wide-gamut image
+        var colorProfile = image.GetColorProfile();
+        image.Strip();
+        if (colorProfile is not null)
+        {
+            image.SetProfile(colorProfile);
+        }
+    }
 
     /// <summary>
     /// Adds authors metadata to the EXIF profile of the specified image file.

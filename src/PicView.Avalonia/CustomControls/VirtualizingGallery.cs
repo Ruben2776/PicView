@@ -1,12 +1,14 @@
 using System.Collections.Specialized;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using PicView.Core.Gallery;
+using PicView.Core.Thumbnailing;
+using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.CustomControls;
 
@@ -41,8 +43,18 @@ public class VirtualizingGallery : VirtualizingPanel
     public static readonly StyledProperty<double> LineSpacingProperty =
         AvaloniaProperty.Register<WrapPanel, double>(nameof(LineSpacing));
 
-    public static readonly StyledProperty<double> WrapHeightOverrideProperty =
-        AvaloniaProperty.Register<VirtualizingGallery, double>(nameof(WrapHeightOverride), double.NaN);
+    /// <summary>
+    ///     How the Expanded Gallery arranges its items. It is ignored while the gallery is not expanded.
+    /// </summary>
+    public static readonly StyledProperty<GalleryDisplayMode> DisplayModeProperty =
+        AvaloniaProperty.Register<VirtualizingGallery, GalleryDisplayMode>(nameof(DisplayMode));
+
+    /// <summary>
+    ///     The width the Expanded Gallery wraps in while the gallery's width animates. NaN to wrap in the available
+    ///     width.
+    /// </summary>
+    public static readonly StyledProperty<double> WrapWidthOverrideProperty =
+        AvaloniaProperty.Register<VirtualizingGallery, double>(nameof(WrapWidthOverride), double.NaN);
 
     /// <summary>
     ///     How the thumbnails in this panel fill their items. It doesn't affect measure.
@@ -64,9 +76,11 @@ public class VirtualizingGallery : VirtualizingPanel
             ItemWidthProperty,
             ItemSpacingProperty,
             LineSpacingProperty,
-            WrapHeightOverrideProperty);
+            DisplayModeProperty,
+            WrapWidthOverrideProperty);
     }
     
+    [StructLayout(LayoutKind.Auto)]
     public readonly record struct RealizedGalleryItem(int Index, Control Element);
 
     /// <summary>
@@ -76,6 +90,23 @@ public class VirtualizingGallery : VirtualizingPanel
     private const double SamePositionTolerance = 1;
 
     private readonly GalleryLayout _layout = new();
+
+    /// <summary>
+    ///     How many cleared containers the panel keeps at least, however few items are realized.
+    /// </summary>
+    private const int MinPooledContainers = 32;
+
+    /// <summary>
+    ///     The recycle key the generator gave a container when it was created, which says what it can be reused for.
+    /// </summary>
+    private static readonly AttachedProperty<object?> RecycleKeyProperty =
+        AvaloniaProperty.RegisterAttached<VirtualizingGallery, Control, object?>("RecycleKey");
+
+    /// <summary>
+    ///     Cleared containers by recycle key. They stay in the panel, hidden, and the next item that needs a container
+    ///     takes one, since creating a container costs far more than giving one another item.
+    /// </summary>
+    private readonly Dictionary<object, Stack<Control>> _pooledContainers = [];
 
     private readonly List<RealizedGalleryItem> _realizedItems = [];
     public IReadOnlyList<RealizedGalleryItem> RealizedItems => _realizedItems;
@@ -113,11 +144,24 @@ public class VirtualizingGallery : VirtualizingPanel
     private double _offsetSetByPanel = double.NaN;
 
     /// <summary>
+    ///     The offset along the scroll axis that the panel last asked for and the scroll viewer coerced away, as it does
+    ///     while its extent or viewport lags the layout's. It takes the offset once they catch up, and that move is the
+    ///     panel's own. NaN when the scroll viewer took what was asked, or once the view arrived there.
+    /// </summary>
+    private double _offsetAskedByPanel = double.NaN;
+
+    /// <summary>
     ///     The scroll viewer's offset for the next viewport to compare with, to tell a scroll from a viewport that moved
     ///     over the panel for another reason, such as a new margin or scroll axis. Along the scroll axis it is the offset
     ///     from the last move that counted, so slow steps add up.
     /// </summary>
     private Vector _lastScrollOffset;
+
+    /// <summary>
+    ///     Whether a measure ran since the last layout pass ended, so the viewer is asked to sharpen the tiles once it
+    ///     does.
+    /// </summary>
+    private bool _measuredSinceLayout;
 
     /// <inheritdoc cref="WrapPanel" />
     public Orientation Orientation
@@ -159,11 +203,24 @@ public class VirtualizingGallery : VirtualizingPanel
         set => SetValue(LineSpacingProperty, value);
     }
     
-    public double WrapHeightOverride
+    /// <inheritdoc cref="DisplayModeProperty" />
+    public GalleryDisplayMode DisplayMode
     {
-        get => GetValue(WrapHeightOverrideProperty);
-        set => SetValue(WrapHeightOverrideProperty, value);
+        get => GetValue(DisplayModeProperty);
+        set => SetValue(DisplayModeProperty, value);
     }
+
+    /// <inheritdoc cref="WrapWidthOverrideProperty" />
+    public double WrapWidthOverride
+    {
+        get => GetValue(WrapWidthOverrideProperty);
+        set => SetValue(WrapWidthOverrideProperty, value);
+    }
+
+    /// <summary>
+    ///     The bounds of every item, by index, from the last measure. Each measure changes the list in place.
+    /// </summary>
+    public IReadOnlyList<Rect> ItemBounds => _layout.Bounds;
 
     public bool IsExpanded
     {
@@ -179,6 +236,9 @@ public class VirtualizingGallery : VirtualizingPanel
             // A held distance belongs to the other layout, so center the current item in the new one
             _isFollowing = true;
             InvalidateMeasure();
+            // Docked, the items are tiles no more, and sharpening still waiting is cancelled; expanded, they are sharpened
+            // once the view rests
+            _viewer?.RestartTileRest();
         }
     }
 
@@ -207,69 +267,51 @@ public class VirtualizingGallery : VirtualizingPanel
         return null;
     }
 
-    public IReadOnlyList<double> GetIrregularSnapPoints(Orientation orientation, SnapPointsAlignment snapPointsAlignment)
+    /// <summary>
+    ///     The height in device pixels that a thumbnail needs to fill the item's tile sharply in Masonry or Rows, which
+    ///     is no taller than the image. Rows' tile is the target row height, not the height of the row the item sits in.
+    ///     It reads the last measure and does not lay out.
+    /// </summary>
+    /// <returns>
+    ///     0 when there is nothing to sharpen: the panel is not expanded, shows Grid, has no bounds for the index,
+    ///     or the item's details are not read yet.
+    /// </returns>
+    public uint TileThumbnailHeightFor(int index)
     {
-        if (_layout.Bounds.Count is 0)
+        if (!IsExpanded || DisplayMode is GalleryDisplayMode.Grid || index < 0 || index >= _layout.Bounds.Count)
         {
-            return [];
+            return 0;
         }
 
-        var snapPoints = new List<double>();
-
-        // Only provide snap points when the requested orientation matches our layout's scroll axis
-        var isVerticalDocked = ScrollsVertically;
-        if (isVerticalDocked && orientation is not Orientation.Vertical || !isVerticalDocked && orientation is not Orientation.Horizontal)
+        var items = Items;
+        if (items is null || index >= items.Count || items[index] is not GalleryItemViewModel item ||
+            item.Details is not { } details)
         {
-            return snapPoints;
+            return 0;
         }
 
-        if (!IsExpanded)
+        var scale = LayoutHelper.GetLayoutScale(this);
+        if (DisplayMode is GalleryDisplayMode.Masonry)
         {
-            // Docked mode: Snap to individual items
-            foreach (var bounds in _layout.Bounds)
-            {
-                var point = isVerticalDocked
-                    ? snapPointsAlignment switch
-                    {
-                        SnapPointsAlignment.Near => bounds.Top,
-                        SnapPointsAlignment.Center => bounds.Center.Y,
-                        SnapPointsAlignment.Far => bounds.Bottom,
-                        _ => bounds.Top
-                    }
-                    : snapPointsAlignment switch
-                    {
-                        SnapPointsAlignment.Near => bounds.Left,
-                        SnapPointsAlignment.Center => bounds.Center.X,
-                        SnapPointsAlignment.Far => bounds.Right,
-                        _ => bounds.Left
-                    };
-                snapPoints.Add(point);
-            }
-        }
-        else
-        {
-            // Expanded mode: Snap to the start of each column
-            var lastX = -1.0;
-            foreach (var bounds in _layout.Bounds.Where(bounds => Math.Abs(bounds.X - lastX) > 1.0))
-            {
-                lastX = bounds.X;
-                var point = snapPointsAlignment switch
-                {
-                    SnapPointsAlignment.Near => bounds.Left,
-                    SnapPointsAlignment.Center => bounds.Center.X,
-                    SnapPointsAlignment.Far => bounds.Right,
-                    _ => bounds.Left
-                };
-                snapPoints.Add(point);
-            }
+            var bounds = _layout.Bounds[index];
+            return TileThumbnailHeight.For(bounds.Width * scale, bounds.Height * scale, details.PixelWidth,
+                details.PixelHeight);
         }
 
-        return snapPoints;
+        var target = Math.Round(ItemHeight * GalleryDefaults.RowHeightFactor * scale);
+        return TileThumbnailHeight.For(GalleryPlacementOptions.AspectRatioOf(item) * target, target,
+            details.PixelWidth, details.PixelHeight);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+
+        if (change.Property == ItemHeightProperty || change.Property == DisplayModeProperty)
+        {
+            // The tiles change size, so they are sharpened for the new one once the view rests again
+            _viewer?.RestartTileRest();
+        }
 
         if (change.Property == OrientationProperty)
         {
@@ -278,6 +320,13 @@ public class VirtualizingGallery : VirtualizingPanel
             _viewport = default;
             _isFollowing = true;
             RecycleAllItems();
+        }
+        else if (change.Property == DisplayModeProperty)
+        {
+            // A held distance belongs to the other layout, so center the current item in the new one. Keep the
+            // viewport and the containers: between two display modes the effective viewport can stay identical, so a
+            // panel that waited for a new one would wait forever, and items shown in both keep their containers
+            _isFollowing = true;
         }
     }
 
@@ -356,6 +405,14 @@ public class VirtualizingGallery : VirtualizingPanel
             return true;
         }
 
+        if (Math.Abs(offset - _offsetAskedByPanel) <= SamePositionTolerance)
+        {
+            // The scroll viewer took late what the panel asked for, as when both sides of the window change and the
+            // layout in between sees the new size before the scroll viewer does. The next layout centers or holds anew
+            _offsetAskedByPanel = double.NaN;
+            return true;
+        }
+
         var lastOffset = scrollsVertically ? _lastScrollOffset.Y : _lastScrollOffset.X;
         if (Math.Abs(offset - lastOffset) <= SamePositionTolerance)
         {
@@ -366,7 +423,17 @@ public class VirtualizingGallery : VirtualizingPanel
 
         var extent = scrollsVertically ? scrollViewer.Extent.Height : scrollViewer.Extent.Width;
         var viewport = scrollsVertically ? scrollViewer.Viewport.Height : scrollViewer.Viewport.Width;
-        if (offset < lastOffset && offset >= Math.Max(0, extent - viewport) - SamePositionTolerance)
+        var atEnd = offset >= Math.Max(0, extent - viewport) - SamePositionTolerance;
+        if (offset < _offsetSetByPanel && atEnd)
+        {
+            // The panel's own move, pulled back to the end by the scroll viewer: its viewport lags the layout's, as
+            // when the gallery expands from a side dock, so its end is nearer than the layout's. No one scrolled, and
+            // the next layout centers or holds anew
+            _offsetSetByPanel = double.NaN;
+            return true;
+        }
+
+        if (offset < lastOffset && atEnd)
         {
             // The strip got shorter than the view reached, as when its items are cleared, so the scroll viewer pulled
             // the view back to its new end. No one scrolled
@@ -390,7 +457,9 @@ public class VirtualizingGallery : VirtualizingPanel
         // read since that layout then move the items around it, not it. The middle comes from the scroll viewer's
         // offset, since layout puts the viewport on device pixels, a fraction of a pixel off it at 125% or 150%
         _isFollowing = false;
+        _offsetAskedByPanel = double.NaN;
         HoldItemNearest(offset - marginBefore + length / 2);
+        _viewer?.RestartTileRest();
         return true;
     }
 
@@ -400,6 +469,13 @@ public class VirtualizingGallery : VirtualizingPanel
     /// </summary>
     private void OnLayoutUpdated(object? sender, EventArgs e)
     {
+        if (_measuredSinceLayout)
+        {
+            // Sizes arriving end in a measure too; this starts the rest period only when none runs
+            _measuredSinceLayout = false;
+            _viewer?.RequestTileSharpen();
+        }
+
         if (_pendingOffset is not { } pendingOffset)
         {
             return;
@@ -423,6 +499,7 @@ public class VirtualizingGallery : VirtualizingPanel
         var before = scrollsVertically ? offset.Y : offset.X;
         var taken = scrollsVertically ? _scrollViewer.Offset.Y : _scrollViewer.Offset.X;
         _offsetSetByPanel = _layout.ShowsAnotherPixel(before, taken) ? taken : double.NaN;
+        _offsetAskedByPanel = Math.Abs(taken - pendingOffset) > SamePositionTolerance ? pendingOffset : double.NaN;
     }
 
     private static bool HasSize(Rect viewport) => viewport.Width > 0 && viewport.Height > 0;
@@ -432,8 +509,7 @@ public class VirtualizingGallery : VirtualizingPanel
         for (var i = _realizedItems.Count - 1; i >= 0; i--)
         {
             var realized = _realizedItems[i];
-            ItemContainerGenerator?.ClearItemContainer(realized.Element);
-            RemoveInternalChild(realized.Element);
+            Recycle(realized.Element);
         }
         _realizedItems.Clear();
         _layout.Clear();
@@ -444,6 +520,7 @@ public class VirtualizingGallery : VirtualizingPanel
     {
         // Each layout decides afresh whether the view moves
         _pendingOffset = null;
+        _measuredSinceLayout = true;
 
         var items = Items;
         if (items is null || items.Count is 0)
@@ -455,7 +532,7 @@ public class VirtualizingGallery : VirtualizingPanel
         // 1. Calculate all layout boundaries instantly in memory, on the device pixels layout rounding puts them on
         _layout.Calculate(items,
             new GalleryLayoutOptions(Orientation, IsExpanded, ItemHeight, ItemWidth, ItemSpacing, LineSpacing,
-                WrapHeightOverride, LayoutHelper.GetLayoutScale(this)),
+                LayoutHelper.GetLayoutScale(this), DisplayMode, WrapWidthOverride),
             availableSize);
 
         _viewer ??= this.FindAncestorOfType<NavigateAbleItemsViewer>();
@@ -516,7 +593,7 @@ public class VirtualizingGallery : VirtualizingPanel
             return _layout.Extent;
         }
 
-        // 5. Recycle items that are no longer visible
+        // 5. Recycle items that are no longer visible. Step 6 reuses their containers
         for (var i = _realizedItems.Count - 1; i >= 0; i--)
         {
             var realized = _realizedItems[i];
@@ -525,8 +602,7 @@ public class VirtualizingGallery : VirtualizingPanel
                 continue;
             }
 
-            ItemContainerGenerator?.ClearItemContainer(realized.Element);
-            RemoveInternalChild(realized.Element);
+            Recycle(realized.Element);
             _realizedItems.RemoveAt(i);
         }
 
@@ -546,6 +622,15 @@ public class VirtualizingGallery : VirtualizingPanel
                 RealizeAndMeasure(items, first - step);
             }
         }
+
+        // Masonry and the spanning Grid keep what they show, and every item before it, where it is when their details
+        // arrive later. The layout ignores this in other layouts
+        if (IsExpanded && DisplayMode is GalleryDisplayMode.Masonry or GalleryDisplayMode.Grid)
+        {
+            _layout.KeepPlacedThrough(endIndex);
+        }
+
+        TrimPool();
 
         // 7. Hold the item nearest the middle of that view, for when someone else scrolls it. A view on pixels holds it
         // at its exact distance, not where rounding put the view, so roundings never add up over many moves
@@ -676,8 +761,7 @@ public class VirtualizingGallery : VirtualizingPanel
         // If the realized container's DataContext does not match the current item, recycle it
         if (container is not null && !ReferenceEquals(container.DataContext, item))
         {
-            ItemContainerGenerator?.ClearItemContainer(container);
-            RemoveInternalChild(container);
+            Recycle(container);
             for (var i = _realizedItems.Count - 1; i >= 0; i--)
             {
                 if (_realizedItems[i].Element == container)
@@ -692,9 +776,21 @@ public class VirtualizingGallery : VirtualizingPanel
         // Generate and add container using Avalonia's generator
         if (container is null && ItemContainerGenerator.NeedsContainer(item, index, out var recycleKey))
         {
-            container = ItemContainerGenerator.CreateContainer(item, index, recycleKey);
-            ItemContainerGenerator.PrepareItemContainer(container, item, index);
-            AddInternalChild(container);
+            if (recycleKey is not null && _pooledContainers.TryGetValue(recycleKey, out var pooled) &&
+                pooled.TryPop(out container))
+            {
+                // A container another item left: it is in the panel already, hidden
+                ItemContainerGenerator.PrepareItemContainer(container, item, index);
+                container.SetCurrentValue(IsVisibleProperty, true);
+            }
+            else
+            {
+                container = ItemContainerGenerator.CreateContainer(item, index, recycleKey);
+                container.SetValue(RecycleKeyProperty, recycleKey);
+                ItemContainerGenerator.PrepareItemContainer(container, item, index);
+                AddInternalChild(container);
+            }
+
             ItemContainerGenerator.ItemContainerPrepared(container, item, index);
 
             // Keep the realized items list sorted by index
@@ -709,6 +805,51 @@ public class VirtualizingGallery : VirtualizingPanel
 
         // Measure the container using the exact bounds we already calculated
         container?.Measure(_layout.Bounds[index].Size);
+    }
+
+    /// <summary>
+    ///     Clears the container of its item and keeps it in the panel, hidden, for the next item that needs one. The
+    ///     caller takes it off the realized items.
+    /// </summary>
+    private void Recycle(Control container)
+    {
+        ItemContainerGenerator?.ClearItemContainer(container);
+        if (container.GetValue(RecycleKeyProperty) is not { } recycleKey)
+        {
+            RemoveInternalChild(container);
+            return;
+        }
+
+        container.SetCurrentValue(IsVisibleProperty, false);
+        if (!_pooledContainers.TryGetValue(recycleKey, out var pooled))
+        {
+            pooled = new Stack<Control>();
+            _pooledContainers[recycleKey] = pooled;
+        }
+
+        pooled.Push(container);
+    }
+
+    /// <summary>
+    ///     Removes the cleared containers beyond as many as are realized, so a view that showed many small items
+    ///     doesn't keep them all once it shows a few large ones.
+    /// </summary>
+    private void TrimPool()
+    {
+        var excess = -Math.Max(_realizedItems.Count, MinPooledContainers);
+        foreach (var pooled in _pooledContainers.Values)
+        {
+            excess += pooled.Count;
+        }
+
+        foreach (var pooled in _pooledContainers.Values)
+        {
+            while (excess > 0 && pooled.TryPop(out var container))
+            {
+                RemoveInternalChild(container);
+                excess--;
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -730,6 +871,16 @@ public class VirtualizingGallery : VirtualizingPanel
     protected override void OnItemsChanged(IReadOnlyList<object?> items, NotifyCollectionChangedEventArgs e)
     {
         base.OnItemsChanged(items, e);
+
+        // The list is the same one with other items in it, which the layout cannot see by itself. Masonry items before
+        // the change keep their place. A replaced item moves no other, so a locked one keeps its slot for the new item
+        _layout.InvalidateItems(e.Action switch
+        {
+            NotifyCollectionChangedAction.Replace => int.MaxValue,
+            NotifyCollectionChangedAction.Add => e.NewStartingIndex,
+            NotifyCollectionChangedAction.Remove => e.OldStartingIndex,
+            _ => 0
+        });
 
         switch (e.Action)
         {
@@ -764,8 +915,7 @@ public class VirtualizingGallery : VirtualizingPanel
                         var realized = _realizedItems[i];
                         if (realized.Index >= e.OldStartingIndex && realized.Index < oldEndIndex)
                         {
-                            ItemContainerGenerator?.ClearItemContainer(realized.Element);
-                            RemoveInternalChild(realized.Element);
+                            Recycle(realized.Element);
                             _realizedItems.RemoveAt(i);
                         }
                         else if (realized.Index >= oldEndIndex)
@@ -793,8 +943,7 @@ public class VirtualizingGallery : VirtualizingPanel
                             continue;
                         }
 
-                        ItemContainerGenerator?.ClearItemContainer(realized.Element);
-                        RemoveInternalChild(realized.Element);
+                        Recycle(realized.Element);
                         _realizedItems.RemoveAt(i);
                     }
                 }

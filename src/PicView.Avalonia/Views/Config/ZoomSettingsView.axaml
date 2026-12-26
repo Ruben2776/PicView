@@ -23,64 +23,76 @@
         </StackPanel>
 
         <!--  Zoom to fit  -->
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ImageZoomToFitSearchTags}" Classes="searchBorder">
+        <Border ui:SearchProperties.Key="ZoomToFit" Classes="searchBorder">
             <customControls:TextToggleButton
                 x:Name="ZoomToFitToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ZoomToFit}"
-                IsChecked="{Binding MainWindows.ActiveWindow.Value.IsZoomedToFit.Value, Mode=TwoWay}"
+                IsChecked="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.IsZoomedToFit.Value, Mode=OneWay}"
                 Text="{CompiledBinding Translation.ZoomToFit.Value,
                                        Mode=OneWay}"
                 ToolTip.Tip="{CompiledBinding Translation.ZoomToFit.Value,
                                               Mode=OneWay}" />
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ZoomResetSearchTags}" Classes="searchBorder">
+        <Border ui:SearchProperties.Key="ResetZoom" Classes="searchBorder">
             <customControls:TextToggleButton
                 x:Name="ResetZoomToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsResettingZoomOnImageChange.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsResettingZoomOnImageChange.Value}"
                 Text="{CompiledBinding Translation.ResetZoomOnChange.Value,
                                        Mode=OneWay}" />
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ZoomOutSearchTags}" Classes="searchBorder">
+        <Border ui:SearchProperties.Key="AllowZoomOut" Classes="searchBorder">
             <customControls:TextToggleButton
                 x:Name="AllowZoomOutToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsAvoidingZoomingOut.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.IsAvoidingZoomingOut.Value,
+                                            Mode=TwoWay}"
+                IsEnabled="{CompiledBinding !GlobalSettings.Extra.IsPanningUnrestricted.Value}"
                 Text="{CompiledBinding Translation.AllowZoomOut.Value,
                                        Mode=OneWay}" />
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ZoomAnimationSearchTags}" Classes="searchBorder">
+        <!--  Unrestricted panning  -->
+        <Border ui:SearchProperties.Key="UnrestrictedPanning" Classes="searchBorder">
+            <customControls:TextToggleButton
+                x:Name="UnrestrictedPanningToggleButton"
+                Classes="MenuItemHover settingsToggleButton"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsPanningUnrestricted.Value}"
+                Text="{CompiledBinding Translation.UnrestrictedPanning.Value,
+                                       Mode=OneWay}" />
+        </Border>
+
+        <Border ui:SearchProperties.Key="AnimatedZoom" Classes="searchBorder">
             <customControls:TextToggleButton
                 x:Name="UseAnimatedZoomToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsZoomAnimated.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsZoomAnimated.Value}"
                 Text="{CompiledBinding Translation.UseAnimatedZoom.Value,
                                        Mode=OneWay}" />
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ZoomPopupSearchTags}" Classes="searchBorder">
+        <Border ui:SearchProperties.Key="ZoomPercentagePopup" Classes="searchBorder">
             <customControls:TextToggleButton
                 x:Name="ShowZoomPercentageToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsShowingZoomPercentagePopup.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsShowingZoomPercentagePopup.Value}"
                 Text="{CompiledBinding Translation.ShowZoomPercentagePopup.Value,
                                        Mode=OneWay}" />
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ZoomPreviewerSearchTags}" Classes="searchBorder">
+        <Border ui:SearchProperties.Key="ZoomPreviewer" Classes="searchBorder">
             <customControls:TextToggleButton
                 x:Name="ShowZoomPreviewerToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
-                IsChecked="{CompiledBinding SettingsViewModel.IsShowingZoomPreviewer.Value}"
+                IsChecked="{CompiledBinding GlobalSettings.Extra.IsShowingZoomPreviewer.Value}"
                 Text="{CompiledBinding Translation.ShowZoomPreviewer.Value,
                                        Mode=OneWay}" />
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ZoomSpeedSearchTags}" Classes="searchBorder">
+        <Border ui:SearchProperties.Key="ZoomSpeed" Classes="searchBorder">
             <StackPanel>
                 <TextBlock
                     MaxWidth="300"
@@ -98,14 +110,14 @@
                     Minimum=".1"
                     TickFrequency=".05"
                     TickPlacement="BottomRight"
-                    Value="{CompiledBinding SettingsViewModel.ZoomSpeed.Value}" />
+                    Value="{CompiledBinding GlobalSettings.Extra.ZoomSpeed.Value}" />
 
                 <TextBlock
                     Margin="0,0,0,15"
                     Classes="txt"
                     FontFamily="/Assets/Fonts/Roboto-Bold.ttf#Roboto"
-                    Text="{CompiledBinding SettingsViewModel.GetZoomSpeed.Value,
-                                           Mode=OneWay}" />
+                    Text="{CompiledBinding GlobalSettings.Extra.ZoomSpeed.Value,
+                                           Mode=OneWay, StringFormat={}{0:0.##}}" />
             </StackPanel>
         </Border>
 

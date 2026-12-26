@@ -14,9 +14,32 @@ public static class AspectRatioFormatter
     /// <returns>A string representing the aspect ratio in the format "x:y", or an empty string if the ratio is too large.</returns>
     public static string FormatAspectRatio(uint width, uint height)
     {
+        Span<char> buffer = stackalloc char[MaxAspectRatioLength];
+        return TryFormatAspectRatio(width, height, buffer, out var charsWritten) && charsWritten > 0
+            ? new string(buffer[..charsWritten])
+            : string.Empty;
+    }
+
+    /// <summary>
+    /// The most characters <see cref="TryFormatAspectRatio"/> writes: ", 48:18".
+    /// </summary>
+    public const int MaxAspectRatioLength = 7;
+
+    /// <summary>
+    /// Writes what <see cref="FormatAspectRatio"/> returns into <paramref name="destination"/>, without allocating
+    /// a string for it. Nothing is written when the image has no size or its ratio is too large.
+    /// </summary>
+    /// <param name="width">The width of the image in pixels.</param>
+    /// <param name="height">The height of the image in pixels.</param>
+    /// <param name="destination">Where to write; <see cref="MaxAspectRatioLength"/> characters always fit.</param>
+    /// <param name="charsWritten">The number of characters written, 0 when there is no ratio to show.</param>
+    /// <returns>False when <paramref name="destination"/> is too small.</returns>
+    public static bool TryFormatAspectRatio(uint width, uint height, Span<char> destination, out int charsWritten)
+    {
+        charsWritten = 0;
         if (width <= 0 || height <= 0)
         {
-            return string.Empty;
+            return true;
         }
 
         var gcd = GCD(width, height);
@@ -25,24 +48,28 @@ public static class AspectRatioFormatter
 
         if (!IsAspectRatioWithinLimits(aspectX, aspectY))
         {
-            return string.Empty;
+            return true;
         }
 
-        Span<char> buffer = stackalloc char[32];
-        var charsWritten = 0;
+        if (destination.Length < MaxAspectRatioLength)
+        {
+            return false;
+        }
 
-        buffer[charsWritten++] = ',';
-        buffer[charsWritten++] = ' ';
+        var written = 0;
+        destination[written++] = ',';
+        destination[written++] = ' ';
 
-        aspectX.TryFormat(buffer[charsWritten..], out var written);
-        charsWritten += written;
+        aspectX.TryFormat(destination[written..], out var digits);
+        written += digits;
 
-        buffer[charsWritten++] = ':';
+        destination[written++] = ':';
 
-        aspectY.TryFormat(buffer[charsWritten..], out written);
-        charsWritten += written;
+        aspectY.TryFormat(destination[written..], out digits);
+        written += digits;
 
-        return new string(buffer[..charsWritten]);
+        charsWritten = written;
+        return true;
     }
     
     private const uint MaxAspectRatioX = 48;

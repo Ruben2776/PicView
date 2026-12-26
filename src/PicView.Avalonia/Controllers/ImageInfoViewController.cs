@@ -3,11 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Resizing;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.DebugTools;
-using PicView.Core.Exif;
 using PicView.Core.Extensions;
 using PicView.Core.ViewModels;
 using R3;
@@ -41,19 +42,27 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
             view.FileNameTextBox.KeyDown += OnFileNameKeyDown;
             view.FullPathTextBox.KeyDown += OnFullPathKeyDown;
             view.DirectoryNameTextBox.KeyDown += OnDirectoryNameKeyDown;
-            view.OrientationBox.DropDownClosed += OnOrientationBoxDropDownClosed;
-            view.ResolutionUnitBox.DropDownClosed += OnResolutionUnitBoxDropDownClosed;
-            view.ColorRepresentationBox.DropDownClosed += OnColorRepresentationBoxDropDownClosed;
-            view.CompressionBox.DropDownClosed += OnCompressionBoxDropDownClosed;
+            view.OrientationBox.SelectionChanged += OnReadOnlyChoiceBoxSelectionChanged;
+            view.CompressionBox.SelectionChanged += OnReadOnlyChoiceBoxSelectionChanged;
+            view.ResolutionUnitBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
+            view.ColorRepresentationBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
+            view.MeteringModeBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
+            view.ExposureProgramBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
+            view.ContrastBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
+            view.SaturationBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
+            view.SharpnessBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
+            view.WhiteBalanceBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
+            view.FlashModeBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
+            view.LightSourceBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
+            view.PhotometricInterpretationBox.DropDownClosed += OnExifChoiceBoxDropDownClosed;
 
             // Whatever the active tab shows: a file, a clipboard, base64 or URL image, a renamed file, and the tab
             // switched to, also when the window was opened from a blank tab, whose empty model clears the values
-            vm.WindowTabs.ActiveTab
-                .Select(static tab => Observable.Merge(Observable.Return(Unit.Default), tab.Shown.AsUnitObservable()))
-                .Switch()
-                .SubscribeAwait(async (_, ct) =>
+            vm.WindowTabs.ActiveTabShown
+                .SubscribeAwait((View: view, ViewModel: vm), static async (tab, state, ct) =>
                 {
-                    var model = vm.WindowTabs.ActiveTab.CurrentValue.Model;
+                    var (view, vm) = state;
+                    var model = tab.Model;
                     await vm.InfoWindow.UpdateValuesAsync(model, ct).ConfigureAwait(false);
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
@@ -66,7 +75,8 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
                         view.GoogleLinkButton.IsEnabled = !string.IsNullOrWhiteSpace(vm.Exif?.GoogleLink?.CurrentValue);
                         view.BingLinkButton.IsEnabled = !string.IsNullOrWhiteSpace(vm.Exif?.BingLink?.CurrentValue);
                     });
-                }, DebugHelper.LogError(nameof(ImageInfoViewController), nameof(TabViewModel.Shown)))
+                }, DebugHelper.LogError<(ImageInfoView View, MainWindowViewModel ViewModel)>(
+                    nameof(ImageInfoViewController), nameof(TabOverviewViewModel.ActiveTabShown)))
                 .AddTo(ref _disposables);
 
             vm.InfoWindow.IsLoading.Value = false;
@@ -96,20 +106,22 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(view).Properties.IsRightButtonPressed)
+        if (!e.GetCurrentPoint(view).Properties.IsRightButtonPressed || IsFromPopUp(e.Source))
         {
             return;
         }
         view.MainContextMenu.Open();
     }
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(view) is Window hostWindow)
-        {
-            hostWindow.Close();
-        }
-    }
+    /// <summary>
+    /// Whether <paramref name="source"/> is in a pop-up open over Image Info, which keeps its clicks to itself.
+    /// </summary>
+    internal static bool IsFromPopUp(object? source) =>
+        source is Visual visual && visual.FindAncestorOfType<AnimatedPopUp>(includeSelf: true) is not null;
+
+    // Once the menu has closed, since closing the tool takes the menu's own view away
+    private void OnCloseClick(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(() => view.CloseRequested?.Invoke());
 
     private void OnPixelWidthKeyDown(object? sender, KeyEventArgs e)
     {
@@ -147,12 +159,14 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
 
     private void OnFileNameKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is not Key.Enter || view.DataContext is not MainWindowViewModel vm)
+        // A Single Image, such as a pasted one, has no file to rename
+        if (e.Key is not Key.Enter || view.DataContext is not MainWindowViewModel vm ||
+            vm.WindowTabs.ActiveTab.Value.Model.FileInfo?.DirectoryName is not { } directory)
         {
             return;
         }
 
-        var newPath = Path.Combine(vm.WindowTabs.ActiveTab.Value.Model.FileInfo.DirectoryName!, view.FileNameTextBox.Text);
+        var newPath = Path.Combine(directory, view.FileNameTextBox.Text ?? string.Empty);
         _ = Task.Run(() => HandleRename(vm, newPath));
     }
 
@@ -166,44 +180,32 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
 
     private void OnDirectoryNameKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is not Key.Enter || view.DataContext is not MainWindowViewModel vm)
+        if (e.Key is not Key.Enter || view.DataContext is not MainWindowViewModel vm ||
+            vm.WindowTabs.ActiveTab.Value.Model.FileInfo is not { } file)
         {
             return;
         }
 
-        var newPath = Path.Combine(view.DirectoryNameTextBox.Text, vm.WindowTabs.ActiveTab.Value.Model.FileInfo.Name);
+        var newPath = Path.Combine(view.DirectoryNameTextBox.Text ?? string.Empty, file.Name);
         _ = Task.Run(() => HandleRename(vm, newPath));
     }
 
-    private void OnOrientationBoxDropDownClosed(object? sender, EventArgs e)
+    // Orientation and Compression only show the file's choice: one picked, with the mouse or the arrow keys, goes back
+    // to it at once. Posted, so the box has finished its own selection change first
+    private void OnReadOnlyChoiceBoxSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (view.DataContext is MainWindowViewModel vm && vm.Exif?.Orientation.Value != null)
+        if (sender is ComboBox { Tag: ExifChoiceField { IsReadOnly: true } field })
         {
-            view.OrientationBox.SelectedIndex = vm.Exif.Orientation.Value;
+            Dispatcher.UIThread.Post(field.ShowFileChoice);
         }
     }
 
-    private void OnResolutionUnitBoxDropDownClosed(object? sender, EventArgs e)
+    // The dropdowns of enumerated Exif tags, such as Contrast, each carry their field in Tag
+    private void OnExifChoiceBoxDropDownClosed(object? sender, EventArgs e)
     {
-        if (view.DataContext is MainWindowViewModel vm && vm.Exif?.ResolutionUnit.Value != null)
+        if (sender is ComboBox { Tag: ExifChoiceField field } && view.DataContext is MainWindowViewModel { Exif: { } exif })
         {
-            view.ResolutionUnitBox.SelectedIndex = (int)vm.Exif.ResolutionUnit.Value;
-        }
-    }
-
-    private void OnColorRepresentationBoxDropDownClosed(object? sender, EventArgs e)
-    {
-        if (view.DataContext is MainWindowViewModel { InfoWindow: not null } vm)
-        {
-            _ = Task.Run(() => vm.InfoWindow.AddExifPropertyAsync(ExifWriter.AddColorSpace, vm.Exif.ColorRepresentation.CurrentValue));
-        }
-    }
-
-    private void OnCompressionBoxDropDownClosed(object? sender, EventArgs e)
-    {
-        if (view.DataContext is MainWindowViewModel { InfoWindow: not null } vm)
-        {
-            _ = Task.Run(() => vm.InfoWindow.AddExifPropertyAsync(ExifWriter.AddCompression, vm.Exif.Compression.CurrentValue));
+            _ = Task.Run(() => exif.CommitChoiceAsync(field));
         }
     }
 
@@ -221,11 +223,15 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
             return;
         }
 
-        var oldPath = vm.WindowTabs.ActiveTab.Value.FileInfo.CurrentValue.FullName;
-        if (oldPath.Equals(newPath, StringComparison.OrdinalIgnoreCase)) return;
+        var tab = vm.WindowTabs.ActiveTab.Value;
+        if (tab.FileInfo.CurrentValue is not { } oldFile ||
+            oldFile.FullName.Equals(newPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
+        using var busy = tab.ClaimBusy();
         await Dispatcher.UIThread.InvokeAsync(() => SetLoadingState(true));
-        vm.IsLoadingIndicatorShown.Value = true;
         try
         {
             var isRenamed = await RenameHelper.RenameAction(vm, newPath).ConfigureAwait(false);
@@ -246,7 +252,6 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
         finally
         {
             await Dispatcher.UIThread.InvokeAsync(() => SetLoadingState(false));
-            vm.IsLoadingIndicatorShown.Value = false;
         }
     }
 
@@ -315,10 +320,19 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
         view.FileNameTextBox.KeyDown -= OnFileNameKeyDown;
         view.FullPathTextBox.KeyDown -= OnFullPathKeyDown;
         view.DirectoryNameTextBox.KeyDown -= OnDirectoryNameKeyDown;
-        view.OrientationBox.DropDownClosed -= OnOrientationBoxDropDownClosed;
-        view.ResolutionUnitBox.DropDownClosed -= OnResolutionUnitBoxDropDownClosed;
-        view.ColorRepresentationBox.DropDownClosed -= OnColorRepresentationBoxDropDownClosed;
-        view.CompressionBox.DropDownClosed -= OnCompressionBoxDropDownClosed;
+        view.OrientationBox.SelectionChanged -= OnReadOnlyChoiceBoxSelectionChanged;
+        view.CompressionBox.SelectionChanged -= OnReadOnlyChoiceBoxSelectionChanged;
+        view.ResolutionUnitBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
+        view.ColorRepresentationBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
+        view.MeteringModeBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
+        view.ExposureProgramBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
+        view.ContrastBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
+        view.SaturationBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
+        view.SharpnessBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
+        view.WhiteBalanceBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
+        view.FlashModeBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
+        view.LightSourceBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
+        view.PhotometricInterpretationBox.DropDownClosed -= OnExifChoiceBoxDropDownClosed;
 
         _disposables.Dispose();
         GC.SuppressFinalize(this);

@@ -13,11 +13,16 @@
     <OptimizationPreference>Speed</OptimizationPreference>
     <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
       
+    <EnablePreviewFeatures>true</EnablePreviewFeatures>
   </PropertyGroup>
     
 
   <ItemGroup>
     <ProjectReference Include="..\PicView.Core\PicView.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PicView.Tests" />
   </ItemGroup>
 
   <ItemGroup>

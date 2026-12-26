@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.Config;
 using PicView.Core.ViewModels;
@@ -12,6 +13,7 @@ public partial class SettingsWindow : GenericWindow
     public SettingsWindow(SettingsWindowConfig config)
     {
         InitializeComponent();
+        ThemeManager.ApplyBackdrop(this, SettingsView);
 
         Loaded += delegate
         {
@@ -21,7 +23,8 @@ public partial class SettingsWindow : GenericWindow
                 return;
             }
             
-            core.SettingsViewModel.RestoreLastTab(config.WindowProperties.LastTab);
+            core.SettingsViewModel.RestoreLastTab(config.WindowProperties.LastTab, config.WindowProperties.ScrollOffset);
+            SettingsView.ScrollToPendingOffset();
 
             GoForwardButton.Command = core.SettingsViewModel?.GoForwardCommand;
             GoBackButton.Command = core.SettingsViewModel?.GoBackCommand;

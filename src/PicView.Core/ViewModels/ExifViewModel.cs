@@ -1,10 +1,10 @@
-using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 using ImageMagick;
 using PicView.Core.DebugTools;
 using PicView.Core.Exif;
+using PicView.Core.Extensions;
 using PicView.Core.Localization;
+using PicView.Core.Metadata;
 using PicView.Core.Models;
 using PicView.Core.ProcessHandling;
 using PicView.Core.Sizing;
@@ -15,8 +15,14 @@ namespace PicView.Core.ViewModels;
 
 public class ExifViewModel : IDisposable
 {
-    public ExifViewModel()
+    /// <param name="languageChanged">
+    /// <see cref="TranslationViewModel.LanguageChanged"/>, so the translated text this keeps follows a language change.
+    /// </param>
+    public ExifViewModel(Observable<Unit>? languageChanged = null)
     {
+        _languageSubscription = languageChanged?.Subscribe(this, static (_, self) => self.Rephrase(),
+            DebugHelper.LogError<ExifViewModel>(nameof(ExifViewModel), nameof(Rephrase)));
+
         OpenGoogleLinkCommand = new ReactiveCommand(OpenGoogleMaps);
         OpenBingLinkCommand = new ReactiveCommand(OpenBingMaps);
 
@@ -27,129 +33,42 @@ public class ExifViewModel : IDisposable
         SetExifRating4Command = new ReactiveCommand<FileInfo>(async (s, _) => await SetRating(s, 4).ConfigureAwait(false));
         SetExifRating5Command = new ReactiveCommand<FileInfo>(async (s, _) => await SetRating(s, 5).ConfigureAwait(false));
 
-        RemoveImageMetaDataCommand = new ReactiveCommand<FileInfo>(async (f, _) => await RemoveImageMetaData(f).ConfigureAwait(false));
+        // The file whose values are shown, as for every edit, and shown again from the file afterwards
+        RemoveImageMetaDataCommand = new ReactiveCommand<FileInfo>(async (_, _) => await CommitAsync(ExifWriter.RemoveImageMetaData).ConfigureAwait(false));
         
-        SetDateTakenCommand = new ReactiveCommand<FileInfo>(async (f, _) => await SetDateTaken(f).ConfigureAwait(false));
+        SetDateTakenCommand = new ReactiveCommand<FileInfo>(async (_, _) => await SetDateTaken().ConfigureAwait(false));
 
-        SetAuthorsCommand = new ReactiveCommand<string>(async (s, _) => { Authors.Value = s; await AddExifPropertyAsync(ExifWriter.AddAuthors, s).ConfigureAwait(false); });
-        SetCopyrightCommand = new ReactiveCommand<string>(async (s, _) => { Copyright.Value = s; await AddExifPropertyAsync(ExifWriter.AddCopyright, s).ConfigureAwait(false); });
-        SetSoftwareCommand = new ReactiveCommand<string>(async (s, _) => { Software.Value = s; await AddExifPropertyAsync(ExifWriter.AddSoftware, s).ConfigureAwait(false); });
-        SetSubjectCommand = new ReactiveCommand<string>(async (s, _) => { Subject.Value = s; await AddExifPropertyAsync(ExifWriter.AddSubject, s).ConfigureAwait(false); });
-        SetTitleCommand = new ReactiveCommand<string>(async (s, _) => { Title.Value = s; await AddExifPropertyAsync(ExifWriter.AddTitle, s).ConfigureAwait(false); });
-        SetCommentCommand = new ReactiveCommand<string>(async (s, _) => { Comment.Value = s; await AddExifPropertyAsync(ExifWriter.AddComment, s).ConfigureAwait(false); });
-        SetLatitudeCommand = new ReactiveCommand<string>(async (s, _) => { Latitude.Value = s; await AddExifPropertyAsync(GpsHelper.AddLatitude, s).ConfigureAwait(false); });
-        SetLongitudeCommand = new ReactiveCommand<string>(async (s, _) => { Longitude.Value = s; await AddExifPropertyAsync(GpsHelper.AddLongitude, s).ConfigureAwait(false); });
-        SetAltitudeCommand = new ReactiveCommand<string>(async (s, _) => { Altitude.Value = s; await AddExifPropertyAsync(GpsHelper.AddAltitude, s).ConfigureAwait(false); });
-        SetCompressedBitsPixelCommand = new ReactiveCommand<string>(async (s, _) => { CompressedBitsPixel.Value = s; await AddExifPropertyAsync(ExifWriter.AddCompressedBitsPerPixel, s).ConfigureAwait(false); });
-        SetCameraMakerCommand = new ReactiveCommand<string>(async (s, _) => { CameraMaker.Value = s; await AddExifPropertyAsync(ExifWriter.AddCameraMaker, s).ConfigureAwait(false); });
-        SetCameraModelCommand = new ReactiveCommand<string>(async (s, _) => { CameraModel.Value = s; await AddExifPropertyAsync(ExifWriter.AddCameraModel, s).ConfigureAwait(false); });
-        SetFNumberCommand = new ReactiveCommand<string>(async (s, _) => { FNumber.Value = s; await AddExifPropertyAsync(ExifWriter.AddFNumber, s).ConfigureAwait(false); });
-        SetMaxApertureCommand = new ReactiveCommand<string>(async (s, _) => { MaxAperture.Value = s; await AddExifPropertyAsync(ExifWriter.AddMaxAperture, s).ConfigureAwait(false); });
-        SetExposureBiasCommand = new ReactiveCommand<string>(async (s, _) => { ExposureBias.Value = s; await AddExifPropertyAsync(ExifWriter.AddExposureBias, s).ConfigureAwait(false); });
-        SetExposureTimeCommand = new ReactiveCommand<string>(async (s, _) => { ExposureTime.Value = s; await AddExifPropertyAsync(ExifWriter.AddExposureTime, s).ConfigureAwait(false); });
-        SetExposureProgramCommand = new ReactiveCommand<string>(async (s, _) => { ExposureProgram.Value = s; await AddExifPropertyAsync(ExifWriter.AddExposureProgram, s).ConfigureAwait(false); });
-        SetDigitalZoomCommand = new ReactiveCommand<string>(async (s, _) => { DigitalZoom.Value = s; await AddExifPropertyAsync(ExifWriter.AddDigitalZoom, s).ConfigureAwait(false); });
-        SetFocalLengthCommand = new ReactiveCommand<string>(async (s, _) => { FocalLength.Value = s; await AddExifPropertyAsync(ExifWriter.AddFocalLength, s).ConfigureAwait(false); });
-        SetFocalLength35MmCommand = new ReactiveCommand<string>(async (s, _) => { FocalLength35Mm.Value = s; await AddExifPropertyAsync(ExifWriter.AddFocalLength35mm, s).ConfigureAwait(false); });
-        SetISOSpeedCommand = new ReactiveCommand<string>(async (s, _) => { ISOSpeed.Value = s; await AddExifPropertyAsync(ExifWriter.AddIsoSpeed, s).ConfigureAwait(false); });
-        SetMeteringModeCommand = new ReactiveCommand<string>(async (s, _) => { MeteringMode.Value = s; await AddExifPropertyAsync(ExifWriter.AddMeteringMode, s).ConfigureAwait(false); });
-        SetContrastCommand = new ReactiveCommand<string>(async (s, _) => { Contrast.Value = s; await AddExifPropertyAsync(ExifWriter.AddContrast, s).ConfigureAwait(false); });
-        SetSaturationCommand = new ReactiveCommand<string>(async (s, _) => { Saturation.Value = s; await AddExifPropertyAsync(ExifWriter.AddSaturation, s).ConfigureAwait(false); });
-        SetSharpnessCommand = new ReactiveCommand<string>(async (s, _) => { Sharpness.Value = s; await AddExifPropertyAsync(ExifWriter.AddSharpness, s).ConfigureAwait(false); });
-        SetWhiteBalanceCommand = new ReactiveCommand<string>(async (s, _) => { WhiteBalance.Value = s; await AddExifPropertyAsync(ExifWriter.AddWhiteBalance, s).ConfigureAwait(false); });
-        SetFlashEnergyCommand = new ReactiveCommand<string>(async (s, _) => { FlashEnergy.Value = s; await AddExifPropertyAsync(ExifWriter.AddFlashEnergy, s).ConfigureAwait(false); });
-        SetFlashModeCommand = new ReactiveCommand<string>(async (s, _) => { FlashMode.Value = s; await AddExifPropertyAsync(ExifWriter.AddFlashMode, s).ConfigureAwait(false); });
-        SetLightSourceCommand = new ReactiveCommand<string>(async (s, _) => { LightSource.Value = s; await AddExifPropertyAsync(ExifWriter.AddLightSource, s).ConfigureAwait(false); });
-        SetBrightnessCommand = new ReactiveCommand<string>(async (s, _) => { Brightness.Value = s; await AddExifPropertyAsync(ExifWriter.AddBrightness, s).ConfigureAwait(false); });
-        SetPhotometricInterpretationCommand = new ReactiveCommand<string>(async (s, _) => { PhotometricInterpretation.Value = s; await AddExifPropertyAsync(ExifWriter.AddPhotometricInterpretation, s).ConfigureAwait(false); });
-        SetLensMakerCommand = new ReactiveCommand<string>(async (s, _) => { LensMaker.Value = s; await AddExifPropertyAsync(ExifWriter.AddLensMaker, s).ConfigureAwait(false); });
-        SetLensModelCommand = new ReactiveCommand<string>(async (s, _) => { LensModel.Value = s; await AddExifPropertyAsync(ExifWriter.AddLensModel, s).ConfigureAwait(false); });
-        SetExifVersionCommand = new ReactiveCommand<string>(async (s, _) => { ExifVersion.Value = s; await AddExifPropertyAsync(ExifWriter.AddExifVersion, s).ConfigureAwait(false); });
+        SetAuthorsCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddAuthors(f, s)).ConfigureAwait(false));
+        SetCopyrightCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddCopyright(f, s)).ConfigureAwait(false));
+        SetSoftwareCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddSoftware(f, s)).ConfigureAwait(false));
+        SetSubjectCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddSubject(f, s)).ConfigureAwait(false));
+        SetKeywordsCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddKeywords(f, s)).ConfigureAwait(false));
+        SetTitleCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddTitle(f, s)).ConfigureAwait(false));
+        SetCommentCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddComment(f, s)).ConfigureAwait(false));
+        SetLatitudeCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => GpsHelper.AddLatitude(f, s)).ConfigureAwait(false));
+        SetLongitudeCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => GpsHelper.AddLongitude(f, s)).ConfigureAwait(false));
+        SetAltitudeCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => GpsHelper.AddAltitude(f, s)).ConfigureAwait(false));
+        SetCompressedBitsPixelCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddCompressedBitsPerPixel(f, s)).ConfigureAwait(false));
+        SetCameraMakerCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddCameraMaker(f, s)).ConfigureAwait(false));
+        SetCameraModelCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddCameraModel(f, s)).ConfigureAwait(false));
+        SetFNumberCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddFNumber(f, s)).ConfigureAwait(false));
+        SetMaxApertureCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddMaxAperture(f, s)).ConfigureAwait(false));
+        SetExposureBiasCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddExposureBias(f, s)).ConfigureAwait(false));
+        SetExposureTimeCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddExposureTime(f, s)).ConfigureAwait(false));
+        SetDigitalZoomCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddDigitalZoom(f, s)).ConfigureAwait(false));
+        SetFocalLengthCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddFocalLength(f, s)).ConfigureAwait(false));
+        SetFocalLength35MmCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddFocalLength35mm(f, s)).ConfigureAwait(false));
+        SetISOSpeedCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddIsoSpeed(f, s)).ConfigureAwait(false));
+        SetFlashEnergyCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddFlashEnergy(f, s)).ConfigureAwait(false));
+        SetBrightnessCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddBrightness(f, s)).ConfigureAwait(false));
+        SetLensMakerCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddLensMaker(f, s)).ConfigureAwait(false));
+        SetLensModelCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddLensModel(f, s)).ConfigureAwait(false));
+        SetExifVersionCommand = new ReactiveCommand<string>(async (s, _) => await CommitAsync(f => ExifWriter.AddExifVersion(f, s)).ConfigureAwait(false));
 
-        ResolutionUnits = new BindableReactiveProperty<string[]>([
-            string.Empty,
-            TranslationManager.Translation.None ?? string.Empty,
-            TranslationManager.Translation.Inches ?? string.Empty,
-            TranslationManager.Translation.Centimeters ?? string.Empty
-        ]);
-
-        ColorRepresentations = new BindableReactiveProperty<string[]>([
-            string.Empty,
-            "sRGB",
-            "Adobe RGB",
-            TranslationManager.Translation.Uncalibrated ?? "Uncalibrated"
-        ]);
-
-        Compressions = new BindableReactiveProperty<string[]>([
-            string.Empty,
-            TranslationManager.Translation.None ?? string.Empty,
-            "CCITT 1D",
-            "T4/Group 3 Fax",
-            "T6/Group 4 Fax",
-            "LZW",
-            "JPEG (old-style)",
-            "JPEG",
-            "Adobe Deflate",
-            "JBIG B&W",
-            "JBIG Color",
-            "JPEG",
-            "Kodak 262",
-            "Next",
-            "Sony ARW Compressed",
-            "Packed RAW",
-            "Samsung SRW Compressed",
-            "CCIRLEW",
-            "Samsung SRW Compressed 2",
-            "PackBits",
-            "Thunderscan",
-            "Kodak KDC Compressed",
-            "IT8CTPAD",
-            "IT8LW",
-            "IT8MP",
-            "IT8BL",
-            "PixarFilm",
-            "PixarLog",
-            "Deflate",
-            "DCS",
-            "Aperio JPEG 2000 YCbCr",
-            "Aperio JPEG 2000 RGB",
-            "JBIG",
-            "SGILog",
-            "SGILog24",
-            "JPEG 2000",
-            "Nikon NEF Compressed",
-            "JBIG2 TIFF FX",
-            "Microsoft Document Imaging (MDI)\n Binary Level Codec",
-            "Microsoft Document Imaging (MDI)\n Progressive Transform Codec",
-            "Microsoft Document Imaging (MDI) Vector",
-            "ESRI Lerc",
-            "Lossy JPEG",
-            "LZMA2",
-            "Zstd (old)",
-            "WebP (old)",
-            "PNG",
-            "JPEG XR",
-            "Zstd",
-            "WebP",
-            "JPEG XL (old)",
-            "JPEG XL",
-            "Kodak DCR Compressed",
-            "Pentax PEF Compressed"
-        ]);
-
-        Debug.Assert(TranslationManager.Translation.Flipped != null);
-        Debug.Assert(TranslationManager.Translation.Normal != null);
-        Orientations = new BindableReactiveProperty<string[]>([
-            string.Empty,
-            TranslationManager.Translation.Normal,
-            TranslationManager.Translation.Flipped,
-            $"{TranslationManager.Translation.Rotated} 180\u00b0",
-            $"{TranslationManager.Translation.Rotated} 180\u00b0, {TranslationManager.Translation.Flipped}",
-            $"{TranslationManager.Translation.Rotated} 270\u00b0, {TranslationManager.Translation.Flipped}",
-            $"{TranslationManager.Translation.Rotated} 90\u00b0",
-            $"{TranslationManager.Translation.Rotated} 90\u00b0, {TranslationManager.Translation.Flipped}",
-            $"{TranslationManager.Translation.Rotated} 270\u00b0"
-        ]);
+        // Parallel, so each commit takes the image shown when its box commits; CommitSdAsync runs them one at a time
+        SetSdPromptCommand = new ReactiveCommand<string>(async (s, _) => await CommitSdAsync(SdField.Prompt, s).ConfigureAwait(false), AwaitOperation.Parallel);
+        SetSdNegativePromptCommand = new ReactiveCommand<string>(async (s, _) => await CommitSdAsync(SdField.NegativePrompt, s).ConfigureAwait(false), AwaitOperation.Parallel);
+        SetSdSettingsCommand = new ReactiveCommand<string>(async (s, _) => await CommitSdAsync(SdField.Settings, s).ConfigureAwait(false), AwaitOperation.Parallel);
     }
 
     public ReactiveCommand? OpenGoogleLinkCommand { get; }
@@ -167,6 +86,7 @@ public class ExifViewModel : IDisposable
     public ReactiveCommand<string> SetCopyrightCommand { get; set; }
     public ReactiveCommand<string> SetSoftwareCommand { get; set; }
     public ReactiveCommand<string> SetSubjectCommand { get; set; }
+    public ReactiveCommand<string> SetKeywordsCommand { get; set; }
     public ReactiveCommand<string> SetTitleCommand { get; set; }
     public ReactiveCommand<string> SetCommentCommand { get; set; }
     public ReactiveCommand<string> SetLatitudeCommand { get; set; }
@@ -179,21 +99,12 @@ public class ExifViewModel : IDisposable
     public ReactiveCommand<string> SetMaxApertureCommand { get; set; }
     public ReactiveCommand<string> SetExposureBiasCommand { get; set; }
     public ReactiveCommand<string> SetExposureTimeCommand { get; set; }
-    public ReactiveCommand<string> SetExposureProgramCommand { get; set; }
     public ReactiveCommand<string> SetDigitalZoomCommand { get; set; }
     public ReactiveCommand<string> SetFocalLengthCommand { get; set; }
     public ReactiveCommand<string> SetFocalLength35MmCommand { get; set; }
     public ReactiveCommand<string> SetISOSpeedCommand { get; set; }
-    public ReactiveCommand<string> SetMeteringModeCommand { get; set; }
-    public ReactiveCommand<string> SetContrastCommand { get; set; }
-    public ReactiveCommand<string> SetSaturationCommand { get; set; }
-    public ReactiveCommand<string> SetSharpnessCommand { get; set; }
-    public ReactiveCommand<string> SetWhiteBalanceCommand { get; set; }
     public ReactiveCommand<string> SetFlashEnergyCommand { get; set; }
-    public ReactiveCommand<string> SetFlashModeCommand { get; set; }
-    public ReactiveCommand<string> SetLightSourceCommand { get; set; }
     public ReactiveCommand<string> SetBrightnessCommand { get; set; }
-    public ReactiveCommand<string> SetPhotometricInterpretationCommand { get; set; }
     public ReactiveCommand<string> SetLensMakerCommand { get; set; }
     public ReactiveCommand<string> SetLensModelCommand { get; set; }
     public ReactiveCommand<string> SetExifVersionCommand { get; set; }
@@ -236,20 +147,22 @@ public class ExifViewModel : IDisposable
 
     public BindableReactiveProperty<string?> Subject { get; } = new();
 
+    public BindableReactiveProperty<string?> Keywords { get; } = new();
+
     public BindableReactiveProperty<string?> Software { get; } = new();
 
-    public BindableReactiveProperty<string[]> Orientations { get; }
-    public BindableReactiveProperty<int> Orientation { get; } = new();
-    public BindableReactiveProperty<ushort?> ResolutionUnit { get; } = new();
+    // Orientation and Compression describe the image, so writing them would change nothing but the tag
+    public ExifChoiceField Orientation { get; } =
+        new(ExifTag.Orientation, [1, 2, 3, 4, 5, 6, 7, 8], ExifReader.OrientationLabel, isReadOnly: true);
 
-    public BindableReactiveProperty<string[]> ResolutionUnits { get; }
+    public ExifChoiceField ResolutionUnit { get; } =
+        new(ExifTag.ResolutionUnit, [1, 2, 3], ExifReader.ResolutionUnitLabel);
 
+    public ExifChoiceField ColorRepresentation { get; } =
+        new(ExifTag.ColorSpace, [1, 2, 65535], ExifReader.ColorSpaceLabel);
 
-    public BindableReactiveProperty<string[]> ColorRepresentations { get; }
-    public BindableReactiveProperty<ushort?> ColorRepresentation { get; } = new();
-
-    public BindableReactiveProperty<ushort?> Compression { get; } = new();
-    public BindableReactiveProperty<string[]> Compressions { get; }
+    public ExifChoiceField Compression { get; } =
+        new(ExifTag.Compression, ExifReader.CompressionCodes, ExifReader.CompressionLabel, isReadOnly: true);
 
     public BindableReactiveProperty<string?> Comment { get; } = new();
 
@@ -259,7 +172,8 @@ public class ExifViewModel : IDisposable
 
     public BindableReactiveProperty<string?> CameraModel { get; } = new();
 
-    public BindableReactiveProperty<string?> ExposureProgram { get; } = new();
+    public ExifChoiceField ExposureProgram { get; } =
+        new(ExifTag.ExposureProgram, [0, 1, 2, 3, 4, 5, 6, 7, 8], ExifReader.ExposureProgramLabel);
 
     public BindableReactiveProperty<string?> ExposureTime { get; } = new();
 
@@ -278,25 +192,33 @@ public class ExifViewModel : IDisposable
     // ReSharper disable once InconsistentNaming
     public BindableReactiveProperty<string?> ISOSpeed { get; } = new();
 
-    public BindableReactiveProperty<string?> MeteringMode { get; } = new();
+    public ExifChoiceField MeteringMode { get; } =
+        new(ExifTag.MeteringMode, [0, 1, 2, 3, 4, 5, 6, 255], ExifReader.MeteringModeLabel);
 
-    public BindableReactiveProperty<string?> Contrast { get; } = new();
+    public ExifChoiceField Contrast { get; } =
+        new(ExifTag.Contrast, [0, 1, 2], ExifReader.SoftHardLabel);
 
-    public BindableReactiveProperty<string?> Saturation { get; } = new();
+    public ExifChoiceField Saturation { get; } =
+        new(ExifTag.Saturation, [0, 1, 2], ExifReader.SaturationLabel);
 
-    public BindableReactiveProperty<string?> Sharpness { get; } = new();
+    public ExifChoiceField Sharpness { get; } =
+        new(ExifTag.Sharpness, [0, 1, 2], ExifReader.SoftHardLabel);
 
-    public BindableReactiveProperty<string?> WhiteBalance { get; } = new();
+    public ExifChoiceField WhiteBalance { get; } =
+        new(ExifTag.WhiteBalance, [0, 1], ExifReader.WhiteBalanceLabel);
 
-    public BindableReactiveProperty<string?> FlashMode { get; } = new();
+    public ExifChoiceField FlashMode { get; } =
+        new(ExifTag.Flash, [0, 1, 5, 7, 65, 69, 71, 89, 79], ExifReader.FlashModeLabel);
 
     public BindableReactiveProperty<string?> FlashEnergy { get; } = new();
 
-    public BindableReactiveProperty<string?> LightSource { get; } = new();
+    public ExifChoiceField LightSource { get; } =
+        new(ExifTag.LightSource, [0, 1, 2, 3, 4, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 255], ExifReader.LightSourceLabel);
 
     public BindableReactiveProperty<string?> Brightness { get; } = new();
 
-    public BindableReactiveProperty<string?> PhotometricInterpretation { get; } = new();
+    public ExifChoiceField PhotometricInterpretation { get; } =
+        new(ExifTag.PhotometricInterpretation, [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 32803, 32844, 32845, 32892, 65535], ExifReader.PhotometricInterpretationLabel);
 
     public BindableReactiveProperty<string?> ExifVersion { get; } = new();
 
@@ -319,6 +241,8 @@ public class ExifViewModel : IDisposable
 
     public void Dispose()
     {
+        _languageSubscription?.Dispose();
+        CancelStealthScan();
         Disposable.Dispose(
             Altitude,
             AspectRatio,
@@ -329,11 +253,9 @@ public class ExifViewModel : IDisposable
             CameraMaker,
             CameraModel,
             ColorRepresentation,
-            ColorRepresentations,
             Comment,
             CompressedBitsPixel,
             Compression,
-            Compressions,
             Contrast,
             Copyright,
             DateTaken,
@@ -363,7 +285,6 @@ public class ExifViewModel : IDisposable
             MaxAperture,
             MeteringMode,
             Orientation,
-            Orientations,
             PhotometricInterpretation,
             PixelHeight,
             PixelWidth,
@@ -371,19 +292,32 @@ public class ExifViewModel : IDisposable
             PrintSizeInch,
             Resolution,
             ResolutionUnit,
-            ResolutionUnits,
             Saturation,
             Sharpness,
             SizeMp,
             Software,
             Subject,
+            Keywords,
             Title,
             WhiteBalance,
             ImageFormat,
+            IsSdMetadataAvailable,
+            SdGenerator,
+            SdPrompt,
+            SdNegativePrompt,
+            SdSettings,
+            SdRaw,
+            SdStorage,
+            IsSdEditable,
+            CommentLabel,
+            SetSdPromptCommand,
+            SetSdNegativePromptCommand,
+            SetSdSettingsCommand,
             SetAuthorsCommand,
             SetCopyrightCommand,
             SetSoftwareCommand,
             SetSubjectCommand,
+            SetKeywordsCommand,
             SetTitleCommand,
             SetCommentCommand,
             SetLatitudeCommand,
@@ -396,21 +330,12 @@ public class ExifViewModel : IDisposable
             SetMaxApertureCommand,
             SetExposureBiasCommand,
             SetExposureTimeCommand,
-            SetExposureProgramCommand,
             SetDigitalZoomCommand,
             SetFocalLengthCommand,
             SetFocalLength35MmCommand,
             SetISOSpeedCommand,
-            SetMeteringModeCommand,
-            SetContrastCommand,
-            SetSaturationCommand,
-            SetSharpnessCommand,
-            SetWhiteBalanceCommand,
             SetFlashEnergyCommand,
-            SetFlashModeCommand,
-            SetLightSourceCommand,
             SetBrightnessCommand,
-            SetPhotometricInterpretationCommand,
             SetLensMakerCommand,
             SetLensModelCommand,
             SetExifVersionCommand);
@@ -418,7 +343,8 @@ public class ExifViewModel : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private FileInfo? _fileInfo;
+    // The image whose values are shown, which every write goes to
+    private ImageModel? _model;
 
     /// <summary>
     /// Rebuilds <see cref="ImageFormatDisplay"/> from the current format, appending the
@@ -459,10 +385,9 @@ public class ExifViewModel : IDisposable
         }
     }
 
-    public void UpdateExifValues(ImageModel model, MagickImage? magick = null)
+    public void UpdateExifValues(ImageModel model)
     {
-        _fileInfo = model.FileInfo;
-        var shouldDispose = magick != null;
+        _model = model;
 
         var fileInfo = model.FileInfo;
 
@@ -471,239 +396,37 @@ public class ExifViewModel : IDisposable
         IsMotionPhoto.Value = model.MotionPhoto is not null;
         try
         {
-            // An image without a file, such as a clipboard or base64 image, has its pixel size and nothing else to
-            // read, so the values of the image shown before are cleared
-            if (magick is null && fileInfo is { Exists: true })
+            // An image without a file, such as a clipboard or base64 image, or a file that fails to read, has its
+            // pixel size and nothing else, so the values of the image shown before are cleared
+            var snapshot = MetadataReader.Read(fileInfo);
+            var profile = snapshot.Profile;
+
+            Comment.Value = snapshot.Comment ?? string.Empty;
+            IsExifAvailable.Value = snapshot.IsExifWritable;
+
+            CancelStealthScan();
+            if (snapshot.AiMetadata is { } aiMetadata)
             {
-                magick = new MagickImage();
-                magick.Ping(fileInfo);
+                ApplySdMetadata(aiMetadata, model);
             }
-
-            var profile = magick?.GetExifProfile();
-
-            if (profile is null && magick is not null)
+            else
             {
-                // Check both Attributes and Artifacts as RAW metadata can reside in either
-                var metadataNames = magick.AttributeNames.Concat(magick.ArtifactNames).Distinct(StringComparer.OrdinalIgnoreCase);
-
-                var enumerable = metadataNames as string[] ?? metadataNames.ToArray();
-                if (enumerable.Length != 0)
+                ClearSdMetadataValues();
+                if (snapshot.IsStealthCandidate && fileInfo is not null)
                 {
-                    profile = new ExifProfile();
-                    foreach (var name in enumerable)
-                    {
-                        var val = magick.GetAttribute(name) ?? magick.GetArtifact(name);
-                        if (string.IsNullOrWhiteSpace(val))
-                        {
-                            continue;
-                        }
-
-                        // Normalize name to lowercase for easier matching
-                        var key = name.ToLowerInvariant();
-
-                        // --- Date and Time ---
-                        if (key.Contains("date", StringComparison.OrdinalIgnoreCase) &&
-                            (key.Contains("create", StringComparison.OrdinalIgnoreCase) 
-                             || key.Contains("original", StringComparison.OrdinalIgnoreCase)))
-                        {
-                            if (DateTime.TryParse(val, CultureInfo.InvariantCulture, out var date))
-                            {
-                                profile.SetValue(ExifTag.DateTimeOriginal, 
-                                    date.ToString("yyyy:MM:dd HH:mm:ss", CultureInfo.InvariantCulture));
-                            }
-                        }
-                        // --- Camera Details ---
-                        else if (key.Contains("camera.model.name", StringComparison.OrdinalIgnoreCase)
-                                 || key.Contains("exif:model", StringComparison.OrdinalIgnoreCase))
-                        {
-                            profile.SetValue(ExifTag.Model, val);
-                        }
-                        else if (key.Contains("camera.make.name", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:make", StringComparison.OrdinalIgnoreCase))
-                        {
-                            profile.SetValue(ExifTag.Make, val);
-                        }
-                        // --- Exposure Settings ---
-                        else if (key.Contains("exposure.time", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:exposuretime", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (ExifFunctions.TryParseRational(val, out var rational))
-                            {
-                                profile.SetValue(ExifTag.ExposureTime, rational);
-                            }
-                        }
-                        else if (key.Contains("f.number", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:fnumber", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (ExifFunctions.TryParseRational(val, out var rational))
-                            {
-                                profile.SetValue(ExifTag.FNumber, rational);
-                            }
-                        }
-                        else if (key.Contains("iso", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:isospeedratings", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (ushort.TryParse(val, out var iso))
-                            {
-                                profile.SetValue(ExifTag.ISOSpeedRatings, [iso]);
-                            }
-                        }
-                        else if (key.Contains("exposure.bias", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:exposurebiasvalue", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (ExifFunctions.TryParseSignedRational(val, out var rational))
-                            {
-                                profile.SetValue(ExifTag.ExposureBiasValue, rational);
-                            }
-                        }
-                        // --- Optics ---
-                        else if (key.Contains("focal.length", StringComparison.OrdinalIgnoreCase) 
-                                 && !key.Contains("35mm", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (ExifFunctions.TryParseRational(val, out var rational))
-                            {
-                                profile.SetValue(ExifTag.FocalLength, rational);
-                            }
-                        }
-                        else if (key.Contains("focal.length.in.35mm", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:focallengthin35mmfilm", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (ushort.TryParse(val, out var num))
-                            {
-                                profile.SetValue(ExifTag.FocalLengthIn35mmFilm, num);
-                            }
-                        }
-                        else if (key.Contains("lens.model", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:lensmodel", StringComparison.OrdinalIgnoreCase))
-                        {
-                            profile.SetValue(ExifTag.LensModel, val);
-                        }
-
-                        // --- GPS Coordinates (Lat/Long are Rational Arrays) ---
-                        else if (key.Contains("gps.latitude", StringComparison.OrdinalIgnoreCase) 
-                                 && !key.Contains("ref", StringComparison.OrdinalIgnoreCase))
-                        {
-                            var parts = val.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
-                            var rationals = parts
-                                .Select(p => ExifFunctions.TryParseRational(p, out var r) ? r : default).ToArray();
-                            if (rationals.Length > 0)
-                            {
-                                profile.SetValue(ExifTag.GPSLatitude, rationals);
-                            }
-                        }
-                        else if (key.Contains("gps.longitude", StringComparison.OrdinalIgnoreCase) 
-                                 && !key.Contains("ref", StringComparison.OrdinalIgnoreCase))
-                        {
-                            var parts = val.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
-                            var rationals = parts
-                                .Select(p => ExifFunctions.TryParseRational(p, out var r) ? r : default).ToArray();
-                            if (rationals.Length > 0)
-                            {
-                                profile.SetValue(ExifTag.GPSLongitude, rationals);
-                            }
-                        }
-                        else if (key.Contains("gps.latituderef", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:gpslatituderef", StringComparison.OrdinalIgnoreCase))
-                        {
-                            profile.SetValue(ExifTag.GPSLatitudeRef, val.Trim());
-                        }
-                        else if (key.Contains("gps.longituderef", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:gpslongituderef", StringComparison.OrdinalIgnoreCase))
-                        {
-                            profile.SetValue(ExifTag.GPSLongitudeRef, val.Trim());
-                        }
-
-                        // --- Shooting Info ---
-                        else if (key.Contains("white.balance", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:whitebalance", StringComparison.OrdinalIgnoreCase))
-                        {
-                            // Typically 0 = Auto, 1 = Manual in EXIF
-                            if (val.Contains("auto", StringComparison.OrdinalIgnoreCase))
-                            {
-                                profile.SetValue(ExifTag.WhiteBalance, (ushort)0);
-                            }
-                            else if (val.Contains("manual", StringComparison.OrdinalIgnoreCase))
-                            {
-                                profile.SetValue(ExifTag.WhiteBalance, (ushort)1);
-                            }
-                        }
-
-                        // --- Identification & Rights ---
-                        if (key.Contains("artist", StringComparison.OrdinalIgnoreCase) 
-                            || key.Contains("author", StringComparison.OrdinalIgnoreCase) 
-                            || key.Contains("exif:artist", StringComparison.OrdinalIgnoreCase))
-                        {
-                            profile.SetValue(ExifTag.Artist, val);
-                        }
-                        else if (key.Contains("copyright", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:copyright", StringComparison.OrdinalIgnoreCase))
-                        {
-                            profile.SetValue(ExifTag.Copyright, val);
-                        }
-                        else if (key.Contains("software", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:software", StringComparison.OrdinalIgnoreCase))
-                        {
-                            profile.SetValue(ExifTag.Software, val);
-                        }
-
-                        // --- Titles & Comments ---
-                        else if (key.Contains("comment", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:usercomment", StringComparison.OrdinalIgnoreCase))
-                        {
-                            // ExifReader expects ASCII/UNICODE prefixing for UserComment
-                            var bytes = Encoding.ASCII.GetBytes("ASCII\0\0\0" + val);
-                            profile.SetValue(ExifTag.UserComment, bytes);
-                        }
-                        else if (key.Contains("description", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:imagedescription", StringComparison.OrdinalIgnoreCase))
-                        {
-                            profile.SetValue(ExifTag.ImageDescription, val);
-                        }
-
-                        // --- Rating ---
-                        else if (key.Contains("rating", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:rating", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (ushort.TryParse(val, out var rating))
-                            {
-                                profile.SetValue(ExifTag.Rating, rating);
-                            }
-                        }
-
-                        // --- Color Representation ---
-                        else if (key.Contains("colorspace", StringComparison.OrdinalIgnoreCase) 
-                                 || key.Contains("exif:colorspace", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (val.Contains("srgb", StringComparison.OrdinalIgnoreCase))
-                            {
-                                profile.SetValue(ExifTag.ColorSpace, (ushort)1);
-                            }
-                            else if (val.Contains("adobe", StringComparison.OrdinalIgnoreCase))
-                            {
-                                profile.SetValue(ExifTag.ColorSpace, (ushort)2);
-                            }
-                            else if (ushort.TryParse(val, out var space))
-                            {
-                                profile.SetValue(ExifTag.ColorSpace, space);
-                            }
-                        }
-                    }
+                    StartStealthScan(model, fileInfo);
                 }
             }
 
-            // Read UserComment before any other EXIF tag. Magick.NET normalizes the
-            // profile byte order on first access, which legacy Unicode decoding needs.
-            Comment.Value = ExifReader.GetUserComment(profile);
-
-            if (magick is null)
+            if (!snapshot.HasFile)
             {
                 DpiY.Value = DpiX.Value = 0;
                 BitDepth.Value = string.Empty;
             }
             else if (profile != null)
             {
-                DpiY.Value = profile.GetValue(ExifTag.YResolution)?.Value.ToDouble() ?? magick.Density.X;
-                DpiX.Value = profile.GetValue(ExifTag.XResolution)?.Value.ToDouble() ?? magick.Density.Y;
+                DpiY.Value = profile.GetValue(ExifTag.YResolution)?.Value.ToDouble() ?? snapshot.DensityX;
+                DpiX.Value = profile.GetValue(ExifTag.XResolution)?.Value.ToDouble() ?? snapshot.DensityY;
                 var depth = profile.GetValue(ExifTag.BitsPerSample)?.Value;
                 if (depth is not null)
                 {
@@ -712,45 +435,29 @@ public class ExifViewModel : IDisposable
                 }
                 else
                 {
-                    BitDepth.Value = (magick.Depth * 3).ToString();
+                    BitDepth.Value = (snapshot.Depth * 3).ToString();
                 }
             }
             else
             {
-#if DEBUG
-                foreach (var artifactName in magick.ArtifactNames)
-                {
-                    DebugHelper.LogDebug(nameof(ExifViewModel), nameof(UpdateExifValues), artifactName);
-                }
-#endif
-                
-                DpiY.Value = magick.Density.X;
-                DpiX.Value = magick.Density.Y;
-                BitDepth.Value = (magick.Depth * 3).ToString();
+                DpiY.Value = snapshot.DensityX;
+                DpiX.Value = snapshot.DensityY;
+                BitDepth.Value = (snapshot.Depth * 3).ToString();
             }
 
-            var orientation = magick is null ? ExifOrientation.None : ExifOrientationHelper.GetImageOrientation(magick);
-            Orientation.Value = orientation switch
-            {
-                ExifOrientation.Horizontal => 1,
-                ExifOrientation.MirrorHorizontal => 2,
-                ExifOrientation.Rotate180 => 3,
-                ExifOrientation.MirrorVertical => 4,
-                ExifOrientation.MirrorHorizontalRotate270Cw => 5,
-                ExifOrientation.Rotate90Cw => 6,
-                ExifOrientation.MirrorHorizontalRotate90Cw => 7,
-                ExifOrientation.Rotated270Cw => 8,
-                _ => 0
-            };
+            // The image's orientation, not the tag, since some formats keep it outside the Exif profile. The codes of
+            // ExifOrientation are the Exif codes
+            var orientation = snapshot.Orientation;
+            Orientation.Read(orientation is ExifOrientation.None ? null : (ushort)orientation);
 
-            ImageFormat.Value = magick?.Format;
+            ImageFormat.Value = snapshot.Format;
             UpdateImageFormatDisplay();
 
             var meter = TranslationManager.Translation.Meter;
 
-            if (magick is not null && string.IsNullOrEmpty(BitDepth.CurrentValue))
+            if (snapshot.HasFile && string.IsNullOrEmpty(BitDepth.CurrentValue))
             {
-                BitDepth.Value = (magick.Depth * 3).ToString();
+                BitDepth.Value = (snapshot.Depth * 3).ToString();
             }
 
             if (DpiX.CurrentValue == 0 || DpiY.CurrentValue == 0) // Check for zero before division
@@ -769,7 +476,8 @@ public class ExifViewModel : IDisposable
                 PrintSizeInch.Value = printSizes.PrintSizeInch;
                 SizeMp.Value = printSizes.SizeMp;
 
-                Resolution.Value = $"{DpiX} x {DpiY} {TranslationManager.Translation.Dpi}";
+                Resolution.Value = StringExtensions.CombineSizeWithSuffix(DpiX.CurrentValue, DpiY.CurrentValue,
+                    TranslationManager.Translation.Dpi);
             }
 
             var gcd = AspectRatioFormatter.GCD(pixelWidth, pixelHeight);
@@ -784,26 +492,11 @@ public class ExifViewModel : IDisposable
 
             ExifRating.Value = profile?.GetValue(ExifTag.Rating)?.Value ?? 0;
 
-            var gpsValues = GpsHelper.GetGpsValues(profile);
-
-            if (gpsValues is not null)
-            {
-                Latitude.Value = gpsValues[0];
-                Longitude.Value = gpsValues[1];
-
-                GoogleLink.Value = gpsValues[2];
-                BingLink.Value = gpsValues[3];
-            }
-            else
-            {
-                Latitude.Value =
-                    Longitude.Value =
-                        GoogleLink.Value =
-                            BingLink.Value = string.Empty;
-            }
+            UpdateGpsValues(profile);
 
             var altitude = profile?.GetValue(ExifTag.GPSAltitude)?.Value;
-            Altitude.Value = altitude.HasValue
+            // Some cameras write 0/0 when they have no fix. A real zero, at sea level, is 0/1
+            Altitude.Value = altitude is { Denominator: not 0 }
                 ? $"{altitude.Value.ToDouble()} {meter}"
                 : string.Empty;
             var getAuthors = profile?.GetValue(ExifTag.Artist)?.Value;
@@ -812,15 +505,16 @@ public class ExifViewModel : IDisposable
             Copyright.Value = profile?.GetValue(ExifTag.Copyright)?.Value ?? string.Empty;
             Title.Value = ExifReader.GetTitle(profile);
             Subject.Value = ExifReader.GetSubject(profile);
+            Keywords.Value = ExifReader.GetKeywords(profile);
             Software.Value = profile?.GetValue(ExifTag.Software)?.Value ?? string.Empty;
-            ResolutionUnit.Value = ExifReader.GetResolutionUnit(profile);
-            ColorRepresentation.Value = profile?.GetValue(ExifTag.ColorSpace)?.Value ?? 0;
-            Compression.Value = profile?.GetValue(ExifTag.Compression)?.Value ?? 0;
+            ResolutionUnit.Read(profile);
+            ColorRepresentation.Read(profile);
+            Compression.Read(profile);
             CompressedBitsPixel.Value =
                 profile?.GetValue(ExifTag.CompressedBitsPerPixel)?.Value.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
             CameraMaker.Value = profile?.GetValue(ExifTag.Make)?.Value ?? string.Empty;
             CameraModel.Value = profile?.GetValue(ExifTag.Model)?.Value ?? string.Empty;
-            ExposureProgram.Value = ExifReader.GetExposureProgram(profile);
+            ExposureProgram.Read(profile);
             ExposureTime.Value = profile?.GetValue(ExifTag.ExposureTime)?.Value.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
             FNumber.Value = profile?.GetValue(ExifTag.FNumber)?.Value.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
             MaxAperture.Value = profile?.GetValue(ExifTag.MaxApertureValue)?.Value.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
@@ -829,17 +523,17 @@ public class ExifViewModel : IDisposable
             FocalLength35Mm.Value = profile?.GetValue(ExifTag.FocalLengthIn35mmFilm)?.Value.ToString() ?? string.Empty;
             FocalLength.Value = profile?.GetValue(ExifTag.FocalLength)?.Value.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
             ISOSpeed.Value = ExifReader.GetISOSpeed(profile);
-            MeteringMode.Value = profile?.GetValue(ExifTag.MeteringMode)?.Value.ToString() ?? string.Empty;
-            Contrast.Value = ExifReader.GetContrast(profile);
-            Saturation.Value = ExifReader.GetSaturation(profile);
-            Sharpness.Value = ExifReader.GetSharpness(profile);
-            WhiteBalance.Value = ExifReader.GetWhiteBalance(profile);
-            FlashMode.Value = ExifReader.GetFlashMode(profile);
+            MeteringMode.Read(profile);
+            Contrast.Read(profile);
+            Saturation.Read(profile);
+            Sharpness.Read(profile);
+            WhiteBalance.Read(profile);
+            FlashMode.Read(profile);
             FlashEnergy.Value = profile?.GetValue(ExifTag.FlashEnergy)?.Value.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
-            LightSource.Value = ExifReader.GetLightSource(profile);
+            LightSource.Read(profile);
             Brightness.Value = profile?.GetValue(ExifTag.BrightnessValue)?.Value.ToString(CultureInfo.CurrentCulture) ??
                                null;
-            PhotometricInterpretation.Value = ExifReader.GetPhotometricInterpretation(profile);
+            PhotometricInterpretation.Read(profile);
             ExifVersion.Value = ExifReader.GetExifVersion(profile);
             LensModel.Value = profile?.GetValue(ExifTag.LensModel)?.Value ?? string.Empty;
             LensMaker.Value = profile?.GetValue(ExifTag.LensMake)?.Value ?? string.Empty;
@@ -847,91 +541,430 @@ public class ExifViewModel : IDisposable
         catch (Exception e)
         {
             DebugHelper.LogDebug(nameof(ExifViewModel), nameof(UpdateExifValues), e);
+
+            // The AI Metadata of the image shown before must not stay editable against this one's file
+            CancelStealthScan();
+            ClearSdMetadataValues();
         }
-        finally
+    }
+
+    /// <summary>
+    /// Sets the location and the map links from <paramref name="profile"/>, and empties them when it has no location.
+    /// </summary>
+    public void UpdateGpsValues(IExifProfile? profile)
+    {
+        var gpsValues = GpsHelper.GetGpsValues(profile);
+
+        if (gpsValues is not null)
         {
-            if (shouldDispose)
-            {
-                magick.Dispose();
-            }
+            Latitude.Value = gpsValues[0];
+            Longitude.Value = gpsValues[1];
+
+            GoogleLink.Value = gpsValues[2];
+            BingLink.Value = gpsValues[3];
+        }
+        else
+        {
+            Latitude.Value =
+                Longitude.Value =
+                    GoogleLink.Value =
+                        BingLink.Value = string.Empty;
         }
     }
 
     public void OpenGoogleMaps(Unit unit) => ProcessHelper.OpenLink(GoogleLink.CurrentValue);
     public void OpenBingMaps(Unit unit) => ProcessHelper.OpenLink(BingLink.CurrentValue);
 
-    private async Task<bool> SetRating(FileInfo fileInfo, ushort rating)
+    private async Task SetRating(FileInfo fileInfo, ushort rating)
     {
         var isRated = await ExifWriter.SetExifRatingAsync(fileInfo, rating).ConfigureAwait(false);
         if (!isRated)
         {
-            return false;
+            return;
         }
 
         ExifRating.Value = rating;
-        return true;
     }
 
-    private async Task SetDateTaken(FileInfo fileInfo)
+    private Task<bool> SetDateTaken() =>
+        DateTaken.Value is { } date
+            ? CommitAsync(f => ExifWriter.SetDateTaken(f, date))
+            : Task.FromResult(false);
+
+    /// <summary>
+    /// Writes what the user picked in the dropdown of <paramref name="field"/> to the file shown, when it differs from
+    /// what the file holds.
+    /// </summary>
+    public Task<bool> CommitChoiceAsync(ExifChoiceField field) => field.CommitAsync(_model?.FileInfo);
+
+    /// <summary>
+    /// Writes a tag the user typed to the file shown, with <paramref name="write"/>, then shows what the file holds,
+    /// so a box never shows a value that was not written: a malformed value, or one the write failed for, goes back to
+    /// the file's. Nothing is shown again when another image was shown meanwhile.
+    /// </summary>
+    /// <returns>True if the file was written.</returns>
+    internal Task<bool> CommitAsync(Func<FileInfo, Task<bool>> write) => CommitAsync(_model, write);
+
+    /// <summary>
+    /// Writes to the file of <paramref name="model"/> with <paramref name="write"/>, then shows what the file holds
+    /// when <paramref name="model"/> is still the image shown.
+    /// </summary>
+    /// <returns>True if the file was written.</returns>
+    private async Task<bool> CommitAsync(ImageModel? model, Func<FileInfo, Task<bool>> write)
     {
-        if (DateTaken.Value != null)
+        if (model is null)
         {
-            await ExifWriter.SetDateTaken(fileInfo, DateTaken.Value.Value).ConfigureAwait(false);
+            return false;
+        }
+
+        var written = false;
+        try
+        {
+            if (model.FileInfo is { } file)
+            {
+                written = await write(file).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_model, model))
+            {
+                model.FileInfo?.Refresh();
+                UpdateExifValues(model);
+            }
+        }
+
+        return written;
+    }
+
+    // AI Metadata of the image shown, and its edits
+
+    /// <summary>The part of the AI Metadata an edit replaces.</summary>
+    public enum SdField
+    {
+        Prompt,
+        NegativePrompt,
+        Settings
+    }
+
+    /// <summary>True when the image carries AI Metadata.</summary>
+    public BindableReactiveProperty<bool> IsSdMetadataAvailable { get; } = new();
+
+    /// <summary>The tool that generated the image, e.g. "Automatic1111" or "ComfyUI".</summary>
+    public BindableReactiveProperty<string?> SdGenerator { get; } = new();
+
+    public BindableReactiveProperty<string?> SdPrompt { get; } = new();
+
+    public BindableReactiveProperty<string?> SdNegativePrompt { get; } = new();
+
+    public BindableReactiveProperty<string?> SdSettings { get; } = new();
+
+    /// <summary>The unparsed payload, shown so nothing is lost when parsing falls short.</summary>
+    public BindableReactiveProperty<string?> SdRaw { get; } = new();
+
+    /// <summary>
+    /// Where the AI Metadata came from, e.g. a PNG text chunk or hidden in the pixels, or that the pixels are being
+    /// scanned for it.
+    /// </summary>
+    public BindableReactiveProperty<string?> SdStorage { get; } = new();
+
+    /// <summary>True when the prompt, negative prompt and settings can be written back to the file.</summary>
+    public BindableReactiveProperty<bool> IsSdEditable { get; } = new();
+
+    /// <summary>
+    /// The label of the Comment row: "Comment/Prompt" when the UserComment holds the AI Metadata, which both the
+    /// Comment box and the AI Metadata boxes edit, and "Comment" otherwise.
+    /// </summary>
+    public BindableReactiveProperty<string?> CommentLabel { get; } = new(GetCommentLabel(isPrompt: false), StringComparer.Ordinal);
+
+    public ReactiveCommand<string> SetSdPromptCommand { get; }
+    public ReactiveCommand<string> SetSdNegativePromptCommand { get; }
+    public ReactiveCommand<string> SetSdSettingsCommand { get; }
+
+    // The AI Metadata last shown, which an edit composes the other two fields from
+    private SdMetadata? _sd;
+
+    // The image _sd was read from, which can differ from _model while another image is being read
+    private ImageModel? _sdModel;
+
+    private CancellationTokenSource? _stealthCts;
+
+    // Rewrites CommentLabel on a language change
+    private readonly IDisposable? _languageSubscription;
+
+    // Runs SD commits one at a time, from reading _sd to reading the file again, so none composes from stale data
+    private readonly SemaphoreSlim _sdCommitGate = new(1, 1);
+
+    // Makes a scan's check that it is still current and its apply one step, so a cancelled scan never shows its result
+    private readonly Lock _stealthLock = new();
+
+    /// <summary>
+    /// Writes <paramref name="value"/> over one part of the AI Metadata of the image shown, keeping the other two
+    /// parts as its file holds them, then shows what the file holds.
+    /// </summary>
+    /// <returns>True if the file was written.</returns>
+    public Task<bool> CommitSdAsync(SdField field, string? value) => CommitSdAsync(_model, field, value);
+
+    /// <summary>
+    /// Writes <paramref name="value"/> over one part of the AI Metadata of <paramref name="model"/>, keeping the
+    /// other two parts as its file holds them, then shows what the file holds. Commits run one at a time, so each one
+    /// composes from what the one before it wrote. Nothing is written when <paramref name="model"/> is no longer the
+    /// image shown, or the data shown is not yet its own; nor for data that is not editable, a value equal to what is
+    /// shown, a Settings value that is not a settings line, or one that would not read back as typed. The box then
+    /// goes back to the file's value.
+    /// </summary>
+    /// <returns>True if the file was written.</returns>
+    public async Task<bool> CommitSdAsync(ImageModel? model, SdField field, string? value)
+    {
+        await _sdCommitGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            // Another image is shown, or is being read: the edit is dropped, and that image's values are left alone
+            if (model is null || !ReferenceEquals(_model, model) || !ReferenceEquals(_sdModel, model) ||
+                _sd is not { } sd)
+            {
+                return false;
+            }
+
+            if (!sd.IsEditable ||
+                string.Equals(SdMetadataParser.Normalize(value), SdMetadataParser.Normalize(GetField(sd, field)),
+                    StringComparison.Ordinal) ||
+                (field == SdField.Settings && !IsSettingsValue(value)))
+            {
+                ShowFileValue(model, field);
+                return false;
+            }
+
+            var prompt = field == SdField.Prompt ? value : sd.Prompt;
+            var negativePrompt = field == SdField.NegativePrompt ? value : sd.NegativePrompt;
+            var settings = field == SdField.Settings ? value : sd.Settings;
+            var text = SdMetadataParser.ComposeA1111(prompt, negativePrompt, settings);
+
+            var written = await CommitAsync(model, f =>
+                SdMetadataReader.ReadsBackAs(sd.Source, text, prompt, negativePrompt, settings)
+                    ? SdMetadataWriter.WriteAsync(f, sd, text)
+                    : Task.FromResult(false)).ConfigureAwait(false);
+
+            // Reading the file again leaves a box whose field did not change alone, so a refused edit is undone here
+            ShowFileValue(model, field);
+            return written;
+        }
+        finally
+        {
+            _sdCommitGate.Release();
         }
     }
 
-    private async Task AddExifPropertyAsync<T>(Func<FileInfo?, T, Task<bool>> addAction, T value)
+    /// <summary>Puts the box of <paramref name="field"/> back to what the file of <paramref name="model"/> holds.</summary>
+    private void ShowFileValue(ImageModel model, SdField field)
     {
-        if (_fileInfo is not null)
+        if (ReferenceEquals(_sdModel, model) && _sd is { } sd)
         {
-            await addAction(_fileInfo, value).ConfigureAwait(false);
+            GetBindable(field).Value = GetField(sd, field) ?? string.Empty;
         }
     }
-    
-    private async Task RemoveImageMetaData(FileInfo fileInfo)
+
+    /// <summary>
+    /// True when <paramref name="value"/> starts with a settings line. A cleared or free-text Settings box would compose
+    /// a text that can still read back, only without its settings line, so the seed, sampler and model would be lost.
+    /// </summary>
+    private static bool IsSettingsValue(string? value)
     {
-        if (!fileInfo.Exists)
+        var normalized = SdMetadataParser.Normalize(value);
+        var lineEnd = normalized.IndexOf('\n');
+        return SdMetadataParser.IsSettingsLine(lineEnd < 0 ? normalized : normalized.AsSpan(0, lineEnd));
+    }
+
+    private static string? GetField(SdMetadata sd, SdField field) => field switch
+    {
+        SdField.Prompt => sd.Prompt,
+        SdField.NegativePrompt => sd.NegativePrompt,
+        _ => sd.Settings
+    };
+
+    private BindableReactiveProperty<string?> GetBindable(SdField field) => field switch
+    {
+        SdField.Prompt => SdPrompt,
+        SdField.NegativePrompt => SdNegativePrompt,
+        _ => SdSettings
+    };
+
+    /// <summary>
+    /// Shows <paramref name="sdMetadata"/>, read from the file of <paramref name="model"/>. When the same image is read
+    /// again, such as after PicView's own write, a box is set only when its field changed in the file, so text being
+    /// typed in another box is kept.
+    /// </summary>
+    internal void ApplySdMetadata(SdMetadata sdMetadata, ImageModel? model)
+    {
+        var previous = model is not null && ReferenceEquals(_sdModel, model) ? _sd : null;
+        _sd = sdMetadata;
+        _sdModel = model;
+        SdGenerator.Value = sdMetadata.Generator;
+        ShowField(SdPrompt, previous, previous?.Prompt, sdMetadata.Prompt);
+        ShowField(SdNegativePrompt, previous, previous?.NegativePrompt, sdMetadata.NegativePrompt);
+        ShowField(SdSettings, previous, previous?.Settings, sdMetadata.Settings);
+        SdRaw.Value = sdMetadata.Raw;
+        SdStorage.Value = GetStorageLabel(sdMetadata);
+        IsSdEditable.Value = sdMetadata.IsEditable;
+        CommentLabel.Value = GetCommentLabel(sdMetadata.Source is SdSource.ExifUserComment);
+        IsSdMetadataAvailable.Value = true;
+    }
+
+    private static void ShowField(BindableReactiveProperty<string?> box, SdMetadata? previous, string? previousValue,
+        string? value)
+    {
+        if (previous is null || !string.Equals(previousValue, value, StringComparison.Ordinal))
         {
-            return;
+            box.Value = value ?? string.Empty;
         }
-        await ExifWriter.RemoveImageMetaData(fileInfo).ConfigureAwait(false);
-        
-        // Remove UI displayed fields
-        ExifRating.Value = 0;
-        DateTaken.Value = null;
-        Copyright.Value = string.Empty;
-        Authors.Value = string.Empty;
-        Software.Value = string.Empty;
-        Subject.Value = string.Empty;
-        Title.Value = string.Empty;
-        Comment.Value = string.Empty;
-        Latitude.Value = null;
-        Longitude.Value = null;
-        Altitude.Value = null;
-        CompressedBitsPixel.Value = string.Empty;
-        CameraMaker.Value = string.Empty;
-        CameraModel.Value = string.Empty;
-        FNumber.Value = string.Empty;
-        MaxAperture.Value = string.Empty;
-        ExposureBias.Value = string.Empty;
-        ExposureTime.Value = string.Empty;
-        DigitalZoom.Value = string.Empty;
-        FocalLength.Value = string.Empty;
-        FocalLength35Mm.Value = string.Empty;
-        ISOSpeed.Value = string.Empty;
-        MeteringMode.Value = string.Empty;
-        Contrast.Value = string.Empty;
-        Saturation.Value = string.Empty;
-        Sharpness.Value = string.Empty;
-        WhiteBalance.Value = string.Empty;
-        FlashEnergy.Value = string.Empty;
-        FlashMode.Value = string.Empty;
-        LightSource.Value = string.Empty;
-        Brightness.Value = string.Empty;
-        PhotometricInterpretation.Value = string.Empty;
-        LensMaker.Value = string.Empty;
-        LensModel.Value = string.Empty;
-        ExifVersion.Value = string.Empty;
-        DateTaken.Value = null;
+    }
+
+    private static string GetCommentLabel(bool isPrompt)
+    {
+        var translation = TranslationManager.Translation;
+        return isPrompt ? string.Format("{0}/{1}", translation.Comment, translation.Prompt) : translation.Comment ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Writes <see cref="CommentLabel"/> and <see cref="SdStorage"/> again, in the language just loaded.
+    /// Under <c>_stealthLock</c>, so it cannot land between a scan's apply and its cleanup.
+    /// </summary>
+    private void Rephrase()
+    {
+        CommentLabel.Value = GetCommentLabel(_sd?.Source == SdSource.ExifUserComment);
+
+        lock (_stealthLock)
+        {
+            if (_stealthCts is not null)
+            {
+                SdStorage.Value = GetScanningLabel();
+            }
+            else if (_sd is { } sd)
+            {
+                SdStorage.Value = GetStorageLabel(sd);
+            }
+        }
+    }
+
+    private static string GetScanningLabel() => TranslationManager.Translation.ScanningHiddenMetadata ?? string.Empty;
+
+    private static string GetStorageLabel(SdMetadata sdMetadata)
+    {
+        var translation = TranslationManager.Translation;
+        return sdMetadata.Source switch
+        {
+            SdSource.PngText => translation.StoredInPngText ?? string.Empty,
+            SdSource.ExifUserComment => translation.StoredInUserComment ?? string.Empty,
+            SdSource.ImageComment => translation.StoredInImageComment ?? string.Empty,
+            SdSource.Pixels when !string.IsNullOrEmpty(sdMetadata.StealthDetail) =>
+                $"{translation.StoredInPixels} ({sdMetadata.StealthDetail})",
+            SdSource.Pixels => translation.StoredInPixels ?? string.Empty,
+            _ => string.Empty
+        };
+    }
+
+    /// <summary>
+    /// Scans the pixel data for hidden parameters, off the calling thread, while the info window is showing this
+    /// image -- <see cref="UpdateExifValues"/> starts it for a file <see cref="MetadataSnapshot.IsStealthCandidate"/>
+    /// says is worth scanning.
+    /// </summary>
+    private void StartStealthScan(ImageModel model, FileInfo fileInfo)
+    {
+        var cts = new CancellationTokenSource();
+        _stealthCts = cts;
+        var token = cts.Token;
+
+        // The Stored in box says so until the scan ends
+        SdStorage.Value = GetScanningLabel();
+
+        _ = Task.Run(() =>
+        {
+            var isApplied = false;
+            try
+            {
+                var hidden = SdMetadataReader.ReadStealth(fileInfo, token);
+                if (hidden is null)
+                {
+                    return;
+                }
+
+                lock (_stealthLock)
+                {
+                    // The bindables fire while _stealthLock is held. That is safe only because Avalonia marshals a
+                    // binding update from another thread with Post, so no subscriber may block on the UI thread here
+                    if (!token.IsCancellationRequested)
+                    {
+                        ApplySdMetadata(hidden, model);
+                        isApplied = true;
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Another image was shown; its own read owns the fields now
+            }
+            catch (Exception e)
+            {
+                DebugHelper.LogDebug(nameof(ExifViewModel), nameof(StartStealthScan), e);
+            }
+            finally
+            {
+                lock (_stealthLock)
+                {
+                    if (ReferenceEquals(_stealthCts, cts))
+                    {
+                        _stealthCts = null;
+                    }
+
+                    // Nothing was found, or the scan failed: the box no longer says it is scanning
+                    if (!token.IsCancellationRequested && !isApplied)
+                    {
+                        SdStorage.Value = string.Empty;
+                    }
+                }
+
+                cts.Dispose();
+            }
+        }, token);
+    }
+
+    private void CancelStealthScan()
+    {
+        lock (_stealthLock)
+        {
+            var cts = _stealthCts;
+            _stealthCts = null;
+            if (cts is null)
+            {
+                return;
+            }
+
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The scan finished and disposed it first
+            }
+
+            // The box no longer says it is scanning; the image read next shows its own value
+            SdStorage.Value = string.Empty;
+        }
+    }
+
+    private void ClearSdMetadataValues()
+    {
+        _sd = null;
+        _sdModel = null;
+        IsSdMetadataAvailable.Value = false;
+        IsSdEditable.Value = false;
+        CommentLabel.Value = GetCommentLabel(isPrompt: false);
+        SdGenerator.Value =
+            SdPrompt.Value =
+                SdNegativePrompt.Value =
+                    SdSettings.Value =
+                        SdStorage.Value =
+                            SdRaw.Value = string.Empty;
     }
 }

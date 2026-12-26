@@ -1,19 +1,19 @@
 ﻿using Avalonia.Controls;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.Printing;
 using PicView.Avalonia.Linux.PlatformUpdate;
-using PicView.Avalonia.Linux.Views;
 using PicView.Avalonia.Linux.Printing;
+using PicView.Avalonia.Linux.Views;
+using PicView.Avalonia.Printing;
+using PicView.Core.Config;
 using PicView.Core.Update;
 using PicView.Core.ViewModels;
-using PicView.Core.Config;
 
 namespace PicView.Avalonia.Linux.WindowImpl;
 
 public class LinuxWindowProvider : IWindowProvider
 {
-    public MainWindow CreateMainWindow(TabViewModel? firstTab = null) => new LinuxMainWindow(firstTab);
+    public MainWindow CreateMainWindow(TabViewModel? firstTab = null, WindowSettings? windowSettings = null) => new LinuxMainWindow(firstTab, windowSettings);
 
     public IWindowModeAdapter CreateWindowModeAdapter() => new LinuxWindowModeAdapter();
 
@@ -23,9 +23,10 @@ public class LinuxWindowProvider : IWindowProvider
     
     public Window CreateFileAssociationsWindow() => null!;
 
-    public Window CreateConvertWindow() => new ConvertWindow();
 
-    public Window CreateEffectsWindow() => new EffectsWindow();
+    public Window CreateCropWindow(MainWindowViewModel vm) => new CropWindow(vm);
+
+    public Window CreateEffectsWindow(MainWindowViewModel vm) => new EffectsWindow(vm);
 
     public Window CreateImageInfoWindow(MainWindowViewModel vm) => new ImageInfoWindow(vm);
 
@@ -41,6 +42,6 @@ public class LinuxWindowProvider : IWindowProvider
 
     public async Task HandlePlatformUpdate(UpdateInfo updateInfo, string tempPath)
     {
-        await LinuxUpdateHelper.HandleLinuxUpdate(updateInfo, tempPath);
+        await LinuxUpdateHelper.HandleLinuxUpdate(updateInfo, tempPath).ConfigureAwait(false);
     }
 }

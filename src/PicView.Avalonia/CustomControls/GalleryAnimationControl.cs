@@ -36,24 +36,24 @@ public class GalleryAnimationControl : UserControl
     public bool IsInAnimation { get; private set; }
 
     /// <summary>
-    /// The height the Expanded Gallery wraps its items in once it fills the parent, for locking the wrap while the
-    /// gallery grows or shrinks.
+    /// The width the panel gets once the Expanded Gallery fills the parent, for locking the wrap while the gallery
+    /// grows or shrinks. Layout rounds the scroll bar up, and each margin on its own, to whole device pixels, so each
+    /// part is rounded the same way here: rounding their sum is a device pixel off at 125% and 150%, and one pixel of
+    /// width reshuffles a masonry.
     /// </summary>
-    private double GetExpandedWrapHeight(GalleryAppearance expanded)
+    internal double GetExpandedWrapWidth(GalleryAppearance expanded)
     {
         if (_parentControl is null)
         {
             return double.NaN;
         }
 
-        var availableHeight = _parentControl.Bounds.Height
-            - expanded.Margin.Top
-            - expanded.Margin.Bottom
-            - SizeDefaults.HorizontalScrollbarSize
-            - expanded.Border.Top
-            - expanded.Border.Bottom;
-
-        return Math.Max(0, availableHeight);
+        var scale = LayoutHelper.GetLayoutScale(this);
+        var margin = LayoutHelper.RoundLayoutThickness(ToThickness(expanded.Margin), scale);
+        var border = LayoutHelper.RoundLayoutThickness(ToThickness(expanded.Border), scale);
+        var scrollBar = LayoutHelper.RoundLayoutSizeUp(new Size(SizeDefaults.VerticalScrollbarSize, 0), scale).Width;
+        return Math.Max(0,
+            _parentControl.Bounds.Width - border.Left - border.Right - scrollBar - margin.Left - margin.Right);
     }
 
     #endregion
@@ -80,10 +80,12 @@ public class GalleryAnimationControl : UserControl
 
         IsVisible = false; // Don't take up space initially
         Width = Height = 0; // Make sure it has no size before animation
-        SetupSubscriptions();
 
+        // Before the subscriptions, so a tab already expanded when its view loads fills the parent
         _parentControl = Parent as Control;
         _parentControl.SizeChanged += ParentSizeChanged;
+
+        SetupSubscriptions();
     }
 
     private void SetupSubscriptions()
@@ -97,8 +99,10 @@ public class GalleryAnimationControl : UserControl
         // an animation is dropped, since the animation catches up when it ends
         tab.Gallery.Switcher.Changes
             .ObserveOnUIThreadDispatcher()
-            .SubscribeAwait(async (change, _) => await OnGalleryModeChanged(change).ConfigureAwait(true),
-                DebugHelper.LogError(nameof(GalleryAnimationControl), nameof(OnGalleryModeChanged)),
+            .SubscribeAwait(this,
+                static async (change, self, _) => await self.OnGalleryModeChanged(change).ConfigureAwait(true),
+                DebugHelper.LogError<GalleryAnimationControl>(
+                    nameof(GalleryAnimationControl), nameof(OnGalleryModeChanged)),
                 AwaitOperation.Drop)
             .AddTo(ref _disposables);
 
@@ -139,20 +143,25 @@ public class GalleryAnimationControl : UserControl
             try
             {
                 IsInAnimation = true;
-                var autoFit = tab.ParentWindowContext?.WindowModeState.CurrentValue.AutoFit is true;
-                if (change.Animate && GalleryTransition.For(from.Mode, to.Mode, to.Dock, autoFit) is { } transition)
+                if (change.Animate && !Settings.Animation!.DisableGalleryAnimation &&
+                    GalleryTransition.For(from.Mode, to.Mode) is { } transition)
                 {
                     await Animate(from, to, transition).ConfigureAwait(true);
                 }
                 else
                 {
                     ShowWithoutAnimation(to);
+                    if (change.Animate && to.IsShown && Settings.Animation!.DisableGalleryAnimation)
+                    {
+                        // Animation is off: end where the animation would, with the current item in view
+                        _viewer?.ScrollToCenterOfCurrentItem();
+                    }
                 }
             }
             catch (Exception ex)
             {
                 // Fallback
-                _itemsPanel?.WrapHeightOverride = double.NaN;
+                _itemsPanel?.WrapWidthOverride = double.NaN;
                 Apply(to);
                 SetExtent(to);
                 DebugHelper.LogDebug(nameof(GalleryAnimationControl), nameof(OnGalleryModeChanged), ex);
@@ -189,17 +198,10 @@ public class GalleryAnimationControl : UserControl
             return;
         }
 
-        var dockChanged = appearance.Dock != _applied.Dock;
         Apply(appearance);
         SetExtent(appearance);
         _itemsPanel?.InvalidateMeasure();
         _viewer?.ScrollToCenterOfCurrentItem();
-
-        // The Reserved Space moves with the Docked Gallery
-        if (dockChanged && appearance.Mode is GalleryMode.Docked && TopLevel.GetTopLevel(this) is MainWindow window)
-        {
-            window.WindowFitter.Refit();
-        }
     }
 
     private void ShowWithoutAnimation(GalleryAppearance appearance)
@@ -212,11 +214,6 @@ public class GalleryAnimationControl : UserControl
             {
                 _viewer?.ScrollToCenterOfCurrentItem();
             }, DispatcherPriority.Render);
-        }
-
-        if (TopLevel.GetTopLevel(this) is MainWindow mainWindow)
-        {
-            mainWindow.WindowFitter.Refit();
         }
     }
 
@@ -233,8 +230,8 @@ public class GalleryAnimationControl : UserControl
             return;
         }
 
-        var dockChanged = _applied.Mode is GalleryMode.Docked && appearance.Mode is GalleryMode.Docked &&
-                          _applied.Dock != appearance.Dock;
+        var expanded = appearance.Mode is GalleryMode.Expanded;
+        var showsTiles = GalleryDisplayModes.ShowsTiles(appearance.DisplayMode);
 
         if (_itemsPanel is { } panel)
         {
@@ -247,8 +244,21 @@ public class GalleryAnimationControl : UserControl
             panel.IsExpanded = appearance.Wraps;
             panel.Margin = ToThickness(appearance.Margin);
             panel.ThumbnailStretch = GalleryThumbnailStretch.ToStretch(appearance.Stretch);
+            panel.DisplayMode = appearance.DisplayMode;
+            // The Expanded Gallery scrolls down from the top; a docked strip is centered across its thickness
+            panel.VerticalAlignment = expanded ? VerticalAlignment.Top : VerticalAlignment.Center;
         }
 
+        // What the styles in GalleryView.axaml tell the layouts apart by. A Docked or Closed record is in Grid, so
+        // the mode is asked too
+        Classes.Set("expanded", expanded);
+        Classes.Set("tiles", showsTiles);
+        Classes.Set("grid", expanded && appearance.DisplayMode is GalleryDisplayMode.Grid);
+        // The edge a Docked Gallery is at, for the Gallery Items' tooltips. Bottom, like Grid, needs no class
+        var docked = appearance.Mode is GalleryMode.Docked;
+        Classes.Set("dockTop", docked && appearance.Dock is GalleryDockPosition.Top);
+        Classes.Set("dockLeft", docked && appearance.Dock is GalleryDockPosition.Left);
+        Classes.Set("dockRight", docked && appearance.Dock is GalleryDockPosition.Right);
         BorderThickness = ToThickness(appearance.Border);
         DockPanel.SetDock(this, appearance.Dock switch
         {
@@ -268,24 +278,6 @@ public class GalleryAnimationControl : UserControl
         }
 
         IsVisible = true;
-
-        // Only a mode or dock move writes the hover bar; the first show always does, as _applied starts closed and
-        // this appearance is shown. Other writers, such as ToggleInterface, keep it through size and stretch changes
-        if (appearance.Mode != _applied.Mode || appearance.Dock != _applied.Dock)
-        {
-            TabViewModel?.Hoverbar.IsHoverbarVisible.Value = appearance.ShowsHoverBar;
-        }
-
-        // Moving to another edge wraps at the docked extent for one render pass
-        if (dockChanged && _itemsPanel is { } movedPanel)
-        {
-            movedPanel.WrapHeightOverride = appearance.Extent;
-            Dispatcher.UIThread.Post(() =>
-            {
-                movedPanel.WrapHeightOverride = double.NaN;
-            }, DispatcherPriority.Render);
-        }
-
         _applied = appearance;
     }
 
@@ -327,8 +319,10 @@ public class GalleryAnimationControl : UserControl
 
     private void ParentSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        // Keep the layout correct when the view is resized
-        if (_applied.Mode is GalleryMode.Expanded)
+        // Keep the layout correct when the view is resized. An animation sets the final extent itself once its tween
+        // ends: closing to Docked keeps Expanded's look until then, and the window fitting itself to the docked gallery
+        // as the tween lands would otherwise fill the parent again for a moment
+        if (_applied.Mode is GalleryMode.Expanded && !IsInAnimation)
         {
             SetExtent(_applied);
         }
@@ -352,7 +346,7 @@ public class GalleryAnimationControl : UserControl
         // 2. Wrap as the Expanded Gallery does once it fills the parent, so it doesn't rewrap while it grows or shrinks
         if (transition.LocksWrap && _itemsPanel is not null)
         {
-            _itemsPanel.WrapHeightOverride = GetExpandedWrapHeight(to.Mode is GalleryMode.Expanded ? to : from);
+            _itemsPanel.WrapWidthOverride = GetExpandedWrapWidth(to.Mode is GalleryMode.Expanded ? to : from);
         }
 
         // The current item, in the new look
@@ -402,26 +396,15 @@ public class GalleryAnimationControl : UserControl
                 Height = to.IsShown ? double.NaN : Height;
             }
 
-            tween = transition.RefitsEveryFrame
-                ? TweenWhileRefitting(startHeight, endHeight, transition.Speed)
-                : tweensHeight
-                    ? AnimationsHelper.HeightAnimation(startHeight, endHeight, transition.Speed).RunAsync(this)
-                    : AnimationsHelper.WidthAnimation(startWidth, endWidth, transition.Speed).RunAsync(this);
+            tween = tweensHeight
+                ? AnimationsHelper.HeightAnimation(startHeight, endHeight, transition.Speed).RunAsync(this)
+                : AnimationsHelper.WidthAnimation(startWidth, endWidth, transition.Speed).RunAsync(this);
         }
 
         await tween.ConfigureAwait(true);
 
         // 4. The final extent
         SetExtent(to);
-        if (OperatingSystem.IsMacOS() && from.Mode is GalleryMode.Docked && to.Mode is GalleryMode.Expanded &&
-            to.Dock is GalleryDockPosition.Left or GalleryDockPosition.Right)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                // Fixes rendering bug
-                Width = _parentControl!.Bounds.Width;
-            }, DispatcherPriority.Send);
-        }
 
         // 5. The new look when it comes at the end, or hidden
         if (!to.IsShown || transition.AppliesLookAtEnd)
@@ -432,7 +415,7 @@ public class GalleryAnimationControl : UserControl
         // 6. Unlock the wrap and remeasure to match the final bounds
         if (transition.LocksWrap && _itemsPanel is not null)
         {
-            _itemsPanel.WrapHeightOverride = double.NaN;
+            _itemsPanel.WrapWidthOverride = double.NaN;
             _itemsPanel.InvalidateMeasure();
         }
 
@@ -443,12 +426,6 @@ public class GalleryAnimationControl : UserControl
             {
                 _viewer?.ScrollToCenterOfCurrentItem();
             }, DispatcherPriority.Render);
-        }
-
-        // 8. A fit for the gallery that docked or closed
-        if (transition.RefitsAtEnd && TopLevel.GetTopLevel(this) is MainWindow mainWindow)
-        {
-            mainWindow.WindowFitter.Refit();
         }
     }
 
@@ -464,28 +441,6 @@ public class GalleryAnimationControl : UserControl
             GalleryMode.Docked => to.Extent,
             _ => 0
         };
-    }
-
-    /// <summary>
-    /// Tweens the height while refitting the window on every frame, since a window that doesn't AutoFit has to keep
-    /// fitting its image to the space the gallery gives back.
-    /// </summary>
-    private async Task TweenWhileRefitting(double from, double to, double speed)
-    {
-        if (TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
-        {
-            await AnimationsHelper.HeightAnimation(from, to, speed).RunAsync(this).ConfigureAwait(true);
-            return;
-        }
-
-        using var cts = new CancellationTokenSource();
-        var ct = cts.Token;
-        Observable.EveryUpdate(mainWindow.FrameProvider, ct).Subscribe(_ =>
-        {
-            mainWindow.WindowFitter.Refit();
-        }, DebugHelper.LogError(nameof(GalleryAnimationControl), nameof(TweenWhileRefitting)));
-        await AnimationsHelper.HeightAnimation(from, to, speed).RunAsync(this, ct).ConfigureAwait(true);
-        await cts.CancelAsync().ConfigureAwait(true);
     }
 
     #endregion

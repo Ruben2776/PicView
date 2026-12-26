@@ -1,10 +1,8 @@
 using System.IO.Compression;
-using ImageMagick;
 using PicView.Core.ArchiveHandling;
 using PicView.Core.FileHistory;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
-using PicView.Core.Navigation.Interfaces;
 using PicView.Core.Navigation.Tiff;
 using PicView.Core.ViewModels;
 using PicView.Tests.FileHistory;
@@ -27,8 +25,7 @@ public class ViewHistoryRecordingTests : IDisposable
         Directory.CreateDirectory(_folder);
         FileHistoryManager.Initialize(Path.Combine(_folder, "history.json"));
         _tab = new TabViewModel(null!,
-            TestTabServices.For(new SharedImageCache(file => ValueTask.FromResult(new ImageModel { FileInfo = file })),
-                new MockThumbnailCache(), new MockThumbnailLoader()));
+            TestTabServices.For(new SharedImageCache(file => new ImageModel { FileInfo = file }), null));
     }
 
     public void Dispose()
@@ -150,7 +147,7 @@ public class ViewHistoryRecordingTests : IDisposable
             Assert.Equal([ViewHistoryEntry.ForArchivePage(zip, "a.jpg"), ViewHistoryEntry.ForArchivePage(zip, "b.jpg")],
                 tab.ViewHistory.Entries);
             Assert.Equal([zip], FileHistoryManager.AllEntries.Select(e => e.Path));
-            Assert.Equal(zip, Settings.StartUp.LastFile);
+            Assert.Equal(zip, FileHistoryManager.LastFile);
         }
         finally
         {
@@ -173,7 +170,7 @@ public class ViewHistoryRecordingTests : IDisposable
             Assert.Equal("Volume 02 - 001.jpg", Path.GetFileName(page));
             Assert.Equal(ViewHistoryEntry.ForArchivePage(zip, "Volume 02/001.jpg"), Assert.Single(tab.ViewHistory.Entries));
             Assert.Equal([zip], FileHistoryManager.AllEntries.Select(e => e.Path));
-            Assert.Equal(zip, Settings.StartUp.LastFile);
+            Assert.Equal(zip, FileHistoryManager.LastFile);
         }
         finally
         {
@@ -184,7 +181,7 @@ public class ViewHistoryRecordingTests : IDisposable
     [Fact]
     public async Task Display_PageThatLocalSoftwareExtractedIntoAFolder_RecordsTheArchiveAndThePagesPath()
     {
-        // Local software extracts a .7z whole, keeping its folders, so the page's path in the folder is its entry
+        // Local software extracts a .7z whole, keeping its folders; the page is laid out flat, and its path in them is its entry
         var tab = ActiveTabOfTheActiveMainWindow();
         var archive = PathOf("volumes.7z");
         await File.WriteAllBytesAsync(archive, [0x37, 0x7A], TestContext.Current.CancellationToken);
@@ -196,13 +193,14 @@ public class ViewHistoryRecordingTests : IDisposable
                 WriteImage(Path.Combine(folder, "Volume 01", "001.jpg"));
                 WriteImage(Path.Combine(folder, entry));
                 return Task.FromResult(true);
-            }, string.CompareOrdinal, TestContext.Current.CancellationToken);
+            }, TestOrderings.ByName(), TestContext.Current.CancellationToken);
 
-            tab.Display(Model(Path.Combine(opening!.Folder, entry)));
+            // Laid out flat, with its folder in its name
+            tab.Display(Model(Path.Combine(opening!.Folder, "Volume 02 - 001.jpg")));
 
             Assert.Equal(ViewHistoryEntry.ForArchivePage(archive, entry), Assert.Single(tab.ViewHistory.Entries));
             Assert.Equal([archive], FileHistoryManager.AllEntries.Select(e => e.Path));
-            Assert.Equal(archive, Settings.StartUp.LastFile);
+            Assert.Equal(archive, FileHistoryManager.LastFile);
         }
         finally
         {
@@ -380,9 +378,9 @@ public class ViewHistoryRecordingTests : IDisposable
         var files = new[] { "a.jpg", "b.jpg", "c.jpg", "d.jpg" }.Select(name => new FileInfo(PathOf(name))).ToList();
         var slow = new TaskCompletionSource<ImageModel>();
         var cache = new SharedImageCache(file => file.Name == "b.jpg"
-            ? new ValueTask<ImageModel>(slow.Task)
-            : ValueTask.FromResult(new ImageModel { FileInfo = file }));
-        var iterator = new ImageIterator(cache, new MockThumbnailCache(), new MockThumbnailLoader(), _tab);
+            ? slow.Task.GetAwaiter().GetResult()
+            : new ImageModel { FileInfo = file });
+        var iterator = new ImageIterator(cache, TestTabServices.NoThumbnails(cache), _tab);
         iterator.Initialize(files);
         var cts = new CancellationTokenSource();
 
@@ -407,8 +405,8 @@ public class ViewHistoryRecordingTests : IDisposable
         }
         // Each load decodes the TIFF anew, at its first page, as a reload does
         var cache = new SharedImageCache(file =>
-            ValueTask.FromResult(file.Name == "t.tif" ? TiffModel(file.FullName, pageCount: 3) : Model(file.FullName)));
-        var iterator = new ImageIterator(cache, new MockThumbnailCache(), new MockThumbnailLoader(), _tab);
+            file.Name == "t.tif" ? TiffModel(file.FullName, pageCount: 3) : Model(file.FullName));
+        var iterator = new ImageIterator(cache, TestTabServices.NoThumbnails(cache), _tab);
         iterator.Initialize(files, 1);
         await iterator.IterateToIndexAsync(1, new CancellationTokenSource());
         _tab.ShowPage(1);
@@ -428,7 +426,7 @@ public class ViewHistoryRecordingTests : IDisposable
     [Fact]
     public void UpdateHistory_MarksTheEntryTheActiveTabsViewHistoryIsOn_IgnoringCase()
     {
-        var window = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        var window = new MainWindowViewModel(null!, null!, null!, null!);
         FileHistoryManager.Add(PathOf("a.jpg"));
         FileHistoryManager.Add(PathOf("b.jpg"));
         window.WindowTabs.ActiveTab.Value.Display(Model(PathOf("A.JPG")));
@@ -442,7 +440,7 @@ public class ViewHistoryRecordingTests : IDisposable
     [Fact]
     public async Task UpdateHistory_WhileTheTabBrowsesAnArchive_MarksTheArchive()
     {
-        var window = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        var window = new MainWindowViewModel(null!, null!, null!, null!);
         var tab = window.WindowTabs.ActiveTab.Value;
         var zip = CreateZip("a.jpg");
         var history = new FileHistoryViewModel(window);
@@ -504,7 +502,7 @@ public class ViewHistoryRecordingTests : IDisposable
     // Opens the archive in the tab and extracts every page, as once the start page shows
     private static async ValueTask<ArchiveOpening?> OpenAsync(TabViewModel tab, string zip)
     {
-        var opening = await tab.Archives.OpenAsync(zip, null, NoLocalSoftware, string.CompareOrdinal,
+        var opening = await tab.Archives.OpenAsync(zip, null, NoLocalSoftware, TestOrderings.ByName(),
             TestContext.Current.CancellationToken);
         if (opening is not null)
         {
@@ -537,30 +535,15 @@ public class ViewHistoryRecordingTests : IDisposable
     // The active tab of the Active Main Window, which is the tab that writes the Last File
     private static TabViewModel ActiveTabOfTheActiveMainWindow()
     {
-        Settings.StartUp.LastFile = null;
-        var core = new CoreViewModel(null, file => ValueTask.FromResult(new ImageModel { FileInfo = file }));
-        var window = new MainWindowViewModel(core, null!, null!, null!, null!);
+        FileHistoryManager.LastFile = null;
+        var core = new CoreViewModel(null, file => new ImageModel { FileInfo = file });
+        var window = new MainWindowViewModel(core, null!, null!, null!);
         core.MainWindows.MainWindows.Add(window);
         core.MainWindows.ActiveWindow.Value = window;
         return window.WindowTabs.ActiveTab.Value;
     }
 
-    private class MockThumbnailLoader : IThumbnailLoader
-    {
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null, MagickImage? magick = null) => ValueTask.FromResult<object?>(null);
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
-    }
 
-    private class MockThumbnailCache : IThumbnailCache
-    {
-        public void Add(uint ownerId, string path, object thumbnail) { }
-        public bool TryGet(string path, out object? thumbnail) { thumbnail = null; return false; }
-        public void Remove(string path) { }
-        public void RemoveOwner(uint ownerId) { }
-        public void Clear() { }
-        public bool IsEmpty => true;
-    }
 
     private class MockFrameProvider : FrameProvider
     {

@@ -1,19 +1,27 @@
 using System.Collections.Concurrent;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using ImageMagick;
+using PicView.Avalonia.FileSystem;
+using PicView.Avalonia.Navigation;
 using PicView.Core.ArchiveHandling;
 using PicView.Core.FileHistory;
-using PicView.Core.Localization;
+using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
+using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
 using PicView.Core.Titles;
 using PicView.Core.ViewModels;
-using R3;
 using PicView.Tests.ArchiveHandling;
+using PicView.Tests.Config;
 using PicView.Tests.FileHistory;
+using PicView.Tests.FileTests;
+using R3;
+using Orientation = PicView.Core.ImageTransformations.Orientation;
 
 namespace PicView.Tests.Navigation;
 
@@ -24,7 +32,6 @@ public class TabLoadTests : IDisposable
     private readonly MockImageModelLoader _mockImageModelLoader;
     private readonly SharedImageCache _cache;
     private readonly MockFileWatcherService _mockFileWatcherService;
-    private readonly MockThumbnailLoader _mockThumbnailLoader;
     private readonly string _testDirectory;
 
     // Bounds each wait on a held load, so a failing test fails instead of hanging the run
@@ -61,19 +68,18 @@ public class TabLoadTests : IDisposable
             if (_holds.TryGetValue(file.FullName, out var hold))
             {
                 hold.Requested.TrySetResult();
-                return new ValueTask<ImageModel>(hold.Model.Task);
+                return hold.Model.Task.GetAwaiter().GetResult();
             }
 
             if (file.FullName != _heldPath)
             {
-                return ValueTask.FromResult(new ImageModel { FileInfo = file });
+                return new ImageModel { FileInfo = file };
             }
 
             _heldRequested.TrySetResult();
-            return new ValueTask<ImageModel>(_held.Task);
+            return _held.Task.GetAwaiter().GetResult();
         });
         _mockFileWatcherService = new MockFileWatcherService();
-        _mockThumbnailLoader = new MockThumbnailLoader();
     }
 
     public void Dispose()
@@ -204,11 +210,73 @@ public class TabLoadTests : IDisposable
     public async Task LoadAsync_Url_DropsImageIterator()
     {
         var tab = CreateTab(_testDirectory);
+        var (url, served) = ServeOnce(TestContext.Current.CancellationToken);
 
-        await tab.Load.LoadAsync("http://127.0.0.1:9/image.jpg");
+        var result = await tab.Load.LoadAsync(url);
+        await served.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
 
         // Opening a file afterwards recreates it and docks the gallery again, as after a clipboard image
+        Assert.True(result.IsLoaded);
         Assert.Null(tab.ImageIterator);
+    }
+
+    [Fact]
+    public async Task LoadAsync_FailedUrl_KeepsBrowsingTheFiles()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var tab = CreateTab(_testDirectory, withIterator: false);
+        await tab.Load.LoadAsync(a);
+
+        // Port 9 (discard) refuses connections on a machine without that service
+        var result = await tab.Load.LoadAsync("http://127.0.0.1:9/image.jpg");
+
+        // Nothing new shows, so the tab still browses the files of the image it still shows: Next and Prev work
+        Assert.False(result.IsLoaded);
+        Assert.NotNull(tab.ImageIterator);
+        Assert.Equal(a, tab.FileInfo.CurrentValue?.FullName);
+    }
+
+    /// <summary>
+    /// A server that answers one GET with an image body, so a URL Load downloads and shows it. Its task ends once
+    /// the answer is sent.
+    /// </summary>
+    private static (string Url, Task Served) ServeOnce(CancellationToken ct)
+    {
+        var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        var port = ((IPEndPoint)server.LocalEndpoint).Port;
+        var served = Task.Run(async () =>
+        {
+            try
+            {
+                using var client = await server.AcceptTcpClientAsync(ct);
+                var stream = client.GetStream();
+                var buffer = new byte[4096];
+                var request = "";
+                while (!request.Contains("\r\n\r\n", StringComparison.Ordinal))
+                {
+                    var read = await stream.ReadAsync(buffer, ct);
+                    if (read is 0)
+                    {
+                        return;
+                    }
+
+                    request += Encoding.ASCII.GetString(buffer, 0, read);
+                }
+
+                byte[] body = [0xFF, 0xD8, 0xFF, 0xD9];
+                var header = Encoding.ASCII.GetBytes(
+                    $"HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
+                await stream.WriteAsync(header, ct);
+                await stream.WriteAsync(body, ct);
+                await stream.FlushAsync(ct);
+            }
+            finally
+            {
+                server.Stop();
+            }
+        }, ct);
+        return ($"http://127.0.0.1:{port}/image.jpg", served);
     }
 
     [Fact]
@@ -252,7 +320,7 @@ public class TabLoadTests : IDisposable
         // A duplicate is loaded as soon as it is written, before the folder watcher reports it
         var load = tab.Load.LoadAsync(copy.FullName).AsTask();
         await tab.OnFolderChangedAsync(new FolderChange(FolderChangeKind.Created, copy, null,
-            new FileDetailsSource(copy, waitUntilReady: false), string.CompareOrdinal), TestContext.Current.CancellationToken);
+            new FileDetailsSource(copy, waitUntilReady: false)), TestContext.Current.CancellationToken);
         await load;
 
         Assert.False(_mockFileWatcherService.UnwatchCalled, "The file list should not be rebuilt");
@@ -356,7 +424,7 @@ public class TabLoadTests : IDisposable
             await File.WriteAllBytesAsync(Path.Combine(archiveSourceDir, $"img_{i:D2}.jpg"), [0xFF, 0xD8, 0xFF], TestContext.Current.CancellationToken);
         }
 
-        System.IO.Compression.ZipFile.CreateFromDirectory(archiveSourceDir, tempZipPath);
+        ZipFile.CreateFromDirectory(archiveSourceDir, tempZipPath);
 
         var tab = CreateTab(_testDirectory);
 
@@ -394,7 +462,7 @@ public class TabLoadTests : IDisposable
             }
         }
 
-        System.IO.Compression.ZipFile.CreateFromDirectory(archiveSourceDir, tempZipPath);
+        ZipFile.CreateFromDirectory(archiveSourceDir, tempZipPath);
 
         var tab = CreateTab(_testDirectory);
 
@@ -494,6 +562,161 @@ public class TabLoadTests : IDisposable
         }
     }
 
+    // Zipped out of name order. By size and by modified time alike: b, d, a, e, c
+    private static readonly DateTime PageModified = new(2021, 3, 1, 10, 0, 0, DateTimeKind.Local);
+
+    private static readonly (string Name, int Size, DateTime Modified)[] FivePages =
+    [
+        ("a.jpg", 30, PageModified.AddDays(3)), ("b.jpg", 10, PageModified.AddDays(1)),
+        ("c.jpg", 50, PageModified.AddDays(5)), ("d.jpg", 20, PageModified.AddDays(2)),
+        ("e.jpg", 40, PageModified.AddDays(4))
+    ];
+
+    private static readonly string[] FivePagesInOrder = ["b.jpg", "d.jpg", "a.jpg", "e.jpg", "c.jpg"];
+
+    // Loads the five pages' archive into a tab while the Default File Order is the field given, once every page is listed. The
+    // entries named in withoutTime have their modified time cleared
+    private async Task<(TabViewModel Tab, RecordingEntryWriter Writer, LoadResult Result)> LoadFivePagesAsync(
+        SortFilesBy by, bool ascending = true, string? startEntry = null, string[]? withoutTime = null)
+    {
+        var zip = OrderedZip.Create(Path.Combine(_testDirectory, $"by_{by}_{Guid.NewGuid():N}.zip"), FivePages);
+        if (withoutTime is not null)
+        {
+            OrderedZip.ClearModifiedTimes(zip, withoutTime);
+        }
+
+        var writer = new RecordingEntryWriter();
+        var tab = CreateTab(_testDirectory, writer: writer);
+        TestOrderings.SetDefault(by, ascending);
+        var result = await tab.Load.LoadAsync(zip, new LoadOptions(ArchiveEntry: startEntry));
+        await WaitUntil(() => tab.Archives.State.Value is not ExtractionState.Extracting && writer.Written.Length >= 5,
+            () => string.Join(", ", writer.Written));
+        return (tab, writer, result);
+    }
+
+    // The tab's files as a fresh sort in the ordering puts them, from what the disk says of each now
+    private static string[] SortedFromDisk(TabViewModel tab, FileOrdering ordering) =>
+        ordering.Sort(tab.ImageIterator!.Files.Select(f => new FileInfo(f.FullName))).Select(f => f.Name).ToArray();
+
+    [Fact]
+    public async Task LoadAsync_ArchiveSortedBySize_ListsPagesInExtractionOrder_AndAResortBySizeChangesNothing()
+    {
+        var (tab, writer, result) = await LoadFivePagesAsync(SortFilesBy.FileSize);
+        try
+        {
+            var iterator = tab.ImageIterator!;
+            var listed = iterator.Files.Select(f => f.Name).ToArray();
+
+            Assert.True(result.IsLoaded);
+            // The start page is the smallest, and the rest are extracted by size after it
+            Assert.Equal("b.jpg", tab.Model.FileInfo!.Name);
+            Assert.Equal(FivePagesInOrder, writer.Written);
+            Assert.Equal(writer.Written, listed);
+            Assert.Equal(new FileOrder(SortFilesBy.FileSize, true), iterator.Ordering.Order);
+
+            // A re-sort to the order the list is in does nothing, so the list is compared with a fresh sort of the disk,
+            // and is sorted by name and back, which sorts it from the disk
+            Assert.Equal(listed, SortedFromDisk(tab, tab.Order.Ordering));
+            iterator.Resort(new FileOrdering(new FileOrder(SortFilesBy.Name, true), string.CompareOrdinal));
+            iterator.Resort(tab.Order.Ordering);
+
+            Assert.Equal(listed, iterator.Files.Select(f => f.Name));
+        }
+        finally
+        {
+            tab.Archives.Cleanup();
+        }
+    }
+
+    [Fact]
+    public async Task LoadAsync_ArchiveSortedByLastWrite_ListsPagesInExtractionOrder_AndAResortByAnyDateChangesNothing()
+    {
+        // Each page is stamped with its entry's modified time, so a sort of the files by a date agrees with the entries'
+        var (tab, writer, result) = await LoadFivePagesAsync(SortFilesBy.LastWriteTime);
+        try
+        {
+            var iterator = tab.ImageIterator!;
+            var listed = iterator.Files.Select(f => f.Name).ToArray();
+
+            Assert.True(result.IsLoaded);
+            Assert.Equal("b.jpg", tab.Model.FileInfo!.Name);
+            Assert.Equal(FivePagesInOrder, writer.Written);
+            Assert.Equal(writer.Written, listed);
+
+            Assert.Equal(listed, SortedFromDisk(tab, tab.Order.Ordering));
+            iterator.Resort(new FileOrdering(new FileOrder(SortFilesBy.CreationTime, true), string.CompareOrdinal));
+            Assert.Equal(listed, iterator.Files.Select(f => f.Name));
+            iterator.Resort(new FileOrdering(new FileOrder(SortFilesBy.Name, true), string.CompareOrdinal));
+            iterator.Resort(tab.Order.Ordering);
+            Assert.Equal(listed, iterator.Files.Select(f => f.Name));
+        }
+        finally
+        {
+            tab.Archives.Cleanup();
+        }
+    }
+
+    [Fact]
+    public async Task LoadAsync_ArchiveWithoutTimesSortedByLastWriteDescending_ListsPagesInTheEntriesOrder()
+    {
+        // Without times the entries tie on the date and go by name, descending
+        var (tab, _, result) = await LoadFivePagesAsync(SortFilesBy.LastWriteTime, ascending: false, withoutTime: []);
+        try
+        {
+            string[] entryOrder = ["e.jpg", "d.jpg", "c.jpg", "b.jpg", "a.jpg"];
+
+            Assert.True(result.IsLoaded);
+            Assert.Equal("e.jpg", tab.Model.FileInfo!.Name);
+            Assert.Equal(entryOrder, tab.ImageIterator!.Files.Select(f => f.Name));
+            Assert.Equal(entryOrder, SortedFromDisk(tab, tab.Order.Ordering));
+        }
+        finally
+        {
+            tab.Archives.Cleanup();
+        }
+    }
+
+    [Fact]
+    public async Task LoadAsync_ArchiveWithoutTimesOpenedAtAMiddleEntry_ListsPagesInTheEntriesOrder()
+    {
+        // The pages either side of the start are extracted in turns, which must not interleave them in the list
+        var (tab, _, result) = await LoadFivePagesAsync(SortFilesBy.LastWriteTime, startEntry: "c.jpg", withoutTime: []);
+        try
+        {
+            string[] entryOrder = ["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg"];
+
+            Assert.True(result.IsLoaded);
+            Assert.Equal("c.jpg", tab.Model.FileInfo!.Name);
+            Assert.Equal(entryOrder, tab.ImageIterator!.Files.Select(f => f.Name));
+            Assert.Equal(entryOrder, SortedFromDisk(tab, tab.Order.Ordering));
+        }
+        finally
+        {
+            tab.Archives.Cleanup();
+        }
+    }
+
+    [Fact]
+    public async Task LoadAsync_ArchiveWithSomeEntriesWithoutATime_KeepsTheStartPageFirst()
+    {
+        // The entries without a time come first, by name, then those with one, by their time: a, c, then b, d, e
+        var (tab, _, result) = await LoadFivePagesAsync(SortFilesBy.LastWriteTime, withoutTime: ["a.jpg", "c.jpg"]);
+        try
+        {
+            string[] entryOrder = ["a.jpg", "c.jpg", "b.jpg", "d.jpg", "e.jpg"];
+
+            Assert.True(result.IsLoaded);
+            Assert.Equal("a.jpg", tab.Model.FileInfo!.Name);
+            Assert.Equal(entryOrder, tab.ImageIterator!.Files.Select(f => f.Name));
+            Assert.Equal(0, tab.ImageIterator.CurrentIndex);
+            Assert.Equal(entryOrder, SortedFromDisk(tab, tab.Order.Ordering));
+        }
+        finally
+        {
+            tab.Archives.Cleanup();
+        }
+    }
+
     [Fact]
     public async Task LoadAsync_TwoQuickBacksIntoAnArchiveTheTabLeft_KeepTheEntriesAfterThem()
     {
@@ -529,11 +752,11 @@ public class TabLoadTests : IDisposable
         {
             if (file.Name != "2.jpg" || Interlocked.Exchange(ref isFirstPageAsked, 1) == 1)
             {
-                return ValueTask.FromResult(new ImageModel { FileInfo = file });
+                return new ImageModel { FileInfo = file };
             }
 
             firstPageAsked.SetResult(file);
-            return new ValueTask<ImageModel>(firstPage.Task);
+            return firstPage.Task.GetAwaiter().GetResult();
         });
         var tab = CreateTab(_testDirectory, cache: cache, platform: platform);
         var x = await WriteImageAsync("x.jpg");
@@ -607,11 +830,11 @@ public class TabLoadTests : IDisposable
         {
             if (file.Name != "b.jpg")
             {
-                return ValueTask.FromResult(new ImageModel { FileInfo = file });
+                return new ImageModel { FileInfo = file };
             }
 
             heldPageAsked.TrySetResult(file);
-            return new ValueTask<ImageModel>(heldPage.Task);
+            return heldPage.Task.GetAwaiter().GetResult();
         });
         var tab = CreateTab(_testDirectory, cache: cache, platform: platform);
         var c = await CreateZipAsync("c.zip", 2);
@@ -640,6 +863,44 @@ public class TabLoadTests : IDisposable
         finally
         {
             heldPage.TrySetResult(new ImageModel());
+            tab.Archives.Cleanup();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NavigateToFolderAsync_OnAnArchivePage_StepsFromTheArchivesFolder(bool next)
+    {
+        // Next steps from A to B, and Prev from B to A
+        var archiveFolder = Directory.CreateDirectory(Path.Combine(_testDirectory, next ? "A" : "B")).FullName;
+        var otherFolder = Directory.CreateDirectory(Path.Combine(_testDirectory, next ? "B" : "A")).FullName;
+        await File.WriteAllBytesAsync(Path.Combine(otherFolder, "x.jpg"), [0xFF, 0xD8, 0xFF],
+            TestContext.Current.CancellationToken);
+        var zip = Path.Combine(archiveFolder, "book.zip");
+        File.Move(await CreateZipAsync("book.zip", 2), zip);
+        var tab = CreateTab(_testDirectory);
+
+        try
+        {
+            await tab.Load.LoadAsync(zip);
+            Assert.True(tab.Archives.HasOpenArchive);
+
+            // The page is in the extraction folder, but the folder the user browses is the archive's
+            var navigation = new NavigationService();
+            if (next)
+            {
+                await navigation.NavigateToNextFolderAsync(tab, new CancellationTokenSource());
+            }
+            else
+            {
+                await navigation.NavigateToPreviousFolderAsync(tab, new CancellationTokenSource());
+            }
+
+            Assert.Equal(otherFolder, tab.Model.FileInfo?.DirectoryName);
+        }
+        finally
+        {
             tab.Archives.Cleanup();
         }
     }
@@ -742,9 +1003,92 @@ public class TabLoadTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadAsync_ArchiveLocalSoftwareExtractedWithFolders_ResortedAndBack_EndsInItsOpeningOrder()
+    {
+        // Local software extracts a .7z whole, keeping its folders, and the structure rule orders it by folder
+        Settings.Navigation.IsRespectingArchiveStructure = true;
+        var archive = Path.Combine(_testDirectory, "resorted.7z");
+        await File.WriteAllBytesAsync(archive, [0x37, 0x7A], TestContext.Current.CancellationToken);
+        var platform = new MockPlatformSpecificService
+        {
+            LocalSoftware = (_, folder) =>
+            {
+                foreach (var entry in TwoVolumes)
+                {
+                    var path = Path.Combine(folder, entry);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.WriteAllBytes(path, [0xFF, 0xD8, 0xFF]);
+                }
+                return Task.FromResult(true);
+            }
+        };
+        var tab = CreateTab(_testDirectory, platform: platform);
+
+        try
+        {
+            await tab.Load.LoadAsync(archive);
+            var iterator = tab.ImageIterator!;
+            var opened = iterator.Files.Select(f => f.FullName).ToArray();
+
+            iterator.Resort(new FileOrdering(new FileOrder(SortFilesBy.Name, false), string.CompareOrdinal));
+            iterator.Resort(tab.Order.Ordering);
+
+            Assert.Equal(TwoVolumes, opened.Select(f => tab.Archives.EntryOf(f)!.Replace('\\', '/')));
+            Assert.Equal(opened, iterator.Files.Select(f => f.FullName));
+        }
+        finally
+        {
+            tab.Archives.Cleanup();
+        }
+    }
+
+    [Theory]
+    // Descending, the second volume's last page is the start page; ascending, the second volume's first page is opened.
+    // Either way the start page is extracted first and is not the entry first in key order
+    [InlineData(false, null)]
+    [InlineData(true, "Volume 02/001.jpg")]
+    public async Task LoadAsync_SameNamedPagesInDifferentFolders_KeepTheEntriesOrderOnDisk(bool ascending,
+        string? startEntry)
+    {
+        // With the folders left out of the names, the pages of both volumes share names
+        Settings.Navigation.IsRespectingArchiveStructure = false;
+        var zip = await CreateZipWithEntriesAsync($"same_names_{ascending}.zip", TwoVolumes);
+        var tab = CreateTab(_testDirectory);
+        TestOrderings.SetDefault(SortFilesBy.Name, ascending);
+        string[] entryOrder =
+        [
+            "Volume 01/001.jpg", "Volume 02/001.jpg", "Volume 01/002.jpg",
+            "Volume 02/002.jpg", "Volume 01/003.jpg", "Volume 02/003.jpg"
+        ];
+        if (!ascending)
+        {
+            Array.Reverse(entryOrder);
+        }
+
+        try
+        {
+            await tab.Load.LoadAsync(zip, new LoadOptions(ArchiveEntry: startEntry));
+            await WaitUntil(() => tab.Archives.State.Value is not ExtractionState.Extracting
+                                  && tab.ImageIterator!.Files.Count == TwoVolumes.Length,
+                () => string.Join(", ", tab.ImageIterator!.Files.Select(f => f.Name)));
+            var listed = tab.ImageIterator!.Files.Select(f => f.FullName).ToArray();
+            var fromDisk = tab.Order.Ordering.Sort(listed.Select(f => new FileInfo(f))).Select(f => f.FullName);
+
+            Assert.Equal(startEntry ?? entryOrder[0], tab.Archives.EntryOf(tab.Model.FileInfo!.FullName));
+            Assert.Equal(entryOrder, listed.Select(tab.Archives.EntryOf));
+            Assert.Equal(listed, fromDisk);
+        }
+        finally
+        {
+            tab.Archives.Cleanup();
+            Settings.Navigation.IsRespectingArchiveStructure = true;
+        }
+    }
+
+    [Fact]
     public async Task LoadAsync_ArchiveBackToAPageLocalSoftwareExtractedIntoAFolder_OpensTheArchiveAtThatPage()
     {
-        // Local software extracts a .7z whole, keeping its folders, so the page's path in the folder is its entry
+        // Local software extracts a .7z whole, keeping its folders; the page is laid out flat, and its path in them is its entry
         var archive = Path.Combine(_testDirectory, "volumes.7z");
         await File.WriteAllBytesAsync(archive, [0x37, 0x7A], TestContext.Current.CancellationToken);
         var platform = new MockPlatformSpecificService
@@ -772,8 +1116,7 @@ public class TabLoadTests : IDisposable
             await tab.Load.LoadAsync(archive, new LoadOptions(ArchiveEntry: back.Target.ArchiveEntry));
             tab.ViewHistory.EndStep(back);
 
-            Assert.Equal(Path.Combine(tab.Archives.OpenFolder!, "Volume 02", "002.jpg"),
-                tab.Model.FileInfo?.FullName);
+            Assert.Equal(Path.Combine(tab.Archives.OpenFolder!, "Volume 02 - 002.jpg"), tab.Model.FileInfo?.FullName);
             Assert.Equal([page, left], tab.ViewHistory.Entries);
             Assert.Equal(0, tab.ViewHistory.Cursor);
         }
@@ -789,7 +1132,7 @@ public class TabLoadTests : IDisposable
         // With the app's watcher, which adds each page to the tab's files as it is extracted, flat in the extraction
         // folder with its folder in its name
         var zip = await CreateZipWithEntriesAsync("next_folder.zip", TwoVolumes);
-        var folderWatcher = new FileWatcherService(string.CompareOrdinal, _cache);
+        var folderWatcher = new FileWatcherService(_cache);
         var tab = CreateTab(_testDirectory, watcher: folderWatcher);
 
         try
@@ -813,7 +1156,7 @@ public class TabLoadTests : IDisposable
     {
         var zip = await CreateZipAsync("next.zip", 5);
         // The app's watcher, which adds each page to the tab's files as it is extracted
-        var folderWatcher = new FileWatcherService(string.CompareOrdinal, _cache);
+        var folderWatcher = new FileWatcherService(_cache);
         var tab = CreateTab(_testDirectory, watcher: folderWatcher);
 
         try
@@ -936,6 +1279,334 @@ public class TabLoadTests : IDisposable
     }
 
     [Fact]
+    public async Task Subdirectories_TurnedOn_RelistsATabWithFiles()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        Directory.CreateDirectory(Path.Combine(_testDirectory, "sub"));
+        var c = await WriteImageAsync(Path.Combine("sub", "c.jpg"));
+        var tab = CreateTab(_testDirectory);
+        await tab.Load.LoadAsync(a);
+        Assert.Equal([a], tab.ImageIterator!.Files.Select(f => f.FullName));
+
+        tab.Services!.AppSettings.Activate().IsIncludingSubdirectories.Value = true;
+
+        await WaitUntil(() => tab.ImageIterator!.Files.Count == 2, () => "the relist");
+        Assert.Equal([a, c], tab.ImageIterator!.Files.Select(f => f.FullName));
+        Assert.Equal(a, tab.Model.FileInfo?.FullName);
+    }
+
+    [Fact]
+    public async Task Subdirectories_SettingsPublishedAfterTheLoad_RelistsWithTheNewStoredValue()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        Directory.CreateDirectory(Path.Combine(_testDirectory, "sub"));
+        await WriteImageAsync(Path.Combine("sub", "c.jpg"));
+        var made = 0;
+        var access = new GlobalSettingsAccess(() =>
+        {
+            Interlocked.Increment(ref made);
+            return new GlobalSettingsViewModel(TestSave.None());
+        });
+        var tab = CreateTab(_testDirectory, access: access);
+        await tab.Load.LoadAsync(a);
+        // The load made its iterator and followed its window's settings, but made no global settings (ADR-0005)
+        Assert.Equal(0, Volatile.Read(ref made));
+        Assert.Null(access.Current);
+
+        // Activation starts the write-throughs before it attaches the tab, so the relist reads the stored value
+        var settings = access.Activate();
+        var storedWhenRelisted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mockFileWatcherService.OnWatch = _ => storedWhenRelisted.TrySetResult(Settings.Sorting.IncludeSubDirectories);
+
+        settings.IsIncludingSubdirectories.Value = true;
+
+        Assert.True(await storedWhenRelisted.Task.WaitAsync(WaitLimit, TestContext.Current.CancellationToken));
+        // The relist runs on, so let it finish before the directory goes
+        await WaitUntil(() => tab.ImageIterator!.Files.Count == 2, () => "the relist");
+    }
+
+    [Fact]
+    public async Task SideBySide_TurnedOnThenOff_PairsTheShownFileThenShowsItAlone()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var b = await WriteImageAsync("b.jpg");
+        var tab = CreateTab(_testDirectory);
+        await tab.Load.LoadAsync(a);
+        Assert.Null(tab.SecondaryModel);
+
+        tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = true;
+        await WaitUntil(() => tab.SecondaryModel?.FileInfo?.FullName == b, () => "the pair");
+        Assert.Equal(a, tab.Model.FileInfo?.FullName);
+        Assert.False(tab.CanNavigateForwards.Value);
+
+        tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = false;
+        await WaitUntil(() => tab.SecondaryModel is null, () => "the single image");
+        Assert.Equal(a, tab.Model.FileInfo?.FullName);
+        Assert.True(tab.CanNavigateForwards.Value);
+    }
+
+    [Fact]
+    public async Task ReloadAsync_ShownFile_DecodesItAgain()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var tab = CreateTab(_testDirectory, withIterator: false);
+        await tab.Load.LoadAsync(a);
+        var before = tab.Model;
+        _decoded.Clear();
+
+        await tab.ImageIterator!.ReloadAsync();
+
+        // The file may have changed on disk, so the cached model, held for a while after its release, is not shown again
+        Assert.Contains(a, _decoded);
+        Assert.NotSame(before, tab.Model);
+        Assert.Equal(a, tab.Model.FileInfo?.FullName);
+    }
+
+    [Fact]
+    public async Task ReloadAsync_ShownPair_DecodesBothAgain()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var b = await WriteImageAsync("b.jpg");
+        var tab = CreateTab(_testDirectory, withIterator: false);
+        await tab.Load.LoadAsync(a);
+        tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = true;
+        await WaitUntil(() => tab.SecondaryModel?.FileInfo?.FullName == b, () => "the pair");
+        _decoded.Clear();
+
+        await tab.ImageIterator!.ReloadAsync();
+
+        Assert.Contains(a, _decoded);
+        Assert.Contains(b, _decoded);
+    }
+
+    [Fact]
+    public async Task SaveAsync_TurnedThenSavedTwice_TurnsTheFileOnce()
+    {
+        // 2 wide, 1 high, so a quarter turn shows in its size
+        var path = Path.Combine(_testDirectory, "wide.png");
+        using (var image = new MagickImage(MagickColors.Red, 2, 1))
+        {
+            await image.WriteAsync(path, TestContext.Current.CancellationToken);
+        }
+
+        var tab = CreateTab(_testDirectory, withIterator: false);
+        await tab.Load.LoadAsync(path);
+        tab.Orientation.TurnRight();
+        var saving = new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(null));
+
+        Assert.True(await saving.SaveAsync(tab));
+        // The file is upright now, so the tab no longer turns it, and shows the saved file
+        Assert.Equal(Orientation.Upright, tab.Orientation.Current.CurrentValue);
+        Assert.True(await saving.SaveAsync(tab));
+
+        using var saved = new MagickImage(path);
+        Assert.Equal((1u, 2u), (saved.Width, saved.Height));
+    }
+
+    [Fact]
+    public async Task ShowRewrittenAsync_ForgetsTheThumbnail()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var tab = CreateTab(_testDirectory, withIterator: false);
+        await tab.Load.LoadAsync(a);
+        tab.Thumbnails!.Keep(tab.Id, a, new object(), 100);
+
+        await tab.ShowRewrittenAsync(turnApplied: false);
+
+        Assert.False(tab.Thumbnails.TryGetKept(new FileInfo(a), out _, out _));
+    }
+
+    [Fact]
+    public async Task ShowRewrittenAsync_TurnNotApplied_KeepsTheTurn()
+    {
+        // ResetZoomOnChange off, else any showing resets the turn and the test proves nothing
+        var resetZoomOnChange = Settings.Zoom.ResetZoomOnChange;
+        Settings.Zoom.ResetZoomOnChange = false;
+        try
+        {
+            var a = await WriteImageAsync("a.jpg");
+            var tab = CreateTab(_testDirectory, withIterator: false);
+            await tab.Load.LoadAsync(a);
+            tab.Orientation.TurnRight();
+
+            await tab.ShowRewrittenAsync(turnApplied: false);
+
+            Assert.NotEqual(Orientation.Upright, tab.Orientation.Current.CurrentValue);
+        }
+        finally
+        {
+            Settings.Zoom.ResetZoomOnChange = resetZoomOnChange;
+        }
+    }
+
+    [Fact]
+    public async Task ShowReplacementAsync_TurnApplied_ShowsUprightWhateverResetZoomOnChange()
+    {
+        var resetZoomOnChange = Settings.Zoom.ResetZoomOnChange;
+        Settings.Zoom.ResetZoomOnChange = false;
+        try
+        {
+            var a = await WriteImageAsync("a.jpg");
+            var b = await WriteImageAsync("b.png");
+            var tab = CreateTab(_testDirectory, withIterator: false);
+            await tab.Load.LoadAsync(a);
+            tab.Orientation.TurnRight();
+
+            await tab.ShowReplacementAsync(b, turnApplied: true);
+
+            Assert.Equal(b, tab.Model.FileInfo?.FullName);
+            Assert.Equal(Orientation.Upright, tab.Orientation.Current.CurrentValue);
+        }
+        finally
+        {
+            Settings.Zoom.ResetZoomOnChange = resetZoomOnChange;
+        }
+    }
+
+    [Fact]
+    public async Task SaveAsync_Upright_KeepsTheShownModel()
+    {
+        var path = Path.Combine(_testDirectory, "upright.png");
+        using (var image = new MagickImage(MagickColors.Red, 2, 1))
+        {
+            await image.WriteAsync(path, TestContext.Current.CancellationToken);
+        }
+
+        var tab = CreateTab(_testDirectory, withIterator: false);
+        await tab.Load.LoadAsync(path);
+        var before = tab.Model;
+        _decoded.Clear();
+        var saving = new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(null));
+
+        Assert.True(await saving.SaveAsync(tab));
+
+        // Nothing was turned, so what shows is what was saved: no decode is needed
+        Assert.Same(before, tab.Model);
+        Assert.Empty(_decoded);
+    }
+
+    [Fact]
+    public async Task ReloadAsync_WithoutClearingTheCache_ShowsTheCachedModel()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var tab = CreateTab(_testDirectory, withIterator: false);
+        await tab.Load.LoadAsync(a);
+        _decoded.Clear();
+
+        await tab.ImageIterator!.ReloadAsync(clearCache: false);
+
+        Assert.DoesNotContain(a, _decoded);
+    }
+
+    [Fact]
+    public async Task SideBySide_TurnedOnAtTheLastFile_PairsItWithTheFileBefore_ThenOffShowsThatFileAlone()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var b = await WriteImageAsync("b.jpg");
+        var tab = CreateTab(_testDirectory);
+        await tab.Load.LoadAsync(b);
+
+        // A pair cannot start at the last file, so the pair ending at it shows, as the iterator has always done
+        tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = true;
+        await WaitUntil(() => tab.SecondaryModel?.FileInfo?.FullName == b, () => "the pair");
+        Assert.Equal(a, tab.Model.FileInfo?.FullName);
+        Assert.False(tab.CanNavigateForwards.Value);
+
+        tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = false;
+        await WaitUntil(() => tab.SecondaryModel is null, () => "the single image");
+        Assert.Equal(a, tab.Model.FileInfo?.FullName);
+        Assert.True(tab.CanNavigateForwards.Value);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task Setting_ChangedOnATabWithoutAnIterator_DoesNothing(bool fresh, bool sideBySide)
+    {
+        var tab = CreateTab(_testDirectory, withIterator: false);
+        if (!fresh)
+        {
+            // A URL that shows drops the iterator a file had made
+            var a = await WriteImageAsync("a.jpg");
+            await tab.Load.LoadAsync(a);
+            var (url, served) = ServeOnce(TestContext.Current.CancellationToken);
+            await tab.Load.LoadAsync(url);
+            await served.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+            Assert.Null(tab.ImageIterator);
+        }
+        _decoded.Clear();
+
+        if (sideBySide)
+        {
+            tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = true;
+        }
+        else
+        {
+            tab.Services!.AppSettings.Activate().IsIncludingSubdirectories.Value = true;
+        }
+        await Task.Delay(EarlyEndWait, TestContext.Current.CancellationToken);
+
+        Assert.Null(tab.ImageIterator);
+        Assert.Empty(_decoded);
+        Assert.False(tab.Load.IsLoading.Value);
+    }
+
+    [Fact]
+    public async Task Subdirectories_ChangedTwiceQuickly_EndsInTheFinalState()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        Directory.CreateDirectory(Path.Combine(_testDirectory, "sub"));
+        await WriteImageAsync(Path.Combine("sub", "c.jpg"));
+        var tab = CreateTab(_testDirectory);
+        await tab.Load.LoadAsync(a);
+        var watches = 0;
+        _mockFileWatcherService.OnWatch = _ => Interlocked.Increment(ref watches);
+
+        tab.Services!.AppSettings.Activate().IsIncludingSubdirectories.Value = true;
+        tab.Services.AppSettings.Activate().IsIncludingSubdirectories.Value = false;
+
+        // One relist per change, in order, so the second lists without the subdirectory
+        await WaitUntil(() => Volatile.Read(ref watches) == 2, () => "two relists");
+        Assert.Equal([a], tab.ImageIterator!.Files.Select(f => f.FullName));
+    }
+
+    [Fact]
+    public async Task FollowSettings_IteratorMadeAgain_FollowsOnce()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var tab = CreateTab(_testDirectory);
+        await tab.Load.LoadAsync(a);
+        tab.DisposeImageIterator();
+        await tab.Load.LoadAsync(a);
+        var watches = 0;
+        _mockFileWatcherService.OnWatch = _ => Interlocked.Increment(ref watches);
+
+        tab.Services!.AppSettings.Activate().IsIncludingSubdirectories.Value = true;
+
+        await WaitUntil(() => Volatile.Read(ref watches) >= 1, () => "the relist");
+        await Task.Delay(EarlyEndWait, TestContext.Current.CancellationToken);
+        Assert.Equal(1, Volatile.Read(ref watches));
+    }
+
+    [Fact]
+    public async Task Dispose_ThenSettingChanged_RelistsNothing()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var tab = CreateTab(_testDirectory);
+        await tab.Load.LoadAsync(a);
+        var watches = 0;
+        _mockFileWatcherService.OnWatch = _ => Interlocked.Increment(ref watches);
+        tab.Dispose();
+
+        tab.Services!.AppSettings.Activate().IsIncludingSubdirectories.Value = true;
+        await Task.Delay(EarlyEndWait, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, Volatile.Read(ref watches));
+    }
+
+    [Fact]
     public async Task LoadAsync_RelistOfADeletedFile_FailsAndChangesNothing()
     {
         var a = await WriteImageAsync("a.jpg");
@@ -1002,6 +1673,27 @@ public class TabLoadTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadAsync_PasteWhileTheFileDecodes_KeepsThePastedImage()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var parent = new MainWindowViewModel(null!, null!, null!, null!);
+        var tab = CreateTab(_testDirectory, parent);
+        _heldPath = a;
+
+        var load = tab.Load.LoadAsync(a).AsTask();
+        await _heldRequested.Task.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        var pasted = new ImageModel { Image = new object(), PixelWidth = 1, PixelHeight = 1 };
+        UpdateImage.SetSingleImage(parent, pasted, SingleImageType.Clipboard, "Clipboard image", tab);
+        _held.SetResult(new ImageModel { FileInfo = new FileInfo(a) });
+        var result = await load.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+
+        Assert.Equal(LoadOutcome.Superseded, result.Outcome);
+        Assert.Same(pasted, tab.Model);
+        Assert.Equal(SingleImageType.Clipboard, tab.SingleImageType);
+        Assert.Null(tab.ImageIterator);
+    }
+
+    [Fact]
     public async Task LoadAsync_IntoADisposedTab_ReturnsSupersededAndThrowsNothing()
     {
         var a = await WriteImageAsync("a.jpg");
@@ -1017,28 +1709,37 @@ public class TabLoadTests : IDisposable
     }
 
     [Fact]
-    public async Task LoadAsync_SideBySideOnTheLastFile_ShowsItAloneAndLoads()
+    public async Task LoadAsync_SideBySideOnTheLastFile_ShowsThePairBeforeIt()
     {
-        Settings.ImageScaling.ShowImageSideBySide = true;
-        try
-        {
-            var a = await WriteImageAsync("a.jpg");
-            var b = await WriteImageAsync("b.jpg");
-            var tab = CreateTab(_testDirectory);
+        var a = await WriteImageAsync("a.jpg");
+        var b = await WriteImageAsync("b.jpg");
+        var tab = CreateTab(_testDirectory);
+        tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = true;
 
-            var result = await tab.Load.LoadAsync(b);
+        var result = await tab.Load.LoadAsync(b);
 
-            Assert.Equal(LoadOutcome.Loaded, result.Outcome);
-            Assert.Equal(b, tab.Model.FileInfo?.FullName);
-            Assert.Null(tab.SecondaryModel);
-            Assert.Equal([a, b], tab.ImageIterator!.Files.Select(f => f.FullName));
-            Assert.Equal(1, tab.ImageIterator.CurrentIndex);
-            Assert.False(tab.CanNavigateForwards.Value);
-        }
-        finally
-        {
-            Settings.ImageScaling.ShowImageSideBySide = false;
-        }
+        Assert.Equal(LoadOutcome.Loaded, result.Outcome);
+        Assert.Equal((a, b), (tab.Model.FileInfo?.FullName, tab.SecondaryModel?.FileInfo?.FullName));
+        Assert.Equal([a, b], tab.ImageIterator!.Files.Select(f => f.FullName));
+        Assert.Equal(0, tab.ImageIterator.CurrentIndex);
+        Assert.Equal((0, 1), (tab.NavigationIndex.Value, tab.PartnerIndex.Value));
+        Assert.False(tab.CanNavigateForwards.Value);
+    }
+
+    [Fact]
+    public async Task LoadAsync_SideBySideOnTheLastFileAlreadyListed_ShowsThePairBeforeIt()
+    {
+        var a = await WriteImageAsync("a.jpg");
+        var b = await WriteImageAsync("b.jpg");
+        var c = await WriteImageAsync("c.jpg");
+        var tab = CreateTab(_testDirectory);
+        tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = true;
+        await tab.Load.LoadAsync(a);
+
+        var result = await tab.Load.LoadAsync(c);
+
+        Assert.Equal(LoadOutcome.Loaded, result.Outcome);
+        Assert.Equal((b, c), (tab.Model.FileInfo?.FullName, tab.SecondaryModel?.FileInfo?.FullName));
     }
 
     [Fact]
@@ -1157,12 +1858,13 @@ public class TabLoadTests : IDisposable
     {
         var a = await WriteImageAsync("a.jpg");
         var platform = new MockPlatformSpecificService();
-        var core = new CoreViewModel(platform, file => ValueTask.FromResult(new ImageModel { FileInfo = file }));
+        var core = new CoreViewModel(platform, file => new ImageModel { FileInfo = file },
+            GlobalSettingsAccess.Active(StartedSettings.New()));
         core.InitializeNavigation(
-            new TabServices(core.SharedCache, core.SharedThumbnailCache, _mockThumbnailLoader, _mockFileWatcherService,
-                _mockImageModelLoader, platform),
-            new NavigationService(platform.CompareStrings));
-        var vm = new MainWindowViewModel(core, null!, null!, null!, null!);
+            new TabServices(core.SharedCache, TestTabServices.NoThumbnails(core.SharedCache), _mockFileWatcherService,
+                _mockImageModelLoader, platform, core.AppSettings),
+            new NavigationService());
+        var vm = new MainWindowViewModel(core, null!, null!, null!);
         var first = vm.WindowTabs.ActiveTab.Value;
         // A new tab is selected, so the first is no longer the active one
         var second = vm.WindowTabs.CreateTab();
@@ -1213,7 +1915,7 @@ public class TabLoadTests : IDisposable
         // Not the folder's files, nor in its order
         List<FileInfo> given = [new(c), new(a)];
 
-        var result = await tab.Load.LoadAsync(a, new LoadOptions(Files: given)).AsTask()
+        var result = await tab.Load.LoadAsync(a, new LoadOptions(Listing: new Listing(given, tab.Order.Ordering, null, false, null))).AsTask()
             .WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
         var listed = platform.Comparing.Task.IsCompleted;
         platform.CompareGate.Set();
@@ -1254,7 +1956,7 @@ public class TabLoadTests : IDisposable
     [Fact]
     public void Load_OnATabWithoutServices_Throws()
     {
-        var tab = new TabViewModel(new MainWindowViewModel(null!, null!, null!, null!, null!));
+        var tab = new TabViewModel(new MainWindowViewModel(null!, null!, null!, null!));
 
         var thrown = Assert.Throws<InvalidOperationException>(() => tab.Load);
 
@@ -1274,11 +1976,12 @@ public class TabLoadTests : IDisposable
     // A tab with the fakes as its services, so its Load works. Without an iterator it is a tab that never opened a source
     private TabViewModel CreateTab(string directory, MainWindowViewModel? parentVm = null, SharedImageCache? cache = null,
         IArchiveEntryWriter? writer = null, IPlatformSpecificService? platform = null, IFileWatcherService? watcher = null,
-        bool withIterator = true)
+        bool withIterator = true, GlobalSettingsViewModel? globalSettings = null, GlobalSettingsAccess? access = null)
     {
-        var dummyParent = parentVm ?? new MainWindowViewModel(null!, null!, null!, null!, null!);
-        var services = new TabServices(cache ?? _cache, new MockThumbnailCache(), _mockThumbnailLoader,
-            watcher ?? _mockFileWatcherService, _mockImageModelLoader, platform ?? new MockPlatformSpecificService());
+        var dummyParent = parentVm ?? new MainWindowViewModel(null!, null!, null!, null!);
+        var services = new TabServices(cache ?? _cache, TestTabServices.NoThumbnails(cache ?? _cache),
+            watcher ?? _mockFileWatcherService, _mockImageModelLoader, platform ?? new MockPlatformSpecificService(),
+            access ?? GlobalSettingsAccess.Active(globalSettings ?? StartedSettings.New()));
         var tab = new TabViewModel(dummyParent, services, writer);
         if (withIterator)
         {
@@ -1310,7 +2013,7 @@ public class TabLoadTests : IDisposable
             await File.WriteAllBytesAsync(path, [0xFF, 0xD8, 0xFF], TestContext.Current.CancellationToken);
         }
         var zip = Path.Combine(_testDirectory, name);
-        System.IO.Compression.ZipFile.CreateFromDirectory(source, zip);
+        ZipFile.CreateFromDirectory(source, zip);
         return zip;
     }
 
@@ -1352,7 +2055,7 @@ public class TabLoadTests : IDisposable
     private async Task<string> PrepareExtractionAsync(TabViewModel tab, string name)
     {
         var zip = await CreateZipAsync(name, 1);
-        await tab.Archives.OpenAsync(zip, null, (_, _) => Task.FromResult(false), string.CompareOrdinal,
+        await tab.Archives.OpenAsync(zip, null, (_, _) => Task.FromResult(false), TestOrderings.ByName(),
             TestContext.Current.CancellationToken);
         return tab.Archives.OpenFolder!;
     }
@@ -1367,7 +2070,7 @@ public class TabLoadTests : IDisposable
                 TestContext.Current.CancellationToken);
         }
         var zip = Path.Combine(_testDirectory, name);
-        System.IO.Compression.ZipFile.CreateFromDirectory(source, zip);
+        ZipFile.CreateFromDirectory(source, zip);
         return zip;
     }
 
@@ -1427,29 +2130,7 @@ public class TabLoadTests : IDisposable
         }
     }
 
-    private class MockThumbnailLoader : IThumbnailLoader
-    {
-        public int GetThumbnailAsyncCalledCount { get; private set; }
 
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null, MagickImage? magick = null)
-        {
-            GetThumbnailAsyncCalledCount++;
-            return ValueTask.FromResult<object?>(null);
-        }
-
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
-    }
-
-    private class MockThumbnailCache : IThumbnailCache
-    {
-        public void Add(uint ownerId, string path, object thumbnail) { }
-        public bool TryGet(string path, out object? thumbnail) { thumbnail = null; return false; }
-        public void Remove(string path) { }
-        public void RemoveOwner(uint ownerId) { }
-        public void Clear() { }
-        public bool IsEmpty => true;
-    }
 
     private class MockPlatformSpecificService : IPlatformSpecificService
     {
@@ -1459,9 +2140,6 @@ public class TabLoadTests : IDisposable
         public void SetTaskbarProgress(ulong progress, ulong maximum) { }
         public void StopTaskbarProgress() { }
         public void SetCursorPos(int x, int y) { }
-        public void DisableScreensaver() { }
-        public void EnableScreensaver() { }
-        public List<FileInfo> GetFiles(FileInfo fileInfo) => new();
         // While closed, every name comparison waits for it, so a test can hold a listing while it sorts; Comparing says
         // when one waits
         public ManualResetEventSlim CompareGate { get; } = new(initialState: true);
@@ -1480,8 +2158,8 @@ public class TabLoadTests : IDisposable
         public void OpenWith(string path) { }
         public void LocateOnDisk(string path) { }
         public void ShowFileProperties(string path) { }
-        public Task SetAsWallpaper(string path, int wallpaperStyle) => Task.CompletedTask;
-        public bool SetAsLockScreen(string path) => false;
+        public Task SetAsWallpaper(string path, WallpaperStyle style) => Task.CompletedTask;
+        public Task<bool> SetAsLockScreen(string path) => Task.FromResult(false);
         public bool CopyFile(string path) => false;
         public Task<bool> CutFile(string path) => throw new NotImplementedException();
         public Task CopyImageToClipboard(object bitmap) => Task.CompletedTask;

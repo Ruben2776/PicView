@@ -1,10 +1,8 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ControlTheme TargetType="Window" x:Key="{x:Type Window}">
-        <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
-        <Setter Property="Background" Value="{DynamicResource ThemeBackgroundBrush}" />
-        <Setter Property="TransparencyBackgroundFallback" Value="{StaticResource SecondaryBackgroundColor}" />
-        <Setter Property="Foreground" Value="{StaticResource MainTextColor}" />
+        <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource WindowFallbackColor}" />
+        <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>
@@ -12,7 +10,7 @@
                     <Border Background="{TemplateBinding Background}" IsHitTestVisible="False" />
                     <Panel Background="Transparent" Margin="{TemplateBinding WindowDecorationMargin}" />
                     <Panel>
-                        <ExperimentalAcrylicBorder IsHitTestVisible="False">
+                        <ExperimentalAcrylicBorder IsHitTestVisible="False" Name="PART_AcrylicBorder">
                             <ExperimentalAcrylicBorder.Material>
                                 <ExperimentalAcrylicMaterial
                                     BackgroundSource="Digger"
@@ -35,5 +33,30 @@
                 </Panel>
             </ControlTemplate>
         </Setter>
+
+        <!--  Set by ThemeManager.ApplyBackdrop in the light theme, whose blur is tinted light instead of black  -->
+        <Style Selector="^.backdrop-light /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
+            <Setter Property="Material">
+                <ExperimentalAcrylicMaterial
+                    BackgroundSource="Digger"
+                    MaterialOpacity="0.85"
+                    TintColor="#E7E9EC"
+                    TintOpacity=".9" />
+            </Setter>
+        </Style>
+
+        <!--  Set by ThemeManager.ApplyBackdrop for every backdrop but the blur, the default above. Tool windows get their background from it  -->
+        <Style Selector="^.backdrop-transparent">
+            <Setter Property="TransparencyLevelHint" Value="Transparent" />
+        </Style>
+        <Style Selector="^.backdrop-none">
+            <Setter Property="TransparencyLevelHint" Value="None" />
+        </Style>
+        <Style Selector="^.backdrop-mica">
+            <Setter Property="TransparencyLevelHint" Value="Mica" />
+        </Style>
+        <Style Selector="^.backdrop-transparent /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-none /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-mica /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
     </ControlTheme>
 </ResourceDictionary>

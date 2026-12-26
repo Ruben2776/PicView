@@ -1,10 +1,13 @@
-using ImageMagick;
-using PicView.Core.IPlatform;
-using PicView.Core.Localization;
+using System.Collections.Concurrent;
+using System.Collections.Specialized;
+using PicView.Avalonia.StartUp;
+using PicView.Core.FileSorting;
+using PicView.Core.Gallery;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
-using PicView.Core.Navigation.Interfaces;
+using PicView.Core.Titles;
 using PicView.Core.ViewModels;
+using R3;
 
 namespace PicView.Tests.Navigation;
 
@@ -12,15 +15,35 @@ namespace PicView.Tests.Navigation;
 /// Pins which Main Window a tab belongs to, observed through each window's <see cref="TabOverviewViewModel"/>.
 /// </summary>
 [Collection("Sequential")]
-public class TabOwnershipTests
+public class TabOwnershipTests : TabFixture
 {
-    private readonly CoreViewModel _core;
-
-    public TabOwnershipTests()
+    [Fact]
+    public async Task FirstAndLastFile_OnALoadedTab_ShowTheEndpointsOfItsList()
     {
-        SetDefaults();
-        TranslationManager.Init();
-        _core = new CoreViewModel(null, _ => ValueTask.FromResult(new ImageModel()));
+        ComposeServices();
+        CreateFiles();
+        var window = CreateStartedWindow();
+        var tabs = window.WindowTabs;
+        var tab = tabs.ActiveTab.Value;
+        try
+        {
+            await OpenAsync(tab, "b.jpg");
+            var files = NamesOf(tab);
+            Assert.Equal(4, files.Length);
+            Assert.NotEqual(files[0], tab.Model.FileInfo?.Name);
+
+            await tabs.FirstFile();
+            Assert.Equal(files[0], tab.Model.FileInfo?.Name);
+            Assert.Equal(files[0], ListedAtShownIndex(tab));
+
+            await tabs.LastFile();
+            Assert.Equal(files[^1], tab.Model.FileInfo?.Name);
+            Assert.Equal(files[^1], ListedAtShownIndex(tab));
+        }
+        finally
+        {
+            await CloseAsync(window);
+        }
     }
 
     [Fact]
@@ -142,6 +165,73 @@ public class TabOwnershipTests
     }
 
     [Fact]
+    public void CurrentWindowSettings_NewTab_AreItsWindows()
+    {
+        var window = CreateWindow();
+        var tab = window.WindowTabs.CreateTab();
+        Assert.Same(window.WindowSettings, tab.CurrentWindowSettings.CurrentValue);
+    }
+
+    [Fact]
+    public void CurrentWindowSettings_TabMovedToAnotherWindow_BecomeThatWindows()
+    {
+        var source = CreateWindow();
+        var target = CreateWindow();
+        var tab = source.WindowTabs.CreateTab();
+        var seen = new List<WindowSettings?>();
+        using var _ = tab.CurrentWindowSettings.Subscribe(seen.Add);
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+
+        Assert.Equal([source.WindowSettings, target.WindowSettings], seen);
+    }
+
+    [Fact]
+    public void CurrentWindowSettings_TabMovedOutIntoANewWindow_BecomeThatWindows()
+    {
+        var source = CreateWindow();
+        var tab = source.WindowTabs.CreateTab();
+        source.WindowTabs.MoveOut(tab);
+        Assert.Same(source.WindowSettings, tab.CurrentWindowSettings.CurrentValue);
+
+        var window = CreateWindow(firstTab: tab);
+
+        Assert.Same(window.WindowSettings, tab.CurrentWindowSettings.CurrentValue);
+    }
+
+    [Fact]
+    public void MoveTab_PublishesTheNewWindowsSettingsAfterTheTabIsAttachedThere()
+    {
+        var targetHookups = new RecordingHookups();
+        var source = CreateWindow();
+        var target = CreateWindow(targetHookups);
+        var tab = source.WindowTabs.CreateTab();
+        source.WindowTabs.HookUp(tab);
+        var inTabs = false;
+        var attached = false;
+        using var _ = tab.CurrentWindowSettings.Subscribe(settings =>
+        {
+            if (!ReferenceEquals(settings, target.WindowSettings))
+            {
+                return;
+            }
+            inTabs = target.WindowTabs.Tabs.Value.Contains(tab);
+            attached = targetHookups.Attached.Contains(tab);
+        });
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+
+        Assert.True(inTabs);
+        Assert.True(attached);
+    }
+
+    [Fact]
+    public void CurrentWindowSettings_TabWithoutAWindow_AreNull()
+    {
+        Assert.Null(new TabViewModel(null!).CurrentWindowSettings.CurrentValue);
+    }
+
+    [Fact]
     public void NewWindow_OpenedWithAMovedTab_HasOnlyThatTabAndAttachesIt()
     {
         var source = CreateWindow(new RecordingHookups());
@@ -248,24 +338,28 @@ public class TabOwnershipTests
     }
 
     [Fact]
-    public void TearDown_CalledTwice_ReleasesEachTabOnce()
+    public async Task TearDown_CalledTwice_ReleasesEachTabOnce()
     {
         var watcher = new RecordingFileWatcher();
+        // Gives no thumbnails of its own, so a thumbnail it returns is one a tab keeps
+        var thumbnails = TestTabServices.NoThumbnails(_core.SharedCache);
         _core.InitializeNavigation(
-            TestTabServices.For(_core.SharedCache, _core.SharedThumbnailCache, new MockThumbnailLoader(), watcher),
+            TestTabServices.For(_core.SharedCache, thumbnails, watcher),
             navigation: null!);
         var tabs = CreateWindow().WindowTabs;
         tabs.ActiveTab.Value.Initialize();
         var first = tabs.ActiveTab.Value;
         var second = tabs.CreateTab();
-        _core.SharedThumbnailCache.Add(first.Id, "first.jpg", new object());
-        _core.SharedThumbnailCache.Add(second.Id, "second.jpg", new object());
+        thumbnails.Keep(first.Id, new FileInfo("first.jpg").FullName, new object(), 100);
+        thumbnails.Keep(second.Id, new FileInfo("second.jpg").FullName, new object(), 100);
+        Assert.NotNull(await thumbnails.GetQuickAsync(new FileInfo("first.jpg"), 100));
 
         tabs.TearDown();
         tabs.TearDown();
 
         Assert.Equal([first, second], watcher.Unwatched);
-        Assert.True(_core.SharedThumbnailCache.IsEmpty);
+        Assert.Null(await thumbnails.GetQuickAsync(new FileInfo("first.jpg"), 100));
+        Assert.Null(await thumbnails.GetQuickAsync(new FileInfo("second.jpg"), 100));
     }
 
     [Fact]
@@ -273,7 +367,7 @@ public class TabOwnershipTests
     {
         var watcher = new RecordingFileWatcher();
         _core.InitializeNavigation(
-            TestTabServices.For(_core.SharedCache, _core.SharedThumbnailCache, new MockThumbnailLoader(), watcher),
+            TestTabServices.For(_core.SharedCache, null, watcher),
             navigation: null!);
 
         var first = CreateWindow().WindowTabs;
@@ -282,49 +376,1167 @@ public class TabOwnershipTests
         Assert.Same(watcher, first.ActiveTab.Value.Services?.Watcher);
         Assert.Same(first.ActiveTab.Value.Services, second.ActiveTab.Value.Services);
         Assert.Same(first.SharedCache, second.SharedCache);
-        Assert.Same(first.SharedThumbnailLoader, second.SharedThumbnailLoader);
+        Assert.Same(first.SharedThumbnails, second.SharedThumbnails);
     }
 
-    private MainWindowViewModel CreateWindow(ITabHookups? hookups = null, TabViewModel? firstTab = null)
+    [Fact]
+    public void SetViewFactory_AttachesTheInitialTab()
     {
-        var vm = new MainWindowViewModel(_core, _core.Translation, null!, _core.GlobalSettings!, _core.GallerySettings,
-            firstTab);
-        if (hookups is not null)
+        var factory = new RecordingViewFactory();
+        var window = CreateWindow(viewFactory: factory);
+
+        Assert.Equal([window.WindowTabs.ActiveTab.Value], factory.Attached);
+        Assert.NotNull(window.WindowTabs.ActiveTab.Value.Views);
+    }
+
+    [Fact]
+    public void CreateTab_AttachesTheNewTab()
+    {
+        var factory = new RecordingViewFactory();
+        var window = CreateWindow(viewFactory: factory);
+
+        var tab = window.WindowTabs.CreateTab();
+
+        Assert.Contains(tab, factory.Attached);
+        Assert.NotNull(tab.Views);
+    }
+
+    [Fact]
+    public void MoveTab_ReleasesItHereAndAttachesItThere()
+    {
+        var here = new RecordingViewFactory();
+        var there = new RecordingViewFactory();
+        var source = CreateWindow(viewFactory: here);
+        var target = CreateWindow(viewFactory: there);
+        var tab = source.WindowTabs.CreateTab();
+        var views = (FakeViews)tab.Views!;
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+
+        Assert.True(views.IsDisposed);
+        Assert.Contains(tab, there.Attached);
+        Assert.NotSame(views, tab.Views);
+    }
+
+    [Fact]
+    public void CloseTab_ReleasesIt()
+    {
+        var factory = new RecordingViewFactory();
+        var window = CreateWindow(viewFactory: factory);
+        var tab = window.WindowTabs.CreateTab();
+        var views = (FakeViews)tab.Views!;
+
+        window.WindowTabs.CloseTab(tab);
+
+        Assert.True(views.IsDisposed);
+        Assert.Null(tab.Views);
+    }
+
+    [Fact]
+    public void CurrentView_FollowsTheAttachedViewsAndIsNullAfterRelease()
+    {
+        var factory = new RecordingViewFactory();
+        var window = CreateWindow(viewFactory: factory);
+        var tab = window.WindowTabs.CreateTab();
+        var views = (FakeViews)tab.Views!;
+
+        views.Control.Value = "a control";
+        Assert.Equal("a control", tab.CurrentView.Value);
+
+        window.WindowTabs.CloseTab(tab);
+        Assert.Null(tab.CurrentView.Value);
+    }
+
+    [Fact]
+    public void SetViewFactory_WindowOpenedWithAMovedTab_AttachesIt()
+    {
+        var source = CreateWindow();
+        var tab = source.WindowTabs.CreateTab();
+        source.WindowTabs.MoveOut(tab);
+        var factory = new RecordingViewFactory();
+
+        CreateWindow(viewFactory: factory, firstTab: tab);
+
+        Assert.Equal([tab], factory.Attached);
+    }
+
+    [Fact]
+    public async Task Sort_ResortsEveryTabListingTheDirectory_InAnyWindow_AndNoTabOfAnotherDirectory()
+    {
+        ComposeServices();
+        CreateFiles();
+        CreateOtherFiles();
+        var sorted = CreateWindow();
+        var other = CreateWindow();
+        var elsewhere = sorted.WindowTabs.ActiveTab.Value;
+        var first = sorted.WindowTabs.CreateTab();
+        var inOtherWindow = other.WindowTabs.ActiveTab.Value;
+        await OpenInOtherAsync(elsewhere, "a.jpg");
+        await OpenAsync(first, "a.jpg");
+        await OpenAsync(inOtherWindow, "c.jpg");
+
+        // From the active tab, which lists the first directory
+        await sorted.WindowTabs.SortAsync(SortFilesBy.FileSize);
+
+        Assert.Equal(BySize, NamesOf(first));
+        Assert.Equal(BySize, NamesOf(inOtherWindow));
+        Assert.Equal(ByName, NamesOf(elsewhere));
+        var orders = _core.Services!.Orders;
+        Assert.Equal(new FileOrder(SortFilesBy.FileSize, true), orders.OrderOf(_folder));
+        Assert.Equal(new FileOrder(SortFilesBy.Name, true), orders.OrderOf(OtherFolder));
+    }
+
+    [Fact]
+    public async Task Sort_BecomesTheDefaultFileOrder_WhichADirectoryOpenedLaterStartsWith()
+    {
+        ComposeServices();
+        CreateFiles();
+        CreateOtherFiles();
+        var window = CreateWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "a.jpg");
+
+        await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
+        var later = window.WindowTabs.CreateTab();
+        await OpenInOtherAsync(later, "a.jpg");
+
+        Assert.Equal(new FileOrder(SortFilesBy.FileSize, true), DirectoryOrders.Default);
+        Assert.Equal(BySize, NamesOf(later));
+    }
+
+    [Fact]
+    public async Task ListedDirectory_IsTheFolderTheLoadListed_AndNullOnceTheTabListsNothing()
+    {
+        ComposeServices();
+        CreateFiles();
+        var window = CreateWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        Assert.Null(tab.Order.ListedDirectory.CurrentValue);
+
+        await OpenAsync(tab, "a.jpg");
+
+        Assert.Equal(_folder, tab.Order.ListedDirectory.CurrentValue);
+        Assert.Equal([_folder], _core.Services!.Orders.Listed());
+
+        tab.DisposeImageIterator();
+
+        Assert.Null(tab.Order.ListedDirectory.CurrentValue);
+        Assert.Empty(_core.Services.Orders.Listed());
+    }
+
+    [Fact]
+    public async Task DirectoryNoTabListsAnyMore_LosesItsOrder_AndStartsWithTheDefaultAgain()
+    {
+        ComposeServices();
+        CreateFiles();
+        CreateOtherFiles();
+        var window = CreateWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "a.jpg");
+        var orders = _core.Services!.Orders;
+        // Not through the menu, which would make it the default too
+        await orders.SetAsync(_folder, new FileOrder(SortFilesBy.FileSize, true));
+        Assert.Equal(BySize, NamesOf(tab));
+
+        await OpenInOtherAsync(tab, "a.jpg");
+
+        Assert.Equal(new FileOrder(SortFilesBy.Name, true), orders.OrderOf(_folder));
+        await OpenAsync(tab, "a.jpg");
+        Assert.Equal(ByName, NamesOf(tab));
+    }
+
+    [Fact]
+    public async Task ClosedTab_LeavesItsDirectory()
+    {
+        ComposeServices();
+        CreateFiles();
+        var window = CreateWindow();
+        var stays = window.WindowTabs.ActiveTab.Value;
+        var closes = window.WindowTabs.CreateTab();
+        await OpenAsync(stays, "a.jpg");
+        await OpenAsync(closes, "b.jpg");
+
+        window.WindowTabs.CloseTab(closes);
+        await _core.Services!.Orders.SortAsync(_folder, new FileOrder(SortFilesBy.FileSize, true));
+
+        Assert.Equal(BySize, NamesOf(stays));
+        Assert.Equal([_folder], _core.Services.Orders.Listed());
+    }
+
+    [Fact]
+    public async Task Sort_KeepsEachTabsShownFile()
+    {
+        ComposeServices();
+        CreateFiles();
+        var window = CreateWindow();
+        var first = window.WindowTabs.ActiveTab.Value;
+        var second = window.WindowTabs.CreateTab();
+        await OpenAsync(first, "a.jpg");
+        await OpenAsync(second, "c.jpg");
+
+        await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
+
+        Assert.Equal(BySize, NamesOf(first));
+        Assert.Equal("a.jpg", first.FileInfo.CurrentValue?.Name);
+        Assert.Equal("a.jpg", ListedAtShownIndex(first));
+        Assert.Equal(3, first.NavigationIndex.CurrentValue);
+        Assert.Equal(BySize, NamesOf(second));
+        Assert.Equal("c.jpg", second.FileInfo.CurrentValue?.Name);
+        Assert.Equal("c.jpg", ListedAtShownIndex(second));
+        Assert.Equal(2, second.NavigationIndex.CurrentValue);
+    }
+
+    [Fact]
+    public async Task Sort_FreshTabsDoNothing_ASingleImageTabsListResortsAndTheImageStays_AndTheNextLoadUsesTheDirectorysOrder()
+    {
+        ComposeServices();
+        CreateFiles();
+        var window = CreateWindow();
+        var fresh = window.WindowTabs.ActiveTab.Value;
+        var withoutFiles = window.WindowTabs.CreateTab();
+        withoutFiles.Initialize();
+        var single = window.WindowTabs.CreateTab();
+        await OpenAsync(single, "a.jpg");
+        // The active tab, so a sort that listed the active tab's shown folder again would list around the image
+        var image = new ImageModel { FileInfo = new FileInfo(PathOf("c.jpg")) };
+        single.DisplaySingleImage(image, SingleImageType.Clipboard);
+
+        await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
+
+        Assert.Null(fresh.ImageIterator);
+        Assert.Empty(withoutFiles.ImageIterator!.Files);
+        // A Single Image tab's files are sorted in memory, and the Single Image stays shown
+        Assert.Equal(BySize, NamesOf(single));
+        Assert.Equal(SingleImageType.Clipboard, single.SingleImageType);
+        Assert.Same(image, single.Model);
+
+        await OpenAsync(fresh, "a.jpg");
+        await OpenAsync(withoutFiles, "a.jpg");
+        await OpenAsync(single, "a.jpg");
+
+        Assert.Equal(BySize, NamesOf(fresh));
+        Assert.Equal(BySize, NamesOf(withoutFiles));
+        Assert.Equal(BySize, NamesOf(single));
+    }
+
+    [Fact]
+    public async Task Sort_ChangedAgainWhileTheTabsResort_EndsInTheLatestOrder()
+    {
+        using var platform = new GatedPlatform();
+        ComposeServices(platform);
+        CreateFiles();
+        var window = CreateWindow();
+        var first = window.WindowTabs.ActiveTab.Value;
+        var second = window.WindowTabs.CreateTab();
+        await OpenAsync(first, "a.jpg");
+        await OpenAsync(second, "c.jpg");
+
+        // A sort by name compares names, so the first re-sort holds at the gate while the order changes again
+        platform.Close();
+        var descending = Task.Run(() => window.WindowTabs.SortAsync(ascending: false).AsTask());
+        await platform.Comparing.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        var bySize = window.WindowTabs.SortAsync(SortFilesBy.FileSize).AsTask();
+        platform.Open();
+        await Task.WhenAll(descending, bySize);
+
+        Assert.Equal(BySize.Reverse(), NamesOf(first));
+        Assert.Equal(BySize.Reverse(), NamesOf(second));
+        Assert.Equal("a.jpg", ListedAtShownIndex(first));
+        Assert.Equal("c.jpg", ListedAtShownIndex(second));
+    }
+
+    [Fact]
+    public async Task Sort_SideBySide_ShowsThePairAtTheShownFilesNewPlace()
+    {
+        ComposeServices();
+        CreateFiles();
+        var window = CreateWindow();
+        window.WindowSettings.IsSideBySide.Value = true;
+        var tab = window.WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "b.jpg");
+        Assert.Equal("c.jpg", tab.SecondaryFileInfo.CurrentValue?.Name);
+
+        await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
+
+        // b is first by size, beside d
+        Assert.Equal("b.jpg", tab.FileInfo.CurrentValue?.Name);
+        Assert.Equal("d.jpg", tab.SecondaryFileInfo.CurrentValue?.Name);
+        Assert.Equal("d.jpg", tab.SecondaryModel?.FileInfo?.Name);
+        Assert.Equal(TitlePhase.None, tab.Titles.Phase);
+    }
+
+    [Fact]
+    public async Task Sort_WithoutSideBySide_ShowsNothingAgain()
+    {
+        ComposeServices();
+        CreateFiles();
+        var window = CreateWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "b.jpg");
+        var shown = tab.Model;
+        var shownChanges = new List<ShownChange>();
+        using var _ = tab.Shown.Subscribe(shownChanges.Add);
+
+        await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
+
+        Assert.Same(shown, tab.Model);
+        Assert.Empty(shownChanges);
+        Assert.Equal(TitlePhase.None, tab.Titles.Phase);
+    }
+
+    [Fact]
+    public async Task Sort_PreloadsTheShownFilesNewNeighbours()
+    {
+        Settings.Navigation.PositiveIterations = 1;
+        Settings.Navigation.NegativeIterations = 0;
+        ComposeServices();
+        // By name a is first and b after it; by size e comes after a
+        CreateFiles(("a.jpg", 20), ("b.jpg", 10), ("c.jpg", 30), ("d.jpg", 40), ("e.jpg", 25));
+        var window = CreateWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "a.jpg");
+        await WaitUntilAsync(() => _decoded.Contains("b.jpg"));
+        Assert.DoesNotContain("e.jpg", _decoded);
+
+        await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
+
+        Assert.Equal(["b.jpg", "a.jpg", "e.jpg", "c.jpg", "d.jpg"], NamesOf(tab));
+        await WaitUntilAsync(() => _decoded.Contains("e.jpg"));
+    }
+
+    [Fact]
+    public async Task MoveTab_ToAWindowWhoseTabsListAnotherDirectoryInAnotherOrder_KeepsItsOwnOrder()
+    {
+        ComposeServices();
+        CreateFiles();
+        CreateOtherFiles();
+        var source = CreateWindow();
+        var target = CreateWindow();
+        await OpenInOtherAsync(target.WindowTabs.ActiveTab.Value, "a.jpg");
+        var tab = source.WindowTabs.CreateTab();
+        var changes = new ConcurrentQueue<FileListChange>();
+        tab.Initialize(changes.Enqueue);
+        await OpenAsync(tab, "c.jpg");
+        // The target's directory alone, as the menu would make it the default too
+        await _core.Services!.Orders.SetAsync(OtherFolder, new FileOrder(SortFilesBy.FileSize, true));
+        changes.Clear();
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+        await tab.Order.Sorted;
+
+        Assert.Equal(ByName, NamesOf(tab));
+        Assert.Empty(changes);
+        Assert.Equal("c.jpg", ListedAtShownIndex(tab));
+        // The moved tab is active there, so the check marks are its directory's
+        Assert.True(target.WindowTabs.IsSortedByName.Value);
+        Assert.False(target.WindowTabs.IsSortedByFileSize.Value);
+    }
+
+    [Fact]
+    public async Task MoveTab_ToAnotherWindow_ReportsNoListedChange()
+    {
+        ComposeServices();
+        CreateFiles();
+        var source = CreateWindow();
+        var target = CreateWindow();
+        var tab = source.WindowTabs.CreateTab();
+        var changes = new ConcurrentQueue<FileListChange>();
+        tab.Initialize(changes.Enqueue);
+        await OpenAsync(tab, "c.jpg");
+        var listed = tab.ImageIterator!.Files;
+        changes.Clear();
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+        await tab.Order.Sorted;
+
+        Assert.Empty(changes);
+        Assert.Same(listed, tab.ImageIterator.Files);
+    }
+
+    [Fact]
+    public async Task MoveOut_IntoANewWindow_TheTabKeepsItsDirectorysOrder_AndASortThereReachesTheTabLeftBehind()
+    {
+        ComposeServices();
+        CreateFiles();
+        var source = CreateWindow();
+        var stays = source.WindowTabs.ActiveTab.Value;
+        await OpenAsync(stays, "a.jpg");
+        var tab = source.WindowTabs.CreateTab();
+        await OpenAsync(tab, "c.jpg");
+        await source.WindowTabs.SortAsync(SortFilesBy.FileSize);
+        source.WindowTabs.MoveOut(tab);
+
+        var window = CreateWindow(firstTab: tab);
+        await tab.Order.Sorted;
+
+        Assert.Equal(BySize, NamesOf(tab));
+        Assert.Equal("c.jpg", ListedAtShownIndex(tab));
+
+        await window.WindowTabs.SortAsync(ascending: false);
+
+        Assert.Equal(BySize.Reverse(), NamesOf(tab));
+        Assert.Equal(BySize.Reverse(), NamesOf(stays));
+    }
+
+    [Fact]
+    public async Task MoveTab_ThenTheSourceWindowCloses_ThrowsNothing()
+    {
+        ComposeServices();
+        CreateFiles();
+        var source = CreateWindow();
+        var target = CreateWindow();
+        var moved = source.WindowTabs.CreateTab();
+        await OpenAsync(moved, "c.jpg");
+        // Taken out for a new window that has not opened yet, so it still has its old window's settings
+        var takenOut = source.WindowTabs.CreateTab();
+        source.WindowTabs.MoveOut(takenOut);
+        source.WindowTabs.MoveTab(moved, target.WindowTabs);
+
+        // As the window closes: its tabs first, then its settings
+        source.WindowTabs.TearDown();
+        source.WindowSettings.Dispose();
+        var thrown = await Record.ExceptionAsync(async () =>
         {
-            vm.WindowTabs.SetHookups(hookups);
-        }
-        return vm;
+            await target.WindowTabs.SortAsync(SortFilesBy.FileSize);
+            await OpenAsync(takenOut, "a.jpg");
+            CreateWindow(firstTab: takenOut);
+            await takenOut.Order.Sorted;
+        });
+
+        Assert.Null(thrown);
+        Assert.Equal(BySize, NamesOf(moved));
+        // The same directory, so the same order, whichever window sorted it
+        Assert.Equal(BySize, NamesOf(takenOut));
     }
 
-    private sealed class RecordingHookups : ITabHookups
+    [Fact]
+    public async Task SideBySide_ToggledInOneWindow_RepairsEveryTabOfThatWindow_AndNoTabOfTheOther()
     {
-        public List<TabViewModel> Attached { get; } = [];
-        public List<TabViewModel> Detached { get; } = [];
+        ComposeServices();
+        CreateFiles();
+        var toggled = CreateWindow();
+        var other = CreateWindow();
+        var first = toggled.WindowTabs.ActiveTab.Value;
+        var second = toggled.WindowTabs.CreateTab();
+        var otherTab = other.WindowTabs.ActiveTab.Value;
+        await OpenAsync(first, "b.jpg");
+        await OpenAsync(second, "c.jpg");
+        await OpenAsync(otherTab, "b.jpg");
 
-        public IDisposable Attach(TabViewModel tab)
+        toggled.WindowSettings.IsSideBySide.Value = true;
+
+        // By name b shows beside c, and c beside d
+        await WaitUntilAsync(() => first.SecondaryModel?.FileInfo?.Name is "c.jpg" &&
+                                   second.SecondaryModel?.FileInfo?.Name is "d.jpg");
+        Assert.Equal("b.jpg", first.FileInfo.CurrentValue?.Name);
+        Assert.Equal("c.jpg", second.FileInfo.CurrentValue?.Name);
+        Assert.True(first.IsShowingPair.CurrentValue);
+        Assert.True(second.IsShowingPair.CurrentValue);
+        Assert.False(otherTab.IsShowingPair.CurrentValue);
+        Assert.Null(otherTab.SecondaryModel);
+        Assert.False(other.WindowSettings.IsSideBySide.Value);
+        Assert.False(Settings.ImageScaling.ShowImageSideBySide);
+    }
+
+    [Fact]
+    public async Task Looping_ToggledInOneWindow_ChangesNextAndPrevOnlyThere()
+    {
+        ComposeServices();
+        CreateFiles();
+        var toggled = CreateWindow();
+        var other = CreateWindow();
+        var tab = toggled.WindowTabs.ActiveTab.Value;
+        var otherTab = other.WindowTabs.ActiveTab.Value;
+        // The first file, so only looping lets Prev run
+        await OpenAsync(tab, "a.jpg");
+        await OpenAsync(otherTab, "a.jpg");
+        Assert.False(tab.CanNavigateBackwards.Value);
+
+        toggled.WindowSettings.IsLooping.Value = true;
+
+        Assert.True(tab.CanNavigateBackwards.Value);
+        Assert.True(tab.CanNavigateForwards.Value);
+        Assert.False(otherTab.CanNavigateBackwards.Value);
+        Assert.Equal((false, true), tab.PairSettings());
+        Assert.Equal((false, false), otherTab.PairSettings());
+
+        toggled.WindowSettings.IsLooping.Value = false;
+
+        Assert.False(tab.CanNavigateBackwards.Value);
+        Assert.False(Settings.UIProperties.Looping);
+    }
+
+    [Fact]
+    public async Task MoveTab_ToAWindowWithSideBySideOn_ShowsItsPairOnce_AndKeepsItsShownFile()
+    {
+        ComposeServices();
+        CreateFiles();
+        var source = CreateWindow();
+        var target = CreateWindow();
+        target.WindowSettings.IsSideBySide.Value = true;
+        var tab = source.WindowTabs.CreateTab();
+        await OpenAsync(tab, "b.jpg");
+        Assert.Null(tab.SecondaryModel);
+        var pairStates = new ConcurrentQueue<bool>();
+        var shown = new ConcurrentQueue<ShownChange>();
+        using var pairs = tab.IsShowingPair.Skip(1).Subscribe(pairStates.Enqueue);
+        using var shownChanges = tab.Shown.Subscribe(shown.Enqueue);
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+
+        await WaitUntilAsync(() => tab.SecondaryModel?.FileInfo?.Name is "c.jpg");
+        Assert.Equal("b.jpg", tab.FileInfo.CurrentValue?.Name);
+        Assert.Equal("b.jpg", ListedAtShownIndex(tab));
+        Assert.Equal([true], pairStates);
+        Assert.Equal([ShownChange.Image], shown);
+        Assert.Equal(ByName, NamesOf(tab));
+        // The window it left keeps its own setting
+        Assert.False(source.WindowSettings.IsSideBySide.Value);
+    }
+
+    [Fact]
+    public async Task MoveTab_ToAWindowWithLoopingOff_AtTheLastFile_NextIsNoLongerAvailable()
+    {
+        ComposeServices();
+        CreateFiles();
+        var source = CreateWindow();
+        var target = CreateWindow();
+        source.WindowSettings.IsLooping.Value = true;
+        var tab = source.WindowTabs.CreateTab();
+        await OpenAsync(tab, "d.jpg");
+        Assert.True(tab.CanNavigateForwards.Value);
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+
+        Assert.False(tab.CanNavigateForwards.Value);
+        Assert.True(tab.CanNavigateBackwards.Value);
+        Assert.Equal("d.jpg", tab.FileInfo.CurrentValue?.Name);
+
+        // Its old window's looping is no longer its own
+        source.WindowSettings.IsLooping.Value = false;
+        source.WindowSettings.IsLooping.Value = true;
+        Assert.False(tab.CanNavigateForwards.Value);
+
+        target.WindowSettings.IsLooping.Value = true;
+        Assert.True(tab.CanNavigateForwards.Value);
+    }
+
+    [Fact]
+    public async Task MoveTab_ThenTheSourceWindowCloses_ThrowsNothing_ForEveryFollowedSetting()
+    {
+        var unhandled = new ConcurrentQueue<Exception>();
+        using var recording = RecordUnhandled(unhandled);
+        ComposeServices();
+        CreateFiles();
+        var source = CreateWindow();
+        var target = CreateWindow();
+        var moved = source.WindowTabs.CreateTab();
+        await OpenAsync(moved, "b.jpg");
+        // Taken out for a new window that has not opened yet, so it still has its old window's settings
+        var takenOut = source.WindowTabs.CreateTab();
+        source.WindowTabs.MoveOut(takenOut);
+        source.WindowTabs.MoveTab(moved, target.WindowTabs);
+
+        // As the window closes: its tabs first, then its settings
+        source.WindowTabs.TearDown();
+        source.WindowSettings.Dispose();
+        var thrown = await Record.ExceptionAsync(async () =>
         {
-            Attached.Add(tab);
-            return new Detaching(() => Detached.Add(tab));
-        }
+            target.WindowSettings.IsSideBySide.Value = true;
+            target.WindowSettings.IsLooping.Value = true;
+            await target.WindowTabs.SortAsync(SortFilesBy.FileSize);
+            // Its first load follows the settings, which are still the closed window's
+            await OpenAsync(takenOut, "b.jpg");
+            var settings = WindowSettings.FromRecord(Settings);
+            settings.IsSideBySide.Value = true;
+            settings.IsLooping.Value = true;
+            CreateWindow(firstTab: takenOut, windowSettings: settings);
+            // By size, as the sort above left the directory, b shows beside d
+            await WaitUntilAsync(() => takenOut.SecondaryModel?.FileInfo?.Name is "d.jpg");
+        });
 
-        private sealed class Detaching(Action detach) : IDisposable
+        Assert.Null(thrown);
+        Assert.DoesNotContain(unhandled, e => e is ObjectDisposedException);
+        await WaitUntilAsync(() => moved.SecondaryModel is not null);
+        Assert.True(moved.IsShowingPair.CurrentValue);
+        Assert.Equal((true, true), moved.PairSettings());
+        Assert.True(takenOut.IsShowingPair.CurrentValue);
+        Assert.Equal((true, true), takenOut.PairSettings());
+        Assert.Equal("b.jpg", takenOut.FileInfo.CurrentValue?.Name);
+    }
+
+    [Fact]
+    public async Task OpenFile_OwnerNoLongerReferencesIt_ShownImageStaysInTheCache()
+    {
+        ComposeServices();
+        CreateFiles();
+        var tab = CreateWindow().WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "a.jpg");
+
+        // As when the cache evicts the shown image from the tab's preload window, then the window loses focus
+        _core.SharedCache.ReleaseImages(tab.Id);
+        _core.SharedCache.ForceDisposalQueue();
+
+        Assert.True(_core.SharedCache.TryGetReady(new FileInfo(PathOf("a.jpg")), out var kept),
+            "The image a tab opened and shows was disposed");
+        Assert.Same(tab.Model, kept);
+    }
+
+    [Fact]
+    public async Task CloseWindow_WithTabsFollowingIt_ThrowsNothing()
+    {
+        var unhandled = new ConcurrentQueue<Exception>();
+        using var recording = RecordUnhandled(unhandled);
+        // Nothing decodes ahead, so a re-pair decodes the partner itself
+        Settings.Navigation.PositiveIterations = 0;
+        Settings.Navigation.NegativeIterations = 0;
+        ComposeServices();
+        CreateFiles();
+        var window = CreateWindow();
+        var first = window.WindowTabs.ActiveTab.Value;
+        var second = window.WindowTabs.CreateTab();
+        await OpenAsync(first, "a.jpg");
+        await OpenAsync(second, "c.jpg");
+        // Taken out for a new window that has not opened yet, so it still has this window's settings
+        var takenOut = window.WindowTabs.CreateTab();
+        window.WindowTabs.MoveOut(takenOut);
+        var partners = (First: HoldDecode("b.jpg"), Second: HoldDecode("d.jpg"));
+        window.WindowSettings.IsSideBySide.Value = true;
+        // Both re-pairs wait for their partner as the window closes
+        await DecodeRequestedOf("b.jpg").Task.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        await DecodeRequestedOf("d.jpg").Task.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+
+        var thrown = Record.Exception(() =>
         {
-            public void Dispose() => detach();
+            // As the window closes: its tabs first, then its settings
+            window.WindowSettings.IsLooping.Value = true;
+            window.WindowTabs.TearDown();
+            window.WindowSettings.Dispose();
+        });
+        partners.First.SetResult(new ImageModel { FileInfo = new FileInfo(PathOf("b.jpg")) });
+        partners.Second.SetResult(new ImageModel { FileInfo = new FileInfo(PathOf("d.jpg")) });
+        // The partners the re-pairs waited for have arrived
+        await WaitUntilAsync(() => _core.SharedCache.TryGetReady(new FileInfo(PathOf("b.jpg")), out _) &&
+                                   _core.SharedCache.TryGetReady(new FileInfo(PathOf("d.jpg")), out _));
+        // A follower of the closed window's settings, as the taken-out tab's first load subscribes: it hears nothing
+        var heard = new List<bool>();
+        using var late = takenOut.FollowWindowSetting(static w => w.IsSideBySide, false).Subscribe(heard.Add);
+
+        Assert.Null(thrown);
+        Assert.True(window.WindowSettings.IsDisposed);
+        Assert.Empty(heard);
+        Assert.Empty(unhandled);
+        Assert.True(first.IsDisposed);
+        Assert.True(second.IsDisposed);
+        Assert.Null(first.SecondaryModel);
+        Assert.Null(second.SecondaryModel);
+    }
+
+    [Fact]
+    public async Task MoveTab_ToAWindowThatAgrees_DoesNothing()
+    {
+        ComposeServices();
+        CreateFiles();
+        var source = CreateWindow();
+        var target = CreateWindow();
+        var tab = source.WindowTabs.CreateTab();
+        await OpenAsync(tab, "b.jpg");
+        // Shown as a pair by a re-pair whose one shown mark is awaited, so no mark of it arrives later
+        var paired = tab.Shown.FirstAsync(TestContext.Current.CancellationToken);
+        foreach (var settings in new[] { source.WindowSettings, target.WindowSettings })
+        {
+            settings.IsSideBySide.Value = true;
+            settings.IsLooping.Value = true;
         }
+        await paired.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        Assert.Equal("c.jpg", tab.SecondaryModel?.FileInfo?.Name);
+        var pairStates = new ConcurrentQueue<bool>();
+        var shown = new ConcurrentQueue<ShownChange>();
+        using var pairs = tab.IsShowingPair.Skip(1).Subscribe(pairStates.Enqueue);
+        using var shownChanges = tab.Shown.Subscribe(shown.Enqueue);
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+
+        Assert.Empty(pairStates);
+        Assert.True(tab.CanNavigateForwards.Value);
+        Assert.True(tab.CanNavigateBackwards.Value);
+        // A re-pair runs after any before it, so the one this change starts shows that the move started none
+        target.WindowSettings.IsSideBySide.Value = false;
+        await WaitUntilAsync(() => tab.SecondaryModel is null && !shown.IsEmpty);
+        Assert.Equal([false], pairStates);
+        Assert.Equal([ShownChange.Image], shown);
+        Assert.Equal("b.jpg", tab.FileInfo.CurrentValue?.Name);
     }
 
-    private sealed class RecordingFileWatcher : IFileWatcherService
+    [Fact]
+    public void FollowWindowSetting_TabWithoutAWindow_GivesTheFallback()
     {
-        public List<TabViewModel> Unwatched { get; } = [];
-        public void Watch(TabViewModel tab, string? directory = null) { }
-        public void Unwatch(TabViewModel tab) => Unwatched.Add(tab);
-        public void RestartWatches() { }
+        Settings.ImageScaling.ShowImageSideBySide = true;
+        Settings.UIProperties.Looping = true;
+        using var tab = new TabViewModel(null!);
+        var looping = new List<bool>();
+        var topMost = new List<bool>();
+
+        using var followingLooping = tab.FollowWindowSetting(static w => w.IsLooping, false).Subscribe(looping.Add);
+        using var followingTopMost = tab.FollowWindowSetting(static w => w.IsTopMost, true).Subscribe(topMost.Add);
+
+        Assert.Equal([false], looping);
+        Assert.Equal([true], topMost);
+        // A tab without a window shows a pair and loops as the record says
+        Assert.True(tab.IsShowingPair.CurrentValue);
+        Assert.Equal((true, true), tab.PairSettings());
     }
 
-    private sealed class MockThumbnailLoader : IThumbnailLoader
+    #region The gallery's look follows its window
+
+    [Fact]
+    public void Stretch_ChangedInOneWindow_ChangesTheAppearanceOfEveryTabThere_AndNoTabOfTheOther()
     {
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null, MagickImage? magick = null) => ValueTask.FromResult<object?>(null);
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
+        var changed = CreateStartedWindow();
+        var other = CreateStartedWindow();
+        var docked = changed.WindowTabs.ActiveTab.Value;
+        var expanded = changed.WindowTabs.CreateTab();
+        var otherDocked = other.WindowTabs.ActiveTab.Value;
+        var otherExpanded = other.WindowTabs.CreateTab();
+        ShowGallery(docked, GalleryMode.Docked);
+        ShowGallery(expanded, GalleryMode.Expanded);
+        ShowGallery(otherDocked, GalleryMode.Docked);
+        ShowGallery(otherExpanded, GalleryMode.Expanded);
+        var otherLooks = (Docked: otherDocked.Gallery.Appearance.Value, Expanded: otherExpanded.Gallery.Appearance.Value);
+        var recordStretches = (Settings.Gallery.DockedGalleryStretchMode, Settings.Gallery.ExpandedGalleryStretchMode);
+
+        changed.WindowSettings.Gallery.SetDockedStretchModeCommand.Execute(GalleryStretchMode.FillSquare);
+        changed.WindowSettings.Gallery.SetExpandedStretchModeCommand.Execute(GalleryStretchMode.Square);
+
+        Assert.Equal(GalleryStretchMode.FillSquare, docked.Gallery.Appearance.Value.Stretch);
+        Assert.Equal(docked.Gallery.Appearance.Value.ItemHeight, docked.Gallery.Appearance.Value.ItemWidth);
+        Assert.Equal(GalleryStretchMode.Square, expanded.Gallery.Appearance.Value.Stretch);
+        Assert.Equal(otherLooks, (otherDocked.Gallery.Appearance.Value, otherExpanded.Gallery.Appearance.Value));
+        Assert.Equal(recordStretches,
+            (Settings.Gallery.DockedGalleryStretchMode, Settings.Gallery.ExpandedGalleryStretchMode));
     }
+
+    [Fact]
+    public void DisplayMode_ChangedInOneWindow_ChangesTheAppearanceOfEveryTabThere_AndNoTabOfTheOther()
+    {
+        var changed = CreateStartedWindow();
+        var other = CreateStartedWindow();
+        var first = changed.WindowTabs.ActiveTab.Value;
+        var second = changed.WindowTabs.CreateTab();
+        var otherTab = other.WindowTabs.ActiveTab.Value;
+        foreach (var tab in new[] { first, second, otherTab })
+        {
+            ShowGallery(tab, GalleryMode.Expanded);
+        }
+        var otherLook = otherTab.Gallery.Appearance.Value;
+
+        changed.WindowSettings.Gallery.SetExpandedDisplayModeCommand.Execute(GalleryDisplayMode.Masonry);
+
+        Assert.Equal(GalleryDisplayMode.Masonry, first.Gallery.Appearance.Value.DisplayMode);
+        Assert.Equal(GalleryDisplayMode.Masonry, second.Gallery.Appearance.Value.DisplayMode);
+        Assert.Equal(otherLook, otherTab.Gallery.Appearance.Value);
+
+        changed.WindowSettings.Gallery.ToggleExpandedDisplayModeCommand.Execute(Unit.Default);
+        other.WindowSettings.Gallery.ToggleExpandedDisplayModeCommand.Execute(Unit.Default);
+
+        // Each window toggles from its own mode, and to its own last tile mode
+        Assert.Equal(GalleryDisplayMode.Grid, first.Gallery.Appearance.Value.DisplayMode);
+        Assert.Equal(GalleryDisplayMode.Grid, second.Gallery.Appearance.Value.DisplayMode);
+        Assert.Equal(other.WindowSettings.Gallery.ExpandedGalleryDisplayMode.Value,
+            otherTab.Gallery.Appearance.Value.DisplayMode);
+        Assert.True(GalleryDisplayModes.ShowsTiles(otherTab.Gallery.Appearance.Value.DisplayMode));
+        Assert.Equal(GalleryDisplayMode.Grid, Settings.Gallery.ExpandedGalleryDisplayMode);
+    }
+
+    [Fact]
+    public void ItemSize_ChangedInOneWindow_ChangesTheAppearanceOfEveryTabThere_AndNoTabOfTheOther()
+    {
+        var changed = CreateStartedWindow();
+        var other = CreateStartedWindow();
+        var docked = changed.WindowTabs.ActiveTab.Value;
+        var expanded = changed.WindowTabs.CreateTab();
+        var otherDocked = other.WindowTabs.ActiveTab.Value;
+        var otherExpanded = other.WindowTabs.CreateTab();
+        ShowGallery(docked, GalleryMode.Docked);
+        ShowGallery(expanded, GalleryMode.Expanded);
+        ShowGallery(otherDocked, GalleryMode.Docked);
+        ShowGallery(otherExpanded, GalleryMode.Expanded);
+        var otherLooks = (Docked: otherDocked.Gallery.Appearance.Value, Expanded: otherExpanded.Gallery.Appearance.Value);
+
+        changed.WindowSettings.Gallery.DockedGalleryItemSize.Value = 120;
+        changed.WindowSettings.Gallery.ExpandedGalleryItemSize.Value = 200;
+
+        Assert.Equal(120, docked.Gallery.Appearance.Value.ItemHeight);
+        Assert.Equal(200, expanded.Gallery.Appearance.Value.ItemHeight);
+        Assert.Equal(otherLooks, (otherDocked.Gallery.Appearance.Value, otherExpanded.Gallery.Appearance.Value));
+        Assert.Equal(GalleryDefaults.DefaultDockedGalleryHeight, Settings.Gallery.DockedGalleryItemSize);
+        Assert.Equal(GalleryDefaults.DefaultExpandedGalleryHeight, Settings.Gallery.ExpandedGalleryItemSize);
+    }
+
+    [Fact]
+    public void MoveTab_ToAWindowWithAnotherLook_TakesItsAppearanceOnce()
+    {
+        var source = CreateStartedWindow();
+        var target = CreateStartedWindow();
+        target.WindowSettings.Gallery.SetDockedStretchModeCommand.Execute(GalleryStretchMode.FillSquare);
+        target.WindowSettings.Gallery.DockedGalleryItemSize.Value = 120;
+        target.WindowSettings.Gallery.SetExpandedDisplayModeCommand.Execute(GalleryDisplayMode.Rows);
+        var tab = source.WindowTabs.CreateTab();
+        ShowGallery(tab, GalleryMode.Docked);
+        var published = new List<GalleryAppearance>();
+        using var appearances = tab.Gallery.Appearance.AsObservable().Skip(1).Subscribe(published.Add);
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+
+        var appearance = Assert.Single(published);
+        Assert.Equal(GalleryMode.Docked, appearance.Mode);
+        Assert.Equal(GalleryStretchMode.FillSquare, appearance.Stretch);
+        Assert.Equal(120, appearance.ItemHeight);
+
+        // Its old window's look is no longer its own
+        source.WindowSettings.Gallery.DockedGalleryItemSize.Value = 50;
+        Assert.Equal(120, tab.Gallery.Appearance.Value.ItemHeight);
+        tab.Gallery.Switcher.ToggleExpanded();
+        Assert.Equal(GalleryDisplayMode.Rows, tab.Gallery.Appearance.Value.DisplayMode);
+    }
+
+    [Fact]
+    public async Task MoveTab_ToAWindowWithLargerItems_AsksForItsThumbnailsAgainOnce()
+    {
+        ComposeServices();
+        CreateFiles();
+        var source = CreateStartedWindow();
+        var target = CreateStartedWindow();
+        target.WindowSettings.Gallery.ExpandedGalleryItemSize.Value = GalleryDefaults.MaxExpandedGalleryItemHeight;
+        var tab = source.WindowTabs.CreateTab();
+        ShowGallery(tab, GalleryMode.Docked);
+        await OpenAsync(tab, "b.jpg");
+        await WaitUntilAsync(() => IsLoaded(tab));
+        var before = tab.Gallery.GalleryItems.ToArray();
+        Assert.All(before, item => Assert.Equal((uint)GalleryDefaults.DefaultExpandedGalleryHeight, item.ThumbnailHeight));
+        var changes = RecordItemChanges(tab);
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+
+        await WaitUntilAsync(() => IsLoaded(tab) && !tab.Gallery.GalleryItems.Contains(before[0]));
+        await tab.GalleryCoordinator!.Idle;
+        Assert.Equal(ByName, tab.Gallery.GalleryItems.Select(item => item.FileInfo!.Name));
+        Assert.All(tab.Gallery.GalleryItems,
+            item => Assert.Equal((uint)GalleryDefaults.MaxExpandedGalleryItemHeight, item.ThumbnailHeight));
+        // One clear of the old items and one add of the new ones
+        Assert.Equal([NotifyCollectionChangedAction.Reset, NotifyCollectionChangedAction.Add], changes);
+        await CloseAsync(source, target);
+    }
+
+    [Theory]
+    [InlineData(GalleryDefaults.DefaultExpandedGalleryHeight)]
+    [InlineData(120)]
+    public async Task MoveTab_ToAWindowWithSmallerOrEqualItems_KeepsItsGalleryItems(double expandedSize)
+    {
+        ComposeServices();
+        CreateFiles();
+        var source = CreateStartedWindow();
+        var target = CreateStartedWindow();
+        target.WindowSettings.Gallery.ExpandedGalleryItemSize.Value = expandedSize;
+        var tab = source.WindowTabs.CreateTab();
+        ShowGallery(tab, GalleryMode.Docked);
+        await OpenAsync(tab, "b.jpg");
+        await WaitUntilAsync(() => IsLoaded(tab));
+        var before = tab.Gallery.GalleryItems.ToArray();
+        var changes = RecordItemChanges(tab);
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+        await tab.GalleryCoordinator!.Idle;
+
+        Assert.Equal(before, tab.Gallery.GalleryItems);
+        Assert.Empty(changes);
+        Assert.Equal(GalleryLoadingState.Loaded, tab.Gallery.LoadingState);
+        await CloseAsync(source, target);
+    }
+
+    [Fact]
+    public void MoveTab_BetweenWindows_SubscribesNoGalleryCommandTwice()
+    {
+        var source = CreateStartedWindow();
+        var target = CreateStartedWindow();
+        var tab = source.WindowTabs.CreateTab();
+        tab.Gallery.Initialize(_core.GallerySettings);
+        // A second Initialize, as a tab that moves is initialized again; the guard must keep it from subscribing twice
+        tab.Gallery.Initialize(_core.GallerySettings);
+
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+        target.WindowTabs.MoveTab(tab, source.WindowTabs);
+        source.WindowTabs.MoveTab(tab, target.WindowTabs);
+        tab.Gallery.ToggleExpandedCommand.Execute(Unit.Default);
+        target.WindowSettings.Gallery.ToggleExpandedDisplayModeCommand.Execute(Unit.Default);
+
+        // Run twice, each would have gone back
+        Assert.Equal(GalleryMode.Expanded, tab.Gallery.Mode.Value);
+        Assert.True(GalleryDisplayModes.ShowsTiles(tab.Gallery.Appearance.Value.DisplayMode));
+    }
+
+    [Theory]
+    [InlineData(GalleryHiding.Crop)]
+    [InlineData(GalleryHiding.SingleImage)]
+    [InlineData(GalleryHiding.FileLimit)]
+    [InlineData(GalleryHiding.Closed)]
+    public async Task Look_ChangedWhileTheGalleryIsHiddenOrClosed_ThrowsNothing_AndShowsWhenItShows(
+        GalleryHiding hiding)
+    {
+        var unhandled = new ConcurrentQueue<Exception>();
+        using var recording = RecordUnhandled(unhandled);
+        var window = CreateStartedWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        ShowGallery(tab, GalleryMode.Expanded);
+        var switcher = tab.Gallery.Switcher;
+        switch (hiding)
+        {
+            case GalleryHiding.Crop:
+            case GalleryHiding.SingleImage:
+                switcher.SetHidden(true);
+                break;
+            case GalleryHiding.FileLimit:
+                switcher.SetOverLimit(true);
+                break;
+            case GalleryHiding.Closed:
+                await switcher.Close();
+                break;
+        }
+        Assert.Equal(GalleryMode.Closed, tab.Gallery.Appearance.Value.Mode);
+
+        var thrown = Record.Exception(() =>
+        {
+            window.WindowSettings.Gallery.SetExpandedDisplayModeCommand.Execute(GalleryDisplayMode.Grid);
+            window.WindowSettings.Gallery.SetExpandedStretchModeCommand.Execute(GalleryStretchMode.Square);
+            window.WindowSettings.Gallery.SetDockedStretchModeCommand.Execute(GalleryStretchMode.FillSquare);
+            window.WindowSettings.Gallery.ExpandedGalleryItemSize.Value = 200;
+        });
+        Assert.Null(thrown);
+        Assert.Equal(GalleryMode.Closed, tab.Gallery.Appearance.Value.Mode);
+
+        switch (hiding)
+        {
+            case GalleryHiding.Crop:
+            case GalleryHiding.SingleImage:
+                switcher.SetHidden(false);
+                break;
+            case GalleryHiding.FileLimit:
+                switcher.SetOverLimit(false);
+                break;
+            case GalleryHiding.Closed:
+                switcher.ToggleExpanded();
+                break;
+        }
+
+        var shown = tab.Gallery.Appearance.Value;
+        Assert.Equal(GalleryMode.Expanded, shown.Mode);
+        Assert.Equal(GalleryStretchMode.Square, shown.Stretch);
+        Assert.Equal(200, shown.ItemHeight);
+        Assert.Equal(200, shown.ItemWidth);
+        Assert.Empty(unhandled);
+    }
+
+    #region The dock edge and the start-docked choice follow the window
+
+    [Fact]
+    public async Task DockAt_InOneWindow_MovesEveryDockedTabThere_AndNoTabOfTheOther()
+    {
+        var changed = CreateStartedWindow();
+        var other = CreateStartedWindow();
+        var asking = changed.WindowTabs.ActiveTab.Value;
+        var docked = changed.WindowTabs.CreateTab();
+        var otherDocked = other.WindowTabs.ActiveTab.Value;
+        foreach (var tab in new[] { asking, docked, otherDocked })
+        {
+            ShowGallery(tab, GalleryMode.Docked);
+        }
+        var otherLook = otherDocked.Gallery.Appearance.Value;
+
+        await asking.Gallery.Switcher.DockAt(GalleryDockPosition.Left);
+
+        Assert.Equal(GalleryDockPosition.Left, changed.WindowSettings.Gallery.DockPosition.Value);
+        foreach (var tab in new[] { asking, docked })
+        {
+            Assert.Equal(GalleryDockPosition.Left, tab.Gallery.Appearance.Value.Dock);
+            Assert.True(tab.Gallery.IsLeftDocked.Value);
+            Assert.False(tab.Gallery.IsBottomDocked.Value);
+        }
+
+        Assert.Equal(otherLook, otherDocked.Gallery.Appearance.Value);
+        Assert.True(otherDocked.Gallery.IsBottomDocked.Value);
+        Assert.Equal(GalleryDockPosition.Bottom, other.WindowSettings.Gallery.DockPosition.Value);
+        Assert.Equal(GalleryDockPosition.Bottom, Settings.Gallery.DockPosition);
+    }
+
+    // Review Focus 5: no appearance at the old edge, and none Closed at the new one
+    [Theory]
+    [InlineData(GalleryMode.Closed)]
+    [InlineData(GalleryMode.Docked)]
+    [InlineData(GalleryMode.Expanded)]
+    public async Task DockAt_PublishesOneAppearance_ForTheTabThatAsked(GalleryMode from)
+    {
+        var window = CreateStartedWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        ShowGallery(tab, from);
+        var published = new List<GalleryAppearance>();
+        using var appearances = tab.Gallery.Appearance.AsObservable().Skip(1).Subscribe(published.Add);
+
+        await tab.Gallery.Switcher.DockAt(GalleryDockPosition.Left);
+
+        var appearance = Assert.Single(published);
+        Assert.Equal(from is GalleryMode.Expanded ? GalleryMode.Expanded : GalleryMode.Docked, appearance.Mode);
+        Assert.Equal(GalleryDockPosition.Left, appearance.Dock);
+        Assert.Equal(GalleryDockPosition.Left, window.WindowSettings.Gallery.DockPosition.Value);
+    }
+
+    // The edge the window already has: nothing moves, so only a Closed gallery publishes (the dock itself)
+    [Theory]
+    [InlineData(GalleryMode.Closed, 1)]
+    [InlineData(GalleryMode.Docked, 0)]
+    [InlineData(GalleryMode.Expanded, 0)]
+    public async Task DockAt_AtTheEdgeTheWindowAlreadyHas_PublishesNothingForTheEdge(GalleryMode from, int expected)
+    {
+        var window = CreateStartedWindow();
+        var tab = window.WindowTabs.ActiveTab.Value;
+        var edge = window.WindowSettings.Gallery.DockPosition.Value;
+        ShowGallery(tab, from);
+        var published = new List<GalleryAppearance>();
+        using var appearances = tab.Gallery.Appearance.AsObservable().Skip(1).Subscribe(published.Add);
+
+        await tab.Gallery.Switcher.DockAt(edge);
+
+        Assert.Equal(expected, published.Count);
+        Assert.All(published, appearance => Assert.Equal(edge, appearance.Dock));
+        Assert.Equal(edge, window.WindowSettings.Gallery.DockPosition.Value);
+    }
+
+    // ADR-0011: crop, a Single Image and the Gallery File Limit hide the gallery without changing its mode, so they
+    // change nothing a new tab starts with either; a dock or undock by hand does
+    [Theory]
+    [InlineData(GalleryHiding.Crop)]
+    [InlineData(GalleryHiding.SingleImage)]
+    [InlineData(GalleryHiding.FileLimit)]
+    public async Task CropOrSingleImageOrFileLimit_HidingTheGallery_DoesNotChangeStartsDocked(GalleryHiding hiding)
+    {
+        var window = CreateStartedWindow();
+        window.WindowSettings.Gallery.StartsDocked.Value = true;
+        var tab = window.WindowTabs.ActiveTab.Value;
+        ShowGallery(tab, GalleryMode.Docked);
+        var switcher = tab.Gallery.Switcher;
+        Action<bool> hide = hiding is GalleryHiding.FileLimit ? switcher.SetOverLimit : switcher.SetHidden;
+
+        hide(true);
+        // Refused while hidden; docking at an edge only moves the edge
+        await switcher.ToggleDocked();
+        await switcher.Contract();
+        await switcher.Close();
+        await switcher.DockAt(GalleryDockPosition.Top);
+        hide(false);
+
+        Assert.True(window.WindowSettings.Gallery.StartsDocked.Value);
+        Assert.Equal(GalleryMode.Docked, tab.Gallery.ShownMode.Value);
+        Assert.Equal(GalleryDockPosition.Top, tab.Gallery.Appearance.Value.Dock);
+
+        await switcher.Contract();
+
+        Assert.False(window.WindowSettings.Gallery.StartsDocked.Value);
+        Assert.False(Settings.Gallery.IsGalleryDocked);
+    }
+
+    [Fact]
+    public void NewTab_StartsDockedPerItsOwnWindow()
+    {
+        var docked = CreateStartedWindow();
+        var closed = CreateStartedWindow();
+        docked.WindowSettings.Gallery.StartsDocked.Value = true;
+        docked.WindowSettings.Gallery.DockPosition.Value = GalleryDockPosition.Right;
+        var dockedTab = docked.WindowTabs.CreateTab();
+        var closedTab = closed.WindowTabs.CreateTab();
+
+        // As a tab opened for the first time starts
+        TabNavigationInitializer.Initialize(_core, docked, dockedTab);
+        TabNavigationInitializer.Initialize(_core, closed, closedTab);
+
+        Assert.Equal(GalleryMode.Docked, dockedTab.Gallery.Mode.Value);
+        Assert.Equal(GalleryDockPosition.Right, dockedTab.Gallery.Appearance.Value.Dock);
+        Assert.Equal(GalleryMode.Closed, closedTab.Gallery.Mode.Value);
+        Assert.False(Settings.Gallery.IsGalleryDocked);
+    }
+
+    // A tab that has not opened a source yet shows the start-up menu, which initializes its gallery: its dock commands
+    // then set what the tab starts with when the ImageViewer opens
+    [Fact]
+    public void DockAtCommand_BeforeTheTabOpensASource_DocksAtThatEdgeWhenItOpens()
+    {
+        var window = CreateStartedWindow();
+        var tab = window.WindowTabs.CreateTab();
+        // As the start-up menu does when it loads
+        tab.Gallery.Initialize(window.GallerySettings);
+
+        tab.Gallery.DockAtCommand.Execute(GalleryDockPosition.Right);
+
+        Assert.Equal(GalleryDockPosition.Right, window.WindowSettings.Gallery.DockPosition.Value);
+        Assert.True(window.WindowSettings.Gallery.StartsDocked.Value);
+
+        TabNavigationInitializer.Initialize(_core, window, tab);
+
+        Assert.Equal(GalleryMode.Docked, tab.Gallery.Mode.Value);
+        Assert.Equal(GalleryDockPosition.Right, tab.Gallery.Appearance.Value.Dock);
+    }
+
+    [Fact]
+    public void ToggleDockedCommand_BeforeTheTabOpensASource_TogglesWhatItStartsWith()
+    {
+        var window = CreateStartedWindow();
+        var tab = window.WindowTabs.CreateTab();
+        // As the start-up menu does when it loads
+        tab.Gallery.Initialize(window.GallerySettings);
+        var startedDocked = window.WindowSettings.Gallery.StartsDocked.Value;
+
+        tab.Gallery.ToggleDockedCommand.Execute(Unit.Default);
+
+        Assert.Equal(!startedDocked, window.WindowSettings.Gallery.StartsDocked.Value);
+
+        TabNavigationInitializer.Initialize(_core, window, tab);
+
+        Assert.Equal(!startedDocked ? GalleryMode.Docked : GalleryMode.Closed, tab.Gallery.Mode.Value);
+    }
+
+    [Fact]
+    public async Task MoveTab_ThenTheSourceWindowCloses_ADockByHandThrowsNothing()
+    {
+        var unhandled = new ConcurrentQueue<Exception>();
+        using var recording = RecordUnhandled(unhandled);
+        var source = CreateStartedWindow();
+        var target = CreateStartedWindow();
+        var moved = source.WindowTabs.CreateTab();
+        ShowGallery(moved, GalleryMode.Closed);
+        // Taken out for a new window that has not opened yet, so it still has its old window's settings
+        var takenOut = source.WindowTabs.CreateTab();
+        ShowGallery(takenOut, GalleryMode.Closed);
+        source.WindowTabs.MoveOut(takenOut);
+        source.WindowTabs.MoveTab(moved, target.WindowTabs);
+
+        // As the window closes: its tabs first, then its settings
+        source.WindowTabs.TearDown();
+        source.WindowSettings.Dispose();
+        var thrown = await Record.ExceptionAsync(async () =>
+        {
+            await takenOut.Gallery.Switcher.ToggleDocked();
+            await takenOut.Gallery.Switcher.DockAt(GalleryDockPosition.Left);
+            await moved.Gallery.Switcher.DockAt(GalleryDockPosition.Top);
+        });
+
+        Assert.Null(thrown);
+        Assert.Empty(unhandled);
+        Assert.Equal(GalleryMode.Docked, takenOut.Gallery.Mode.Value);
+        // The moved tab writes to the window it is in now
+        Assert.Equal(GalleryDockPosition.Top, target.WindowSettings.Gallery.DockPosition.Value);
+        Assert.True(target.WindowSettings.Gallery.StartsDocked.Value);
+        Assert.Equal(GalleryDockPosition.Top, moved.Gallery.Appearance.Value.Dock);
+    }
+
+    #endregion
+
+    #endregion
 }

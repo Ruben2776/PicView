@@ -1,25 +1,30 @@
 using PicView.Avalonia.ColorManagement;
 using PicView.Core.ISettings;
+using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Services;
 
-public class ThemeService : IThemeService
+/// <param name="mainWindows">The Main Windows, whose active one the background is set for; null sets none.</param>
+public class ThemeService(MainWindowOverviewViewModel? mainWindows) : IThemeService
 {
-    public void SetTheme(int themeIndex)
+    public void ApplyTheme()
     {
-        if (Enum.IsDefined(typeof(ThemeManager.Theme), themeIndex))
-        {
-            ThemeManager.SetTheme((ThemeManager.Theme)themeIndex);
-        }
+        ThemeManager.ApplyTheme();
     }
 
-    public void SetColorTheme(int colorIndex)
+    public void ApplyColorTheme()
     {
-        ThemeManager.SetColorTheme(colorIndex);
+        ColorManager.UpdateAccentColors();
     }
 
+    public void ApplyBackdrop()
+    {
+        ThemeManager.ApplyBackdrops();
+    }
+
+    /// <inheritdoc cref="BackgroundManager.SetBackground(MainWindowOverviewViewModel, int)"/>
     public void SetBackground(int backgroundIndex)
     {
-        BackgroundManager.SetBackground(backgroundIndex);
+        BackgroundManager.SetBackground(mainWindows, backgroundIndex);
     }
 }

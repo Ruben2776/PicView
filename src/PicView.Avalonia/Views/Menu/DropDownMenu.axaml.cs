@@ -1,15 +1,10 @@
-using System.Collections.Specialized;
-using Avalonia;
-using Avalonia.Controls;
+using System.Collections.ObjectModel;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using ObservableCollections;
-using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Navigation;
-using PicView.Core.Conversion;
+using PicView.Avalonia.UI;
 using PicView.Core.DebugTools;
-using PicView.Core.Localization;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -27,21 +22,10 @@ public partial class DropDownMenu : AnimatedMenu
         {
             return;
         }
-
+        
+        DataContext = vm;
         vm.FileHistory ??= new FileHistoryViewModel(vm);
         vm.Favorites ??= new FavoritesViewModel(vm);
-        vm.Favorites.AddFavoritesDialogCommand.Subscribe(
-        _ =>
-        {
-            _mainWindow.AddFavoriteDialog();
-        }, DebugHelper.LogError(nameof(DropDownMenu), nameof(vm.Favorites.AddFavoritesDialogCommand)))
-        .AddTo(ref _disposables);
-        vm.Favorites.EditFavoritesDialogCommand.Subscribe(entry =>
-        {
-            _mainWindow.AddFavoriteDialog(entry.FilePath);
-        }, DebugHelper.LogError(nameof(DropDownMenu), nameof(vm.Favorites.EditFavoritesDialogCommand)))
-        .AddTo(ref _disposables);
-        DataContext = vm;
         InitializeComponent();
         Loaded += OnLoaded;
         if (!Settings.Theme.Dark)
@@ -73,269 +57,69 @@ public partial class DropDownMenu : AnimatedMenu
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
-        SlideShow2Sec.Text = $"2 {TranslationManager.Translation.SecAbbreviation}";
-        SlideShow5Sec.Text = $"5 {TranslationManager.Translation.SecAbbreviation}";
-        SlideShow10Sec.Text = $"10 {TranslationManager.Translation.SecAbbreviation}";
-        SlideShow20Sec.Text = $"20 {TranslationManager.Translation.SecAbbreviation}";
-        SlideShow30Sec.Text = $"30 {TranslationManager.Translation.SecAbbreviation}";
-        SlideShow60Sec.Text = $"60 {TranslationManager.Translation.SecAbbreviation}";
-        SlideShow90Sec.Text = $"90 {TranslationManager.Translation.SecAbbreviation}";
-        SlideShow120Sec.Text = $"120 {TranslationManager.Translation.SecAbbreviation}";
-        
-        SlideShow2Sec.Click += SlideShow2SecOnClick;
-        SlideShow5Sec.Click += SlideShow5SecOnClick;
-        SlideShow10Sec.Click += SlideShow10SecOnClick;
-        SlideShow20Sec.Click += SlideShow20SecOnClick;
-        SlideShow30Sec.Click += SlideShow30SecOnClick;
-        SlideShow60Sec.Click += SlideShow60SecOnClick;
-        SlideShow90Sec.Click += SlideShow90SecOnClick;
-        SlideShow120Sec.Click += SlideShow120SecOnClick;
-        
+        Dispatcher.UIThread.Post(Initialize, DispatcherPriority.Background);
+    }
+
+    private void Initialize()
+    {
         if (_mainWindow.DataContext is not MainWindowViewModel vm)
         {
             return;
         }
-
-        vm.FileHistory.PinnedEntries.CollectionChanged += PinnedEntriesOnCollectionChanged;
-        if (vm.FileHistory.PinnedEntries.Count > 0)
-        {
-            PinnedEntriesCollection.Items.Clear();
-            foreach (var item in vm.FileHistory.PinnedEntries)
+        
+        vm.Favorites.AddFavoritesDialogCommand.Subscribe(this, static (_, self) =>
             {
-                PinnedEntriesCollection.Items.Add(item);
-            }
-        }
-
-        vm.FileHistory.Entries.CollectionChanged += EntriesOnCollectionChanged;
-        if (vm.FileHistory.Entries.Count > 0)
-        {
-            UnPinnedEntriesCollection.Items.Clear();
-            foreach (var item in vm.FileHistory.Entries)
+                self._mainWindow.AddFavoriteDialog();
+            }, DebugHelper.LogError<DropDownMenu>(nameof(DropDownMenu), nameof(vm.Favorites.AddFavoritesDialogCommand)))
+            .AddTo(ref _disposables);
+        vm.Favorites.EditFavoritesDialogCommand.Subscribe(this, static (entry, self) =>
             {
-                UnPinnedEntriesCollection.Items.Add(item);
-            }
-        }
-
-        if (vm.Favorites is not null)
-        {
-            vm.Favorites.Entries.CollectionChanged += FavoritesOnCollectionChanged;
-            if (vm.Favorites.Entries.Count > 0)
-            {
-                FavoritesCollection.Items.Clear();
-                foreach (var item in vm.Favorites.Entries)
-                {
-                    FavoritesCollection.Items.Add(item);
-                }
-            }
-        }
+                self._mainWindow.AddFavoriteDialog(entry.FilePath);
+            }, DebugHelper.LogError<DropDownMenu>(
+                nameof(DropDownMenu), nameof(vm.Favorites.EditFavoritesDialogCommand)))
+            .AddTo(ref _disposables);
+        
+        // The lists are moved, inserted into and removed from in place, so the views follow them change by change and
+        // keep their layout and scroll position. Each change is posted below rendering, so the first fill builds its
+        // rows between frames instead of stalling the menu as it opens
+        PinnedEntriesCollection.ItemsSource = Mirror(vm.FileHistory.PinnedEntries);
+        UnPinnedEntriesCollection.ItemsSource = Mirror(vm.FileHistory.Entries);
+        FavoritesCollection.ItemsSource = Mirror(vm.Favorites.Entries);
 
         Observable.EveryValueChanged(this, x => x.IsVisible)
             .Skip(1)
-            .SubscribeOn(_mainWindow.FrameProvider).Subscribe(isVisible =>
+            .SubscribeOn(_mainWindow.FrameProvider).Subscribe((Self: this, ViewModel: vm), static (isVisible, state) =>
             {
                 if (isVisible)
                 {
-                    var tab = vm.WindowTabs.ActiveTab.CurrentValue;
-                    
-                    vm.TopTitlebarViewModel.DropDownMenu.CloseMenus(Unit.Default);
-                    MaxHeight = _mainWindow.UIHelper.GetMainView.Bounds.Height - 1;
-                    tab.ShouldCropBeEnabled.Value = CropManager.SetIfCropEnabled(_mainWindow);
-                    vm.FileHistory.UpdateHistory();
-                    vm.Favorites.UpdateFavorites();
-                    
-                    tab.ShouldPrintBeEnabled.Value = ConversionHelper.DetermineIfPrintMenuItemShouldBeEnabled(tab);
+                    state.ViewModel.TopTitlebarViewModel.DropDownMenu.CloseMenus(Unit.Default);
+                    // The shown model's panorama is set without a notification, so its answer is read again here
+                    state.ViewModel.Availability.Refresh();
+                    state.Self.MaxHeight = state.Self._mainWindow.UIHelper.GetMainView.Bounds.Height - 1;
+                    state.ViewModel.FileHistory.UpdateHistory();
+                    state.ViewModel.Favorites.ShowFavorites();
                 }
                 else
                 {
                     // Reset it, so that it opens in default state the next time it opens
-                    vm.TopTitlebarViewModel.DropDownMenu.CloseToDefault();
+                    state.ViewModel.TopTitlebarViewModel.DropDownMenu.CloseToDefault();
                 }
-            }, DebugHelper.LogError(nameof(DropDownMenu), nameof(IsVisible)))
+            }, DebugHelper.LogError<(DropDownMenu Self, MainWindowViewModel ViewModel)>(
+                nameof(DropDownMenu), nameof(IsVisible)))
             .AddTo(ref _disposables);
     }
 
-    private void SlideShow120SecOnClick(object? sender, RoutedEventArgs e)
-    {
-        CloseDropDownMenu();
+    private ObservableCollection<T> Mirror<T>(ObservableList<T> source) =>
+        new DeferredListMirror<T>(source, PostBelowRendering).AddTo(ref _disposables).Items;
 
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        _ = Slideshow.StartSlideshow(vm, 120000);
-    }
-
-    private void SlideShow90SecOnClick(object? sender, RoutedEventArgs e)
-    {
-        CloseDropDownMenu();
-
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        _ = Slideshow.StartSlideshow(vm, 90000);
-    }
-
-    private void SlideShow60SecOnClick(object? sender, RoutedEventArgs e)
-    {
-        CloseDropDownMenu();
-
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        _ = Slideshow.StartSlideshow(vm, 60000);
-    }
-
-    private void SlideShow30SecOnClick(object? sender, RoutedEventArgs e)
-    {
-        CloseDropDownMenu();
-
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        _ = Slideshow.StartSlideshow(vm, 30000);
-    }
-
-    private void SlideShow20SecOnClick(object? sender, RoutedEventArgs e)
-    {
-        CloseDropDownMenu();
-
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        _ = Slideshow.StartSlideshow(vm, 20000);
-    }
-
-    private void SlideShow10SecOnClick(object? sender, RoutedEventArgs e)
-    {
-        CloseDropDownMenu();
-
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        _ = Slideshow.StartSlideshow(vm, 10000);
-    }
-
-    private void SlideShow5SecOnClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        _ = Slideshow.StartSlideshow(vm, 5000);
-    }
-
-    private void SlideShow2SecOnClick(object? sender, RoutedEventArgs e)
-    {
-        CloseDropDownMenu();
-        
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        _ = Slideshow.StartSlideshow(vm, 2000);
-    }
-
-    private void PinnedEntriesOnCollectionChanged(in NotifyCollectionChangedEventArgs<FileHistoryEntryViewModel> e)
-    {
-        UpdateCollection(e, PinnedEntriesCollection);
-    }
-    
-    private void EntriesOnCollectionChanged(in NotifyCollectionChangedEventArgs<FileHistoryEntryViewModel> e)
-    {
-        UpdateCollection(e, UnPinnedEntriesCollection);
-    }
-
-    private void FavoritesOnCollectionChanged(in NotifyCollectionChangedEventArgs<FavoritesEntryViewModel> e)
-    {
-        UpdateCollection(e, FavoritesCollection);
-    }
-
-    private static void UpdateCollection<T>(in NotifyCollectionChangedEventArgs<T> e, ItemsControl collection)
-    {
-        switch (e.Action)
-        {
-            case NotifyCollectionChangedAction.Add:
-                if (e.IsSingleItem)
-                {
-                    var newItem = e.NewItem;
-                    Dispatcher.CurrentDispatcher.Post(() => { collection.Items.Add(newItem); },
-                        DispatcherPriority.Background);
-                }
-                else
-                {
-                    foreach (var item in e.NewItems)
-                    {
-                        Dispatcher.CurrentDispatcher.Post(() => { collection.Items.Add(item); },
-                            DispatcherPriority.Background);
-                    }
-                }
-                break;
-            case NotifyCollectionChangedAction.Remove:
-                if (e.IsSingleItem)
-                {
-                    var removedItem = e.OldItem;
-                    Dispatcher.CurrentDispatcher.Post(() => { collection.Items.Remove(removedItem); },
-                        DispatcherPriority.Background);
-                }
-                else
-                {
-                    foreach (var item in e.OldItems)
-                    {
-                        Dispatcher.CurrentDispatcher.Post(() => { collection.Items.Remove(item); },
-                            DispatcherPriority.Background);
-                    }
-                }
-                break;
-            case NotifyCollectionChangedAction.Replace:
-                break;
-            case NotifyCollectionChangedAction.Move:
-                break;
-            case NotifyCollectionChangedAction.Reset:
-                Dispatcher.CurrentDispatcher.Post(() => { collection.Items.Clear(); },
-                    DispatcherPriority.Background);
-                break;
-        }
-    }
+    private static void PostBelowRendering(Action action) =>
+        Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
 
     public override void Dispose()
     {
         base.Dispose();
         Loaded -= OnLoaded;
         _disposables.Dispose();
-        if (_mainWindow.DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-
-        if (vm.Favorites is not null)
-        {
-            vm.Favorites.Entries.CollectionChanged -= FavoritesOnCollectionChanged;
-        }
-        
-        vm.FileHistory.PinnedEntries.CollectionChanged -= PinnedEntriesOnCollectionChanged;
-        vm.FileHistory.Entries.CollectionChanged -= EntriesOnCollectionChanged;
-        
-        SlideShow2Sec.Click -= SlideShow2SecOnClick;
-        SlideShow5Sec.Click -= SlideShow5SecOnClick;
-        SlideShow10Sec.Click -= SlideShow10SecOnClick;
-        SlideShow20Sec.Click -= SlideShow20SecOnClick;
-        SlideShow30Sec.Click -= SlideShow30SecOnClick;
-        SlideShow60Sec.Click -= SlideShow60SecOnClick;
-        SlideShow90Sec.Click -= SlideShow90SecOnClick;
-        SlideShow120Sec.Click -= SlideShow120SecOnClick;
         
         GC.SuppressFinalize(this);
     }

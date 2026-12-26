@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO.Compression;
 using ImageMagick;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
@@ -6,7 +7,9 @@ using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
 using PicView.Core.Navigation.Tiff;
+using PicView.Core.Thumbnailing;
 using PicView.Core.ViewModels;
+using PicView.Tests.Input;
 using R3;
 
 namespace PicView.Tests.Navigation;
@@ -21,7 +24,8 @@ public class FileWatcherServiceTests : IDisposable
     private readonly FileWatcherService _service;
     private readonly FakeFolderEvents _folderEvents = new();
     private readonly SharedImageCache _cache;
-    private readonly MockThumbnailCache _mockThumbnailCache;
+    // Gives no thumbnails of its own, so a thumbnail it returns is one that is kept
+    private readonly Thumbnails _thumbnails;
     private readonly string _testDirectory;
 
     // A test sets these to see the renames the watcher hands on before any tab follows them
@@ -39,10 +43,10 @@ public class FileWatcherServiceTests : IDisposable
         _testDirectory = Path.Combine(Path.GetTempPath(), "PicViewTests_" + Guid.NewGuid());
         Directory.CreateDirectory(_testDirectory);
 
-        _cache = new SharedImageCache(static f => ValueTask.FromResult(new ImageModel { FileInfo = f }));
-        _mockThumbnailCache = new MockThumbnailCache();
+        _cache = new SharedImageCache(static f => new ImageModel { FileInfo = f });
+        _thumbnails = TestTabServices.NoThumbnails(_cache);
         // Use default ordinal comparison for tests
-        _service = new FileWatcherService((s1, s2) => string.CompareOrdinal(s1, s2), _cache, _mockThumbnailCache,
+        _service = new FileWatcherService(_cache, _thumbnails,
             _folderEvents,
             fileRenamed: (oldPath, newPath) => _fileRenamed?.Invoke(oldPath, newPath),
             folderRenamed: (oldFolder, newFolder) => _folderRenamed?.Invoke(oldFolder, newFolder));
@@ -64,6 +68,25 @@ public class FileWatcherServiceTests : IDisposable
     }
 
     [Fact]
+    public void IsWatching_IsTrueOnlyForTheFolderTheTabWatches_UntilItStops()
+    {
+        var watching = CreateTab(_testDirectory);
+        var other = CreateTab(_testDirectory);
+        _service.Watch(watching);
+
+        Assert.True(_service.IsWatching(watching, _testDirectory));
+        Assert.True(_service.IsWatching(watching, _testDirectory + Path.DirectorySeparatorChar));
+        Assert.True(_service.IsWatching(watching, _testDirectory.ToUpperInvariant()));
+        Assert.False(_service.IsWatching(other, _testDirectory));
+        Assert.False(_service.IsWatching(watching, Path.Combine(_testDirectory, "sub")));
+        Assert.False(_service.IsWatching(watching, ""));
+
+        _service.Unwatch(watching);
+
+        Assert.False(_service.IsWatching(watching, _testDirectory));
+    }
+
+    [Fact]
     public async Task Watch_ExtractionFolderOfTheTabsArchive_StartsNoWatch()
     {
         // The tab's Archive Openings list each page as it is written (ADR-0013), so the watcher leaves the folder alone
@@ -71,8 +94,8 @@ public class FileWatcherServiceTests : IDisposable
         var source = Directory.CreateDirectory(Path.Combine(_testDirectory, "zip_source")).FullName;
         await File.WriteAllBytesAsync(Path.Combine(source, "page.jpg"), [0xFF, 0xD8, 0xFF], TestContext.Current.CancellationToken);
         var zip = Path.Combine(_testDirectory, "pages.zip");
-        System.IO.Compression.ZipFile.CreateFromDirectory(source, zip);
-        var opening = await tab.Archives.OpenAsync(zip, null, (_, _) => Task.FromResult(false), string.CompareOrdinal,
+        ZipFile.CreateFromDirectory(source, zip);
+        var opening = await tab.Archives.OpenAsync(zip, null, (_, _) => Task.FromResult(false), TestOrderings.ByName(),
             TestContext.Current.CancellationToken);
 
         try
@@ -179,12 +202,13 @@ public class FileWatcherServiceTests : IDisposable
         var file = new FileInfo(filePath);
         var tab = CreateTab(_testDirectory, [file], file);
         _cache.Put(tab.Id, file, new ImageModel { FileInfo = file });
+        _thumbnails.Keep(tab.Id, filePath, new object(), 100);
 
         // Act
         Watch(tab).RaiseChanged("change.jpg");
 
         // Assert
-        await WaitUntilAsync(() => _mockThumbnailCache.RemovedPaths.Contains(filePath));
+        await WaitUntilAsync(() => !IsKept(filePath));
         Assert.Single(tab.ImageIterator.Files);
         Assert.False(_cache.TryGetReady(file, out _), "The stale image should no longer be served");
     }
@@ -214,6 +238,35 @@ public class FileWatcherServiceTests : IDisposable
         Assert.Equal(2u, tab.Model.PixelWidth);
         Assert.Equal(3u, tab.Model.PixelHeight);
         Assert.Equal("change.jpg", tab.Titles.TabTitle);
+    }
+
+    [Fact]
+    public async Task OnFileChanged_ShownFileStoredOnItsSide_FollowsTheUprightSize()
+    {
+        // Arrange: stored 2 wide and 3 tall, shown turned a quarter, so upright it is 3 wide and 2 tall
+        var filePath = Path.Combine(_testDirectory, "turned.jpg");
+        using (var image = new MagickImage(MagickColors.Red, 2, 3))
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.Orientation, (ushort)6);
+            image.SetProfile(exif);
+            image.Orientation = Orientation.RightTop;
+            await image.WriteAsync(filePath, TestContext.Current.CancellationToken);
+        }
+        var file = new FileInfo(filePath);
+        var tab = CreateTab(_testDirectory, [file], file);
+        tab.ImageIterator!.Initialize([file], 0);
+        tab.IsSelected = true;
+        var changes = new ConcurrentQueue<ShownChange>();
+        using var subscription = tab.Shown.Subscribe(changes.Enqueue);
+
+        // Act
+        Watch(tab).RaiseChanged("turned.jpg");
+
+        // Assert: the model's size is the upright one, as the viewer sets it when it decodes the file
+        await WaitUntilAsync(() => changes.Contains(ShownChange.File));
+        Assert.Equal(3u, tab.Model.PixelWidth);
+        Assert.Equal(2u, tab.Model.PixelHeight);
     }
 
     [Fact]
@@ -247,6 +300,7 @@ public class FileWatcherServiceTests : IDisposable
         var files = Files("test1.jpg", "test2.jpg", "test3.jpg");
         var tab = CreateTab(_testDirectory, files, files[0]);
         _cache.Put(tab.Id, files[0], new ImageModel { FileInfo = files[0] });
+        _thumbnails.Keep(tab.Id, files[0].FullName, new object(), 100);
 
         // Act
         Watch(tab).RaiseDeleted("test1.jpg");
@@ -255,7 +309,7 @@ public class FileWatcherServiceTests : IDisposable
         await WaitUntilAsync(() => tab.ImageIterator.Files.Count == 2);
         Assert.DoesNotContain(tab.ImageIterator.Files, f => f.FullName == files[0].FullName);
         Assert.False(_cache.TryGetReady(files[0], out _), "The stale image should no longer be served");
-        Assert.Contains(files[0].FullName, _mockThumbnailCache.RemovedPaths);
+        Assert.False(IsKept(files[0].FullName), "The stale thumbnail should no longer be served");
     }
 
     [Fact]
@@ -304,6 +358,7 @@ public class FileWatcherServiceTests : IDisposable
         var newPath = Path.Combine(_testDirectory, "new.jpg");
         var tab = CreateTab(_testDirectory, files, files[0]);
         _cache.Put(tab.Id, files[0], new ImageModel { FileInfo = files[0] });
+        _thumbnails.Keep(tab.Id, files[0].FullName, new object(), 100);
 
         // Act
         Watch(tab).RaiseRenamed("old.jpg", "new.jpg");
@@ -312,7 +367,7 @@ public class FileWatcherServiceTests : IDisposable
         await WaitUntilAsync(() => tab.Model.FileInfo?.FullName == newPath);
         Assert.Equal(newPath, Assert.Single(tab.ImageIterator.Files).FullName);
         Assert.False(_cache.TryGetReady(files[0], out _), "The stale image should no longer be served");
-        Assert.Contains(files[0].FullName, _mockThumbnailCache.RemovedPaths);
+        Assert.False(IsKept(files[0].FullName), "The stale thumbnail should no longer be served");
     }
 
     [Fact]
@@ -516,8 +571,8 @@ public class FileWatcherServiceTests : IDisposable
     public async Task OnFileCreated_OnDisk_ReachesTheTab()
     {
         // Arrange: the watcher PicView uses, on a real folder
-        using var service = new FileWatcherService((s1, s2) => string.CompareOrdinal(s1, s2), _cache,
-            _mockThumbnailCache);
+        using var service = new FileWatcherService(_cache,
+            _thumbnails);
         var existingFile = new FileInfo(Path.Combine(_testDirectory, "existing.jpg"));
         var tab = new TabViewModel(null!, ServicesWith(_cache, service));
         tab.Model = new ImageModel { FileInfo = existingFile };
@@ -536,7 +591,7 @@ public class FileWatcherServiceTests : IDisposable
     public async Task OnFileDeleted_LastFile_MakesTheTabFresh()
     {
         // Arrange
-        var actionRunner = new Input.RecordingActionRunner();
+        var actionRunner = new RecordingActionRunner();
         var files = await FilesOnDiskAsync("a.jpg", "b.jpg");
         var tab = CreateTab(_testDirectory, files, files[0], WindowWith(actionRunner));
         var watch = Watch(tab);
@@ -546,8 +601,7 @@ public class FileWatcherServiceTests : IDisposable
         watch.RaiseDeleted("b.jpg");
 
         // Assert: it no longer browses the folder or shows its file, as a tab that never browsed files
-        await WaitUntilAsync(() => actionRunner.StartUpMenuTabs.Count == 1);
-        Assert.Same(tab, actionRunner.StartUpMenuTabs[0]);
+        await WaitUntilAsync(() => tab.Model.FileInfo is null && tab.ViewKind.Value is TabViewKind.StartUpMenu);
         Assert.True(tab.IsFresh);
         Assert.Null(tab.ImageIterator);
         Assert.Null(tab.Model.FileInfo);
@@ -559,7 +613,7 @@ public class FileWatcherServiceTests : IDisposable
     public async Task OnFileDeleted_LastFile_ShowsTheStartUpMenuInEveryTabOfTheFolderOnly()
     {
         // Arrange: two tabs in the emptied folder, and the window's active tab in another folder
-        var actionRunner = new Input.RecordingActionRunner();
+        var actionRunner = new RecordingActionRunner();
         var window = WindowWith(actionRunner);
         var files = Files("a.jpg");
         var first = CreateTab(_testDirectory, files, files[0], window);
@@ -575,8 +629,8 @@ public class FileWatcherServiceTests : IDisposable
         watch.RaiseDeleted("a.jpg");
 
         // Assert
-        await WaitUntilAsync(() => actionRunner.StartUpMenuTabs.Count == 2);
-        Assert.Equal([first, second], actionRunner.StartUpMenuTabs);
+        await WaitUntilAsync(() => first.Model.FileInfo is null && first.ViewKind.Value is TabViewKind.StartUpMenu &&
+                                   second.Model.FileInfo is null && second.ViewKind.Value is TabViewKind.StartUpMenu);
         Assert.True(first.IsFresh);
         Assert.True(second.IsFresh);
         Assert.Single(other.ImageIterator!.Files);
@@ -606,8 +660,8 @@ public class FileWatcherServiceTests : IDisposable
         var subfolder = Path.Combine(_testDirectory, "sub");
         Directory.CreateDirectory(subfolder);
         var files = await FilesOnDiskAsync("a.jpg", Path.Combine("sub", "b.jpg"));
-        using var service = new FileWatcherService((s1, s2) => string.CompareOrdinal(s1, s2), _cache,
-            _mockThumbnailCache);
+        using var service = new FileWatcherService(_cache,
+            _thumbnails);
         var tab = new TabViewModel(null!, ServicesWith(_cache, service));
         tab.Model = new ImageModel { FileInfo = files[0] };
         tab.Initialize();
@@ -766,8 +820,8 @@ public class FileWatcherServiceTests : IDisposable
         Directory.CreateDirectory(folder);
         var file = new FileInfo(Path.Combine(folder, "a.jpg"));
         await File.WriteAllTextAsync(file.FullName, "dummy content", TestContext.Current.CancellationToken);
-        using var service = new FileWatcherService((s1, s2) => string.CompareOrdinal(s1, s2), _cache,
-            _mockThumbnailCache);
+        using var service = new FileWatcherService(_cache,
+            _thumbnails);
         var tab = new TabViewModel(null!, ServicesWith(_cache, service));
         tab.Model = new ImageModel { FileInfo = file };
         tab.Initialize();
@@ -788,7 +842,7 @@ public class FileWatcherServiceTests : IDisposable
     public async Task OnFolderGone_MakesEveryTabOfTheFolderFresh()
     {
         // Arrange
-        var actionRunner = new Input.RecordingActionRunner();
+        var actionRunner = new RecordingActionRunner();
         var window = WindowWith(actionRunner);
         var files = Files("a.jpg", "b.jpg");
         var first = CreateTab(_testDirectory, files, files[0], window);
@@ -800,8 +854,8 @@ public class FileWatcherServiceTests : IDisposable
         watch.RaiseGone();
 
         // Assert
-        await WaitUntilAsync(() => actionRunner.StartUpMenuTabs.Count == 2);
-        Assert.Equal([first, second], actionRunner.StartUpMenuTabs);
+        await WaitUntilAsync(() => first.Model.FileInfo is null && first.ViewKind.Value is TabViewKind.StartUpMenu &&
+                                   second.Model.FileInfo is null && second.ViewKind.Value is TabViewKind.StartUpMenu);
         Assert.Null(first.ImageIterator);
         Assert.Null(second.ImageIterator);
         Assert.True(watch.IsDisposed);
@@ -815,9 +869,9 @@ public class FileWatcherServiceTests : IDisposable
         Directory.CreateDirectory(folder);
         var file = new FileInfo(Path.Combine(folder, "a.jpg"));
         await File.WriteAllTextAsync(file.FullName, "dummy content", TestContext.Current.CancellationToken);
-        using var service = new FileWatcherService((s1, s2) => string.CompareOrdinal(s1, s2), _cache,
-            _mockThumbnailCache);
-        var actionRunner = new Input.RecordingActionRunner();
+        using var service = new FileWatcherService(_cache,
+            _thumbnails);
+        var actionRunner = new RecordingActionRunner();
         var tab = new TabViewModel(WindowWith(actionRunner), ServicesWith(_cache, service));
         tab.Model = new ImageModel { FileInfo = file };
         tab.Initialize();
@@ -829,7 +883,7 @@ public class FileWatcherServiceTests : IDisposable
         Directory.Move(folder, Path.Combine(otherFolder, "watched"));
 
         // Assert
-        await WaitUntilAsync(() => actionRunner.StartUpMenuTabs.Count == 1);
+        await WaitUntilAsync(() => tab.Model.FileInfo is null && tab.ViewKind.Value is TabViewKind.StartUpMenu);
         Assert.Null(tab.ImageIterator);
     }
 
@@ -838,12 +892,12 @@ public class FileWatcherServiceTests : IDisposable
     {
         // Arrange: the watcher PicView uses, and a loader that fails for a file that is gone, as PicView's does
         var cache = new SharedImageCache(static f =>
-            ValueTask.FromResult(File.Exists(f.FullName)
+            File.Exists(f.FullName)
                 ? new ImageModel { FileInfo = f, Image = new object() }
-                : new ImageModel { FileInfo = f, ImageType = ImageType.Invalid }));
-        using var service = new FileWatcherService((s1, s2) => string.CompareOrdinal(s1, s2), cache,
-            _mockThumbnailCache);
-        var actionRunner = new Input.RecordingActionRunner();
+                : new ImageModel { FileInfo = f, ImageType = ImageType.Invalid });
+        using var service = new FileWatcherService(cache,
+            _thumbnails);
+        var actionRunner = new RecordingActionRunner();
         var files = await FilesOnDiskAsync(Enumerable.Range(1, 30).Select(i => $"{i:D2}.jpg").ToArray());
         var tab = new TabViewModel(WindowWith(actionRunner), ServicesWith(cache, service));
         tab.Model = new ImageModel { FileInfo = files[0] };
@@ -857,16 +911,20 @@ public class FileWatcherServiceTests : IDisposable
         }
 
         // Assert
-        await WaitUntilAsync(() => actionRunner.StartUpMenuTabs.Count == 1);
+        await WaitUntilAsync(() => tab.Model.FileInfo is null && tab.ViewKind.Value is TabViewKind.StartUpMenu);
         Assert.True(tab.IsFresh);
         Assert.Null(tab.ImageIterator);
     }
 
+    // Whether a thumbnail of the path is kept: the suite's thumbnails give none of their own
+    private bool IsKept(string path) =>
+        _thumbnails.GetQuickAsync(new FileInfo(path), 100).AsTask().GetAwaiter().GetResult() is not null;
+
     // A tab's services with the suite's fakes and the given cache and watcher
     private TabServices ServicesWith(SharedImageCache cache, IFileWatcherService watcher) =>
-        TestTabServices.For(cache, _mockThumbnailCache, new MockThumbnailLoader(), watcher);
+        TestTabServices.For(cache, null, watcher);
 
-    private static MainWindowViewModel WindowWith(Input.RecordingActionRunner actionRunner) =>
+    private static MainWindowViewModel WindowWith(RecordingActionRunner actionRunner) =>
         new(null!, null!, null!, null!, null!) { ActionRunner = actionRunner };
 
     /// <summary>
@@ -1006,23 +1064,7 @@ public class FileWatcherServiceTests : IDisposable
         }
     }
 
-    private class MockThumbnailLoader : IThumbnailLoader
-    {
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null, MagickImage? magick = null) => ValueTask.FromResult<object?>(null);
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
-    }
 
-    private class MockThumbnailCache : IThumbnailCache
-    {
-        public List<string> RemovedPaths { get; } = new();
-
-        public void Add(uint ownerId, string path, object thumbnail) { }
-        public bool TryGet(string path, out object? thumbnail) { thumbnail = null; return false; }
-        public void Remove(string path) => RemovedPaths.Add(path);
-        public void RemoveOwner(uint ownerId) { }
-        public bool IsEmpty => true;
-    }
 
     private class MockFrameProvider : FrameProvider
     {

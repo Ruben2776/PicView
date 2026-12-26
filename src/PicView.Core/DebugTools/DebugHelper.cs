@@ -64,4 +64,25 @@ public static class DebugHelper
         }
 #endif
     };
+
+    /// <summary>
+    /// The same for a subscription that passes its state along, so its lambda can be <c>static</c> and capture
+    /// nothing.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// source.Subscribe(this, static (_, self) =&gt; self.Update(),
+    ///     DebugHelper.LogError&lt;MyClass&gt;(nameof(MyClass), nameof(Update)));
+    /// </code>
+    /// </example>
+    /// <typeparam name="TState">The type of the state, which cannot be inferred. It is not logged.</typeparam>
+    public static Action<Result, TState> LogError<TState>(string className, string methodName) => (result, _) =>
+    {
+#if DEBUG
+        if (result is { IsFailure: true, Exception: not null })
+        {
+            LogDebug(className, methodName, result.Exception);
+        }
+#endif
+    };
 }

@@ -1,0 +1,31 @@
+<customControls:MainTitleBar
+    IsVisible="{CompiledBinding IsTopToolbarShown.Value,
+                                Mode=OneWay}"
+    x:Class="PicView.Avalonia.MacOS.Views.MacOSSimpleTitlebar"
+    x:DataType="viewModels:MainWindowViewModel"
+    x:Name="Titlebar"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls;assembly=PicView.Avalonia"
+    xmlns:interactable="clr-namespace:PicView.Avalonia.Views.UC.Interactable;assembly=PicView.Avalonia"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        The system's window buttons on the left and the title centered across the whole bar, kept clear of the window
+        buttons on both sides so it stays centered and is shortened before it reaches them
+    -->
+    <Panel Background="{DynamicResource TitleBarBackgroundColor}" x:Name="TopWindowBorder">
+
+        <!--  Traffic lights reserved  -->
+        <Rectangle
+            HorizontalAlignment="Left"
+            Width="72" />
+
+        <interactable:EditableTitlebar
+            Background="Transparent"
+            Foreground="{DynamicResource EditableTitlebarForeground}"
+            HorizontalAlignment="Center"
+            Margin="72,0"
+            x:Name="EditableTitlebar" />
+    </Panel>
+</customControls:MainTitleBar>

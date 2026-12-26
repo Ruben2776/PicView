@@ -1,94 +1,224 @@
 <UserControl
     x:Class="PicView.Avalonia.Views.Config.InterfaceConfigurationView"
+    x:DataType="viewModels:CoreViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:config="clr-namespace:PicView.Core.Config;assembly=PicView.Core"
     xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:previews="clr-namespace:PicView.Avalonia.Views.UC.Previews"
     xmlns:ui="clr-namespace:PicView.Avalonia.UI"
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
-    x:DataType="viewModels:CoreViewModel">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <StackPanel HorizontalAlignment="Center" Orientation="Vertical">
 
         <StackPanel Classes="searchHeader">
             <Image
-                Width="18"
                 Height="18"
-                Source="{StaticResource ColumnsSettingsImage}" />
+                Source="{StaticResource ColumnsSettingsImage}"
+                Width="18" />
             <TextBlock
-                Margin="0,20,0,20"
                 Classes="txt bold"
+                Margin="0,20,0,20"
                 Text="{CompiledBinding Translation.InterfaceConfiguration.Value,
                                        Mode=OneWay}" />
         </StackPanel>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ShowBottomToolbarSearchTags}" Classes="searchBorder">
+        <!--  Titlebar style  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="TitlebarStyle">
+            <StackPanel>
+
+                <StackPanel Orientation="Horizontal">
+                    <Image
+                        Height="18"
+                        Source="{StaticResource WindowImage}"
+                        Width="18" />
+                    <TextBlock
+                        Classes="txt bold"
+                        Margin="5,10,0,10"
+                        Text="{CompiledBinding Translation.TitlebarStyle.Value,
+                                               Mode=OneWay}" />
+                </StackPanel>
+
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding !GlobalSettings.IsSimpleTitlebar.Value}"
+                    Command="{CompiledBinding SettingsViewModel.SetTitlebarStyleCommand}"
+                    CommandParameter="{x:Static config:TitlebarStyle.Standard}"
+                    IsEnabled="{CompiledBinding GlobalSettings.IsSimpleTitlebar.Value}"
+                    x:Name="StandardTitlebarButton">
+                    <previews:TitlebarPreview TitlebarStyle="{x:Static config:TitlebarStyle.Standard}" />
+                </Button>
+
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding GlobalSettings.IsSimpleTitlebar.Value}"
+                    Command="{CompiledBinding SettingsViewModel.SetTitlebarStyleCommand}"
+                    CommandParameter="{x:Static config:TitlebarStyle.Simple}"
+                    IsEnabled="{CompiledBinding !GlobalSettings.IsSimpleTitlebar.Value}"
+                    x:Name="SimpleTitlebarButton">
+                    <previews:TitlebarPreview TitlebarStyle="{x:Static config:TitlebarStyle.Simple}" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!--  Fade-in buttons on mouse hover  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="FadeInButtons">
+            <StackPanel>
+
+                <StackPanel Orientation="Horizontal">
+                    <Image
+                        Height="18"
+                        Source="{StaticResource CursorImage}"
+                        Width="18" />
+                    <TextBlock
+                        Classes="txt bold"
+                        Margin="5,10,0,10"
+                        Text="{CompiledBinding Translation.ShowFadeInButtonsOnHover.Value,
+                                               Mode=OneWay}" />
+                </StackPanel>
+
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding GlobalSettings.ShowFadeButtons.Value}"
+                    Command="{CompiledBinding SettingsViewModel.SetFadeButtonsCommand}"
+                    IsEnabled="{CompiledBinding !GlobalSettings.ShowFadeButtons.Value}"
+                    x:Name="ShowFadeButtonsButton">
+                    <Button.CommandParameter>
+                        <x:Boolean>True</x:Boolean>
+                    </Button.CommandParameter>
+                    <StackPanel>
+                        <previews:FadeButtonsPreview />
+                        <TextBlock
+                            Classes="txt"
+                            Margin="5,10,0,10"
+                            Text="{CompiledBinding Translation.ShowFadeInButtonsOnHover.Value,
+                                                   Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+
+                <!--  Not clipped, so the line that cuts its preview apart can run past it  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding !GlobalSettings.ShowFadeButtons.Value}"
+                    ClipToBounds="False"
+                    Command="{CompiledBinding SettingsViewModel.SetFadeButtonsCommand}"
+                    IsEnabled="{CompiledBinding GlobalSettings.ShowFadeButtons.Value}"
+                    x:Name="DisableFadeButtonsButton">
+                    <Button.CommandParameter>
+                        <x:Boolean>False</x:Boolean>
+                    </Button.CommandParameter>
+                    <StackPanel>
+                        <previews:FadeButtonsPreview IsCrossedOut="True" />
+                        <TextBlock
+                            Classes="txt"
+                            Margin="5,10,0,10"
+                            Text="{CompiledBinding Translation.DisableFadeInButtonsOnHover.Value,
+                                                   Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!--  Hide or show UI  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="ShowInterface">
+            <StackPanel>
+
+                <StackPanel Orientation="Horizontal">
+                    <Image
+                        Height="18"
+                        Source="{StaticResource EyeImage}"
+                        Width="18" />
+                    <TextBlock
+                        Classes="txt bold"
+                        Margin="5,10,0,10"
+                        Text="{CompiledBinding Translation.ShowUI.Value,
+                                               Mode=OneWay}" />
+                </StackPanel>
+
+                <!--  Both toggle the Active Main Window's interface; only the one not current is enabled  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.IsUIShown.Value,
+                                                      FallbackValue=False}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.IsUIShown.Value,
+                                                FallbackValue=False}"
+                    x:Name="ShowUIButton">
+                    <StackPanel>
+                        <previews:InterfacePreview />
+                        <TextBlock
+                            Classes="txt"
+                            Margin="5,10,0,10"
+                            Text="{CompiledBinding Translation.ShowUI.Value,
+                                                   Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding !MainWindows.ActiveWindow.Value.IsUIShown.Value,
+                                                      FallbackValue=False}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
+                    IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.IsUIShown.Value,
+                                                FallbackValue=False}"
+                    x:Name="HideUIButton">
+                    <StackPanel>
+                        <previews:BlankPreview />
+                        <TextBlock
+                            Classes="txt"
+                            Margin="5,10,0,10"
+                            Text="{CompiledBinding Translation.HideUI.Value,
+                                                   Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!--  Show or hide hover bar  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="HoverNavigationBar">
             <customControls:TextIconButton
-                x:Name="ShowBottomToolbarButton"
                 Classes="MenuItemHover settingsTextIconButton"
-                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+                Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.ToggleHoverBar}"
+                Icon="{StaticResource CursorImage}"
+                IconHeight="18"
+                IconMargin="10,0,10,0"
+                IconWidth="18"
+                Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.HoverBarText.Value,
+                                       Mode=OneWay}"
+                x:Name="ToggleHoverButton" />
+        </Border>
+
+        <!--  Show or hide the bottom toolbar  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="BottomToolbar">
+            <customControls:TextIconButton
+                Classes="MenuItemHover settingsTextIconButton"
+                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
                 Icon="{StaticResource Panel-Bottom}"
                 IconHeight="18"
                 IconMargin="10,0,10,0"
                 IconWidth="18"
-                Text="{CompiledBinding Translation.IsShowingBottomToolbar.Value,
-                                       Mode=OneWay}" />
+                Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.BottomBarText.Value,
+                                       Mode=OneWay}"
+                x:Name="ShowBottomToolbarButton" />
         </Border>
 
-
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ShowUISearchTags}" Classes="searchBorder">
-            <StackPanel>
-                <customControls:TextIconButton
-                    x:Name="HideUIButton"
-                    Classes="MenuItemHover settingsTextIconButton"
-                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
-                    Icon="{StaticResource EyeImage}"
-                    IconHeight="18"
-                    IconMargin="10,0,10,0"
-                    IconWidth="18"
-                    IsVisible="{Binding !MainWindows.ActiveWindow.Value.IsUIShown.Value}"
-                    Text="{CompiledBinding Translation.IsShowingUI.Value,
-                                           Mode=OneWay}" />
-                <customControls:TextIconButton
-                    x:Name="ShowUIButton"
-                    Classes="MenuItemHover settingsTextIconButton"
-                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
-                    Icon="{StaticResource EyeOffImage}"
-                    IconHeight="18"
-                    IconMargin="10,0,10,0"
-                    IconWidth="18"
-                    IsVisible="{Binding MainWindows.ActiveWindow.Value.IsUIShown.Value}"
-                    Text="{CompiledBinding Translation.IsShowingUI.Value,
-                                           Mode=OneWay}" />
-            </StackPanel>
-        </Border>
-
-        <!--  Fade buttons toggle  -->
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ShowFadeInButtonsSearchTags}" Classes="searchBorder">
+        <!--  Customize thw bottom toolbar  -->
+        <Border Classes="searchBorder" ui:SearchProperties.Key="CustomizeToolbar">
             <customControls:TextIconButton
-                x:Name="ToggleFadeUIButton"
                 Classes="MenuItemHover settingsTextIconButton"
-                Command="{CompiledBinding SettingsViewModel.ToggleFadeButtonsCommand}"
-                Icon="{StaticResource CursorImage}"
-                IconHeight="18"
+                Icon="{StaticResource ToolboxImage}"
+                IconHeight="19"
                 IconMargin="10,0,10,0"
-                IconWidth="18"
-                Text="{CompiledBinding Translation.IsShowingFadingUIButtons.Value,
-                                       Mode=OneWay}" />
-        </Border>
-
-        <!--  Show hover bar  -->
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.ShowHoverNavigationBarSearchTags}" Classes="searchBorder">
-            <customControls:TextIconButton
-                x:Name="ToggleHoverButton"
-                Classes="MenuItemHover settingsTextIconButton"
-                Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleHoverBar}"
-                Icon="{StaticResource CursorImage}"
-                IconHeight="18"
-                IconMargin="10,0,10,0"
-                IconWidth="18"
-                Text="{CompiledBinding Translation.IsShowingHoverNavigationBar.Value,
-                                       Mode=OneWay}" />
+                IconWidth="19"
+                IsEnabled="{Binding MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value}"
+                Text="{CompiledBinding Translation.CustomizeToolbarButtons.Value,
+                                       Mode=OneWay}"
+                x:Name="CustomizeToolbarButton" />
         </Border>
 
     </StackPanel>

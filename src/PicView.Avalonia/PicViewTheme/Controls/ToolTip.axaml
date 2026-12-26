@@ -3,10 +3,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     x:ClassModifier="internal">
     <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip">
+        <!--  The interface's direction, also when opened from the image area, which stays left to right  -->
+        <Setter Property="FlowDirection" Value="{DynamicResource InterfaceFlowDirection}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontFamily" Value="/Assets/Fonts/Roboto-Regular.ttf#Roboto" />
-        <Setter Property="Foreground" Value="{StaticResource MainTextColor}" />
+        <Setter Property="Foreground" Value="{DynamicResource MainTextColor}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <ContentPresenter

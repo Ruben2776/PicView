@@ -13,30 +13,54 @@ internal class ConfigFileBackup : IDisposable
 
     private readonly (string Path, bool Existed)[] _files;
 
+    /// <remarks>
+    /// Waits for <see cref="ConfigFolders.Gate" /> too: a save an earlier test left running, such as a closed window's,
+    /// holds the file open without sharing it, so copying it then fails.
+    /// </remarks>
     public ConfigFileBackup(ConfigFile file)
     {
-        _files =
-        [
-            .. new[] { file.RoamingConfigPath, file.LocalConfigPath }
-                .Distinct(StringComparer.Ordinal)
-                .Select(path => (path, BackUp(path)))
-        ];
+        ConfigFolders.Gate.Wait();
+        try
+        {
+            _files =
+            [
+                .. new[] { file.RoamingConfigPath, file.LocalConfigPath }
+                    .Distinct(StringComparer.Ordinal)
+                    .Select(path => (path, BackUp(path)))
+            ];
+        }
+        finally
+        {
+            ConfigFolders.Gate.Release();
+        }
     }
 
+    /// <remarks>
+    /// Waits for <see cref="ConfigFolders.Gate" /> first: a window saves its config as it closes without the close
+    /// waiting for it, so a save may still hold the file, or land after the restore, when a test cleans up.
+    /// </remarks>
     public void Dispose()
     {
-        foreach (var (path, existed) in _files)
+        ConfigFolders.Gate.Wait();
+        try
         {
-            var backup = path + BackupExtension;
-            if (existed)
+            foreach (var (path, existed) in _files)
             {
-                File.Copy(backup, path, overwrite: true);
-                File.Delete(backup);
+                var backup = path + BackupExtension;
+                if (existed)
+                {
+                    File.Copy(backup, path, overwrite: true);
+                    File.Delete(backup);
+                }
+                else if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
             }
-            else if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
+        }
+        finally
+        {
+            ConfigFolders.Gate.Release();
         }
     }
 

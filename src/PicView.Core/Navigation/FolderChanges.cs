@@ -38,6 +38,8 @@ internal sealed class FolderChanges(TabViewModel tab)
             return ValueTask.CompletedTask;
         }
 
+        FollowListedDirectory(oldFolder, newFolder);
+
         // The shown images are the same, only their paths changed
         if (tab.Model.FileInfo is { } shown &&
             FolderChange.PathInRenamedFolder(shown.FullName, oldFolder, newFolder) is { } shownPath)
@@ -51,6 +53,24 @@ internal sealed class FolderChanges(TabViewModel tab)
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    // The Listed Directory under its new name keeps its File Order, which the first tab to follow takes there
+    private void FollowListedDirectory(string oldFolder, string newFolder)
+    {
+        if (tab.Order.ListedDirectory.CurrentValue is not { } listed)
+        {
+            return;
+        }
+
+        var renamed = string.Equals(listed, Path.TrimEndingDirectorySeparator(oldFolder),
+            StringComparison.OrdinalIgnoreCase)
+            ? newFolder
+            : FolderChange.PathInRenamedFolder(listed, oldFolder, newFolder);
+        if (renamed is not null)
+        {
+            tab.Order.Record(renamed, tab.Order.Ordering.Order);
+        }
     }
 
     /// <summary>
@@ -89,7 +109,7 @@ internal sealed class FolderChanges(TabViewModel tab)
             return ValueTask.CompletedTask;
         }
 
-        iterator.Insert(file, change.CompareNames, change.Details);
+        iterator.Insert(file, change.Details);
         iterator.NotifyFileAdded();
         return ValueTask.CompletedTask;
     }
@@ -127,7 +147,7 @@ internal sealed class FolderChanges(TabViewModel tab)
             return;
         }
 
-        iterator.Move(change.OldFullPath, file, change.CompareNames, change.Details);
+        iterator.Move(change.OldFullPath, file, change.Details);
 
         // The same image under a new name is not shown anew: its model keeps its image, size and TIFF page, so zoom and
         // orientation survive, and its View History entries were renamed before this (ADR-0012), so nothing is recorded
@@ -146,8 +166,9 @@ internal sealed class FolderChanges(TabViewModel tab)
         {
             return;
         }
-        var wasShownFileDeleted = currentFile.FullName.AsSpan()
-            .Equals(change.File.FullName.AsSpan(), StringComparison.OrdinalIgnoreCase);
+        var wasShownFileDeleted = IsSamePath(currentFile, change.File);
+        var wasPartnerDeleted = !wasShownFileDeleted && tab.SecondaryModel?.FileInfo is { } partner &&
+                                IsSamePath(partner, change.File);
 
         var removeIndex = iterator.Remove(change.File.FullName);
         if (removeIndex is -1)
@@ -166,22 +187,18 @@ internal sealed class FolderChanges(TabViewModel tab)
             var isNavigatingBackwards = Settings.Navigation.IsNavigatingBackwardsWhenDeleting;
             var targetIndex = isNavigatingBackwards ? oldIndex - 1 : oldIndex;
             targetIndex = Math.Clamp(targetIndex, 0, iterator.Files.Count - 1);
-            if (Settings.ImageScaling.ShowImageSideBySide)
-            {
-                var (iteration,  secondary, _) = SideBySidePair.Navigate(targetIndex,
-                    tab.ImageIterator.Files.Count, NavigateTo.Next, SkipAmount.None);
-                if (secondary.HasValue)
-                {
-                    await iterator.IterateToIndicesAsync(iteration, secondary.Value, tab.GetTabCancellation()).ConfigureAwait(false);
-                }
-            }
-            else
-            {
-                await iterator.IterateToIndexAsync(targetIndex, tab.GetTabCancellation())
-                    .ConfigureAwait(false);
-            }
+            // With Side-by-Side on, the iterator shows the pair that holds the index (ADR-0024)
+            await iterator.IterateToIndexAsync(targetIndex, tab.GetTabCancellation()).ConfigureAwait(false);
+        }
+        else if (wasPartnerDeleted)
+        {
+            // The shown image stays, with the image after it as its partner now
+            await iterator.IterateToIndexAsync(iterator.CurrentIndex, tab.GetTabCancellation()).ConfigureAwait(false);
         }
     }
+
+    private static bool IsSamePath(FileInfo a, FileInfo b) =>
+        a.FullName.AsSpan().Equals(b.FullName.AsSpan(), StringComparison.OrdinalIgnoreCase);
 
     private static bool Contains(Interfaces.IImageIterator iterator, string path)
     {

@@ -1,0 +1,67 @@
+<UserControl
+    FlowDirection="LeftToRight"
+    x:Class="PicView.Avalonia.Views.UC.Previews.GalleryGridPreview"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        The expanded gallery in grid mode: a slice from the middle of rows of items all of one size at the size of the
+        dock previews, with the icon in a pop-up in front. The items are fixed, so nothing is measured or laid out
+        again when the page is shown
+    -->
+    <Border
+        Background="{DynamicResource GalleryBackgroundColor}"
+        BorderBrush="{DynamicResource GalleryBorderColor}"
+        BorderThickness="1"
+        ClipToBounds="True"
+        Height="85"
+        Width="290"
+        x:Name="Frame">
+        <Grid>
+            <!--  Columns at 7, 77, 147 and 217; rows 6 apart, the middle one centred  -->
+            <Canvas x:Name="Tiles">
+                <Border Canvas.Left="7" Canvas.Top="-39" />
+                <Border Canvas.Left="77" Canvas.Top="-39" />
+                <Border Canvas.Left="147" Canvas.Top="-39" />
+                <Border Canvas.Left="217" Canvas.Top="-39" />
+
+                <Border Canvas.Left="7" Canvas.Top="17" />
+                <Border Canvas.Left="77" Canvas.Top="17" />
+                <Border Canvas.Left="147" Canvas.Top="17" />
+                <Border Canvas.Left="217" Canvas.Top="17" />
+
+                <Border Canvas.Left="7" Canvas.Top="73" />
+                <Border Canvas.Left="77" Canvas.Top="73" />
+                <Border Canvas.Left="147" Canvas.Top="73" />
+                <Border Canvas.Left="217" Canvas.Top="73" />
+            </Canvas>
+
+            <Border
+                Background="{DynamicResource PopUpBackgroundColor}"
+                BorderBrush="{DynamicResource PopUpMainBorderColor}"
+                BorderThickness="1"
+                CornerRadius="6"
+                HorizontalAlignment="Center"
+                Padding="8"
+                VerticalAlignment="Center"
+                x:Name="IconPopUp">
+                <Image
+                    Height="22"
+                    Width="22"
+                    x:Name="IconImage" />
+            </Border>
+        </Grid>
+    </Border>
+
+    <UserControl.Styles>
+        <!--  An item: blank, on the gallery's background and border  -->
+        <Style Selector="Canvas#Tiles &gt; Border">
+            <Setter Property="Width" Value="64" />
+            <Setter Property="Height" Value="50" />
+            <Setter Property="Background" Value="{DynamicResource GalleryBackgroundColor}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GalleryBorderColor}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="2" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

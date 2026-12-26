@@ -2,11 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.WindowBehavior;
 using PicView.Core.Config;
-using PicView.Core.ViewModels;
 using PicView.Core.FileAssociations;
+using PicView.Core.ViewModels;
 using PicView.Core.WindowsNT.FileAssociation;
 using R3;
 
@@ -14,78 +14,24 @@ namespace PicView.Avalonia.Win32.Views;
 
 public partial class SettingsWindow : GenericWindow
 {
-    
     public SettingsWindow(SettingsWindowConfig config)
     {
         InitializeComponent();
-        if (Settings.Theme.GlassTheme)
+        if (!Settings.Theme.Dark)
         {
-            SettingsView.Background = Brushes.Transparent;
-            
-            LogoBorder.Background = Brushes.Transparent;
-            LogoBorder.BorderThickness = new Thickness(0);
-
-            SettingsButton.Background = Brushes.Transparent;
-            SettingsButton.BorderThickness = new Thickness(0);
-
-            CloseButton.Background = Brushes.Transparent;
-            CloseButton.BorderThickness = new Thickness(0);
-
-            MinimizeButton.Background = Brushes.Transparent;
-            MinimizeButton.BorderThickness = new Thickness(0);
-
-            GoBackBorder.Background = Brushes.Transparent;
-            GoBackBorder.BorderThickness = new Thickness(0);
-            GoBackButton.Background = Brushes.Transparent;
-            GoBackButton.BorderThickness = new Thickness(0);
-
-            GoForwardBorder.Background = Brushes.Transparent;
-            GoForwardBorder.BorderThickness = new Thickness(0);
-            GoForwardButton.Background = Brushes.Transparent;
-            GoForwardButton.BorderThickness = new Thickness(0);
-
-            TitleText.Background = Brushes.Transparent;
-
-            SettingsButton.Background = Brushes.Transparent;
-            SettingsButton.BorderThickness = new Thickness(0);
-
-            if (SettingsButton.Content is Button settingsIcon)
-            {
-                settingsIcon.Background = Brushes.Transparent;
-                settingsIcon.BorderThickness = new Thickness(0);
-            }
-
-            if (!Application.Current.TryGetResource("SecondaryTextColor",
-                    Application.Current.RequestedThemeVariant, out var textColor))
-            {
-                return;
-            }
-
-            if (textColor is not Color color)
-            {
-                return;
-            }
-
-            TitleText.Foreground = new SolidColorBrush(color);
-            MinimizeButton.Foreground = new SolidColorBrush(color);
-            CloseButton.Foreground = new SolidColorBrush(color);
-        }
-        else if (!Settings.Theme.Dark)
-        {
-            SettingsButton.Background = Brushes.White;
-            if (!Application.Current.TryGetResource("MainBorderColor",
-                    Application.Current.RequestedThemeVariant, out var mbColor))
-            {
-                return;
-            }
-
-            if (mbColor is Color color)
+            if (Application.Current.TryGetResource("TitleBarBorderColor",
+                    Application.Current.RequestedThemeVariant, out var borderColor)
+                && borderColor is Color color)
             {
                 SettingsButton.BorderThickness = new Thickness(1, 0, 0, 0);
                 SettingsButton.BorderBrush = new SolidColorBrush(color);
             }
         }
-
+        else
+        {
+            SettingsRectangle.IsVisible = false;
+        }
+        ThemeManager.ApplyBackdrop(this, SettingsView);
         Loaded += delegate
         {
             SettingsView.Focus();
@@ -94,7 +40,8 @@ public partial class SettingsWindow : GenericWindow
                 return;
             }
             
-            core.SettingsViewModel.RestoreLastTab(config.WindowProperties.LastTab);
+            core.SettingsViewModel.RestoreLastTab(config.WindowProperties.LastTab, config.WindowProperties.ScrollOffset);
+            SettingsView.ScrollToPendingOffset();
 
             GoForwardButton.Command = core.SettingsViewModel?.GoForwardCommand;
             GoBackButton.Command = core.SettingsViewModel?.GoBackCommand;

@@ -1,0 +1,108 @@
+﻿<UserControl
+    Focusable="False"
+    x:Class="PicView.Avalonia.Views.Components.ZoomPreviewer"
+    x:DataType="vm:TabViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <converters:DisplayableConverter x:Key="DisplayableConverter" />
+        <converters:SideBySideDockConverter x:Key="SideBySideDockConverter" />
+    </UserControl.Resources>
+    <Border
+        Background="{DynamicResource PopUpBackgroundColor}"
+        BorderBrush="{DynamicResource PopUpMainBorderColor}"
+        BorderThickness="1"
+        CornerRadius="6,6,1,1"
+        x:Name="MainBorder">
+        <StackPanel>
+
+            <Border
+                Background="{DynamicResource MenuButtonBackground}"
+                BorderBrush="{DynamicResource MenuBorderColor}"
+                BorderThickness="0,0,1,1"
+                CornerRadius="6,6,1,1">
+                <Grid ColumnDefinitions="*,*">
+                    <customControls:IconButton
+                        Background="Transparent"
+                        Classes="hover"
+                        Command="{CompiledBinding ParentWindowContext.RunActionCommand}"
+                        CommandParameter="{x:Static keybindings:Actions.ResetZoom}"
+                        CornerRadius="6,0,0,0"
+                        Foreground="{DynamicResource MainTextColor}"
+                        Grid.Column="0"
+                        Height="25"
+                        Icon="{StaticResource RefreshCcwOff}"
+                        IconHeight="15"
+                        IconWidth="15"
+                        IsEnabled="{CompiledBinding ParentWindowContext.Availability.CanResetZoom.Value,
+                                                    Mode=OneWay}"
+                        MinWidth="25"
+                        Padding="1"
+                        ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.ResetZoom.Value}"
+                        x:Name="ResetZoomButton" />
+
+                    <customControls:IconButton
+                        Background="Transparent"
+                        Classes="hover"
+                        CornerRadius="0,6,0,0"
+                        Data="{StaticResource CloseGeometry}"
+                        Foreground="{DynamicResource MainTextColor}"
+                        Grid.Column="1"
+                        Height="25"
+                        IconHeight="12"
+                        IconWidth="12"
+                        MinWidth="25"
+                        Padding="1"
+                        ToolTip.Tip="{CompiledBinding ParentWindowContext.Translation.Close.Value}"
+                        x:Name="CloseButton" />
+                </Grid>
+            </Border>
+
+            <LayoutTransformControl>
+                <LayoutTransformControl.LayoutTransform>
+                    <RotateTransform Angle="{CompiledBinding Orientation.Degrees.Value}" />
+                </LayoutTransformControl.LayoutTransform>
+                <LayoutTransformControl.RenderTransform>
+                    <ScaleTransform ScaleX="{Binding Orientation.ScaleX.Value}" />
+                </LayoutTransformControl.RenderTransform>
+                <Panel>
+                    <DockPanel
+                        HorizontalAlignment="Center"
+                        LastChildFill="False"
+                        VerticalAlignment="Center">
+                        <customControls:PicBox
+                            DockPanel.Dock="{CompiledBinding ParentWindowContext.AppSettings.IsSideBySideRightToLeft,
+                                                             Mode=OneWay,
+                                                             Converter={StaticResource SideBySideDockConverter}}"
+                            ImageType="{Binding ImageType.Value}"
+                            Source="{CompiledBinding Image.Value,
+                                                     Converter={StaticResource DisplayableConverter}}"
+                            x:Name="OverlayImage" />
+                        <customControls:PicBox
+                            DockPanel.Dock="{CompiledBinding ParentWindowContext.AppSettings.IsSideBySideRightToLeft,
+                                                             Mode=OneWay,
+                                                             Converter={StaticResource SideBySideDockConverter},
+                                                             ConverterParameter=Secondary}"
+                            ImageType="{Binding SecondaryImageType.Value}"
+                            IsVisible="{CompiledBinding ParentWindowContext.WindowSettings.IsSideBySide.Value,
+                                                        Mode=OneWay}"
+                            Source="{CompiledBinding SecondaryImage.Value,
+                                                     Converter={StaticResource DisplayableConverter}}"
+                            x:Name="SecondaryOverlayImage" />
+                    </DockPanel>
+                    <Canvas x:Name="OverlayCanvas">
+                        <Rectangle
+                            Fill="Transparent"
+                            Stroke="{DynamicResource AccentColor}"
+                            StrokeThickness="2"
+                            x:Name="ViewportBorder" />
+                    </Canvas>
+                </Panel>
+            </LayoutTransformControl>
+        </StackPanel>
+    </Border>
+</UserControl>

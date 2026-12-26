@@ -13,6 +13,13 @@ public static class ImageTitleFormatter
 {
     private const int NormalZoomLevel = 100;
     private const int NoZoomLevel = 0;
+    private const string AppNameSuffix = " - " + StringExtensions.AppName;
+
+    /// <summary>
+    /// What comes before an image's size. After a Hebrew or Arabic word the width would be ordered with that word,
+    /// apart from the height, as in "x 300 400". A left-to-right mark, which is invisible, keeps the size together.
+    /// </summary>
+    private static string SizeStart => TranslationManager.IsRightToLeft ? " (\u200E" : " (";
     
     /// <summary>
     /// Generates window title strings based on provided image and display-related metadata.
@@ -29,39 +36,41 @@ public static class ImageTitleFormatter
     /// </summary>
     public static WindowTitles GenerateTitleStrings(string displayName, ImageTitleInfo info, int zoom)
     {
+        // Everything after the name is the same in all three titles. It is built once, with the aspect ratio and
+        // the file size written straight into the builder, and each title is then one allocation
         using var sb = ZString.CreateStringBuilder(true);
 
-        sb.Append(displayName);
         sb.Append(' ');
         sb.Append(info.Index + 1);
         sb.Append('/');
         sb.Append(info.FileCount);
         sb.Append(' ');
         sb.Append(info.FileCount == 1 ? TranslationManager.Translation?.File : TranslationManager.Translation?.Files);
-        sb.Append(" (");
+        sb.Append(SizeStart);
         sb.Append(info.Width);
         sb.Append(" x ");
         sb.Append(info.Height);
-        sb.Append(AspectRatioFormatter.FormatAspectRatio(info.Width, info.Height));
+        sb.Advance(WriteAspectRatio(sb.GetSpan(AspectRatioFormatter.MaxAspectRatioLength), info.Width, info.Height));
         sb.Append(") "); 
         if (info.FileInfo is not null && info.FileInfo.Exists)
         {
-            sb.Append(info.FileInfo.Length.GetReadableFileSize());
+            sb.Advance(WriteFileSize(sb.GetSpan(FileExtensions.MaxReadableFileSizeLength), info.FileInfo.Length));
         }
 
-        var zoomString = FormatZoomPercentage(zoom);
-        if (zoomString is not null)
-        {
-            sb.Append(", ");
-            sb.Append(zoomString);
-        }
+        sb.Advance(WriteZoomPercentage(sb.GetSpan(MaxZoomLength), zoom));
 
-        var baseTitle = sb.ToString();
+        var details = sb.AsSpan();
+        var name = info.FileInfo.Name;
+        var shownName = LeftToRightText.Isolate(displayName);
+        var baseTitle = string.Concat(shownName, details);
+        var fullTitle = string.Concat(shownName, details, AppNameSuffix);
 
-        sb.Append(" - ");
-        sb.Append(StringExtensions.AppName);
-        var fullTitle = sb.ToString();
-        var filePathTitle = baseTitle.Replace(info.FileInfo.Name, info.FileInfo.FullName);
+        // The full-path title is the base title with the name replaced by the path. When the title starts with the
+        // name and the details do not hold it too, that is the path followed by the details, with nothing to search
+        var filePathTitle = string.Equals(displayName, name, StringComparison.Ordinal) &&
+                            !details.Contains(name, StringComparison.Ordinal)
+            ? string.Concat(LeftToRightText.Isolate(info.FileInfo.FullName), details)
+            : baseTitle.Replace(name, info.FileInfo.FullName);
 
         return new WindowTitles
         {
@@ -84,56 +93,58 @@ public static class ImageTitleFormatter
         using var sb = ZString.CreateStringBuilder(true);
 
         // First image details
-        sb.Append(first.FileInfo.Name);
-        sb.Append(" (");
+        var firstName = LeftToRightText.Isolate(first.FileInfo.Name);
+        var secondName = LeftToRightText.Isolate(second.FileInfo.Name);
+        sb.Append(firstName);
+        sb.Append(SizeStart);
         sb.Append(first.Width);
         sb.Append(" x ");
         sb.Append(first.Height);
-        sb.Append(AspectRatioFormatter.FormatAspectRatio(first.Width, first.Height));
+        sb.Advance(WriteAspectRatio(sb.GetSpan(AspectRatioFormatter.MaxAspectRatioLength), first.Width, first.Height));
         sb.Append(") ");
-        sb.Append(first.FileInfo.Length.GetReadableFileSize());
+        sb.Advance(WriteFileSize(sb.GetSpan(FileExtensions.MaxReadableFileSizeLength), first.FileInfo.Length));
 
         // Separator
         sb.Append(" \u21dc || \u21dd ");
 
         // Second image details
-        sb.Append(second.FileInfo.Name);
-        sb.Append(" (");
+        var secondNameStart = sb.Length;
+        sb.Append(secondName);
+        sb.Append(SizeStart);
         sb.Append(second.Width);
         sb.Append(" x ");
         sb.Append(second.Height);
-        sb.Append(AspectRatioFormatter.FormatAspectRatio(second.Width, second.Height));
+        sb.Advance(WriteAspectRatio(sb.GetSpan(AspectRatioFormatter.MaxAspectRatioLength), second.Width, second.Height));
         sb.Append(") ");
         if (second.FileInfo is not null)
         {
-            sb.Append(second.FileInfo.Length.GetReadableFileSize());
+            sb.Advance(WriteFileSize(sb.GetSpan(FileExtensions.MaxReadableFileSizeLength), second.FileInfo.Length));
         }
 
         // File count group
         sb.Append(" [");
-        sb.Append(first.Index);
+        sb.Append(first.Index + 1);
         sb.Append(" & ");
-        sb.Append(second.Index);
+        sb.Append(second.Index + 1);
         sb.Append(" / ");
         sb.Append(filesList.Count);
         sb.Append(' ');
         sb.Append(filesList.Count == 1 ? TranslationManager.Translation?.File : TranslationManager.Translation?.Files);
         sb.Append(']');
         
-        var zoomString = FormatZoomPercentage(zoom);
-        if (zoomString is not null)
-        {
-            sb.Append(", ");
-            sb.Append(zoomString);
-        }
+        sb.Advance(WriteZoomPercentage(sb.GetSpan(MaxZoomLength), zoom));
 
-        var baseTitle = sb.ToString();
-        var fullTitle = $"{baseTitle} - {StringExtensions.AppName}";
-        
-        // Construct FilePathTitle replacing the file names with their full paths
-        var filePathTitle = baseTitle;
-        filePathTitle = filePathTitle.Replace(first.FileInfo.Name, first.FileInfo.FullName);
-        filePathTitle = filePathTitle.Replace(second.FileInfo.Name, second.FileInfo.FullName);
+        var title = sb.AsSpan();
+        var baseTitle = title.ToString();
+        var fullTitle = string.Concat(title, AppNameSuffix);
+
+        // The full-path title is the base title with each name swapped for its path. The names sit where they were
+        // appended, so the title is put together around them in one go, with nothing to search for
+        var filePathTitle = string.Concat(
+            LeftToRightText.Isolate(first.FileInfo.FullName),
+            title[firstName.Length..secondNameStart],
+            LeftToRightText.Isolate(second.FileInfo.FullName),
+            title[(secondNameStart + secondName.Length)..]);
 
         return new WindowTitles
         {
@@ -163,21 +174,16 @@ public static class ImageTitleFormatter
         using var sb = ZString.CreateStringBuilder(true);
 
         // Build the base title (common parts)
-        sb.Append(name);
-        sb.Append(" (");
+        sb.Append(LeftToRightText.Isolate(name));
+        sb.Append(SizeStart);
         sb.Append(width);
         sb.Append(" x ");
         sb.Append(height);
-        sb.Append(AspectRatioFormatter.FormatAspectRatio(width, height));
+        sb.Advance(WriteAspectRatio(sb.GetSpan(AspectRatioFormatter.MaxAspectRatioLength), width, height));
         sb.Append(") "); 
 
         // Add zoom information if applicable
-        var zoomString = FormatZoomPercentage(zoomValue);
-        if (zoomString is not null)
-        {
-            sb.Append(", ");
-            sb.Append(zoomString);
-        }
+        sb.Advance(WriteZoomPercentage(sb.GetSpan(MaxZoomLength), zoomValue));
 
         var baseTitle = sb.ToString(); // Save the base title (without AppName)
 
@@ -192,14 +198,48 @@ public static class ImageTitleFormatter
         };
     }
     
+    // ", " and "%" around a double, which is at most 24 characters
+    private const int MaxZoomLength = 32;
+
     /// <summary>
-    /// Formats the zoom percentage for display, omitting the zoom information if it's 0 or 100%.
+    /// Writes ", {zoom}%", or nothing when the zoom is 0 or 100%, and returns the number of characters written.
     /// </summary>
-    /// <param name="zoomValue">The current zoom level of the image as a double value.</param>
-    /// <returns>A formatted string representing the zoom percentage, or null if the zoom is 0 or 100%.</returns>
-    private static string? FormatZoomPercentage(int zoomValue)
+    private static int WriteZoomPercentage(Span<char> destination, int zoomValue)
     {
-        return zoomValue is NoZoomLevel or NormalZoomLevel ? null : StringExtensions.CombineWithPercentage(zoomValue);
+        if (zoomValue is NoZoomLevel or NormalZoomLevel)
+        {
+            return 0;
+        }
+
+        destination[0] = ',';
+        destination[1] = ' ';
+        // Formatted as StringExtensions.CombineWithPercentage does
+        if (!((double)zoomValue).TryFormat(destination[2..], out var written))
+        {
+            return 2;
+        }
+
+        destination[2 + written] = '%';
+        return written + 3;
     }
 
+    /// <summary>
+    /// Writes what <see cref="AspectRatioFormatter.FormatAspectRatio"/> returns, without the string in between,
+    /// and returns the number of characters written.
+    /// </summary>
+    private static int WriteAspectRatio(Span<char> destination, uint width, uint height)
+    {
+        AspectRatioFormatter.TryFormatAspectRatio(width, height, destination, out var written);
+        return written;
+    }
+
+    /// <summary>
+    /// Writes what <see cref="FileExtensions.GetReadableFileSize"/> returns, without the string in between,
+    /// and returns the number of characters written.
+    /// </summary>
+    private static int WriteFileSize(Span<char> destination, long fileSize)
+    {
+        fileSize.TryFormatReadableFileSize(destination, out var written);
+        return written;
+    }
 }

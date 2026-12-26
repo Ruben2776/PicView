@@ -1,0 +1,91 @@
+<!--  Turns clockwise in every language  -->
+<UserControl
+    FlowDirection="LeftToRight"
+    x:Class="PicView.Avalonia.Views.UC.Decorations.SpinWaiter"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Styles>
+        <Style Selector="decorations|SpinWaiter">
+            <Style.Setters>
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <DoubleTransition Duration="0:0:0.35" Property="Opacity" />
+                    </Transitions>
+                </Setter>
+            </Style.Setters>
+            <Style.Animations>
+                <Animation
+                    Duration="0:0:1.5"
+                    FillMode="None"
+                    IterationCount="INFINITE"
+                    PlaybackDirection="Normal">
+                    <Animation.Easing>
+                        <QuadraticEaseInOut />
+                    </Animation.Easing>
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="30%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+            <Setter Property="Template">
+                <ControlTemplate>
+
+                    <Arc
+                        Height="52"
+                        Name="PART_Arc"
+                        StartAngle="270"
+                        Stretch="None"
+                        Stroke="{DynamicResource AccentColor}"
+                        StrokeJoin="Round"
+                        StrokeLineCap="Round"
+                        StrokeThickness="4"
+                        SweepAngle="30"
+                        Width="52">
+
+                        <Arc.Transitions>
+                            <Transitions>
+                                <DoubleTransition
+                                    Duration="0:0:0.8"
+                                    Easing="CircularEaseOut"
+                                    Property="SweepAngle" />
+                            </Transitions>
+                        </Arc.Transitions>
+                    </Arc>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="decorations|SpinWaiter /template/ Arc">
+
+            <Style.Animations>
+                <Animation
+                    Duration="0:0:1.5"
+                    Easing="QuadraticEaseInOut"
+                    FillMode="None"
+                    IterationCount="INFINITE"
+                    PlaybackDirection="Normal">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="SweepAngle" Value="60" />
+                    </KeyFrame>
+
+                    <KeyFrame Cue="50%">
+                        <Setter Property="SweepAngle" Value="250" />
+                    </KeyFrame>
+
+                    <KeyFrame Cue="100%">
+                        <Setter Property="SweepAngle" Value="60" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+</UserControl>

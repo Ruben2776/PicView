@@ -1,0 +1,127 @@
+﻿<customControls:AnimatedPopUp
+    x:Class="PicView.Avalonia.Views.UC.PopUps.ToolbarButtonPickerDialog"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Background="{DynamicResource BottomBarBackgroundColor}" CornerRadius="8">
+        <Panel>
+
+            <StackPanel Orientation="Horizontal">
+                <!--  Filter  -->
+                <Panel
+                    HorizontalAlignment="Left"
+                    Margin="5,9,0,0"
+                    VerticalAlignment="Top">
+
+                    <Image
+                        Height="14"
+                        HorizontalAlignment="Left"
+                        Margin="15,0,0,0"
+                        Source="{StaticResource SearchImage}"
+                        Width="14" />
+
+                    <TextBox
+                        Background="Transparent"
+                        BorderBrush="Transparent"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        FontFamily="/Assets/Fonts/Roboto-Regular.ttf#Roboto"
+                        Foreground="{DynamicResource MainTextColor}"
+                        Padding="35,7,4,7"
+                        PlaceholderText="{CompiledBinding Translation.Filter.Value,
+                                                          Mode=OneWay}"
+                        VerticalAlignment="Center"
+                        Width="270"
+                        x:Name="FilterBox" />
+
+                    <!--  clear  -->
+                    <customControls:IconButton
+                        Classes="altHover"
+                        Data="{StaticResource CloseGeometry}"
+                        Foreground="{DynamicResource MainTextColorFaded}"
+                        HorizontalAlignment="Right"
+                        IconHeight="12"
+                        IconWidth="12"
+                        Padding="10,3,10,3"
+                        x:Name="ClearButton" />
+                </Panel>
+
+            </StackPanel>
+
+            <!--  Close  -->
+            <customControls:IconButton
+                Background="{DynamicResource BottomBarBackgroundColor}"
+                BorderBrush="{DynamicResource BottomBarBorderColor}"
+                BorderThickness="1"
+                Classes="hover"
+                CornerRadius="50"
+                Data="{StaticResource CloseGeometry}"
+                Focusable="True"
+                Foreground="{DynamicResource MainTextColor}"
+                Height="50"
+                HorizontalAlignment="Right"
+                IconHeight="18"
+                IconWidth="18"
+                IsTabStop="True"
+                Margin="0,-15,-10,0"
+                VerticalAlignment="Top"
+                Width="50"
+                ZIndex="1"
+                x:Name="CloseButton" />
+
+            <DockPanel Margin="0,35,0,0">
+
+                <!--  Header  -->
+                <TextBlock
+                    Classes="txt bold"
+                    DockPanel.Dock="Top"
+                    HorizontalAlignment="Center"
+                    Margin="65,15"
+                    Text="{CompiledBinding Translation.CustomizeToolbarButtons.Value,
+                                           Mode=OneWay}" />
+
+                <!--  Hint  -->
+                <TextBlock
+                    Classes="txt"
+                    DockPanel.Dock="Top"
+                    HorizontalAlignment="Center"
+                    Margin="65,0,65,15"
+                    Text="{CompiledBinding Translation.ToolbarButtonPickerHint.Value,
+                                           Mode=OneWay}" />
+
+                <customControls:AutoScrollViewer
+                    DockPanel.Dock="Top"
+                    Margin="5,0,5,5"
+                    Theme="{StaticResource Inline}">
+
+                    <!--  Buttons  -->
+                    <WrapPanel
+                        ItemSpacing="30"
+                        ItemsAlignment="Center"
+                        LineSpacing="30"
+                        Margin="10"
+                        Orientation="Horizontal"
+                        x:Name="ButtonPickerPanel" />
+                </customControls:AutoScrollViewer>
+
+                <!--  Reset to default  -->
+                <Button
+                    Background="{DynamicResource ToolWindowButtonBackground}"
+                    BorderBrush="{DynamicResource ToolWindowButtonBorderColor}"
+                    BorderThickness="1"
+                    Classes="ToolButtonHover"
+                    CornerRadius="4"
+                    DockPanel.Dock="Bottom"
+                    HorizontalAlignment="Center"
+                    Margin="5,15"
+                    Padding="10"
+                    VerticalAlignment="Center"
+                    x:Name="ResetButton">
+                    <TextBlock Classes="txt" Text="{Binding Translation.ResetButtonText.Value}" />
+                </Button>
+            </DockPanel>
+        </Panel>
+    </Border>
+</customControls:AnimatedPopUp>

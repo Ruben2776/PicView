@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using ImageMagick;
 using PicView.Core.BatchResize;
 using PicView.Core.Localization;
@@ -55,12 +56,12 @@ public class BatchResizeViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Prefill_WithAFile_ListsItsFolderAndSizesToTheImage()
+    public async Task PrefillAsync_WithAFile_ListsItsFolderAndSizesToTheImage()
     {
         var file = new FileInfo(Path.Combine(_folder, "photo.png"));
         using var vm = CreateViewModel(getFiles: _ => [file, new FileInfo(Path.Combine(_folder, "other.png"))]);
 
-        vm.Prefill(file, 200, 100);
+        await vm.PrefillAsync(file, 200, 100);
 
         Assert.Equal(2, vm.SelectedFiles.Value.Count);
         Assert.Equal(Path.Combine(_folder, TranslationManager.Translation.BatchResize!), vm.OutputFolder.Value);
@@ -68,10 +69,10 @@ public class BatchResizeViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Width_WhileKeepingAspectRatio_SetsTheHeightFromTheImagesRatio()
+    public async Task Width_WhileKeepingAspectRatio_SetsTheHeightFromTheImagesRatio()
     {
         using var vm = CreateViewModel();
-        vm.Prefill(null, 200, 100);
+        await vm.PrefillAsync(null, 200, 100);
 
         vm.Width.Value = 100;
 
@@ -79,10 +80,10 @@ public class BatchResizeViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Height_WithoutKeepingAspectRatio_LeavesTheWidth()
+    public async Task Height_WithoutKeepingAspectRatio_LeavesTheWidth()
     {
         using var vm = CreateViewModel();
-        vm.Prefill(null, 200, 100);
+        await vm.PrefillAsync(null, 200, 100);
         vm.IsKeepingAspectRatio.Value = false;
 
         vm.Height.Value = 10;
@@ -257,10 +258,78 @@ public class BatchResizeViewModelTests : IDisposable
         await finished.Task.WaitAsync(TimeSpan.FromSeconds(45), TestContext.Current.CancellationToken);
     }
 
+    [AvaloniaFact]
+    public async Task SelectAndAddFolder_FilesListedOffTheUIThread_AddsThemOnTheUIThread()
+    {
+        var file = new FileInfo(Path.Combine(_folder, "photo.png"));
+        // Listed as the app lists, finishing on a pool thread
+        using var vm = CreateViewModel(listFiles: async _ =>
+        {
+            await Task.Delay(10).ConfigureAwait(false);
+            return [file];
+        });
+        var added = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.SelectedFiles.Value.CollectionChanged += (_, _) => added.TrySetResult(Dispatcher.UIThread.CheckAccess());
+
+        vm.SelectAndAddFolderCommand.Execute(Unit.Default);
+
+        Assert.True(await added.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Equal([file], vm.SelectedFiles.Value);
+    }
+
+    [AvaloniaFact]
+    public async Task SelectAndAddFile_SeveralPickedOffTheUIThread_AddsAllOnTheUIThread()
+    {
+        var first = Path.Combine(_folder, "a.png");
+        var second = Path.Combine(_folder, "b.jpg");
+        // Picked as the app picks, finishing on a pool thread
+        using var vm = CreateViewModel(selectFiles: async () =>
+        {
+            await Task.Delay(10).ConfigureAwait(false);
+            return [first, second];
+        });
+        var onUIThread = new List<bool>();
+        var added = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.SelectedFiles.Value.CollectionChanged += (_, _) =>
+        {
+            onUIThread.Add(Dispatcher.UIThread.CheckAccess());
+            if (onUIThread.Count == 2)
+            {
+                added.TrySetResult();
+            }
+        };
+
+        vm.SelectAndAddFileCommand.Execute(Unit.Default);
+
+        await added.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.All(onUIThread, Assert.True);
+        Assert.Equal([first, second], vm.SelectedFiles.Value.Select(static f => f.FullName));
+    }
+
+    [Fact]
+    public async Task PrefillAsync_AFileAddedWhileTheFolderLists_IsKept()
+    {
+        var shown = new FileInfo(Path.Combine(_folder, "photo.png"));
+        var added = new FileInfo(Path.Combine(_folder, "added.png"));
+        var listing = new TaskCompletionSource<IReadOnlyList<FileInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var vm = CreateViewModel(listFiles: _ => new ValueTask<IReadOnlyList<FileInfo>>(listing.Task));
+
+        var prefilling = vm.PrefillAsync(shown, 200, 100);
+        // The user adds a file before the folder around the shown one is listed, as the file manager may be slow
+        vm.SelectedFiles.Value.Add(added);
+        listing.SetResult([shown, new FileInfo(Path.Combine(_folder, "other.png"))]);
+        await prefilling;
+
+        Assert.Contains(added, vm.SelectedFiles.Value);
+    }
+
     private BatchResizeViewModel CreateViewModel(Properties? remembered = null,
-        Func<FileInfo, List<FileInfo>>? getFiles = null) =>
-        new(() => Task.FromResult(_folder), () => Task.FromResult<string?>(null), getFiles ?? (_ => []),
-            _located.Add, remembered ?? new Properties());
+        Func<FileInfo, IReadOnlyList<FileInfo>>? getFiles = null,
+        Func<FileInfo, ValueTask<IReadOnlyList<FileInfo>>>? listFiles = null,
+        Func<Task<IReadOnlyList<string>>>? selectFiles = null) =>
+        new(() => Task.FromResult(_folder), selectFiles ?? (() => Task.FromResult<IReadOnlyList<string>>([])),
+            listFiles ?? (file => ValueTask.FromResult(getFiles?.Invoke(file) ?? [])), _located.Add,
+            remembered ?? new Properties());
 
     private FileInfo CreateImage(string name)
     {

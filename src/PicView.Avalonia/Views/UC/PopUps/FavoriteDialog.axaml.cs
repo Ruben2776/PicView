@@ -67,7 +67,7 @@ public partial class FavoriteDialog : AnimatedPopUp
         }
 
         vm.Favorites ??= new FavoritesViewModel(vm);
-        vm.Favorites.AddFromFolderCommand.SubscribeAwait(async (_, _) =>
+        vm.Favorites.AddFromFolderCommand.SubscribeAwait(this, static async (_, self, _) =>
         {
             var directory = await FilePicker.SelectDirectory().ConfigureAwait(false);
             if (directory is null)
@@ -75,11 +75,11 @@ public partial class FavoriteDialog : AnimatedPopUp
                 return;
             }
 
-            await Dispatcher.InvokeAsync(() =>
+            await self.Dispatcher.InvokeAsync(() =>
             {
-                PathBox.Text = directory;
+                self.PathBox.Text = directory;
             });
-        }, DebugHelper.LogError(nameof(FavoriteDialog), nameof(vm.Favorites.AddFromFolderCommand))
+        }, DebugHelper.LogError<FavoriteDialog>(nameof(FavoriteDialog), nameof(vm.Favorites.AddFromFolderCommand))
             , AwaitOperation.Drop).AddTo(ref _disposables);
 
         SaveButton.AddHandler(Button.ClickEvent, ApplyButtonOnClick);

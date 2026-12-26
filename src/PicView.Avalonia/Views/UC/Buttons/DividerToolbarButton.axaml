@@ -1,0 +1,18 @@
+﻿<customControls:IconButton
+    Background="{DynamicResource BottomBarToolBtnBackground}"
+    BorderBrush="{DynamicResource BottomBarButtonBorderColor}"
+    BorderThickness="1"
+    Foreground="{DynamicResource BottomBarForegroundColor}"
+    Height="{CompiledBinding BottombarHeight.Value}"
+    Icon="{StaticResource SeparatorVerticalImage}"
+    IconHeight="16"
+    IconWidth="16"
+    IsHitTestVisible="False"
+    IsTabStop="False"
+    Width="100"
+    x:Class="PicView.Avalonia.Views.UC.Buttons.DividerToolbarButton"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" />

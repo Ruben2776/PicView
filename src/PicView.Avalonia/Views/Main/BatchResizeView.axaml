@@ -21,7 +21,7 @@
                 CornerRadius="6">
                 <Border.ContextMenu>
                     <ContextMenu>
-                        <customControls:StyledMenuItem Header="{CompiledBinding Translation.Cancel, Mode=OneWay}">
+                        <customControls:StyledMenuItem Header="{CompiledBinding Translation.Cancel.Value, Mode=OneWay}">
                             <MenuItem.Icon>
                                 <Path Classes="RestorePath" />
                             </MenuItem.Icon>
@@ -37,11 +37,15 @@
                                         Margin="0,5"
                                         Background="Transparent"
                                         Classes="txt"
+                                        FlowDirection="LeftToRight"
+                                        HorizontalAlignment="Left"
                                         Text="{Binding FileName}" />
                                     <TextBlock
                                         Grid.Column="1"
                                         Background="Transparent"
                                         Classes="txt"
+                                        FlowDirection="LeftToRight"
+                                        HorizontalAlignment="Left"
                                         Foreground="Red"
                                         Text="{Binding OldSize}"
                                         TextDecorations="StrikeThrough" />
@@ -49,6 +53,8 @@
                                         Grid.Column="2"
                                         Background="Transparent"
                                         Classes="txt"
+                                        FlowDirection="LeftToRight"
+                                        HorizontalAlignment="Left"
                                         Foreground="ForestGreen"
                                         Text="{Binding NewSize}" />
                                 </Grid>
@@ -160,7 +166,7 @@
                             <TextBlock
                                 Margin="0,5,0,0"
                                 Classes="txt"
-                                Text="{CompiledBinding Translation.SelectFiles}"
+                                Text="{CompiledBinding Translation.SelectFiles.Value}"
                                 TextAlignment="Center" />
                         </StackPanel>
                     </TabItem.Header>
@@ -179,7 +185,7 @@
                             <TextBlock
                                 Margin="0,5,0,0"
                                 Classes="txt"
-                                Text="{CompiledBinding Translation.ResizeSettings}"
+                                Text="{CompiledBinding Translation.ResizeSettings.Value}"
                                 TextAlignment="Center" />
                         </StackPanel>
                     </TabItem.Header>
@@ -198,7 +204,7 @@
                             <TextBlock
                                 Margin="0,5,0,0"
                                 Classes="txt"
-                                Text="{CompiledBinding Translation.Thumbnail}"
+                                Text="{CompiledBinding Translation.Thumbnail.Value}"
                                 TextAlignment="Center" />
                         </StackPanel>
                     </TabItem.Header>
@@ -225,7 +231,7 @@
                     IconHeight="16"
                     IconMargin="5,0,10,0"
                     IconWidth="16"
-                    Text="{CompiledBinding Translation.AddFiles}" />
+                    Text="{CompiledBinding Translation.AddFiles.Value}" />
                 <customControls:TextIconButton
                     x:Name="AddFolderButton"
                     Padding="7"
@@ -238,7 +244,7 @@
                     IconHeight="16"
                     IconMargin="5,0,10,0"
                     IconWidth="16"
-                    Text="{CompiledBinding Translation.AddFolder}" />
+                    Text="{CompiledBinding Translation.AddFolder.Value}" />
 
             </StackPanel>
 
@@ -305,7 +311,7 @@
                             <TextBlock
                                 Classes="txt"
                                 Foreground="{DynamicResource MainTextColorFaded}"
-                                Text="{CompiledBinding Translation.Files}" />
+                                Text="{CompiledBinding Translation.Files.Value}" />
                         </StackPanel>
 
                         <!--  clear  -->
@@ -361,6 +367,8 @@
                                             <TextBlock
                                                 Margin="10,0"
                                                 Classes="txt"
+                                                FlowDirection="LeftToRight"
+                                                HorizontalAlignment="Left"
                                                 Text="{Binding Name}" />
                                         </Button>
                                     </DockPanel>
@@ -395,6 +403,8 @@
                                             <TextBlock
                                                 Margin="10,0"
                                                 Classes="txt"
+                                                FlowDirection="LeftToRight"
+                                                HorizontalAlignment="Left"
                                                 Text="{Binding Name}" />
                                         </Button>
                                     </DockPanel>
@@ -445,6 +455,7 @@
                     MinWidth="252"
                     Classes="TStyle"
                     DockPanel.Dock="Left"
+                    FlowDirection="LeftToRight"
                     Text="{CompiledBinding BatchResize.OutputFolder.Value,
                                            Mode=TwoWay}" />
             </DockPanel>
@@ -469,7 +480,7 @@
                                                    Mode=OneWay}" />
                         <ComboBox
                             Width="252"
-                            Height="30"
+                            MinHeight="30"
                             Margin="10,0,0,0"
                             Padding="5,7,0,7"
                             Background="{DynamicResource ToolWindowButtonBackground}"
@@ -552,7 +563,7 @@
                                                    Mode=OneWay}" />
                         <ComboBox
                             Width="252"
-                            Height="30"
+                            MinHeight="30"
                             Margin="10,0,0,0"
                             Padding="5,7,0,7"
                             Background="{DynamicResource ToolWindowButtonBackground}"
@@ -588,11 +599,11 @@
                                                        Mode=TwoWay}" />
                         </StackPanel>
 
-                        <Image
-                            Width="12"
-                            Height="12"
+                        <TextBlock
                             Margin="15,0"
-                            Source="{StaticResource PercentageIcon}" />
+                            VerticalAlignment="Center"
+                            Classes="txt"
+                            Text="%" />
                     </StackPanel>
 
                     <!--  Width and height adjustment  -->
@@ -613,7 +624,6 @@
                                 Height="35"
                                 MinWidth="100"
                                 Margin="0"
-                                Background="{DynamicResource SecondaryBackgroundColor}"
                                 Classes="hover TStyle"
                                 CornerRadius="4"
                                 Foreground="{DynamicResource MainTextColor}"
@@ -658,7 +668,6 @@
                                 Height="35"
                                 MinWidth="100"
                                 Margin="0"
-                                Background="{DynamicResource SecondaryBackgroundColor}"
                                 Classes="hover TStyle"
                                 CornerRadius="4"
                                 Foreground="{DynamicResource MainTextColor}"
@@ -685,7 +694,6 @@
                             Height="35"
                             MinWidth="60"
                             Margin="0"
-                            Background="{DynamicResource SecondaryBackgroundColor}"
                             Classes="hover TStyle"
                             CornerRadius="4"
                             Foreground="{DynamicResource MainTextColor}"
@@ -711,7 +719,6 @@
                             Height="35"
                             MinWidth="60"
                             Margin="0"
-                            Background="{DynamicResource SecondaryBackgroundColor}"
                             Classes="hover TStyle"
                             CornerRadius="4"
                             Foreground="{DynamicResource MainTextColor}"
@@ -742,7 +749,7 @@
                                                    Mode=OneWay}" />
                         <ComboBox
                             Width="240"
-                            Height="30"
+                            MinHeight="30"
                             Margin="11,0,10,0"
                             Padding="5,7,0,7"
                             Background="{DynamicResource ToolWindowButtonBackground}"
@@ -790,7 +797,7 @@
                                                                    Mode=OneWay}" />
                                         <ComboBox
                                             Width="195"
-                                            Height="30"
+                                            MinHeight="30"
                                             Margin="6,0,10,0"
                                             Padding="5,7,0,7"
                                             Background="{DynamicResource ToolWindowButtonBackground}"
@@ -889,6 +896,7 @@
         </DockPanel>
 
         <Path
+            Classes="resizeGrip"
             Width="12"
             Height="12"
             Margin="0,0,5,-22"
@@ -898,8 +906,7 @@
             Fill="{DynamicResource BottomBarForegroundColor}"
             Stretch="Fill"
             Stroke="{DynamicResource BottomBarBorderColor}"
-            StrokeThickness="1"
-            WindowDecorationProperties.ElementRole="ResizeSE" />
+            StrokeThickness="1" />
     </Panel>
 
 </UserControl>

@@ -13,7 +13,7 @@ namespace PicView.Avalonia.Win32.WindowImpl;
 
 public class Win32WindowProvider : IWindowProvider
 {
-    public MainWindow CreateMainWindow(TabViewModel? firstTab = null) => new WinMainWindow(firstTab);
+    public MainWindow CreateMainWindow(TabViewModel? firstTab = null, WindowSettings? windowSettings = null) => new WinMainWindow(firstTab, windowSettings);
 
     public IWindowModeAdapter CreateWindowModeAdapter() => new Win32WindowModeAdapter();
 
@@ -23,9 +23,10 @@ public class Win32WindowProvider : IWindowProvider
     
     public Window CreateFileAssociationsWindow() => new FileAssociationWindow();
 
-    public Window CreateConvertWindow() => new ConvertWindow();
 
-    public Window CreateEffectsWindow() => new EffectsWindow();
+    public Window CreateCropWindow(MainWindowViewModel vm) => new CropWindow(vm);
+
+    public Window CreateEffectsWindow(MainWindowViewModel vm) => new EffectsWindow(vm);
 
     public Window CreateImageInfoWindow(MainWindowViewModel vm) => new ImageInfoWindow(vm);
 
@@ -39,8 +40,6 @@ public class Win32WindowProvider : IWindowProvider
 
     public ISystemPrinters CreateSystemPrinters() => new Win32Printers();
 
-    public async Task HandlePlatformUpdate(UpdateInfo updateInfo, string tempPath)
-    {
-        await WinUpdateHelper.HandleWindowsUpdate(updateInfo, tempPath);
-    }
+    public async Task HandlePlatformUpdate(UpdateInfo updateInfo, string tempPath) =>
+        await WinUpdateHelper.HandleWindowsUpdate(updateInfo, tempPath).ConfigureAwait(false);
 }

@@ -26,14 +26,16 @@
                                     x:Name="TickMark"
                                     Width="18"
                                     Height="18"
-                                    IsVisible="False"
+                                    IsHitTestVisible="False"
+                                    Opacity="0"
                                     Source="{StaticResource SquareCheckImage}" />
 
                                 <Image
                                     x:Name="indeterminateMark"
                                     Width="18"
                                     Height="18"
-                                    IsVisible="False"
+                                    IsHitTestVisible="False"
+                                    Opacity="0"
                                     Source="{StaticResource SquareImage}"
                                     Stretch="Fill" />
 
@@ -41,7 +43,8 @@
                                     x:Name="CrossMark"
                                     Width="18"
                                     Height="18"
-                                    IsVisible="False"
+                                    IsHitTestVisible="False"
+                                    Opacity="0"
                                     Source="{StaticResource SquareXImage}"
                                     Stretch="Fill" />
                             </Canvas>
@@ -61,37 +64,37 @@
 
         <Style Selector="^:checked">
             <Style Selector="^ /template/ Image#TickMark">
-                <Setter Property="IsVisible" Value="True" />
+                <Setter Property="Opacity" Value="1" />
             </Style>
             <Style Selector="^ /template/ Image#CrossMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
             <Style Selector="^ /template/ Image#indeterminateMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
         </Style>
 
         <Style Selector="^:unchecked">
             <Style Selector="^ /template/ Image#TickMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
             <Style Selector="^ /template/ Image#CrossMark">
-                <Setter Property="IsVisible" Value="True" />
+                <Setter Property="Opacity" Value="1" />
             </Style>
             <Style Selector="^ /template/ Image#indeterminateMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
         </Style>
 
         <Style Selector="^:indeterminate">
             <Style Selector="^ /template/ Image#TickMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
             <Style Selector="^ /template/ Image#CrossMark">
-                <Setter Property="IsVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
             </Style>
             <Style Selector="^ /template/ Image#indeterminateMark">
-                <Setter Property="IsVisible" Value="True" />
+                <Setter Property="Opacity" Value="1" />
             </Style>
         </Style>
 
@@ -100,7 +103,7 @@
                 <Animation IterationCount="1" Duration="{StaticResource ButtonHoverAnimationDuration}">
                     <KeyFrame>
                         <Setter Property="Background">
-                            <SolidColorBrush Color="{DynamicResource SecondaryBackgroundColor}" />
+                            <SolidColorBrush Color="{DynamicResource ToolWindowButtonBackground}" />
                         </Setter>
                     </KeyFrame>
                     <KeyFrame Cue="1">
@@ -117,24 +120,24 @@
                 <Animation IterationCount="1" Duration="{StaticResource ButtonHoverAnimationDuration}">
                     <KeyFrame>
                         <Setter Property="Background">
-                            <SolidColorBrush Color="{DynamicResource SecondaryBackgroundColor}" />
+                            <SolidColorBrush Color="{DynamicResource ToolWindowButtonBackground}" />
                         </Setter>
                         <Setter Property="BorderBrush">
-                            <SolidColorBrush Color="{DynamicResource OuterBorderColor}" />
+                            <SolidColorBrush Color="{DynamicResource ToolWindowButtonBorderColor}" />
                         </Setter>
                     </KeyFrame>
                     <KeyFrame Cue="1">
                         <Setter Property="Background">
-                            <SolidColorBrush Color="{DynamicResource AltBackgroundHoverColor}" />
+                            <SolidColorBrush Color="{DynamicResource ToolWindowButtonHover}" />
                         </Setter>
                         <Setter Property="BorderBrush">
-                            <SolidColorBrush Color="{DynamicResource SecondaryBorderColor}" />
+                            <SolidColorBrush Color="{DynamicResource ToolWindowButtonBorderHover}" />
                         </Setter>
                     </KeyFrame>
                 </Animation>
             </Style.Animations>
-            <Setter Property="Background" Value="{DynamicResource AltBackgroundHoverColor}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryBorderColor}" />
+            <Setter Property="Background" Value="{DynamicResource ToolWindowButtonHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ToolWindowButtonBorderHover}" />
         </Style>
         <Style Selector="^.noBorderHover:pointerover /template/ Border#border">
             <Style.Animations>
@@ -146,12 +149,12 @@
                     </KeyFrame>
                     <KeyFrame Cue="1">
                         <Setter Property="Background">
-                            <SolidColorBrush Color="{DynamicResource AltBackgroundHoverColor}" />
+                            <SolidColorBrush Color="{DynamicResource ToolWindowButtonHover}" />
                         </Setter>
                     </KeyFrame>
                 </Animation>
             </Style.Animations>
-            <Setter Property="Background" Value="{DynamicResource AltBackgroundHoverColor}" />
+            <Setter Property="Background" Value="{DynamicResource ToolWindowButtonHover}" />
         </Style>
         <Style Selector="^.hover:pressed  /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SecondaryAccentColor}" />

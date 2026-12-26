@@ -1,9 +1,6 @@
-using ImageMagick;
 using PicView.Core.ArchiveHandling;
-using PicView.Core.ImageDecoding;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
-using PicView.Core.Navigation.Interfaces;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -22,9 +19,8 @@ public class TabCanNavigateTests
     {
         ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
         SetDefaults();
-        _tab = new TabViewModel(null!,
-            TestTabServices.For(new SharedImageCache(f => ValueTask.FromResult(Model(f.Name))!), new ThumbnailCache(),
-                new MockThumbnailLoader()));
+        _tab = new TabViewModel(new MainWindowViewModel(null!, null!, null!, null!),
+            TestTabServices.For(new SharedImageCache(f => Model(f.Name)!)));
     }
 
     private static ImageModel Model(string name) => new()
@@ -86,7 +82,7 @@ public class TabCanNavigateTests
     [Fact]
     public void Looping_OneFile_BothFalse()
     {
-        Settings.UIProperties.Looping = true;
+        _tab.CurrentWindowSettings.CurrentValue!.IsLooping.Value = true;
 
         Browse("a.jpg");
 
@@ -95,24 +91,22 @@ public class TabCanNavigateTests
     }
 
     [Fact]
-    public void RefreshCanNavigate_LoopingOnAtLast_ForwardsTrue_ThenOffFalse()
+    public void Looping_TurnedOnAtLast_ForwardsTrue_ThenOffFalse()
     {
         var files = Browse("a.jpg", "b.jpg", "c.jpg");
         _tab.ImageIterator!.Initialize(files, 2);
 
-        Settings.UIProperties.Looping = true;
-        _tab.RefreshCanNavigate();
+        _tab.CurrentWindowSettings.CurrentValue!.IsLooping.Value = true;
         Assert.True(Forwards);
 
-        Settings.UIProperties.Looping = false;
-        _tab.RefreshCanNavigate();
+        _tab.CurrentWindowSettings.CurrentValue!.IsLooping.Value = false;
         Assert.False(Forwards);
     }
 
     [Fact]
     public void SideBySide_IndexOneOfThree_ForwardsFalse()
     {
-        Settings.ImageScaling.ShowImageSideBySide = true;
+        _tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = true;
         var files = Browse("a.jpg", "b.jpg", "c.jpg");
 
         _tab.ImageIterator!.Initialize(files, 1);
@@ -125,7 +119,7 @@ public class TabCanNavigateTests
     [Fact]
     public void SideBySide_TwoFilesAtFirst_BothFalse()
     {
-        Settings.ImageScaling.ShowImageSideBySide = true;
+        _tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = true;
 
         Browse("a.jpg", "b.jpg");
 
@@ -152,12 +146,12 @@ public class TabCanNavigateTests
         var files = Browse("a.jpg", "b.jpg", "c.jpg");
         _tab.ImageIterator!.Initialize(files, 1);
 
-        _tab.Crop = new CropViewModel();
+        _tab.Crop = new CropViewModel(_tab.Zoom, 2, 2);
         Assert.False(Forwards);
         Assert.False(Backwards);
 
         // The list changes during the crop, so the flags it gets back are the list's now, not the saved ones
-        _tab.ImageIterator.Insert(Model("0.jpg").FileInfo!, string.CompareOrdinal);
+        _tab.ImageIterator.Insert(Model("0.jpg").FileInfo!);
         _tab.Crop = null;
         Assert.Equal(2, _tab.NavigationIndex.CurrentValue);
         Assert.Equal(4, _tab.MaxIndex.CurrentValue);
@@ -198,7 +192,7 @@ public class TabCanNavigateTests
     {
         Browse("b.jpg", "c.jpg");
 
-        _tab.ImageIterator!.Insert(Model("a.jpg").FileInfo!, string.CompareOrdinal);
+        _tab.ImageIterator!.Insert(Model("a.jpg").FileInfo!);
 
         Assert.Equal(1, _tab.NavigationIndex.CurrentValue);
         Assert.Equal(3, _tab.MaxIndex.CurrentValue);
@@ -245,16 +239,6 @@ public class TabCanNavigateTests
         Assert.Equal(typeof(IReadOnlyBindableReactiveProperty<bool>), backwards);
     }
 
-    private sealed class MockThumbnailLoader : IThumbnailLoader
-    {
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, CoreViewModel core) => ValueTask.FromResult<object?>(null);
-
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null,
-            MagickImage? magick = null) => ValueTask.FromResult<object?>(null);
-
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
-    }
 
     private sealed class MockFrameProvider : FrameProvider
     {

@@ -23,8 +23,7 @@
         </StackPanel>
 
         <Border
-            Margin="0,10,0,0"
-            ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.StartUpSearchTags}"
+            Margin="0,10,0,0" ui:SearchProperties.Key="ApplicationStartup"
             Classes="searchBorder">
             <StackPanel>
                 <TextBlock
@@ -40,10 +39,11 @@
                     BorderThickness="1"
                     FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                     Foreground="{DynamicResource MainTextColor}"
-                    SelectedIndex="{CompiledBinding SettingsViewModel.StartUpIndex.Value,
+                    SelectedIndex="{CompiledBinding GlobalSettings.Extra.StartUpIndex.Value,
                                                     Mode=TwoWay}">
                     <ComboBoxItem Content="{CompiledBinding Translation.None.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
-                    <ComboBoxItem Content="{CompiledBinding Translation.OpenLastFile.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
+                    <ComboBoxItem Content="{CompiledBinding Translation.OpenLastFile.Value, Mode=OneWay}" IsEnabled="{CompiledBinding GlobalSettings.IsFileHistoryEnabled.Value}" Foreground="{DynamicResource MainTextColor}" />
+                    <ComboBoxItem Content="{CompiledBinding Translation.ContinueWhereYouLeftOff.Value, Mode=OneWay}" IsEnabled="{CompiledBinding GlobalSettings.IsFileHistoryEnabled.Value}" Foreground="{DynamicResource MainTextColor}" />
                 </ComboBox>
             </StackPanel>
         </Border>
@@ -55,49 +55,65 @@
             Text="{CompiledBinding Translation.FileManagement.Value,
                                    Mode=OneWay}" />
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.DeleteFileDialogSearchTags}" Classes="searchBorder">
+        <Border ui:SearchProperties.Key="ConfirmPermanentDelete" Classes="searchBorder">
             <StackPanel>
                 <customControls:TextToggleButton
                     x:Name="DeletingToggleButton"
                     Classes="MenuItemHover settingsToggleButton"
-                    IsChecked="{CompiledBinding SettingsViewModel.IsShowingPermanentDeletionDialog.Value,
+                    IsChecked="{CompiledBinding GlobalSettings.Extra.IsShowingPermanentDeletionDialog.Value,
                                                 Mode=TwoWay}"
                     Text="{CompiledBinding Translation.ShowConfirmationDialogWhenPermanentlyDeletingFile.Value,
                                            Mode=OneWay}" />
+            </StackPanel>
+        </Border>
 
+        <Border Classes="searchBorder" ui:SearchProperties.Key="ConfirmRecycle">
+            <StackPanel>
                 <customControls:TextToggleButton
                     x:Name="RecyclingToggleButton"
                     Classes="MenuItemHover settingsToggleButton"
-                    IsChecked="{CompiledBinding SettingsViewModel.IsShowingRecycleDialog.Value,
+                    IsChecked="{CompiledBinding GlobalSettings.Extra.IsShowingRecycleDialog.Value,
                                                 Mode=TwoWay}"
                     Text="{CompiledBinding Translation.ShowConfirmationDialogWhenMovingFileToRecycleBin.Value,
                                            Mode=OneWay}" />
             </StackPanel>
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.FileHistorySearchTags}" Classes="searchBorder">
+        <Border ui:SearchProperties.Key="RecycleOnSave" Classes="searchBorder">
+            <StackPanel>
+                <customControls:TextToggleButton
+                    x:Name="RecycleOnSaveToggleButton"
+                    Classes="MenuItemHover settingsToggleButton"
+                    IsChecked="{CompiledBinding GlobalSettings.Extra.IsRecyclingOnSave.Value,
+                                                Mode=TwoWay}"
+                    Text="{CompiledBinding Translation.RecycleFilesWhenSaving.Value,
+                                           Mode=OneWay}" />
+            </StackPanel>
+        </Border>
+
+        <Border ui:SearchProperties.Key="FileHistory" Classes="searchBorder">
             <customControls:TextToggleButton
                 x:Name="FileHistoryToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleFileHistory}"
-                IsChecked="{CompiledBinding SettingsViewModel.IsFileHistoryEnabled.Value,
+                IsChecked="{CompiledBinding GlobalSettings.IsFileHistoryEnabled.Value,
                                             Mode=OneWay}"
-                Text="{CompiledBinding Translation.ToggleFileHistory.Value,
+                Text="{CompiledBinding GlobalSettings.FileHistoryText.Value,
                                        Mode=OneWay}" />
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.FileHistorySearchTags}" Classes="searchBorder">
+        <Border ui:SearchProperties.Key="FullPathInTitleBar" Classes="searchBorder">
             <customControls:TextToggleButton
                 x:Name="ShowFullPathInTitleBarToggleButton"
                 Classes="MenuItemHover settingsToggleButton"
                 Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.ToggleShowFullPathInTitleBar}"
-                IsChecked="{CompiledBinding SettingsViewModel.IsShowingFullPathInTitleBar.Value,
+                IsChecked="{CompiledBinding GlobalSettings.IsShowingFullPathInTitleBar.Value,
                                             Mode=OneWay}"
                 Text="{CompiledBinding Translation.ShowFullPathInTitleBar.Value,
                                        Mode=OneWay}" />
         </Border>
 
-        <Border ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.WhenDeletingFileSearchTags}" Classes="searchBorder">
+        <Border ui:SearchProperties.Key="WhenDeletingFile" Classes="searchBorder">
             <StackPanel>
                 <TextBlock
                     Margin="0,20,0,10"
@@ -112,7 +128,7 @@
                     BorderThickness="1"
                     FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                     Foreground="{DynamicResource MainTextColor}"
-                    SelectedIndex="{CompiledBinding SettingsViewModel.DeletionIndex.Value,
+                    SelectedIndex="{CompiledBinding GlobalSettings.Extra.DeletionIndex.Value,
                                                     Mode=TwoWay}">
                     <ComboBoxItem Content="{CompiledBinding Translation.NavigateForwards.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
                     <ComboBoxItem Content="{CompiledBinding Translation.NavigateBackwards.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
@@ -120,4 +136,4 @@
             </StackPanel>
         </Border>
     </StackPanel>
-</UserControl>
+</UserControl>

@@ -4,6 +4,7 @@ using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
+using PicView.Core.Thumbnailing;
 using R3;
 
 namespace PicView.Core.ViewModels;
@@ -20,12 +21,18 @@ public class TabOverviewViewModel
 {
     public BindableReactiveProperty<ObservableCollection<TabViewModel>> Tabs { get; } = new([]);
     public BindableReactiveProperty<TabViewModel> ActiveTab { get; }
-    
+
+    /// <summary>
+    /// The active tab, given again each time another becomes active or it shows something else, and at once when
+    /// subscribed. Like <see cref="TabViewModel.Shown"/>, it fires on the thread that showed the image.
+    /// </summary>
+    public Observable<TabViewModel> ActiveTabShown { get; }
+
     // The services every Main Window shares, composed once at App Start
     private CoreViewModel? Core => _parentVm?.Core;
     public INavigationService? SharedNavigation => Core?.SharedNavigationService;
     public SharedImageCache? SharedCache => Core?.Services?.Cache;
-    public IThumbnailLoader? SharedThumbnailLoader => Core?.Services?.ThumbnailLoader;
+    public Thumbnails? SharedThumbnails => Core?.Services?.Thumbnails;
 
     private readonly ReactiveProperty<bool> _isTabStripShown = new(false);
 
@@ -38,6 +45,7 @@ public class TabOverviewViewModel
     // The Main Window these tabs belong to
     private readonly MainWindowViewModel _parentVm;
     private ITabHookups? _hookups;
+    private ITabViewFactory? _viewFactory;
     private bool _isTornDown;
 
     /// <param name="parentVm">The Main Window these tabs belong to.</param>
@@ -46,17 +54,47 @@ public class TabOverviewViewModel
     public TabOverviewViewModel(MainWindowViewModel parentVm, TabViewModel? firstTab = null)
     {
         _parentVm = parentVm;
+        _orders = parentVm?.Core?.Services?.Orders ?? new DirectoryOrders();
+
         if (firstTab is null)
         {
             ActiveTab = new BindableReactiveProperty<TabViewModel>(CreateInitialTab());
         }
         else
         {
+            Debug.Assert(parentVm != null);
             firstTab.ParentWindowContext = parentVm;
             Tabs.Value.Add(firstTab);
+            // Published once the tab is in this window's tabs, so what follows its window finds it there. Its views and
+            // hookups attach later, when the window gives them
+            firstTab.FollowWindow();
             ActiveTab = new BindableReactiveProperty<TabViewModel>(firstTab);
         }
         ActiveTab.Value.IsSelected = true;
+
+        // Shown is followed before the tab is given, so an image shown meanwhile is not missed
+        ActiveTabShown = ActiveTab
+            .Select(static tab => Observable.Merge(
+                tab.Shown.Select(tab, static (_, shown) => shown),
+                Observable.Return(tab)))
+            .Switch();
+
+        // The order of the directory the active tab lists, again when the tab, its directory or that directory's order
+        // changes. A tab that lists nothing has the Default File Order
+        _fileOrder = ActiveTab
+            .Select(static Observable<string?> (tab) => tab.Order.ListedDirectory)
+            .Switch()
+            .CombineLatest(_orders.Changed.Prepend(Unit.Default), (directory, _) => _orders.OrderOf(directory))
+            .ToReadOnlyReactiveProperty(_orders.OrderOf(ActiveTab.Value.Order.ListedDirectory.CurrentValue));
+        IsSortedByName = IsSortedBy(SortFilesBy.Name);
+        IsSortedByFileSize = IsSortedBy(SortFilesBy.FileSize);
+        IsSortedByCreationTime = IsSortedBy(SortFilesBy.CreationTime);
+        IsSortedByExtension = IsSortedBy(SortFilesBy.Extension);
+        IsSortedByLastAccessTime = IsSortedBy(SortFilesBy.LastAccessTime);
+        IsSortedByLastWriteTime = IsSortedBy(SortFilesBy.LastWriteTime);
+        IsSortedByRandomization = IsSortedBy(SortFilesBy.Random);
+        IsSortedByDate = IsSortedBy(SortFilesBy.Date);
+        IsAscending = _fileOrder.Select(static order => order.Ascending).ToReadOnlyBindableReactiveProperty();
         Tabs.Value.CollectionChanged += (_, _) => _isTabStripShown.Value = Tabs.Value.Count > 1;
     }
 
@@ -91,10 +129,34 @@ public class TabOverviewViewModel
         tab.Hookups = _hookups.Attach(tab);
     }
 
+    /// <summary>
+    /// Gives this window how it makes each tab's views, and attaches every tab already in it, such as a tab it opened
+    /// with after a move. Called once, when the window is created.
+    /// </summary>
+    public void SetViewFactory(ITabViewFactory factory)
+    {
+        _viewFactory = factory;
+        foreach (var tab in Tabs.Value)
+        {
+            AttachViews(tab);
+        }
+    }
+
+    private void AttachViews(TabViewModel tab)
+    {
+        if (_viewFactory is null || tab.Views is not null)
+        {
+            return;
+        }
+        tab.SetViews(_viewFactory.Attach(tab));
+    }
+
     private static void Detach(TabViewModel tab)
     {
         tab.Hookups?.Dispose();
         tab.Hookups = null;
+        tab.Views?.Dispose();
+        tab.SetViews(null);
     }
 
     /// <summary>
@@ -109,10 +171,17 @@ public class TabOverviewViewModel
         return tab;
     }
     
-    private TabViewModel CreateTabInternal()
+    private TabViewModel CreateTabInternal() => InsertTab(Tabs.Value.Count);
+
+    /// <summary>
+    /// Creates a tab at <paramref name="index"/>, or after the others when it is past them, without selecting it. Its
+    /// Load makes its iterator when it first opens a source.
+    /// </summary>
+    public TabViewModel InsertTab(int index)
     {
         var tab = new TabViewModel(_parentVm, Core?.Services);
-        Tabs.Value.Add(tab);
+        Tabs.Value.Insert(Math.Clamp(index, 0, Tabs.Value.Count), tab);
+        AttachViews(tab);
         return tab;
     }
 
@@ -198,9 +267,11 @@ public class TabOverviewViewModel
     /// </summary>
     private void Adopt(TabViewModel tab, int? index)
     {
-        Tabs.Value.Insert(Math.Clamp(index ?? Tabs.Value.Count, 0, Tabs.Value.Count), tab);
         tab.ParentWindowContext = _parentVm;
+        Tabs.Value.Insert(Math.Clamp(index ?? Tabs.Value.Count, 0, Tabs.Value.Count), tab);
+        AttachViews(tab);
         Attach(tab);
+        tab.FollowWindow();
         SelectTab(tab);
     }
 
@@ -254,6 +325,58 @@ public class TabOverviewViewModel
     }
 
     /// <summary>
+    /// Closes every tab of this window but <paramref name="tab"/>, which becomes the active tab if the active tab closes.
+    /// </summary>
+    public void CloseOtherTabs(TabViewModel tab) =>
+        CloseTabsAround(tab, static (index, keep) => index != keep);
+
+    /// <summary>
+    /// Closes the tabs to the left of <paramref name="tab"/>, which becomes the active tab if the active tab closes.
+    /// </summary>
+    public void CloseTabsToTheLeft(TabViewModel tab) =>
+        CloseTabsAround(tab, static (index, keep) => index < keep);
+
+    /// <summary>
+    /// Closes the tabs to the right of <paramref name="tab"/>, which becomes the active tab if the active tab closes.
+    /// </summary>
+    public void CloseTabsToTheRight(TabViewModel tab) =>
+        CloseTabsAround(tab, static (index, keep) => index > keep);
+
+    private void CloseTabsAround(TabViewModel keep, Func<int, int, bool> closes)
+    {
+        var keepIndex = Tabs.Value.IndexOf(keep);
+        if (keepIndex < 0)
+        {
+            return;
+        }
+
+        var closing = new List<TabViewModel>(Tabs.Value.Count);
+        for (var i = 0; i < Tabs.Value.Count; i++)
+        {
+            if (closes(i, keepIndex))
+            {
+                closing.Add(Tabs.Value[i]);
+            }
+        }
+
+        if (closing.Count == 0)
+        {
+            return;
+        }
+
+        // Select the kept tab first, so closing the active tab does not select tabs that close next
+        if (closing.Contains(ActiveTab.Value))
+        {
+            SelectTab(keep);
+        }
+
+        foreach (var tab in closing)
+        {
+            tab.CloseTab();
+        }
+    }
+
+    /// <summary>
     /// Releases every tab when this window's Main Window closes: their cached images, thumbnails, watched folders and
     /// extracted archives. Runs once; the tabs stay in <see cref="Tabs"/>, since the closing window still reads its
     /// active tab.
@@ -270,6 +393,9 @@ public class TabOverviewViewModel
         {
             Release(tab);
         }
+
+        // The directory orders outlive every window, so a closed window stops following them
+        _fileOrder.Dispose();
     }
 
     private void Release(TabViewModel tab)
@@ -335,15 +461,15 @@ public class TabOverviewViewModel
     public async ValueTask NavigateDirectionalAsync(bool isKeyHeldDown, NavigateTo direction)
     {
         var tab = ActiveTab.Value;
-
-        if (tab.Gallery.IsGalleryExpanded.Value)
-        {
-            tab.Gallery.Navigate(direction);
-            return;
-        }
-        
         if (SharedNavigation is null || tab.ImageIterator is null)
         {
+            return;
+        }
+        var gallery = tab.Gallery;
+
+        if (gallery.IsGalleryExpanded.CurrentValue)
+        {
+            gallery.Navigate(direction);
             return;
         }
 
@@ -385,9 +511,14 @@ public class TabOverviewViewModel
     private async ValueTask NextFileCore(NavigateTo navigateTo)
     {
         var tab = ActiveTab.Value;
+        // A tab that never browsed files, such as a New Tab, has nothing to step through
+        if (tab.ImageIterator is not { } iterator)
+        {
+            return;
+        }
+
         var ct = tab.GetTabCancellation();
-        Debug.Assert(SharedNavigation != null, nameof(SharedNavigation) + " != null");
-        await SharedNavigation.NavigateAsync(tab, navigateTo, ct).ConfigureAwait(false);
+        await iterator.NavigateAsync(navigateTo, SkipAmount.One, ct).ConfigureAwait(false);
     }
     
     private async ValueTask IncrementsCore(SkipAmount skipAmount, bool forwards)
@@ -402,7 +533,14 @@ public class TabOverviewViewModel
         await SharedNavigation.NavigateByIncrementsAsync(tab, skipAmount, forwards, ct).ConfigureAwait(false);
     }
 
-    public async ValueTask ReloadAsync(TabViewModel? senderTab = null)
+    /// <summary>
+    /// Shows the files <paramref name="senderTab"/>, or the active tab, shows again, decoded anew.
+    /// </summary>
+    /// <param name="checksFileOrder">Whether the reload may check the order first. It does only while Follow System
+    /// Sorting is on, which this does not override: the file manager is then asked for the order it shows the tab's
+    /// folder in, and a folder sorted there since the tab listed it is sorted again, in every tab that lists it,
+    /// before the reload shows it.</param>
+    public async ValueTask ReloadAsync(TabViewModel? senderTab = null, bool checksFileOrder = false)
     {
         var tab = senderTab ?? ActiveTab.Value;
         // A tab that never browsed files, such as a New Tab, has nothing to reload
@@ -411,122 +549,91 @@ public class TabOverviewViewModel
             return;
         }
 
+        // Archives are not asked for, as when following is turned on
+        if (checksFileOrder && tab.Order.ListedDirectory.CurrentValue is { } directory && Directory.Exists(directory) &&
+            await _orders.FollowAsync(directory).ConfigureAwait(false) is not null)
+        {
+            // A changed order starts the re-sort without waiting for it; the reload shows the file where it now is
+            await tab.Order.Sorted.ConfigureAwait(false);
+        }
+
         await iterator.ReloadAsync().ConfigureAwait(false);
     }
     #endregion
 
     #region Sort
-    
-    public BindableReactiveProperty<bool> IsSortedByName { get; } = new();
-    public BindableReactiveProperty<bool> IsSortedByFileSize { get; } = new();
-    public BindableReactiveProperty<bool> IsSortedByCreationTime { get; } = new();
-    public BindableReactiveProperty<bool> IsSortedByExtension { get; } = new();
-    public BindableReactiveProperty<bool> IsSortedByLastAccessTime { get; } = new();
-    public BindableReactiveProperty<bool> IsSortedByLastWriteTime { get; } = new();
-    public BindableReactiveProperty<bool> IsSortedByRandomization{ get; } = new();
-    public BindableReactiveProperty<bool> IsAscending { get; } = new(Settings.Sorting.Ascending);
 
-    public async ValueTask SortAsync(SortFilesBy sortOrder)
+    // The File Order of each Listed Directory, which every Main Window shares; this overview's own without services,
+    // where no tab is listed in it and each follows the Default File Order
+    private readonly DirectoryOrders _orders;
+
+    // The File Order of the directory the active tab lists
+    private readonly ReadOnlyReactiveProperty<FileOrder> _fileOrder;
+
+    // Using converters fails on macOS NativeMenu, so each check mark is a bool of its own, derived from the order
+    public IReadOnlyBindableReactiveProperty<bool> IsSortedByName { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsSortedByFileSize { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsSortedByCreationTime { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsSortedByExtension { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsSortedByLastAccessTime { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsSortedByLastWriteTime { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsSortedByRandomization { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsSortedByDate { get; }
+    public IReadOnlyBindableReactiveProperty<bool> IsAscending { get; }
+
+    private IReadOnlyBindableReactiveProperty<bool> IsSortedBy(SortFilesBy by) =>
+        _fileOrder.Select(order => order.By == by).ToReadOnlyBindableReactiveProperty();
+
+    /// <summary>
+    /// Sorts the files of the directory the active tab lists by <paramref name="sortOrder"/>: sets that directory's
+    /// File Order, which every tab that lists it follows, in any Main Window, and no tab of another directory. It also
+    /// becomes the Default File Order. Asked for Random again, the files are shuffled again. A tab that lists nothing
+    /// sets the Default File Order alone.
+    /// </summary>
+    /// <returns>A task that ends once every tab that lists the directory has sorted its files again.</returns>
+    public ValueTask SortAsync(SortFilesBy sortOrder)
     {
-        if (SharedNavigation is null)
+        if (!_parentVm.Availability.CanSort.Value)
         {
-            return;
+            return ValueTask.CompletedTask;
         }
+
+        var current = CurrentOrder();
+        var order = current with { By = sortOrder };
+        return SortAsync(order, DirectoryOrders.Default with { By = sortOrder },
+            reshuffle: order == current && sortOrder is SortFilesBy.Random);
+    }
+
+    /// <summary>
+    /// Sorts the files of the directory the active tab lists ascending or descending, as
+    /// <see cref="SortAsync(SortFilesBy)"/> does.
+    /// </summary>
+    /// <returns>A task that ends once every tab that lists the directory has sorted its files again.</returns>
+    public ValueTask SortAsync(bool ascending) =>
+        _parentVm.Availability.CanSort.Value
+            ? SortAsync(CurrentOrder() with { Ascending = ascending },
+                DirectoryOrders.Default with { Ascending = ascending }, reshuffle: false)
+            : ValueTask.CompletedTask;
+
+    // Read from the directory, not the check marks, which follow it and may not have heard yet
+    private FileOrder CurrentOrder() => _orders.OrderOf(ActiveTab.Value.Order.ListedDirectory.CurrentValue);
+
+    // The default takes only what was chosen, the field or the direction: the other half of the directory's order can
+    // be the file manager's, which never becomes the default (ADR-0050)
+    private async ValueTask SortAsync(FileOrder order, FileOrder asDefault, bool reshuffle)
+    {
         var tab = ActiveTab.Value;
-        var ct = tab.GetTabCancellation();
-        await SharedNavigation.SortAsync(tab, sortOrder, ct).ConfigureAwait(false);
-        SetSortOrder(sortOrder);
-    }
-    
-    public void SetSortOrder(SortFilesBy sortOrder)
-    {
-        // Using converters fails on macOS NativeMenu, so we have to do it manually
-        switch (sortOrder)
+        await _orders.SortAsync(tab.Order.ListedDirectory.CurrentValue, order, reshuffle, asDefault).ConfigureAwait(false);
+        if (tab.Services is null)
         {
-            case SortFilesBy.Name:
-                IsSortedByName.Value = true;
-                IsSortedByFileSize.Value = false;
-                IsSortedByCreationTime.Value = false;
-                IsSortedByExtension.Value = false;
-                IsSortedByLastAccessTime.Value = false;
-                IsSortedByLastWriteTime.Value = false;
-                IsSortedByRandomization.Value = false;
-                break;
-            case SortFilesBy.FileSize:
-                IsSortedByName.Value = false;
-                IsSortedByFileSize.Value = true;
-                IsSortedByCreationTime.Value = false;
-                IsSortedByExtension.Value = false;
-                IsSortedByLastAccessTime.Value = false;
-                IsSortedByLastWriteTime.Value = false;
-                IsSortedByRandomization.Value = false;
-                break;
-            case SortFilesBy.CreationTime:
-                IsSortedByName.Value = false;
-                IsSortedByFileSize.Value = false;
-                IsSortedByCreationTime.Value = true;
-                IsSortedByExtension.Value = false;
-                IsSortedByLastAccessTime.Value = false;
-                IsSortedByLastWriteTime.Value = false;
-                IsSortedByRandomization.Value = false;
-                break;
-            case SortFilesBy.Extension:
-                IsSortedByName.Value = false;
-                IsSortedByFileSize.Value = false;
-                IsSortedByCreationTime.Value = false;
-                IsSortedByExtension.Value = true;
-                IsSortedByLastAccessTime.Value = false;
-                IsSortedByLastWriteTime.Value = false;
-                IsSortedByRandomization.Value = false;
-                break;
-            case SortFilesBy.LastAccessTime:
-                IsSortedByName.Value = false;
-                IsSortedByFileSize.Value = false;
-                IsSortedByCreationTime.Value = false;
-                IsSortedByExtension.Value = false;
-                IsSortedByLastAccessTime.Value = true;
-                IsSortedByLastWriteTime.Value = false;
-                IsSortedByRandomization.Value = false;
-                break;
-            case SortFilesBy.LastWriteTime:
-                IsSortedByName.Value = false;
-                IsSortedByFileSize.Value = false;
-                IsSortedByCreationTime.Value = false;
-                IsSortedByExtension.Value = false;
-                IsSortedByLastAccessTime.Value = false;
-                IsSortedByLastWriteTime.Value = true;
-                IsSortedByRandomization.Value = false;
-                break;
-            case SortFilesBy.Random:
-                IsSortedByName.Value = false;
-                IsSortedByFileSize.Value = false;
-                IsSortedByCreationTime.Value = false;
-                IsSortedByExtension.Value = false;
-                IsSortedByLastAccessTime.Value = false;
-                IsSortedByLastWriteTime.Value = false;
-                IsSortedByRandomization.Value = true;
-                break;
+            // A tab without services is listed nowhere and follows the Default File Order, which is set now
+            await tab.Order.ResortAsync(reshuffle).ConfigureAwait(false);
         }
     }
-    
-    public async ValueTask SortAsync(bool ascending)
-    {
-        if (SharedNavigation is null)
-        {
-            return;
-        }
-        var tab = ActiveTab.Value;
-        var ct = tab.GetTabCancellation();
-        await SharedNavigation.SortAsync(tab, ascending, ct).ConfigureAwait(false);
-        IsAscending.Value = ascending;
-    }
-    
 
     #endregion
 
     #region Retrieval
-
-    public object? GetCurrentSource() => GetSourceFromFile(ActiveTab.CurrentValue.Model?.FileInfo);
 
     public object? GetSourceFromFile(FileInfo fileInfo)
     {
@@ -535,11 +642,7 @@ public class TabOverviewViewModel
             return null;
         }
 
-        if (SharedCache.TryGetReady(fileInfo, out var ready) && ready.Image is not null)
-        {
-            return ready.Image;
-        }
-
+        // Asked for through the tab even when it is in memory, so the tab references what it gets
         var tab = ActiveTab.CurrentValue;
         var request = SharedCache.GetAsync(tab.Id, fileInfo, tab.GetTabCancellation().Token);
         // A pending ValueTask cannot be blocked on directly

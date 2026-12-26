@@ -8,12 +8,14 @@ using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.Navigation;
-using PicView.Avalonia.Views.UC;
+using PicView.Core.Config;
+using PicView.Core.DebugTools;
 using PicView.Core.FileHandling;
-using PicView.Core.ProcessHandling;
+using PicView.Core.Navigation;
 using PicView.Core.Sizing;
+using PicView.Core.Svg;
 using PicView.Core.ViewModels;
-using PicView.Core.Models;
+using DragDropView = PicView.Avalonia.Views.UC.Decorations.DragDropView;
 
 namespace PicView.Avalonia.DragAndDrop;
 
@@ -21,14 +23,17 @@ public static class DragAndDropManager
 {
     private static DragDropView? _dragDropView;
 
+    // Keeps a cached image the drag view shows from being disposed under it, until the view is removed
+    private static IDisposable? _shownCachedImage;
+
     #region Public Entry Points
 
-    public static async ValueTask Drop(DragEventArgs e, TabOverviewViewModel tabOverview, MainWindow mainWindow)
+    public static async ValueTask Drop(DragEventArgs e, MainWindow mainWindow)
     {
         RemoveDragDropView(mainWindow);
 
         var files = e.DataTransfer.TryGetFiles();
-        if (files == null)  
+        if (files is null)  
         {
             await HandleDropFromUrl(e, mainWindow).ConfigureAwait(false);
             return;
@@ -40,38 +45,48 @@ public static class DragAndDropManager
         }
 
         var firstFile = files[0];
-        if (firstFile == null)
+        if (firstFile is null)
         {
             return;
         }
         
-        // Handle opening additional files in new windows if needed
+        var path = firstFile.Path.LocalPath;
+        var isSupported = path.IsSupported();
+        var opensFirst = isSupported || Directory.Exists(path) || path.IsArchive();
+        var mode = Settings.UIProperties.OpeningMode;
+        var tabs = mainWindow.ViewModel!.WindowTabs;
+        // Under New Tab the first opens in a tab of its own, made before those of the other files so theirs follow it
+        var created = opensFirst ? OpeningTarget.PrepareNewTab(tabs, mode) : null;
+        var tab = created ?? tabs.ActiveTab.CurrentValue;
+
+        var core = await Dispatcher.UIThread.InvokeAsync(() => Application.Current.DataContext as CoreViewModel);
         if (files.Length > 1)
         {
-            _ = Task.Run(() => HandleAdditionalFiles(files.Skip(1)));
+            _ = Task.Run(() => HandleAdditionalFiles(files.Skip(1), mainWindow, core, mode));
         }
-        
-        SwitchToImageViewerIfNecessary(tabOverview);
-        var path = firstFile.Path.LocalPath;
-        var core = await Dispatcher.UIThread.InvokeAsync(() => Application.Current.DataContext as CoreViewModel);
-        if (path.IsSupported())
+
+        if (!opensFirst)
         {
-            await LoadSupportedFile(mainWindow, path, core).ConfigureAwait(false);
+            return;
         }
-        else if (Directory.Exists(path) || path.IsArchive())
+
+        var shown = false;
+        try
         {
-            await SourceOpener.OpenAsync(mainWindow, core, path).ConfigureAwait(false);
+            shown = isSupported
+                ? await LoadSupportedFile(mainWindow, path, core, tab).ConfigureAwait(false)
+                : Shows(await SourceOpener.OpenAsync(mainWindow, core, path, tab: tab).ConfigureAwait(false));
         }
-        else
+        finally
         {
-            SwitchStartUpMenuIfNecessary(tabOverview);
+            await CloseIfNothingShownAsync(tabs, created, shown).ConfigureAwait(false);
         }
     }
 
     public static async ValueTask DragEnter(DragEventArgs e, MainWindow mainWindow)
     {
         var files = e.DataTransfer.TryGetFiles();
-        if (files != null)
+        if (files is not null)
         {
             await HandleDragEnterWithFiles(files, mainWindow).ConfigureAwait(true);
         }
@@ -103,6 +118,7 @@ public static class DragAndDropManager
 
     public static void RemoveDragDropView(MainWindow mainWindow)
     {
+        Interlocked.Exchange(ref _shownCachedImage, null)?.Dispose();
         if (_dragDropView is null)
         {
             return;
@@ -115,53 +131,27 @@ public static class DragAndDropManager
     #endregion
 
     #region Private Helpers
-    
-    private static void SwitchToImageViewerIfNecessary(TabOverviewViewModel tabOverview)
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            var tab = tabOverview.ActiveTab.CurrentValue;
-            var currentView = tab.CurrentView;
-            if (currentView.CurrentValue is StartUpMenu)
-            {
-                currentView.Value = new ImageViewer(tab);
-            }
-        });
-    }
 
-    private static void SwitchStartUpMenuIfNecessary(TabOverviewViewModel tabOverview)
-    {
-        Dispatcher.UIThread.Invoke(() =>
-        {
-            var tab = tabOverview.ActiveTab.CurrentValue;
-            if (tab.Image.CurrentValue is not null)
-            {
-                // Image is being viewed, return
-                return;
-            }
-            var currentView = tab.CurrentView;
-            if (currentView.CurrentValue is ImageViewer)
-            {
-                currentView.Value = new StartUpMenu();
-            }
-        });
-    }
+    // Whether a load left the tab showing something: a newer load that took it over shows something too
+    private static bool Shows(LoadResult result) => result.Outcome is not LoadOutcome.Failed;
 
-    private static void HandleAdditionalFiles(IEnumerable<IStorageItem> additionalFiles)
+    // A tab made for a drop that then showed nothing closes again
+    private static async ValueTask CloseIfNothingShownAsync(TabOverviewViewModel tabs, TabViewModel? created, bool shown)
     {
-        if (Settings.UIProperties.OpenInSameWindow)
+        if (created is null || shown)
         {
             return;
         }
 
-        foreach (var file in additionalFiles)
-        {
-            var filepath = file.Path.LocalPath;
-            if (filepath.IsSupported())
-            {
-                ProcessHelper.StartNewProcess(filepath);
-            }
-        }
+        await Dispatcher.UIThread.InvokeAsync(() => tabs.CloseTab(created));
+    }
+
+    // Each further supported file opens in the background, in a new tab or a new Main Window as the mode says
+    internal static Task HandleAdditionalFiles(IEnumerable<IStorageItem> additionalFiles, MainWindow mainWindow,
+        CoreViewModel core, OpeningMode mode)
+    {
+        var paths = additionalFiles.Select(static file => file.Path.LocalPath).Where(static path => path.IsSupported());
+        return OtherFilesOpener.OpenAsync(mainWindow, core, paths, mode);
     }
 
     private static async Task HandleDropFromUrl(DragEventArgs e, MainWindow mainWindow)
@@ -195,13 +185,26 @@ public static class DragAndDropManager
             }
         }
 
-        await SourceOpener.OpenAsync(mainWindow, mainWindow.ViewModel!.Core, source).ConfigureAwait(false);
+        var tabs = mainWindow.ViewModel!.WindowTabs;
+        var created = OpeningTarget.PrepareNewTab(tabs, Settings.UIProperties.OpeningMode);
+        var tab = created ?? tabs.ActiveTab.CurrentValue;
+        var shown = false;
+        try
+        {
+            // A download that fails shows nothing
+            shown = Shows(await SourceOpener.OpenAsync(mainWindow, mainWindow.ViewModel.Core, source, tab: tab)
+                .ConfigureAwait(false));
+        }
+        finally
+        {
+            await CloseIfNothingShownAsync(tabs, created, shown).ConfigureAwait(false);
+        }
     }
 
     private static async Task HandleDragEnterWithFiles(IEnumerable<IStorageItem> files, MainWindow mainWindow)
     {
         var fileArray = files as IStorageItem[] ?? files.ToArray();
-        if (fileArray.Length == 0)
+        if (fileArray.Length is 0)
         {
             return;
         }
@@ -253,7 +256,16 @@ public static class DragAndDropManager
         if (ext.Equals(".svg", StringComparison.InvariantCultureIgnoreCase) ||
             ext.Equals(".svgz", StringComparison.InvariantCultureIgnoreCase))
         {
-            await Dispatcher.UIThread.InvokeAsync(() => _dragDropView?.UpdateSvgThumbnail(fileInfo.FullName, mainWindow));
+            var svg = await Task.Run(() => TempFileSingleImage.LoadSvgAsync(fileInfo).AsTask()).ConfigureAwait(false);
+            if (svg is SvgDrawing drawing)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() => _dragDropView?.UpdateSvgThumbnail(drawing, mainWindow));
+            }
+            else if (svg is Bitmap bitmap)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() => _dragDropView?.UpdateThumbnail(bitmap, mainWindow));
+            }
+
             return;
         }
 
@@ -265,22 +277,37 @@ public static class DragAndDropManager
         var core = await Dispatcher.UIThread.InvokeAsync(() => Application.Current.DataContext as CoreViewModel);
         Bitmap? thumb;
         // Try to get preloaded image first
-        if (core.SharedCache.TryGetReady(fileInfo, out var ready) && ready.Image is Bitmap bmp)
+        var held = core.SharedCache.HoldReady(fileInfo, out var ready);
+        if (ready?.Image is Bitmap bmp)
         {
             thumb = bmp;
-            await Dispatcher.UIThread.InvokeAsync(() => _dragDropView?.UpdateThumbnail(thumb, mainWindow));
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (_dragDropView is null)
+                {
+                    // The drag ended meanwhile, so nothing shows the image
+                    held?.Dispose();
+                    return;
+                }
+
+                Interlocked.Exchange(ref _shownCachedImage, held)?.Dispose();
+                _dragDropView.UpdateThumbnail(thumb, mainWindow);
+            });
         }
         else
         {
-            // Generate thumbnail
-            thumb = await GetThumbnails.GetThumbAsync(fileInfo, SizeDefaults.WindowMinSize - 30, core)
-                .ConfigureAwait(false);
+            held?.Dispose();
+            // A thumbnail first, kept by no one since the drag is brief
+            thumb = core.SharedThumbnails is { } thumbnails
+                ? await thumbnails.GetAsync(fileInfo, (uint)(SizeDefaults.WindowMinSize - 30), owner: null)
+                    .ConfigureAwait(false) as Bitmap
+                : null;
             await Dispatcher.UIThread.InvokeAsync(() => _dragDropView?.UpdateThumbnail(thumb, mainWindow));
             
             // Load full image in background
             await Task.Run(async () =>
             {
-                var model = await GetImageModel.GetImageModelAsync(fileInfo).ConfigureAwait(false);
+                var model = await GetImageModel.GetImageModelAsync(fileInfo, core: core).ConfigureAwait(false);
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (model is null || _dragDropView is null)
@@ -314,7 +341,7 @@ public static class DragAndDropManager
                 _dragDropView.AddLinkChain();
             }
 
-            if (mainWindow.UIHelper.GetMainView != null && !mainWindow.UIHelper.GetMainView.MainPanel.Children.Contains(_dragDropView))
+            if (mainWindow.UIHelper.GetMainView is not null && !mainWindow.UIHelper.GetMainView.MainPanel.Children.Contains(_dragDropView))
             {
                 mainWindow.UIHelper.GetMainView.MainPanel.Children.Add(_dragDropView);
             }
@@ -330,7 +357,7 @@ public static class DragAndDropManager
             if (_dragDropView == null)
             {
                 _dragDropView = new DragDropView(mainWindow);
-                if (!mainWindow.IsPointerOver && mainWindow.UIHelper.GetMainView != null)
+                if (!mainWindow.IsPointerOver)
                 {
                     mainWindow.UIHelper.GetMainView.MainPanel.Children.Add(_dragDropView);
                 }
@@ -342,25 +369,25 @@ public static class DragAndDropManager
         });
     }
 
-    private static async ValueTask LoadSupportedFile(MainWindow mainWindow, string path, CoreViewModel core)
+    /// <returns>Whether the tab shows something.</returns>
+    private static async ValueTask<bool> LoadSupportedFile(MainWindow mainWindow, string path, CoreViewModel core,
+        TabViewModel tab)
     {
-        if (OperatingSystem.IsWindows())
+        // A file dropped from a browser may sit in the temp folder and be deleted right after, which the file
+        // watcher would follow, and browsing it would show the folder's unrelated files. So it is shown as a
+        // Single Image held in memory. A file that cannot be loaded that way is opened as usual.
+        if (TempFileManager.IsInTempFolder(path) && mainWindow.DataContext is MainWindowViewModel vm)
         {
-            // We need to determine if the path is a temporary file, since it might be deleted shortly after
-            // Normalize paths by removing trailing slashes
-            var tempPath = Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var dirName = Path.GetDirectoryName(path)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-            // Use OrdinalIgnoreCase for Windows paths
-            if (dirName is not null && dirName.StartsWith(tempPath, StringComparison.OrdinalIgnoreCase))
+            var fileInfo = new FileInfo(path);
+            // As a bitmap also for an SVG, so that saving, copying and printing the dropped image keep working
+            if (await TempFileSingleImage.ShowAsync(vm, fileInfo, fileInfo.Name, tab, svgAsDrawing: false)
+                    .ConfigureAwait(false))
             {
-                var fileInfo = new FileInfo(path);
-                var image = await GetImage.GetNonStandardBitmapAsync(fileInfo).ConfigureAwait(false);
-                UpdateImage.SetSingleImage(mainWindow.DataContext as MainWindowViewModel, mainWindow, image, SingleImageType.TempFile, fileInfo.Name);
-                return;
+                return true;
             }
         }
-        await SourceOpener.OpenAsync(mainWindow, core, path).ConfigureAwait(false);
+
+        return Shows(await SourceOpener.OpenAsync(mainWindow, core, path, tab: tab).ConfigureAwait(false));
     }
 
     #endregion

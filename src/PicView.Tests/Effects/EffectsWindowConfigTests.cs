@@ -9,7 +9,7 @@ public class EffectsWindowConfigTests
     public async Task EffectsWindowConfig_SaveAsync_WithNaNAndInfinity_DoesNotThrowAndSanitizesValues()
     {
         var config = new EffectsWindowConfig();
-        await config.LoadAsync();
+        config.Load();
 
         Assert.NotNull(config.WindowProperties);
         config.WindowProperties.Width = double.NaN;
@@ -40,14 +40,13 @@ public class EffectsWindowConfigTests
             Left = 60
         };
 
-        var path = await ConfigFileManager.SaveConfigFileAndReturnPathAsync(
-            config,
-            null,
-            props,
+        var saved = await ConfigFileManager.SaveAsync(config, props,
             typeof(EffectsWindowConfig.EffectsWindowProperties),
-            EffectsWindowGenerationContext.Default);
+            RememberedWindowGenerationContext.Default);
 
-        Assert.NotNull(path);
+        Assert.True(saved);
+        var json = await File.ReadAllTextAsync(config.FilePath);
+        Assert.DoesNotContain("Infinity", json);
         Assert.Null(props.Width);
         Assert.Null(props.Height);
     }

@@ -4,15 +4,16 @@ using Avalonia;
 using Avalonia.Input;
 using PicView.Avalonia.Functions;
 using PicView.Avalonia.Input;
+using PicView.Core.IPlatform;
 using PicView.Core.ViewModels;
+using R3;
 using MouseButton = PicView.Avalonia.Input.MouseButton;
 
 namespace PicView.Tests.Input;
 
 /// <summary>
 /// Key presses, mouse buttons and the wheel drive navigation, so turning one into its Action must not allocate.
-/// The view model has no mapper, so each press stops where the mapper would run the Action; the mapper's own
-/// lookup is measured on its own.
+/// The recording runner has space for the warm-up and all measured Actions and key releases.
 /// </summary>
 [Collection("Sequential")]
 public class InputAllocationTests
@@ -21,22 +22,39 @@ public class InputAllocationTests
 
     private static readonly Keybind Right = new(Key.Right);
     private static readonly Keybind Enter = new(Key.Enter);
+    private static readonly Keybind F1 = new(Key.F1);
+    private static readonly Keybind Up = new(Key.Up);
+    private static readonly Keybind Left = new(Key.Left);
+    private static readonly Keybind Down = new(Key.Down);
 
     private static readonly Keymap Keymap = Keymap.Empty
         .Assign(Right, "Next")
+        .Assign(F1, "SettingsWindow")
         .Assign(Enter, "ToggleFullscreen")
         .Assign(Enter, "Confirm")
+        .Assign(Up, "RotateRight")
+        .Assign(Up, ContextualActionHandler.Up)
         .Assign(new Keybind(MouseButton.XButton1), "Prev")
         .Assign(new Keybind(MouseButton.WheelDown), "Next")
         .Assign(new Keybind(MouseButton.WheelUp), "ZoomIn");
 
+    // The arrows the sphere turns with, each also bound to its Contextual Action
+    private static readonly Keymap PanoramaKeymap = Keymap
+        .Assign(Left, ContextualActionHandler.Left)
+        .Assign(Right, ContextualActionHandler.Right)
+        .Assign(Up, ContextualActionHandler.Up)
+        .Assign(Down, ContextualActionHandler.Down);
+
     private readonly MainWindowViewModel _vm;
+    private readonly RecordingActionRunner _runner = new();
     private InputModeState _state;
 
     public InputAllocationTests()
     {
         SetDefaults();
-        _vm = new MainWindowViewModel(null!, null!, null!, null!, null!);
+        // The Panorama case sends five keys per iteration, each with a possible Action and release.
+        _runner.Calls.EnsureCapacity(5 * 2 * (Presses + 1));
+        _vm = new MainWindowViewModel(null!, null!, null!, null!) { ActionRunner = _runner };
     }
 
     [Fact]
@@ -45,6 +63,7 @@ public class InputAllocationTests
         var router = Router(Claims.Nothing);
 
         Assert.Equal(0, AllocatedBytes(() => PressAsync(router, Right)));
+        Assert.Equal(Presses + 1, CountCalls("Next"));
     }
 
     [Fact]
@@ -55,16 +74,48 @@ public class InputAllocationTests
         var router = Router(Claims.Nothing);
 
         Assert.Equal(0, AllocatedBytes(() => PressAsync(router, Right)));
+        Assert.Equal(Presses + 1, CountCalls("Next"));
     }
 
     [Fact]
-    public void KeyDown_EscapeThroughEveryNonBlockingMode_AllocatesNothing()
+    public void KeyDown_ContextualActionUnclaimedInGallery_AllocatesNothing()
     {
-        // Every mode leaves Cancel to the next one, down to what Escape closes in the Normal mode
-        _state = new InputModeState(IsMotionPhotoActive: true, IsSlideshowRunning: true);
-        var router = Router(Claims.Nothing);
+        _state = new InputModeState(IsGalleryExpanded: true);
+        var handler = new CountingHandler();
+        var router = Router(handler, Keymap.Assign(Right, ContextualActionHandler.Right));
+
+        Assert.Equal(0, AllocatedBytes(() => PressAsync(router, Right)));
+        Assert.Equal(Presses + 1, handler.Attempts(InputMode.Gallery));
+        Assert.Equal(Presses + 1, handler.Attempts(InputMode.Normal));
+        Assert.Equal(Presses + 1, CountCalls("Next"));
+    }
+
+    [Theory]
+    [InlineData(InputMode.Gallery)]
+    [InlineData(InputMode.Panorama)]
+    [InlineData(InputMode.MotionPhoto)]
+    [InlineData(InputMode.AnimatedImage)]
+    internal void KeyDown_EscapeUnclaimedInNonBlockingMode_AllocatesNothing(InputMode mode)
+    {
+        _state = new InputModeState(IsGalleryExpanded: mode is InputMode.Gallery,
+            IsPanoramaActive: mode is InputMode.Panorama, IsMotionPhotoActive: mode is InputMode.MotionPhoto,
+            IsAnimatedImageActive: mode is InputMode.AnimatedImage);
+        var handler = new CountingHandler();
+        var router = Router(handler);
 
         Assert.Equal(0, AllocatedBytes(() => PressAsync(router, InputDispatch.CancelKeybind)));
+        Assert.Equal(Presses + 1, handler.Attempts(mode));
+        Assert.Equal(Presses + 1, CountCalls("Close"));
+    }
+
+    [Fact]
+    public void KeyDown_EscapeAndArrowsThroughPanorama_AllocatesNothing()
+    {
+        // The sphere is not blocking, so what it leaves goes on to the Normal mode and the ordinary Actions
+        _state = new InputModeState(IsPanoramaActive: true);
+        var router = Router(Claims.Nothing, PanoramaKeymap);
+
+        Assert.Equal(0, AllocatedBytes(() => PressEscapeAndArrowsAsync(router)));
     }
 
     [Fact]
@@ -77,11 +128,22 @@ public class InputAllocationTests
     }
 
     [Fact]
+    public void KeyDown_WindowActionInCrop_AllocatesNothing()
+    {
+        _state = new InputModeState(IsCropping: true);
+        var router = Router(Claims.Nothing);
+
+        Assert.Equal(0, AllocatedBytes(() => PressAsync(router, F1)));
+        Assert.Equal(Presses + 1, CountCalls("SettingsWindow"));
+    }
+
+    [Fact]
     public void MouseButton_OrdinaryAction_AllocatesNothing()
     {
         var router = Router(Claims.Nothing);
 
         Assert.Equal(0, AllocatedBytes(() => router.MouseButtonAsync(new Keybind(MouseButton.XButton1))));
+        Assert.Equal(Presses + 1, CountCalls("Prev"));
     }
 
     [Fact]
@@ -91,6 +153,7 @@ public class InputAllocationTests
         var viewer = new CountingViewer();
 
         Assert.Equal(0, AllocatedBytes(() => WheelAsync(router, new Keybind(MouseButton.WheelDown), viewer)));
+        Assert.Equal(Presses + 1, CountCalls("Next"));
     }
 
     [Fact]
@@ -101,6 +164,51 @@ public class InputAllocationTests
 
         Assert.Equal(0, AllocatedBytes(() => WheelAsync(router, new Keybind(MouseButton.WheelUp), viewer)));
         Assert.Equal(Presses + 1, viewer.Zooms);
+    }
+
+    [Fact]
+    public void Wheel_ScrollingOnInTheWindow_ScrollsAndAllocatesNothing()
+    {
+        // The window's scrolling is read, never the record's
+        Settings.Zoom.ScrollEnabled = false;
+        _vm.WindowSettings.IsScrollingEnabled.Value = true;
+        var router = Router(Claims.Nothing);
+        var viewer = new CountingViewer { CanScrollVertically = true };
+
+        Assert.Equal(0, AllocatedBytes(() => WheelAsync(router, new Keybind(MouseButton.WheelUp), viewer)));
+        Assert.Equal(Presses + 1, viewer.ScrollLines);
+        Assert.Equal(0, viewer.Zooms);
+    }
+
+    [Fact]
+    public void Wheel_ScrollingOffInTheWindow_ZoomsAndAllocatesNothing()
+    {
+        Settings.Zoom.ScrollEnabled = true;
+        _vm.WindowSettings.IsScrollingEnabled.Value = false;
+        var router = Router(Claims.Nothing);
+        var viewer = new CountingViewer { CanScrollVertically = true };
+
+        Assert.Equal(0, AllocatedBytes(() => WheelAsync(router, new Keybind(MouseButton.WheelUp), viewer)));
+        Assert.Equal(Presses + 1, viewer.Zooms);
+        Assert.Equal(0, viewer.ScrollLines);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void KeyDown_ArrowThroughTheWindowsContextualActions_AllocatesNothing(bool isScrollingEnabled)
+    {
+        // The real Contextual Actions read the window's scrolling and then the viewer; an image that fits leaves Up to
+        // its ordinary Action either way, so the press never leaves this thread
+        _vm.WindowSettings.IsScrollingEnabled.Value = isScrollingEnabled;
+        var tab = new TabViewModel(_vm);
+        var viewer = new CountingViewer();
+        tab.SetViews(new ViewOf(viewer));
+        _vm.WindowTabs.ActiveTab.Value = tab;
+        var router = Router(new ContextualActionHandler(null!, _vm));
+
+        Assert.Equal(0, AllocatedBytes(() => PressAsync(router, Up)));
+        Assert.Equal(isScrollingEnabled ? Presses + 1 : 0, viewer.TallerChecks);
     }
 
     [Fact]
@@ -120,7 +228,19 @@ public class InputAllocationTests
     }
 
     private KeybindRouter Router(IContextualActionHandler contextualActions) =>
-        new(() => _vm, () => _state, () => Keymap, _ => contextualActions, () => null);
+        Router(contextualActions, Keymap);
+
+    private KeybindRouter Router(IContextualActionHandler contextualActions, Keymap keymap) =>
+        new(() => _vm, () => _state, () => keymap, _ => contextualActions, () => null);
+
+    private static async ValueTask PressEscapeAndArrowsAsync(KeybindRouter router)
+    {
+        await PressAsync(router, InputDispatch.CancelKeybind);
+        await PressAsync(router, Left);
+        await PressAsync(router, Right);
+        await PressAsync(router, Up);
+        await PressAsync(router, Down);
+    }
 
     /// <summary>
     /// Presses and releases <paramref name="keybind"/>, so Escape is never held down.
@@ -166,6 +286,22 @@ public class InputAllocationTests
         pressing.GetAwaiter().GetResult();
     }
 
+    private int CountCalls(string action) =>
+        _runner.Calls.Count(call => string.Equals(call, action, StringComparison.Ordinal));
+
+    private sealed class CountingHandler : IContextualActionHandler
+    {
+        private readonly int[] _attempts = new int[Enum.GetValues<InputMode>().Length];
+
+        public int Attempts(InputMode mode) => _attempts[(int)mode];
+
+        public ValueTask<bool> TryRunAsync(InputMode mode, string contextualAction)
+        {
+            _attempts[(int)mode]++;
+            return ValueTask.FromResult(false);
+        }
+    }
+
     private sealed class Claims(bool claims) : IContextualActionHandler
     {
         public static Claims Nothing { get; } = new(false);
@@ -177,13 +313,27 @@ public class InputAllocationTests
 
     private sealed class CountingViewer : IZoomScrollTarget
     {
+        private int _tallerChecks;
+
         public int Zooms { get; private set; }
 
-        public bool CanScrollVertically => false;
+        public int ScrollLines { get; private set; }
 
-        public void ScrollLine(bool down)
+        // How often the Contextual Actions asked whether the image is taller, which they ask only with scrolling on
+        public int TallerChecks => _tallerChecks;
+
+        public bool CanScrollVertically { get; init; }
+
+        public bool IsImageTallerThanViewer
         {
+            get
+            {
+                _tallerChecks++;
+                return CanScrollVertically;
+            }
         }
+
+        public void ScrollLine(bool down) => ScrollLines++;
 
         public void ScrollToHome()
         {
@@ -201,6 +351,19 @@ public class InputAllocationTests
         {
         }
 
+        public void ZoomToFactor(double factor, bool showsPreview = true)
+        {
+        }
+
         public void ZoomAt(bool zoomIn, Point pointer) => Zooms++;
+    }
+
+    private sealed class ViewOf(object view) : ITabViews
+    {
+        public IReadOnlyBindableReactiveProperty<object?> View { get; } = new BindableReactiveProperty<object?>(view);
+
+        public void Dispose()
+        {
+        }
     }
 }

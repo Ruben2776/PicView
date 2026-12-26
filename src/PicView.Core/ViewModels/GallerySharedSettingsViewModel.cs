@@ -1,200 +1,113 @@
-using System.Diagnostics;
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.Gallery;
 using R3;
 
 namespace PicView.Core.ViewModels;
 
+/// <summary>
+/// The gallery settings every tab shares publish their changes (ADR-0020): each is a bindable over its stored value,
+/// and its write-through is the one writer of that stored value, followed by one coalesced save. The write-throughs
+/// start in <see cref="Start"/>, so a change before it writes and saves nothing (ADR-0034). The gallery's look (its
+/// Thumbnail Stretch, Gallery Display Mode and item sizes) is not here: it belongs to each Main Window, in
+/// <see cref="WindowGallerySettings"/>.
+/// </summary>
 public class GallerySharedSettingsViewModel
 {
-    private bool _isInitialized;
+    private readonly Lock _startLock = new();
+    private bool _isStarted;
+    private readonly CoalescedSave _coalescedSave;
 
-    public ReactiveCommand<GalleryStretchMode> SetDockedStretchModeCommand { get; } = new();
-    public ReactiveCommand<GalleryStretchMode> SetExpandedStretchModeCommand { get; } = new();
-    
-    public BindableReactiveProperty<bool> IsDockedStretchUniform { get; } =
-        new(Settings.Gallery.DockedGalleryStretchMode == GalleryStretchMode.Uniform);
-    public BindableReactiveProperty<bool> IsDockedStretchUniformToFill { get; } =
-        new(Settings.Gallery.DockedGalleryStretchMode == GalleryStretchMode.UniformToFill);
-    public BindableReactiveProperty<bool> IsDockedStretchSquare { get; } =
-        new(Settings.Gallery.DockedGalleryStretchMode == GalleryStretchMode.Square);
-    public BindableReactiveProperty<bool> IsDockedStretchSquareFill { get; } =
-        new(Settings.Gallery.DockedGalleryStretchMode == GalleryStretchMode.FillSquare);
-    
-    public BindableReactiveProperty<bool> IsExpandedStretchUniform { get; } =
-        new(Settings.Gallery.ExpandedGalleryStretchMode == GalleryStretchMode.Uniform);
-    public BindableReactiveProperty<bool> IsExpandedStretchUniformToFill { get; } =
-        new(Settings.Gallery.ExpandedGalleryStretchMode == GalleryStretchMode.UniformToFill);
-    public BindableReactiveProperty<bool> IsExpandedStretchSquare { get; } =
-        new(Settings.Gallery.ExpandedGalleryStretchMode == GalleryStretchMode.Square);
-    public BindableReactiveProperty<bool> IsExpandedStretchSquareFill { get; } =
-        new(Settings.Gallery.ExpandedGalleryStretchMode == GalleryStretchMode.FillSquare);
+    /// <param name="save">The save every writer of the App Settings shares.</param>
+    public GallerySharedSettingsViewModel(CoalescedSave save)
+    {
+        _coalescedSave = save;
 
-    public BindableReactiveProperty<bool> ShowMotionPhotoBadges { get; } =
-        new(Settings.Gallery.ShowMotionPhotoBadges);
+        GalleryItemSpacing = new BindableReactiveProperty<double>(Settings.Gallery.ItemSpacing);
+        GalleryLineSpacing = new BindableReactiveProperty<double>(Settings.Gallery.LineSpacing);
+        ShowMotionPhotoBadges = new BindableReactiveProperty<bool>(Settings.Gallery.ShowMotionPhotoBadges);
+    }
 
-    public BindableReactiveProperty<double> DockedGalleryItemSize { get; } =
-        new(Settings.Gallery.DockedGalleryItemSize);
+    public BindableReactiveProperty<bool> ShowMotionPhotoBadges { get; }
 
+    /// <summary>The largest Docked Gallery item size, the limit of a window's docked item size slider.</summary>
     public BindableReactiveProperty<double> DockedGalleryMaxItemSize { get; } =
         new(GalleryDefaults.MaxDockedGalleryItemHeight);
 
+    /// <summary>The smallest Docked Gallery item size, the limit of a window's docked item size slider.</summary>
     public BindableReactiveProperty<double> DockedGalleryMinItemSize { get; } =
         new(GalleryDefaults.MinDockedGalleryItemHeight);
 
-    public BindableReactiveProperty<double> ExpandedGalleryItemSize { get; } =
-        new(Settings.Gallery.ExpandedGalleryItemSize);
-
+    /// <summary>The largest Expanded Gallery item size, the limit of a window's expanded item size slider.</summary>
     public BindableReactiveProperty<double> ExpandedGalleryMaxItemSize { get; } =
         new(GalleryDefaults.MaxExpandedGalleryItemHeight);
 
+    /// <summary>The smallest Expanded Gallery item size, the limit of a window's expanded item size slider.</summary>
     public BindableReactiveProperty<double> ExpandedGalleryMinItemSize { get; } =
         new(GalleryDefaults.MinExpandedGalleryItemHeight);
 
-    public BindableReactiveProperty<double> GalleryItemSpacing { get; } = new(Settings.Gallery.ItemSpacing);
-    public BindableReactiveProperty<double> GalleryLineSpacing { get; } = new(Settings.Gallery.LineSpacing);
+    public BindableReactiveProperty<double> GalleryItemSpacing { get; }
+    public BindableReactiveProperty<double> GalleryLineSpacing { get; }
 
-    public BindableReactiveProperty<GalleryStretchMode> DockedGalleryStretchMode { get; } =
-        new(Settings.Gallery.DockedGalleryStretchMode);
-
-    public BindableReactiveProperty<GalleryStretchMode> ExpandedGalleryStretchMode { get; } =
-        new(Settings.Gallery.ExpandedGalleryStretchMode);
-
-    public void Initialize()
+    /// <summary>
+    /// Starts the write-throughs of the gallery settings. Idempotent and safe from any thread; a concurrent caller
+    /// returns only after the subscriptions exist.
+    /// </summary>
+    public void Start()
     {
-        if (_isInitialized)
+        lock (_startLock)
         {
-            return;
+            if (_isStarted)
+            {
+                return;
+            }
+
+            // The write-throughs subscribe first, so a later subscriber that reads the record sees the new value (ADR-0020)
+            GalleryItemSpacing.Skip(1).Subscribe(this, static (spacing, self) =>
+            {
+                // A spacing below the minimum is not accepted: the slider is put back on the accepted one
+                var accepted = GalleryDefaults.AcceptedItemSpacing(spacing);
+                if (Math.Abs(accepted - spacing) > 0.001)
+                {
+                    self.GalleryItemSpacing.Value = accepted;
+                }
+
+                if (Math.Abs(Settings.Gallery.ItemSpacing - accepted) > 0.001)
+                {
+                    Settings.Gallery.ItemSpacing = accepted;
+                    self._coalescedSave.Soon();
+                }
+            }, DebugHelper.LogError<GallerySharedSettingsViewModel>(
+                nameof(GallerySharedSettingsViewModel), nameof(GalleryItemSpacing)));
+
+            GalleryLineSpacing.Skip(1).Subscribe(this, static (spacing, self) =>
+            {
+                // A spacing below the minimum is not accepted: the slider is put back on the accepted one
+                var accepted = GalleryDefaults.AcceptedLineSpacing(spacing);
+                if (Math.Abs(accepted - spacing) > 0.001)
+                {
+                    self.GalleryLineSpacing.Value = accepted;
+                }
+
+                if (Math.Abs(Settings.Gallery.LineSpacing - accepted) > 0.001)
+                {
+                    Settings.Gallery.LineSpacing = accepted;
+                    self._coalescedSave.Soon();
+                }
+            }, DebugHelper.LogError<GallerySharedSettingsViewModel>(
+                nameof(GallerySharedSettingsViewModel), nameof(GalleryLineSpacing)));
+
+            ShowMotionPhotoBadges.Skip(1).Subscribe(this, static (show, self) =>
+            {
+                if (Settings.Gallery.ShowMotionPhotoBadges != show)
+                {
+                    Settings.Gallery.ShowMotionPhotoBadges = show;
+                    self._coalescedSave.Soon();
+                }
+            }, DebugHelper.LogError<GallerySharedSettingsViewModel>(
+                nameof(GallerySharedSettingsViewModel), nameof(ShowMotionPhotoBadges)));
+
+            _isStarted = true;
         }
-
-        _isInitialized = true;
-#if DEBUG
-        Debug.Assert(Settings?.Gallery is not null);
-#endif
-        SetDockedStretchModeCommand.Subscribe(mode =>
-        {
-            GallerySettingsConverter.UpdateDockedGalleryStretchMode(this, mode);
-        }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(Initialize)));
-        
-        SetExpandedStretchModeCommand.Subscribe(mode =>
-        {
-            GallerySettingsConverter.UpdateExpandedGalleryStretchMode(this, mode);
-        }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(Initialize)));
-        
-        ToggleGalleryVisibilitySubscription();
-
-        Observable.EveryValueChanged(Settings.Gallery, x => x.DockedGalleryItemSize)
-            .Subscribe(x =>
-            {
-                DockedGalleryItemSize.Value = x;
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(Settings.Gallery.DockedGalleryItemSize)));
-
-        Observable.EveryValueChanged(Settings.Gallery, x => x.ExpandedGalleryItemSize)
-            .Subscribe(x =>
-            {
-                ExpandedGalleryItemSize.Value = x;
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(Settings.Gallery.ExpandedGalleryItemSize)));
-
-        Observable.EveryValueChanged(Settings.Gallery, x => x.ItemSpacing)
-            .Subscribe(x =>
-            {
-                GalleryItemSpacing.Value = x;
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(Settings.Gallery.ItemSpacing)));
-
-        Observable.EveryValueChanged(Settings.Gallery, x => x.LineSpacing)
-            .Subscribe(x =>
-            {
-                GalleryLineSpacing.Value = x;
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(Settings.Gallery.LineSpacing)));
-
-        Observable.EveryValueChanged(Settings.Gallery, x => x.DockedGalleryStretchMode)
-            .Subscribe(x =>
-            {
-                GallerySettingsConverter.UpdateDockedGalleryStretchMode(this, x);
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(DockedGalleryStretchMode)));
-
-        Observable.EveryValueChanged(Settings.Gallery, x => x.ExpandedGalleryStretchMode)
-            .Subscribe(x =>
-            {
-                GallerySettingsConverter.UpdateExpandedGalleryStretchMode(this, x);
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(ExpandedGalleryStretchMode)));
-
-
-        DockedGalleryItemSize
-            .Skip(1)
-            .SubscribeAwait(async (x, _) =>
-            {
-                Settings.Gallery.DockedGalleryItemSize = x;
-                await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(GalleryItemSpacing)));
-
-        ExpandedGalleryItemSize
-            .Skip(1)
-            .SubscribeAwait(async (x, _) =>
-            {
-                Settings.Gallery.ExpandedGalleryItemSize = x;
-                await SaveSettingsAsync().ConfigureAwait(false);
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(GalleryItemSpacing)));
-
-        GalleryItemSpacing
-            .Skip(1)
-            .SubscribeAwait(async (x, _) =>
-            {
-                if (Math.Abs(Settings.Gallery.ItemSpacing - x) > 0.001)
-                {
-                    Settings.Gallery.ItemSpacing = x;
-                    await SaveSettingsAsync().ConfigureAwait(false);
-                }
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(GalleryItemSpacing)));
-
-        GalleryLineSpacing
-            .Skip(1)
-            .SubscribeAwait(async (x, _) =>
-            {
-                if (Math.Abs(Settings.Gallery.LineSpacing - x) > 0.001)
-                {
-                    Settings.Gallery.LineSpacing = x;
-                    await SaveSettingsAsync().ConfigureAwait(false);
-                }
-            }, DebugHelper.LogError(nameof(GallerySharedSettingsViewModel), nameof(GalleryLineSpacing)));
-    }
-
-    private void ToggleGalleryVisibilitySubscription()
-    {
-#if DEBUG
-        Debug.Assert(Settings?.Gallery is not null);
-#endif
-
-        ShowMotionPhotoBadges
-            .Skip(1)
-            .SubscribeAwait(async (x, _) =>
-            {
-                if (Settings.Gallery.ShowMotionPhotoBadges != x)
-                {
-                    Settings.Gallery.ShowMotionPhotoBadges = x;
-                    await SaveSettingsAsync().ConfigureAwait(false);
-                }
-            }, result =>
-            {
-#if DEBUG
-                if (result is { IsFailure: true, Exception: not null })
-                {
-                    DebugHelper.LogDebug(nameof(GallerySharedSettingsViewModel), nameof(Initialize),
-                        result.Exception);
-                }
-#endif
-            });
-
-        Observable.EveryValueChanged(Settings.Gallery, x => x.ShowMotionPhotoBadges)
-            .Subscribe(x => { ShowMotionPhotoBadges.Value = x; }, result =>
-            {
-#if DEBUG
-                if (result is { IsFailure: true, Exception: not null })
-                {
-                    DebugHelper.LogDebug(nameof(GallerySharedSettingsViewModel), nameof(Initialize),
-                        result.Exception);
-                }
-#endif
-            });
     }
 }

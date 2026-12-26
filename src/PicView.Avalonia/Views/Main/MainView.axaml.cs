@@ -1,34 +1,41 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
+using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
-using PicView.Avalonia.Views.UC;
+using PicView.Avalonia.Views.Menu;
 using PicView.Avalonia.WindowBehavior;
-using PicView.Core.Conversion;
+using PicView.Core.DebugTools;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
-using MainWindowViewModel = PicView.Core.ViewModels.MainWindowViewModel;
 using R3;
+using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
+using MainWindowViewModel = PicView.Core.ViewModels.MainWindowViewModel;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.Views.Main;
 
 public partial class MainView : UserControl
 {
+    /// <summary>
+    /// Made the first time the view is right-clicked.
+    /// </summary>
+    private MainContextMenu? _mainContextMenu;
+
     public MainView()
     {
         InitializeComponent();
 
         if (OperatingSystem.IsMacOS())
         {
-            // Move alt hover to left side on macOS and switch button order
-            DockPanel.SetDock(AltClose, Dock.Left);
-            DockPanel.SetDock(AltMinimize, Dock.Left);
-            DockPanel.SetDock(AltRestore, Dock.Left);
-            DockPanel.SetDock(AltTitleBorder, Dock.Right);
-            AltTitleBorder.BorderThickness = new Thickness(1,0,0,1);
+            MoveAltButtonsToTheLeft();
         }
         
         if (!Settings.Theme.Dark)
@@ -46,70 +53,40 @@ public partial class MainView : UserControl
 
             LostFocus += HandleLostFocus;
             PointerPressed += PointerPressedBehavior;
-            
-            MainTabControl.TabCreated += MainTabControlOnTabCreated;
-            MainTabControl.SelectionChanged += MainTabControlOnSelectionChanged;
 
+            MainTabControl.SelectionChanged += MainTabControlOnSelectionChanged;
+    
             if (TopLevel.GetTopLevel(this) is not MainWindow mainWindow)
             {
                 return;
             }
-            mainWindow.Disposables.Add(new HoverFadeButtonHandler(AltButtonsPanel));
+            mainWindow.Disposables.Add(new HoverFadeButtonHandler(AltButtonsPanel, AltButtonHolder));
 
-            if (DataContext is MainWindowViewModel vm)
+            if (DataContext is not MainWindowViewModel vm)
             {
-                // The buttons sit below the tab strip while it shows
-                mainWindow.Disposables.Add(vm.WindowTabs.IsTabStripShown.Subscribe(shown =>
-                    global::Avalonia.Threading.Dispatcher.UIThread.Post(() => AltButtonsPanel.Margin =
-                        shown ? new Thickness(0, SizeDefaults.TabHeight, 0, 0) : new Thickness(0))));
+                return;
             }
+            // The buttons sit below the tab strip while it shows
+            mainWindow.Disposables.Add(vm.WindowTabs.IsTabStripShown.Subscribe(this, static (shown, self) =>
+                Dispatcher.UIThread.Post(() => self.AltButtonsPanel.Margin =
+                    shown ? new Thickness(0, SizeDefaults.TabHeight, 0, 0) : new Thickness(0)),
+                DebugHelper.LogError<MainView>(nameof(MainView), nameof(AltButtonsPanel))));
         };
     }
 
-    private void HandleContextMenuOpened()
+    /// <summary>
+    /// Puts the buttons shown while the interface is hidden at the left, where macOS has its window buttons.
+    /// </summary>
+    internal void MoveAltButtonsToTheLeft()
     {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-        var tab = vm.WindowTabs.ActiveTab.CurrentValue;
-        
-        tab.ShouldCropBeEnabled.Value = CropManager.SetIfCropEnabled(TopLevel.GetTopLevel(this) as MainWindow);
-        tab.ShouldOptimizeImageBeEnabled.Value = ConversionHelper.DetermineIfOptimizeImageShouldBeEnabled(tab.FileInfo.CurrentValue);
-        tab.ShouldPrintBeEnabled.Value = ConversionHelper.DetermineIfPrintMenuItemShouldBeEnabled(tab);
+        DockPanel.SetDock(AltClose, Dock.Left);
+        DockPanel.SetDock(AltMinimize, Dock.Left);
+        DockPanel.SetDock(AltRestore, Dock.Left);
+        DockPanel.SetDock(AltTitleBorder, Dock.Right);
+        AltTitleBorder.BorderThickness = new Thickness(1,0,0,1);
+        AltButtonHolder.FlowDirection = FlowDirection.LeftToRight;
     }
 
-    private void MainTabControlOnTabCreated(object? sender, TabCreatedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-        var tabs = vm.WindowTabs.Tabs.CurrentValue;
-
-        // Only set the StartUpMenu if the View is currently null.
-        // This prevents overwriting the view (e.g. an image) when reordering tabs,
-        // as reordering triggers the TabCreated event again by recreating containers.
-        if (e.CreatedItem is not TabViewModel { CurrentView.Value: null } tabViewModel)
-        {
-            return;
-        }
-
-        if (tabViewModel.Model?.FileInfo is not null)
-        {
-            tabViewModel.CurrentView.Value = new ImageViewer(tabViewModel);
-        }
-        else
-        {
-            // Sized before it is laid out, so the window keeps its size
-            var startUpMenu = new StartUpMenu();
-            if (TopLevel.GetTopLevel(this) is MainWindow mainWindow)
-            {
-                mainWindow.WindowFitter.FitStartUpMenu(startUpMenu);
-            }
-            tabViewModel.CurrentView.Value = startUpMenu;
-        }
-    }
     private void MainTabControlOnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm)
@@ -143,46 +120,94 @@ public partial class MainView : UserControl
         }
         else if (e.Properties.IsRightButtonPressed)
         {
-            if (!Resources.TryGetResource("MainContextMenu", Application.Current.ActualThemeVariant, out var value))
+            // A tab of the tab strip shows its own menu
+            if (IsOnTabStrip(e.Source))
             {
                 return;
             }
 
-            if (value is not ContextMenu mainContextMenu || DataContext is not MainWindowViewModel vm)
+            if (DataContext is not MainWindowViewModel vm)
             {
                 return;
             }
 
             var tab = vm.WindowTabs.ActiveTab.CurrentValue;
-            var view = tab.CurrentView.CurrentValue;
+            var view = tab.CurrentView.Value;
             switch (view)
             {
                 case CropControl:
                     return; // Don't show this control's context menu, to not interfere with crop control's context menu
-                case ImageViewer viewer:
+                case NavigableView nav:
                 {
                     // The click arrows and hoverbar have their own right-click interaction
-                    if (viewer.ClickArrowLeft.PolyButton.IsPointerOver || viewer.ClickArrowRight.PolyButton.IsPointerOver)
+                    if (nav.ClickArrowLeft.PolyButton.IsPointerOver || nav.ClickArrowRight.PolyButton.IsPointerOver)
                     {
                         return;
                     }
-                    if (viewer.HoverBar.BottomBorder.IsPointerOver)
+                    if (nav.HoverBar.BottomBorder.IsPointerOver || nav.GalleryView.IsPointerOver)
                     {
                         return;
                     }
-                    if (viewer.GalleryView.IsPointerOver)
-                    {
-                        return;
-                    }
-
                     break;
                 }
             }
-            mainContextMenu.Open(this);
-            HandleContextMenuOpened();
+            _mainContextMenu ??= new MainContextMenu();
+            _mainContextMenu.Open(this);
         }
     }
     
+    private bool IsOnTabStrip(object? source)
+    {
+        var tabItem = (source as Visual)?.FindAncestorOfType<TabItem>(includeSelf: true);
+        // Only this window's tab strip: a tab control inside a tab's content has its own tabs
+        return tabItem is not null && MainTabControl.IndexFromContainer(tabItem) >= 0;
+    }
+
+    /// <summary>
+    /// Enables only the tab menu's items that would close a tab: the last tab, the first tab's left and the last tab's
+    /// right have nothing to close. Names the sides as the tabs are seen. Run once the menu is open, since a menu has no
+    /// tab yet when it opens for the first time.
+    /// </summary>
+    private void TabContextMenuOpened(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not ContextMenu { DataContext: TabViewModel tab } menu)
+        {
+            return;
+        }
+
+        var tabs = tab.ParentWindowContext.WindowTabs.Tabs.Value;
+        var index = tabs.IndexOf(tab);
+        if (index < 0)
+        {
+            menu.Close();
+            return;
+        }
+
+        var enabled = new[]
+        {
+            tabs.Count > 1, // Close
+            tabs.Count > 1, // Close other tabs
+            index > 0, // Close the tabs before it
+            index < tabs.Count - 1 // Close the tabs after it
+        };
+        for (var i = 0; i < menu.Items.Count && i < enabled.Length; i++)
+        {
+            if (menu.Items[i] is MenuItem item)
+            {
+                item.IsEnabled = enabled[i];
+            }
+        }
+
+        // The tabs before it are to its left, or to its right in a right to left interface
+        if (menu.Items is [_, _, MenuItem before, MenuItem after, ..])
+        {
+            var translation = tab.ParentWindowContext.Translation;
+            var isRightToLeft = FlowDirection is FlowDirection.RightToLeft;
+            before.Header = (isRightToLeft ? translation.CloseTabsToTheRight : translation.CloseTabsToTheLeft).Value;
+            after.Header = (isRightToLeft ? translation.CloseTabsToTheLeft : translation.CloseTabsToTheRight).Value;
+        }
+    }
+
     private void HandleLostFocus(object? sender, EventArgs e)
     {
         DragAndDropManager.RemoveDragDropView(TopLevel.GetTopLevel(this) as MainWindow);
@@ -190,12 +215,7 @@ public partial class MainView : UserControl
 
     private async ValueTask Drop(object? sender, DragEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            return;
-        }
-        
-        await DragAndDropManager.Drop(e, vm.WindowTabs, TopLevel.GetTopLevel(this) as MainWindow).ConfigureAwait(false);
+        await DragAndDropManager.Drop(e, TopLevel.GetTopLevel(this) as MainWindow).ConfigureAwait(false);
     }
     
     private async ValueTask DragEnter(object? sender, DragEventArgs e)

@@ -6,7 +6,6 @@
     Width="100"
     Height="200"
     x:DataType="viewModels:TabViewModel"
-    Background="Transparent"
     Focusable="False">
     <RepeatButton
         x:Name="PolyButton"

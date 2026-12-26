@@ -1,5 +1,4 @@
-﻿using Avalonia;
-using Avalonia.Media;
+﻿using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.DebugTools;
 using PicView.Core.ViewModels;
@@ -14,38 +13,12 @@ public partial class BatchResizeWindow : GenericWindow, IDisposable
     public BatchResizeWindow()
     {
         InitializeComponent();
+        ThemeManager.ApplyBackdrop(this, ResizeView);
         StartUp();
     }
 
     private void StartUp()
     {
-        if (Settings.Theme.GlassTheme)
-        {
-            IconBorder.Background = Brushes.Transparent;
-            IconBorder.BorderThickness = new Thickness(0);
-            MinimizeButton.Background = Brushes.Transparent;
-            MinimizeButton.BorderThickness = new Thickness(0);
-            CloseButton.Background = Brushes.Transparent;
-            CloseButton.BorderThickness = new Thickness(0);
-            BorderRectangle.Height = 0;
-            TitleText.Background = Brushes.Transparent;
-
-            if (!Application.Current.TryGetResource("SecondaryTextColor",
-                    Application.Current.RequestedThemeVariant, out var textColor))
-            {
-                return;
-            }
-
-            if (textColor is not Color color)
-            {
-                return;
-            }
-
-            TitleText.Foreground = new SolidColorBrush(color);
-            MinimizeButton.Foreground = new SolidColorBrush(color);
-            CloseButton.Foreground = new SolidColorBrush(color);
-        }
-
         Loaded += delegate
         {
             if (DataContext is not CoreViewModel core)
@@ -57,14 +30,16 @@ public partial class BatchResizeWindow : GenericWindow, IDisposable
             {
                 Observable.EveryValueChanged(core.BatchResize.Progress, x => x.CurrentValue)
                     .Skip(1)
-                    .Subscribe(d =>
+                    .Subscribe((Self: this, Core: core), static (d, state) =>
                     {
-                        if (core.BatchResize?.Progress is not null &&
-                            core.BatchResize.ProgressMaximum?.Value is not null)
+                        if (state.Core.BatchResize?.Progress is not null &&
+                            state.Core.BatchResize.ProgressMaximum?.Value is not null)
                         {
-                            SetTaskbarProgress((ulong)d, (ulong)core.BatchResize.ProgressMaximum.CurrentValue);
+                            state.Self.SetTaskbarProgress((ulong)d,
+                                (ulong)state.Core.BatchResize.ProgressMaximum.CurrentValue);
                         }
-                    }, DebugHelper.LogError(nameof(BatchResizeWindow), nameof(core.BatchResize)))
+                    }, DebugHelper.LogError<(BatchResizeWindow Self, CoreViewModel Core)>(
+                        nameof(BatchResizeWindow), nameof(core.BatchResize)))
                     .AddTo(ref _disposables);
             }
         };

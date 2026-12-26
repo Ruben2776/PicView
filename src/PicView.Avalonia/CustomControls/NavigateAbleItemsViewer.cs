@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
@@ -6,6 +5,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using PicView.Avalonia.Views.Gallery;
 using PicView.Core.DebugTools;
@@ -14,9 +14,6 @@ using PicView.Core.ViewModels;
 using R3;
 
 namespace PicView.Avalonia.CustomControls;
-
-[StructLayout(LayoutKind.Auto)]
-public readonly record struct ItemPosition(int Index, Point Position, Size Size);
 
 [TemplatePart("PART_ScrollViewer", typeof(AutoScrollViewer))]
 public class NavigateAbleItemsViewer : ItemsControl
@@ -28,6 +25,12 @@ public class NavigateAbleItemsViewer : ItemsControl
     private AutoScrollViewer? _scrollViewer;
 
     private IDisposable? _viewportSubscription;
+
+    // Turning the motion photo badges on, in the window the viewer is in
+    private IDisposable? _badgesSubscription;
+
+    // Whether the viewer is on the visual tree, where a rest can sharpen its tiles
+    private bool _isAttached;
 
     protected override Type StyleKeyOverride => typeof(NavigateAbleItemsViewer);
 
@@ -49,6 +52,22 @@ public class NavigateAbleItemsViewer : ItemsControl
         set => SetValue(CurrentItemIndexProperty, value);
     }
 
+    /// <summary>
+    /// The index of the item shown beside the current one, or -1 for none. A Side-by-Side Pair marks both items as
+    /// current, and they are not always next to each other, as the last image pairs with the first when looping.
+    /// </summary>
+    public static readonly StyledProperty<int> PartnerItemIndexProperty =
+        AvaloniaProperty.Register<NavigateAbleItemsViewer, int>(nameof(PartnerItemIndex), defaultValue: -1);
+
+    public int PartnerItemIndex
+    {
+        get => GetValue(PartnerItemIndexProperty);
+        set => SetValue(PartnerItemIndexProperty, value);
+    }
+
+    // Whether the item at the index is shown: the current item, or its partner
+    private bool IsCurrentItem(int index) => index >= 0 && (index == CurrentItemIndex || index == PartnerItemIndex);
+
     #endregion
 
     #region Constructor and Control Overrides
@@ -56,6 +75,7 @@ public class NavigateAbleItemsViewer : ItemsControl
     public NavigateAbleItemsViewer()
     {
         AddHandler(PointerWheelChangedEvent, OnPointerWheelChanged, RoutingStrategies.Direct | RoutingStrategies.Tunnel);
+        TileRestTimer = new DispatcherTileRestTimer(OnTileRestElapsed);
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -64,11 +84,54 @@ public class NavigateAbleItemsViewer : ItemsControl
         _scrollViewer = e.NameScope.Find<AutoScrollViewer>("PART_ScrollViewer");
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _isAttached = true;
+        if (TopLevel.GetTopLevel(this)?.DataContext is MainWindowViewModel window)
+        {
+            // Posted, so it runs after the setting the detection reads has followed the switch
+            _badgesSubscription = window.GallerySettings.ShowMotionPhotoBadges
+                .Skip(1)
+                .Where(static show => show)
+                .Subscribe(this, static (_, viewer) => Dispatcher.UIThread.Post(viewer.DetectShownMotionPhotos),
+                    DebugHelper.LogError<NavigateAbleItemsViewer>(
+                        nameof(NavigateAbleItemsViewer), nameof(DetectShownMotionPhotos)));
+        }
+    }
+
+    /// <summary>
+    /// Detects the motion photo badges of the items shown, which were loaded while the badges were hidden and so never
+    /// checked. Each item that was checked before, or is not shown, is skipped.
+    /// </summary>
+    private void DetectShownMotionPhotos()
+    {
+        foreach (var container in GetRealizedContainers())
+        {
+            if (container is ContentPresenter { Child: GalleryItem item })
+            {
+                item.DetectMotionPhoto();
+            }
+        }
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        // First, so the sharpening cancelled below, and the items unloaded after, start no rest
+        _isAttached = false;
         base.OnDetachedFromVisualTree(e);
         _viewportSubscription?.Dispose();
         _viewportSubscription = null;
+        _badgesSubscription?.Dispose();
+        _badgesSubscription = null;
+        TileRestTimer.Stop();
+        CancelTileSharpening();
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        RestartTileRest();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -79,6 +142,10 @@ public class NavigateAbleItemsViewer : ItemsControl
         {
             UpdateCurrentVisualState();
             ScrollToCenterOfCurrentItem();
+        }
+        else if (change.Property == PartnerItemIndexProperty)
+        {
+            UpdateCurrentVisualState();
         }
         else if (change.Property == SelectedItemIndexProperty)
         {
@@ -118,28 +185,51 @@ public class NavigateAbleItemsViewer : ItemsControl
 
     private void InitializeNavItem(NavigateAbleItem navItem, int index)
     {
-        navItem.SetCurrent(CurrentItemIndex >= 0 && index == CurrentItemIndex);
+        navItem.SetCurrent(IsCurrentItem(index));
         navItem.SetSelected(SelectedItemIndex >= 0 && index == SelectedItemIndex);
 
-        if (navItem is GalleryItem galleryItem)
+        if (navItem is not GalleryItem { DataContext: GalleryItemViewModel vm } galleryItem)
         {
-            _ = galleryItem.LoadImage().ConfigureAwait(false);
+            return;
+        }
+
+        // Read from the panel: a recycled item is not in it yet, and the tile style may not be applied yet
+        var isTile = ItemsPanelRoot is VirtualizingGallery gallery && ShowsTiles(gallery);
+        _ = galleryItem.LoadImage(vm, isTile).ConfigureAwait(false);
+        // What the item showed by now, it showed at once. A thumbnail that comes later fades in
+        galleryItem.IsTakingItem = false;
+        if (isTile)
+        {
+            RequestTileSharpen();
         }
     }
 
     protected override void ClearContainerForItemOverride(Control container)
     {
-        base.ClearContainerForItemOverride(container);
+        // Before the base clears the container, which takes the item's data context, the view model it unloads
+        if (container is ContentPresenter { Child: GalleryItem galleryItem })
+        {
+            galleryItem.UnloadImage();
+            galleryItem.ReleaseContextMenu();
+        }
+
+        if (container is ContentPresenter presenter)
+        {
+            // Only the content. The base clears the template too, and the presenter then discards the item, which the
+            // panel's next use of the container would have to build again
+            presenter.ClearValue(ContentPresenter.ContentProperty);
+        }
+        else
+        {
+            base.ClearContainerForItemOverride(container);
+        }
+
         if (container is not ContentPresenter { Child: NavigateAbleItem navItem })
         {
             return;
         }
         navItem.SetCurrent(false);
         navItem.SetSelected(false);
-        if (navItem is GalleryItem galleryItem)
-        {
-            galleryItem.UnloadImage();
-        }
     }
     #endregion
 
@@ -270,13 +360,12 @@ public class NavigateAbleItemsViewer : ItemsControl
 
     public void UpdateCurrentVisualState()
     {
-        var currentIndex = CurrentItemIndex;
         if (ItemsPanelRoot is VirtualizingGallery gallery)
         {
             foreach (var realized in gallery.RealizedItems)
             {
                 var navItem = GetNavigateAbleItem(realized.Element);
-                navItem?.SetCurrent(currentIndex >= 0 && realized.Index == currentIndex);
+                navItem?.SetCurrent(IsCurrentItem(realized.Index));
             }
         }
         else
@@ -284,7 +373,7 @@ public class NavigateAbleItemsViewer : ItemsControl
             for (var i = 0; i < ItemCount; i++)
             {
                 var navItem = GetNavigateAbleItem(ContainerFromIndex(i));
-                navItem?.SetCurrent(currentIndex >= 0 && i == currentIndex);
+                navItem?.SetCurrent(IsCurrentItem(i));
             }
         }
     }
@@ -320,6 +409,9 @@ public class NavigateAbleItemsViewer : ItemsControl
         };
     }
 
+    /// <summary>
+    /// Scrolls the Expanded Gallery, which scrolls down in every display mode, just far enough to show the item.
+    /// </summary>
     public void ScrollItemIntoView(int index)
     {
         if (index < 0 || index >= ItemCount)
@@ -333,59 +425,173 @@ public class NavigateAbleItemsViewer : ItemsControl
             return;
         }
 
-        if (ItemsPanelRoot is not VirtualizingGallery gallery)
+        if (ItemsPanelRoot is not VirtualizingGallery gallery || gallery.GetItemBounds(index) is not { } rect)
         {
             return;
         }
 
-        var bounds = gallery.GetItemBounds(index);
-        if (!bounds.HasValue)
+        // The scroll viewer scrolls over the panel's margin too
+        var top = rect.Top + gallery.Margin.Top;
+        var bottom = rect.Bottom + gallery.Margin.Top;
+        var current = _scrollViewer.Offset;
+        var height = _scrollViewer.Viewport.Height;
+        if (top < current.Y)
         {
-            return;
+            _scrollViewer.SetCurrentValue(ScrollViewer.OffsetProperty, current.WithY(top));
         }
-
-        var rect = bounds.Value;
-        var offset = _scrollViewer.Offset;
-        var viewport = _scrollViewer.Viewport;
-        var newX = offset.X;
-        var newY = offset.Y;
-
-        if (_scrollViewer.Extent.Width > viewport.Width)
+        else if (bottom > current.Y + height)
         {
-            if (rect.Left < offset.X)
-            {
-                newX = rect.Left;
-            }
-            else if (rect.Right > offset.X + viewport.Width)
-            {
-                newX = rect.Right - viewport.Width;
-            }
+            _scrollViewer.SetCurrentValue(ScrollViewer.OffsetProperty, current.WithY(bottom - height));
         }
-
-        if (_scrollViewer.Extent.Height > viewport.Height)
-        {
-            if (rect.Top < offset.Y)
-            {
-                newY = rect.Top;
-            }
-            else if (rect.Bottom > offset.Y + viewport.Height)
-            {
-                newY = rect.Bottom - viewport.Height;
-            }
-        }
-
-        _scrollViewer.Offset = new Vector(newX, newY);
     }
 
     private void UpdateSelectionIndex(int index)
     {
         SelectedItemIndex = index;
     }
-    
+
+    /// <summary>Whether the panel shows tiles: it is expanded, in Masonry or Rows.</summary>
+    internal static bool ShowsTiles(VirtualizingGallery gallery) =>
+        gallery.IsExpanded && GalleryDisplayModes.ShowsTiles(gallery.DisplayMode);
+
+    #endregion
+
+    #region Tile Sharpening
+
+    /// <summary>
+    /// Starts the rest period again, as when the user scrolled or resized the view, or changed the item size or the
+    /// display mode. Sharpening requests still waiting for their turn are cancelled, so only what is on screen once the
+    /// view rests is decoded.
+    /// </summary>
+    public void RestartTileRest()
+    {
+        CancelTileSharpening();
+        TileRestTimer.Stop();
+        if (ItemsPanelRoot is VirtualizingGallery gallery && ShowsTiles(gallery))
+        {
+            TileRestTimer.Start();
+        }
+    }
+
+    /// <summary>
+    /// Starts the rest period unless it runs, as when a tile was loaded or the panel laid out again: neither is the
+    /// user moving the view, so neither postpones sharpening. A viewer off the visual tree starts nothing.
+    /// </summary>
+    public void RequestTileSharpen()
+    {
+        if (!TileRestTimer.IsEnabled && _isAttached && ItemsPanelRoot is VirtualizingGallery gallery &&
+            ShowsTiles(gallery))
+        {
+            TileRestTimer.Start();
+        }
+    }
+
+    /// <summary>
+    /// The view rested: every realized tile that shows something shorter than it needs, and was not asked for that
+    /// height already, asks for its Tile Thumbnail, nearest the middle of the view first.
+    /// </summary>
+    internal void OnTileRestElapsed()
+    {
+        TileRestTimer.Stop();
+        if (ItemsPanelRoot is not VirtualizingGallery gallery || !ShowsTiles(gallery))
+        {
+            return;
+        }
+
+        var viewMiddle = ViewMiddleIn(gallery);
+        var realizedItems = gallery.RealizedItems;
+        for (var i = 0; i < realizedItems.Count; i++)
+        {
+            var realized = realizedItems[i];
+            if (GetNavigateAbleItem(realized.Element) is not GalleryItem { DataContext: GalleryItemViewModel vm } item)
+            {
+                continue;
+            }
+
+            var needed = gallery.TileThumbnailHeightFor(realized.Index);
+            if (needed is 0 || needed <= vm.TileHeightShown || needed <= item.TileHeightAsked ||
+                SmallThumbnailIsTallEnough(vm, needed) || gallery.GetItemBounds(realized.Index) is not { } bounds)
+            {
+                continue;
+            }
+
+            var distance = Point.Distance(bounds.Center, viewMiddle);
+            _tilesToSharpen.Add(new TileToSharpen(distance, item, vm, needed));
+        }
+
+        if (_tilesToSharpen.Count is 0)
+        {
+            return;
+        }
+
+        _tilesToSharpen.Sort(TileToSharpen.NearestFirst);
+        _tileSharpenCts ??= new CancellationTokenSource();
+        var token = _tileSharpenCts.Token;
+        foreach (var tile in _tilesToSharpen)
+        {
+            _ = tile.Item.SharpenAsync(tile.Vm, tile.Height, token);
+        }
+
+        _tilesToSharpen.Clear();
+    }
+
+    /// <summary>
+    /// Whether the item shows a small thumbnail with at least <paramref name="needed"/> pixels in height, as when the tile
+    /// is shorter than the gallery height or the image is small. A Tile Thumbnail is compared by the height it was made
+    /// for instead, which <see cref="GalleryItemViewModel.TileHeightShown"/> holds.
+    /// </summary>
+    private static bool SmallThumbnailIsTallEnough(GalleryItemViewModel vm, uint needed) =>
+        vm is { TileHeightShown: 0, Image.Value: Bitmap bitmap } && bitmap.PixelSize.Height >= needed;
+
+    /// <summary>The rest timer. A test replaces it with one on its own clock.</summary>
+    internal ITileRestTimer TileRestTimer { get; set; }
+
+    private readonly List<TileToSharpen> _tilesToSharpen = [];
+
+    /// <summary>Cancels the sharpening requests of the rest period; null until the view first rests.</summary>
+    private CancellationTokenSource? _tileSharpenCts;
+
+    private void CancelTileSharpening()
+    {
+        if (_tileSharpenCts is null)
+        {
+            return;
+        }
+
+        _tileSharpenCts.Cancel();
+        _tileSharpenCts.Dispose();
+        _tileSharpenCts = null;
+    }
+
+    // The middle of the view in the panel's coordinates. The scroll viewer scrolls over the panel's margin too
+    private Point ViewMiddleIn(VirtualizingGallery gallery)
+    {
+        if (_scrollViewer is null)
+        {
+            return default;
+        }
+
+        var offset = _scrollViewer.Offset;
+        var viewport = _scrollViewer.Viewport;
+        var margin = gallery.Margin;
+        return new Point(offset.X - margin.Left + viewport.Width / 2, offset.Y - margin.Top + viewport.Height / 2);
+    }
+
+    private readonly record struct TileToSharpen(double Distance, GalleryItem Item, GalleryItemViewModel Vm,
+        uint Height)
+    {
+        public static readonly Comparison<TileToSharpen> NearestFirst =
+            static (a, b) => a.Distance.CompareTo(b.Distance);
+    }
+
     #endregion
 
     #region Spatial Navigation Logic
 
+    /// <summary>
+    /// Moves the Expanded Gallery's selection by an arrow key, as <see cref="GalleryNavigator"/> says, with no wrap, or
+    /// to the first or last item. Only the Expanded Gallery is navigated by keys, so a docked panel moves nothing.
+    /// </summary>
     public void Navigate(NavigationDirection direction)
     {
         if (ItemCount is 0)
@@ -405,168 +611,21 @@ public class NavigateAbleItemsViewer : ItemsControl
                 return;
         }
 
+        if (ItemsPanelRoot is not VirtualizingGallery { IsExpanded: true } gallery)
+        {
+            return;
+        }
+
         var startIndex = SelectedItemIndex == -1 ? CurrentItemIndex : SelectedItemIndex;
-        if (startIndex < 0) startIndex = 0;
-        if (startIndex >= ItemCount) startIndex = ItemCount - 1;
+        startIndex = Math.Clamp(startIndex, 0, ItemCount - 1);
 
-        var items = GetItemPositions();
-        if (items.Count is 0)
+        // Reads the panel's bounds in place: this path allocates nothing per key press
+        var target = GalleryNavigator.Neighbor(gallery.ItemBounds, startIndex, direction, gallery.DisplayMode);
+        if (target >= 0 && target < ItemCount)
         {
-            return;
+            UpdateSelectionIndex(target);
+            ScrollItemIntoView(target);
         }
-
-        if (items.TrueForAll(x => x.Index != startIndex))
-        {
-            startIndex = items[^1].Index;
-        }
-
-        var currentItemPos = items.FirstOrDefault(x => x.Index == startIndex);
-
-        var targetItem = direction switch
-        {
-            // If there's no item directly above, wrap to the bottom of the previous column
-            NavigationDirection.Up => GetClosestItemAbove(currentItemPos, items) ?? GetBottomItemInPreviousColumn(currentItemPos, items),
-        
-            // If there's no item directly below, wrap to the top of the next column
-            NavigationDirection.Down => GetClosestItemBelow(currentItemPos, items) ?? GetTopItemInNextColumn(currentItemPos, items),
-        
-            NavigationDirection.Left => GetClosestItemLeft(currentItemPos, items),
-            NavigationDirection.Right => GetClosestItemRight(currentItemPos, items),
-            _ => null
-        };
-
-        // FIX: Check against the total ItemCount, and prevent redundant navigation
-        if (targetItem is not { } validItem || validItem.Index >= ItemCount || validItem.Index == startIndex)
-        {
-            return;
-        }
-        
-        switch (direction)
-        {                
-            case NavigationDirection.Left:
-            case NavigationDirection.Right:
-                if (validItem.Index is 0) return; // Don't loop or jump
-                UpdateSelectionIndex(validItem.Index);
-                break;
-                    
-            case NavigationDirection.Down:
-                if (validItem.Index is 0)
-                {
-                    // If at bottom of column, go to top of next column
-                    var nextColumnItem = GetTopItemInNextColumn(currentItemPos, items);
-                    UpdateSelectionIndex(nextColumnItem?.Index ?? startIndex);
-                }
-                else
-                {
-                    UpdateSelectionIndex(validItem.Index);
-                }
-                break;
-                    
-            case NavigationDirection.Up:
-                if (validItem.Index is 0)
-                {
-                    // If at top of column, go to bottom of previous column
-                    var prevColumnItem = GetBottomItemInPreviousColumn(currentItemPos, items);
-                    if (currentItemPos.Index is 1)
-                    {
-                        UpdateSelectionIndex(0);
-                    }
-                    else
-                    {
-                        UpdateSelectionIndex(prevColumnItem?.Index ?? startIndex);
-                    }
-                }
-                else
-                {
-                    UpdateSelectionIndex(validItem.Index);
-                }
-                break;
-            default: return;
-        }
-        
-        ScrollItemIntoView(SelectedItemIndex);
-    }
-
-    private List<ItemPosition> GetItemPositions()
-    {
-        var list = new List<ItemPosition>();
-
-        if (ItemsPanelRoot is not VirtualizingGallery gallery)
-        {
-            return list;
-        }
-
-        for (var i = 0; i < ItemCount; i++)
-        {
-            var bounds = gallery.GetItemBounds(i);
-            if (bounds.HasValue)
-            {
-                list.Add(new ItemPosition(i, bounds.Value.Position, bounds.Value.Size));
-            }
-        }
-
-        return list;
-    }
-
-    private static ItemPosition? GetClosestItemAbove(ItemPosition currentItem, IEnumerable<ItemPosition> items)
-    {
-        var candidates = items.Where(item => item.Position.Y + item.Size.Height <= currentItem.Position.Y);
-        return candidates.OrderByDescending(item => item.Position.Y).ThenBy(item => Math.Abs(item.Position.X - currentItem.Position.X)).FirstOrDefault();
-    }
-
-    private static ItemPosition? GetClosestItemBelow(ItemPosition currentItem, IEnumerable<ItemPosition> items)
-    {
-        var candidates = items.Where(item => item.Position.Y >= currentItem.Position.Y + currentItem.Size.Height);
-        return candidates.OrderBy(item => item.Position.Y).ThenBy(item => Math.Abs(item.Position.X - currentItem.Position.X)).FirstOrDefault();
-    }
-
-    private static ItemPosition? GetClosestItemLeft(ItemPosition currentItem, IEnumerable<ItemPosition> items)
-    {
-        var candidates = items.Where(item => item.Position.X + item.Size.Width <= currentItem.Position.X);
-        return candidates.OrderByDescending(item => item.Position.X).ThenBy(item => Math.Abs(item.Position.Y - currentItem.Position.Y)).FirstOrDefault();
-    }
-
-    private static ItemPosition? GetClosestItemRight(ItemPosition currentItem, IEnumerable<ItemPosition> items)
-    {
-        var candidates = items.Where(item => item.Position.X >= currentItem.Position.X + currentItem.Size.Width);
-        return candidates.OrderBy(item => item.Position.X).ThenBy(item => Math.Abs(item.Position.Y - currentItem.Position.Y)).FirstOrDefault();
-    }
-
-    private static ItemPosition? GetTopItemInNextColumn(ItemPosition currentItem, IEnumerable<ItemPosition> items)
-    {
-        var nextColumnItems = items
-            .Where(item => item.Position.X >= currentItem.Position.X + currentItem.Size.Width)
-            .OrderBy(item => item.Position.X)
-            .ToList();
-
-        if (nextColumnItems.Count is 0)
-        {
-            return null;
-        }
-
-        var nextColumnX = nextColumnItems[0].Position.X;
-
-        return nextColumnItems
-            .Where(item => Math.Abs(item.Position.X - nextColumnX) < 1.0)
-            .OrderBy(item => item.Position.Y)
-            .FirstOrDefault();
-    }
-
-    private static ItemPosition? GetBottomItemInPreviousColumn(ItemPosition currentItem, IEnumerable<ItemPosition> items)
-    {
-        var prevColumnItems = items
-            .Where(item => item.Position.X + item.Size.Width <= currentItem.Position.X)
-            .OrderByDescending(item => item.Position.X)
-            .ToList();
-
-        if (prevColumnItems.Count == 0) return null;
-
-        var prevColumnX = prevColumnItems[0].Position.X;
-
-        return prevColumnItems
-            .Where(item => Math.Abs(item.Position.X - prevColumnX) < 1.0)
-            .OrderByDescending(item => item.Position.Y)
-            .FirstOrDefault();
     }
 
     #endregion

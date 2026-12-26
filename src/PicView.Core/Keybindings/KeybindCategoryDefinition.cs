@@ -27,14 +27,16 @@ public static class KeybindCategoryDefinition
     private static readonly string[] HiddenActionNames =
     [
         Actions.CheckForUpdates, Actions.ColorPicker, Actions.CutFile, Actions.FileAssociationsWindow, Actions.ResetZoomAndRotations,
-        Actions.ResizeImage, Actions.Restart, Actions.Restore, Actions.Rotate0, Actions.Rotate90, Actions.Rotate180, Actions.Rotate270, Actions.RotateLeft,
-        Actions.RotateRight, Actions.SaveAsPDF, Actions.SetAsLockScreen, Actions.SetAsLockscreenCentered, Actions.SetAsWallpaper,
+        Actions.ResizeImage, Actions.Restart, Actions.Restore, Actions.Rotate0, Actions.Rotate90, Actions.Rotate180, Actions.Rotate270,
+        Actions.SaveAsPDF, Actions.SetAsLockScreen, Actions.SetAsLockscreenCentered, Actions.SetAsWallpaper,
         Actions.SetAsWallpaperCentered, Actions.SetAsWallpaperFilled, Actions.SetAsWallpaperFitted, Actions.SetAsWallpaperStretched,
         Actions.SetAsWallpaperTiled, Actions.ShowFavoritesFile, Actions.ShowKeybindingsFile, Actions.ShowRecentHistoryFile,
         Actions.ShowSettingsFile, Actions.SortFilesByLastWriteTime,
+        Actions.OpenInGoogleMaps, Actions.OpenInBingMaps,
         Actions.CloseWindow, Actions.Minimize, Actions.OpenCloseDockedGallery, Actions.ResetSettings,
+        Actions.SetConfigLocationAuto, Actions.SetConfigLocationPortable, Actions.SetConfigLocationRoaming,
         Actions.ToggleBottomToolbar, Actions.ToggleConstrainBackgroundColor,
-        Actions.ToggleFileHistory, Actions.ToggleHoverBar, Actions.ToggleOpeningInSameWindow,
+        Actions.ToggleFileHistory, Actions.ToggleHoverBar,
         Actions.ToggleShowFullPathInTitleBar, Actions.ToggleSubdirectories, Actions.ToggleTaskbarProgress,
     ];
 
@@ -44,19 +46,51 @@ public static class KeybindCategoryDefinition
     /// Contextual Actions: generic Actions whose meaning comes from the window's Input Mode. Their Keybinds
     /// form a separate layer, so a Keybind can be bound to one of them and to an ordinary Action.
     /// </summary>
-    public static IReadOnlyList<string> ContextualActionNames { get; } = ["Confirm", "PlayPause"];
+    public static IReadOnlyList<string> ContextualActionNames { get; } =
+        ["Confirm", "PlayPause", "NextFrame", "PrevFrame", "SpeedUp", "SlowDown", "ResetSpeed", "Up", "Down", "Left", "Right"];
 
     /// <summary>
     /// Actions that need a still image, which non-blocking Input Modes such as a playing motion photo disallow.
     /// Tool windows are not among them, since they follow the current image as it changes.
     /// </summary>
-    private static readonly string[] StillImageActionNames = ["Crop"];
+    private static readonly string[] StillImageActionNames = ["Crop", "Panorama"];
 
     /// <summary>
     /// Whether <paramref name="action"/> needs a still image.
     /// </summary>
     public static bool NeedsStillImage(string action) =>
         StillImageActionNames.Contains(Canonicalize(action), StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether <paramref name="action"/> zooms, turns or flips the shown image, which the expanded gallery
+    /// disallows since it covers the image.
+    /// </summary>
+    /// <remarks>A pattern rather than a lookup, since it runs on every Keybind and must not allocate.</remarks>
+    public static bool TransformsImage(string action) =>
+        Canonicalize(action) is Actions.ZoomIn or Actions.ZoomOut or Actions.ResetZoom or Actions.ResetZoomAndRotations
+            or Actions.ZoomTo50 or Actions.ZoomTo100 or Actions.ZoomTo150 or Actions.ZoomTo200
+            or Actions.RotateLeft or Actions.RotateRight or Actions.Rotate0 or Actions.Rotate90 or Actions.Rotate180
+            or Actions.Rotate270 or Actions.Flip;
+
+    /// <summary>
+    /// Whether <paramref name="action"/> turns, flips or crops the shown image, which the open sphere disallows
+    /// since it shows the image wrapped around the viewer rather than flat.
+    /// </summary>
+    /// <remarks>A pattern rather than a lookup, since it runs on every Keybind and must not allocate.</remarks>
+    public static bool TurnsOrCropsImage(string action) =>
+        Canonicalize(action) is Actions.RotateLeft or Actions.RotateRight or Actions.Rotate0 or Actions.Rotate90
+            or Actions.Rotate180 or Actions.Rotate270 or Actions.Flip or Actions.Crop;
+
+    /// <summary>
+    /// Whether <paramref name="action"/> is a Window Action: its only effect is to open a window of its own, or
+    /// bring it forward when it is open. Blocking Input Modes such as Crop let these run, since the window works
+    /// outside the main view.
+    /// </summary>
+    /// <remarks>A pattern rather than a lookup, since it runs on every Keybind and must not allocate.</remarks>
+    public static bool IsWindowAction(string action) =>
+        Canonicalize(action) is Actions.AboutWindow or Actions.SettingsWindow or Actions.ImageInfoWindow
+            or Actions.EffectsWindow or Actions.ConvertWindow or Actions.KeybindingsWindow
+            or Actions.BatchResizeWindow or Actions.ResizeWindow or Actions.FileAssociationsWindow;
 
     /// <summary>
     /// Whether <paramref name="action"/> is a Contextual Action.
@@ -130,9 +164,9 @@ public static class KeybindCategoryDefinition
 
     public static List<(string FunctionName, string DisplayName)> GetScrollAndRotateEntries(LanguageModel t) =>
     [
-        (Actions.Up, t.RotateRight ?? string.Empty),
+        (Actions.RotateRight, t.RotateRight ?? string.Empty),
         (Actions.ScrollUp, t.ScrollUp ?? string.Empty),
-        (Actions.Down, t.RotateLeft ?? string.Empty),
+        (Actions.RotateLeft, t.RotateLeft ?? string.Empty),
         (Actions.ScrollDown, t.ScrollDown ?? string.Empty),
         (Actions.ScrollToTop, t.ScrollToTop ?? string.Empty),
         (Actions.ScrollToBottom, t.ScrollToBottom ?? string.Empty),
@@ -144,14 +178,31 @@ public static class KeybindCategoryDefinition
         (Actions.ZoomIn, t.ZoomIn ?? string.Empty),
         (Actions.ZoomOut, t.ZoomOut ?? string.Empty),
         (Actions.ResetZoom, t.ResetZoom ?? string.Empty),
+        (Actions.ZoomTo50, $"{t.Zoom ?? "Zoom"} 50%"),
+        (Actions.ZoomTo100, $"{t.Zoom ?? "Zoom"} 100%"),
+        (Actions.ZoomTo150, $"{t.Zoom ?? "Zoom"} 150%"),
+        (Actions.ZoomTo200, $"{t.Zoom ?? "Zoom"} 200%"),
     ];
 
     public static List<(string FunctionName, string DisplayName)> GetImageControlEntries(LanguageModel t) =>
     [
         (Actions.SideBySide, t.SideBySide ?? string.Empty),
+        (Actions.Comparison, t.Comparison ?? string.Empty),
+        (Actions.ComparisonSwap, t.SwapAB ?? "Swap A/B"),
+        (Actions.ComparisonPin, t.PinA ?? "Pin A"),
+        (Actions.ComparisonModeNext, t.NextComparisonMode ?? "Next comparison mode"),
+        (Actions.ComparisonModePrev, t.PrevComparisonMode ?? "Previous comparison mode"),
+        (Actions.ComparisonModeOverlay, t.Overlay ?? "Overlay"),
+        (Actions.ComparisonModeSplit, t.Split ?? "Split"),
+        (Actions.ComparisonModeBlink, t.Blink ?? "Blink"),
+        (Actions.ComparisonModeDifference, t.Difference ?? "Difference"),
+        (Actions.ComparisonModeSynced, t.Synced ?? "Synced"),
+        (Actions.ComparisonPickA, t.PickA ?? "Pick A"),
+        (Actions.ComparisonPickB, t.PickB ?? "Pick B"),
         (Actions.ZoomToFit, t.ZoomToFit ?? string.Empty),
         (Actions.Flip, t.Flip ?? string.Empty),
         (Actions.Crop, t.Crop ?? string.Empty),
+        (Actions.Panorama, t.Panorama ?? string.Empty),
         (Actions.ChangeBackground, t.ChangeBackground ?? string.Empty),
         (Actions.OptimizeImage, t.OptimizeImage ?? string.Empty),
     ];
@@ -159,8 +210,8 @@ public static class KeybindCategoryDefinition
     public static List<(string FunctionName, string DisplayName)> GetInterfaceConfigurationEntries(LanguageModel t) =>
     [
         (Actions.ToggleInterface, t.HideUI ?? string.Empty),
-        (Actions.Slideshow, t.Slideshow ?? string.Empty),
         (Actions.ToggleGallery, t.ShowImageGallery ?? string.Empty),
+        (Actions.CloseImage, t.CloseImage ?? string.Empty),
     ];
 
     public static List<(string FunctionName, string DisplayName)> GetFileManagementEntries(LanguageModel t) =>
@@ -178,13 +229,26 @@ public static class KeybindCategoryDefinition
         (Actions.ShowFileProperties, t.FileProperties ?? string.Empty),
     ];
 
-    public static List<(string FunctionName, string DisplayName)> GetSortFilesEntries(LanguageModel t) =>
+    public static List<(string FunctionName, string DisplayName)> GetSortFilesEntries(LanguageModel t)
+    {
+        var entries = GetSortEntries(t);
+        // Only Windows and macOS have a file manager that is asked, as the menu item is only shown there
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+        {
+            entries.Add((Actions.ToggleFollowSystemSorting, t.FollowSystemSorting ?? string.Empty));
+        }
+
+        return entries;
+    }
+
+    private static List<(string FunctionName, string DisplayName)> GetSortEntries(LanguageModel t) =>
     [
         (Actions.SortFilesByName, t.FileName ?? string.Empty),
         (Actions.SortFilesBySize, t.FileSize ?? string.Empty),
         (Actions.SortFilesByExtension, t.FileExtension ?? string.Empty),
         (Actions.SortFilesByCreationTime, t.Created ?? string.Empty),
         (Actions.SortFilesByLastAccessTime, t.LastAccessTime ?? string.Empty),
+        (Actions.SortFilesByDate, t.Date ?? string.Empty),
         (Actions.SortFilesRandomly, t.Random ?? string.Empty),
         (Actions.SortFilesAscending, t.Ascending ?? string.Empty),
         (Actions.SortFilesDescending, t.Descending ?? string.Empty),
@@ -198,6 +262,8 @@ public static class KeybindCategoryDefinition
                 (Actions.CopyFilePath, t.FileCopyPath ?? string.Empty),
                 (Actions.CopyImage, t.CopyImage ?? string.Empty),
                 (Actions.CopyBase64, (t.Copy ?? "Copy") + " base64"),
+                (Actions.CopyAxaml, (t.Copy ?? "Copy") + " AXAML"),
+                (Actions.CopySvg, (t.Copy ?? "Copy") + " SVG"),
                 (Actions.Paste, t.FilePaste ?? string.Empty),
                 (Actions.DuplicateFile, t.DuplicateFile ?? string.Empty),
             ]
@@ -208,6 +274,8 @@ public static class KeybindCategoryDefinition
                 (Actions.CopyFilePath, t.FileCopyPath ?? string.Empty),
                 (Actions.CopyImage, t.CopyImage ?? string.Empty),
                 (Actions.CopyBase64, (t.Copy ?? "Copy") + " base64"),
+                (Actions.CopyAxaml, (t.Copy ?? "Copy") + " AXAML"),
+                (Actions.CopySvg, (t.Copy ?? "Copy") + " SVG"),
                 (Actions.Paste, t.FilePaste ?? string.Empty),
                 (Actions.DuplicateFile, t.DuplicateFile ?? string.Empty),
             ];
@@ -215,7 +283,7 @@ public static class KeybindCategoryDefinition
     public static List<(string FunctionName, string DisplayName)> GetTabManagementEntries(LanguageModel t) =>
     [
         (Actions.NewTab, t.NewTab ?? string.Empty),
-        (Actions.CloseTab, t.CloseTab ?? string.Empty),
+        (Actions.CloseTab, t.CloseTab ?? string.Empty)
     ];
 
     public static List<(string FunctionName, string DisplayName)> GetToolWindowsEntries(LanguageModel t) =>
@@ -268,6 +336,15 @@ public static class KeybindCategoryDefinition
     [
         ("Confirm", t.Confirm ?? string.Empty),
         ("PlayPause", t.PlayPause ?? string.Empty),
+        ("NextFrame", t.NextFrame ?? string.Empty),
+        ("PrevFrame", t.PrevFrame ?? string.Empty),
+        ("SpeedUp", t.SpeedUp ?? string.Empty),
+        ("SlowDown", t.SlowDown ?? string.Empty),
+        ("ResetSpeed", t.NormalSpeed ?? string.Empty),
+        ("Up", t.Up ?? string.Empty),
+        ("Down", t.Down ?? string.Empty),
+        ("Left", t.Left ?? string.Empty),
+        ("Right", t.Right ?? string.Empty),
     ];
 
     public static List<(string CategoryName, List<(string FunctionName, string DisplayName)> Entries)> GetAllCategories(

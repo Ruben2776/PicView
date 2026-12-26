@@ -3,24 +3,28 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using ImageMagick;
+using ImageMagick.Formats;
+using PicView.Avalonia.Svg;
+using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
+using PicView.Core.IPlatform;
+using SkiaSharp;
 #if MAGICK_LEGACY
 using Orientation = ImageMagick.OrientationType;
 #endif
-using ImageMagick.Formats;
-using PicView.Core.DebugTools;
-using PicView.Core.FileHandling;
-using PicView.Core.ImageReading;
-using PicView.Core.ViewModels;
-using SkiaSharp;
 
 namespace PicView.Avalonia.ImageHandling;
 
 public static class GetThumbnails
 {
-    public static ValueTask<Bitmap?> GetThumbAsync(FileInfo fileInfo, uint height, CoreViewModel? core = null, MagickImage? magick = null) =>
-        ValueTask.FromResult(GetThumb(fileInfo, height, core, magick));
-
-    private static Bitmap? GetThumb(FileInfo fileInfo, uint height, CoreViewModel? core, MagickImage? magick)
+    /// <summary>
+    /// Makes a thumbnail of <paramref name="fileInfo"/> no taller than <paramref name="height"/>: the shell's when
+    /// <paramref name="platform"/> has one already (in the thumbnail cache on Windows, macOS and Linux), as making one
+    /// costs the shell more than the decode here, else the EXIF thumbnail when it is tall enough, else a decode of the file.
+    /// The thumbnail is upright: a file stored turned, as its EXIF orientation says, is turned to show.
+    /// Blocks while it reads the file.
+    /// </summary>
+    public static Bitmap? Decode(FileInfo fileInfo, uint height, IPlatformSpecificService? platform = null)
     {
         try
         {
@@ -29,54 +33,42 @@ public static class GetThumbnails
                 return null;
             }
 
-            if (core is not null && fileInfo.IsCommon() && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()))
+            if (platform is not null && fileInfo.IsCommon() && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux()))
             {
-                var shellThumb = GetShellThumb(fileInfo.FullName, 0, (int)height, core);
+                var shellThumb = GetShellThumb(fileInfo.FullName, 0, (int)height, platform, cachedOnly: true);
                 if (shellThumb is not null)
                 {
                     return shellThumb;
                 }
             }
 
-            var shouldDisposeMagick = false;
-            try
+            using var magick = new MagickImage();
+            magick.Ping(fileInfo, CreatePingSettings());
+
+            var profile = magick.GetExifProfile();
+            if (profile is null)
             {
-                if (magick is null)
-                {
-                    shouldDisposeMagick = true;
-                    magick = new MagickImage();
-#pragma warning disable MA0042
-                    // ReSharper disable once MethodHasAsyncOverload
-                    magick.Ping(fileInfo, CreatePingSettings());
-#pragma warning restore MA0042
-                }
-
-                var profile = magick.GetExifProfile();
-                if (profile is null)
-                {
-                    return CreateThumb(magick, fileInfo, height);
-                }
-
-                using var thumbnail = profile.CreateThumbnail();
-                if (thumbnail is null || thumbnail.Height < height)
-                {
-                    return CreateThumb(magick, fileInfo, height);
-                }
-
-                thumbnail.AutoOrient();
-                return MagickBitmapConverter.ToBgraWriteableBitmap(thumbnail);
+                return CreateThumb(magick, fileInfo, height);
             }
-            finally
+
+            using var thumbnail = profile.CreateThumbnail();
+            if (thumbnail is null)
             {
-                if (shouldDisposeMagick)
-                {
-                    magick.Dispose();
-                }
+                return CreateThumb(magick, fileInfo, height);
             }
+
+            // Upright first: a turned file's thumbnail is tall enough by its upright height
+            OrientLikeFile(thumbnail, magick);
+            if (thumbnail.Height < height)
+            {
+                return CreateThumb(magick, fileInfo, height);
+            }
+
+            return MagickBitmapConverter.ToBgraWriteableBitmap(thumbnail);
         }
         catch (Exception e)
         {
-            DebugHelper.LogDebug(nameof(GetThumbnails), nameof(GetThumbAsync), e);
+            DebugHelper.LogDebug(nameof(GetThumbnails), nameof(Decode), e);
             if (!fileInfo.IsCommon())
             {
                 return null;
@@ -87,27 +79,67 @@ public static class GetThumbnails
             }
             catch (Exception exception)
             {
-                DebugHelper.LogDebug(nameof(GetThumbnails), nameof(GetThumbAsync), exception);
+                DebugHelper.LogDebug(nameof(GetThumbnails), nameof(Decode), exception);
                 return null;
             }
         }
     }
 
     /// <summary>
-    /// Tries to get shell thumbnail or exif thumbnail if available, otherwise returns null.
+    /// Reads <paramref name="fileInfo"/> and makes a thumbnail <paramref name="height"/> tall, never from the OS shell
+    /// or the file's EXIF thumbnail, which are made at sizes of their own. A RAW file's embedded preview is still used
+    /// when it is at least <paramref name="height"/> tall. The thumbnail is upright. Blocks while it reads the file.
     /// </summary>
-    public static Bitmap? GetThumbQuick(FileInfo fileInfo, CoreViewModel? core = null)
+    public static Bitmap? DecodeWithoutReadyMade(FileInfo fileInfo, uint height)
     {
-        var height = Settings.Gallery.DockedGalleryItemSize > Settings.Gallery.ExpandedGalleryItemSize ?
-            Settings.Gallery.DockedGalleryItemSize : Settings.Gallery.ExpandedGalleryItemSize;
-        if (core is not null && fileInfo.IsCommon() && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()))
+        try
         {
-            return GetShellThumb(fileInfo.FullName, 0, (int)height, core) ?? GetExifThumb(fileInfo.FullName);
+            if (fileInfo is null)
+            {
+                return null;
+            }
+
+            using var magick = new MagickImage();
+            magick.Ping(fileInfo, CreatePingSettings());
+
+            return CreateThumb(magick, fileInfo, height);
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(GetThumbnails), nameof(DecodeWithoutReadyMade), e);
+            if (!fileInfo.IsCommon())
+            {
+                return null;
+            }
+
+            try
+            {
+                return GetSkBitmapThumb(fileInfo, height);
+            }
+            catch (Exception exception)
+            {
+                DebugHelper.LogDebug(nameof(GetThumbnails), nameof(DecodeWithoutReadyMade), exception);
+                return null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The thumbnail the OS shell or the file's EXIF data already has, without decoding the image; null if neither has
+    /// one. Where the shell can, it makes one if it has none yet, as nothing here would decode the file in its place;
+    /// on Linux only a thumbnail the desktop already cached is used.
+    /// </summary>
+    public static Bitmap? GetReadyMade(FileInfo fileInfo, uint height, IPlatformSpecificService? platform = null)
+    {
+        if (platform is not null && fileInfo.IsCommon() && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux()))
+        {
+            return GetShellThumb(fileInfo.FullName, 0, (int)height, platform, cachedOnly: false) ??
+                   GetExifThumb(fileInfo.FullName);
         }
         return GetExifThumb(fileInfo.FullName);
     }
 
-    public static WriteableBitmap? GetExifThumb(string path)
+    private static WriteableBitmap? GetExifThumb(string path)
     {
         using var magick = new MagickImage();
         try
@@ -131,8 +163,29 @@ public static class GetThumbnails
         {
             return null;
         }
-        thumbnail.AutoOrient();
+        OrientLikeFile(thumbnail, magick);
         return MagickBitmapConverter.ToBgraWriteableBitmap(thumbnail);
+    }
+
+    /// <summary>
+    /// Whether the file is stored turned. Reads the ping the caller already made, so it costs no file read, and is
+    /// the property <see cref="MagickImage.AutoOrient"/> acts on, so the decision and the turn cannot disagree.
+    /// </summary>
+    private static bool IsTurned(MagickImage pinged) =>
+        pinged.Orientation is not (Orientation.Undefined or Orientation.TopLeft);
+
+    /// <summary>
+    /// Turns an embedded thumbnail or preview upright. It is stored like its file's pixels and carries no
+    /// orientation of its own, so it takes the file's.
+    /// </summary>
+    private static void OrientLikeFile(IMagickImage<byte> embedded, MagickImage file)
+    {
+        if (file.Orientation is not Orientation.Undefined)
+        {
+            embedded.Orientation = file.Orientation;
+        }
+
+        embedded.AutoOrient();
     }
 
     /// <summary>
@@ -141,14 +194,16 @@ public static class GetThumbnails
     /// On macOS, this uses ImageIO (CGImageSource).
     /// Returns null on unsupported platforms or on failure.
     /// </summary>
-    public static WriteableBitmap? GetShellThumb(string path, int width, int height, CoreViewModel core)
+    /// <param name="cachedOnly">Whether only a thumbnail the shell has already is wanted, for a caller that decodes
+    /// the file itself when there is none: see <see cref="IPlatformSpecificService.GetCachedShellThumbnail"/>.</param>
+    private static WriteableBitmap? GetShellThumb(string path, int width, int height, IPlatformSpecificService platform,
+        bool cachedOnly)
     {
         try
         {
-            var platformService = core.PlatformService;
-
-            var pixels = platformService.GetShellThumbnail(path, width, height,
-                out var pixelWidth, out var pixelHeight);
+            var pixels = cachedOnly
+                ? platform.GetCachedShellThumbnail(path, width, height, out var pixelWidth, out var pixelHeight)
+                : platform.GetShellThumbnail(path, width, height, out pixelWidth, out pixelHeight);
 
             if (pixels is null || pixelWidth <= 0 || pixelHeight <= 0)
             {
@@ -196,12 +251,15 @@ public static class GetThumbnails
             case MagickFormat.Icon:
             case MagickFormat.Wbmp:
             {
-                return GetSkBitmapThumb(fileInfo, height);
+                // Skia does not turn a picture, ImageMagick does
+                return IsTurned(magick) ? GetTurnedThumb(magick, fileInfo, height) : GetSkBitmapThumb(fileInfo, height);
             }
         
             case MagickFormat.Svg:
             case MagickFormat.Svgz:
-                return null;
+                // A bitmap, not the viewer's DrawingImage: that would be built on the UI thread and replay every
+                // shape while the gallery scrolls
+                return SvgFallback.RenderThumb(fileInfo, magick.Width, magick.Height, height);
             default:
             {
                 var rawPreviewThumb = GetRawPreviewThumb(magick, height);
@@ -245,7 +303,7 @@ public static class GetThumbnails
     /// Makes the thumbnail from the embedded preview a RAW file was pinged with, decoding the JPEG at a reduced size.
     /// Returns null when there is no preview or it is smaller than <paramref name="height"/>.
     /// </summary>
-    private static Bitmap? GetRawPreviewThumb(MagickImage magick, uint height)
+    private static WriteableBitmap? GetRawPreviewThumb(MagickImage magick, uint height)
     {
         var data = magick.GetProfile("dng:thumbnail")?.ToByteArray();
         if (data is null || data.Length == 0)
@@ -261,11 +319,7 @@ public static class GetThumbnails
             using var preview = new MagickImage(data, settings);
 
             // The preview is stored in sensor orientation, the RAW file knows how the camera was held
-            if (magick.Orientation is not Orientation.Undefined)
-            {
-                preview.Orientation = magick.Orientation;
-            }
-            preview.AutoOrient();
+            OrientLikeFile(preview, magick);
             if (preview.Height < height)
             {
                 return null;
@@ -282,7 +336,27 @@ public static class GetThumbnails
     }
 
     /// <summary>
+    /// Reads a common-format file stored turned with ImageMagick at a reduced size, turns it upright and makes the
+    /// thumbnail, as Skia cannot turn a picture.
+    /// </summary>
+    private static WriteableBitmap GetTurnedThumb(MagickImage magick, FileInfo fileInfo, uint height)
+    {
+        var settings = new MagickReadSettings { Format = magick.Format };
+        // Both sides at least height, so a JPEG is still tall enough after a quarter turn; other formats ignore it
+        settings.SetDefines(new JpegReadDefines { Size = new MagickGeometry(height, height) });
+#pragma warning disable MA0042
+        // ReSharper disable once MethodHasAsyncOverload
+        magick.Read(fileInfo, settings);
+#pragma warning restore MA0042
+
+        magick.AutoOrient();
+        magick.Thumbnail(new MagickGeometry(0, height));
+        return MagickBitmapConverter.ToBgraWriteableBitmap(magick);
+    }
+
+    /// <summary>
     /// Decodes a common format to <paramref name="height"/> with Skia, reading the file natively.
+    /// It does not turn the picture: <see cref="CreateThumb"/> sends a turned file to ImageMagick instead.
     /// The codec decodes at a reduced size where the format supports it (JPEG DCT scaling, WebP),
     /// and the result lands straight in the <see cref="WriteableBitmap"/> framebuffer without managed buffers.
     /// </summary>
@@ -303,7 +377,11 @@ public static class GetThumbnails
         var aspectRatio = codec.Info.Width / (double)codec.Info.Height;
         var target = new SKImageInfo(Math.Max(1, (int)(aspectRatio * height)), (int)height,
             SKColorType.Bgra8888, SKAlphaType.Premul);
-        var scaled = codec.GetScaledDimensions((float)height / codec.Info.Height);
+        // An icon stores each size as its own picture, and scaling picks the closest one,
+        // so decode the largest, the one the viewer shows, and resize it
+        var scaled = codec.EncodedFormat == SKEncodedImageFormat.Ico
+            ? codec.Info.Size
+            : codec.GetScaledDimensions((float)height / codec.Info.Height);
 
         var bitmap = new WriteableBitmap(new PixelSize(target.Width, target.Height), new Vector(96, 96),
             PixelFormat.Bgra8888, AlphaFormat.Premul);

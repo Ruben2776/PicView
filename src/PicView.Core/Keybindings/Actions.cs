@@ -25,8 +25,6 @@ public static class Actions
     public const string ToggleLooping = nameof(ToggleLooping);
 
     // Scroll and rotate
-    public const string Up = nameof(Up);
-    public const string Down = nameof(Down);
     public const string ScrollUp = nameof(ScrollUp);
     public const string ScrollDown = nameof(ScrollDown);
     public const string ScrollToTop = nameof(ScrollToTop);
@@ -45,11 +43,28 @@ public static class Actions
     public const string ResetZoom = nameof(ResetZoom);
     public const string ResetZoomAndRotations = nameof(ResetZoomAndRotations);
     public const string ZoomToFit = nameof(ZoomToFit);
+    public const string ZoomTo50 = nameof(ZoomTo50);
+    public const string ZoomTo100 = nameof(ZoomTo100);
+    public const string ZoomTo150 = nameof(ZoomTo150);
+    public const string ZoomTo200 = nameof(ZoomTo200);
 
     // Image control
     public const string SideBySide = nameof(SideBySide);
+    public const string Comparison = nameof(Comparison);
+    public const string ComparisonSwap = nameof(ComparisonSwap);
+    public const string ComparisonPin = nameof(ComparisonPin);
+    public const string ComparisonModeNext = nameof(ComparisonModeNext);
+    public const string ComparisonModePrev = nameof(ComparisonModePrev);
+    public const string ComparisonModeOverlay = nameof(ComparisonModeOverlay);
+    public const string ComparisonModeSplit = nameof(ComparisonModeSplit);
+    public const string ComparisonModeBlink = nameof(ComparisonModeBlink);
+    public const string ComparisonModeDifference = nameof(ComparisonModeDifference);
+    public const string ComparisonModeSynced = nameof(ComparisonModeSynced);
+    public const string ComparisonPickA = nameof(ComparisonPickA);
+    public const string ComparisonPickB = nameof(ComparisonPickB);
     public const string Flip = nameof(Flip);
     public const string Crop = nameof(Crop);
+    public const string Panorama = nameof(Panorama);
     public const string ChangeBackground = nameof(ChangeBackground);
     public const string OptimizeImage = nameof(OptimizeImage);
     public const string ResizeImage = nameof(ResizeImage);
@@ -57,7 +72,6 @@ public static class Actions
 
     // Interface
     public const string ToggleInterface = nameof(ToggleInterface);
-    public const string Slideshow = nameof(Slideshow);
     public const string ToggleGallery = nameof(ToggleGallery);
     public const string OpenCloseDockedGallery = nameof(OpenCloseDockedGallery);
     public const string ToggleBottomToolbar = nameof(ToggleBottomToolbar);
@@ -68,6 +82,8 @@ public static class Actions
     public const string Open = nameof(Open);
     public const string OpenWith = nameof(OpenWith);
     public const string OpenInExplorer = nameof(OpenInExplorer);
+    public const string OpenInGoogleMaps = nameof(OpenInGoogleMaps);
+    public const string OpenInBingMaps = nameof(OpenInBingMaps);
     public const string Reload = nameof(Reload);
     public const string Save = nameof(Save);
     public const string SaveAs = nameof(SaveAs);
@@ -85,9 +101,11 @@ public static class Actions
     public const string SortFilesByCreationTime = nameof(SortFilesByCreationTime);
     public const string SortFilesByLastAccessTime = nameof(SortFilesByLastAccessTime);
     public const string SortFilesByLastWriteTime = nameof(SortFilesByLastWriteTime);
+    public const string SortFilesByDate = nameof(SortFilesByDate);
     public const string SortFilesRandomly = nameof(SortFilesRandomly);
     public const string SortFilesAscending = nameof(SortFilesAscending);
     public const string SortFilesDescending = nameof(SortFilesDescending);
+    public const string ToggleFollowSystemSorting = nameof(ToggleFollowSystemSorting);
 
     // Copy
     public const string CopyFile = nameof(CopyFile);
@@ -95,12 +113,15 @@ public static class Actions
     public const string CopyFilePath = nameof(CopyFilePath);
     public const string CopyImage = nameof(CopyImage);
     public const string CopyBase64 = nameof(CopyBase64);
+    public const string CopyAxaml = nameof(CopyAxaml);
+    public const string CopySvg = nameof(CopySvg);
     public const string Paste = nameof(Paste);
     public const string DuplicateFile = nameof(DuplicateFile);
 
     // Tabs
     public const string NewTab = nameof(NewTab);
     public const string CloseTab = nameof(CloseTab);
+    public const string CloseImage = nameof(CloseImage);
 
     // Tool and app windows
     public const string AboutWindow = nameof(AboutWindow);
@@ -149,7 +170,6 @@ public static class Actions
     public const string ToggleSubdirectories = nameof(ToggleSubdirectories);
     public const string ToggleTaskbarProgress = nameof(ToggleTaskbarProgress);
     public const string ToggleFileHistory = nameof(ToggleFileHistory);
-    public const string ToggleOpeningInSameWindow = nameof(ToggleOpeningInSameWindow);
     public const string ToggleShowFullPathInTitleBar = nameof(ToggleShowFullPathInTitleBar);
     public const string ResetSettings = nameof(ResetSettings);
     public const string Restart = nameof(Restart);
@@ -157,4 +177,7 @@ public static class Actions
     public const string ShowKeybindingsFile = nameof(ShowKeybindingsFile);
     public const string ShowRecentHistoryFile = nameof(ShowRecentHistoryFile);
     public const string ShowFavoritesFile = nameof(ShowFavoritesFile);
+    public const string SetConfigLocationAuto = nameof(SetConfigLocationAuto);
+    public const string SetConfigLocationPortable = nameof(SetConfigLocationPortable);
+    public const string SetConfigLocationRoaming = nameof(SetConfigLocationRoaming);
 }

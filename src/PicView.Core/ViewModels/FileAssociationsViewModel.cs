@@ -1,4 +1,5 @@
-﻿using PicView.Core.FileAssociations;
+﻿using PicView.Core.DebugTools;
+using PicView.Core.FileAssociations;
 using R3;
 
 namespace PicView.Core.ViewModels;
@@ -41,7 +42,8 @@ public class FileAssociationsViewModel : IDisposable
         // Opacity reacts to IsProcessing
         IsProcessing
             .AsObservable()
-            .Subscribe(isProcessing => { Opacity.Value = isProcessing ? 0.3 : 1.0; });
+            .Subscribe(this, static (isProcessing, self) => self.Opacity.Value = isProcessing ? 0.3 : 1.0,
+                DebugHelper.LogError<FileAssociationsViewModel>(nameof(FileAssociationsViewModel), nameof(Opacity)));
     }
 
     /// <summary>

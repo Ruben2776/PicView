@@ -31,13 +31,24 @@ public static class PaperSizeHelper
     /// <param name="orientation">An <see cref="Orientations"/> value.</param>
     public static Paper Resolve(string? paperName, int orientation)
     {
-        var (width, height) = GetPortraitMmSize(paperName);
-        return orientation == (int)Orientations.Landscape
-            ? new Paper(height, width)
-            : new Paper(width, height);
+        if (!TryResolve(paperName, orientation, out var paper))
+        {
+            paper = orientation == (int)Orientations.Landscape
+                ? new Paper(Sizes[0].Height, Sizes[0].Width)
+                : new Paper(Sizes[0].Width, Sizes[0].Height);
+        }
+
+        return paper;
     }
 
-    private static (double Width, double Height) GetPortraitMmSize(string? paperName)
+    /// <summary>
+    /// Tries to resolve a printer's paper name without falling back to A4.
+    /// </summary>
+    /// <param name="paperName">A paper name as the platform reports it.</param>
+    /// <param name="orientation">An <see cref="Orientations"/> value.</param>
+    /// <param name="paper">The resolved paper size when the name is recognized.</param>
+    /// <returns>True when the name matches one of the supported paper sizes.</returns>
+    public static bool TryResolve(string? paperName, int orientation, out Paper paper)
     {
         if (!string.IsNullOrWhiteSpace(paperName))
         {
@@ -45,11 +56,15 @@ public static class PaperSizeHelper
             {
                 if (paperName.Contains(size.Name, StringComparison.OrdinalIgnoreCase))
                 {
-                    return (size.Width, size.Height);
+                    paper = orientation == (int)Orientations.Landscape
+                        ? new Paper(size.Height, size.Width)
+                        : new Paper(size.Width, size.Height);
+                    return true;
                 }
             }
         }
 
-        return (Sizes[0].Width, Sizes[0].Height);
+        paper = default;
+        return false;
     }
 }

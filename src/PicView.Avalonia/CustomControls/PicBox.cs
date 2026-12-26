@@ -1,6 +1,5 @@
 ﻿using System.Numerics;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -8,9 +7,9 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Metadata;
 using Avalonia.Rendering.Composition;
-using ImageMagick;
 using PicView.Avalonia.AnimatedImage;
 using PicView.Avalonia.ImageHandling;
+using PicView.Core.Animation;
 using PicView.Core.DebugTools;
 using PicView.Core.ImageDecoding;
 using PicView.Core.ViewModels;
@@ -50,17 +49,32 @@ public class PicBox : Control
             StretchDirection.Both);
     
     /// <summary>
+    /// Defines the <see cref="ImageBackground"/> property.
+    /// </summary>
+    public static readonly StyledProperty<IBrush?> ImageBackgroundProperty =
+        AvaloniaProperty.Register<PicBox, IBrush?>(nameof(ImageBackground));
+
+    /// <summary>
     ///     Defines the <see cref="ImageType" /> property.
     /// </summary>
     public static readonly StyledProperty<ImageType?> ImageTypeProperty =
         AvaloniaProperty.Register<PicBox, ImageType?>(nameof(ImageType));
     
-    public static readonly StyledProperty<FileInfo?> CurrentFileInfoProperty =
-        AvaloniaProperty.Register<PicBox, FileInfo?>(nameof(CurrentFileInfo));
-    
+    /// <summary>
+    ///     Defines the <see cref="Playback" /> property.
+    /// </summary>
+    public static readonly StyledProperty<AnimationPlayback?> PlaybackProperty =
+        AvaloniaProperty.Register<PicBox, AnimationPlayback?>(nameof(Playback));
+
+    /// <summary>
+    ///     Defines the <see cref="IsPlaybackSuspended" /> property.
+    /// </summary>
+    public static readonly StyledProperty<bool> IsPlaybackSuspendedProperty =
+        AvaloniaProperty.Register<PicBox, bool>(nameof(IsPlaybackSuspended));
+
     private CompositionCustomVisual? _customVisual;
-    private FileStream? _stream;
-    private IGifInstance? _animInstance;
+    private bool _isAttached;
+    private int _openTicket;
 
     /// <summary>
     ///     Gets or sets the image type.
@@ -72,12 +86,41 @@ public class PicBox : Control
         set => SetValue(ImageTypeProperty, value);
     }
 
-    public FileInfo? CurrentFileInfo
+    /// <summary>
+    ///     Gets or sets the playback of the animated image shown, or null to show <see cref="Source" /> still.
+    /// </summary>
+    public AnimationPlayback? Playback
     {
-        get => GetValue(CurrentFileInfoProperty);
-        set => SetValue(CurrentFileInfoProperty, value);
+        get => GetValue(PlaybackProperty);
+        set => SetValue(PlaybackProperty, value);
     }
-    
+
+    /// <summary>
+    ///     Gets or sets whether the animation stands still because nothing of it can be seen, as under the expanded
+    ///     gallery. No frame is decoded or drawn meanwhile, and the playback picks up where it stopped. This is not the
+    ///     user's pause, which is the playback's own.
+    /// </summary>
+    public bool IsPlaybackSuspended
+    {
+        get => GetValue(IsPlaybackSuspendedProperty);
+        set => SetValue(IsPlaybackSuspendedProperty, value);
+    }
+
+    /// <summary>Opens the player of a playback; runs off the UI thread. Tests replace it.</summary>
+    internal Func<AnimationPlayback, AnimationPlayer> OpenPlayer { get; set; } = AnimationPlayer.Open;
+
+    /// <summary>
+    /// Whether this is a viewer's main image, whose first draw may publish the global settings at App Start
+    /// (<see cref="StartUp.FirstFrameActivation"/>). False for thumbnails, previews and every other image.
+    /// </summary>
+    internal bool IsViewerImage { get; set; }
+
+    /// <summary>The player handed to the compositor handler; null while none is running.</summary>
+    internal AnimationPlayer? Player { get; private set; }
+
+    /// <summary>Completes when the latest open has been handed over, disposed or has failed.</summary>
+    internal Task Opening { get; private set; } = Task.CompletedTask;
+
     /// <summary>
     /// Gets or sets the image that will be displayed.
     /// </summary>
@@ -115,6 +158,17 @@ public class PicBox : Control
         set => SetValue(StretchDirectionProperty, value);
     }
 
+    /// <summary>
+    /// Gets or sets the brush painted under the image, in exactly the rectangle the image is drawn in. A container's
+    /// background would not do: layout rounds its size to whole pixels while the image keeps its aspect ratio, which
+    /// leaves a sliver of background showing past the image's bottom or right edge.
+    /// </summary>
+    public IBrush? ImageBackground
+    {
+        get => GetValue(ImageBackgroundProperty);
+        set => SetValue(ImageBackgroundProperty, value);
+    }
+
     /// <inheritdoc />
     protected override bool BypassFlowDirectionPolicies => true;
     
@@ -122,97 +176,163 @@ public class PicBox : Control
     
     static PicBox()
     {
-        AffectsRender<PicBox>(SourceProperty, StretchProperty, StretchDirectionProperty, BlendModeProperty);
+        AffectsRender<PicBox>(SourceProperty, StretchProperty, StretchDirectionProperty, BlendModeProperty,
+            ImageBackgroundProperty);
         AffectsMeasure<PicBox>(SourceProperty, StretchProperty, StretchDirectionProperty);
         AutomationProperties.ControlTypeOverrideProperty.OverrideDefaultValue<PicBox>(AutomationControlType.Image);
     }
 
     #region Animation
-    
-    private void UpdateAnimatedSource()
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        CreateVisual();
-        Source = Source as Bitmap;
+        base.OnPropertyChanged(change);
+
+        if (change.Property == PlaybackProperty)
+        {
+            ClosePlayer();
+            Opening = OpenPlayerAsync(Playback);
+        }
+        else if (change.Property == BoundsProperty)
+        {
+            ResizeVisual();
+        }
+        else if (change.Property == IsPlaybackSuspendedProperty)
+        {
+            _customVisual?.SendHandlerMessage(IsPlaybackSuspended
+                ? CustomVisualHandler.StopMessage
+                : CustomVisualHandler.StartMessage);
+        }
     }
-    
-    private void UpdateAnimationInstance(FileStream fileStream)
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _animInstance?.Dispose();
+        base.OnAttachedToVisualTree(e);
+        _isAttached = true;
+        Opening = OpenPlayerAsync(Playback);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _isAttached = false;
+        ClosePlayer();
+        DestroyVisual();
+    }
+
+    /// <summary>
+    ///     Opens the playback's player off the UI thread and hands it to the compositor handler, which owns it from then
+    ///     on. A player whose open was overtaken by a newer one, or by leaving the tree, was never handed over and is
+    ///     disposed here.
+    /// </summary>
+    private async Task OpenPlayerAsync(AnimationPlayback? playback)
+    {
+        if (playback is null || !_isAttached)
+        {
+            return;
+        }
+
+        var ticket = ++_openTicket;
+        var open = OpenPlayer;
+        AnimationPlayer player;
         try
         {
-            _animInstance = ImageType switch
-            {
-                ImageType.AnimatedGif => new GifInstance(fileStream),
-                ImageType.AnimatedAvif => new AvifInstance(fileStream),
-                _ => new WebpInstance(fileStream)
-            };
+            // Continues on the UI thread, where the control and its visual are touched
+            player = await Task.Run(() => open(playback)).ConfigureAwait(true);
         }
         catch (Exception e)
         {
-            DebugHelper.LogDebug(nameof(PicBox), nameof(UpdateAnimatedSource), e);
+            DebugHelper.LogDebug(nameof(PicBox), nameof(OpenPlayerAsync), e);
+            return;
         }
 
-        _animInstance.IterationCount = IterationCount.Infinite;
-        if (_customVisual is null)
+        if (ticket != _openTicket || !_isAttached)
         {
-            CreateVisual();
+            player.Dispose();
+            return;
         }
-        _customVisual?.SendHandlerMessage(_animInstance);
-        AnimationUpdate();
+
+        var visual = CreateVisual();
+        if (visual is null)
+        {
+            player.Dispose();
+            return;
+        }
+
+        visual.SendHandlerMessage(player);
+        Player = player;
+        InvalidateVisual();
     }
 
-    private void AnimationUpdate()
+    /// <summary>Ends the running player, if any, and makes an open still running stale.</summary>
+    private void ClosePlayer()
     {
-        if (_customVisual is null)
+        _openTicket++;
+        if (Player is null)
         {
-            CreateVisual();
+            return;
         }
 
-        var sourceSize = Bounds.Size;
-
-        _customVisual.Size = new Vector2((float)sourceSize.Width, (float)sourceSize.Height);
-        _customVisual.Offset = new Vector3(0, 0, 0);
+        _customVisual?.SendHandlerMessage(CustomVisualHandler.CloseMessage);
+        Player = null;
+        InvalidateVisual();
     }
 
-    private void CreateVisual()
+    private CompositionCustomVisual? CreateVisual()
     {
+        if (_customVisual is not null)
+        {
+            return _customVisual;
+        }
+
         try
         {
             var compositor = ElementComposition.GetElementVisual(this)?.Compositor;
-            if (compositor == null || _customVisual?.Compositor == compositor)
+            if (compositor is null)
             {
-                return;
+                return null;
             }
 
-            _customVisual ??= compositor.CreateCustomVisual(new CustomVisualHandler());
+            _customVisual = compositor.CreateCustomVisual(new CustomVisualHandler());
             ElementComposition.SetElementChildVisual(this, _customVisual);
-            _customVisual.SendHandlerMessage(CustomVisualHandler.StartMessage);
+            if (!IsPlaybackSuspended)
+            {
+                _customVisual.SendHandlerMessage(CustomVisualHandler.StartMessage);
+            }
+
+            ResizeVisual();
         }
         catch (Exception e)
         {
+            // A half-built visual would take the player and never draw it, so there is no visual and the still stays
+            _customVisual = null;
             DebugHelper.LogDebug(nameof(PicBox), nameof(CreateVisual), e);
-            _customVisual?.SendHandlerMessage(CustomVisualHandler.StartMessage);
         }
+
+        return _customVisual;
+    }
+
+    private void ResizeVisual()
+    {
+        if (_customVisual is null)
+        {
+            return;
+        }
+
+        var size = Bounds.Size;
+        _customVisual.Size = new Vector2((float)size.Width, (float)size.Height);
     }
 
     private void DestroyVisual()
     {
-        if (_customVisual == null)
+        if (_customVisual is null)
         {
             return;
         }
 
         _customVisual.SendHandlerMessage(CustomVisualHandler.StopMessage);
+        ElementComposition.SetElementChildVisual(this, null);
         _customVisual = null;
-    }
-
-    private void CleanupAnimatedResources()
-    {
-        DestroyVisual();
-        _animInstance?.Dispose();
-        _animInstance = null;
-        _stream?.Dispose();
-        _stream = null;
     }
 
     #endregion
@@ -248,6 +368,34 @@ public class PicBox : Control
         var destRect = viewPort
             .CenterRect(new Rect(scaledSize))
             .Intersect(viewPort);
+
+        // With a background, the background and bitmap are drawn with aliased edges, so both cover exactly the same
+        // pixels. Anti-aliased, a pixel the image's edge only partly covers would be partly covered by the background
+        // too, which would blend into it as a faint line along the edge wherever a zoom puts the edge between pixels
+        var background = ImageBackground;
+        var edgeMode = background is null ? EdgeMode.Unspecified : EdgeMode.Aliased;
+
+        // Under a running animation too, which draws over the whole control
+        if (background is not null)
+        {
+            using (context.PushRenderOptions(new RenderOptions { EdgeMode = edgeMode }))
+            {
+                context.FillRectangle(background, destRect);
+            }
+        }
+
+        // A running animation draws over the whole control; the still image under it would show through transparency
+        if (Player is not null)
+        {
+            // Its frames are drawn by the compositor handler, which reports the first one it draws
+            if (IsViewerImage && StartUp.FirstFrameActivation.IsArmed)
+            {
+                _customVisual?.SendHandlerMessage(new CustomVisualHandler.DrawnSignal(this));
+            }
+
+            return;
+        }
+
         var sourceRect = new Rect(sourceSize)
             .CenterRect(new Rect(destRect.Size / scale));
 
@@ -256,22 +404,26 @@ public class PicBox : Control
             BitmapBlendingMode = BlendMode,
             BitmapInterpolationMode = Settings.ImageScaling.IsScalingSetToNearestNeighbor
                 ? BitmapInterpolationMode.None
-                : BitmapInterpolationMode.HighQuality
+                : BitmapInterpolationMode.HighQuality,
+            // Aliasing a DrawingImage would also disable antialiasing on every SVG path at every zoom level.
+            EdgeMode = source is DrawingImage ? EdgeMode.Unspecified : edgeMode
         };
         try
         {
             using (context.PushRenderOptions(options))
             {
-                context.DrawImage(source, sourceRect, destRect);
-                RenderAnimatedImageIfRequired(context);
+                context.DrawImage(source, ToSourcePixels(source, sourceRect), destRect);
+            }
+
+            if (IsViewerImage)
+            {
+                StartUp.FirstFrameActivation.ReportDrawn(this);
             }
         }
         catch (ObjectDisposedException e)
         {
-            if (Application.Current.DataContext is CoreViewModel core)
-            {
-                core.SharedCache.ReleaseAll();
-            }
+            var core = Application.Current.DataContext as CoreViewModel;
+            core.SharedCache.ReleaseAll();
             if (DataContext is TabViewModel tab)
             {
                 try
@@ -280,7 +432,7 @@ public class PicBox : Control
                     {
                         return;
                     }
-                    var model = GetImageModel.GetImageModelAsync(tab.FileInfo?.CurrentValue).AsTask().Result;
+                    var model = GetImageModel.GetImageModelSync(tab.FileInfo?.CurrentValue, core: core);
                     var bitmap = model?.Image;
                     if (bitmap is not null)
                     {
@@ -288,9 +440,13 @@ public class PicBox : Control
                         {
                             using (context.PushRenderOptions(options))
                             {
-                                context.DrawImage(bitmap as IImage, sourceRect, destRect);
+                                context.DrawImage(bitmap as IImage, ToSourcePixels(bitmap as IImage, sourceRect), destRect);
                             }
 
+                            if (IsViewerImage)
+                            {
+                                StartUp.FirstFrameActivation.ReportDrawn(this);
+                            }
                         }
                         catch (Exception exception)
                         {
@@ -316,7 +472,7 @@ public class PicBox : Control
                     {
                         using (context.PushRenderOptions(options))
                         {
-                            context.DrawImage(source, sourceRect, destRect);
+                            context.DrawImage(source, ToSourcePixels(source, sourceRect), destRect);
                         }
 
                     }
@@ -331,17 +487,22 @@ public class PicBox : Control
         }
     }
     
-    private void RenderAnimatedImageIfRequired(DrawingContext context)
+    /// <summary>
+    /// Drawing a bitmap reads the source rectangle in its pixels, not in the DIPs of its <see cref="Bitmap.Size"/>. The
+    /// two differ for a bitmap whose DPI is not 96, such as the supersampled SVG fallback, which would otherwise show
+    /// only its top-left corner. Other images keep the rectangle as it is.
+    /// </summary>
+    private static Rect ToSourcePixels(IImage? source, Rect sourceRect)
     {
-        if (ImageType is not (ImageType.AnimatedGif or ImageType.AnimatedWebp or ImageType.AnimatedAvif) || CurrentFileInfo is null)
+        if (source is not Bitmap bitmap || bitmap.Size.Width <= 0 || bitmap.Size.Height <= 0)
         {
-            CleanupAnimatedResources();
-            return;
+            return sourceRect;
         }
-        
-        context.Dispose(); // Fixes transparent images
-        _stream = new FileStream(CurrentFileInfo.FullName, FileMode.Open, FileAccess.Read);
-        UpdateAnimationInstance(_stream);
+
+        var scaleX = bitmap.PixelSize.Width / bitmap.Size.Width;
+        var scaleY = bitmap.PixelSize.Height / bitmap.Size.Height;
+        return new Rect(sourceRect.X * scaleX, sourceRect.Y * scaleY, sourceRect.Width * scaleX,
+            sourceRect.Height * scaleY);
     }
 
     private void HandleInvalidSource()
@@ -412,18 +573,8 @@ public class PicBox : Control
             return new Size(ready.PixelWidth, ready.PixelHeight);
         }
 
-        try
-        {
-            using var magickImage = new MagickImage();
-            magickImage.Ping(model.FileInfo);
-            return new Size(magickImage.Width, magickImage.Height);
-        }
-        catch (Exception exception)
-        {
-            DebugHelper.LogDebug(nameof(PicBox), nameof(GetSizeFromAlternativeSources), exception);
-        }
-
-        return new Size();
+        var size = ImageSizeReader.Read(model.FileInfo);
+        return new Size(size.Width, size.Height);
     }
     
     #endregion Sizing

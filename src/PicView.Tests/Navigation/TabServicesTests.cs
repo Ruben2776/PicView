@@ -1,11 +1,10 @@
-using ImageMagick;
-using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
 using PicView.Core.ViewModels;
+using PicView.Tests.Config;
 using R3;
 
 namespace PicView.Tests.Navigation;
@@ -28,7 +27,7 @@ public class TabServicesTests
     {
         var core = CreateCore();
         core.InitializeNavigation(ServicesFor(core), navigation: null!);
-        var vm = new MainWindowViewModel(core, null!, null!, null!, null!);
+        var vm = new MainWindowViewModel(core, null!, null!, null!);
 
         var tab = vm.WindowTabs.CreateTab();
 
@@ -37,36 +36,39 @@ public class TabServicesTests
     }
 
     [Fact]
+    public void ComposedServices_CarryTheCoresGlobalSettings()
+    {
+        var core = CreateCore();
+        core.InitializeNavigation(ServicesFor(core), navigation: null!);
+        var tab = new MainWindowViewModel(core, null!, null!, null!).WindowTabs.CreateTab();
+
+        Assert.Same(core.AppSettings, tab.Services!.AppSettings);
+    }
+
+    [Fact]
     public void CreateInitialTab_WithServicesOnCore_HandsThemToTheTab()
     {
         var core = CreateCore();
         core.InitializeNavigation(ServicesFor(core), navigation: null!);
-        var vm = new MainWindowViewModel(core, null!, null!, null!, null!);
+        var vm = new MainWindowViewModel(core, null!, null!, null!);
 
         Assert.Same(core.Services, vm.WindowTabs.ActiveTab.Value.Services);
     }
 
     [Fact]
-    public async Task NavigationAndSort_OnANewTabWithoutAnIterator_ThrowNothingAndMarkTheSort()
+    public async Task FirstAndLastFile_OnANewTabWithoutAnIterator_DoNothing()
     {
         // A New Tab has services from App Start but no iterator until its first load
         var core = CreateCore();
         var services = ServicesFor(core);
         core.InitializeNavigation(services, NavigationFor(core, services));
-        var vm = new MainWindowViewModel(core, null!, null!, null!, null!);
-        var tabs = vm.WindowTabs;
+        var tabs = new MainWindowViewModel(core, null!, null!, null!).WindowTabs;
         var tab = tabs.CreateTab();
         Assert.Null(tab.ImageIterator);
-        Settings.Sorting.SortPreference = (int)SortFilesBy.FileSize;
 
         await tabs.FirstFile();
         await tabs.LastFile();
-        await tabs.SortAsync(SortFilesBy.Name);
-        await tabs.ReloadAsync();
 
-        // The sort setting is app-wide, so a tab with nothing to sort still records it and marks the menu
-        Assert.Equal((int)SortFilesBy.Name, Settings.Sorting.SortPreference);
-        Assert.True(tabs.IsSortedByName.Value);
         Assert.Null(tab.ImageIterator);
     }
 
@@ -84,7 +86,7 @@ public class TabServicesTests
         Assert.Same(first, core.Services);
         Assert.Same(firstNavigation, core.SharedNavigationService);
         Assert.Same(first.Watcher, core.SharedFileWatcher);
-        Assert.Same(first.ThumbnailLoader, core.SharedThumbnailLoader);
+        Assert.Same(first.Thumbnails, core.SharedThumbnails);
     }
 
     [Fact]
@@ -95,18 +97,19 @@ public class TabServicesTests
         Assert.Null(core.Services);
         Assert.Null(core.SharedNavigationService);
         Assert.Null(core.SharedFileWatcher);
-        Assert.Null(core.SharedThumbnailLoader);
+        Assert.Null(core.SharedThumbnails);
     }
 
     private static CoreViewModel CreateCore() =>
-        new(new MockPlatformSpecificService(), file => ValueTask.FromResult(new ImageModel { FileInfo = file }));
+        new(new MockPlatformSpecificService(), file => new ImageModel { FileInfo = file },
+            GlobalSettingsAccess.Active(StartedSettings.New()));
 
     private static TabServices ServicesFor(CoreViewModel core) =>
-        new(core.SharedCache, core.SharedThumbnailCache, new MockThumbnailLoader(), new MockFileWatcherService(),
-            new MockImageModelLoader(), core.PlatformService!);
+        new(core.SharedCache, TestTabServices.NoThumbnails(core.SharedCache), new MockFileWatcherService(),
+            new MockImageModelLoader(), core.PlatformService!, core.AppSettings);
 
     private static NavigationService NavigationFor(CoreViewModel core, TabServices services) =>
-        new(core.PlatformService!.CompareStrings);
+        new();
 
     private sealed class MockFileWatcherService : IFileWatcherService
     {
@@ -133,29 +136,18 @@ public class TabServicesTests
         }
     }
 
-    private sealed class MockThumbnailLoader : IThumbnailLoader
-    {
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null, MagickImage? magick = null) =>
-            ValueTask.FromResult<object?>(null);
-
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
-    }
 
     private sealed class MockPlatformSpecificService : IPlatformSpecificService
     {
         public void SetTaskbarProgress(ulong progress, ulong maximum) { }
         public void StopTaskbarProgress() { }
         public void SetCursorPos(int x, int y) { }
-        public void DisableScreensaver() { }
-        public void EnableScreensaver() { }
-        public List<FileInfo> GetFiles(FileInfo fileInfo) => new();
         public int CompareStrings(string str1, string str2) => string.CompareOrdinal(str1, str2);
         public void OpenWith(string path) { }
         public void LocateOnDisk(string path) { }
         public void ShowFileProperties(string path) { }
-        public Task SetAsWallpaper(string path, int wallpaperStyle) => Task.CompletedTask;
-        public bool SetAsLockScreen(string path) => false;
+        public Task SetAsWallpaper(string path, WallpaperStyle style) => Task.CompletedTask;
+        public Task<bool> SetAsLockScreen(string path) => Task.FromResult(false);
         public bool CopyFile(string path) => false;
         public Task<bool> CutFile(string path) => throw new NotImplementedException();
         public Task CopyImageToClipboard(object bitmap) => Task.CompletedTask;

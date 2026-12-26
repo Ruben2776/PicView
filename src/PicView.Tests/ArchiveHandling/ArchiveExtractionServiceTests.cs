@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using PicView.Core.ArchiveHandling;
-using PicView.Core.Localization;
-using PicView.Core.ViewModels;
+using PicView.Core.FileSorting;
 
 namespace PicView.Tests.ArchiveHandling;
 
@@ -51,7 +50,7 @@ public class ArchiveExtractionServiceTests
         var result = await service.PrepareArchiveAsync(
             null!,
             (_, _) => Task.FromResult(false),
-            string.Compare);
+            TestOrderings.ByName(string.Compare));
 
         Assert.Null(result);
     }
@@ -64,7 +63,7 @@ public class ArchiveExtractionServiceTests
         var result = await service.PrepareArchiveAsync(
             string.Empty,
             (_, _) => Task.FromResult(false),
-            string.Compare);
+            TestOrderings.ByName(string.Compare));
 
         Assert.Null(result);
     }
@@ -77,7 +76,7 @@ public class ArchiveExtractionServiceTests
         var result = await service.PrepareArchiveAsync(
             @"C:\nonexistent\file.zip",
             (_, _) => Task.FromResult(false),
-            string.Compare);
+            TestOrderings.ByName(string.Compare));
 
         Assert.Null(result);
     }
@@ -96,14 +95,14 @@ public class ArchiveExtractionServiceTests
             File.WriteAllBytes(file1, [0xFF, 0xD8, 0xFF]);
             File.WriteAllBytes(file2, [0x89, 0x50, 0x4E, 0x47]);
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, tempZipPath);
+            ZipFile.CreateFromDirectory(tempDir, tempZipPath);
 
             var service = new ArchiveExtractionService();
 
             var result = await service.PrepareArchiveAsync(
                 tempZipPath,
                 (_, _) => Task.FromResult(false),
-                string.Compare);
+                TestOrderings.ByName(string.Compare));
 
             Assert.NotNull(result);
             Assert.False(result.Value.IsFullyExtracted);
@@ -139,18 +138,18 @@ public class ArchiveExtractionServiceTests
             File.WriteAllBytes(Path.Combine(tempDir1, "a.jpg"), [0xFF, 0xD8, 0xFF]);
             File.WriteAllBytes(Path.Combine(tempDir2, "b.png"), [0x89, 0x50, 0x4E, 0x47]);
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir1, tempZipPath1);
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir2, tempZipPath2);
+            ZipFile.CreateFromDirectory(tempDir1, tempZipPath1);
+            ZipFile.CreateFromDirectory(tempDir2, tempZipPath2);
 
             var service = new ArchiveExtractionService();
 
             // First archive
-            var res1 = await service.PrepareArchiveAsync(tempZipPath1, (_, _) => Task.FromResult(false), string.Compare);
+            var res1 = await service.PrepareArchiveAsync(tempZipPath1, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.Compare));
             Assert.NotNull(res1);
             var firstTempDir = service.TempZipDirectory;
 
             // Second archive
-            var res2 = await service.PrepareArchiveAsync(tempZipPath2, (_, _) => Task.FromResult(false), string.Compare);
+            var res2 = await service.PrepareArchiveAsync(tempZipPath2, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.Compare));
             Assert.NotNull(res2);
 
             // Cleanup previous temp dir
@@ -180,7 +179,7 @@ public class ArchiveExtractionServiceTests
 
         try
         {
-            await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), string.CompareOrdinal);
+            await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.CompareOrdinal));
             var openFolder = service.TempZipDirectory;
             var page = await service.ExtractEntryAsync(zip, "1.jpg", TestContext.Current.CancellationToken);
             string? brokenFolder = null;
@@ -189,7 +188,7 @@ public class ArchiveExtractionServiceTests
             {
                 brokenFolder = created;
                 return Task.FromResult(false);
-            }, string.CompareOrdinal);
+            }, TestOrderings.ByName(string.CompareOrdinal));
 
             Assert.Null(preparation);
             Assert.Equal(openFolder, service.TempZipDirectory);
@@ -214,11 +213,11 @@ public class ArchiveExtractionServiceTests
 
         try
         {
-            await service.PrepareArchiveAsync(first, (_, _) => Task.FromResult(false), string.CompareOrdinal);
+            await service.PrepareArchiveAsync(first, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.CompareOrdinal));
             var firstFolder = service.TempZipDirectory;
             var page = await service.ExtractEntryAsync(first, "1.jpg", TestContext.Current.CancellationToken);
             // The second opens before the first one's page shows
-            await service.PrepareArchiveAsync(second, (_, _) => Task.FromResult(false), string.CompareOrdinal);
+            await service.PrepareArchiveAsync(second, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.CompareOrdinal));
             var entryWhileBothAreOpen = service.EntryOf(page!);
 
             service.Cleanup(firstFolder);
@@ -249,7 +248,7 @@ public class ArchiveExtractionServiceTests
                 var sub = Directory.CreateDirectory(Path.Combine(folder, "sub")).FullName;
                 File.WriteAllBytes(Path.Combine(sub, "1.jpg"), [0xFF, 0xD8, 0xFF]);
                 return Task.FromResult(true);
-            }, string.CompareOrdinal))!.Value.EntryKeys;
+            }, TestOrderings.ByName(string.CompareOrdinal)))!.Value.EntryKeys;
 
             var entry = service.EntryOf(files[0]);
 
@@ -302,10 +301,10 @@ public class ArchiveExtractionServiceTests
                 File.WriteAllBytes(Path.Combine(tempDir, $"page_{i:D2}.jpg"), [0xFF, 0xD8, 0xFF]);
             }
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, tempZipPath);
+            ZipFile.CreateFromDirectory(tempDir, tempZipPath);
 
             var service = new ArchiveExtractionService();
-            var prep = await service.PrepareArchiveAsync(tempZipPath, (_, _) => Task.FromResult(false), string.Compare);
+            var prep = await service.PrepareArchiveAsync(tempZipPath, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.Compare));
 
             Assert.NotNull(prep);
             Assert.Equal(14, prep.Value.EntryKeys.Length);
@@ -358,10 +357,10 @@ public class ArchiveExtractionServiceTests
                 File.WriteAllBytes(Path.Combine(tempDir, $"page_{i:D2}.jpg"), [0xFF, 0xD8, 0xFF]);
             }
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, tempZipPath);
+            ZipFile.CreateFromDirectory(tempDir, tempZipPath);
 
             var service = new ArchiveExtractionService();
-            var prep = await service.PrepareArchiveAsync(tempZipPath, (_, _) => Task.FromResult(false), string.Compare);
+            var prep = await service.PrepareArchiveAsync(tempZipPath, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.Compare));
             Assert.NotNull(prep);
 
             var initialKeys = prep.Value.EntryKeys.Take(10).ToArray();
@@ -400,10 +399,10 @@ public class ArchiveExtractionServiceTests
                 File.WriteAllBytes(Path.Combine(tempDir, $"page_{i:D2}.jpg"), [0xFF, 0xD8, 0xFF]);
             }
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, tempZipPath);
+            ZipFile.CreateFromDirectory(tempDir, tempZipPath);
 
             var service = new ArchiveExtractionService();
-            var prep = await service.PrepareArchiveAsync(tempZipPath, (_, _) => Task.FromResult(false), string.Compare);
+            var prep = await service.PrepareArchiveAsync(tempZipPath, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.Compare));
 
             Assert.NotNull(prep);
             Assert.Equal(5, prep.Value.EntryKeys.Length);
@@ -446,7 +445,7 @@ public class ArchiveExtractionServiceTests
 
         try
         {
-            var keys = (await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), string.CompareOrdinal))!
+            var keys = (await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.CompareOrdinal)))!
                 .Value.EntryKeys;
             var files = await service.ExtractEntriesAsync(zip, keys, TestContext.Current.CancellationToken);
 
@@ -533,7 +532,7 @@ public class ArchiveExtractionServiceTests
         var zip = Path.Combine(folder, "pages.zip");
         ZipFile.CreateFromDirectory(source, zip);
         var service = new ArchiveExtractionService();
-        await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), string.CompareOrdinal);
+        await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.CompareOrdinal));
         var order = new ExtractionOrder(service);
 
         try
@@ -567,7 +566,7 @@ public class ArchiveExtractionServiceTests
         var zip = await CreateZipAsync(folder, "pages.zip",
             "img_01.jpg", "img_02.jpg", "img_03.jpg", "img_04.jpg", "img_05.jpg");
         var service = new ArchiveExtractionService();
-        await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), string.CompareOrdinal);
+        await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.CompareOrdinal));
         var order = new ExtractionOrder(service);
 
         try
@@ -592,7 +591,7 @@ public class ArchiveExtractionServiceTests
         var archive = Path.Combine(Path.GetTempPath(), "PicViewEntries_" + Guid.NewGuid().ToString("N") + ".cbz");
         await File.WriteAllBytesAsync(archive, Convert.FromBase64String(SolidSevenZip), TestContext.Current.CancellationToken);
         var service = new ArchiveExtractionService();
-        await service.PrepareArchiveAsync(archive, (_, _) => Task.FromResult(false), string.CompareOrdinal);
+        await service.PrepareArchiveAsync(archive, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.CompareOrdinal));
         var order = new ExtractionOrder(service);
 
         try
@@ -623,7 +622,7 @@ public class ArchiveExtractionServiceTests
         ZipFile.CreateFromDirectory(source, zip);
         var writer = new HeldEntryWriter("page.jpg");
         var service = new ArchiveExtractionService(writer);
-        var preparation = await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), string.CompareOrdinal);
+        var preparation = await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.CompareOrdinal));
         var page = Path.Combine(preparation!.Value.TempDirectory, "page.jpg");
 
         try
@@ -689,7 +688,7 @@ public class ArchiveExtractionServiceTests
                 File.WriteAllBytes(path, [0xFF, 0xD8, 0xFF]);
             }
 
-            System.IO.Compression.ZipFile.CreateFromDirectory(sourceDir, tempZipPath);
+            ZipFile.CreateFromDirectory(sourceDir, tempZipPath);
             return tempZipPath;
         }
         finally
@@ -737,9 +736,9 @@ public class ArchiveExtractionServiceTests
     private static string[] Normalize(IEnumerable<string> keys) => keys.Select(k => k.Replace('\\', '/')).ToArray();
 
     private static async Task<(string[] Keys, string[] FileNames)> PrepareAndExtractAllAsync(
-        ArchiveExtractionService service, string zipPath, Func<string, string, int> comparer)
+        ArchiveExtractionService service, string zipPath, FileOrdering ordering)
     {
-        var prep = await service.PrepareArchiveAsync(zipPath, (_, _) => Task.FromResult(false), comparer);
+        var prep = await service.PrepareArchiveAsync(zipPath, (_, _) => Task.FromResult(false), ordering);
         Assert.NotNull(prep);
         var extracted = await service.ExtractEntriesAsync(zipPath, prep.Value.EntryKeys, TestContext.Current.CancellationToken);
         return (Normalize(prep.Value.EntryKeys), extracted.Select(Path.GetFileName).ToArray()!);
@@ -752,7 +751,7 @@ public class ArchiveExtractionServiceTests
         var service = new ArchiveExtractionService();
         try
         {
-            var (keys, _) = await PrepareAndExtractAllAsync(service, zipPath, NaturalCompare);
+            var (keys, _) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.ByName(NaturalCompare));
 
             Assert.Equal(TwoVolumeEntries, keys);
         }
@@ -770,7 +769,7 @@ public class ArchiveExtractionServiceTests
         var service = new ArchiveExtractionService();
         try
         {
-            var (_, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, NaturalCompare);
+            var (_, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.ByName(NaturalCompare));
 
             Assert.Equal(TwoVolumeFileNames, fileNames);
         }
@@ -788,7 +787,7 @@ public class ArchiveExtractionServiceTests
         var service = new ArchiveExtractionService();
         try
         {
-            var (_, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, NaturalCompare);
+            var (_, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.ByName(NaturalCompare));
 
             // The iterator and file watcher order the temp folder by file name, so the names alone must give the archive order.
             var sorted = fileNames.ToList();
@@ -809,7 +808,7 @@ public class ArchiveExtractionServiceTests
         var service = new ArchiveExtractionService();
         try
         {
-            var prep = await service.PrepareArchiveAsync(zipPath, (_, _) => Task.FromResult(false), NaturalCompare);
+            var prep = await service.PrepareArchiveAsync(zipPath, (_, _) => Task.FromResult(false), TestOrderings.ByName(NaturalCompare));
             Assert.NotNull(prep);
 
             await service.ExtractEntriesAsync(zipPath, prep.Value.EntryKeys.Take(2).ToArray(), TestContext.Current.CancellationToken);
@@ -832,7 +831,7 @@ public class ArchiveExtractionServiceTests
         var service = new ArchiveExtractionService();
         try
         {
-            var (keys, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, NaturalCompare);
+            var (keys, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.ByName(NaturalCompare));
 
             Assert.Equal(["Volume 2/001.jpg", "Volume 10/001.jpg"], keys);
             Assert.Equal(["Volume 2 - 001.jpg", "Volume 10 - 001.jpg"], fileNames);
@@ -851,7 +850,7 @@ public class ArchiveExtractionServiceTests
         var service = new ArchiveExtractionService();
         try
         {
-            var (_, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, NaturalCompare);
+            var (_, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.ByName(NaturalCompare));
 
             Assert.Equal(TwoVolumeFileNames, fileNames);
         }
@@ -869,7 +868,7 @@ public class ArchiveExtractionServiceTests
         var service = new ArchiveExtractionService();
         try
         {
-            var (_, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, NaturalCompare);
+            var (_, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.ByName(NaturalCompare));
 
             Assert.Equal(["001.jpg", "002.jpg"], fileNames);
         }
@@ -887,7 +886,7 @@ public class ArchiveExtractionServiceTests
         var service = new ArchiveExtractionService();
         try
         {
-            var (keys, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, NaturalCompare);
+            var (keys, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.ByName(NaturalCompare));
 
             Assert.Equal(["cover.jpg", "Volume 01/001.jpg"], keys);
             Assert.Equal(["cover.jpg", "Volume 01 - 001.jpg"], fileNames);
@@ -902,19 +901,18 @@ public class ArchiveExtractionServiceTests
     [Fact]
     public async Task PrepareArchiveAsync_RespectingStructureDescending_ReversesTheWholeOrder()
     {
-        Settings.Sorting.Ascending = false;
         var zipPath = CreateZipWithEntries(TwoVolumeEntries);
         var service = new ArchiveExtractionService();
         try
         {
-            var (keys, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, NaturalCompare);
+            var (keys, fileNames) = await PrepareAndExtractAllAsync(service, zipPath,
+                TestOrderings.ByName(NaturalCompare, ascending: false));
 
             Assert.Equal(Enumerable.Reverse(TwoVolumeEntries), keys);
             Assert.Equal(Enumerable.Reverse(TwoVolumeFileNames), fileNames);
         }
         finally
         {
-            Settings.Sorting.Ascending = true;
             service.Cleanup();
             File.Delete(zipPath);
         }
@@ -928,7 +926,7 @@ public class ArchiveExtractionServiceTests
         var service = new ArchiveExtractionService();
         try
         {
-            var (keys, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, NaturalCompare);
+            var (keys, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.ByName(NaturalCompare));
 
             Assert.Equal(["001.jpg", "001.jpg", "002.jpg", "002.jpg", "003.jpg", "003.jpg"], keys.Select(Path.GetFileName));
             Assert.Equal(["001.jpg", "001_1.jpg", "002.jpg", "002_1.jpg", "003.jpg", "003_1.jpg"], fileNames);
@@ -944,25 +942,24 @@ public class ArchiveExtractionServiceTests
     [Fact]
     public async Task PrepareArchiveAsync_RespectingStructureNotSortedByName_KeepsFlatNames()
     {
-        Settings.Sorting.SortPreference = 1;
         var zipPath = CreateZipWithEntries(TwoVolumeEntries);
         var service = new ArchiveExtractionService();
         try
         {
-            var (_, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, NaturalCompare);
+            var (_, fileNames) = await PrepareAndExtractAllAsync(service, zipPath,
+                TestOrderings.By(SortFilesBy.FileSize, compareNames: NaturalCompare));
 
             Assert.Equal(["001.jpg", "001_1.jpg", "002.jpg", "002_1.jpg", "003.jpg", "003_1.jpg"], fileNames.Order(StringComparer.Ordinal));
         }
         finally
         {
-            Settings.Sorting.SortPreference = 0;
             service.Cleanup();
             File.Delete(zipPath);
         }
     }
 
     [Fact]
-    public async Task PrepareArchiveAsync_RespectingStructureFullyExtracted_SortsByRelativePath()
+    public async Task PrepareArchiveAsync_RespectingStructureFullyExtracted_LaysThePagesOutFlatInTheirFileOrder()
     {
         var archivePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.7z");
         await File.WriteAllBytesAsync(archivePath, [], TestContext.Current.CancellationToken);
@@ -979,17 +976,151 @@ public class ArchiveExtractionServiceTests
                     File.WriteAllBytes(path, [0xFF, 0xD8, 0xFF]);
                 }
                 return Task.FromResult(true);
-            }, NaturalCompare);
+            }, TestOrderings.ByName(NaturalCompare));
 
             Assert.NotNull(prep);
             Assert.True(prep.Value.IsFullyExtracted);
-            var relative = prep.Value.EntryKeys.Select(k => Path.GetRelativePath(prep.Value.TempDirectory, k));
-            Assert.Equal(TwoVolumeEntries, Normalize(relative));
+            var files = prep.Value.EntryKeys;
+            // Flat in the folder under the names the zip path gives, so the File Ordering alone puts them in this order
+            Assert.Equal(TwoVolumeFileNames, files.Select(Path.GetFileName));
+            Assert.All(files, file => Assert.Equal(prep.Value.TempDirectory, Path.GetDirectoryName(file)));
+            Assert.Empty(Directory.GetDirectories(prep.Value.TempDirectory));
+            Assert.Equal(files, TestOrderings.ByName(NaturalCompare).Sort(files.Select(f => new FileInfo(f)))
+                .Select(f => f.FullName));
+            // Each file still counts as its entry, the path local software wrote it at
+            Assert.Equal(TwoVolumeEntries, Normalize(files.Select(f => service.EntryOf(f)!)));
+            Assert.Equal(files, files.Select(f => service.ExtractedPathOf(service.EntryOf(f)!)));
         }
         finally
         {
             service.Cleanup();
             File.Delete(archivePath);
+        }
+    }
+
+    [Fact]
+    public async Task PrepareArchiveAsync_LocalExtraction_OnePageThatCannotBeMoved_OpensTheRest()
+    {
+        // Each folder's name fits, but with the folders in the flat name it is longer than one file name can be
+        var tooLong = $"{new string('x', 130)}/{new string('y', 130)}/c.jpg";
+        var archivePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.7z");
+        await File.WriteAllBytesAsync(archivePath, [], TestContext.Current.CancellationToken);
+        var service = new ArchiveExtractionService();
+        try
+        {
+            var prep = await service.PrepareArchiveAsync(archivePath, (_, destination) =>
+            {
+                foreach (var entry in new[] { "a.jpg", "b.jpg", tooLong })
+                {
+                    var path = Path.Combine(destination, entry);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.WriteAllBytes(path, [0xFF, 0xD8, 0xFF]);
+                }
+                return Task.FromResult(true);
+            }, TestOrderings.ByName(NaturalCompare));
+
+            Assert.NotNull(prep);
+            Assert.Equal(["a.jpg", "b.jpg"], prep.Value.EntryKeys.Select(Path.GetFileName));
+            Assert.All(prep.Value.EntryKeys, file => Assert.True(File.Exists(file)));
+        }
+        finally
+        {
+            service.Cleanup();
+            File.Delete(archivePath);
+        }
+    }
+
+    [Fact]
+    public async Task ExtractEntryAsync_EntryThePreparationGaveNoName_IsLeftOut()
+    {
+        // Not a page, so the preparation names it nothing; a name it found free could be one kept for a page
+        var zipPath = CreateZipWithEntries("a.jpg", "notes.txt");
+        var service = new ArchiveExtractionService();
+        try
+        {
+            var prep = await service.PrepareArchiveAsync(zipPath, (_, _) => Task.FromResult(false),
+                TestOrderings.ByName(NaturalCompare));
+            Assert.Equal(["a.jpg"], prep!.Value.EntryKeys);
+
+            var path = await service.ExtractEntryAsync(zipPath, "notes.txt", TestContext.Current.CancellationToken);
+
+            Assert.Null(path);
+            Assert.False(File.Exists(Path.Combine(prep.Value.TempDirectory, "notes.txt")));
+        }
+        finally
+        {
+            service.Cleanup();
+            File.Delete(zipPath);
+        }
+    }
+
+    [Fact]
+    public async Task PrepareArchiveAsync_LocalExtraction_LeftoverTreeCannotBeDeleted_StillOpens()
+    {
+        var archivePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.7z");
+        await File.WriteAllBytesAsync(archivePath, [], TestContext.Current.CancellationToken);
+        var service = new ArchiveExtractionService();
+        string? folder = null;
+        try
+        {
+            var prep = await service.PrepareArchiveAsync(archivePath, (_, destination) =>
+            {
+                folder = destination;
+                File.WriteAllBytes(Path.Combine(destination, "a.jpg"), [0xFF, 0xD8, 0xFF]);
+                File.WriteAllBytes(Path.Combine(destination, "b.jpg"), [0xFF, 0xD8, 0xFF]);
+                // Not a page, so it stays in the tree that is deleted once the pages are moved out
+                var readOnly = Path.Combine(destination, "extras", "readme.txt");
+                Directory.CreateDirectory(Path.GetDirectoryName(readOnly)!);
+                File.WriteAllText(readOnly, "read only");
+                File.SetAttributes(readOnly, FileAttributes.ReadOnly);
+                return Task.FromResult(true);
+            }, TestOrderings.ByName(NaturalCompare));
+
+            Assert.NotNull(prep);
+            Assert.Equal(["a.jpg", "b.jpg"], prep.Value.EntryKeys.Select(Path.GetFileName));
+        }
+        finally
+        {
+            service.Cleanup();
+            File.Delete(archivePath);
+            if (folder is not null && Directory.Exists(folder))
+            {
+                foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+                Directory.Delete(folder, true);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExtractEntriesAsync_SameNamedPagesInDifferentFolders_TakeTheirNamesInKeyOrder(bool ascending)
+    {
+        // With the folders left out of the names, both volumes have a 003.jpg. Descending, the second volume's is the
+        // start page and is extracted first, which must not give it the plain name
+        Settings.Navigation.IsRespectingArchiveStructure = false;
+        var zipPath = CreateZipWithEntries(TwoVolumeEntries);
+        var service = new ArchiveExtractionService();
+        var ordering = TestOrderings.ByName(NaturalCompare, ascending);
+        try
+        {
+            var prep = await service.PrepareArchiveAsync(zipPath, (_, _) => Task.FromResult(false), ordering);
+            var keys = prep!.Value.EntryKeys;
+            var start = await service.ExtractEntryAsync(zipPath, "Volume 02/003.jpg", TestContext.Current.CancellationToken);
+            var rest = await service.ExtractEntriesAsync(zipPath, keys, TestContext.Current.CancellationToken);
+
+            Assert.Equal("003_1.jpg", Path.GetFileName(start));
+            Assert.Equal("003.jpg", Path.GetFileName(service.ExtractedPathOf("Volume 01/003.jpg")));
+            Assert.Equal(keys, ordering.Sort(rest.Select(f => new FileInfo(f))).Select(f => service.EntryOf(f.FullName)));
+        }
+        finally
+        {
+            SetDefaults();
+            service.Cleanup();
+            File.Delete(zipPath);
         }
     }
 
@@ -1003,9 +1134,9 @@ public class ArchiveExtractionServiceTests
         var service = new ArchiveExtractionService();
         try
         {
-            var prep = await service.PrepareArchiveAsync(first, (_, _) => Task.FromResult(false), NaturalCompare);
+            var prep = await service.PrepareArchiveAsync(first, (_, _) => Task.FromResult(false), TestOrderings.ByName(NaturalCompare));
             var firstFolder = service.TempZipDirectory;
-            await service.PrepareArchiveAsync(second, (_, _) => Task.FromResult(false), NaturalCompare);
+            await service.PrepareArchiveAsync(second, (_, _) => Task.FromResult(false), TestOrderings.ByName(NaturalCompare));
 
             var extracted = await service.ExtractEntriesAsync(first, prep!.Value.EntryKeys,
                 TestContext.Current.CancellationToken, firstFolder);
@@ -1017,6 +1148,309 @@ public class ArchiveExtractionServiceTests
             service.Cleanup();
             File.Delete(first);
             File.Delete(second);
+        }
+    }
+
+    #endregion
+
+    #region File Order
+
+    // Whole even seconds, days apart, as a zip keeps local time to two seconds
+    private static readonly DateTime Day1 = new(2021, 3, 1, 10, 0, 0, DateTimeKind.Local);
+    private static readonly DateTime Day2 = Day1.AddDays(1);
+    private static readonly DateTime Day3 = Day1.AddDays(2);
+
+    // Listed out of name order. By size: b, c, a. By modified time: c, a, b
+    private static readonly (string Name, int Size, DateTime Modified)[] ThreePages =
+    [
+        ("c.jpg", 20, Day1), ("a.jpg", 30, Day2), ("b.jpg", 10, Day3)
+    ];
+
+    private static string CreateOrderedZip(params (string Name, int Size, DateTime Modified)[] entries) =>
+        OrderedZip.Create(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.zip"), entries);
+
+    [Fact]
+    public async Task PrepareArchiveAsync_SortedBySize_OrdersPagesBySize_AndTheStartPageIsTheSmallest()
+    {
+        var zipPath = CreateOrderedZip(ThreePages);
+        var service = new ArchiveExtractionService();
+        try
+        {
+            var (keys, _) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.By(SortFilesBy.FileSize));
+
+            // The start page is the first of the keys, when no entry is asked for
+            Assert.Equal(["b.jpg", "c.jpg", "a.jpg"], keys);
+        }
+        finally
+        {
+            service.Cleanup();
+            File.Delete(zipPath);
+        }
+    }
+
+    [Fact]
+    public async Task PrepareArchiveAsync_SortedByLastWrite_OrdersPagesByTheEntriesModifiedTime()
+    {
+        var zipPath = CreateOrderedZip(ThreePages);
+        var service = new ArchiveExtractionService();
+        try
+        {
+            var (ascending, _) = await PrepareAndExtractAllAsync(service, zipPath,
+                TestOrderings.By(SortFilesBy.LastWriteTime));
+            service.Cleanup();
+            var (descending, _) = await PrepareAndExtractAllAsync(service, zipPath,
+                TestOrderings.By(SortFilesBy.LastWriteTime, ascending: false));
+
+            Assert.Equal(["c.jpg", "a.jpg", "b.jpg"], ascending);
+            Assert.Equal(["b.jpg", "a.jpg", "c.jpg"], descending);
+        }
+        finally
+        {
+            service.Cleanup();
+            File.Delete(zipPath);
+        }
+    }
+
+    [Theory]
+    [InlineData(SortFilesBy.CreationTime)]
+    [InlineData(SortFilesBy.LastAccessTime)]
+    [InlineData(SortFilesBy.Date)]
+    public async Task PrepareArchiveAsync_SortedByCreationTime_FallsBackToModifiedTime(SortFilesBy by)
+    {
+        // An entry keeps no creation or access time, so those orders, and Date, go by when it was modified
+        var zipPath = CreateOrderedZip(ThreePages);
+        var service = new ArchiveExtractionService();
+        try
+        {
+            var (keys, _) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.By(by));
+
+            Assert.Equal(["c.jpg", "a.jpg", "b.jpg"], keys);
+        }
+        finally
+        {
+            service.Cleanup();
+            File.Delete(zipPath);
+        }
+    }
+
+    [Fact]
+    public async Task PrepareArchiveAsync_EntriesWithoutAModifiedTime_FallBackToName_AndDoNotThrow()
+    {
+        var zipPath = CreateOrderedZip(ThreePages);
+        OrderedZip.ClearModifiedTimes(zipPath);
+        var service = new ArchiveExtractionService();
+        try
+        {
+            var prep = await service.PrepareArchiveAsync(zipPath, (_, _) => Task.FromResult(false),
+                TestOrderings.By(SortFilesBy.LastWriteTime));
+            Assert.NotNull(prep);
+            var extracted = await service.ExtractEntriesAsync(zipPath, prep.Value.EntryKeys,
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(["a.jpg", "b.jpg", "c.jpg"], Normalize(prep.Value.EntryKeys));
+            // Each file gets the one time that stands for none, so the files tie on every date as their entries do
+            Assert.All(extracted, path =>
+            {
+                Assert.Equal(ArchiveExtractionService.NoModifiedTimeStamp, File.GetLastWriteTimeUtc(path));
+                Assert.Equal(ArchiveExtractionService.NoModifiedTimeStamp, File.GetCreationTimeUtc(path));
+                Assert.Equal(ArchiveExtractionService.NoModifiedTimeStamp, File.GetLastAccessTimeUtc(path));
+            });
+        }
+        finally
+        {
+            service.Cleanup();
+            File.Delete(zipPath);
+        }
+    }
+
+    [Fact]
+    public async Task PrepareArchiveAsync_SortedByName_KeepsTheStructureRule()
+    {
+        // The ordering given decides, not the legacy sort settings, which say otherwise here
+        Settings.Sorting.SortPreference = (int)SortFilesBy.FileSize;
+        Settings.Sorting.Name = false;
+        var zipPath = CreateZipWithEntries(TwoVolumeEntries);
+        var service = new ArchiveExtractionService();
+        try
+        {
+            var (keys, fileNames) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.ByName(NaturalCompare));
+
+            Assert.Equal(TwoVolumeEntries, keys);
+            Assert.Equal(TwoVolumeFileNames, fileNames);
+        }
+        finally
+        {
+            SetDefaults();
+            service.Cleanup();
+            File.Delete(zipPath);
+        }
+    }
+
+    [Fact]
+    public async Task PrepareArchiveAsync_FullyExtracted_SortedBySize_OrdersTheExtractedFiles()
+    {
+        var archivePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.7z");
+        await File.WriteAllBytesAsync(archivePath, [], TestContext.Current.CancellationToken);
+        var service = new ArchiveExtractionService();
+        try
+        {
+            // Stands in for the local software, which writes each page with its own size
+            var prep = await service.PrepareArchiveAsync(archivePath, (_, destination) =>
+            {
+                foreach (var (name, size, _) in ThreePages)
+                {
+                    File.WriteAllBytes(Path.Combine(destination, name), new byte[size]);
+                }
+                return Task.FromResult(true);
+            }, TestOrderings.By(SortFilesBy.FileSize));
+
+            Assert.NotNull(prep);
+            Assert.True(prep.Value.IsFullyExtracted);
+            Assert.Equal(["b.jpg", "c.jpg", "a.jpg"], prep.Value.EntryKeys.Select(Path.GetFileName));
+        }
+        finally
+        {
+            service.Cleanup();
+            File.Delete(archivePath);
+        }
+    }
+
+    [Fact]
+    public async Task PrepareArchiveAsync_Random_ListsEveryPageOnce()
+    {
+        var zipPath = CreateOrderedZip(ThreePages);
+        var service = new ArchiveExtractionService();
+        try
+        {
+            var (keys, _) = await PrepareAndExtractAllAsync(service, zipPath, TestOrderings.By(SortFilesBy.Random));
+
+            Assert.Equal(["a.jpg", "b.jpg", "c.jpg"], keys.Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            service.Cleanup();
+            File.Delete(zipPath);
+        }
+    }
+
+    [Fact]
+    public async Task Extraction_StampsTheEntrysModifiedTimeOnTheFile()
+    {
+        var zipPath = CreateOrderedZip(ThreePages);
+        var service = new ArchiveExtractionService();
+        try
+        {
+            var prep = await service.PrepareArchiveAsync(zipPath, (_, _) => Task.FromResult(false),
+                TestOrderings.ByName());
+            Assert.NotNull(prep);
+            // The first page at once, the others in the background, as an opening extracts them
+            var first = await service.ExtractEntryAsync(zipPath, "a.jpg", TestContext.Current.CancellationToken);
+            await service.ExtractRemainingAsync(zipPath, ["b.jpg", "c.jpg"], ct: TestContext.Current.CancellationToken);
+
+            Assert.NotNull(first);
+            foreach (var (name, _, modified) in ThreePages)
+            {
+                var path = Path.Combine(service.TempZipDirectory!, name);
+                Assert.Equal(modified, File.GetLastWriteTime(path));
+                Assert.Equal(modified, File.GetCreationTime(path));
+                Assert.Equal(modified, File.GetLastAccessTime(path));
+            }
+        }
+        finally
+        {
+            service.Cleanup();
+            File.Delete(zipPath);
+        }
+    }
+
+    [Theory]
+    [InlineData(DateTimeKind.Local)]
+    [InlineData(DateTimeKind.Unspecified)]
+    public void EntryTimesOfMixedKinds_OrderTheSameByKeyAndOnDisk(DateTimeKind localKind)
+    {
+        // One entry keeps local time, the other UTC. Half the local offset apart, so their raw times order one way and
+        // the instants they stand for the other
+        var raw = new DateTime(2021, 3, 1, 12, 0, 0, localKind);
+        var offset = TimeZoneInfo.Local.GetUtcOffset(DateTime.SpecifyKind(raw, DateTimeKind.Local));
+        Assert.SkipWhen(offset == TimeSpan.Zero, "The local time zone is UTC, so local and UTC times cannot disagree");
+        var local = ("local.jpg", raw);
+        var utc = ("utc.jpg", DateTime.SpecifyKind(raw - offset / 2, DateTimeKind.Utc));
+        var ordering = TestOrderings.By(SortFilesBy.LastWriteTime);
+
+        var keys = new List<ArchiveEntryOrderKey>();
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),
+            "PicViewEntryTimes_" + Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var files = new List<FileInfo>();
+            foreach (var (name, time) in new[] { utc, local })
+            {
+                var modified = ArchiveExtractionService.ModifiedTimeOf(time);
+                keys.Add(new ArchiveEntryOrderKey(name, name, 1, modified));
+                var path = Path.Combine(folder, name);
+                using (var stream = File.Create(path))
+                {
+                    stream.WriteByte(1);
+                    stream.Flush();
+                    ArchiveExtractionService.StampModifiedTime(stream, modified);
+                }
+                files.Add(new FileInfo(path));
+            }
+
+            keys.Sort((x, y) => ordering.Compare(x, y));
+            var onDisk = ordering.Sort(files);
+
+            Assert.Equal(keys.Select(k => k.Name), onDisk.Select(f => f.Name));
+            // By the instants: the local time is the earlier one when the zone is ahead of UTC
+            Assert.Equal(offset > TimeSpan.Zero ? ["local.jpg", "utc.jpg"] : ["utc.jpg", "local.jpg"],
+                keys.Select(k => k.Name));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EntriesByDate_WithAndWithoutAModifiedTime_OrderTheSameByKeyAndOnDisk(bool ascending)
+    {
+        // A page's file is stamped with its entry's time on its creation and last write time, so the earlier of the
+        // two, which Date goes by, is that time, and the entries without one tie and go by name
+        (string Name, DateTime? Modified)[] pages =
+            [("d.jpg", null), ("c.jpg", Day2), ("b.jpg", Day1), ("a.jpg", null)];
+        var ordering = TestOrderings.By(SortFilesBy.Date, ascending);
+        var keys = new List<ArchiveEntryOrderKey>();
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),
+            "PicViewEntryDates_" + Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var files = new List<FileInfo>();
+            foreach (var (name, time) in pages)
+            {
+                var modified = ArchiveExtractionService.ModifiedTimeOf(time);
+                keys.Add(new ArchiveEntryOrderKey(name, name, 1, modified));
+                var path = Path.Combine(folder, name);
+                using (var stream = File.Create(path))
+                {
+                    stream.WriteByte(1);
+                    stream.Flush();
+                    ArchiveExtractionService.StampModifiedTime(stream, modified);
+                }
+                files.Add(new FileInfo(path));
+            }
+
+            keys.Sort((x, y) => ordering.Compare(x, y));
+            var onDisk = ordering.Sort(files);
+
+            string[] expected = ["a.jpg", "d.jpg", "b.jpg", "c.jpg"];
+            Assert.Equal(ascending ? expected : expected.Reverse(), keys.Select(k => k.Name));
+            Assert.Equal(keys.Select(k => k.Name), onDisk.Select(f => f.Name));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
         }
     }
 
@@ -1092,7 +1526,7 @@ public class ArchiveExtractionServiceTests
         var zip = Path.Combine(folder, "flat.zip");
         ZipFile.CreateFromDirectory(source, zip);
         var service = new ArchiveExtractionService();
-        await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), string.CompareOrdinal);
+        await service.PrepareArchiveAsync(zip, (_, _) => Task.FromResult(false), TestOrderings.ByName(string.CompareOrdinal));
         var file = await service.ExtractEntryAsync(zip, "1.jpg", TestContext.Current.CancellationToken);
 
         service.Cleanup();
@@ -1107,76 +1541,40 @@ public class ArchiveExtractionServiceTests
     #region Instance Isolation
 
     [Fact]
-    public void TwoInstances_HaveIndependentState()
+    public async Task Cleanup_TwoPreparedServices_LeavesTheOtherArchiveReadable()
     {
-        var serviceA = new ArchiveExtractionService();
-        var serviceB = new ArchiveExtractionService();
+        var folder = Directory.CreateTempSubdirectory("PicViewArchives_").FullName;
+        var first = new ArchiveExtractionService();
+        var second = new ArchiveExtractionService();
+        try
+        {
+            var a = await CreateZipAsync(folder, "a.zip", "a.jpg");
+            var b = await CreateZipAsync(folder, "b.zip", "b.jpg");
+            var order = TestOrderings.ByName(string.CompareOrdinal);
+            Assert.NotNull(await first.PrepareArchiveAsync(a, (_, _) => Task.FromResult(false), order));
+            Assert.NotNull(await second.PrepareArchiveAsync(b, (_, _) => Task.FromResult(false), order));
 
-        // Both should start with null/false state
-        Assert.Null(serviceA.TempZipDirectory);
-        Assert.Null(serviceB.TempZipDirectory);
-        Assert.False(serviceA.IsArchived);
-        Assert.False(serviceB.IsArchived);
+            Assert.Equal(a, first.LastOpenedArchive);
+            Assert.Equal(b, second.LastOpenedArchive);
+            Assert.NotEqual(first.TempZipDirectory, second.TempZipDirectory);
+            first.Cleanup();
 
-        // They are distinct instances
-        Assert.NotSame(serviceA, serviceB);
-    }
-
-    [Fact]
-    public async Task TwoInstances_PrepareDoesNotAffectOther()
-    {
-        var serviceA = new ArchiveExtractionService();
-        var serviceB = new ArchiveExtractionService();
-
-        // Attempt prepare on serviceA with a nonexistent file (returns null but doesn't affect serviceB)
-        await serviceA.PrepareArchiveAsync(
-            @"C:\nonexistent.zip",
-            (_, _) => Task.FromResult(false),
-            string.Compare);
-
-        // serviceB should still be in initial state
-        Assert.Null(serviceB.TempZipDirectory);
-        Assert.Null(serviceB.LastOpenedArchive);
-        Assert.False(serviceB.IsArchived);
+            Assert.True(second.IsArchived);
+            var page = await second.ExtractEntryAsync(b, "b.jpg", TestContext.Current.CancellationToken);
+            Assert.True(File.Exists(page));
+            Assert.Equal("b.jpg", second.EntryOf(page!));
+        }
+        finally
+        {
+            first.Cleanup();
+            second.Cleanup();
+            Directory.Delete(folder, true);
+        }
     }
 
     #endregion
 
-    #region TabViewModel Integration
-
-    [Fact]
-    public void TabViewModel_Archives_IsNotNull()
-    {
-        TranslationManager.Init();
-        var tab = new TabViewModel(null!);
-
-        Assert.NotNull(tab.Archives);
-    }
-
-    [Fact]
-    public void TabViewModel_TwoTabs_HaveIndependentArchives()
-    {
-        TranslationManager.Init();
-        var tab1 = new TabViewModel(null!);
-        var tab2 = new TabViewModel(null!);
-
-        Assert.NotSame(tab1.Archives, tab2.Archives);
-    }
-
-    [Fact]
-    public void TabViewModel_Dispose_CleansUpItsArchives()
-    {
-        TranslationManager.Init();
-        var tab = new TabViewModel(null!);
-        var service = tab.Archives;
-
-        // Verify initial state
-        Assert.False(service.HasOpenArchive);
-
-        // Dispose should not throw
-        var exception = Record.Exception(() => tab.Dispose());
-        Assert.Null(exception);
-    }
+    #region Cleanup
 
     [Fact]
     public void Cleanup_PreviousTempDir_DeletesIt()

@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Media;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.UI;
 
@@ -10,17 +11,13 @@ public partial class PrintPreviewWindow : GenericWindow
     public PrintPreviewWindow()
     {
         InitializeComponent();
+        ThemeManager.ApplyBackdrop(this, PrintPreviewView);
 
         ThemeUpdates();
     }
 
     private void ThemeUpdates()
     {
-        if (!Settings.Theme.Dark)
-        {
-            PrintPreviewView.Background = UIHelper.GetMenuBackgroundColor();
-        }
-
         // Glass/Transparent theme support
         if (!Settings.Theme.GlassTheme)
         {

@@ -1,12 +1,10 @@
-using ImageMagick;
 using PicView.Core.Extensions;
-using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
-using PicView.Core.Navigation.Interfaces;
 using PicView.Core.Titles;
 using PicView.Core.ViewModels;
+using PicView.Tests.Config;
 using PicView.Tests.Navigation;
 using R3;
 
@@ -26,9 +24,8 @@ public class TabTitlesTests
         ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
         SetDefaults();
         TranslationManager.LoadLanguage("en");
-        _tab = new TabViewModel(null!,
-            TestTabServices.For(new SharedImageCache(f => ValueTask.FromResult(Model(f.Name))!), new ThumbnailCache(),
-                new MockThumbnailLoader()));
+        _tab = new TabViewModel(new MainWindowViewModel(null!, null!, null!, null!),
+            TestTabServices.For(new SharedImageCache(f => Model(f.Name)!)));
     }
 
     private static string Loading => TranslationManager.Translation.Loading!;
@@ -193,7 +190,7 @@ public class TabTitlesTests
         Browse("a.jpg");
         _tab.Display(Model("a.jpg"));
 
-        _tab.Crop = new CropViewModel();
+        _tab.Crop = new CropViewModel(_tab.Zoom, 2, 2);
 
         Assert.Equal(CropMessage, _tab.Titles.Title);
         Assert.Equal(CropMessage, _tab.Titles.TitleTooltip);
@@ -210,7 +207,7 @@ public class TabTitlesTests
         Browse("a.jpg");
         var model = Model("a.jpg");
         _tab.Display(model);
-        _tab.Crop = new CropViewModel();
+        _tab.Crop = new CropViewModel(_tab.Zoom, 2, 2);
 
         _tab.UpdateShownFile(model.FileInfo!.FullName, Model("b.jpg").FileInfo!);
 
@@ -236,7 +233,7 @@ public class TabTitlesTests
         var files = Browse("a.jpg", "c.jpg");
         _tab.Display(Model("a.jpg"));
 
-        _tab.ImageIterator!.Insert(Model("b.jpg").FileInfo!, string.CompareOrdinal);
+        _tab.ImageIterator!.Insert(Model("b.jpg").FileInfo!);
 
         Assert.Equal(Expected(files[0], 0, 3).BaseTitle, _tab.Titles.Title);
     }
@@ -254,16 +251,77 @@ public class TabTitlesTests
     }
 
     [Fact]
-    public void Refresh_AfterFullPathSetting_TitleIsFilePathTitle()
+    public void FullPathSetting_TurnedOn_TitleIsFilePathTitle()
     {
         var files = Browse("a.jpg");
         _tab.Display(Model("a.jpg"));
         _ = _tab.Titles.Title;
 
-        Settings.UIProperties.ShowFullPathInTitleBar = true;
-        _tab.Titles.Refresh();
+        _tab.Services!.AppSettings.Activate().IsShowingFullPathInTitleBar.Value = true;
 
         Assert.Equal(Expected(files[0], 0, 1).FilePathTitle, _tab.Titles.Title);
+    }
+
+    [Fact]
+    public void FullPath_ToggledWhenTitlesSubscribedBeforeTheWriteThrough_TitleUsesTheFullPath()
+    {
+        var settings = new GlobalSettingsViewModel(TestSave.None());
+        var tab = new TabViewModel(null!, TestTabServices.For(
+            new SharedImageCache(f => Model(f.Name)!), globalSettings: GlobalSettingsAccess.Active(settings)));
+        // The titles subscribe as they are made, before the write-through starts
+        _ = tab.Titles.Title;
+        var files = new[] { Model("a.jpg").FileInfo! };
+        tab.Initialize();
+        tab.ImageIterator!.Initialize(files, 0);
+        tab.Display(Model("a.jpg"));
+        settings.InitializeActionSettings();
+        // A binding reads the title as the titles mark, inside the setting's notification
+        string? titleWhenMarked = null;
+        tab.Titles.PropertyChanged += (_, _) => titleWhenMarked = tab.Titles.Title;
+
+        settings.IsShowingFullPathInTitleBar.Value = true;
+
+        var expected = ImageTitleFormatter.GenerateTitleStrings(new ImageTitleInfo(files[0], 1, 1, 0, 1),
+            tab.Zoom.Level.CurrentValue);
+        Assert.Equal(expected.FilePathTitle, titleWhenMarked);
+    }
+
+#if DEBUG
+    [Fact]
+    public void SideBySideSetting_Changed_MarksTheTitles()
+    {
+        _ = _tab.Titles.Title;
+        Assert.Equal(1, _tab.Titles.BuildCount);
+
+        _tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = true;
+        _ = _tab.Titles.Title;
+
+        Assert.Equal(2, _tab.Titles.BuildCount);
+    }
+
+    [Fact]
+    public void ComparisonSetting_Changed_MarksTheTitles()
+    {
+        _ = _tab.Titles.Title;
+        Assert.Equal(1, _tab.Titles.BuildCount);
+
+        _tab.SetComparing(true);
+        _ = _tab.Titles.Title;
+
+        Assert.Equal(2, _tab.Titles.BuildCount);
+    }
+
+    [Fact]
+    public void Comparing_InOneTab_DoesNotMarkAnotherTabsTitles()
+    {
+        var other = new TabViewModel(null!, _tab.Services);
+        _ = other.Titles.Title;
+        Assert.Equal(1, other.Titles.BuildCount);
+
+        _tab.SetComparing(true);
+        _ = other.Titles.Title;
+
+        Assert.Equal(1, other.Titles.BuildCount);
     }
 
     [Fact]
@@ -283,6 +341,24 @@ public class TabTitlesTests
 
         _ = _tab.Titles.Title;
         Assert.Equal(1, _tab.Titles.BuildCount);
+    }
+#endif
+
+    [Fact]
+    public void Comparing_WithASecondary_TitleNamesBoth()
+    {
+        var files = Browse("a.jpg", "b.jpg");
+        foreach (var file in files)
+        {
+            Directory.CreateDirectory(file.DirectoryName!);
+            File.WriteAllBytes(file.FullName, [0]);
+        }
+        _tab.SetComparing(true);
+
+        _tab.Display(Model("a.jpg"), Model("b.jpg"));
+
+        Assert.Contains("a.jpg", _tab.Titles.Title);
+        Assert.Contains("b.jpg", _tab.Titles.Title);
     }
 
     [Fact]
@@ -336,21 +412,55 @@ public class TabTitlesTests
         _tab.Display(Model("a.jpg"));
         var ticket = _tab.SetLoading();
         _tab.EndLoading(ticket);
-        _tab.Crop = new CropViewModel();
+        _tab.Crop = new CropViewModel(_tab.Zoom, 2, 2);
 
         _ = _tab.Titles.Title;
     }
 
-    private sealed class MockThumbnailLoader : IThumbnailLoader
+    [Fact]
+    public void SaysLoading_NoPhase_SaysFalse()
     {
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, CoreViewModel core) => ValueTask.FromResult<object?>(null);
+        bool? last = null;
+        using var watching = _tab.Titles.SaysLoading.Subscribe(v => last = v);
 
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null,
-            MagickImage? magick = null) => ValueTask.FromResult<object?>(null);
-
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
+        Assert.False(last);
     }
+
+    [Fact]
+    public void SaysLoading_LoadingThenEnded_SaysTrueThenFalse()
+    {
+        var seen = new List<bool>();
+        using var watching = _tab.Titles.SaysLoading.Subscribe(seen.Add);
+
+        var ticket = _tab.SetLoading();
+        _tab.EndLoading(ticket);
+
+        Assert.Equal([false, true, false], seen);
+    }
+
+    [Fact]
+    public void SaysLoading_Downloading_SaysTrue()
+    {
+        bool? last = null;
+        using var watching = _tab.Titles.SaysLoading.Subscribe(v => last = v);
+
+        _tab.SetDownloading("50%");
+
+        Assert.True(last);
+    }
+
+    [Fact]
+    public void SaysLoading_Error_SaysFalse()
+    {
+        bool? last = null;
+        using var watching = _tab.Titles.SaysLoading.Subscribe(v => last = v);
+
+        _tab.SetLoading();
+        _tab.SetError("failed");
+
+        Assert.False(last);
+    }
+
 
     private sealed class MockFrameProvider : FrameProvider
     {

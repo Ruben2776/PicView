@@ -19,14 +19,19 @@ public class LanguageModel
     public string? AddFolder { get; set; }
     public string? AdditionalFunctions { get; set; }
     public string? AdjustNavSpeed { get; set; }
-    public string? AdjustTimingForSlideshow { get; set; }
     public string? AdjustTimingForZoom { get; set; }
     public string? AdjustZoomLevel { get; set; }
     public string? AdvanceBy100Images { get; set; }
     public string? AdvanceBy10Images { get; set; }
+    public string? AlignStepA1 { get; set; }
+    public string? AlignStepA2 { get; set; }
+    public string? AlignStepB1 { get; set; }
+    public string? AlignStepB2 { get; set; }
     public string? AllowZoomOut { get; set; }
     public string? Alt { get; set; }
     public string? Altitude { get; set; }
+    public string? Animation { get; set; }
+    public string? Animations { get; set; }
     public string? AperturePriority { get; set; }
     public string? Appearance { get; set; }
     public string? ApplicationShortcuts { get; set; }
@@ -40,12 +45,17 @@ public class LanguageModel
     public string? Auto { get; set; }
     public string? AutoFitWindow { get; set; }
     public string? AutoPlayMotionPhotos { get; set; }
+
+    /// <summary>Whether a GPano 360° panorama is opened as a sphere without being asked.</summary>
+    public string? AutoRecognizePanorama { get; set; }
+    public string? AutoRotate { get; set; }
     public string? BadArchive { get; set; }
     public string? Base64Image { get; set; }
     public string? BatchResize { get; set; }
     public string? BitDepth { get; set; }
     public string? BlackAndWhite { get; set; }
     public string? Blacks { get; set; }
+    public string? Blink { get; set; }
     public string? Blue { get; set; }
     public string? Blur { get; set; }
     public string? Bottom { get; set; }
@@ -68,7 +78,11 @@ public class LanguageModel
     public string? Close { get; set; }
     public string? CloseApp { get; set; }
     public string? CloseGallery { get; set; }
+    public string? CloseOtherTabs { get; set; }
     public string? CloseTab { get; set; }
+    public string? CloseTabsToTheLeft { get; set; }
+    public string? CloseTabsToTheRight { get; set; }
+    public string? CloseImage { get; set; }
     public string? CloseWindowPrompt { get; set; }
     public string? CloudyWeather { get; set; }
     public string? Color { get; set; }
@@ -78,6 +92,8 @@ public class LanguageModel
     public string? ColorRepresentation { get; set; }
     public string? ColorTone { get; set; }
     public string? Comment { get; set; }
+    public string? Comparison { get; set; }
+    public string? ComparisonTooltip { get; set; }
     public string? CompressedBitsPixel { get; set; }
     public string? Compression { get; set; }
     public string? ConstrainBackgroundToImage { get; set; }
@@ -103,6 +119,9 @@ public class LanguageModel
     public string? CropPicture { get; set; }
     public string? Ctrl { get; set; }
     public string? CtrlToZoom { get; set; }
+    public string? Custom { get; set; }
+    public string? CustomizeToolbarButtons { get; set; }
+    public string? TitlebarStyle { get; set; }
     public string? Cut { get; set; }
     public string? DarkTheme { get; set; }
     public string? Date { get; set; }
@@ -117,12 +136,27 @@ public class LanguageModel
     public string? DeleteFile { get; set; }
     public string? DeleteFilePermanently { get; set; }
     public string? Descending { get; set; }
+    public string? Difference { get; set; }
     public string? DigitalZoom { get; set; }
+    public string? DisableCopyAnimation { get; set; }
+    public string? DisableFadeAnimation { get; set; }
     public string? DisableFadeInButtonsOnHover { get; set; }
+    public string? DisableGalleryAnimation { get; set; }
+    public string? DisableMenuAnimation { get; set; }
     public string? DiskSize { get; set; }
+
+    /// <summary>The toolbar button picker's label for the space that splits the bottom bar's buttons.</summary>
+    public string? Divider { get; set; }
+
+    /// <summary>The tooltip of <see cref="Divider"/>.</summary>
+    public string? DividerHint { get; set; }
+
     public string? DoubleClick { get; set; }
+    public string? Docked { get; set; }
     public string? DockedGalleryItemSize { get; set; }
     public string? DockedGalleryThumbnailStretch { get; set; }
+    public string? DockedLeft { get; set; }
+    public string? DockedRight { get; set; }
     public string? Down { get; set; }
     public string? Downloading { get; set; }
     public string? Dpi { get; set; }
@@ -140,6 +174,7 @@ public class LanguageModel
     public string? EscLeavesFullscreen { get; set; }
     public string? ExifVersion { get; set; }
     public string? ExpandedGalleryItemSize { get; set; }
+    public string? ExitPanorama { get; set; }
     public string? ExposureBias { get; set; }
     public string? ExposureProgram { get; set; }
     public string? ExposureTime { get; set; }
@@ -160,6 +195,7 @@ public class LanguageModel
     public string? FilePaste { get; set; }
     public string? FileProperties { get; set; }
     public string? Files { get; set; }
+    public string? FileSaved { get; set; }
     public string? FileSize { get; set; }
     public string? Fill { get; set; }
     public string? FillHeight { get; set; }
@@ -177,27 +213,34 @@ public class LanguageModel
     public string? FlashMode { get; set; }
     public string? Flip { get; set; }
     public string? Flipped { get; set; }
+    public string? Floating { get; set; }
     public string? Fluorescent { get; set; }
     public string? FNumber { get; set; }
     public string? FocalLength { get; set; }
     public string? FocalLength35mm { get; set; }
     public string? Folder { get; set; }
+    public string? FollowSystemSorting { get; set; }
+    public string? FollowSystemSortingNotAllowed { get; set; }
     public string? Forward { get; set; }
+    public string? Frame { get; set; }
     public string? Fstop { get; set; }
     public string? FullPath { get; set; }
     public string? Fullscreen { get; set; }
+    public string? GalleryDisplayMode { get; set; }
     public string? GalleryMouseWheel { get; set; }
     public string? GallerySettings { get; set; }
-    public string? GalleryThumbnailStretch { get; set; }
     public string? Gamma { get; set; }
     public string? GeneralSettings { get; set; }
+    public string? GeneratedWith { get; set; }
     public string? GenerateThumbnails { get; set; }
     public string? GithubRepo { get; set; }
     public string? GlassTheme { get; set; }
     public string? GoBackBy100Images { get; set; }
     public string? GoBackBy10Images { get; set; }
     public string? Graphics { get; set; }
+    public string? Grid { get; set; }
     public string? Green { get; set; }
+    public string? GridThumbnailStretch { get; set; }
     public string? Hard { get; set; }
     public string? Height { get; set; }
     public string? Help { get; set; }
@@ -210,6 +253,7 @@ public class LanguageModel
     public string? HighlightColor { get; set; }
     public string? Highlights { get; set; }
     public string? HighQuality { get; set; }
+    public string? HorizontalSplit { get; set; }
     public string? Hotkey { get; set; }
     public string? Hue { get; set; }
     public string? Image { get; set; }
@@ -223,6 +267,7 @@ public class LanguageModel
     public string? InterfaceConfiguration { get; set; }
     public string? ISOSpeed { get; set; }
     public string? ItemSpacing { get; set; }
+    public string? Keywords { get; set; }
     public string? Landscape { get; set; }
     public string? LandscapeCrisp { get; set; }
     public string? Language { get; set; }
@@ -231,6 +276,7 @@ public class LanguageModel
     public string? LastWriteTime { get; set; }
     public string? Latitude { get; set; }
     public string? Left { get; set; }
+    public string? LeftToRight { get; set; }
     public string? LensMaker { get; set; }
     public string? LensModel { get; set; }
     public string? Lighting { get; set; }
@@ -247,11 +293,13 @@ public class LanguageModel
     public string? Low { get; set; }
     public string? Manual { get; set; }
     public string? Margins { get; set; }
+    public string? Masonry { get; set; }
     public string? MaxAperture { get; set; }
     public string? Maximize { get; set; }
     public string? MegaPixels { get; set; }
     public string? Meter { get; set; }
     public string? MeteringMode { get; set; }
+    public string? Mica { get; set; }
     public string? Midtones { get; set; }
     public string? Minimize { get; set; }
     public string? MiscSettings { get; set; }
@@ -264,6 +312,7 @@ public class LanguageModel
     public string? MouseWheel { get; set; }
     public string? MotionPhoto { get; set; }
     public string? MoveToRecycleBin { get; set; }
+    public string? RecycleFilesWhenSaving { get; set; }
     public string? MoveWindow { get; set; }
     public string? Navigate { get; set; }
     public string? NavigateBackwards { get; set; }
@@ -274,19 +323,24 @@ public class LanguageModel
     public string? Navigation { get; set; }
     public string? NearestNeighbor { get; set; }
     public string? NegativeColors { get; set; }
+    public string? NegativePrompt { get; set; }
     public string? NewTab { get; set; }
     public string? NewWindow { get; set; }
     public string? NextArchive { get; set; }
+    public string? NextComparisonMode { get; set; }
     public string? NextFileInHistory { get; set; }
     public string? NextFolder { get; set; }
+    public string? NextFrame { get; set; }
     public string? NextImage { get; set; }
     public string? NoChange { get; set; }
     public string? NoConversion { get; set; }
     public string? NoImage { get; set; }
     public string? NoImages { get; set; }
+    public string? NoLocation { get; set; }
     public string? None { get; set; }
     public string? NoResize { get; set; }
     public string? Normal { get; set; }
+    public string? NormalSpeed { get; set; }
     public string? NormalWindow { get; set; }
     public string? NotDefined { get; set; }
     public string? NoUpdateFound { get; set; }
@@ -298,13 +352,21 @@ public class LanguageModel
     public string? OpenFileHistory { get; set; }
     public string? OpenInSameWindow { get; set; }
     public string? OpenLastFile { get; set; }
+    public string? ContinueWhereYouLeftOff { get; set; }
+    public string? OpenInNewWindow { get; set; }
+    public string? OpenInGoogleMaps { get; set; }
+    public string? OpenInBingMaps { get; set; }
+    public string? OpenInNewTab { get; set; }
     public string? OpenWith { get; set; }
     public string? OptimizeImage { get; set; }
     public string? Orientation { get; set; }
     public string? OriginalSize { get; set; }
     public string? OutputFolder { get; set; }
     public string? OutputSize { get; set; }
+    public string? Overlay { get; set; }
     public string? Pan { get; set; }
+    public string? Panorama { get; set; }
+    public string? PanoramaHint { get; set; }
     public string? PaperSize { get; set; }
     public string? PasswordArchive { get; set; }
     public string? PasteImageFromClipholder { get; set; }
@@ -313,27 +375,39 @@ public class LanguageModel
     public string? PercentComplete { get; set; }
     public string? PermanentlyDelete { get; set; }
     public string? PhotometricInterpretation { get; set; }
+    public string? PickA { get; set; }
+    public string? PickB { get; set; }
     public string? Pin { get; set; }
+    public string? PinA { get; set; }
     public string? Pinned { get; set; }
+    public string? PixelInfo { get; set; }
     public string? Pixels { get; set; }
     public string? PlayPause { get; set; }
     public string? Portrait { get; set; }
     public string? PortraitSoft { get; set; }
+    public string? Portable { get; set; }
+    public string? PortableNotWritable { get; set; }
+    public string? ResetAlignment { get; set; }
+    public string? Roaming { get; set; }
     public string? Posterize { get; set; }
     public string? PresetDescription { get; set; }
     public string? Presets { get; set; }
     public string? PressKey { get; set; }
     public string? PrevArchive { get; set; }
+    public string? PrevComparisonMode { get; set; }
     public string? PrevFolder { get; set; }
+    public string? PrevFrame { get; set; }
     public string? PrevImage { get; set; }
     public string? PreviousFileInHistory { get; set; }
     public string? Print { get; set; }
     public string? Printer { get; set; }
     public string? PrintSizeCm { get; set; }
     public string? PrintSizeIn { get; set; }
+    public string? Prompt { get; set; }
     public string? Quality { get; set; }
     public string? Random { get; set; }
     public string? RawCamera { get; set; }
+    public string? RawMetadata { get; set; }
     public string? RecentFiles { get; set; }
     public string? Red { get; set; }
     public string? RedEyeReduction { get; set; }
@@ -346,6 +420,8 @@ public class LanguageModel
     public string? Reset { get; set; }
     public string? ResetButtonText { get; set; }
     public string? ResetPreset { get; set; }
+    public string? ResetSelection { get; set; }
+    public string? ResetView { get; set; }
     public string? ResetZoom { get; set; }
     public string? ResetZoomOnChange { get; set; }
     public string? Resize { get; set; }
@@ -358,15 +434,18 @@ public class LanguageModel
     public string? RestoreDown { get; set; }
     public string? Reverse { get; set; }
     public string? Right { get; set; }
+    public string? RightToLeft { get; set; }
     public string? Rotated { get; set; }
     public string? RotateLeft { get; set; }
     public string? RotateRight { get; set; }
+    public string? Rows { get; set; }
     public string? Saturation { get; set; }
     public string? Save { get; set; }
     public string? SaveAs { get; set; }
     public string? SaveAsPdf { get; set; }
     public string? SavingFileFailed { get; set; }
     public string? Scale { get; set; }
+    public string? ScanningHiddenMetadata { get; set; }
     public string? Scroll { get; set; }
     public string? ScrollAndRotate { get; set; }
     public string? ScrollDirection { get; set; }
@@ -375,6 +454,8 @@ public class LanguageModel
     public string? ScrollingDisabled { get; set; }
     public string? ScrollingEnabled { get; set; }
     public string? ScrollToBottom { get; set; }
+    public string? ScrollToChangeImages { get; set; }
+    public string? ScrollToChangeImagesInfo { get; set; }
     public string? ScrollToTop { get; set; }
     public string? ScrollToZoom { get; set; }
     public string? ScrollUp { get; set; }
@@ -399,6 +480,10 @@ public class LanguageModel
     public string? Sharpness { get; set; }
     public string? Shift { get; set; }
     public string? ShowAllSettingsWindow { get; set; }
+    public string? ShowCropWindow { get; set; }
+    public string? ShowSizePreview { get; set; }
+    public string? HideSizePreviewWhenWindowIsOpen { get; set; }
+    public string? Freeform { get; set; }
     public string? ShowDockedGallery { get; set; }
     public string? ShowDockedGalleryAtBottom { get; set; }
     public string? ShowDockedGalleryAtTop { get; set; }
@@ -425,10 +510,11 @@ public class LanguageModel
     public string? ShutterPriority { get; set; }
     public string? SideBySide { get; set; }
     public string? SideBySideTooltip { get; set; }
+    public string? SideBySideOrder { get; set; }
     public string? Size { get; set; }
     public string? SizeMp { get; set; }
     public string? SizeTooltip { get; set; }
-    public string? Slideshow { get; set; }
+    public string? SlowDown { get; set; }
     public string? SmartPresets { get; set; }
     public string? Soft { get; set; }
     public string? SoftMatte { get; set; }
@@ -436,15 +522,26 @@ public class LanguageModel
     public string? Solarize { get; set; }
     public string? SortFilesBy { get; set; }
     public string? Space { get; set; }
+    public string? SpeedUp { get; set; }
+    public string? Split { get; set; }
     public string? Square { get; set; }
     public string? Start { get; set; }
-    public string? StartSlideshow { get; set; }
     public string? StayCentered { get; set; }
     public string? StayTopMost { get; set; }
+    public string? StoredIn { get; set; }
+    public string? StoredInImageComment { get; set; }
+    public string? StoredInPixels { get; set; }
+    public string? StoredInPngText { get; set; }
+    public string? StoredInUserComment { get; set; }
     public string? Stretch { get; set; }
+    public string? StretchToMatch { get; set; }
     public string? StrobeReturnLightDetected { get; set; }
     public string? StrobeReturnLightNotDetected { get; set; }
     public string? Subject { get; set; }
+    public string? SvgImage { get; set; }
+    public string? SvgWithoutSizeNotSaved { get; set; }
+    public string? SwapAB { get; set; }
+    public string? Synced { get; set; }
     public string? Temperature { get; set; }
     public string? TabManagement { get; set; }
     public string? Theme { get; set; }
@@ -454,12 +551,17 @@ public class LanguageModel
     public string? Title { get; set; }
     public string? ToggleBackgroundColor { get; set; }
     public string? ToggleFullscreen { get; set; }
+    public string? ToggleGalleryDisplayMode { get; set; }
     public string? ToggleLooping { get; set; }
     public string? ToggleScroll { get; set; }
     public string? ToggleTaskbarProgress { get; set; }
+    public string? ToggleZoomTo100 { get; set; }
     public string? Tonal { get; set; }
     public string? ToolWindows { get; set; }
+    public string? ToolbarButtonPickerHint { get; set; }
     public string? Top { get; set; }
+    public string? Transparent { get; set; }
+    public string? TwoPointAlign { get; set; }
     public string? UnableToRender { get; set; }
     public string? Unassociate { get; set; }
     public string? Uncalibrated { get; set; }
@@ -470,13 +572,13 @@ public class LanguageModel
     public string? UniformToFill { get; set; }
     public string? Unknown { get; set; }
     public string? Unpin { get; set; }
+    public string? UnrestrictedPanning { get; set; }
     public string? UnselectAll { get; set; }
     public string? UnsupportedFile { get; set; }
     public string? Up { get; set; }
     public string? UseAnimatedZoom { get; set; }
-    public string? UsingMouse { get; set; }
-    public string? UsingTouchpad { get; set; }
     public string? Version { get; set; }
+    public string? VerticalSplit { get; set; }
     public string? Vibrance { get; set; }
     public string? View { get; set; }
     public string? ViewLicenseFile { get; set; }
@@ -489,12 +591,14 @@ public class LanguageModel
     public string? Width { get; set; }
     public string? WidthAndHeight { get; set; }
     public string? Window { get; set; }
+    public string? WindowBackdrop { get; set; }
     public string? WindowManagement { get; set; }
     public string? WindowMargin { get; set; }
     public string? WindowScaling { get; set; }
     public string? Zoom { get; set; }
     public string? ZoomIn { get; set; }
     public string? ZoomOut { get; set; }
+    public string? ZoomResizesWindow { get; set; }
     public string? ZoomToFit { get; set; }
     
     #endregion

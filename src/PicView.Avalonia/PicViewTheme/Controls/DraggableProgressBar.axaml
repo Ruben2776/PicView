@@ -1,0 +1,40 @@
+﻿<ResourceDictionary
+    x:ClassModifier="internal"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ControlTheme TargetType="customControls:DraggableProgressBar" x:Key="{x:Type customControls:DraggableProgressBar}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border
+                    Background="{DynamicResource HoverBarBackgroundColor}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Name="NavigationProgress"
+                    Padding="4">
+                    <Border
+                        Background="{DynamicResource HoverBarTrackColor}"
+                        CornerRadius="16"
+                        Margin="4"
+                        Name="PART_Track">
+                        <!--  The Canvas is crucial for positioning the thumb with a transform  -->
+                        <Canvas>
+                            <Ellipse
+                                Canvas.Bottom="-3"
+                                Canvas.Left="0"
+                                Fill="{DynamicResource HoverBarThumbColor}"
+                                Height="16"
+                                Margin="4"
+                                Name="PART_Thumb"
+                                Width="16">
+                                <Ellipse.RenderTransform>
+                                    <TranslateTransform X="0" Y="0" />
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
+                        </Canvas>
+                    </Border>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

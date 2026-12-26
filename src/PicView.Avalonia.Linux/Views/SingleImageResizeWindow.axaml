@@ -26,7 +26,7 @@
 
                 <Border
                     Background="{DynamicResource WindowButtonBackgroundColor}"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="0,0,1,0"
                     DockPanel.Dock="Left"
                     x:Name="IconBorder">
@@ -55,13 +55,13 @@
 
                 <customControls:IconButton
                     Background="{DynamicResource WindowButtonBackgroundColor}"
-                    BorderBrush="{DynamicResource MainBorderColor}"
+                    BorderBrush="{DynamicResource TitleBarButtonBorder}"
                     BorderThickness="1,0,1,0"
                     Classes="hover"
                     Click="Minimize"
                     Data="{StaticResource MinimizeGeometry}"
                     DockPanel.Dock="Right"
-                    Foreground="{StaticResource MainTextColor}"
+                    Foreground="{DynamicResource MainTextColor}"
                     IconHeight="12"
                     IconWidth="12"
                     IsRepeatEnabled="False"
@@ -69,12 +69,11 @@
                     x:Name="MinimizeButton" />
 
                 <TextBlock
-                    Background="{DynamicResource WindowSecondaryBackgroundColor}"
-                    Classes="txt"
+                    Background="{DynamicResource TitleBarBackgroundColor}"
+                    Classes="txt windowTitle"
                     Foreground="{DynamicResource MainTextColor}"
                     Height="28"
                     LineHeight="28"
-                    Padding="30,0,0,0"
                     Text="{Binding Translation.ResizeImage.Value, Mode=OneWay}"
                     TextAlignment="Center"
                     x:Name="TitleText" />
@@ -85,7 +84,7 @@
                 Height="1"
                 x:Name="BorderRectangle" />
 
-            <main:SingleImageResizeView Background="{DynamicResource NoisyTexture}" x:Name="ResizeView" />
+            <Border Background="{DynamicResource NoisyTexture}" x:Name="ToolHost" />
         </StackPanel>
     </Border>
 </Window>

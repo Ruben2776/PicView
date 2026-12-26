@@ -1,8 +1,8 @@
-using ImageMagick;
+using System.Collections.Concurrent;
+using System.IO.Compression;
 using PicView.Core.ArchiveHandling;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
-using PicView.Core.Navigation.Interfaces;
 using PicView.Core.ViewModels;
 using PicView.Tests.Navigation;
 using R3;
@@ -144,7 +144,7 @@ public class ArchiveOpeningsTests : IDisposable
         var zip = await CreateZipAsync("priority.zip", 13);
         var opening = (await OpenAsync(tab, zip, null))!;
         tab.ImageIterator!.Initialize(opening.Files);
-        var listedOn = new System.Collections.Concurrent.ConcurrentBag<ThreadPriority>();
+        var listedOn = new ConcurrentBag<ThreadPriority>();
         using var listing = tab.MaxIndex.Skip(1).Subscribe(_ => listedOn.Add(Thread.CurrentThread.Priority));
 
         opening.ExtractRest();
@@ -197,6 +197,20 @@ public class ArchiveOpeningsTests : IDisposable
             Settings.ImageScaling.ShowImageSideBySide = false;
             Settings.UIProperties.Looping = false;
         }
+    }
+
+    [Fact]
+    public async Task OpenAsync_SideBySideAtTheLastPage_ExtractsThePageBeforeItWithIt()
+    {
+        var tab = CreateTab();
+        tab.CurrentWindowSettings.CurrentValue!.IsSideBySide.Value = true;
+        var zip = await CreateZipAsync("before.zip", 12);
+
+        var opening = await OpenAsync(tab, zip, "img_12.jpg");
+
+        Assert.NotNull(opening);
+        Assert.Equal("img_12.jpg", opening.StartFile.Name);
+        Assert.Equal(["img_11.jpg", "img_12.jpg"], opening.Files.Select(f => f.Name));
     }
 
     [Fact]
@@ -384,7 +398,7 @@ public class ArchiveOpeningsTests : IDisposable
         var noImages = Path.Combine(_folder, "readme.zip");
         var source = Directory.CreateDirectory(Path.Combine(_folder, "readme_source")).FullName;
         await File.WriteAllTextAsync(Path.Combine(source, "readme.txt"), "no images", TestContext.Current.CancellationToken);
-        System.IO.Compression.ZipFile.CreateFromDirectory(source, noImages);
+        ZipFile.CreateFromDirectory(source, noImages);
 
         var opening = await OpenAsync(tab, noImages, null);
 
@@ -396,7 +410,7 @@ public class ArchiveOpeningsTests : IDisposable
     // Records the priority of the thread each page is written on
     private sealed class PriorityRecordingWriter : IArchiveEntryWriter
     {
-        private readonly System.Collections.Concurrent.ConcurrentBag<ThreadPriority> _priorities = [];
+        private readonly ConcurrentBag<ThreadPriority> _priorities = [];
 
         public IReadOnlyCollection<ThreadPriority> Priorities => _priorities;
 
@@ -418,7 +432,7 @@ public class ArchiveOpeningsTests : IDisposable
     }
 
     private static ValueTask<ArchiveOpening?> OpenAsync(TabViewModel tab, string zip, string? startEntry) =>
-        tab.Archives.OpenAsync(zip, startEntry, (_, _) => Task.FromResult(false), string.CompareOrdinal,
+        tab.Archives.OpenAsync(zip, startEntry, (_, _) => Task.FromResult(false), TestOrderings.ByName(),
             TestContext.Current.CancellationToken);
 
     private static IEnumerable<string> Names(int from, int to, string prefix = "img") =>
@@ -427,9 +441,8 @@ public class ArchiveOpeningsTests : IDisposable
     private TabViewModel CreateTab(IArchiveEntryWriter? writer = null)
     {
         var services = TestTabServices.For(
-            new SharedImageCache(file => ValueTask.FromResult(new ImageModel { FileInfo = file })),
-            new MockThumbnailCache(), new MockThumbnailLoader());
-        var tab = new TabViewModel(new MainWindowViewModel(null!, null!, null!, null!, null!), services, writer);
+            new SharedImageCache(file => new ImageModel { FileInfo = file }));
+        var tab = new TabViewModel(new MainWindowViewModel(null!, null!, null!, null!), services, writer);
         tab.Initialize();
         tab.ImageIterator!.Initialize([]);
         _tabs.Add(tab);
@@ -447,28 +460,9 @@ public class ArchiveOpeningsTests : IDisposable
         }
 
         var zip = Path.Combine(_folder, name);
-        System.IO.Compression.ZipFile.CreateFromDirectory(source, zip);
+        ZipFile.CreateFromDirectory(source, zip);
         return zip;
     }
 
-    private sealed class MockThumbnailLoader : IThumbnailLoader
-    {
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, CoreViewModel core) => ValueTask.FromResult<object?>(null);
 
-        public ValueTask<object?> GetThumbnailAsync(FileInfo file, uint size, CoreViewModel? core = null,
-            MagickImage? magick = null) => ValueTask.FromResult<object?>(null);
-
-        public object? GetExifThumbnail(FileInfo file) => null;
-        public object? GetThumbQuick(FileInfo file, CoreViewModel? core = null) => null;
-    }
-
-    private sealed class MockThumbnailCache : IThumbnailCache
-    {
-        public void Add(uint ownerId, string path, object thumbnail) { }
-        public bool TryGet(string path, out object? thumbnail) { thumbnail = null; return false; }
-        public void Remove(string path) { }
-        public void RemoveOwner(uint ownerId) { }
-        public void Clear() { }
-        public bool IsEmpty => true;
-    }
 }

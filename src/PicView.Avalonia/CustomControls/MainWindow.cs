@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -6,39 +5,41 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using PicView.Avalonia.Animations;
 using PicView.Avalonia.Clipboard;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.Navigation;
 using PicView.Avalonia.Printing;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.StartUp;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Gallery;
 using PicView.Avalonia.Views.Main;
-using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.PopUps;
 using PicView.Avalonia.WindowBehavior;
+using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.IPlatform;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
 using R3.Avalonia;
+using BottomBar = PicView.Avalonia.Views.Components.BottomBar;
 
 namespace PicView.Avalonia.CustomControls;
 
 /// <summary>
-/// The main window shared by every platform. It owns its Window Mode, tab detaching and opening the secondary
-/// windows; a platform subclass supplies its <see cref="IWindowProvider"/>.
+/// The main window shared by every platform. It handles its native events and holds its per-window modules, such as
+/// its Window Mode, its fitting and its opener of Tool Windows; a platform subclass supplies its
+/// <see cref="IWindowProvider"/>.
 /// </summary>
-public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
+public abstract class MainWindow : Window, IMainWindow
 {
     /// <summary>
     /// Opens this window's Tool Windows, and the App Windows from it.
     /// </summary>
-    public WindowInitializer? MainWindowInitializer => field ??= new WindowInitializer(CreateWindowProvider(), this);
+    public WindowInitializer MainWindowInitializer => field ??= new WindowInitializer(CreateWindowProvider(), this);
     
     /// <summary>
     /// Opened and closes this window, along with every other Main Window.
@@ -51,6 +52,11 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
     public BottomBar? SharedBottomBar { get; set; }
     public MainTitleBar? SharedTitleBar { get; set; }
     public MainView? SharedMainView { get; set; }
+
+    /// <summary>
+    /// Holds the main view and this window's Docked Tool Windows around it.
+    /// </summary>
+    public ToolWindowDock? SharedToolDock { get; set; }
     public AvaloniaRenderingFrameProvider FrameProvider { get; set; }
     public UIControlHelper UIHelper { get; }
     public ClipboardCopyService? ClipboardCopyService { get; private set; }
@@ -77,7 +83,7 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
     /// </summary>
     public PrintJobStarter Printing => field ??= new PrintJobStarter(CreateWindowProvider().CreateSystemPrinters(),
         () => new PdfSavePathPicker(this), PrintJobStarter.ReadRememberedAsync,
-        vm => MainWindowInitializer?.ShowPrintWindow(vm) ?? Task.CompletedTask);
+        vm => MainWindowInitializer.ShowPrintWindow(vm));
 
     /// <summary>
     /// This window's Window Mode. Read on the UI thread.
@@ -89,25 +95,52 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
     {
         UIHelper = new UIControlHelper();
         FrameProvider = new AvaloniaRenderingFrameProvider(GetTopLevel(this));
+        ThemeManager.ApplyBackdrop(this);
         Loaded += OnLoaded;
+    }
+
+    private IDisposable? _systemDecorations;
+
+    /// <summary>
+    /// The system decorations follow this window's interface from the moment it has its view model, so a window
+    /// whose interface is hidden never shows them.
+    /// </summary>
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        _systemDecorations?.Dispose();
+        _systemDecorations = DataContext is MainWindowViewModel vm ? SystemDecorationsFollower.Follow(this, vm) : null;
+    }
+
+    /// <summary>
+    /// Keeps the window at least as wide as its dock needs for the Docked Tool Windows, and grows a window narrower than
+    /// that, since the platform only holds the least width at its next resize. Followed once a Tool Window is first
+    /// shown, so a window that never shows one does no work for it.
+    /// </summary>
+    internal void KeepDockedToolsLeastWidth(double dockLeastWidth)
+    {
+        var least = Math.Max(SizeDefaults.WindowMinSize, dockLeastWidth);
+        MinWidth = least;
+        if (WindowState is WindowState.Normal && SizeToContent is SizeToContent.Manual && Bounds.Width > 0 &&
+            Bounds.Width < least)
+        {
+            Width = least;
+        }
     }
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
         Resized += WindowSizeChanged;
         
-        // Keep window position when resizing
-        Debug.Assert(FrameProvider != null, nameof(FrameProvider) + " != null");
+        // Shows or hides the buttons that fit the window's width as it is resized
         ClientSizeProperty.Changed.ToObservable()
             .Skip(1)
             .SubscribeOn(FrameProvider)
             .Subscribe(HandleWindowResize, DebugHelper.LogError(nameof(MainWindow), nameof(HandleWindowResize)))
             .AddTo(Disposables);
-        
+
         Activated += OnActivated;
-        
-        ScalingChanged += OnScalingChanged;
-        
+
         PointerExited += (_, _) => { DragAndDropManager.RemoveDragDropView(this); };
 
         Deactivated += OnDeactivated;
@@ -117,6 +150,14 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
             return;
         }
 
+        // The cursor goes back on the button whose click resized the window, once the fitter has placed it
+        WindowFitter.Placed
+            .Subscribe((Self: this, ViewModel: vm),
+                static (size, state) => SetCursorOnButton.AfterResize(state.Self, state.ViewModel, size.Width),
+                DebugHelper.LogError<(MainWindow Self, MainWindowViewModel ViewModel)>(
+                    nameof(MainWindow), nameof(WindowFitter.Placed)))
+            .AddTo(Disposables);
+
         // Changes the user makes with the operating system's own window controls
         var windowStates = Observable.EveryValueChanged(this, x => x.WindowState, FrameProvider);
         if (WindowModeSwitcher.SkipsInitialNativeState)
@@ -124,8 +165,8 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
             windowStates = windowStates.Skip(1);
         }
         windowStates
-            .SubscribeAwait(async (state, _) => await WindowModeSwitcher.OnNativeStateAsync(state).ConfigureAwait(true),
-                DebugHelper.LogError(nameof(MainWindow), nameof(WindowState)))
+            .Subscribe(this, static (state, self) => self.WindowModeSwitcher.OnNativeStateAsync(state),
+                DebugHelper.LogError<MainWindow>(nameof(MainWindow), nameof(WindowState)))
             .AddTo(Disposables);
 
         // Close the editable title bar and the dropdown menu when clicking outside of them
@@ -155,15 +196,19 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
     /// </summary>
     protected abstract IWindowProvider CreateWindowProvider();
 
-    /// <inheritdoc />
-    public virtual int CombinedTitleButtonsWidth
-    {
-        get => (int)((DataContext as MainWindowViewModel)?.WindowModeState.CurrentValue.Mode is WindowMode.Maximized
-            ? OffScreenMargin.Left + OffScreenMargin.Right + field : field);
-        set;
-    } = 185;
+    /// <summary>
+    /// Where this platform's window puts its titlebar; null for a window without one.
+    /// </summary>
+    protected virtual Decorator? TitleBarHost => null;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Creates this platform's titlebar of <paramref name="style"/>; null for a window without one.
+    /// </summary>
+    protected virtual MainTitleBar? CreateTitleBar(TitlebarStyle style) => null;
+
+    /// <summary>
+    /// Minimizes the window, which does not change its Window Mode.
+    /// </summary>
     public void Minimize() => WindowState = WindowState.Minimized;
 
     /// <summary>
@@ -171,61 +216,6 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
     /// be read from any thread.
     /// </summary>
     public MainWindowViewModel? ViewModel { get; internal set; }
-
-    #endregion
-
-    #region Secondary windows
-
-    public void ShowAboutWindow() =>
-        MainWindowInitializer?.ShowAboutWindow();
-
-    public void ShowImageInfoWindow() =>
-        MainWindowInitializer?.ShowImageInfoWindow(DataContext as MainWindowViewModel);
-
-    public void ShowKeybindingsWindow() =>
-        MainWindowInitializer?.ShowKeybindingsWindow();
-
-    public async ValueTask ShowSettingsWindow()
-    {
-        if (MainWindowInitializer is null)
-        {
-            return;
-        }
-        await MainWindowInitializer.ShowSettingsWindow().ConfigureAwait(true);
-    }
-
-    public async ValueTask ShowSingleImageResizeWindow()
-    {
-        if (MainWindowInitializer is null)
-        {
-            return;
-        }
-        await MainWindowInitializer.ShowSingleImageResizeWindow().ConfigureAwait(true);
-    }
-
-    public async ValueTask ShowBatchResizeWindow()
-    {
-        if (MainWindowInitializer is null)
-        {
-            return;
-        }
-        await MainWindowInitializer.ShowBatchResizeWindow().ConfigureAwait(true);
-    }
-
-    public void ShowFileAssociationsWindow() =>
-        MainWindowInitializer?.ShowFileAssociationsWindow();
-
-    public void ShowEffectsWindow() =>
-        _ = MainWindowInitializer?.ShowEffectsWindow();
-
-    public async ValueTask ShowConvertWindow()
-    {
-        if (MainWindowInitializer is null)
-        {
-            return;
-        }
-        await MainWindowInitializer.ShowConvertWindow().ConfigureAwait(true);
-    }
 
     #endregion
 
@@ -257,10 +247,7 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
             .FirstOrDefault(window => window != this && window.ContainsScreenPoint(e.ScreenPosition));
         if (targetWindow?.DataContext is MainWindowViewModel targetVm)
         {
-            if (parentVm.WindowTabs.MoveTab(tab, targetVm.WindowTabs, e.TargetIndex))
-            {
-                RefreshViewBinding(tab);
-            }
+            parentVm.WindowTabs.MoveTab(tab, targetVm.WindowTabs, e.TargetIndex);
             return;
         }
 
@@ -276,22 +263,13 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
         }
 
         var lifecycle = Lifecycle;
+        // Not Width and Height: an AutoFit window follows its content, so it has no explicit size
+        var size = ClientSize;
         _ = Task.Run(() => Dispatcher.UIThread.InvokeAsync(async () =>
         {
             await lifecycle.OpenForMovedTabAsync(tab,
-                new PixelPoint(e.ScreenPosition.X - 100, e.ScreenPosition.Y - 50), Width, Height).ConfigureAwait(true);
-
-            RefreshViewBinding(tab);
+                new PixelPoint(e.ScreenPosition.X - 100, e.ScreenPosition.Y - 50), size.Width, size.Height).ConfigureAwait(true);
         }, DispatcherPriority.Send));
-    }
-
-    private static void RefreshViewBinding(TabViewModel tab)
-    {
-        // The moved view can lose its DataContext when it leaves this window
-        if (tab.CurrentView.CurrentValue is Control control)
-        {
-            control.DataContext = tab;
-        }
     }
 
     private bool ContainsScreenPoint(PixelPoint screenPosition)
@@ -302,9 +280,9 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
 
     #endregion
 
-    public void SetClipboardServices(IPlatformSpecificService? platformService = null, CoreViewModel? core = null)
+    private void SetClipboardServices(IPlatformSpecificService? platformService = null, CoreViewModel? core = null)
     {
-        core ??= Application.Current?.DataContext as CoreViewModel;
+        core ??= Application.Current.DataContext as CoreViewModel;
         platformService ??= core?.PlatformService;
 
         ClipboardCopyService = new ClipboardCopyService(
@@ -322,7 +300,7 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
     public void SetClipboardCopyService(IPlatformSpecificService? platformService = null) =>
         SetClipboardServices(platformService);
 
-    private void OnDeactivated(object? sender, EventArgs e)
+    private static void OnDeactivated(object? sender, EventArgs e)
     {
         if (Application.Current.DataContext is not CoreViewModel core)
         {
@@ -332,19 +310,35 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
         core.SharedCache.ForceDisposalQueue();
     }
 
-    private void OnScalingChanged(object? sender, EventArgs e)
-    {
-        WindowFitter.Refit();
-    }
-
     private void OnActivated(object? sender, EventArgs e)
     {
         if (Application.Current!.DataContext is not CoreViewModel core || Application.Current.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
         {
             return;
         }
-        core.MainWindows.ActiveWindow.Value = DataContext as MainWindowViewModel;
+        if (!BecomeActive(core.MainWindows))
+        {
+            return;
+        }
+
         desktop.MainWindow = this;
+    }
+
+    /// <summary>
+    /// Makes this window the Active Main Window, as its activation does, unless its lifecycle says it is closing or
+    /// closed: the Settings window edits the Active Main Window, and a closed one's settings are disposed (ADR-0038).
+    /// A window with no lifecycle becomes active as it is.
+    /// </summary>
+    /// <returns>Whether this window is now the Active Main Window.</returns>
+    internal bool BecomeActive(MainWindowOverviewViewModel mainWindows)
+    {
+        if (Lifecycle is not null && !Lifecycle.MayBecomeActive(this))
+        {
+            return false;
+        }
+
+        mainWindows.ActiveWindow.Value = DataContext as MainWindowViewModel;
+        return true;
     }
     
     protected override async void OnClosing(WindowClosingEventArgs e)
@@ -369,6 +363,7 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
         FrameProvider?.Dispose();
         Resized -= WindowSizeChanged;
         Disposables?.Dispose();
+        _systemDecorations?.Dispose();
         Loaded -= OnLoaded;
         Activated -= OnActivated;
         Deactivated -= OnDeactivated;
@@ -387,13 +382,6 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
         if (CropManager.IsCropping(this))
         {
             CropManager.CloseCropControl(vm);
-            return;
-        }
-
-        // Handle slideshow
-        if (Slideshow.IsRunning)
-        {
-            Slideshow.StopSlideshow(vm);
             return;
         }
         
@@ -492,7 +480,8 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
         }
 
         vm.TopTitlebarViewModel.CloseDropDownMenu();
-        UIHelper.GetMainView.MainPanel.Children.Add(new GalleryItemSizeSlider(vm.WindowTabs.ActiveTab.CurrentValue.Gallery));
+        UIHelper.GetMainView.MainPanel.Children.Add(new GalleryItemSizeSlider(vm.WindowTabs.ActiveTab.CurrentValue.Gallery,
+            vm.WindowSettings.Gallery));
     }
     
     public void AddFavoriteDialog(string? initialPath = null)
@@ -508,11 +497,67 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
 
     #endregion
 
+    #region Titlebar
+
+    /// <summary>
+    /// Shows <paramref name="titleBar"/> in <see cref="TitleBarHost"/> and points <see cref="SharedTitleBar"/> and
+    /// <see cref="UIHelper"/> at it.
+    /// </summary>
+    protected void ShowTitleBar(MainTitleBar titleBar)
+    {
+        TitleBarHost?.Child = titleBar;
+        SharedTitleBar = titleBar;
+        UIHelper.SetTitlebar(titleBar);
+    }
+
+    /// <summary>
+    /// Swaps the titlebar for the one of <paramref name="style"/>, unless it is shown already. An open rename, main
+    /// menu or drop-down menu is closed first, and the drop-down menu is made the first time the standard titlebar
+    /// is shown.
+    /// </summary>
+    public void ApplyTitlebarStyle(TitlebarStyle style)
+    {
+        var isSimple = style == TitlebarStyle.Simple;
+        if (TitleBarHost is null || SharedTitleBar?.IsSimple == isSimple)
+        {
+            return;
+        }
+
+        SharedTitleBar?.SharedEditableTitlebar?.CloseTitlebar();
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.IsEditableTitlebarOpen.Value = false;
+            vm.TopTitlebarViewModel.CloseMenu();
+            vm.TopTitlebarViewModel.CloseDropDownMenu();
+        }
+
+        if (CreateTitleBar(style) is not { } titleBar)
+        {
+            return;
+        }
+
+        ShowTitleBar(titleBar);
+        if (titleBar.IsSimple)
+        {
+            return;
+        }
+
+        UIHelper.AddDropDownMenu(this);
+        SetLayoutSizeAndVisibility(Bounds.Width);
+    }
+
+    #endregion
+
     #region Sizing
 
     public void SetLayoutSizeAndVisibility(double width)
     {
-        SharedBottomBar.ResponsiveNavigationBtnSize(width);
+        // The simple titlebar has none of the buttons, and its window no drop-down menu to fit
+        if (SharedTitleBar is null or { IsSimple: true })
+        {
+            return;
+        }
+
         SharedTitleBar.SharedDropDownMenuButton.IsVisible = width > SizeDefaults.MainTitleDropDownBtnBp;
         SharedTitleBar.SharedSearchButton.IsVisible = width > SizeDefaults.MainTitleDropDownBtnBp;
         
@@ -525,33 +570,24 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
         {
             switch (width)
             {
-                case < SizeDefaults.FullBtnBp and > SizeDefaults.SearchResetAndRotateBtnBp:
-                    UIHelper.GetFileMenu.Margin = new Thickness(0, 0, 115, 0);
-                    break;
                 case <= SizeDefaults.BottomMenusBp:
                     vm.TopTitlebarViewModel.DropDownMenu.IsFileMenuVisible.Value = false;
                     AddQuickEditingDialog();
                     break;
-                default:
-                    UIHelper.GetFileMenu.Margin = new Thickness(0, 0, 147, 0);
-                    break;
             }
         }
-        if (vm.TopTitlebarViewModel.DropDownMenu.IsSettingsMenuVisible.CurrentValue)
+
+        if (!vm.TopTitlebarViewModel.DropDownMenu.IsSettingsMenuVisible.CurrentValue)
         {
-            switch (width)
-            {
-                case < SizeDefaults.FullBtnBp and > SizeDefaults.SearchResetAndRotateBtnBp:
-                    UIHelper.GetSettingsMenu.Margin = new Thickness(0, 0, -102, 0);
-                    break;
-                case <= SizeDefaults.BottomMenusBp:
-                    vm.TopTitlebarViewModel.DropDownMenu.IsSettingsMenuVisible.Value = false;
-                    AddQuickSettingsDialog();
-                    break;
-                default:
-                    UIHelper.GetSettingsMenu.Margin = new Thickness(0, 0, -40, 0);
-                    break;
-            }
+            return;
+        }
+
+        switch (width)
+        {
+            case <= SizeDefaults.BottomMenusBp:
+                vm.TopTitlebarViewModel.DropDownMenu.IsSettingsMenuVisible.Value = false;
+                AddQuickSettingsDialog();
+                break;
         }
     }
     
@@ -581,20 +617,14 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
         }
 
         // macOS reports dragging the window to another monitor as a resize by the user, which must not turn AutoFit
-        // off: the window is fitted to the new monitor instead
+        // off: the fitter fits the window to the new monitor and places it instead
         if (WindowFitter.IsOnAnotherScreen())
         {
-            if (WindowModeState.AutoFit && Settings.WindowProperties.KeepCentered)
-            {
-                WindowFitter.Center();
-            }
-            WindowFitter.Refit();
             return;
         }
 
         // Resizing by hand turns AutoFit off for this window only
-        _ = WindowModeSwitcher.ResizedByHand();
-        WindowFitter.Refit();
+        WindowModeSwitcher.ResizedByHand();
     }
     
     // Window is being resized. The size changes of every window come through here, so only this window's count
@@ -605,16 +635,11 @@ public abstract class MainWindow : Window, IMainWindow, IPlatformWindowService
             return;
         }
         
-        if (DataContext is not MainWindowViewModel vm)
+        if (DataContext is not MainWindowViewModel)
         {
             return;
         }
 
-        if (vm.WindowModeState.CurrentValue.AutoFit && size.OldValue.HasValue && size.NewValue.HasValue &&
-            WindowFitter.PlaceAfterResize(size.OldValue.Value, size.NewValue.Value))
-        {
-            SetCursorOnButton.AfterResize(this, vm, size.NewValue.Value.Width);
-        }
         var newWidth = size.NewValue.Value.Width;
         if (newWidth == Bounds.Width || 
             size.OldValue.Value.Width >= SizeDefaults.FullBtnBp && size.NewValue.Value.Width >= SizeDefaults.FullBtnBp)

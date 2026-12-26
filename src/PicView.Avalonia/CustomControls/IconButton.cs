@@ -50,12 +50,24 @@ public class IconButton : Button
     public static readonly StyledProperty<Thickness> IconMarginProperty =
         AvaloniaProperty.Register<IconButton, Thickness>(nameof(IconMargin));
 
+    /// <summary>
+    /// Defines the <see cref="IsIconDirectional"/> property.
+    /// </summary>
+    public static readonly StyledProperty<bool> IsIconDirectionalProperty =
+        AvaloniaProperty.Register<IconButton, bool>(nameof(IsIconDirectional));
+
     // --- Internal Controls & State ---
 
     private readonly Image _iconImage;
     private readonly PathIcon _pathIcon;
 
     internal DrawingImage? LocalIconCopy { get; private set; }
+
+    /// <summary>
+    /// Shows <see cref="Data"/>. Its foreground turns to the hover color while hovered, even when <see cref="Icon"/> is
+    /// shown instead.
+    /// </summary>
+    internal PathIcon PathIcon => _pathIcon;
 
     /// <summary>
     /// Overrides the default style key to <see cref="RepeatButton"/>.
@@ -127,6 +139,17 @@ public class IconButton : Button
         set => SetValue(IconMarginProperty, value);
     }
 
+    /// <summary>
+    /// Gets or sets whether the icon points where the button goes in the interface, as the Back arrow of the settings
+    /// does, so it is mirrored in a right to left interface. Any other icon looks the same in every language: a turning
+    /// arrow, a logo, and the arrows to the next and previous image, which match the arrow keys.
+    /// </summary>
+    public bool IsIconDirectional
+    {
+        get => GetValue(IsIconDirectionalProperty);
+        set => SetValue(IsIconDirectionalProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -156,6 +179,10 @@ public class IconButton : Button
             _iconImage.Margin = IconMargin;
             _pathIcon.Margin = IconMargin;
         }
+        else if (change.Property == IsIconDirectionalProperty || change.Property == FlowDirectionProperty)
+        {
+            MirrorIcon();
+        }
         else if (change.Property == IsPressedProperty && !change.GetNewValue<bool>())
         {
             StopTimer();
@@ -177,6 +204,18 @@ public class IconButton : Button
 
         _iconImage.IsVisible = hasDrawing;
         _pathIcon.IsVisible = !hasDrawing && hasPath;
+    }
+
+    /// <summary>
+    /// Shows the icon as its mirror image when it is directional and the interface is right to left, else as it is.
+    /// </summary>
+    private void MirrorIcon()
+    {
+        // Layout mirrors every shape and no image, so the image is mirrored here, and the shape is kept from it
+        _iconImage.RenderTransform = IsIconDirectional && FlowDirection is FlowDirection.RightToLeft
+            ? new ScaleTransform(-1, 1)
+            : null;
+        _pathIcon.FlowDirection = IsIconDirectional ? FlowDirection : FlowDirection.LeftToRight;
     }
 
     private static DrawingImage? CreateLocalIconCopy(DrawingImage? sourceIcon)
@@ -244,6 +283,25 @@ public class IconButton : Button
         }
     }
 
+    /// <summary>
+    /// The style classes whose hover background is a neutral shade of the theme rather than the accent color.
+    /// </summary>
+    private static readonly string[] NeutralHoverClasses =
+    [
+        "BottomBarHover", "BottomBarToolHover", "BottomBarToggleHover", "WindowToolButtonHover", "ToolButtonHover"
+    ];
+
+    /// <summary>
+    /// The brush a button's icon and label take while hovered: one that reads on the theme's neutral hover shade for
+    /// the buttons that turn to it, and white for those that turn to the accent color, as a toggle does while it is on.
+    /// </summary>
+    internal static IBrush GetHoverBrush(Classes classes)
+    {
+        var isNeutral = !classes.Contains(ToggleIconButton.OnPseudoClass) &&
+                        Array.Exists(NeutralHoverClasses, classes.Contains);
+        return UIHelper.GetBrush(isNeutral ? "NeutralHoverForegroundColor" : "SecondaryTextColor");
+    }
+
     internal void TriggerPointerEntered() => OnPointerEntered(this, null);
     internal void TriggerPointerExited() => OnPointerExited(this, null);
 
@@ -256,9 +314,9 @@ public class IconButton : Button
 
         Dispatcher.UIThread.Post(() =>
         {
-            var secondaryBrush = UIHelper.GetBrush("SecondaryTextColor");
+            var hoverBrush = GetHoverBrush(Classes);
 
-            _pathIcon.Foreground = secondaryBrush;
+            _pathIcon.Foreground = hoverBrush;
 
             if (LocalIconCopy?.Drawing is not DrawingGroup drawingGroup)
             {
@@ -269,7 +327,7 @@ public class IconButton : Button
             {
                 if (drawing is GeometryDrawing { Pen: Pen pen })
                 {
-                    pen.Brush = secondaryBrush;
+                    pen.Brush = hoverBrush;
                 }
             }
         });

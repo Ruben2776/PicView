@@ -1,0 +1,82 @@
+<UserControl
+    x:Class="PicView.Avalonia.Views.Components.StartUpMenu"
+    x:DataType="viewModels:TabViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:components="clr-namespace:PicView.Avalonia.Views.Components"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Styles>
+        <Style Selector="components|StartUpMenu">
+            <Setter Property="Background" Value="{DynamicResource StartUpMenuBackground}" />
+        </Style>
+        <!--  The class ThemeManager.ApplyBackdrop sets on the window, so the menu follows the backdrop setting  -->
+        <Style Selector=":is(Window).backdrop-transparent components|StartUpMenu">
+            <Setter Property="Background" Value="{DynamicResource StartUpMenuBackgroundNoTransparency}" />
+        </Style>
+    </UserControl.Styles>
+    <Panel>
+        <Viewbox
+            HorizontalAlignment="Center"
+            Margin="15,20"
+            VerticalAlignment="Center"
+            x:Name="LogoViewbox">
+            <Image
+                HorizontalAlignment="Center"
+                Source="{StaticResource LogoImage}"
+                Stretch="Fill"
+                VerticalAlignment="Center"
+                x:Name="Logo" />
+        </Viewbox>
+        <StackPanel
+            HorizontalAlignment="Center"
+            Margin="0,220,25,16"
+            Orientation="Horizontal"
+            Spacing="10"
+            VerticalAlignment="Bottom"
+            x:Name="Buttons">
+
+            <customControls:TextIconButton
+                Background="{DynamicResource MenuBackgroundColor}"
+                BorderBrush="{DynamicResource MenuBorderColor}"
+                BorderThickness="1"
+                Classes="MenuItemHover"
+                CornerRadius="6"
+                Data="{StaticResource FolderGeometry}"
+                IconHeight="20"
+                IconMargin="0,0,7,0"
+                IconWidth="20"
+                Padding="16,6"
+                Text="{Binding ParentWindowContext.Translation.OpenFileDialog.Value}"
+                x:Name="SelectFileButton" />
+
+            <customControls:TextIconButton
+                Background="{DynamicResource MenuBackgroundColor}"
+                BorderBrush="{DynamicResource MenuBorderColor}"
+                BorderThickness="1"
+                Classes="MenuItemHover"
+                CornerRadius="6"
+                Data="{StaticResource PlaySkipForwardGeometry}"
+                IconHeight="20"
+                IconMargin="0,0,7,0"
+                IconWidth="20"
+                Padding="16,6"
+                Text="{Binding ParentWindowContext.Translation.OpenLastFile.Value}"
+                x:Name="OpenLastFileButton" />
+
+            <customControls:TextIconButton
+                Background="{DynamicResource MenuBackgroundColor}"
+                BorderBrush="{DynamicResource MenuBorderColor}"
+                BorderThickness="1"
+                Classes="MenuItemHover"
+                CornerRadius="6"
+                Data="{StaticResource PasteGeometry}"
+                IconHeight="20"
+                IconMargin="0,0,7,0"
+                IconWidth="20"
+                Padding="16,6"
+                Text="{Binding ParentWindowContext.Translation.Paste.Value}"
+                x:Name="PasteButton" />
+        </StackPanel>
+    </Panel>
+</UserControl>

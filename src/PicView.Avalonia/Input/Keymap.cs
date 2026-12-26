@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Avalonia.Input;
@@ -35,11 +36,6 @@ public sealed class Keymap : IEquatable<Keymap>
         new(FrozenDictionary<Keybind, string>.Empty, FrozenDictionary<Keybind, string>.Empty);
 
     /// <summary>
-    /// The ordinary action bound to each Keybind.
-    /// </summary>
-    public IReadOnlyDictionary<Keybind, string> Bindings => _actions;
-
-    /// <summary>
     /// The Contextual Action bound to each contextual Keybind.
     /// </summary>
     public IReadOnlyDictionary<Keybind, string> ContextualBindings => _contextual;
@@ -61,6 +57,7 @@ public sealed class Keymap : IEquatable<Keymap>
 
         var ordinary = user?.Ordinary ?? defaults?.Ordinary ?? [];
         var contextual = user is not null ? user.Value.Contextual ?? defaults?.Contextual ?? [] : defaults?.Contextual ?? [];
+        var contextualFromDefaults = user is { Contextual: null };
 
         var actions = new Dictionary<Keybind, string>();
         var contextualActions = new Dictionary<Keybind, string>();
@@ -72,6 +69,19 @@ public sealed class Keymap : IEquatable<Keymap>
         foreach (var (key, action) in ordinary)
         {
             Add(key, action, fromContextualSection: false);
+        }
+
+        if (contextualFromDefaults)
+        {
+            // A file without a contextual section, as from before the arrows were contextual, keeps the keys it
+            // rebound: a default arrow only lands where it falls through to what that key did
+            foreach (var (keybind, action) in contextualActions.ToArray())
+            {
+                if (!FallsThroughAsBefore(keybind, action, actions))
+                {
+                    contextualActions.Remove(keybind);
+                }
+            }
         }
 
         return new Keymap(actions.ToFrozenDictionary(), contextualActions.ToFrozenDictionary());
@@ -92,6 +102,13 @@ public sealed class Keymap : IEquatable<Keymap>
                 // The contextual section only binds Contextual Actions
                 DebugHelper.LogDebug(nameof(Keymap), nameof(FromJson),
                     $"Skipping '{key}': '{action}' is not a Contextual Action");
+                return;
+            }
+
+            if (isContextual && !fromContextualSection && contextualActions.ContainsKey(parsed))
+            {
+                // A Contextual Action in the ordinary section, as in files from before Up and Down were contextual,
+                // does not replace what the contextual section binds
                 return;
             }
 
@@ -154,20 +171,19 @@ public sealed class Keymap : IEquatable<Keymap>
         List<KeyValuePair<string, string>>? Contextual);
 
     /// <summary>
-    /// Resolves <paramref name="keybind"/> as it acts in <paramref name="mode"/>: a blocking Input Mode lets no
-    /// ordinary Keybind run, and a non-blocking one disallows Actions that need a still image.
+    /// Resolves <paramref name="keybind"/> as it acts in <paramref name="mode"/>: a blocking Input Mode lets only
+    /// the ordinary Actions it handles run, and a non-blocking one disallows the Actions it cannot run, such as those
+    /// that need a still image.
     /// </summary>
     public KeymapResolution Resolve(Keybind keybind, InputMode mode)
     {
+        var resolution = Resolve(keybind);
         if (mode.IsBlocking())
         {
-            return KeymapResolution.None;
+            return resolution.Value is { } action && mode.Allows(action) ? resolution : KeymapResolution.None;
         }
 
-        var resolution = Resolve(keybind);
-        return mode.DisallowsStillImageActions() && KeybindCategoryDefinition.NeedsStillImage(resolution.Value ?? string.Empty)
-            ? KeymapResolution.None
-            : resolution;
+        return resolution.Value is { } ordinary && mode.Disallows(ordinary) ? KeymapResolution.None : resolution;
     }
 
     public KeymapResolution Resolve(Keybind keybind) =>
@@ -293,6 +309,114 @@ public sealed class Keymap : IEquatable<Keymap>
         }
     }
 
+    /// <summary>
+    /// Migrates a keymap from before Up and Down were Contextual Actions: each Keybind bound to Up or Down also gets
+    /// the ordinary RotateRight or RotateLeft it used to fall back to, unless it has an ordinary Action, and the
+    /// Left and Right Keybinds of <paramref name="defaults"/> are added where the contextual layer leaves them free.
+    /// </summary>
+    /// <returns>This keymap when nothing needs adding.</returns>
+    public Keymap WithContextualNavigation(Keymap defaults)
+    {
+        Dictionary<Keybind, string>? actions = null;
+        foreach (var (keybind, action) in _contextual)
+        {
+            var rotation = action switch
+            {
+                ContextualActionHandler.Up => Actions.RotateRight,
+                ContextualActionHandler.Down => Actions.RotateLeft,
+                _ => null
+            };
+            if (rotation is not null && !_actions.ContainsKey(keybind))
+            {
+                actions ??= new Dictionary<Keybind, string>(_actions);
+                actions[keybind] = rotation;
+            }
+        }
+
+        Dictionary<Keybind, string>? contextual = null;
+        foreach (var (keybind, action) in defaults._contextual)
+        {
+            if (action is ContextualActionHandler.Left or ContextualActionHandler.Right &&
+                !_contextual.ContainsKey(keybind) && FallsThroughAsBefore(keybind, action, _actions))
+            {
+                contextual ??= new Dictionary<Keybind, string>(_contextual);
+                contextual[keybind] = action;
+            }
+        }
+
+        if (actions is null && contextual is null)
+        {
+            return this;
+        }
+
+        return new Keymap(actions?.ToFrozenDictionary() ?? _actions, contextual?.ToFrozenDictionary() ?? _contextual);
+    }
+
+    /// <summary>
+    /// Migrates a keymap from before the Frame Step and Playback Speed Contextual Actions: their Keybinds in
+    /// <paramref name="defaults"/> are added where the contextual layer leaves them free. A Keybind the user gave
+    /// another Contextual Action keeps it.
+    /// </summary>
+    /// <returns>This keymap when nothing needs adding.</returns>
+    public Keymap WithAnimationKeybinds(Keymap defaults)
+    {
+        Dictionary<Keybind, string>? contextual = null;
+        foreach (var (keybind, action) in defaults._contextual)
+        {
+            if (action is ContextualActionHandler.NextFrame or ContextualActionHandler.PrevFrame
+                    or ContextualActionHandler.SpeedUp or ContextualActionHandler.SlowDown
+                    or ContextualActionHandler.ResetSpeed &&
+                !_contextual.ContainsKey(keybind))
+            {
+                contextual ??= new Dictionary<Keybind, string>(_contextual);
+                contextual[keybind] = action;
+            }
+        }
+
+        return contextual is null ? this : new Keymap(_actions, contextual.ToFrozenDictionary());
+    }
+
+    /// <summary>
+    /// Migrates a keymap from before the Panorama Action: its Keybinds in <paramref name="defaults"/> are added where
+    /// the ordinary layer leaves them free. A Keybind the user gave another Action keeps it.
+    /// </summary>
+    /// <returns>This keymap when nothing needs adding.</returns>
+    public Keymap WithPanoramaKeybind(Keymap defaults)
+    {
+        Dictionary<Keybind, string>? actions = null;
+        foreach (var (keybind, action) in defaults._actions)
+        {
+            if (string.Equals(action, Actions.Panorama, StringComparison.Ordinal) && !_actions.ContainsKey(keybind))
+            {
+                actions ??= new Dictionary<Keybind, string>(_actions);
+                actions[keybind] = action;
+            }
+        }
+
+        return actions is null ? this : new Keymap(actions.ToFrozenDictionary(), _contextual);
+    }
+
+    /// <summary>
+    /// Whether binding the arrow Contextual Action <paramref name="contextualAction"/> to <paramref name="keybind"/>
+    /// leaves the key doing what it did: the ordinary layer binds it to nothing, or to the Action the arrow falls
+    /// through to. Other Contextual Actions always do.
+    /// </summary>
+    private static bool FallsThroughAsBefore(
+        Keybind keybind, string contextualAction, IReadOnlyDictionary<Keybind, string> ordinary)
+    {
+        var fallThrough = contextualAction switch
+        {
+            ContextualActionHandler.Up => Actions.RotateRight,
+            ContextualActionHandler.Down => Actions.RotateLeft,
+            ContextualActionHandler.Left => Actions.Prev,
+            ContextualActionHandler.Right => Actions.Next,
+            _ => null
+        };
+
+        return fallThrough is null || !ordinary.TryGetValue(keybind, out var action) ||
+               string.Equals(action, fallThrough, StringComparison.Ordinal);
+    }
+
     private FrozenDictionary<Keybind, string> LayerOf(string canonicalAction) =>
         KeybindCategoryDefinition.IsContextualAction(canonicalAction) ? _contextual : _actions;
 
@@ -318,7 +442,7 @@ public sealed class Keymap : IEquatable<Keymap>
             writer.WriteEndObject();
         }
 
-        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+        return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     private static void WriteEntries(Utf8JsonWriter writer, FrozenDictionary<Keybind, string> layer)

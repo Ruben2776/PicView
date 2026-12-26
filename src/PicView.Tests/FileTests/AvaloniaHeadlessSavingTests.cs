@@ -42,7 +42,7 @@ public class AvaloniaHeadlessSavingTests
     private static MainWindowViewModel CreateDummyVm()
     {
         // Try creating with null dependencies since they might just be saved to properties
-        return new MainWindowViewModel(null!, null!, null!, null!, null!);
+        return new MainWindowViewModel(null!, null!, null!, null!);
     }
 
     [AvaloniaFact]
@@ -72,7 +72,7 @@ public class AvaloniaHeadlessSavingTests
             var vm = CreateDummyVm();
             var tab = new TabViewModel(vm);
             tab.FileInfo.Value = new FileInfo(sourceJpg);
-            var savingService = new FileSavingService(new StubSavePathPicker(null), () => null);
+            var savingService = new FileSavingService(new StubSavePathPicker(null), SavingTestWriter.Create(null));
 
             // 3. Save file again as test.webp
             var result = RunWithDispatcher(savingService.SaveToAsync(tab, destWebp));

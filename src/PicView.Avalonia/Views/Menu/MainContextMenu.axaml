@@ -1,0 +1,1188 @@
+<!--  The menu of the main view, shown on right-click where nothing else has its own menu  -->
+<ContextMenu
+    x:Class="PicView.Avalonia.Views.Menu.MainContextMenu"
+    x:DataType="viewModels:MainWindowViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:converters="clr-namespace:PicView.Avalonia.Converters"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:input="clr-namespace:PicView.Avalonia.Input"
+    xmlns:keybindings="using:PicView.Core.Keybindings"
+    xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--  Open  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Open}"
+        Header="{CompiledBinding Translation.Open.Value,
+                                 Mode=OneWay}"
+        MinWidth="180">
+        <MenuItem.Icon>
+            <Image Classes="OpenImage" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Save  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Save}"
+        Header="{CompiledBinding Translation.Save.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.CanSave.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="SavePath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Save as  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.SaveAs}"
+        Header="{CompiledBinding Translation.SaveAs.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="SavePath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Print  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Print}"
+        Header="{CompiledBinding Translation.Print.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{Binding Availability.CanPrint.Value}"
+        x:Name="PrintMenuItem">
+        <MenuItem.Icon>
+            <Path Classes="PrintPath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Open with  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.OpenWith}"
+        Header="{CompiledBinding Translation.OpenWith.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}"
+        x:Name="OpenWithMenuItem">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource OpenExternalImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Locate on disk  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.OpenInExplorer}"
+        Header="{CompiledBinding Translation.ShowInFolder.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="ShowInFolderPath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Sort files by  -->
+    <customControls:StyledMenuItem Header="{CompiledBinding Translation.SortFilesBy.Value, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="SortFilesPath" />
+        </MenuItem.Icon>
+
+        <!--  Sort files by name  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SortFilesByName}"
+            GroupName="SortType"
+            Header="{CompiledBinding Translation.FileName.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowTabs.IsSortedByName.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
+            ToggleType="Radio" />
+
+        <!--  Sort files by size  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SortFilesBySize}"
+            GroupName="SortType"
+            Header="{CompiledBinding Translation.FileSize.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowTabs.IsSortedByFileSize.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
+            ToggleType="Radio" />
+
+        <!--  Sort files by extension  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SortFilesByExtension}"
+            GroupName="SortType"
+            Header="{CompiledBinding Translation.FileExtension.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowTabs.IsSortedByExtension.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
+            ToggleType="Radio" />
+
+        <!--  Sort files by creation time  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SortFilesByCreationTime}"
+            GroupName="SortType"
+            Header="{CompiledBinding Translation.Created.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowTabs.IsSortedByCreationTime.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
+            ToggleType="Radio" />
+
+        <!--  Sort files by last access time  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SortFilesByLastAccessTime}"
+            GroupName="SortType"
+            Header="{CompiledBinding Translation.LastAccessTime.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowTabs.IsSortedByLastAccessTime.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
+            ToggleType="Radio" />
+
+        <!--  Sort files by last write time  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SortFilesByLastWriteTime}"
+            GroupName="SortType"
+            Header="{CompiledBinding Translation.Modified.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowTabs.IsSortedByLastWriteTime.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
+            ToggleType="Radio" />
+
+        <!--  Sort files by date  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SortFilesByDate}"
+            GroupName="SortType"
+            Header="{CompiledBinding Translation.Date.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowTabs.IsSortedByDate.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
+            ToggleType="Radio" />
+
+        <!--  Sort files randomly  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SortFilesRandomly}"
+            GroupName="SortType"
+            Header="{CompiledBinding Translation.Random.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowTabs.IsSortedByRandomization.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
+            ToggleType="Radio" />
+
+        <Separator />
+
+        <!--  Sort files ascending  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SortFilesAscending}"
+            GroupName="SortDirection"
+            Header="{CompiledBinding Translation.Ascending.Value,
+                                     Mode=OneWay}"
+            IsChecked="{CompiledBinding WindowTabs.IsAscending.Value,
+                                        Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
+            ToggleType="Radio" />
+
+        <!--  Sort files descending  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SortFilesDescending}"
+            GroupName="SortDirection"
+            Header="{CompiledBinding Translation.Descending.Value,
+                                     Mode=OneWay}"
+            IsChecked="{CompiledBinding !WindowTabs.IsAscending.Value,
+                                        Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanSort.Value, Mode=OneWay}"
+            ToggleType="Radio" />
+
+        <Separator IsVisible="{CompiledBinding AppSettings.CanFollowSystemSorting}" />
+
+        <!--  Follow the file manager's sorting  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ToggleFollowSystemSorting}"
+            Header="{CompiledBinding Translation.FollowSystemSorting.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding AppSettings.IsFollowingSystemSorting, Mode=OneWay}"
+            IsVisible="{CompiledBinding AppSettings.CanFollowSystemSorting}"
+            ToggleType="CheckBox" />
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Settings  -->
+    <customControls:StyledMenuItem Header="{CompiledBinding Translation.Settings.Value, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path
+                Data="{StaticResource WrenchGeometry}"
+                Fill="{DynamicResource MainTextColor}"
+                Height="12"
+                Stretch="Fill"
+                Width="12" />
+        </MenuItem.Icon>
+
+        <!--  Toggle Subdirectories  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ToggleSubdirectories}"
+            Header="{CompiledBinding Translation.SearchSubdirectory.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding AppSettings.IsIncludingSubdirectories, Mode=OneWay}"
+            ToggleType="CheckBox" />
+
+        <Separator />
+
+        <!--  Toggle looping  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ToggleLooping}"
+            Header="{CompiledBinding WindowSettings.LoopingText.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowSettings.IsLooping.Value, Mode=OneWay}"
+            ToggleType="CheckBox" />
+
+        <Separator />
+
+        <!--  Toggle scrolling  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ToggleScroll}"
+            Header="{CompiledBinding WindowSettings.ScrollingText.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowSettings.IsScrollingEnabled.Value, Mode=OneWay}"
+            ToggleType="CheckBox" />
+
+        <!--  Zoom to fit  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ZoomToFit}"
+            Header="{CompiledBinding Translation.ZoomToFit.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowSettings.IsZoomedToFit.Value, Mode=OneWay}"
+            ToggleType="CheckBox" />
+
+        <!--  Toggle side-by-side  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SideBySide}"
+            Header="{CompiledBinding Translation.SideBySide.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowSettings.IsSideBySide.Value, Mode=OneWay}"
+            ToggleType="CheckBox" />
+
+        <Separator />
+
+        <!--  Toggle topmost  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SetTopMost}"
+            Header="{CompiledBinding Translation.StayTopMost.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding WindowSettings.IsTopMost.Value, Mode=OneWay}"
+            ToggleType="CheckBox" />
+
+        <!--  Toggle auto fit  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.AutoFitWindow}"
+            Header="{CompiledBinding Translation.AutoFitWindow.Value,
+                                     Mode=OneWay}"
+            IsChecked="{Binding IsAutoFit.Value, Mode=OneWay}"
+            ToggleType="CheckBox" />
+
+        <Separator />
+
+        <!--  Toggle UI  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
+            Header="{CompiledBinding WindowSettings.InterfaceText.Value,
+                                     Mode=OneWay}"
+            IsVisible="{CompiledBinding IsUIShown.Value,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource EyeOffImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ToggleInterface}"
+            Header="{CompiledBinding WindowSettings.InterfaceText.Value,
+                                     Mode=OneWay}"
+            IsVisible="{CompiledBinding !IsUIShown.Value,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource EyeImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Change background  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ChangeBackground}"
+            Header="{CompiledBinding Translation.ChangeBackground.Value,
+                                     Mode=OneWay}"
+            StaysOpenOnClick="True">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource PaletteImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Toggle docked gallery  -->
+        <customControls:StyledMenuItem Command="{CompiledBinding WindowTabs.ActiveTab.Value.Gallery.ToggleDockedCommand}" Header="{CompiledBinding DockedGalleryToggleHeader.Value, Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource GalleryImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Toggle bottom bar  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+            Header="{CompiledBinding Translation.ShowBottomToolbar.Value,
+                                     Mode=OneWay}"
+            IsChecked="{CompiledBinding IsBottomToolbarShown.Value,
+                                        Mode=OneWay}"
+            IsVisible="{CompiledBinding !IsBottomToolbarShown.Value}"
+            ToggleType="CheckBox">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource Panel-Bottom}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <Separator />
+
+        <!--  Show Settings window  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SettingsWindow}"
+            Header="{CompiledBinding Translation.ShowAllSettingsWindow.Value,
+                                     Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image Classes="CogImage" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Navigation  -->
+    <customControls:StyledMenuItem Header="{CompiledBinding Translation.Navigation.Value, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="14"
+                Source="{StaticResource SignPostImage}"
+                Width="14" />
+        </MenuItem.Icon>
+
+        <!--  Next  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.Next}"
+            Header="{CompiledBinding Translation.NextImage.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value,
+                                        FallbackValue=False}"
+            StaysOpenOnClick="True">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource NextImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Prev  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.Prev}"
+            Header="{CompiledBinding Translation.PrevImage.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value,
+                                        FallbackValue=False}"
+            StaysOpenOnClick="True">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource PrevImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <Separator />
+
+        <!--  Next 10  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.Next10}"
+            Header="{CompiledBinding Translation.AdvanceBy10Images.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value}"
+            StaysOpenOnClick="True">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource NextImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Next 100  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.Next100}"
+            Header="{CompiledBinding Translation.AdvanceBy100Images.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value}"
+            StaysOpenOnClick="True">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource NextImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Prev 10  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.Prev10}"
+            Header="{CompiledBinding Translation.GoBackBy10Images.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value}"
+            StaysOpenOnClick="True">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource PrevImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Prev 100  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.Prev100}"
+            Header="{CompiledBinding Translation.GoBackBy100Images.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value}"
+            StaysOpenOnClick="True">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource PrevImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <Separator />
+
+        <!--  First Image  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.First}"
+            Header="{CompiledBinding Translation.FirstImage.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateBackwards.Value}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource FirstImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Last Image  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.Last}"
+            Header="{CompiledBinding Translation.LastImage.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.CanNavigateForwards.Value}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource LastImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <Separator />
+
+        <!--  Next folder  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.NextFolder}"
+            Header="{CompiledBinding Translation.NextFolder.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="14"
+                    Source="{StaticResource NextFolderImage}"
+                    Width="14" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Prev folder  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.PrevFolder}"
+            Header="{CompiledBinding Translation.PrevFolder.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="14"
+                    Source="{StaticResource PrevFolderImage}"
+                    Width="14" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Next archive  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.NextArchive}"
+            Header="{CompiledBinding Translation.NextArchive.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{Binding Availability.HasFile.Value, Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="14"
+                    Source="{StaticResource ArchiveFile}"
+                    Width="14" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Prev archive  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.PrevArchive}"
+            Header="{CompiledBinding Translation.PrevArchive.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{Binding Availability.HasFile.Value, Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="14"
+                    Source="{StaticResource ArchiveFile}"
+                    Width="14" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <customControls:StyledMenuItem Header="{Binding Translation.SetAsWallpaper.Value}" IsEnabled="{CompiledBinding Availability.HasImage.Value, FallbackValue=False, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image Classes="WallpaperImage" />
+        </MenuItem.Icon>
+
+        <!--  Set as wallpaper filled  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFilled}"
+            Header="{CompiledBinding Translation.Fill.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image Classes="WallpaperImage" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Set as wallpaper fit  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperFitted}"
+            Header="{CompiledBinding Translation.Fit.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image Classes="WallpaperImage" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Set as wallpaper stretched  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperStretched}"
+            Header="{CompiledBinding Translation.Stretch.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image Classes="WallpaperImage" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+
+        <!--  Set as wallpaper centered  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperCentered}"
+            Header="{CompiledBinding Translation.Center.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image Classes="WallpaperImage" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Set as wallpaper tiled  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SetAsWallpaperTiled}"
+            Header="{CompiledBinding Translation.Tile.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image Classes="WallpaperImage" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <Separator />
+
+        <!--  Set as lockscreen  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.SetAsLockScreen}"
+            Header="{CompiledBinding Translation.SetAsLockScreenImage.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasImage.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}"
+            x:Name="LockScreenItem">
+            <MenuItem.Icon>
+                <Image Classes="WallpaperImage" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+    </customControls:StyledMenuItem>
+
+    <!--  Image  -->
+    <customControls:StyledMenuItem Header="{CompiledBinding Translation.Image.Value, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="13"
+                Source="{StaticResource ImageOutLine}"
+                Width="13" />
+        </MenuItem.Icon>
+
+        <!--  Animation: pause, Frame Step and Playback Speed of an animated image  -->
+        <Separator IsVisible="{CompiledBinding WindowTabs.ActiveTab.Value.Animation.IsActive.Value, FallbackValue=False, Mode=OneWay}" />
+        <customControls:StyledMenuItem
+            Header="{CompiledBinding Translation.Animation.Value,
+                                     Mode=OneWay}"
+            IsVisible="{CompiledBinding WindowTabs.ActiveTab.Value.Animation.IsActive.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}"
+            x:Name="AnimationMenuItem">
+
+            <customControls:StyledMenuItem
+                Click="AnimationMenuItem_OnClick"
+                Header="{CompiledBinding Translation.PlayPause.Value,
+                                         Mode=OneWay}"
+                StaysOpenOnClick="True"
+                Tag="{x:Static input:ContextualActionHandler.PlayPause}" />
+
+            <Separator />
+
+            <customControls:StyledMenuItem
+                Click="AnimationMenuItem_OnClick"
+                Header="{CompiledBinding Translation.NextFrame.Value,
+                                         Mode=OneWay}"
+                StaysOpenOnClick="True"
+                Tag="{x:Static input:ContextualActionHandler.NextFrame}" />
+
+            <customControls:StyledMenuItem
+                Click="AnimationMenuItem_OnClick"
+                Header="{CompiledBinding Translation.PrevFrame.Value,
+                                         Mode=OneWay}"
+                StaysOpenOnClick="True"
+                Tag="{x:Static input:ContextualActionHandler.PrevFrame}" />
+
+            <Separator />
+
+            <customControls:StyledMenuItem
+                Click="AnimationMenuItem_OnClick"
+                Header="{CompiledBinding Translation.SpeedUp.Value,
+                                         Mode=OneWay}"
+                StaysOpenOnClick="True"
+                Tag="{x:Static input:ContextualActionHandler.SpeedUp}" />
+
+            <customControls:StyledMenuItem
+                Click="AnimationMenuItem_OnClick"
+                Header="{CompiledBinding Translation.SlowDown.Value,
+                                         Mode=OneWay}"
+                StaysOpenOnClick="True"
+                Tag="{x:Static input:ContextualActionHandler.SlowDown}" />
+
+            <customControls:StyledMenuItem
+                Click="AnimationMenuItem_OnClick"
+                Header="{CompiledBinding Translation.NormalSpeed.Value,
+                                         Mode=OneWay}"
+                StaysOpenOnClick="True"
+                Tag="{x:Static input:ContextualActionHandler.ResetSpeed}" />
+        </customControls:StyledMenuItem>
+
+        <!--  File properties  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ShowFileProperties}"
+            Header="{CompiledBinding Translation.FileProperties.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource FileUserImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <Separator />
+
+        <!--  Optimize image  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.OptimizeImage}"
+            Header="{CompiledBinding Translation.OptimizeImage.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.CanOptimize.Value,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource PortalImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Convert image  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ConvertWindow}"
+            Header="{CompiledBinding Translation.ConvertTo.Value,
+                                     Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource FileImage}"
+                    Stretch="Fill"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <Separator />
+
+        <!--  Crop  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.Crop}"
+            Header="{Binding Translation.Crop.Value, Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.CanCrop.Value,
+                                        Mode=OneWay}"
+            x:Name="CropMenuItem">
+            <MenuItem.Icon>
+                <Image Classes="CropImage" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <Separator />
+
+        <!--  Flip  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.Flip}"
+            Header="{CompiledBinding WindowTabs.ActiveTab.Value.Orientation.FlipLabel.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}"
+            StaysOpenOnClick="True">
+            <MenuItem.Icon>
+                <Image Classes="FlipImage">
+                    <Image.RenderTransform>
+                        <ScaleTransform ScaleX="{Binding WindowTabs.ActiveTab.Value.Orientation.ScaleX.Value}" />
+                    </Image.RenderTransform>
+                </Image>
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Rotate left  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.RotateLeft}"
+            Header="{CompiledBinding Translation.RotateLeft.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}"
+            StaysOpenOnClick="True">
+            <MenuItem.Icon>
+                <Path Classes="RotateLeftPath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Rotate right  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.RotateRight}"
+            Header="{CompiledBinding Translation.RotateRight.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.CanTransform.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}"
+            StaysOpenOnClick="True">
+            <MenuItem.Icon>
+                <Path Classes="RotateRightPath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Tool windows  -->
+    <customControls:StyledMenuItem Header="{CompiledBinding Translation.ToolWindows.Value, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource BrushImage}"
+                Width="12" />
+        </MenuItem.Icon>
+
+        <!--  Exif window  -->
+        <customControls:StyledMenuItem
+            Command="{CompiledBinding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ImageInfoWindow}"
+            Header="{CompiledBinding Translation.ImageInfo.Value,
+                                     Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource CameraImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Image effects  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.EffectsWindow}"
+            Header="{CompiledBinding Translation.Effects.Value,
+                                     Mode=OneWay}"
+            ToolTip.Tip="{CompiledBinding Translation.EffectsTooltip.Value,
+                                          Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource SparklesImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Resize  Image  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.ResizeWindow}"
+            Header="{CompiledBinding Translation.ResizeImage.Value,
+                                     Mode=OneWay}"
+            IsEnabled="{CompiledBinding Availability.CanResize.Value,
+                                        FallbackValue=False,
+                                        Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource UpscaleImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Batch Resize  Images  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.BatchResizeWindow}"
+            Header="{CompiledBinding Translation.BatchResize.Value,
+                                     Mode=OneWay}">
+            <MenuItem.Icon>
+                <Image
+                    Height="12"
+                    Source="{StaticResource BatchResizeImage}"
+                    Width="12" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Delete file  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.DeleteFile}"
+        Header="{CompiledBinding Translation.DeleteFile.Value,
+                                 Mode=OneWay}"
+        IsEnabled="{CompiledBinding Availability.HasFile.Value,
+                                    FallbackValue=False,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="RecyclePath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Paste  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Paste}"
+        Header="{CompiledBinding Translation.Paste.Value,
+                                 Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="PastePath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Copy  -->
+    <customControls:StyledMenuItem Header="{Binding Translation.Copy.Value, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path
+                Data="{StaticResource CopyGeometry}"
+                Fill="{DynamicResource MainTextColor}"
+                Height="12"
+                Stretch="Fill"
+                Width="12" />
+        </MenuItem.Icon>
+
+        <!--  Copy image  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.CopyImage}"
+            Header="{Binding Translation.CopyImage.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.CanCopyImage.Value, FallbackValue=False, Mode=OneWay}">
+            <MenuItem.Icon>
+                <Path Classes="CopyPath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Copy file path  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.CopyFilePath}"
+            Header="{Binding Translation.FileCopyPath.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+            <MenuItem.Icon>
+                <Path Classes="CopyPath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Copy base64  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.CopyBase64}"
+            IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+            <MenuItem.Header>
+                <TextBlock>
+                    <Run Text="{Binding Translation.Copy.Value, Mode=OneWay}" />
+                    <Run Text=" base64" />
+                </TextBlock>
+            </MenuItem.Header>
+            <MenuItem.Icon>
+                <Path Classes="CopyPath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Copy AXAML, only for a converted SVG  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.CopyAxaml}"
+            IsVisible="{Binding WindowTabs.ActiveTab.Value.Image.Value, Converter={x:Static converters:IsSvgDrawingConverter.Instance}, FallbackValue=False, Mode=OneWay}">
+            <MenuItem.Header>
+                <TextBlock>
+                    <Run Text="{Binding Translation.Copy.Value, Mode=OneWay}" />
+                    <Run Text=" AXAML" />
+                </TextBlock>
+            </MenuItem.Header>
+            <MenuItem.Icon>
+                <Path Classes="CopyPath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <!--  Copy SVG source, for any .svg or .svgz file, and for an SVG that is no file, such as pasted SVG code  -->
+        <customControls:StyledMenuItem Command="{Binding RunActionCommand}" CommandParameter="{x:Static keybindings:Actions.CopySvg}">
+            <customControls:StyledMenuItem.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.Or}" FallbackValue="False">
+                    <Binding
+                        Converter="{x:Static converters:IsSvgFileConverter.Instance}"
+                        FallbackValue="False"
+                        Mode="OneWay"
+                        Path="WindowTabs.ActiveTab.Value.FileInfo.Value" />
+                    <Binding
+                        Converter="{x:Static converters:IsSvgImageTypeConverter.Instance}"
+                        FallbackValue="False"
+                        Mode="OneWay"
+                        Path="WindowTabs.ActiveTab.Value.ImageType.Value" />
+                </MultiBinding>
+            </customControls:StyledMenuItem.IsVisible>
+            <MenuItem.Header>
+                <TextBlock>
+                    <Run Text="{Binding Translation.Copy.Value, Mode=OneWay}" />
+                    <Run Text=" SVG" />
+                </TextBlock>
+            </MenuItem.Header>
+            <MenuItem.Icon>
+                <Path Classes="CopyPath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+        <Separator />
+
+        <!--  Duplicate file  -->
+        <customControls:StyledMenuItem
+            Command="{Binding RunActionCommand}"
+            CommandParameter="{x:Static keybindings:Actions.DuplicateFile}"
+            Header="{Binding Translation.DuplicateFile.Value, Mode=OneWay}"
+            IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+            <MenuItem.Icon>
+                <Path Classes="DuplicatePath" />
+            </MenuItem.Icon>
+        </customControls:StyledMenuItem>
+
+    </customControls:StyledMenuItem>
+
+    <!--  Copy file  -->
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.CopyFile}"
+        Header="{Binding Translation.CopyFile.Value, Mode=OneWay}"
+        IsEnabled="{Binding Availability.HasFile.Value, FallbackValue=False, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="CopyPath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Close image  -->
+    <customControls:StyledMenuItem
+        Command="{Binding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.CloseImage}"
+        Header="{Binding Translation.CloseImage.Value, Mode=OneWay}"
+        IsVisible="{Binding Availability.ShowsCloseImage.Value, FallbackValue=False, Mode=OneWay}">
+        <MenuItem.Icon>
+            <Image
+                Height="12"
+                Source="{StaticResource OffImage}"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <Separator />
+
+    <!--  Fullscreen  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.ToggleFullscreen}"
+        Header="{CompiledBinding Translation.Fullscreen.Value,
+                                 Mode=OneWay}"
+        IsVisible="{CompiledBinding !IsFullscreen.Value,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="FullscreenPath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Maximize  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Maximize}"
+        Header="{CompiledBinding Translation.Maximize.Value,
+                                 Mode=OneWay}"
+        IsVisible="{CompiledBinding ShouldMaximizeBeShown.Value,
+                                    Mode=OneWay}"
+        x:Name="MaximizeMenuItem">
+        <MenuItem.Icon>
+            <Image Classes="MaximizeImage" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Restore  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.Restore}"
+        Header="{CompiledBinding Translation.RestoreDown.Value,
+                                 Mode=OneWay}"
+        IsVisible="{CompiledBinding ShouldRestoreBeShown.Value,
+                                    Mode=OneWay}">
+        <MenuItem.Icon>
+            <Path Classes="RestorePath" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+
+    <!--  Close  -->
+    <customControls:StyledMenuItem
+        Command="{CompiledBinding RunActionCommand}"
+        CommandParameter="{x:Static keybindings:Actions.CloseWindow}"
+        Header="{CompiledBinding Translation.Close.Value,
+                                 Mode=OneWay}"
+        x:Name="CloseMenuItem">
+        <MenuItem.Icon>
+            <PathIcon
+                Data="{StaticResource CloseGeometry}"
+                Foreground="{DynamicResource MainTextColor}"
+                Height="12"
+                Width="12" />
+        </MenuItem.Icon>
+    </customControls:StyledMenuItem>
+</ContextMenu>

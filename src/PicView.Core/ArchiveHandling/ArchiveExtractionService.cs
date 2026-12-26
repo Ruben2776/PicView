@@ -34,11 +34,13 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
     public bool IsArchived => TempZipDirectory != null;
 
     /// <summary>
-    ///     One extraction folder: the archive extracted to it, and which entry each file in it came from.
+    ///     One extraction folder: the archive extracted to it, the name each entry's file has in it, and which entry each
+    ///     file in it came from.
     /// </summary>
-    /// <param name="IsFullyExtracted">
-    ///     Local software extracted the whole archive, keeping its folders, so the files are not in the maps: a file's path
-    ///     in the folder is its entry.
+    /// <param name="FlatNameByEntry">
+    ///     The file name each entry is extracted under, given to every entry when the archive is prepared, in key order, so
+    ///     which of two pages with one name takes the suffix does not depend on which is extracted first. Empty for an
+    ///     archive local software extracted, whose files are in the maps from the start.
     /// </param>
     /// <param name="SharedFolderCount">
     ///     The number of leading folders every entry of the archive shares, which are left out of the extracted file
@@ -49,24 +51,23 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
     private sealed record Extraction(
         string Folder,
         string Archive,
-        bool IsFullyExtracted,
         int SharedFolderCount,
         int Number,
+        IReadOnlyDictionary<string, string> FlatNameByEntry,
         ConcurrentDictionary<string, string> EntryByFile,
         ConcurrentDictionary<string, string> FileByEntry)
     {
-        public Extraction(string folder, string archive, bool isFullyExtracted, int sharedFolderCount, int number)
-            : this(folder, archive, isFullyExtracted, sharedFolderCount, number,
-                new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase),
-                new ConcurrentDictionary<string, string>(StringComparer.Ordinal))
-        {
-        }
-
-        public string? EntryOf(string extractedPath) =>
-            EntryByFile.TryGetValue(extractedPath, out var entry)
-                ? entry
-                : IsFullyExtracted ? PathInFolder(extractedPath, Folder) : null;
+        public string? EntryOf(string extractedPath) => EntryByFile.GetValueOrDefault(extractedPath);
     }
+
+    /// <summary>
+    ///     What preparing an archive works out for its folder: how its files are named, and for an archive local software
+    ///     extracted, the file each entry is.
+    /// </summary>
+    private sealed record Naming(
+        int SharedFolderCount,
+        IReadOnlyDictionary<string, string> FlatNameByEntry,
+        IReadOnlyDictionary<string, string> FileByEntry);
 
     // Held for a few in-memory operations only, never across disk access or an await
     private readonly Lock _lock = new();
@@ -154,41 +155,24 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
 
     /// <summary>
     ///     The file that <paramref name="entry" /> of the open archive was extracted to, or <c>null</c> when it is not
-    ///     extracted. For a fully extracted archive it checks the disk.
+    ///     extracted.
     /// </summary>
-    public string? ExtractedPathOf(string entry)
-    {
-        if (Open is not { } open)
-        {
-            return null;
-        }
-
-        if (open.FileByEntry.TryGetValue(entry, out var file))
-        {
-            return file;
-        }
-
-        if (!open.IsFullyExtracted)
-        {
-            return null;
-        }
-
-        var path = Path.Combine(open.Folder, entry);
-        return File.Exists(path) ? path : null;
-    }
+    public string? ExtractedPathOf(string entry) => Open?.FileByEntry.GetValueOrDefault(entry);
 
     /// <summary>
     ///     Represents the result of preparing an archive for staged extraction.
     /// </summary>
     /// <param name="TempDirectory">The temporary directory the archive will be extracted into.</param>
     /// <param name="EntryKeys">
-    ///     Sorted list of supported entry keys (as reported by the archive). For
+    ///     The supported entry keys (as reported by the archive), in the File Ordering's order. For
     ///     <see cref="IsFullyExtracted" /> = <c>true</c> this list contains the absolute paths of
     ///     already-extracted files instead.
     /// </param>
     /// <param name="IsFullyExtracted">
     ///     When <c>true</c>, the archive has already been fully extracted (for formats handled by
-    ///     local software, e.g. <c>.7z</c>). In that case <see cref="ExtractEntryAsync" /> and
+    ///     local software, e.g. <c>.7z</c>), and its files laid out flat under the names the other archives' pages are
+    ///     extracted under, so the File Ordering alone gives their order. Each file's entry is the path local software
+    ///     wrote it at, relative to the folder. In that case <see cref="ExtractEntryAsync" /> and
     ///     <see cref="ExtractRemainingAsync" /> are no-ops.
     /// </param>
     public readonly record struct ArchivePreparation(
@@ -199,14 +183,19 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
     /// <summary>
     /// Prepares an archive for staged extraction: creates a temporary directory, lists all
     /// supported entries (or fully extracts the archive when local software is required) and
-    /// returns a sorted entry list. Only an archive that opens becomes the open one, with its folder as
-    /// <see cref="TempZipDirectory" />. One that fails to open, such as a corrupt archive or one with no images, deletes
-    /// its folder and leaves the open archive as it was, extracting as it did, since the tab still shows it.
+    /// returns them in <paramref name="ordering" />'s order. Only an archive that opens becomes the open one, with its
+    /// folder as <see cref="TempZipDirectory" />. One that fails to open, such as a corrupt archive or one with no images,
+    /// deletes its folder and leaves the open archive as it was, extracting as it did, since the tab still shows it.
     /// </summary>
+    /// <param name="ordering">
+    ///     The tab's File Ordering, which the entries are put in from what the archive says of each before anything is
+    ///     extracted: its name, size and modified time. By name, the archive's folders count first when the app respects
+    ///     the archive structure. Random shuffles them once here, so the start page and the extraction follow the shuffle.
+    /// </param>
     public async Task<ArchivePreparation?> PrepareArchiveAsync(
         string archivePath,
         Func<string, string, Task<bool>> extractWithLocalSoftwareAsync,
-        Func<string, string, int> stringComparer)
+        FileOrdering ordering)
     {
         if (string.IsNullOrEmpty(archivePath) || !File.Exists(archivePath))
         {
@@ -221,10 +210,10 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
         try
         {
             Directory.CreateDirectory(tempDirectory);
-            if (await OpenAsync(archivePath, tempDirectory, extractWithLocalSoftwareAsync, stringComparer)
-                    .ConfigureAwait(false) is (var preparation, var sharedFolderCount))
+            if (await OpenAsync(archivePath, tempDirectory, extractWithLocalSoftwareAsync, ordering)
+                    .ConfigureAwait(false) is (var preparation, var naming))
             {
-                Publish(tempDirectory, archivePath, preparation.IsFullyExtracted, sharedFolderCount);
+                Publish(tempDirectory, archivePath, naming);
                 return preparation;
             }
         }
@@ -238,13 +227,14 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
     }
 
     // Lists the archive's entries, or has local software extract it to the folder. Null when it does not open. The
-    // shared folder count is how its files are named, as the extraction folder keeps it
-    private static async Task<(ArchivePreparation Preparation, int SharedFolderCount)?> OpenAsync(
+    // naming is how its files are named, as the extraction folder keeps it
+    private static async Task<(ArchivePreparation Preparation, Naming Naming)?> OpenAsync(
         string archivePath,
         string tempDirectory,
         Func<string, string, Task<bool>> extractWithLocalSoftwareAsync,
-        Func<string, string, int> stringComparer)
+        FileOrdering ordering)
     {
+        var isRespectingStructure = IsRespectingStructure(ordering);
         var ext = Path.GetExtension(archivePath);
         if (ext.Equals(".7z", StringComparison.OrdinalIgnoreCase) ||
             ext.Equals(".cb7", StringComparison.OrdinalIgnoreCase))
@@ -254,58 +244,52 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
                 return null;
             }
 
-            // Enumerate the (potentially nested) directory tree for any supported files.
-            var files = await Task.Run(() => new DirectoryInfo(tempDirectory)
-                .EnumerateFiles("*", SearchOption.AllDirectories)
-                .Where(f => f.FullName.IsSupported())
-                .Select(f => f.FullName)
-                .AsValueEnumerable()
-                .ToArray()).ConfigureAwait(false);
-
-            if (files.Length is 0)
+            var fileByEntry = await Task.Run(() => LayOutFlat(tempDirectory, isRespectingStructure)).ConfigureAwait(false);
+            if (fileByEntry.Count is 0)
             {
                 return null;
             }
 
-            if (IsRespectingStructure)
-            {
-                SortByPath(files, SplitPaths(files, tempDirectory), stringComparer);
-            }
-            else
-            {
-                SortByFileName(files, stringComparer);
-            }
-
-            // Local software names the files itself
-            return (new ArchivePreparation(tempDirectory, files, IsFullyExtracted: true), NotRespectingStructure);
+            // Flat under the names a zip's pages take, so this is the order the tab sorts the files in, folders and all
+            var files = ordering.Sort(fileByEntry.Values.Select(path => new FileInfo(path)))
+                .Select(file => file.FullName).ToArray();
+            return (new ArchivePreparation(tempDirectory, files, IsFullyExtracted: true),
+                new Naming(NotRespectingStructure, EmptyNames, fileByEntry));
         }
 
         var archive = await ArchiveFactory.OpenAsyncArchive(archivePath).ConfigureAwait(false);
         await using (archive.ConfigureAwait(false))
         {
+            // What each entry says of itself in the archive's directory, read before anything is extracted. The name is
+            // filled in once the shared folders are known
             var entries = await archive.EntriesAsync
                 .Where(e => !e.IsDirectory
                             && !string.IsNullOrEmpty(e.Key)
                             && e.Key!.IsSupported())
-                .Select(e => e.Key!).ToArrayAsync().ConfigureAwait(false);
+                .Select(e => new ArchiveEntryOrderKey(string.Empty, e.Key!, e.Size, ModifiedTimeOf(e)))
+                .ToArrayAsync().ConfigureAwait(false);
 
             if (entries.Length is 0)
             {
                 return null;
             }
 
-            var sharedFolderCount = NotRespectingStructure;
-            if (IsRespectingStructure)
+            var keys = new string[entries.Length];
+            for (var i = 0; i < entries.Length; i++)
             {
-                sharedFolderCount = CountSharedFolders(SplitPaths(entries));
-                SortByFlatFileName(entries, sharedFolderCount, stringComparer);
-            }
-            else
-            {
-                SortByFileName(entries, stringComparer);
+                keys[i] = entries[i].Key;
             }
 
-            return (new ArchivePreparation(tempDirectory, entries, IsFullyExtracted: false), sharedFolderCount);
+            var sharedFolderCount = isRespectingStructure ? CountSharedFolders(SplitPaths(keys)) : NotRespectingStructure;
+            var flatNames = AssignFlatNames(keys, sharedFolderCount);
+            OrderEntries(entries, flatNames, ordering);
+            for (var i = 0; i < entries.Length; i++)
+            {
+                keys[i] = entries[i].Key;
+            }
+
+            return (new ArchivePreparation(tempDirectory, keys, IsFullyExtracted: false),
+                new Naming(sharedFolderCount, flatNames, EmptyNames));
         }
     }
 
@@ -611,8 +595,44 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
     ///     Whether images are ordered by their folder inside the archive before their file name.
     ///     Only applies when sorting by name, as the folder has no say in the other sort orders.
     /// </summary>
-    private static bool IsRespectingStructure =>
-        Settings.Navigation.IsRespectingArchiveStructure && FileSortOrder.GetSortOrder == SortFilesBy.Name;
+    private static bool IsRespectingStructure(FileOrdering ordering) =>
+        Settings.Navigation.IsRespectingArchiveStructure && ordering.Order.By == SortFilesBy.Name;
+
+    // A zip with no time holds a zero date, which reads as the first day of 1980, and a gzip a zero time, which reads as
+    // 1970: neither is a time the entry was modified
+    private static readonly DateTime NoModifiedTime = new(1980, 1, 1);
+
+    /// <summary>
+    ///     The time a page whose entry has none is stamped with, on all three of its times. An entry without a time sorts
+    ///     as the earliest of all and ties with the others without one, which then go by name; this time does the same for
+    ///     their files, so the tab's list of the files keeps the entries' order. It is below the earliest time an entry
+    ///     can have, the start of 1980, in any time zone, and is not the file time zero, which leaves a time unchanged.
+    /// </summary>
+    internal static readonly DateTime NoModifiedTimeStamp = new(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>
+    ///     When the entry was last modified, as the archive says, in UTC, or null when it does not say.
+    /// </summary>
+    private static DateTime? ModifiedTimeOf(IArchiveEntry entry) => ModifiedTimeOf(entry.LastModifiedTime);
+
+    /// <summary>
+    ///     The UTC instant <paramref name="lastModified" /> stands for, or null for none. The entry's key and its file's
+    ///     stamp both take this one value, so an archive that mixes UTC and local entry times orders its entries the same
+    ///     way by key and on disk.
+    /// </summary>
+    internal static DateTime? ModifiedTimeOf(DateTime? lastModified)
+    {
+        // Compared in the entry's own time, before any conversion, as the zero dates it is there for read as that time
+        if (lastModified is not { } modified || modified <= NoModifiedTime)
+        {
+            return null;
+        }
+
+        // Unspecified counts as local, as the archives that give one keep local time
+        return modified.Kind is DateTimeKind.Utc
+            ? modified
+            : DateTime.SpecifyKind(modified, DateTimeKind.Local).ToUniversalTime();
+    }
 
     /// <summary>
     ///     Deletes every extraction folder and forgets it. An extraction to any of them stops by itself.
@@ -689,11 +709,20 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
     }
 
     // Makes an archive that opened the open one, last in the folders, numbered in the order the archives opened
-    private void Publish(string folder, string archive, bool isFullyExtracted, int sharedFolderCount)
+    private void Publish(string folder, string archive, Naming naming)
     {
+        var entryByFile = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var fileByEntry = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (entry, file) in naming.FileByEntry)
+        {
+            entryByFile[file] = entry;
+            fileByEntry[entry] = file;
+        }
+
         lock (_lock)
         {
-            var extraction = new Extraction(folder, archive, isFullyExtracted, sharedFolderCount, ++_openedArchives);
+            var extraction = new Extraction(folder, archive, naming.SharedFolderCount, ++_openedArchives,
+                naming.FlatNameByEntry, entryByFile, fileByEntry);
             Volatile.Write(ref _extractions, [.. _extractions, extraction]);
         }
     }
@@ -746,40 +775,51 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
                && path[trimmed.Length] is '\\' or '/';
     }
 
-    // The path of a file in the folder relative to it, or null for a file outside it
-    private static string? PathInFolder(string path, string folder) =>
-        IsInFolder(path, folder) ? path[(Path.TrimEndingDirectorySeparator(folder.AsSpan()).Length + 1)..] : null;
-
     // Remembers the file's entry before the file is there, as the watcher lists a page once it is, and a tab that waits
     // for the page shows and records it at once. It remembers the entry's file once the file is written, as a step to
     // the entry looks for the file in the tab's list, which already holds a file being written. A cancelled extraction
     // can still write a file after its folder was cleaned up, so only a file in a folder that is still there is remembered
     private string WriteEntryFlat(IArchiveEntry entry, string destinationDirectory, int sharedFolderCount)
     {
-        // Flatten so the temp directory ends up with a flat layout that the rest of the navigation
-        // pipeline can list without enabling recursive enumeration.
-        var fileName = GetFlatFileName(entry.Key!, sharedFolderCount);
-
-        var destinationPath = Path.Combine(destinationDirectory, fileName);
-
-        // Handle name collisions caused by flattening by appending a numeric suffix.
-        if (File.Exists(destinationPath))
+        var extraction = FindExtraction(destinationDirectory);
+        // Written once: an entry asked for again, as the start page can be by the extraction of the rest, is its file
+        if (extraction is not null && extraction.FileByEntry.TryGetValue(entry.Key!, out var written)
+                                   && File.Exists(written))
         {
-            var name = Path.GetFileNameWithoutExtension(fileName);
-            var extension = Path.GetExtension(fileName);
-            var counter = 1;
-            do
-            {
-                destinationPath = Path.Combine(destinationDirectory, $"{name}_{counter++}{extension}");
-            } while (File.Exists(destinationPath));
+            return written;
         }
 
-        var extraction = FindExtraction(destinationDirectory);
+        // Flat, so the folder lists without recursion, under the name the preparation gave the entry
+        string destinationPath;
+        if (extraction is not null && extraction.FlatNameByEntry.TryGetValue(entry.Key!, out var flatName))
+        {
+            destinationPath = Path.Combine(destinationDirectory, flatName);
+        }
+        else if (extraction is not null)
+        {
+            // An entry the preparation did not name has no name of its own, and a free one could be the name of an entry
+            // not written yet, which would write over it. The callers log it and leave the entry out
+            throw new InvalidOperationException($"The archive's preparation gave no name to the entry {entry.Key}.");
+        }
+        else
+        {
+            // The folder was cleaned up meanwhile, so nothing lists the file and any free name does
+            var fileName = GetFlatFileName(entry.Key!, sharedFolderCount);
+            destinationPath = Path.Combine(destinationDirectory, fileName);
+            for (var counter = 1; File.Exists(destinationPath); counter++)
+            {
+                destinationPath = Path.Combine(destinationDirectory, SuffixedName(fileName, counter));
+            }
+        }
+
         extraction?.EntryByFile[destinationPath] = entry.Key!;
         using (var entryStream = entry.OpenEntryStream())
         using (var fileStream = File.Create(destinationPath))
         {
             _entryWriter.Write(entryStream, fileStream);
+            // Written out first, so closing the file writes nothing that would change its times again
+            fileStream.Flush();
+            StampModifiedTime(fileStream, ModifiedTimeOf(entry));
         }
 
 #if DEBUG
@@ -788,6 +828,31 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
 
         extraction?.FileByEntry[entry.Key!] = destinationPath;
         return destinationPath;
+    }
+
+    /// <summary>
+    ///     Gives the file its entry's modified time as its last write, creation and last access time, so the tab's list,
+    ///     sorted again by any date, keeps the order the pages were put in from the entries. An entry with no time gets
+    ///     <see cref="NoModifiedTimeStamp" />, so its file ties with the others without one and goes by name, as the entry
+    ///     does. A time the file system refuses is left out, as the page is written all the same. Set on the open file, so
+    ///     it is not opened again for each time.
+    /// </summary>
+    /// <param name="modified">The entry's time as <see cref="ModifiedTimeOf(DateTime?)" /> gives it, in UTC.</param>
+    internal static void StampModifiedTime(FileStream file, DateTime? modified)
+    {
+        try
+        {
+            // In UTC already, from ModifiedTimeOf, so the file's times are the very value its entry was ordered by
+            var utc = modified ?? NoModifiedTimeStamp;
+            var handle = file.SafeFileHandle;
+            File.SetCreationTimeUtc(handle, utc);
+            File.SetLastWriteTimeUtc(handle, utc);
+            File.SetLastAccessTimeUtc(handle, utc);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            DebugHelper.LogDebug(nameof(ArchiveExtractionService), nameof(StampModifiedTime), ex);
+        }
     }
 
     /// <summary>
@@ -811,60 +876,180 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
         path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>
-    ///     Splits each path into its folders and file name, relative to <paramref name="root" /> when given.
+    ///     Splits each path into its folders and file name.
     /// </summary>
-    private static string[][] SplitPaths(string[] paths, string? root = null)
+    private static string[][] SplitPaths(string[] paths)
     {
         var segments = new string[paths.Length][];
         for (var i = 0; i < paths.Length; i++)
         {
-            segments[i] = SplitPath(root is null ? paths[i] : Path.GetRelativePath(root, paths[i]));
+            segments[i] = SplitPath(paths[i]);
         }
         return segments;
     }
 
-    /// <summary>
-    ///     Sorts the paths by folder, then file name, comparing one path segment at a time, so
-    ///     <c>Volume 01/003.jpg</c> comes before <c>Volume 02/001.jpg</c>. Descending reverses the whole order.
-    /// </summary>
-    private static void SortByPath(string[] paths, string[][] segments, Func<string, string, int> stringComparer)
-    {
-        var ascending = Settings.Sorting.Ascending;
-        Array.Sort(segments, paths, Comparer<string[]>.Create((a, b) =>
-            ascending ? CompareSegments(a, b, stringComparer) : CompareSegments(b, a, stringComparer)));
-    }
+    private static readonly IReadOnlyDictionary<string, string> EmptyNames = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    private static string SuffixedName(string fileName, int counter) =>
+        $"{Path.GetFileNameWithoutExtension(fileName)}_{counter}{Path.GetExtension(fileName)}";
 
     /// <summary>
-    ///     Sorts the keys by the names their files are extracted under, as the tab sorts the extracted files by name, so
-    ///     the keys are in the order the tab lists the pages in. Since the names keep the folders, that is the folder order,
-    ///     but sorting by path instead would differ wherever a folder sorts unlike its name in the file name, as
-    ///     <c>Vol 1 (color)</c> does before <c>Vol 1 -</c>. Then the pages extracted nearest the start would not be the
-    ///     pages nearest it on screen.
+    ///     Gives each entry the file name it is extracted under, as <see cref="GetFlatFileName" /> names it. Entries that
+    ///     share a name, such as <c>v1/001.jpg</c> and <c>v2/001.jpg</c> with the folders left out, are told apart by a
+    ///     suffix given in the keys' ordinal order: the first keeps the name, the next is <c>001_1.jpg</c>, and so on, past
+    ///     any name another entry has of itself. Decided before any page is extracted, so the names, and the order the
+    ///     File Ordering puts the files in, are the same whichever page is extracted first. Names compare ignoring case,
+    ///     as the file system may.
     /// </summary>
-    private static void SortByFlatFileName(string[] keys, int sharedFolderCount, Func<string, string, int> stringComparer)
+    private static Dictionary<string, string> AssignFlatNames(string[] keys, int sharedFolderCount)
     {
-        var names = new string[keys.Length];
-        for (var i = 0; i < keys.Length; i++)
-        {
-            names[i] = GetFlatFileName(keys[i], sharedFolderCount);
-        }
+        var ordered = (string[])keys.Clone();
+        Array.Sort(ordered, StringComparer.Ordinal);
 
-        var ascending = Settings.Sorting.Ascending;
-        Array.Sort(names, keys, Comparer<string>.Create((a, b) => ascending ? stringComparer(a, b) : stringComparer(b, a)));
-    }
-
-    private static int CompareSegments(string[] a, string[] b, Func<string, string, int> stringComparer)
-    {
-        var count = Math.Min(a.Length, b.Length);
-        for (var i = 0; i < count; i++)
+        var names = new Dictionary<string, string>(keys.Length, StringComparer.Ordinal);
+        var taken = new HashSet<string>(keys.Length, StringComparer.OrdinalIgnoreCase);
+        var sharing = new List<string>();
+        // Each name goes to the first entry that has it, before any suffix is given, so no suffix takes another's name
+        foreach (var key in ordered)
         {
-            var result = stringComparer(a[i], b[i]);
-            if (result != 0)
+            if (names.ContainsKey(key) || (sharing.Count > 0 && string.Equals(sharing[^1], key, StringComparison.Ordinal)))
             {
-                return result;
+                continue;
+            }
+
+            var name = GetFlatFileName(key, sharedFolderCount);
+            if (taken.Add(name))
+            {
+                names[key] = name;
+            }
+            else
+            {
+                sharing.Add(key);
             }
         }
-        return a.Length.CompareTo(b.Length);
+
+        foreach (var key in sharing)
+        {
+            var name = GetFlatFileName(key, sharedFolderCount);
+            var counter = 1;
+            var suffixed = SuffixedName(name, counter);
+            while (!taken.Add(suffixed))
+            {
+                suffixed = SuffixedName(name, ++counter);
+            }
+            names[key] = suffixed;
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    ///     Lays the files local software extracted to <paramref name="folder" /> out flat in it, under the names
+    ///     <see cref="AssignFlatNames" /> gives their paths in it, as a zip's pages are named, so the File Ordering alone
+    ///     orders them and a re-sort cannot interleave the archive's folders. Everything is moved aside first, so no file
+    ///     is moved onto one not moved yet. What is not a supported file goes, with the folders.
+    /// </summary>
+    /// <returns>The flat file of each supported file, by its path in the folder as local software wrote it.</returns>
+    private static Dictionary<string, string> LayOutFlat(string folder, bool isRespectingStructure)
+    {
+        var extracted = new DirectoryInfo(folder).GetFileSystemInfos();
+        var aside = Path.Combine(folder, Path.GetRandomFileName());
+        while (Path.Exists(aside))
+        {
+            aside = Path.Combine(folder, Path.GetRandomFileName());
+        }
+
+        Directory.CreateDirectory(aside);
+        foreach (var item in extracted)
+        {
+            var target = Path.Combine(aside, item.Name);
+            if (item is DirectoryInfo directory)
+            {
+                directory.MoveTo(target);
+            }
+            else
+            {
+                File.Move(item.FullName, target);
+            }
+        }
+
+        var entries = new DirectoryInfo(aside)
+            .EnumerateFiles("*", SearchOption.AllDirectories)
+            .Where(f => f.FullName.IsSupported())
+            .Select(f => Path.GetRelativePath(aside, f.FullName))
+            .AsValueEnumerable()
+            .ToArray();
+
+        var sharedFolderCount = isRespectingStructure ? CountSharedFolders(SplitPaths(entries)) : NotRespectingStructure;
+        var flatNames = AssignFlatNames(entries, sharedFolderCount);
+        var fileByEntry = new Dictionary<string, string>(entries.Length, StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            // A page that cannot be moved, such as one whose flat name is longer than a file name can be, is left out,
+            // and the rest open, as a page that fails to extract is
+            try
+            {
+                var file = Path.Combine(folder, flatNames[entry]);
+                File.Move(Path.Combine(aside, entry), file);
+                fileByEntry[entry] = file;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+                                           or NotSupportedException)
+            {
+                DebugHelper.LogDebug(nameof(ArchiveExtractionService), nameof(LayOutFlat), ex);
+            }
+        }
+
+        DeleteLeftovers(aside);
+        return fileByEntry;
+    }
+
+    // What is left once the pages are moved out goes, read-only files too. A file another process holds, as antivirus
+    // or indexing may, is left for the extraction folder's own cleanup, as the pages are laid out all the same
+    private static void DeleteLeftovers(string folder)
+    {
+        try
+        {
+            foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", SearchOption.AllDirectories))
+            {
+                if (item.Attributes.HasFlag(FileAttributes.ReadOnly))
+                {
+                    item.Attributes &= ~FileAttributes.ReadOnly;
+                }
+            }
+
+            Directory.Delete(folder, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DebugHelper.LogDebug(nameof(ArchiveExtractionService), nameof(LayOutFlat), ex);
+        }
+    }
+
+    /// <summary>
+    ///     Puts the entries in the ordering's order, each compared by the name its file is extracted under, as the tab
+    ///     compares the extracted files, so the entries are in the order the tab lists the pages in. When respecting the
+    ///     archive structure the names keep the folders, so by name that is the folder order. Sorting by path instead
+    ///     would differ wherever a folder sorts unlike its name in the file name, as <c>Vol 1 (color)</c> does before
+    ///     <c>Vol 1 -</c>, and then the pages extracted nearest the start would not be the pages nearest it on screen.
+    ///     Random shuffles them.
+    /// </summary>
+    private static void OrderEntries(ArchiveEntryOrderKey[] entries, IReadOnlyDictionary<string, string> flatNames,
+        FileOrdering ordering)
+    {
+        for (var i = 0; i < entries.Length; i++)
+        {
+            entries[i] = entries[i] with { Name = flatNames[entries[i].Key] };
+        }
+
+        if (ordering.Order.By is SortFilesBy.Random)
+        {
+            Random.Shared.Shuffle(entries);
+            return;
+        }
+
+        // The comparison ends in the key, so no two entries tie and an unstable sort cannot reorder any
+        Array.Sort(entries, (a, b) => ordering.Compare(in a, in b));
     }
 
     /// <summary>
@@ -892,21 +1077,5 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
             }
         }
         return Math.Max(shared, 0);
-    }
-
-    private static void SortByFileName(string[] paths, Func<string, string, int> stringComparer)
-    {
-        if (!Settings.Sorting.Name)
-        {
-            return;
-        }
-        if (Settings.Sorting.Ascending)
-        {
-            paths.Sort((a, b) => stringComparer(Path.GetFileName(a), Path.GetFileName(b)));
-        }
-        else
-        {
-            paths.Sort((a, b) => stringComparer(Path.GetFileName(b), Path.GetFileName(a)));
-        }
     }
 }

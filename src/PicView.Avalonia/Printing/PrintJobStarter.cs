@@ -1,6 +1,6 @@
-using Avalonia.Media.Imaging;
 using PicView.Avalonia.FileSystem;
 using PicView.Core.Config;
+using PicView.Core.Keybindings;
 using PicView.Core.ViewModels;
 using PrintWindowProperties = PicView.Core.Config.PrintWindowConfig.PrintWindowProperties;
 
@@ -56,11 +56,11 @@ public sealed class PrintJobStarter(
     /// <summary>
     /// Reads the remembered Print Settings from the Print window's config file.
     /// </summary>
-    public static async Task<PrintWindowProperties?> ReadRememberedAsync()
+    public static Task<PrintWindowProperties?> ReadRememberedAsync()
     {
         var config = new PrintWindowConfig();
-        await config.LoadAsync().ConfigureAwait(false);
-        return config.WindowProperties;
+        config.Load();
+        return Task.FromResult(config.WindowProperties);
     }
 
     private async Task SendNowAsync(MainWindowViewModel vm, bool toSaveAsPdf)
@@ -70,6 +70,5 @@ public sealed class PrintJobStarter(
             .ConfigureAwait(false);
     }
 
-    private static bool HasPrintJob(MainWindowViewModel vm) =>
-        !Settings.ImageScaling.ShowImageSideBySide && vm.WindowTabs.ActiveTab.CurrentValue.Image.CurrentValue is Bitmap;
+    private static bool HasPrintJob(MainWindowViewModel vm) => vm.Availability.Allows(Actions.Print);
 }

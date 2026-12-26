@@ -23,6 +23,13 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
     /// </summary>
     private int _isRelayoutPosted;
 
+    private bool _isDisposed;
+
+    /// <summary>
+    /// The one context menu the Gallery Items of this view share, created when one is first right-clicked.
+    /// </summary>
+    internal GalleryItemContextMenu ItemContextMenu => field ??= new GalleryItemContextMenu();
+
     public GalleryView()
     {
         if (Application.Current.DataContext is not CoreViewModel)
@@ -35,26 +42,25 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
     }
 
     /// <summary>
-    /// Shows the gallery of <paramref name="tab"/> and follows it from now on. The image viewer that holds this view
-    /// calls it once, as it is created, with the tab the viewer shows. The view is given the tab instead of looking up
-    /// the active one, since a viewer is also created for a tab that is not active, and it doesn't wait for a
+    /// Shows the gallery of <paramref name="tab"/> and follows it from now on. The navigable view that holds this view
+    /// calls it once, as it is created, with the tab it shows. The view is given the tab instead of looking up the
+    /// active one, since a navigable view is also created for a tab that is not active, and it doesn't wait for a
     /// DataContext, which is set once and never handled when it changes.
     /// </summary>
     public void Initialize(TabViewModel tab)
     {
-        // The designer loads no XAML
-        if (GalleryItemsControl is null)
-        {
-            return;
-        }
-
         var gallery = tab.Gallery;
         NotifyCollectionChangedEventHandler<GalleryItemViewModel> onItemsChanged =
             (in e) => OnGalleryItemsChanged(tab, in e);
         gallery.GalleryItems.CollectionChanged += onItemsChanged;
         Disposable.Create(() => gallery.GalleryItems.CollectionChanged -= onItemsChanged)
             .AddTo(ref _disposables);
-        gallery.NavigateGalleryCommand.Subscribe(x =>
+        // A tab moved from another window has its items already, which no change reports. They are taken between two
+        // changes: a change holds the list's lock while it waits for the UI thread, so reading the list here could
+        // wait on itself
+        tab.GalleryCoordinator?.RunBetweenChanges(() =>
+            RunOnUI(() => ShowCurrentItems(gallery), DispatcherPriority.Render));
+        gallery.NavigateGalleryCommand.Subscribe(this, static (x, self) =>
         {
             var direction = x switch
             {
@@ -66,21 +72,33 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
                 NavigateTo.Down => NavigationDirection.Down,
                 _ => throw new ArgumentOutOfRangeException(nameof(x), x, null)
             };
-            GalleryItemsControl.Navigate(direction);
-        }, DebugHelper.LogError(nameof(GalleryView), nameof(gallery.NavigateGalleryCommand)))
+            self.GalleryItemsControl.Navigate(direction);
+        }, DebugHelper.LogError<GalleryView>(nameof(GalleryView), nameof(gallery.NavigateGalleryCommand)))
             .AddTo(ref _disposables);
 
-        gallery.LineSpacing.Subscribe(_ =>
+        gallery.LineSpacing.Subscribe((Self: this, Gallery: gallery), static (_, state) =>
         {
-            RecalculateGalleryIfNeeded(gallery);
-        }, DebugHelper.LogError(nameof(GalleryView), nameof(gallery.LineSpacing)))
+            state.Self.RecalculateGalleryIfNeeded(state.Gallery);
+        }, DebugHelper.LogError<(GalleryView Self, GalleryViewModel Gallery)>(
+            nameof(GalleryView), nameof(gallery.LineSpacing)))
         .AddTo(ref _disposables);
 
-        gallery.SizesChanged.Subscribe(_ =>
+        gallery.SizesChanged.Subscribe(this, static (_, self) =>
         {
-            PostRelayout();
-        }, DebugHelper.LogError(nameof(GalleryView), nameof(gallery.SizesChanged)))
+            self.PostRelayout();
+        }, DebugHelper.LogError<GalleryView>(nameof(GalleryView), nameof(gallery.SizesChanged)))
         .AddTo(ref _disposables);
+    }
+
+    private void ShowCurrentItems(GalleryViewModel gallery)
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _galleryItems.Clear();
+        _galleryItems.AddRange(gallery.GalleryItems.ToArray());
     }
 
     private void RecalculateGalleryIfNeeded(GalleryViewModel gallery)
@@ -248,8 +266,13 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
     }
 
     /// <summary>
-    /// Stops following the tab's gallery, as when another view replaces the image viewer that holds this view. The
-    /// tab outlives its views, so it would keep this view in step with it otherwise.
+    /// Stops following the tab's gallery, as when the tab's navigable view that holds this view is disposed. The tab
+    /// outlives its views, so it would keep this view in step with it otherwise.
     /// </summary>
-    public void Dispose() => _disposables.Dispose();
+    public void Dispose()
+    {
+        _isDisposed = true;
+        _disposables.Dispose();
+        GC.SuppressFinalize(this);
+    } 
 }

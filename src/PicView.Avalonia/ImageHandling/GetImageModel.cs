@@ -1,7 +1,6 @@
 using System.Text;
 using Avalonia;
 using Avalonia.Media.Imaging;
-using Avalonia.Svg.Skia;
 using Avalonia.Threading;
 using ImageMagick;
 using PicView.Avalonia.AnimatedImage.Decoding;
@@ -12,15 +11,135 @@ using PicView.Core.ImageDecoding;
 using PicView.Core.Models;
 using PicView.Core.MotionPhoto;
 using PicView.Core.Navigation.Tiff;
+using PicView.Core.Panorama;
+using PicView.Core.Svg;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.ImageHandling;
 
+/// <summary>
+/// Builds an <see cref="ImageModel"/> from a file. The work is split in three steps shared by the synchronous and
+/// asynchronous entry points:
+/// <list type="number">
+/// <item><see cref="PlanDecode"/> pings the file once and maps its format to a <see cref="Decoder"/>.</item>
+/// <item><see cref="Decode"/> / <see cref="DecodeAsync"/> run that decoder. Only the decoders with real async I/O
+/// differ between the two.</item>
+/// <item><see cref="CompleteModel"/> upgrades the model to an animated or motion photo type.</item>
+/// </list>
+/// </summary>
 public static class GetImageModel
 {
-    /// <inheritdoc cref="GetImageModelAsync(FileInfo, MagickImage?, CoreViewModel?, CancellationToken)"/>
-    public static async ValueTask<ImageModel> GetImageModelAsync(FileInfo fileInfo) =>
-        await GetImageModelAsync(fileInfo, magickImage: null).ConfigureAwait(false) ?? CreateErrorImageModel(fileInfo);
+    /// <summary>The decoder a pinged image is routed to.</summary>
+    internal enum Decoder : byte
+    {
+        /// <summary>Skia, straight into the bitmap, converting an embedded color profile to sRGB. The fastest path.</summary>
+        Skia,
+
+        /// <summary>ImageMagick, with EXIF orientation and sRGB conversion.</summary>
+        Magick,
+
+        /// <summary>ImageMagick, reading the file by path so the full raw image is decoded instead of its thumbnail.</summary>
+        Raw,
+
+        /// <summary>ImageMagick, every page of the file. The first is the image.</summary>
+        Tiff,
+
+        /// <summary>ImageMagick, reading the file by path.</summary>
+        Tga,
+
+        /// <summary>The SVG parser, with an ImageMagick fallback.</summary>
+        Svg
+    }
+
+    /// <summary>The check that tells whether a decoded image is animated.</summary>
+    internal enum AnimationProbe : byte
+    {
+        None,
+        WebP,
+        Gif,
+        Avif,
+        Png
+    }
+
+    /// <param name="Decoder">The decoder to run.</param>
+    /// <param name="Animation">The animation check to run after decoding.</param>
+    /// <param name="TryShellFirst">Try the platform's imaging component first (8-bit grayscale PNG).</param>
+    internal readonly record struct DecodePlan(
+        Decoder Decoder,
+        AnimationProbe Animation = AnimationProbe.None,
+        bool TryShellFirst = false);
+
+    #region Entry points
+
+    /// <summary>
+    /// Synchronously retrieves an <see cref="ImageModel"/> instance based on the provided file and optional <see cref="MagickImage"/>.
+    /// Prefer <see cref="GetImageModelAsync"/> where the caller can await. This overload is for callers that cannot,
+    /// such as rendering, and never blocks on a task. It is safe on the UI thread: the few UI values it needs
+    /// (the core view model, the SVG theme color) are then read inline; from other threads it waits for the UI thread.
+    /// </summary>
+    /// <inheritdoc cref="GetImageModelAsync"/>
+    /// <returns>The constructed <see cref="ImageModel"/>, or null when <paramref name="ct"/> was canceled.</returns>
+    public static ImageModel GetImageModelSync(
+        FileInfo fileInfo,
+        MagickImage? magickImage = null,
+        CoreViewModel? core = null,
+        CancellationToken ct = default)
+    {
+        if (fileInfo is null)
+        {
+            DebugHelper.LogDebug(nameof(GetImageModel), nameof(GetImageModelSync), $"{nameof(fileInfo)} is null");
+            return CreateErrorImageModel(null);
+        }
+
+        ct.ThrowIfCancellationRequested();
+
+        var imageModel = new ImageModel { FileInfo = fileInfo };
+        var shouldDisposeMagickImage = magickImage is null;
+
+        try
+        {
+            switch (GetContainer(fileInfo))
+            {
+                case Container.Livp:
+                    DecodeLivpCover(fileInfo, imageModel, MotionPhotoExtractor.ExtractLivpCoverToTempFile(fileInfo));
+                    return imageModel;
+
+                case Container.Base64:
+                    return GetBase64ImageModel(fileInfo) ?? CreateErrorImageModel(fileInfo);
+            }
+
+            magickImage ??= GetImage.CreateAndPingMagickImage(fileInfo);
+
+            ct.ThrowIfCancellationRequested();
+
+            var plan = PlanDecode(magickImage);
+            if (plan.TryShellFirst && TryProcessShellBitmap(fileInfo, imageModel, core ?? GetCoreViewModel()))
+            {
+                return imageModel;
+            }
+
+            Decode(plan.Decoder, fileInfo, imageModel, magickImage);
+            CompleteModel(fileInfo, imageModel, magickImage, plan.Animation);
+
+            return imageModel;
+        }
+        catch (OperationCanceledException)
+        {
+            return null!;
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(GetImageModel), nameof(GetImageModelSync), e);
+            return CreateErrorImageModel(fileInfo);
+        }
+        finally
+        {
+            if (shouldDisposeMagickImage)
+            {
+                magickImage?.Dispose();
+            }
+        }
+    }
 
     /// <summary>
     /// Asynchronously retrieves an <see cref="ImageModel"/> instance based on the provided file and optional <see cref="MagickImage"/>.
@@ -49,117 +168,36 @@ public static class GetImageModel
 
         try
         {
-            // .livp is a zip container that cannot be pinged by Magick, so it must be
-            // handled before the MagickImage is initialized.
-            if (fileInfo.Extension.Equals(".livp", StringComparison.OrdinalIgnoreCase))
+            switch (GetContainer(fileInfo))
             {
-                await ProcessLivpAsync(fileInfo, imageModel).ConfigureAwait(false);
-                return imageModel;
+                case Container.Livp:
+                    var coverPath = await MotionPhotoExtractor.ExtractLivpCoverToTempFileAsync(fileInfo).ConfigureAwait(false);
+                    DecodeLivpCover(fileInfo, imageModel, coverPath);
+                    return imageModel;
+
+                case Container.Base64:
+                    return await GetBase64ImageModelAsync(fileInfo, ct).ConfigureAwait(false) ?? CreateErrorImageModel(fileInfo);
             }
 
-            // .b64 is a text file containing base64 data, handled separately without Magick ping.
-            if (fileInfo.Extension.Equals(".b64", StringComparison.OrdinalIgnoreCase))
-            {
-                return await GetBase64ImageModelAsync(fileInfo, ct).ConfigureAwait(false) ?? CreateErrorImageModel(fileInfo);
-            }
-
-            // Initialize MagickImage if not provided
             magickImage ??= GetImage.CreateAndPingMagickImage(fileInfo);
 
             ct.ThrowIfCancellationRequested();
 
-            // Extract metadata and check orientation / color profile
-            var orientation = ExifOrientationHelper.GetImageOrientation(magickImage);
-            var shouldAutoOrient = orientation is not (ExifOrientation.None or ExifOrientation.Horizontal);
-            var shouldColorManage = HasNonSrgbColorProfile(magickImage);
-            var requiresMagickFallback = shouldAutoOrient || shouldColorManage;
-
-            // Process the image based on type
-            // ReSharper disable once SwitchStatementHandlesSomeKnownEnumValuesWithDefault
-            switch (magickImage.Format)
+            var plan = PlanDecode(magickImage);
+            if (plan.TryShellFirst &&
+                TryProcessShellBitmap(fileInfo, imageModel, core ?? await GetCoreViewModelAsync()))
             {
-                case MagickFormat.WebP:
-                case MagickFormat.WebM:
-                    await ProcessStandardOrNonStandardAsync(fileInfo, imageModel, magickImage, requiresMagickFallback).ConfigureAwait(false);
-                    if (ImageAnalyzer.IsAnimated(fileInfo))
-                    {
-                        imageModel.ImageType = ImageType.AnimatedWebp;
-                    }
-                    break;
-
-                case MagickFormat.Gif:
-                case MagickFormat.Gif87:
-                    await ProcessStandardOrNonStandardAsync(fileInfo, imageModel, magickImage, shouldAutoOrient).ConfigureAwait(false);
-                    if (IsAnimatedGif(fileInfo))
-                    {
-                        imageModel.ImageType = ImageType.AnimatedGif;
-                    }
-                    break;
-
-                case MagickFormat.Png:
-                case MagickFormat.Png00:
-                case MagickFormat.Png8:
-                case MagickFormat.Png24:
-                case MagickFormat.Png32:
-                case MagickFormat.Png48:
-                case MagickFormat.Png64:
-                    if (await TryProcess8BitGrayPngAsync(fileInfo, imageModel, magickImage, core).ConfigureAwait(false))
-                    {
-                        return imageModel;
-                    }
-
-                    await ProcessStandardOrNonStandardAsync(fileInfo, imageModel, magickImage, requiresMagickFallback).ConfigureAwait(false);
-                    break;
-
-                case MagickFormat.APng: // TODO add animation one day
-                case MagickFormat.Jpe:
-                case MagickFormat.Jpeg:
-                case MagickFormat.Pjpeg:
-                case MagickFormat.Bmp:
-                case MagickFormat.Ico:
-                case MagickFormat.Icon:
-                case MagickFormat.Wbmp:
-                    await ProcessStandardOrNonStandardAsync(fileInfo, imageModel, magickImage, requiresMagickFallback).ConfigureAwait(false);
-                    break;
-
-                case MagickFormat.Avif:
-                    await ProcessNonStandardImageAsync(fileInfo, imageModel, magickImage).ConfigureAwait(false);
-                    if (ImageAnalyzer.IsAnimated(fileInfo))
-                    {
-                        imageModel.ImageType = ImageType.AnimatedAvif;
-                    }
-                    break;
-
-                case MagickFormat.Tif:
-                case MagickFormat.Tiff:
-                    await ProcessTiffAsync(fileInfo, imageModel, magickImage).ConfigureAwait(false);
-                    break;
-
-                case MagickFormat.Svg:
-                case MagickFormat.Svgz:
-                    await ProcessSvgAsync(fileInfo, imageModel, magickImage).ConfigureAwait(false);
-                    break;
-
-                case MagickFormat.Arw:
-                case MagickFormat.Nef:
-                case MagickFormat.Dng:
-                case MagickFormat.Cr2:
-                case MagickFormat.Rw2:
-                    await ProcessRawImageAsync(fileInfo, imageModel, magickImage).ConfigureAwait(false);
-                    break;
-
-                default:
-                    await ProcessNonStandardImageAsync(fileInfo, imageModel, magickImage).ConfigureAwait(false);
-                    break;
+                return imageModel;
             }
 
-            TryDetectMotionPhoto(fileInfo, magickImage, imageModel);
+            await DecodeAsync(plan.Decoder, fileInfo, imageModel, magickImage).ConfigureAwait(false);
+            CompleteModel(fileInfo, imageModel, magickImage, plan.Animation);
 
             return imageModel;
         }
         catch (OperationCanceledException)
         {
-            return null;
+            return null!;
         }
         catch (Exception e)
         {
@@ -175,6 +213,10 @@ public static class GetImageModel
         }
     }
 
+    /// <summary>Synchronously builds a model from a file holding base64 image data.</summary>
+    public static ImageModel? GetBase64ImageModel(FileInfo fileInfo) =>
+        fileInfo is null ? null : CreateBitmapModel(GetImage.GetBase64Image(fileInfo), fileInfo);
+
     public static async ValueTask<ImageModel?> GetBase64ImageModelAsync(FileInfo fileInfo, CancellationToken ct)
     {
         if (fileInfo is null)
@@ -185,9 +227,7 @@ public static class GetImageModel
         try
         {
             var base64DataImage = await GetImage.GetBase64ImageAsync(fileInfo, ct).ConfigureAwait(false);
-            var model = new ImageModel { FileInfo = fileInfo };
-            SetBitmapProperties(base64DataImage, model);
-            return model;
+            return CreateBitmapModel(base64DataImage, fileInfo);
         }
         catch (OperationCanceledException)
         {
@@ -200,6 +240,10 @@ public static class GetImageModel
         }
     }
 
+    /// <summary>Synchronously builds a model from base64 image data.</summary>
+    public static ImageModel? GetBase64ImageModel(string base64String) =>
+        string.IsNullOrEmpty(base64String) ? null : CreateBitmapModel(GetImage.GetBase64Image(base64String), null);
+
     public static async ValueTask<ImageModel?> GetBase64ImageModelAsync(string base64String, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(base64String))
@@ -210,9 +254,7 @@ public static class GetImageModel
         try
         {
             var base64DataImage = await GetImage.GetBase64ImageAsync(base64String, ct).ConfigureAwait(false);
-            var model = new ImageModel();
-            SetBitmapProperties(base64DataImage, model);
-            return model;
+            return CreateBitmapModel(base64DataImage, null);
         }
         catch (OperationCanceledException)
         {
@@ -241,15 +283,91 @@ public static class GetImageModel
         imageModel.ImageType = imageType;
     }
 
-    private static ImageModel CreateErrorImageModel(FileInfo? fileInfo) =>
-        new()
+    #endregion
+
+    #region Planning
+
+    /// <summary>Files that are containers around an image rather than an image ImageMagick can ping.</summary>
+    private enum Container : byte
+    {
+        None,
+
+        /// <summary>An Apple .livp zip holding a still image and a video.</summary>
+        Livp,
+
+        /// <summary>A text file holding base64 image data.</summary>
+        Base64
+    }
+
+    private static Container GetContainer(FileInfo fileInfo)
+    {
+        // A span over the name avoids allocating the extension string for every image
+        var extension = Path.GetExtension(fileInfo.Name.AsSpan());
+        if (extension.Equals(".livp", StringComparison.OrdinalIgnoreCase))
         {
-            FileInfo = fileInfo,
-            ImageType = ImageType.Invalid,
-            Image = null, // TODO replace with error image
-            PixelHeight = 0,
-            PixelWidth = 0
+            return Container.Livp;
+        }
+
+        if (extension.Equals(".b64", StringComparison.OrdinalIgnoreCase))
+        {
+            return Container.Base64;
+        }
+
+        return Container.None;
+    }
+
+    /// <summary>
+    /// Maps a pinged image to its decoder. Common formats go through Skia unless they need rotating, which only the
+    /// ImageMagick path does. Skia converts the embedded color profile of JPEG, PNG and WebP while decoding; for the
+    /// other common formats a non-sRGB profile also needs ImageMagick.
+    /// </summary>
+    internal static DecodePlan PlanDecode(MagickImage magickImage)
+    {
+        var shouldAutoOrient = ShouldAutoOrient(magickImage);
+        var standard = shouldAutoOrient ? Decoder.Magick : Decoder.Skia;
+
+        return magickImage.Format switch
+        {
+            MagickFormat.WebP or MagickFormat.WebM => new DecodePlan(standard, AnimationProbe.WebP),
+
+            // Only orientation sends GIFs through ImageMagick
+            MagickFormat.Gif or MagickFormat.Gif87 => new DecodePlan(standard, AnimationProbe.Gif),
+
+            MagickFormat.Png or MagickFormat.Png00 or MagickFormat.Png8 or MagickFormat.Png24 or MagickFormat.Png32
+                or MagickFormat.Png48 or MagickFormat.Png64 =>
+                // The platform's imaging component gives an 8-bit gray PNG before any animation check, so one is
+                // always shown as a still
+                IsEightBitGray(magickImage)
+                    ? new DecodePlan(standard, TryShellFirst: true)
+                    : new DecodePlan(standard, AnimationProbe.Png),
+
+            MagickFormat.APng => new DecodePlan(standard, AnimationProbe.Png),
+
+            MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg => new DecodePlan(standard),
+
+            MagickFormat.Bmp or MagickFormat.Ico or MagickFormat.Icon or MagickFormat.Wbmp =>
+                new DecodePlan(shouldAutoOrient || HasNonSrgbColorProfile(magickImage) ? Decoder.Magick : Decoder.Skia),
+
+            MagickFormat.Avif => new DecodePlan(Decoder.Magick, AnimationProbe.Avif),
+
+            MagickFormat.Tif or MagickFormat.Tiff => new DecodePlan(Decoder.Tiff),
+
+            MagickFormat.Tga => new DecodePlan(Decoder.Tga),
+
+            MagickFormat.Svg or MagickFormat.Svgz => new DecodePlan(Decoder.Svg),
+
+            MagickFormat.Arw or MagickFormat.Nef or MagickFormat.Dng or MagickFormat.Cr2 or MagickFormat.Rw2 =>
+                new DecodePlan(Decoder.Raw),
+
+            _ => new DecodePlan(Decoder.Magick)
         };
+    }
+
+    private static bool ShouldAutoOrient(MagickImage magickImage) =>
+        ExifOrientationHelper.GetImageOrientation(magickImage) is not (ExifOrientation.None or ExifOrientation.Horizontal);
+
+    private static bool IsEightBitGray(MagickImage magickImage) =>
+        magickImage.ColorSpace is ColorSpace.Gray && magickImage.Depth is 8;
 
     private static bool HasNonSrgbColorProfile(MagickImage magickImage)
     {
@@ -267,6 +385,264 @@ public static class GetImageModel
         {
             DebugHelper.LogDebug(nameof(GetImageModel), nameof(HasNonSrgbColorProfile), e);
             return false;
+        }
+    }
+
+    #endregion
+
+    #region Decoding
+
+    /// <summary>Runs <paramref name="decoder"/> and stores the result in <paramref name="imageModel"/>.</summary>
+    private static void Decode(Decoder decoder, FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
+    {
+        switch (decoder)
+        {
+            case Decoder.Skia:
+                SetBitmapProperties(GetImage.GetSkBitmap(fileInfo), imageModel);
+                break;
+
+            case Decoder.Magick:
+                SetBitmapProperties(GetImage.GetNonStandardBitmap(fileInfo, magickImage), imageModel);
+                break;
+
+            case Decoder.Raw:
+                SetBitmapProperties(GetImage.GetRawBitmap(fileInfo, magickImage), imageModel);
+                break;
+
+            case Decoder.Tiff:
+                DecodeTiff(fileInfo, imageModel, magickImage);
+                break;
+
+            default:
+            case Decoder.Tga:
+                magickImage.Read(fileInfo);
+                SetBitmapProperties(magickImage.ToWriteableBitmap(), imageModel);
+                break;
+
+            case Decoder.Svg:
+                SetSvgProperties(fileInfo, SvgImageLoader.Load(fileInfo, magickImage.Width, magickImage.Height), imageModel,
+                    magickImage);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Decode"/> for async callers. Only the decoders that do async I/O are awaited; the others are
+    /// CPU-bound and run synchronously without allocating a state machine.
+    /// </summary>
+    private static ValueTask DecodeAsync(Decoder decoder, FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
+    {
+        switch (decoder)
+        {
+            case Decoder.Raw:
+                return DecodeRawAsync(fileInfo, imageModel, magickImage);
+
+            case Decoder.Svg:
+                return DecodeSvgAsync(fileInfo, imageModel, magickImage);
+
+            default:
+                Decode(decoder, fileInfo, imageModel, magickImage);
+                return ValueTask.CompletedTask;
+        }
+    }
+
+    private static async ValueTask DecodeRawAsync(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
+    {
+        var bitmap = await GetImage.GetRawBitmapAsync(fileInfo, magickImage).ConfigureAwait(false);
+        SetBitmapProperties(bitmap, imageModel);
+    }
+
+    private static async ValueTask DecodeSvgAsync(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
+    {
+        var image = await SvgImageLoader.LoadAsync(fileInfo, magickImage.Width, magickImage.Height).ConfigureAwait(false);
+        SetSvgProperties(fileInfo, image, imageModel, magickImage);
+    }
+
+    private static void SetSvgProperties(FileInfo fileInfo, object? image, ImageModel imageModel,
+        MagickImage magickImage)
+    {
+        if (image is SvgDrawing drawing)
+        {
+            imageModel.PixelWidth = (uint)Math.Ceiling(drawing.Width);
+            imageModel.PixelHeight = (uint)Math.Ceiling(drawing.Height);
+        }
+        else
+        {
+            imageModel.PixelWidth = magickImage.Width;
+            imageModel.PixelHeight = magickImage.Height;
+            // A drawing always has a size, as the parser needs one
+            imageModel.IsSvgWithoutSize = image is not null && !StatesSize(fileInfo);
+        }
+
+        imageModel.Image = image;
+        imageModel.ImageType = image is not null ? ImageType.Svg : ImageType.Invalid;
+    }
+
+    // True when the file cannot be read, so its image is shown as before and a save finds out
+    private static bool StatesSize(FileInfo fileInfo)
+    {
+        try
+        {
+            return SvgRewriter.StatesSize(SvgFileReader.Read(fileInfo.FullName));
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(GetImageModel), nameof(StatesSize), e);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Decodes each page of a TIFF once, upright and in sRGB as every other ImageMagick format is. The first page is
+    /// also the model's image, so opening the file and navigating to it show the same bitmap.
+    /// </summary>
+    private static void DecodeTiff(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
+    {
+        using var pages = ReadTiffPages(fileInfo);
+        if (pages is null or { Count: 0 })
+        {
+            // The first image may still be readable where the pages after it are not
+            SetBitmapProperties(GetImage.GetNonStandardBitmap(fileInfo, magickImage), imageModel);
+            return;
+        }
+
+        var bitmapPages = new object[pages.Count];
+        for (var i = 0; i < bitmapPages.Length; i++)
+        {
+            // Each page's pixels are freed once copied, so they are not all held twice
+            bitmapPages[i] = GetImage.ToOrientedSrgbBitmap(pages[i], dispose: true);
+        }
+
+        SetBitmapProperties((Bitmap)bitmapPages[0], imageModel);
+        imageModel.TiffNavigation = new TiffNavigationInfo
+        {
+            CurrentPage = 0,
+            PageCount = bitmapPages.Length,
+            Pages = bitmapPages
+        };
+    }
+
+    private static MagickImageCollection? ReadTiffPages(FileInfo fileInfo)
+    {
+        try
+        {
+            return TiffManager.LoadTiffPages(fileInfo.FullName);
+        }
+        catch (MagickException e)
+        {
+            DebugHelper.LogDebug(nameof(GetImageModel), nameof(ReadTiffPages), e);
+            return null;
+        }
+    }
+
+    private static bool TryProcessShellBitmap(FileInfo fileInfo, ImageModel imageModel, CoreViewModel? core)
+    {
+        if (core is null)
+        {
+            return false;
+        }
+
+        var bitmap = GetImage.GetShellBitmap(fileInfo.FullName, core);
+        if (bitmap is null)
+        {
+            return false;
+        }
+
+        SetBitmapProperties(bitmap, imageModel);
+        return true;
+    }
+
+    private static CoreViewModel? GetCoreViewModel() =>
+        Dispatcher.UIThread.Invoke(static () => Application.Current.DataContext as CoreViewModel);
+
+    private static DispatcherOperation<CoreViewModel?> GetCoreViewModelAsync() =>
+        Dispatcher.UIThread.InvokeAsync(static () => Application.Current.DataContext as CoreViewModel);
+
+    /// <summary>
+    /// Decodes the cover image of an Apple .livp container, extracted to <paramref name="coverPath"/>, through the
+    /// regular pipeline, while the model keeps pointing at the original .livp file.
+    /// </summary>
+    private static void DecodeLivpCover(FileInfo livpFile, ImageModel imageModel, string? coverPath)
+    {
+        if (coverPath is null)
+        {
+            imageModel.ImageType = ImageType.Invalid;
+            return;
+        }
+
+        var coverFile = new FileInfo(coverPath);
+        using var coverMagickImage = GetImage.CreateAndPingMagickImage(coverFile);
+
+        // Skia converts a JPEG's embedded color profile itself, so only orientation needs ImageMagick
+        var isJpeg = coverMagickImage.Format is MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg;
+        var decoder = isJpeg && !ShouldAutoOrient(coverMagickImage) ? Decoder.Skia : Decoder.Magick;
+
+        Decode(decoder, coverFile, imageModel, coverMagickImage);
+
+        imageModel.FileInfo = livpFile;
+        if (imageModel.ImageType is ImageType.Bitmap)
+        {
+            imageModel.ImageType = ImageType.MotionPhoto;
+            imageModel.MotionPhoto = new MotionPhotoInfo { Source = MotionPhotoSource.LivpContainer };
+        }
+    }
+
+    #endregion
+
+    #region Completion
+
+    /// <summary>Upgrades a decoded model to its animated or motion photo type.</summary>
+    private static void CompleteModel(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage, AnimationProbe probe)
+    {
+        switch (probe)
+        {
+            case AnimationProbe.WebP when ImageAnalyzer.IsAnimated(fileInfo):
+                imageModel.ImageType = ImageType.AnimatedWebp;
+                break;
+
+            case AnimationProbe.Gif when IsAnimatedGif(fileInfo):
+                imageModel.ImageType = ImageType.AnimatedGif;
+                break;
+
+            case AnimationProbe.Avif when ImageAnalyzer.IsAnimated(fileInfo):
+                imageModel.ImageType = ImageType.AnimatedAvif;
+                break;
+
+            case AnimationProbe.Png when ImageAnalyzer.IsAnimated(fileInfo):
+                imageModel.ImageType = ImageType.AnimatedPng;
+                break;
+        }
+
+        var xmpPacket = ReadXmpPacket(fileInfo, magickImage, imageModel);
+        TryDetectMotionPhoto(fileInfo, xmpPacket, imageModel);
+        TryDetectPanorama(xmpPacket, imageModel);
+    }
+
+    /// <summary>
+    /// Reads the XMP packet of a decoded bitmap once, for the detectors to share. Only the camera formats are
+    /// read, since only they carry motion photo or panorama metadata; any other file gets none.
+    /// </summary>
+    private static string? ReadXmpPacket(FileInfo fileInfo, MagickImage magickImage, ImageModel imageModel)
+    {
+        if (imageModel.ImageType is not ImageType.Bitmap)
+        {
+            return null;
+        }
+
+        if (!MotionPhotoDetector.IsMotionPhotoExtension(fileInfo.Extension))
+        {
+            return null;
+        }
+
+        try
+        {
+            var xmpProfile = magickImage.GetXmpProfile();
+            return xmpProfile is null ? null : Encoding.UTF8.GetString(xmpProfile.ToByteArray());
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(GetImageModel), nameof(ReadXmpPacket), e);
+            return null;
         }
     }
 
@@ -309,7 +685,7 @@ public static class GetImageModel
     /// Only the video location metadata is recorded here; the video bytes are extracted
     /// on demand when playback starts.
     /// </summary>
-    private static void TryDetectMotionPhoto(FileInfo fileInfo, MagickImage magickImage, ImageModel imageModel)
+    private static void TryDetectMotionPhoto(FileInfo fileInfo, string? xmpPacket, ImageModel imageModel)
     {
         if (imageModel.ImageType is not ImageType.Bitmap)
         {
@@ -319,20 +695,6 @@ public static class GetImageModel
         if (!MotionPhotoDetector.IsMotionPhotoExtension(fileInfo.Extension))
         {
             return;
-        }
-
-        string? xmpPacket = null;
-        try
-        {
-            var xmpProfile = magickImage.GetXmpProfile();
-            if (xmpProfile is not null)
-            {
-                xmpPacket = Encoding.UTF8.GetString(xmpProfile.ToByteArray());
-            }
-        }
-        catch (Exception e)
-        {
-            DebugHelper.LogDebug(nameof(GetImageModel), nameof(TryDetectMotionPhoto), e);
         }
 
         var info = MotionPhotoDetector.TryDetect(fileInfo, xmpPacket);
@@ -345,131 +707,44 @@ public static class GetImageModel
         imageModel.MotionPhoto = info;
     }
 
-    #region Image Processing Methods
-
-    private static async ValueTask<bool> TryProcess8BitGrayPngAsync(
-        FileInfo fileInfo,
-        ImageModel imageModel,
-        MagickImage magickImage,
-        CoreViewModel? core)
-    {
-        if (magickImage.ColorSpace is not ColorSpace.Gray || magickImage.Depth is not 8)
-        {
-            return false;
-        }
-
-        core ??= await Dispatcher.UIThread.InvokeAsync(() => Application.Current?.DataContext as CoreViewModel);
-        var bitmap = GetImage.GetShellBitmap(fileInfo.FullName, core);
-        if (bitmap is null)
-        {
-            return false;
-        }
-
-        SetBitmapProperties(bitmap, imageModel);
-        return true;
-    }
-
-    private static async ValueTask ProcessStandardOrNonStandardAsync(
-        FileInfo fileInfo,
-        ImageModel imageModel,
-        MagickImage magickImage,
-        bool forceNonStandard)
-    {
-        if (forceNonStandard)
-        {
-            await ProcessNonStandardImageAsync(fileInfo, imageModel, magickImage).ConfigureAwait(false);
-        }
-        else
-        {
-            ProcessSkBitmap(fileInfo, imageModel);
-        }
-    }
-
-    private static void ProcessSkBitmap(FileInfo fileInfo, ImageModel imageModel)
-    {
-        var bitmap = GetImage.GetSkBitmap(fileInfo);
-        SetBitmapProperties(bitmap, imageModel);
-    }
-
-    private static async ValueTask ProcessSvgAsync(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
-    {
-        var svgData = await SvgLoader.GetContentFromSvgFileAsync(fileInfo.FullName).ConfigureAwait(false);
-        var svgSource = SvgSource.LoadFromSvg(svgData);
-        imageModel.PixelWidth = magickImage.Width;
-        imageModel.PixelHeight = magickImage.Height;
-        imageModel.Image = svgSource;
-        imageModel.ImageType = svgSource is not null ? ImageType.Svg : ImageType.Invalid;
-    }
-
     /// <summary>
-    /// Handles Apple .livp containers (a zip holding a still image plus a video).
-    /// The cover image is extracted to a temporary file and decoded through the regular
-    /// pipeline, while the model keeps pointing at the original .livp file.
+    /// Checks whether a decoded still image is a 360° panorama, from its GPano metadata or else from the
+    /// 2:1 shape one always has, and records the geometry so the viewer can open it as a sphere.
     /// </summary>
-    private static async ValueTask ProcessLivpAsync(FileInfo fileInfo, ImageModel imageModel)
+    private static void TryDetectPanorama(string? xmpPacket, ImageModel imageModel)
     {
-        var tempImagePath = await MotionPhotoExtractor.ExtractLivpCoverToTempFileAsync(fileInfo).ConfigureAwait(false);
-        if (tempImagePath is null)
+        if (imageModel.ImageType is not ImageType.Bitmap)
         {
-            imageModel.ImageType = ImageType.Invalid;
             return;
         }
 
-        var tempFileInfo = new FileInfo(tempImagePath);
-        using var tempMagickImage = GetImage.CreateAndPingMagickImage(tempFileInfo);
-
-        var orientation = ExifOrientationHelper.GetImageOrientation(tempMagickImage);
-        var shouldAutoOrient = orientation is not (ExifOrientation.None or ExifOrientation.Horizontal);
-        var shouldColorManage = HasNonSrgbColorProfile(tempMagickImage);
-        var isJpeg = tempMagickImage.Format is MagickFormat.Jpe or MagickFormat.Jpeg or MagickFormat.Pjpeg;
-
-        await ProcessStandardOrNonStandardAsync(
-            tempFileInfo,
-            imageModel,
-            tempMagickImage,
-            forceNonStandard: !isJpeg || shouldAutoOrient || shouldColorManage).ConfigureAwait(false);
-
-        imageModel.FileInfo = fileInfo;
-        if (imageModel.ImageType is ImageType.Bitmap)
+        // The shown bitmap's size, which is upright, and not the pinged one, which is as the file stores it
+        var width = imageModel.PixelWidth;
+        var height = imageModel.PixelHeight;
+        if (width is 0 || height is 0)
         {
-            imageModel.ImageType = ImageType.MotionPhoto;
-            imageModel.MotionPhoto = new MotionPhotoInfo { Source = MotionPhotoSource.LivpContainer };
+            return;
         }
-    }
 
-    private static async ValueTask ProcessRawImageAsync(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
-    {
-        var bitmap = await GetImage.GetRawBitmapAsync(fileInfo, magickImage).ConfigureAwait(false);
-        SetBitmapProperties(bitmap, imageModel);
-    }
-
-    private static async ValueTask ProcessNonStandardImageAsync(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
-    {
-        var bitmap = await GetImage.GetNonStandardBitmapAsync(fileInfo, magickImage).ConfigureAwait(false);
-        SetBitmapProperties(bitmap, imageModel);
-    }
-
-    private static async ValueTask ProcessTiffAsync(FileInfo fileInfo, ImageModel imageModel, MagickImage magickImage)
-    {
-        var bitmap = await GetImage.GetNonStandardBitmapAsync(fileInfo, magickImage).ConfigureAwait(false);
-        SetBitmapProperties(bitmap, imageModel);
-        var pages = TiffManager.LoadTiffPages(fileInfo.FullName);
-        if (pages.Count > 0)
-        {
-            var bitmapPages = new object[pages.Count];
-            for (var i = 0; i < pages.Count; i++)
-            {
-                bitmapPages[i] = pages[i].ToWriteableBitmap();
-            }
-
-            imageModel.TiffNavigation = new TiffNavigationInfo
-            {
-                CurrentPage = 0,
-                PageCount = pages.Count,
-                Pages = bitmapPages
-            };
-        }
+        imageModel.Panorama = PanoramaDetector.TryDetect(width, height, xmpPacket);
     }
 
     #endregion
+
+    private static ImageModel CreateBitmapModel(Bitmap? bitmap, FileInfo? fileInfo)
+    {
+        var model = new ImageModel { FileInfo = fileInfo };
+        SetBitmapProperties(bitmap, model);
+        return model;
+    }
+
+    private static ImageModel CreateErrorImageModel(FileInfo? fileInfo) =>
+        new()
+        {
+            FileInfo = fileInfo,
+            ImageType = ImageType.Invalid,
+            Image = null, // TODO replace with error image
+            PixelHeight = 0,
+            PixelWidth = 0
+        };
 }

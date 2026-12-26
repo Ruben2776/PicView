@@ -1,8 +1,8 @@
 using PicView.Avalonia.CustomControls;
-using PicView.Avalonia.Navigation;
-using PicView.Avalonia.Views.UC;
 using PicView.Core.ImageDecoding;
 using PicView.Core.ViewModels;
+using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 
 namespace PicView.Avalonia.Input;
 
@@ -24,11 +24,18 @@ public static class InputModes
             IsDialogOpen: IsPopUpOpen(window) || IsMenuOpen(vm),
             IsRenaming: vm.IsEditableTitlebarOpen.CurrentValue,
             IsCropping: activeTab?.CropService?.IsCropping ?? false,
-            IsMotionPhotoActive: activeTab?.CurrentView.CurrentValue is ImageViewer { IsMotionPhotoActive: true },
-            IsSlideshowRunning: Slideshow.IsRunning,
-            IsAnimatedImageActive: activeTab?.Model?.ImageType is
-                ImageType.AnimatedGif or ImageType.AnimatedWebp or ImageType.AnimatedAvif);
+            IsMotionPhotoActive: activeTab?.CurrentView.Value is NavigableView { Viewer: ImageViewer { IsMotionPhotoActive: true } },
+            IsPanoramaActive: activeTab?.CurrentView.Value is NavigableView { Viewer: ImageViewer { IsPanoramaActive: true } },
+            IsAnimatedImageActive: IsAnimated(activeTab?.Model?.ImageType) ||
+                                   IsAnimated(activeTab?.SecondaryImageType.CurrentValue),
+            IsGalleryExpanded: activeTab?.Gallery.IsGalleryExpanded.CurrentValue ?? false);
     }
+
+    /// <summary>
+    /// The image beside the shown one counts, since both play and are paused, stepped and sped up together.
+    /// </summary>
+    private static bool IsAnimated(ImageType? imageType) =>
+        imageType is { } type && type.IsAnimated();
 
     /// <summary>
     /// A pop-up stays in the main panel while it animates closed, and some are hidden instead of removed.
@@ -38,5 +45,5 @@ public static class InputModes
 
     private static bool IsMenuOpen(MainWindowViewModel vm) =>
         (vm.TopTitlebarViewModel.DropDownMenu?.IsDropDownMenuVisible.CurrentValue ?? false) ||
-        (vm.IsUIShown.CurrentValue && vm.TopTitlebarViewModel.IsMainMenuVisible.CurrentValue);
+        (vm.IsUIShown.Value && vm.TopTitlebarViewModel.IsMainMenuVisible.CurrentValue);
 }

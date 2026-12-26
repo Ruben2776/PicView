@@ -21,7 +21,7 @@
                                        Mode=OneWay}" />
         </StackPanel>
 
-        <Border Classes="searchBorder" ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.MouseDoubleClickSearchTags}">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="DoubleClick">
             <StackPanel>
                 <TextBlock
                     Classes="txt bold"
@@ -33,43 +33,38 @@
                     BorderThickness="1"
                     FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
                     Foreground="{DynamicResource MainTextColor}"
-                    ItemsSource="{CompiledBinding SettingsViewModel.MouseDoubleClickBehaviors.Value}"
                     Margin="0,6,0,15"
                     Padding="5,7,0,7"
-                    SelectedIndex="{CompiledBinding SettingsViewModel.MouseDoubleClickBehaviorIndex.Value}"
+                    SelectedIndex="{CompiledBinding GlobalSettings.Extra.MouseDoubleClickBehaviorIndex.Value}"
                     Width="300"
-                    x:Name="DoubleClickBox" />
+                    x:Name="DoubleClickBox">
+                    <!--  Fixed items bound to the translations: replacing an item list would clear the selection  -->
+                    <ComboBoxItem Content="{CompiledBinding Translation.None.Value, Mode=OneWay}" />
+                    <ComboBoxItem Content="{CompiledBinding Translation.ResetZoom.Value, Mode=OneWay}" />
+                    <ComboBoxItem Content="{CompiledBinding Translation.ToggleFullscreen.Value, Mode=OneWay}" />
+                    <ComboBoxItem Content="{CompiledBinding Translation.ToggleZoomTo100.Value, Mode=OneWay}" />
+                </ComboBox>
             </StackPanel>
         </Border>
 
-        <Border Classes="searchBorder" ui:SearchProperties.Keywords="{CompiledBinding SettingsViewModel.SearchData.MouseTouchpadSearchTags}">
+        <Border Classes="searchBorder" ui:SearchProperties.Key="Touchpad">
             <StackPanel>
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
-                    Command="{CompiledBinding SettingsViewModel.ToggleUsingTouchpadCommand}"
-                    Icon="{StaticResource TouchPadImage}"
-                    IconHeight="18"
-                    IconMargin="10,0,10,0"
-                    IconWidth="18"
-                    IsVisible="{CompiledBinding SettingsViewModel.IsUsingTouchpad.Value}"
-                    Text="{CompiledBinding Translation.IsUsingTouchpad.Value,
+                <customControls:TextToggleButton
+                    Classes="MenuItemHover settingsToggleButton"
+                    IsChecked="{CompiledBinding GlobalSettings.IsScrollChangingImages.Value,
+                                                Mode=TwoWay}"
+                    Text="{CompiledBinding Translation.ScrollToChangeImages.Value,
                                            Mode=OneWay}"
-                    TextMargin="0,1,5,0"
-                    TextMaxWidth="240"
-                    x:Name="TouchPadButton" />
-                <customControls:TextIconButton
-                    Classes="MenuItemHover settingsTextIconButton"
-                    Command="{CompiledBinding SettingsViewModel.ToggleUsingTouchpadCommand}"
-                    Icon="{StaticResource MouseWheelIcon}"
-                    IconHeight="18"
-                    IconMargin="10,0,10,0"
-                    IconWidth="18"
-                    IsVisible="{CompiledBinding !SettingsViewModel.IsUsingTouchpad.Value}"
-                    Text="{CompiledBinding Translation.IsUsingTouchpad.Value,
+                    x:Name="ScrollChangesImagesToggleButton" />
+                <!--  Says when to turn it off, since a touchpad's scrolling is easily taken for a wheel step  -->
+                <TextBlock
+                    Classes="txt"
+                    Margin="12,0,12,15"
+                    Opacity="0.7"
+                    Text="{CompiledBinding Translation.ScrollToChangeImagesInfo.Value,
                                            Mode=OneWay}"
-                    TextMargin="0,1,5,0"
-                    TextMaxWidth="240"
-                    x:Name="MouseButton" />
+                    TextTrimming="None"
+                    Width="276" />
             </StackPanel>
         </Border>
 

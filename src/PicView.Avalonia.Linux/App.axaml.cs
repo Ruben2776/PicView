@@ -1,12 +1,24 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Markup.Xaml;
-using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 using PicView.Avalonia.ImageHandling;
+using PicView.Avalonia.Linux.Views;
 using PicView.Avalonia.Linux.WindowImpl;
 using PicView.Avalonia.StartUp;
+using PicView.Core.DebugTools;
 using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
+using PicView.Core.Keybindings;
+using PicView.Core.Linux;
+using PicView.Core.Linux.Cursor;
+using PicView.Core.Linux.FileFunctions;
+using PicView.Core.Linux.FileHandling;
+using PicView.Core.Linux.Imaging;
+using PicView.Core.Linux.Wallpaper;
+using PicView.Core.ProcessHandling;
 using PicView.Core.ViewModels;
+using SkiaSharp;
 
 #pragma warning disable CS0618 // Type or member is obsolete
 
@@ -30,124 +42,142 @@ public class App : Application, IPlatformSpecificService
     {
         base.OnFrameworkInitializationCompleted();
         var settingsExists = LoadSettings();
-        _coreViewModel = new CoreViewModel(this, GetImageModel.GetImageModelAsync);
+        _coreViewModel = new CoreViewModel(this, static (file, core) => GetImageModel.GetImageModelSync(file, core: core));
         DataContext = _coreViewModel;
 
-        _ = new AppLifecycle(_coreViewModel, new LinuxWindowProvider())
+        _ = new AppLifecycle(_coreViewModel, new LinuxWindowProvider(), SingleProcess.Listener)
             .StartAsync(settingsExists, Environment.GetCommandLineArgs());
     }
 
     #region Interface Implementations
 
-    Task<bool> IPlatformSpecificService.CutFile(string path)
+    async Task<bool> IPlatformSpecificService.CutFile(string path)
     {
-        throw new NotImplementedException();
+        // Cutting isn't supported on Linux, so copy the file instead, matching macOS
+        if (_coreViewModel?.MainWindows.ActiveWindow.CurrentValue is { } activeWindow)
+        {
+            await activeWindow.ActionRunner.Run(Actions.CopyFile).ConfigureAwait(false);
+        }
+
+        return true;
     }
 
     public Task<bool> DeleteFile(string path, bool recycle) =>
-        throw new NotImplementedException();
+        Task.Run(() => LinuxFileHelper.DeleteFile(path, recycle));
 
-    public bool CanMoveToRecycleBin(string path) => true;
+    public bool CanMoveToRecycleBin(string path) => LinuxFileHelper.CanMoveToRecycleBin(path);
 
     public void SetTaskbarProgress(ulong progress, ulong maximum)
     {
-        // TODO
+        // No freedesktop standard for taskbar progress; intentionally a no-op
     }
 
     public void StopTaskbarProgress()
     {
-        throw new NotImplementedException();
+        // No freedesktop standard for taskbar progress; intentionally a no-op
     }
 
     public void SetCursorPos(int x, int y)
     {
-        throw new NotImplementedException();
-    }
-
-    public List<FileInfo> GetFiles(FileInfo fileInfo)
-    {
-        return FileListRetriever.RetrieveFiles(fileInfo, CompareStrings);
+        LinuxCursor.SetCursorPos(x, y);
     }
 
     public int CompareStrings(string str1, string str2)
     {
-        return string.CompareOrdinal(str1, str2);
+        return NaturalStringComparer.Compare(str1, str2);
     }
 
     public void OpenWith(string path)
     {
-        throw new NotImplementedException();
+        Dispatcher.UIThread.Post(() =>
+        {
+            var openWithView = new OpenWithView(path)
+            {
+                DataContext = _coreViewModel?.MainWindows.ActiveWindow.CurrentValue
+            };
+            openWithView.Show();
+        }, DispatcherPriority.Input);
     }
 
     public void LocateOnDisk(string path)
     {
-        throw new NotImplementedException();
+        // Waits on the file manager's D-Bus reply, and some callers are on the UI thread
+        _ = Task.Run(() => FileExplorer.OpenFolderAndSelectFile(path));
     }
 
     public void ShowFileProperties(string path)
     {
-        throw new NotImplementedException();
+        FileProperties.Show(path);
     }
 
-    public async Task SetAsWallpaper(string path, int wallpaperStyle)
+    public async Task SetAsWallpaper(string path, WallpaperStyle style)
     {
-        throw new NotImplementedException();
+        await WallpaperHelper.SetWallpaper(path).ConfigureAwait(false);
     }
 
-    public bool SetAsLockScreen(string path)
+    public Task<bool> SetAsLockScreen(string path)
     {
-        return false;
-        // return LockscreenHelper.SetLockScreenImage(path);
+        return Task.Run(() => LinuxWallpaper.SetLockScreen(path));
     }
 
-    public bool CopyFile(string path)
+    public Task<bool> ExtractWithLocalSoftwareAsync(string path, string tempDirectory)
     {
-        throw new NotImplementedException();
-    }
-
-    public bool CutFile(string path)
-    {
-        throw new NotImplementedException();
-    }
-
-    public async Task CopyImageToClipboard(object bitmap)
-    {
-        throw new NotImplementedException();
-    }
-
-    public async Task<object?> GetImageFromClipboard()
-    {
-        return false;
-    }
-
-    public async Task<bool> ExtractWithLocalSoftwareAsync(string path, string tempDirectory)
-    {
-        return false;
+        return ArchiveExtractionHelper.ExtractWithLocalSoftwareAsync(path, tempDirectory);
     }
 
     public string DefaultJsonKeyMap()
     {
-        return Core.Linux.LinuxKeybindings.DefaultKeybindings;
+        return LinuxKeybindings.DefaultKeybindings;
     }
 
     public void InitiateFileAssociationService()
     {
     }
-
-    public void DisableScreensaver()
-    {
-    }
-
-    public void EnableScreensaver()
-    {
-    }
-
-    // TODO: Implement Linux thumbnail extraction (e.g. via freedesktop thumbnail spec)
+    /// <summary>
+    ///     Returns the desktop's cached thumbnail of the file as BGRA premultiplied pixels, read from the
+    ///     freedesktop.org thumbnail cache. Thumbnails are never generated here, so null is returned when
+    ///     the desktop has none for the file yet.
+    /// </summary>
     public byte[]? GetShellThumbnail(string path, int width, int height, out int pixelWidth, out int pixelHeight)
     {
         pixelWidth = 0;
         pixelHeight = 0;
-        return null;
+        try
+        {
+            var thumbnailPath = FreedesktopThumbnailCache.FindThumbnail(path, Math.Max(width, height));
+            if (thumbnailPath is null)
+            {
+                return null;
+            }
+
+            using var codec = SKCodec.Create(thumbnailPath);
+            if (codec is null || codec.Info.Width <= 0 || codec.Info.Height <= 0)
+            {
+                return null;
+            }
+
+            var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888,
+                SKAlphaType.Premul);
+            using var bitmap = new SKBitmap(info);
+            var result = codec.GetPixels(info, bitmap.GetPixels());
+            if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+            {
+                return null;
+            }
+
+            var pixels = new byte[info.RowBytes * info.Height];
+            Marshal.Copy(bitmap.GetPixels(), pixels, 0, pixels.Length);
+            pixelWidth = info.Width;
+            pixelHeight = info.Height;
+            return pixels;
+        }
+        catch (Exception e)
+        {
+            DebugHelper.LogDebug(nameof(App), nameof(GetShellThumbnail), e);
+            pixelWidth = 0;
+            pixelHeight = 0;
+            return null;
+        }
     }
 
     public byte[]? GetPixelsFromNativeImagingComponent(string path, out int pixelWidth, out int pixelHeight)

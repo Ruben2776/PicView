@@ -13,31 +13,79 @@ public class GalleryViewModel : IDisposable
     private readonly BindableReactiveProperty<GalleryAppearance> _appearance;
 
     /// <summary>
-    /// Follows the shown mode with the settings' values until <see cref="Initialize"/> brings the shared ones.
+    /// The look of the window the gallery's tab is in: the record's until <see cref="FollowLook"/> brings the window's.
+    /// </summary>
+    private readonly ReactiveProperty<GalleryLook> _look;
+
+    // The one follower of the window's look, set once by FollowLook
+    private IDisposable? _lookFollower;
+
+    // Whether Initialize ran, so a second call subscribes nothing twice
+    private bool _isInitialized;
+
+    /// <summary>
+    /// Follows the shown mode and the look with the record's item spacing until <see cref="Initialize"/> brings the
+    /// shared one.
     /// </summary>
     private IDisposable? _appearanceBeforeInitialize;
 
-    /// <param name="saveSettings">Saves the settings once the remembered docked choice changed; the settings file by default.</param>
-    public GalleryViewModel(Func<ValueTask<bool>>? saveSettings = null)
+    public GalleryViewModel()
     {
-        Switcher = new GalleryModeSwitcher(saveSettings);
+        Switcher = new GalleryModeSwitcher();
         Mode = Switcher.Mode.ToReadOnlyBindableReactiveProperty();
         ShownMode = Switcher.ShownMode.ToReadOnlyBindableReactiveProperty();
         IsDocked = Switcher.IsDocked.ToReadOnlyBindableReactiveProperty();
+        // A gallery with no window, as a test makes, keeps this look
+        _look = new ReactiveProperty<GalleryLook>(WindowGallerySettings.LookWithoutWindow(Settings?.Gallery));
         _appearance = new BindableReactiveProperty<GalleryAppearance>(ComputeAppearance(
-            ShownMode.Value, Settings.Gallery.DockedGalleryItemSize,
-            Settings.Gallery.ExpandedGalleryItemSize, Settings.Gallery.DockedGalleryStretchMode,
-            Settings.Gallery.ExpandedGalleryStretchMode, Settings.Gallery.ItemSpacing));
+            ShownMode.Value, _look.Value, Settings.Gallery.ItemSpacing));
         Appearance = _appearance;
 
         // Derived from the switcher before Initialize, so a tab started docked shows it from the start
-        Switcher.ShownMode.Subscribe(OnShownModeChanged).AddTo(ref _disposables);
+        Switcher.ShownMode.Subscribe(OnShownModeChanged,
+                DebugHelper.LogError(nameof(GalleryViewModel), nameof(OnShownModeChanged)))
+            .AddTo(ref _disposables);
 
-        // A tab can start docked, and its view can load, before Initialize: the appearance follows the mode anyway
-        _appearanceBeforeInitialize = Switcher.ShownMode.Subscribe(mode => _appearance.Value = ComputeAppearance(mode,
-            Settings.Gallery.DockedGalleryItemSize,
-            Settings.Gallery.ExpandedGalleryItemSize, Settings.Gallery.DockedGalleryStretchMode,
-            Settings.Gallery.ExpandedGalleryStretchMode, Settings.Gallery.ItemSpacing));
+        // The dock flags follow the window's edge, as the appearance does
+        _look.Subscribe(this, static (_, self) => self.UpdateDockFlags(),
+            DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(UpdateDockFlags)))
+            .AddTo(ref _disposables);
+
+        // A tab can start docked, and its view can load, before Initialize: the appearance follows the mode and the
+        // window's look anyway
+        _appearanceBeforeInitialize = Switcher.ShownMode.CombineLatest(_look,
+                static (mode, look) => ComputeAppearance(mode, look, Settings.Gallery.ItemSpacing))
+            .Subscribe(PublishAppearance, DebugHelper.LogError(nameof(GalleryViewModel), nameof(ShownMode)));
+    }
+
+    /// <summary>
+    /// The look of the Main Window this gallery's tab is in, which its <see cref="Appearance"/> and the height of its
+    /// thumbnails derive from.
+    /// </summary>
+    public ReadOnlyReactiveProperty<GalleryLook> Look => _look;
+
+    /// <summary>
+    /// Follows <paramref name="look"/>, the look of the window the tab is in, from now on. The tab calls it once, with
+    /// a follower that switches when the tab enters another window; a second call does nothing.
+    /// </summary>
+    internal void FollowLook(Observable<GalleryLook> look)
+    {
+        if (_lookFollower is not null)
+        {
+            return;
+        }
+
+        _lookFollower = look.Subscribe(this, static (x, self) =>
+        {
+            try
+            {
+                self._look.Value = x;
+            }
+            catch (ObjectDisposedException)
+            {
+                // A window's change on another thread that arrived as the tab closed
+            }
+        }, DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(FollowLook)));
     }
 
     /// <summary>
@@ -51,9 +99,7 @@ public class GalleryViewModel : IDisposable
     public ReactiveCommand<Unit> CloseCommand { get; } = new();
     public ReactiveCommand<GalleryDockPosition> DockAtCommand { get; } = new();
     public ReactiveCommand<NavigateTo> NavigateGalleryCommand { get; } = new();
-    public ReactiveCommand<int> OpenSelectedItemCommand { get; } = new();
-
-    public ObservableList<GalleryItemViewModel> GalleryItems { get; } = new([]);
+    public ObservableList<GalleryItemViewModel> GalleryItems { get; } = [];
 
     /// <inheritdoc cref="GalleryModeSwitcher.Mode"/>
     public IReadOnlyBindableReactiveProperty<GalleryMode> Mode { get; }
@@ -97,74 +143,84 @@ public class GalleryViewModel : IDisposable
 
     internal void RaiseSizesChanged() => _sizesChanged.OnNext(Unit.Default);
 
+    /// <summary>
+    /// Takes the shared item and line spacing and subscribes the gallery's commands, once: a tab that changes window
+    /// keeps them, as the look follows the window through <see cref="FollowLook"/>.
+    /// </summary>
     public void Initialize(GallerySharedSettingsViewModel shared)
     {
-        if (Settings.Gallery is not { } gallery)
+        if (_isInitialized || Settings.Gallery is null)
         {
             return;
         }
 
-        // The combine below takes over, with the shared inputs
+        _isInitialized = true;
+
+        // The combine below takes over, with the shared spacing
         _appearanceBeforeInitialize?.Dispose();
         _appearanceBeforeInitialize = null;
 
-        // One poll of the dock position for the dock flags and the appearance. The flags subscribe first, so they still
-        // take the first value as the poll starts, and the appearance takes it from the Prepend
-        var dockPositions = Observable.EveryValueChanged(gallery, g => g.DockPosition).Share();
-        dockPositions
-            .Subscribe(_ => UpdateDockFlags(), DebugHelper.LogError(nameof(GalleryViewModel), nameof(UpdateDockFlags)))
-            .AddTo(ref _disposables);
-
-        // The dock position and the hover bar inputs are read when the record is computed, so a dock move published
-        // before the poll sees it, as DockAt does, already has its edge; the poll only says when to compute again
+        // The look carries the window's dock edge, so one change of the window, or a move to another, is one input.
+        // The item and line spacing go through Select(Accepted...Spacing) below: a refused spacing is set back from
+        // inside the write-through, so a follower subscribed after the settings start is notified of the refused
+        // value last, and the accepted value is what it must keep
         Observable.CombineLatest(
                 Switcher.ShownMode,
-                shared.DockedGalleryItemSize,
-                shared.ExpandedGalleryItemSize,
-                shared.DockedGalleryStretchMode,
-                shared.ExpandedGalleryStretchMode,
-                dockPositions.Prepend(gallery.DockPosition),
-                Observable.EveryValueChanged(gallery, g => g.ItemSpacing).Prepend(gallery.ItemSpacing),
-                static (mode, dockedSize, expandedSize, dockedStretch, expandedStretch, _, spacing) =>
-                    ComputeAppearance(mode, dockedSize, expandedSize, dockedStretch, expandedStretch, spacing))
-            .Subscribe(x => _appearance.Value = x, DebugHelper.LogError(nameof(GalleryViewModel), nameof(Initialize)))
+                _look,
+                shared.GalleryItemSpacing.Select(GalleryDefaults.AcceptedItemSpacing),
+                static (mode, look, spacing) => ComputeAppearance(mode, look, spacing))
+            .Subscribe(PublishAppearance, DebugHelper.LogError(nameof(GalleryViewModel), nameof(Initialize)))
             .AddTo(ref _disposables);
 
-        Observable.EveryValueChanged(gallery, g => g.LineSpacing)
-            .Subscribe(x =>
-            {
-                LineSpacing.Value = x;
-            }, DebugHelper.LogError(nameof(GalleryViewModel), nameof(Initialize)))
+        // Accepted line spacing, for the reason given at the item spacing above
+        shared.GalleryLineSpacing
+            .Select(GalleryDefaults.AcceptedLineSpacing)
+            .Subscribe(this, static (x, self) => self.LineSpacing.Value = x,
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(Initialize)))
             .AddTo(ref _disposables);
 
-        ToggleExpandedCommand.Subscribe(_ => Switcher.ToggleExpanded(),
-                DebugHelper.LogError(nameof(GalleryViewModel), nameof(ToggleExpandedCommand)))
+        ToggleExpandedCommand.Subscribe(this, static (_, self) => self.Switcher.ToggleExpanded(),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(ToggleExpandedCommand)))
             .AddTo(ref _disposables);
 
-        ToggleDockedCommand.SubscribeAwait(async (_, _) => await Switcher.ToggleDocked().ConfigureAwait(false),
-                DebugHelper.LogError(nameof(GalleryViewModel), nameof(ToggleDockedCommand)))
+        ToggleDockedCommand.SubscribeAwait(this,
+                static async (_, self, _) => await self.Switcher.ToggleDocked().ConfigureAwait(false),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(ToggleDockedCommand)))
             .AddTo(ref _disposables);
 
-        ContractCommand.SubscribeAwait(async (_, _) => await Switcher.Contract().ConfigureAwait(false),
-                DebugHelper.LogError(nameof(GalleryViewModel), nameof(ContractCommand)))
+        ContractCommand.SubscribeAwait(this,
+                static async (_, self, _) => await self.Switcher.Contract().ConfigureAwait(false),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(ContractCommand)))
             .AddTo(ref _disposables);
 
-        CloseCommand.SubscribeAwait(async (_, _) => await Switcher.Close().ConfigureAwait(false),
-                DebugHelper.LogError(nameof(GalleryViewModel), nameof(CloseCommand)))
+        CloseCommand.SubscribeAwait(this,
+                static async (_, self, _) => await self.Switcher.Close().ConfigureAwait(false),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(CloseCommand)))
             .AddTo(ref _disposables);
 
-        DockAtCommand.SubscribeAwait(async (position, _) => await Switcher.DockAt(position).ConfigureAwait(false),
-                DebugHelper.LogError(nameof(GalleryViewModel), nameof(DockAtCommand)))
+        DockAtCommand.SubscribeAwait(this,
+                static async (position, self, _) => await self.Switcher.DockAt(position).ConfigureAwait(false),
+                DebugHelper.LogError<GalleryViewModel>(nameof(GalleryViewModel), nameof(DockAtCommand)))
             .AddTo(ref _disposables);
     }
 
-    // The dock position and the hover bar flags are read here, so every caller builds the inputs the same way
-    private static GalleryAppearance ComputeAppearance(GalleryMode mode, double dockedSize, double expandedSize,
-        GalleryStretchMode dockedStretch, GalleryStretchMode expandedStretch, double spacing)
+    private static GalleryAppearance ComputeAppearance(GalleryMode mode, GalleryLook look, double spacing)
     {
-        return GalleryAppearance.For(mode, Settings.Gallery.DockPosition, new GalleryAppearanceInputs(dockedSize,
-            expandedSize, dockedStretch, expandedStretch, spacing, Settings.UIProperties.ShowBottomNavBar,
-            Settings.UIProperties.ShowHoverNavigationBar));
+        return GalleryAppearance.For(mode, look.Dock, new GalleryAppearanceInputs(
+            look.DockedItemSize, look.ExpandedItemSize, look.DockedStretch, look.ExpandedStretch, spacing,
+            look.ExpandedDisplayMode));
+    }
+
+    // While the switcher moves the edge for the Closed gallery it docks, the edge alone is not published: the dock
+    // that follows publishes the one appearance, with the edge already taken (Review Focus 5)
+    private void PublishAppearance(GalleryAppearance appearance)
+    {
+        if (Switcher.IsMovingTheEdgeToDock)
+        {
+            return;
+        }
+
+        _appearance.Value = appearance;
     }
 
     public void Navigate(NavigateTo direction)
@@ -187,7 +243,7 @@ public class GalleryViewModel : IDisposable
     private void UpdateDockFlags()
     {
         var shown = IsDockedGalleryVisible.Value;
-        var position = Settings.Gallery.DockPosition;
+        var position = _look.Value.Dock;
         IsTopDocked.Value = shown && position == GalleryDockPosition.Top;
         IsBottomDocked.Value = shown && position == GalleryDockPosition.Bottom;
         IsLeftDocked.Value = shown && position == GalleryDockPosition.Left;
@@ -196,8 +252,10 @@ public class GalleryViewModel : IDisposable
 
     public void Dispose()
     {
+        _lookFollower?.Dispose();
         _disposables.Dispose();
         _appearanceBeforeInitialize?.Dispose();
+        _look.Dispose();
         Disposable.Dispose(
             ToggleExpandedCommand,
             ToggleDockedCommand,
@@ -205,7 +263,6 @@ public class GalleryViewModel : IDisposable
             CloseCommand,
             DockAtCommand,
             NavigateGalleryCommand,
-            OpenSelectedItemCommand,
             Mode,
             ShownMode,
             IsDocked,

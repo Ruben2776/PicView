@@ -1,0 +1,119 @@
+<UserControl
+    x:Class="PicView.Avalonia.Views.UC.Interactable.FileHistoryItem"
+    x:DataType="vm:FileHistoryEntryViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations"
+    xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Styles>
+
+        <!--  Style for current item  -->
+        <Style Selector="Button#MainButton.isCurrent">
+            <Setter Property="Background" Value="{DynamicResource SecondaryAccentColor}" />
+        </Style>
+        <Style Selector="Button#MainButton.isCurrent TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextColor}" />
+        </Style>
+        <Style Selector="Button#MainButton:not(.isCurrent)">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <!--  Style for hovering over items  -->
+        <Style Selector="Border#AppBorder">
+            <Setter Property="Background" Value="Transparent" />
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource AccentColor}" />
+            </Style>
+        </Style>
+        <Style Selector="Border#AppBorder:pointerover TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextColor}" />
+        </Style>
+
+        <!--  Show buttons on hover  -->
+        <Style Selector=":pointerover &gt; Border#AppBorder">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+
+
+    </UserControl.Styles>
+    <Border x:Name="AppBorder">
+        <DockPanel LastChildFill="True">
+
+            <StackPanel
+                Background="Transparent"
+                DockPanel.Dock="Right"
+                HorizontalAlignment="Right"
+                IsVisible="False"
+                Orientation="Horizontal"
+                x:Name="ButtonPanel">
+
+                <customControls:IconButton
+                    Background="{DynamicResource AccentColor}"
+                    Classes="accentHover"
+                    ClickMode="Release"
+                    Command="{Binding PinCommand}"
+                    Foreground="{StaticResource SecondaryTextColor}"
+                    Icon="{StaticResource PinImage}"
+                    IconHeight="14"
+                    IconWidth="14"
+                    IsVisible="{Binding !IsPinned.Value}"
+                    Padding="7,0"
+                    ToolTip.Tip="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Translation.Pin.Value}" />
+
+                <customControls:IconButton
+                    Background="{DynamicResource AccentColor}"
+                    Classes="accentHover"
+                    ClickMode="Release"
+                    Command="{Binding UnpinCommand}"
+                    Foreground="{StaticResource SecondaryTextColor}"
+                    HorizontalAlignment="Right"
+                    Icon="{StaticResource UnPinImage}"
+                    IconHeight="14"
+                    IconWidth="14"
+                    IsVisible="{Binding IsPinned.Value}"
+                    Padding="7,0"
+                    ToolTip.Tip="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Translation.Unpin.Value}" />
+
+                <customControls:IconButton
+                    Background="{DynamicResource AccentColor}"
+                    Classes="errorHover"
+                    ClickMode="Release"
+                    Command="{CompiledBinding RemoveCommand}"
+                    Data="{StaticResource CloseGeometry}"
+                    Foreground="{StaticResource SecondaryTextColor}"
+                    HorizontalAlignment="Right"
+                    IconHeight="12"
+                    IconWidth="12"
+                    Padding="7,0"
+                    ToolTip.Tip="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Translation.Remove.Value}" />
+
+            </StackPanel>
+
+            <Button
+                Classes.isCurrent="{Binding IsCurrentItem.Value}"
+                Command="{CompiledBinding OpenCommand}"
+                DockPanel.Dock="Left"
+                Foreground="{DynamicResource MainTextColor}"
+                Padding="5,6"
+                x:Name="MainButton">
+                <ToolTip.Tip>
+                    <decorations:FileThumbnailToolTip FilePath="{Binding FilePath.Value}" Thumbnail="{Binding GetThumbnail}" />
+                </ToolTip.Tip>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock
+                        Classes="txt txtHover"
+                        IsVisible="{Binding !IsPinned.Value}"
+                        Margin="5,0,2,0"
+                        Text="{Binding Index.Value}" />
+                    <TextBlock
+                        Classes="txt txtHover"
+                        FlowDirection="LeftToRight"
+                        Margin="5,0,0,0"
+                        Text="{Binding FileName.Value}" />
+                </StackPanel>
+            </Button>
+
+        </DockPanel>
+    </Border>
+</UserControl>

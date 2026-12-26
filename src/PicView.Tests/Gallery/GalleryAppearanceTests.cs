@@ -9,9 +9,7 @@ public class GalleryAppearanceTests
         ExpandedItemSize: 150,
         DockedStretch: GalleryStretchMode.Uniform,
         ExpandedStretch: GalleryStretchMode.UniformToFill,
-        ItemSpacing: 4,
-        ShowBottomNavBar: false,
-        ShowHoverNavigationBar: true);
+        ItemSpacing: 4);
 
     private static readonly GalleryDockPosition[] Edges =
     [
@@ -53,9 +51,10 @@ public class GalleryAppearanceTests
             Assert.Equal(expected, a.Extent);
         }
 
-        Assert.Equal(itemSize + 1 + 30,
-            GalleryAppearance.For(GalleryMode.Docked, GalleryDockPosition.Top, inputs).Extent);
+        // Top/bottom docks scroll horizontally (22px scrollbar), left/right docks vertically (30px scrollbar)
         Assert.Equal(itemSize + 2 + 22,
+            GalleryAppearance.For(GalleryMode.Docked, GalleryDockPosition.Top, inputs).Extent);
+        Assert.Equal(itemSize + 1 + 30,
             GalleryAppearance.For(GalleryMode.Docked, GalleryDockPosition.Left, inputs).Extent);
     }
 
@@ -68,7 +67,7 @@ public class GalleryAppearanceTests
 
             Assert.True(a.IsShown);
             Assert.Equal(GalleryOrientation.Vertical, a.Orientation);
-            Assert.True(a.ScrollsHorizontally);
+            Assert.False(a.ScrollsHorizontally);
             Assert.True(a.Wraps);
             Assert.Equal(150, a.ItemHeight);
             Assert.Equal(4, a.ItemSpacing);
@@ -88,7 +87,6 @@ public class GalleryAppearanceTests
 
             Assert.False(a.IsShown);
             Assert.Equal(0, a.Extent);
-            Assert.False(a.ShowsHoverBar);
         }
     }
 
@@ -117,19 +115,60 @@ public class GalleryAppearanceTests
         }
     }
 
+    private static readonly GalleryStretchMode[] Stretches =
+    [
+        GalleryStretchMode.Uniform, GalleryStretchMode.UniformToFill, GalleryStretchMode.Square,
+        GalleryStretchMode.FillSquare
+    ];
+
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public void For_Docked_ShowsHoverBarFromTheUISettings(bool showBottomNavBar, bool showHoverNavigationBar)
+    [InlineData(GalleryDisplayMode.Masonry)]
+    [InlineData(GalleryDisplayMode.Rows)]
+    public void For_ExpandedTiles_ScrollsVerticallyAndFillsWhateverTheStretch(GalleryDisplayMode displayMode)
     {
-        var inputs = Inputs with { ShowBottomNavBar = showBottomNavBar, ShowHoverNavigationBar = showHoverNavigationBar };
+        var grid = GalleryAppearance.For(GalleryMode.Expanded, GalleryDockPosition.Bottom, Inputs);
+        foreach (var stretch in Stretches)
+        {
+            var a = GalleryAppearance.For(GalleryMode.Expanded, GalleryDockPosition.Bottom,
+                Inputs with { ExpandedStretch = stretch, ExpandedDisplayMode = displayMode });
 
-        var docked = GalleryAppearance.For(GalleryMode.Docked, GalleryDockPosition.Bottom, inputs);
-        var expanded = GalleryAppearance.For(GalleryMode.Expanded, GalleryDockPosition.Bottom, inputs);
+            Assert.Equal(displayMode, a.DisplayMode);
+            Assert.False(a.ScrollsHorizontally);
+            Assert.True(double.IsNaN(a.ItemWidth));
+            Assert.Equal(GalleryStretchMode.UniformToFill, a.Stretch);
+            // Everything else is the Grid record: item height 150, margin (15, 40, 15, 5), wraps
+            Assert.Equal(grid, a with { DisplayMode = GalleryDisplayMode.Grid });
+        }
+    }
 
-        Assert.Equal(!showBottomNavBar && showHoverNavigationBar, docked.ShowsHoverBar);
-        Assert.False(expanded.ShowsHoverBar);
+    [Theory]
+    [InlineData(GalleryMode.Docked)]
+    [InlineData(GalleryMode.Closed)]
+    public void For_DockedOrClosed_IsTheSameRecordInEveryDisplayMode(GalleryMode mode)
+    {
+        foreach (var dock in Edges)
+        {
+            var grid = GalleryAppearance.For(mode, dock, Inputs);
+
+            Assert.Equal(GalleryDisplayMode.Grid, grid.DisplayMode);
+            Assert.Equal(grid, GalleryAppearance.For(mode, dock, Inputs with { ExpandedDisplayMode = GalleryDisplayMode.Masonry }));
+            Assert.Equal(grid, GalleryAppearance.For(mode, dock, Inputs with { ExpandedDisplayMode = GalleryDisplayMode.Rows }));
+        }
+    }
+
+    [Fact]
+    public void For_ExpandedGridOrUnknownDisplayMode_KeepsTheSavedStretchAndScrollsVertically()
+    {
+        var inputs = Inputs with { ExpandedStretch = GalleryStretchMode.FillSquare };
+
+        var a = GalleryAppearance.For(GalleryMode.Expanded, GalleryDockPosition.Bottom, inputs);
+
+        Assert.Equal(GalleryDisplayMode.Grid, a.DisplayMode);
+        Assert.False(a.ScrollsHorizontally);
+        Assert.Equal(GalleryOrientation.Vertical, a.Orientation);
+        Assert.Equal(a.ItemHeight, a.ItemWidth);
+        Assert.Equal(GalleryStretchMode.FillSquare, a.Stretch);
+        Assert.Equal(a, GalleryAppearance.For(GalleryMode.Expanded, GalleryDockPosition.Bottom,
+            inputs with { ExpandedDisplayMode = (GalleryDisplayMode)7 }));
     }
 }
