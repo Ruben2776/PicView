@@ -4,6 +4,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.Config;
+using PicView.Core.FileAssociations;
+using PicView.Core.Linux.FileAssociation;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -40,6 +42,8 @@ public partial class SettingsWindow : GenericWindow
                     break;
             }
         };
+
+        FileAssociationManager.Initialize(new LinuxFileAssociationService());
     }
 
     private void FocusFilterBox()
