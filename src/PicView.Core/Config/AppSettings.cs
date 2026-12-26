@@ -335,6 +335,9 @@ public class Gallery
     /// </summary>
     public bool IsGalleryDocked { get; set; } = false;
 
+    /// <summary>Show the Docked Gallery over the image only while the pointer is near its edge.</summary>
+    public bool AutoHideDockedGallery { get; set; } = false;
+
     /// <summary>
     /// The edge every Docked Gallery sits at.
     /// </summary>

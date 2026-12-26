@@ -514,6 +514,24 @@ public class CompareBarTests
     });
 
     [AvaloniaFact]
+    public void AutoHideDockedGallery_WithComparisonBar_OverlaysOnlyTheViewer() => WithWindow((window, vm, tab) =>
+    {
+        ComparisonConfig.Settings.BarPosition = ComparisonBarPosition.Bottom;
+        tab.Gallery.Initialize(vm.GallerySettings);
+        vm.GallerySettings.AutoHideDockedGallery.Value = true;
+        Compare(window, tab);
+        var nav = Assert.IsType<NavigableView>(ViewOf(tab));
+        var before = nav.Slot.Bounds;
+
+        tab.Gallery.Switcher.Start(docked: true);
+        Settle(window);
+
+        Assert.Equal(before, nav.Slot.Bounds);
+        Assert.Equal(BoundsIn(nav, nav.BarHost).Top, BoundsIn(nav, nav.GalleryView).Bottom, precision: 1);
+        Assert.True(BoundsIn(nav, nav.Slot).Contains(BoundsIn(nav, nav.GalleryView).Center));
+    });
+
+    [AvaloniaFact]
     public void HoverBar_BarAtBottom_IsAboveTheBar() => WithWindow((window, vm, tab) =>
     {
         vm.WindowSettings.ShowBottomBar.Value = false;

@@ -228,8 +228,11 @@ The number of files at which a tab hides its gallery: a tab whose file list has 
 _Avoid_: Gallery threshold, max gallery size, `HideGalleryAtFileCount` (in prose)
 
 **Docked Gallery**:
-The strip of thumbnails along one edge of a Main Window, top, bottom, left or right, beside the image.
+The strip of thumbnails along one edge of a **Main Window**, top, bottom, left or right. It sits beside the image unless **Auto-hide Docked Gallery** is on.
 _Avoid_: Bottom gallery, gallery bar
+
+**Auto-hide Docked Gallery**:
+An **App Setting**, off by default, that shows the **Docked Gallery** over the image while the pointer is near its edge. The strip takes no **Reserved Space** and fading it out leaves the tab's **Gallery Mode** unchanged.
 
 **Expanded Gallery**:
 The gallery filling the Main Window in place of the image. While it is shown, the window is in the Gallery Input Mode, which gives the arrows, `Confirm` and `Cancel` their gallery meanings.
@@ -334,11 +337,11 @@ The setting that lets an image scale past its native pixel size to fill the Avai
 _Avoid_: Stretch, upscale
 
 **Reserved Space**:
-The parts of the window that are not the image: titlebar, tab strip, bottom bar, a Docked Gallery and every Docked Tool Window. It is taken away before the image is fitted. The tab strip is part of it only while the window has two or more tabs, so the window is fitted again whenever the strip shows or hides, with AutoFit on or off.
+The room set aside before fitting the image for the titlebar, tab strip, bottom bar, every **Docked** **Tool Window** and the **Docked Gallery** when **Auto-hide Docked Gallery** is off. The tab strip is part of it only while the window has two or more tabs, so the window is fitted again whenever the strip shows or hides, with **AutoFit** on or off.
 _Avoid_: UI size, chrome, container
 
 **Unused Space**:
-The width a Main Window has beyond what the image uses when its width is not limited: the image at the scale its height gives it, with the scrollbar and a Docked Gallery at the side. With AutoFit, the width of the Work Area, less the Screen Margin, beyond the window AutoFit would size with no Docked Tool Window. A Docked Tool Window with a docked width takes it.
+The width a Main Window has beyond what the image uses when its width is not limited, including the scrollbar and any **Reserved Space** for a **Docked Gallery** at the side. With AutoFit, the width of the Work Area, less the Screen Margin, beyond the window AutoFit would size with no Docked Tool Window. A Docked Tool Window with a docked width takes it.
 _Avoid_: Free space, empty space, leftover width
 
 **Available Area**:

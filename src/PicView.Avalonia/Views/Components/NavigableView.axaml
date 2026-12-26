@@ -5,6 +5,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:buttons="clr-namespace:PicView.Avalonia.Views.UC.Buttons"
     xmlns:components="clr-namespace:PicView.Avalonia.Views.Components"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
     xmlns:gallery="clr-namespace:PicView.Avalonia.Views.Gallery"
     xmlns:vm="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -12,14 +13,14 @@
         Left to right in every language: the image, its gallery, the hover bar and the arrows over the image match the arrow
         keys, and left and right name sides of the screen (ADR-0060)
     -->
-    <!--  The gallery docks to an edge of this filling DockPanel (GalleryAnimationControl), so it is never reparented  -->
-    <DockPanel LastChildFill="True">
+    <!--  Keep the gallery, comparison bar and viewer in docking order for both layouts.  -->
+    <customControls:GalleryDockPanel LastChildFill="True" x:Name="GalleryLayout">
         <gallery:GalleryView ZIndex="1" x:Name="GalleryView" />
 
         <!--  The shown viewer's docked bar, moved here so it takes its own space at an edge, inside the gallery's  -->
         <Panel IsVisible="{CompiledBinding !Gallery.IsGalleryExpanded.Value}" x:Name="BarHost" />
 
-        <Panel
+        <customControls:ViewerPanel
             Background="{CompiledBinding ParentWindowContext.WindowSettings.ImageBackground.Value,
                                          Mode=OneWay}"
             DockPanel.Dock="Left"
@@ -52,6 +53,6 @@
                 x:Name="GalleryShortcut" />
             <!--  The shown viewer's zoom preview, moved here so it is above the chrome and takes the pointer there  -->
             <Panel ZIndex="90" x:Name="OverlayHost" />
-        </Panel>
-    </DockPanel>
+        </customControls:ViewerPanel>
+    </customControls:GalleryDockPanel>
 </UserControl>

@@ -20,8 +20,8 @@ public partial class HoverBar : UserControl, IDisposable
     private const double DockedDetectionMargin = 45;
     /// <summary>Gap between the bar and a docked gallery below it.</summary>
     private const double DockedGap = 6;
-    /// <summary>Room above and below the bar without a docked gallery; 160 px in all.</summary>
-    private const double UndockedMargin = 61.5;
+    /// <summary>Depth of the hover area from a free viewer edge, shared with the auto-hiding gallery.</summary>
+    internal const double DetectionDepth = 160;
     /// <summary>Gap between the bar and the gallery shortcut below it.</summary>
     private const double ShortcutGap = 6;
 
@@ -252,8 +252,9 @@ public partial class HoverBar : UserControl, IDisposable
     /// </summary>
     internal void ApplyDetectionArea(bool isDockedGalleryShown)
     {
-        var above = isDockedGalleryShown ? DockedDetectionMargin : UndockedMargin;
-        var below = AboveShortcut(isDockedGalleryShown ? DockedGap : UndockedMargin);
+        var undockedMargin = (DetectionDepth - BottomBorder.Height) / 2;
+        var above = isDockedGalleryShown ? DockedDetectionMargin : undockedMargin;
+        var below = AboveShortcut(isDockedGalleryShown ? DockedGap : undockedMargin);
         BottomBorder.Margin = new Thickness(0, 0, 0, below);
         Height = above + BottomBorder.Height + below;
     }

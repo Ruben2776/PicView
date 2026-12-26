@@ -44,6 +44,7 @@ public class LanguageModel
     public string? Authors { get; set; }
     public string? Auto { get; set; }
     public string? AutoFitWindow { get; set; }
+    public string? AutoHideDockedGallery { get; set; }
     public string? AutoPlayMotionPhotos { get; set; }
 
     /// <summary>Whether a GPano 360° panorama is opened as a sphere without being asked.</summary>

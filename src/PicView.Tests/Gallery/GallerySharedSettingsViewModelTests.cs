@@ -4,7 +4,7 @@ using PicView.Core.ViewModels;
 namespace PicView.Tests.Gallery;
 
 /// <summary>
-/// The three gallery settings that stay app-wide: the item and line spacing and the motion photo badges. The look,
+/// The shared settings cover auto-hide, item and line spacing and motion photo badges. The look,
 /// which belongs to each Main Window, is pinned by WindowGallerySettingsTests.
 /// </summary>
 [Collection("Sequential")]
@@ -28,6 +28,23 @@ public class GallerySharedSettingsViewModelTests
     }
 
     [Fact]
+    public void AutoHideDockedGallery_DefaultsOff_SavesChangesAndReadsBackThePreference()
+    {
+        var shared = Create();
+        Assert.False(shared.AutoHideDockedGallery.Value);
+        Assert.Equal(0, _saves);
+
+        shared.AutoHideDockedGallery.Value = true;
+        Assert.True(Settings.Gallery.AutoHideDockedGallery);
+        Assert.True(Unstarted().AutoHideDockedGallery.Value);
+        Assert.Equal(1, _saves);
+
+        shared.AutoHideDockedGallery.Value = false;
+        Assert.False(Settings.Gallery.AutoHideDockedGallery);
+        Assert.Equal(2, _saves);
+    }
+
+    [Fact]
     public void SpacingsAndBadge_Changed_WriteTheRecordAndSaveThroughTheInjectedSave()
     {
         var shared = Create();
@@ -47,9 +64,10 @@ public class GallerySharedSettingsViewModelTests
     {
         var shared = Unstarted();
         object Stored() => (Settings.Gallery.ItemSpacing, Settings.Gallery.LineSpacing,
-            Settings.Gallery.ShowMotionPhotoBadges);
+            Settings.Gallery.ShowMotionPhotoBadges, Settings.Gallery.AutoHideDockedGallery);
         var before = Stored();
 
+        shared.AutoHideDockedGallery.Value = true;
         shared.GalleryItemSpacing.Value = 12;
         shared.GalleryLineSpacing.Value = 9;
         shared.ShowMotionPhotoBadges.Value = !Settings.Gallery.ShowMotionPhotoBadges;

@@ -1014,6 +1014,38 @@ public class WindowFitterTests
     }
 
     [AvaloniaFact]
+    public void Follow_AutoHideDockedGallery_ReclaimsTheSpaceEvenWhileExpanded()
+    {
+        Settings.WindowProperties.AutoFit = true;
+        var (fitter, vm, window) = CreateShownWindow(800, 600, readScreen: () => Screen(1280, 760));
+        using var following = fitter.Follow();
+        var tab = vm.WindowTabs.ActiveTab.Value;
+        tab.Gallery.Initialize(_core.GallerySettings);
+        tab.Display(Model("a.jpg", 1600, 1200));
+        Dispatcher.UIThread.RunJobs();
+        var full = (Width: vm.ImageWidth.Value, Height: vm.ImageHeight.Value, Scroll: vm.ScrollViewerHeight.Value);
+        tab.Gallery.Switcher.Start(docked: true);
+        Dispatcher.UIThread.RunJobs();
+        var docked = vm.ImageHeight.Value;
+        Assert.True(docked < full.Height);
+
+        _core.GallerySettings.AutoHideDockedGallery.Value = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(full, (vm.ImageWidth.Value, vm.ImageHeight.Value, vm.ScrollViewerHeight.Value));
+        tab.Gallery.Switcher.ToggleExpanded();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(full, (vm.ImageWidth.Value, vm.ImageHeight.Value, vm.ScrollViewerHeight.Value));
+        tab.Gallery.Switcher.ToggleExpanded();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(full, (vm.ImageWidth.Value, vm.ImageHeight.Value, vm.ScrollViewerHeight.Value));
+
+        _core.GallerySettings.AutoHideDockedGallery.Value = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(docked, vm.ImageHeight.Value);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Follow_DockedGalleryExpandsAndCollapses_KeepsTheDockedReserve()
     {
         Settings.WindowProperties.AutoFit = true;

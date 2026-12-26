@@ -57,6 +57,16 @@
                 x:Name="ShowDockedGalleryButton" />
         </Border>
 
+        <Border Classes="searchBorder" ui:SearchProperties.Key="AutoHideDockedGallery">
+            <customControls:TextToggleButton
+                Classes="MenuItemHover settingsToggleButton"
+                IsChecked="{CompiledBinding GallerySettings.AutoHideDockedGallery.Value,
+                                            Mode=TwoWay}"
+                Text="{CompiledBinding Translation.AutoHideDockedGallery.Value,
+                                       Mode=OneWay}"
+                x:Name="AutoHideDockedGalleryToggleButton" />
+        </Border>
+
         <Border Classes="searchBorder" ui:SearchProperties.Key="GalleryDockPosition">
             <StackPanel IsEnabled="{Binding MainWindows.ActiveWindow.Value.WindowTabs.ActiveTab.Value.Gallery.IsDocked.Value}">
                 <Button

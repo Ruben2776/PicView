@@ -24,7 +24,7 @@ namespace PicView.Tests.Views;
 
 /// <summary>
 /// The Settings window's gallery page shows and edits the Active Main Window's gallery look, and follows when another
-/// Main Window becomes active; its item spacing, line spacing and motion photo badges stay shared.
+/// Main Window becomes active. Auto-hide, item spacing, line spacing and motion photo badges stay shared.
 /// </summary>
 [Collection("Sequential")]
 public class GallerySettingsViewTests
@@ -346,6 +346,32 @@ public class GallerySettingsViewTests
             Assert.Equal(b, LookOf(page.B));
             Assert.Equal(record, RecordLook());
             Assert.Equal(0, page.Saves());
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AutoHideDockedGallery_WhileClosed_ChangesTheSharedPreferenceWithoutDocking()
+    {
+        var page = Show();
+        try
+        {
+            var toggle = page.View.FindControl<TextToggleButton>("AutoHideDockedGalleryToggleButton")!;
+            Assert.True(toggle.IsEffectivelyEnabled);
+            Assert.False(toggle.IsChecked);
+            toggle.IsChecked = true;
+            page.Activate(page.B);
+
+            Assert.True(toggle.IsChecked);
+            Assert.True(page.A.GallerySettings.AutoHideDockedGallery.Value);
+            Assert.True(page.B.GallerySettings.AutoHideDockedGallery.Value);
+            Assert.True(Settings.Gallery.AutoHideDockedGallery);
+            Assert.False(page.A.WindowTabs.ActiveTab.Value.Gallery.IsDocked.Value);
+            Assert.False(page.B.WindowTabs.ActiveTab.Value.Gallery.IsDocked.Value);
+            Assert.Equal(1, page.Saves());
         }
         finally
         {

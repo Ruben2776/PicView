@@ -3,12 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
-using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Menu;
 using PicView.Avalonia.WindowBehavior;
@@ -66,11 +64,18 @@ public partial class MainView : UserControl
             {
                 return;
             }
-            // The buttons sit below the tab strip while it shows
-            mainWindow.Disposables.Add(vm.WindowTabs.IsTabStripShown.Subscribe(this, static (shown, self) =>
-                Dispatcher.UIThread.Post(() => self.AltButtonsPanel.Margin =
-                    shown ? new Thickness(0, SizeDefaults.TabHeight, 0, 0) : new Thickness(0)),
-                DebugHelper.LogError<MainView>(nameof(MainView), nameof(AltButtonsPanel))));
+            // The transparent area around the title buttons must leave the gallery edge reachable.
+            mainWindow.Disposables.Add(vm.WindowTabs.ActiveTab
+                .Select(static tab => tab.Gallery.Appearance.AsObservable()).Switch()
+                .CombineLatest(vm.WindowTabs.IsTabStripShown, static (gallery, tabs) =>
+                {
+                    var inset = GalleryDockPanel.OverlayInset(gallery);
+                    return new Thickness(inset.Left, inset.Top + (tabs ? SizeDefaults.TabHeight : 0), inset.Right, 0);
+                })
+                .DistinctUntilChanged()
+                .ObserveOnUIThreadDispatcher()
+                .Subscribe(this, static (margin, self) => self.AltButtonsPanel.Margin = margin,
+                    DebugHelper.LogError<MainView>(nameof(MainView), nameof(AltButtonsPanel))));
         };
     }
 

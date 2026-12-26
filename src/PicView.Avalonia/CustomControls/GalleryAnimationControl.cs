@@ -33,6 +33,9 @@ public class GalleryAnimationControl : UserControl
     /// </summary>
     private GalleryAppearance _applied;
 
+    /// <summary>The look actually on screen. When contracting, the gallery stays expanded until the tween ends.</summary>
+    internal event Action<GalleryAppearance>? AppearanceApplied;
+
     public bool IsInAnimation { get; private set; }
 
     /// <summary>
@@ -143,7 +146,9 @@ public class GalleryAnimationControl : UserControl
             try
             {
                 IsInAnimation = true;
-                if (change.Animate && !Settings.Animation!.DisableGalleryAnimation &&
+                // A hidden overlay has no opening or closing slide. Expanding it still uses the normal transition.
+                var togglingOverlay = from.IsOverlay && !to.IsShown || !from.IsShown && to.IsOverlay;
+                if (!togglingOverlay && change.Animate && !Settings.Animation!.DisableGalleryAnimation &&
                     GalleryTransition.For(from.Mode, to.Mode) is { } transition)
                 {
                     await Animate(from, to, transition).ConfigureAwait(true);
@@ -227,6 +232,7 @@ public class GalleryAnimationControl : UserControl
         {
             IsVisible = false;
             _applied = appearance;
+            AppearanceApplied?.Invoke(appearance);
             return;
         }
 
@@ -260,13 +266,7 @@ public class GalleryAnimationControl : UserControl
         Classes.Set("dockLeft", docked && appearance.Dock is GalleryDockPosition.Left);
         Classes.Set("dockRight", docked && appearance.Dock is GalleryDockPosition.Right);
         BorderThickness = ToThickness(appearance.Border);
-        DockPanel.SetDock(this, appearance.Dock switch
-        {
-            GalleryDockPosition.Top => Dock.Top,
-            GalleryDockPosition.Left => Dock.Left,
-            GalleryDockPosition.Right => Dock.Right,
-            _ => Dock.Bottom
-        });
+        DockPanel.SetDock(this, GalleryDockPanel.GalleryDock(appearance.Dock));
 
         if (appearance.ScrollsHorizontally)
         {
@@ -279,6 +279,7 @@ public class GalleryAnimationControl : UserControl
 
         IsVisible = true;
         _applied = appearance;
+        AppearanceApplied?.Invoke(appearance);
     }
 
     /// <summary>

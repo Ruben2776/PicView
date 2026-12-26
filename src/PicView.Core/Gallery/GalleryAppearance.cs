@@ -24,7 +24,8 @@ public readonly record struct GalleryAppearanceInputs(
     GalleryStretchMode DockedStretch,
     GalleryStretchMode ExpandedStretch,
     double ItemSpacing,
-    GalleryDisplayMode ExpandedDisplayMode = GalleryDisplayMode.Grid);
+    GalleryDisplayMode ExpandedDisplayMode = GalleryDisplayMode.Grid,
+    bool AutoHideDockedGallery = false);
 
 /// <summary>
 ///     How a gallery looks in a given mode and dock position. <see cref="Extent" /> is the docked thickness,
@@ -50,6 +51,12 @@ public readonly record struct GalleryAppearance(
     ///     Expanded Gallery the thickness it gets back if it returns to docked. 0 when closed.
     /// </summary>
     public double DockedExtent { get; init; }
+
+    /// <summary>Whether the docked strip overlays the image, including the strip an Expanded Gallery returns to.</summary>
+    public bool AutoHideDockedGallery { get; init; }
+
+    /// <summary>Only the docked strip fades over the viewer. An Expanded Gallery stays interactive throughout.</summary>
+    public bool IsOverlay => Mode is GalleryMode.Docked && AutoHideDockedGallery;
 
     /// <summary>
     ///     Whether the gallery scrolls sideways, which only a gallery docked at the top or the bottom does. The Expanded
@@ -89,7 +96,8 @@ public readonly record struct GalleryAppearance(
                     border,
                     dockedExtent)
                 {
-                    DockedExtent = dockedExtent
+                    DockedExtent = dockedExtent,
+                    AutoHideDockedGallery = inputs.AutoHideDockedGallery
                 };
             case GalleryMode.Expanded:
                 var displayMode = GalleryDisplayModes.Validate(inputs.ExpandedDisplayMode);
@@ -107,6 +115,7 @@ public readonly record struct GalleryAppearance(
                     double.NaN)
                 {
                     DockedExtent = DockedExtentFor(dock, inputs.DockedItemSize),
+                    AutoHideDockedGallery = inputs.AutoHideDockedGallery,
                     DisplayMode = displayMode
                 };
             default:

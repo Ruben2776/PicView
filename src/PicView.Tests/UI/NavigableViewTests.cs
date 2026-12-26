@@ -10,6 +10,7 @@ using PicView.Avalonia.Panorama;
 using PicView.Avalonia.Views.Gallery;
 using PicView.Avalonia.Views.UC;
 using PicView.Avalonia.Views.UC.Buttons;
+using PicView.Core.Gallery;
 using PicView.Core.Localization;
 using PicView.Core.Panorama;
 using PicView.Core.ViewModels;
@@ -18,6 +19,8 @@ using static PicView.Tests.UI.TabViewsHarness;
 using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
 using HoverBar = PicView.Avalonia.Views.Components.HoverBar;
 using ImageViewer = PicView.Avalonia.Views.Components.ImageViewer;
+using MainView = PicView.Avalonia.Views.Main.MainView;
+using MouseButton = PicView.Avalonia.Input.MouseButton;
 using NavigableView = PicView.Avalonia.Views.Components.NavigableView;
 using ZoomPreviewer = PicView.Avalonia.Views.Components.ZoomPreviewer;
 
@@ -173,6 +176,188 @@ public class NavigableViewTests
         });
 
     [AvaloniaFact]
+    public void AutoHideDockedGallery_LargeThumbnails_LeaveTheDesiredSizeOfASmallImageAlone()
+        => WithWindow((window, vm, tab) =>
+        {
+            tab.Gallery.Initialize(vm.GallerySettings);
+            vm.GallerySettings.AutoHideDockedGallery.Value = true;
+            vm.WindowSettings.Gallery.DockedGalleryItemSize.Value = GalleryDefaults.MaxDockedGalleryItemHeight;
+            vm.ImageWidth.Value = vm.ScrollViewerWidth.Value = 480;
+            vm.ImageHeight.Value = vm.ScrollViewerHeight.Value = 210;
+            var (nav, _) = ShowIn(window, tab);
+            nav.Measure(Size.Infinity);
+            var before = nav.DesiredSize;
+            Assert.Equal(210, before.Height);
+
+            tab.Gallery.Switcher.Start(docked: true);
+            Settle(window);
+
+            nav.Measure(Size.Infinity);
+            Assert.Equal(before, nav.DesiredSize);
+            Assert.Equal(nav.Bounds.Size, nav.Slot.Bounds.Size);
+        });
+
+    [AvaloniaFact]
+    public void AutoHideDockedGallery_HiddenInterface_TopStripCanBeReachedPastTheTitleButtons()
+        => WithWindow((window, vm, tab) =>
+        {
+            Settings.Animation!.DisableFadeAnimation = true;
+            vm.WindowSettings.ShowInterface.Value = false;
+            vm.WindowSettings.Gallery.DockPosition.Value = GalleryDockPosition.Top;
+            vm.GallerySettings.AutoHideDockedGallery.Value = true;
+            tab.Gallery.Initialize(vm.GallerySettings);
+            tab.Gallery.Switcher.Start(docked: true);
+            tab.Display(BitmapModel("a.jpg"));
+            window.Width = 800;
+            window.Height = 600;
+            var main = new MainView();
+            window.Content = main;
+            Settle(window);
+            var nav = Assert.IsType<NavigableView>(ViewOf(tab));
+            var strip = BoundsIn(window, nav.GalleryView);
+            Assert.True(strip.Height > 0);
+
+            window.MouseMove(strip.Center);
+            Settle(window);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            var hit = window.InputHitTest(strip.Center) as Visual;
+            Assert.Same(nav.GalleryView, hit?.FindAncestorOfType<GalleryView>(includeSelf: true));
+            Assert.True(BoundsIn(window, main.AltButtonsPanel).Top >= strip.Bottom);
+        });
+
+    [AvaloniaFact]
+    public void AutoHideDockedGallery_Bottom_KeepsTheHoverBarAndShortcutAboveTheStrip()
+        => WithWindow((window, vm, tab) =>
+        {
+            // The hover bar starts tracking the pointer when the main window has its view model.
+            window.ViewModel = vm;
+            Settings.Animation!.DisableFadeAnimation = true;
+            tab.Gallery.Initialize(vm.GallerySettings);
+            vm.GallerySettings.AutoHideDockedGallery.Value = true;
+            tab.Gallery.Switcher.Start(docked: true);
+            var (nav, _) = ShowIn(window, tab);
+            nav.HoverBar.ApplyDetectionArea(isDockedGalleryShown: true);
+            Settle(window);
+            var strip = BoundsIn(nav, nav.GalleryView);
+            var shortcut = BoundsIn(nav, nav.GalleryShortcut.InnerButton);
+            var bar = BoundsIn(nav, nav.HoverBar.BottomBorder);
+
+            Assert.Equal(nav.Bounds.Height, nav.Slot.Bounds.Height);
+            Assert.Equal(strip.Top, shortcut.Bottom, precision: 1);
+            Assert.True(bar.Bottom < shortcut.Top);
+            Assert.Equal(0, nav.GalleryView.Opacity);
+            Assert.False(nav.GalleryView.IsHitTestVisible);
+
+            window.MouseMove(strip.Center);
+            Settle(window);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            Assert.True(nav.GalleryView.IsHitTestVisible);
+            window.MouseMove(shortcut.Center);
+            Settle(window);
+            Assert.Equal(1, nav.GalleryShortcut.Opacity);
+            window.MouseMove(bar.Center);
+            Settle(window);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            Assert.Equal(1, nav.HoverBar.Opacity);
+            window.MouseMove(new Point(200, 30));
+            Settle(window);
+            Assert.Equal(0, nav.GalleryView.Opacity);
+            Assert.False(nav.GalleryView.IsHitTestVisible);
+            Assert.Equal(GalleryMode.Docked, tab.Gallery.ShownMode.Value);
+        });
+
+    [AvaloniaTheory]
+    [InlineData(GalleryDockPosition.Bottom)]
+    [InlineData(GalleryDockPosition.Top)]
+    [InlineData(GalleryDockPosition.Left)]
+    [InlineData(GalleryDockPosition.Right)]
+    public void AutoHideDockedGallery_WithoutFadeButtons_UsesTheDockEdgeAndGivesBackTheViewer(GalleryDockPosition edge)
+        => WithWindow((window, vm, tab) =>
+        {
+            Settings.Animation!.DisableFadeAnimation = true;
+            tab.Gallery.Initialize(vm.GallerySettings);
+            vm.WindowSettings.Gallery.DockPosition.Value = edge;
+            var (nav, _) = ShowIn(window, tab);
+            vm.WindowSettings.ShowBottomBar.Value = true;
+            vm.AppSettings.Activate().ShowFadeButtons.Value = false;
+            tab.Gallery.Switcher.Start(docked: true);
+            Settle(window);
+            var docked = nav.Slot.Bounds.Size;
+            var strip = BoundsIn(nav, nav.GalleryView);
+            Assert.NotEqual(nav.Bounds.Size, docked);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+
+            vm.GallerySettings.AutoHideDockedGallery.Value = true;
+            Settle(window);
+            Assert.Equal(nav.Bounds.Size, nav.Slot.Bounds.Size);
+            Assert.Equal(strip, BoundsIn(nav, nav.GalleryView));
+            Assert.Equal(0, nav.GalleryView.Opacity);
+            Assert.False(nav.GalleryView.IsHitTestVisible);
+            Point AtDepth(double depth) => edge switch
+            {
+                GalleryDockPosition.Top => new Point(250, depth),
+                GalleryDockPosition.Bottom => new Point(250, nav.Bounds.Height - depth),
+                GalleryDockPosition.Left => new Point(depth, 150),
+                _ => new Point(nav.Bounds.Width - depth, 150)
+            };
+            window.MouseMove(AtDepth(159));
+            Settle(window);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            Assert.True(nav.GalleryView.IsHitTestVisible);
+            window.MouseMove(AtDepth(161));
+            Settle(window);
+            Assert.Equal(0, nav.GalleryView.Opacity);
+            Assert.False(nav.GalleryView.IsHitTestVisible);
+            Assert.Equal(nav.Bounds.Size, nav.Slot.Bounds.Size);
+
+            vm.WindowSettings.Gallery.DockedGalleryItemSize.Value = GalleryDefaults.MaxDockedGalleryItemHeight;
+            Settle(window);
+            window.MouseMove(AtDepth(170));
+            Settle(window);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+
+            vm.GallerySettings.AutoHideDockedGallery.Value = false;
+            vm.WindowSettings.Gallery.DockedGalleryItemSize.Value = GalleryDefaults.DefaultDockedGalleryHeight;
+            Settle(window);
+            window.MouseMove(AtDepth(240));
+            Settle(window);
+            Assert.Equal(docked, nav.Slot.Bounds.Size);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            Assert.True(nav.GalleryView.IsHitTestVisible);
+        });
+
+    [AvaloniaFact]
+    public void AutoHideDockedGallery_ExpandAndContract_RestoresAnInteractiveGalleryThenTheHiddenOverlay()
+        => WithWindow((window, vm, tab) =>
+        {
+            Settings.Animation!.DisableGalleryAnimation = true;
+            tab.Gallery.Initialize(vm.GallerySettings);
+            vm.GallerySettings.AutoHideDockedGallery.Value = true;
+            var (nav, _) = ShowIn(window, tab);
+            tab.Gallery.Switcher.Start(docked: true);
+            Settle(window);
+            window.MouseMove(BoundsIn(nav, nav.GalleryView).Center);
+            Settle(window);
+            Assert.True(nav.GalleryView.IsHitTestVisible);
+            Assert.True(nav.GalleryView.Opacity < 1);
+
+            tab.Gallery.Switcher.ToggleExpanded();
+            Settle(window);
+            window.MouseMove(new Point(150, 100));
+            Settle(window);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            Assert.True(nav.GalleryView.IsHitTestVisible);
+            Assert.Equal(nav.Bounds.Size, nav.GalleryView.Bounds.Size);
+
+            tab.Gallery.Switcher.ToggleExpanded();
+            Settle(window);
+            Assert.Equal(0, nav.GalleryView.Opacity);
+            Assert.False(nav.GalleryView.IsHitTestVisible);
+            Assert.Equal(nav.Bounds.Size, nav.Slot.Bounds.Size);
+        });
+
+    [AvaloniaFact]
     public void HoverBar_FollowsWhetherTheGalleryShortcutShows()
         => WithWindow((window, _, tab) =>
         {
@@ -307,7 +492,7 @@ public class NavigableViewTests
         => WithWindowAsync(async (window, vm, tab) =>
         {
             var previous = Keymaps.Current;
-            Keymaps.Replace(Keymap.Empty.Assign(new Keybind(PicView.Avalonia.Input.MouseButton.WheelUp), "ZoomIn"));
+            Keymaps.Replace(Keymap.Empty.Assign(new Keybind(MouseButton.WheelUp), "ZoomIn"));
             try
             {
                 var (nav, viewer) = ShowIn(window, tab);
@@ -356,7 +541,7 @@ public class NavigableViewTests
         => WithWindow((window, _, tab) =>
         {
             var previous = Keymaps.Current;
-            Keymaps.Replace(Keymap.Empty.Assign(new Keybind(PicView.Avalonia.Input.MouseButton.WheelUp), "ZoomIn"));
+            Keymaps.Replace(Keymap.Empty.Assign(new Keybind(MouseButton.WheelUp), "ZoomIn"));
             try
             {
                 var (nav, viewer) = ShowIn(window, tab);

@@ -117,6 +117,8 @@ public static class SettingsSearchIndex
             t.ShowDockedGalleryWhenUiIsHidden, "Show Open Docked Dock Strip");
         Add(SettingKey.HideDockedGallery, t.HideDockedGallery,
             t.Close, "Hide Close Remove Docked Dock Strip");
+        Add(SettingKey.AutoHideDockedGallery, t.AutoHideDockedGallery,
+            "Auto Hide Autohide Docked Gallery Hover Fade Overlay");
         Add(SettingKey.MotionPhotoBadges, t.ShowMotionPhotoBadges,
             t.MotionPhoto, "Badge Live Photo");
         Add(SettingKey.DockedGalleryItemSize, t.DockedGalleryItemSize,

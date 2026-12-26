@@ -7,6 +7,7 @@ using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
 using PicView.Core.Comparison;
 using PicView.Core.DebugTools;
+using PicView.Core.Gallery;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -22,6 +23,7 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
     private readonly TabViewModel _tab;
     private bool _isLoadedOnce;
     private IDisposable? _barPosition;
+    private HoverFadeButtonHandler? _galleryFade;
     private DisposableBag _disposables;
 
     /// <param name="tab">The tab this view shows, which is not always the active one: a view is also created for a
@@ -32,6 +34,7 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
         DataContext = tab;
         InitializeComponent();
         GalleryView.Initialize(tab);
+        GalleryView.AppearanceApplied += ApplyGalleryPlacement;
         Loaded += OnLoaded;
     }
 
@@ -100,6 +103,49 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
         ComparisonBarPosition.Right => Dock.Right,
         _ => Dock.Bottom
     };
+
+    private void ApplyGalleryPlacement(GalleryAppearance appearance)
+    {
+        // Keep the controls at their usual positions beside the strip, even as it fades under the pointer.
+        ContentPanel.OverlayInset = GalleryDockPanel.OverlayInset(appearance);
+        GalleryLayout.OverlaysViewer = appearance.IsOverlay;
+
+        if (appearance.IsOverlay)
+        {
+            _galleryFade ??= new HoverFadeButtonHandler(GalleryView, GalleryLayout, IsNearGallery);
+        }
+        else
+        {
+            _galleryFade?.Dispose();
+            _galleryFade = null;
+        }
+    }
+
+    private bool IsNearGallery(PointerEventArgs e)
+    {
+        var point = e.GetPosition(ContentPanel);
+        var bounds = new Rect(ContentPanel.Bounds.Size);
+        if (!bounds.Contains(point))
+        {
+            return false;
+        }
+
+        // A large thumbnail can make the strip deeper than the hover area. Keep the whole strip reachable.
+        var dock = DockPanel.GetDock(GalleryView);
+        var strip = GalleryView.Bounds;
+        var nearEdge = dock switch
+        {
+            Dock.Left => point.X <= Math.Max(HoverBar.DetectionDepth, strip.Width),
+            Dock.Right => bounds.Right - point.X <= Math.Max(HoverBar.DetectionDepth, strip.Width),
+            Dock.Top => point.Y <= Math.Max(HoverBar.DetectionDepth, strip.Height),
+            _ => bounds.Bottom - point.Y <= Math.Max(HoverBar.DetectionDepth, strip.Height)
+        };
+
+        return nearEdge ||
+               (dock is Dock.Bottom && HoverBar.IsVisible && HoverBar.IsHitTestVisible && HoverBar.Bounds.Contains(point)) ||
+               (dock is Dock.Bottom or Dock.Right && GalleryShortcut.IsVisible &&
+                _tab.ParentWindowContext.AppSettings.ShowFadeButtons && GalleryShortcut.Bounds.Contains(point));
+    }
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
@@ -217,6 +263,8 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
         ContentPanel.RemoveHandler(PointerWheelChangedEvent, OnContentWheelChanged);
         ContentPanel.RemoveHandler(PointerTouchPadGestureMagnifyEvent, OnContentMagnify);
         ContentPanel.RemoveHandler(PinchEvent, OnContentMagnify);
+        GalleryView.AppearanceApplied -= ApplyGalleryPlacement;
+        _galleryFade?.Dispose();
         GalleryView.Dispose();
         _disposables.Dispose();
         _barPosition?.Dispose();

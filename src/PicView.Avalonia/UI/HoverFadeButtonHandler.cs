@@ -16,6 +16,7 @@ public class HoverFadeButtonHandler : IDisposable
     private readonly Control? _childButton;
     private readonly Control _mainButton;
     private readonly Control? _trackingArea;
+    private readonly Func<PointerEventArgs, bool>? _inOverlayZone;
     private CancellationTokenSource? _fadeCts;
     private bool _isInZone;
 
@@ -53,36 +54,48 @@ public class HoverFadeButtonHandler : IDisposable
             RoutingStrategies.Direct, handledEventsToo: true);
     }
 
+    /// <summary>
+    /// Fades an independently enabled overlay. Its ancestor can detect the pointer even while the overlay
+    /// lets input through to the viewer.
+    /// </summary>
+    internal HoverFadeButtonHandler(Control overlay, Control trackingArea, Func<PointerEventArgs, bool> inOverlayZone)
+        : this(overlay, null, trackingArea)
+    {
+        _inOverlayZone = inOverlayZone;
+        overlay.Opacity = 0;
+        overlay.IsHitTestVisible = false;
+    }
+
     private void OnTrackingAreaPointerMoved(object? sender, PointerEventArgs e)
     {
-        // A control that is not hit-testable (e.g., the hover bar with its fade buttons off) isn't shown, as before
-        var isInZone = _mainButton.IsEffectivelyVisible && _mainButton.IsHitTestVisible &&
-                       new Rect(_mainButton.Bounds.Size).Contains(e.GetPosition(_mainButton));
+        var isInZone = _mainButton.IsEffectivelyVisible && (_inOverlayZone?.Invoke(e) ??
+            (_mainButton.IsHitTestVisible && new Rect(_mainButton.Bounds.Size).Contains(e.GetPosition(_mainButton))));
+        SetInZone(isInZone);
+    }
+
+    private void OnTrackingAreaPointerExited(object? sender, PointerEventArgs e) => SetInZone(false);
+
+    private void SetInZone(bool isInZone)
+    {
         if (isInZone == _isInZone)
         {
             return;
         }
 
         _isInZone = isInZone;
-        if (isInZone)
+        if (_inOverlayZone is not null)
         {
-            OnPointerEntered(sender, e);
+            _mainButton.IsHitTestVisible = isInZone;
         }
-        else
+
+        if (!isInZone)
         {
             FadeTo(0, FadeOutDuration);
         }
-    }
-
-    private void OnTrackingAreaPointerExited(object? sender, PointerEventArgs e)
-    {
-        if (!_isInZone)
+        else
         {
-            return;
+            FadeIn();
         }
-
-        _isInZone = false;
-        FadeTo(0, FadeOutDuration);
     }
 
     /// <summary>
@@ -104,9 +117,11 @@ public class HoverFadeButtonHandler : IDisposable
         _childButton.PointerExited += OnPointerExited;
     }
 
-    private void OnPointerEntered(object? sender, PointerEventArgs e)
+    private void OnPointerEntered(object? sender, PointerEventArgs e) => FadeIn();
+
+    private void FadeIn()
     {
-        if (!ShouldShowButton())
+        if (_inOverlayZone is null && !ShouldShowButton())
         {
             SetOpacity(0);
             return;
@@ -117,6 +132,12 @@ public class HoverFadeButtonHandler : IDisposable
 
     private void OnPointerExited(object? sender, PointerEventArgs e)
     {
+        // Disabled buttons can get a pointer exit without ever starting a fade.
+        if (_fadeCts is null)
+        {
+            return;
+        }
+
         // Delay fade-out to ensure pointer is truly outside both parent and child
         _ = Dispatcher.UIThread.Invoke(async () =>
         {
@@ -174,15 +195,16 @@ public class HoverFadeButtonHandler : IDisposable
         var from = control.Opacity;
         if (Math.Abs(from - targetOpacity) < 0.01)
         {
+            control.Opacity = targetOpacity;
             return;
         }
 
         var anim = AnimationsHelper.OpacityAnimation(from, targetOpacity, durationSeconds);
         await anim.RunAsync(control, token).ConfigureAwait(true);
-        // After fade out, ensure fully hidden (in case animation didn't complete)
-        if (Math.Abs(targetOpacity) < 0.01)
+        // A new fade or a change back to an always-visible control owns the opacity after cancellation.
+        if (!token.IsCancellationRequested)
         {
-            control.Opacity = 0;
+            control.Opacity = targetOpacity;
         }
     }
 
@@ -219,6 +241,12 @@ public class HoverFadeButtonHandler : IDisposable
             DebugHelper.LogDebug(nameof(HoverFadeButtonHandler), nameof(Dispose), e);
         }
         
+        if (_inOverlayZone is not null)
+        {
+            _mainButton.Opacity = 1;
+            _mainButton.IsHitTestVisible = true;
+        }
+
         GC.SuppressFinalize(this);
     }
 }

@@ -23,11 +23,13 @@ public class GallerySharedSettingsViewModel
     {
         _coalescedSave = save;
 
+        AutoHideDockedGallery = new BindableReactiveProperty<bool>(Settings.Gallery.AutoHideDockedGallery);
         GalleryItemSpacing = new BindableReactiveProperty<double>(Settings.Gallery.ItemSpacing);
         GalleryLineSpacing = new BindableReactiveProperty<double>(Settings.Gallery.LineSpacing);
         ShowMotionPhotoBadges = new BindableReactiveProperty<bool>(Settings.Gallery.ShowMotionPhotoBadges);
     }
 
+    public BindableReactiveProperty<bool> AutoHideDockedGallery { get; }
     public BindableReactiveProperty<bool> ShowMotionPhotoBadges { get; }
 
     /// <summary>The largest Docked Gallery item size, the limit of a window's docked item size slider.</summary>
@@ -63,6 +65,8 @@ public class GallerySharedSettingsViewModel
             }
 
             // The write-throughs subscribe first, so a later subscriber that reads the record sees the new value (ADR-0020)
+            _coalescedSave.WriteThrough(AutoHideDockedGallery, static value => Settings.Gallery.AutoHideDockedGallery = value);
+
             GalleryItemSpacing.Skip(1).Subscribe(this, static (spacing, self) =>
             {
                 // A spacing below the minimum is not accepted: the slider is put back on the accepted one

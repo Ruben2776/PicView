@@ -49,6 +49,7 @@ public class TranslationViewModel
         Ascending.Value = t.Ascending;
         Authors.Value = t.Authors;
         AutoFitWindow.Value = t.AutoFitWindow;
+        AutoHideDockedGallery.Value = t.AutoHideDockedGallery;
         AutoPlayMotionPhotos.Value = t.AutoPlayMotionPhotos;
         AutoRecognizePanorama.Value = t.AutoRecognizePanorama;
         AutoRotate.Value = t.AutoRotate;
@@ -513,6 +514,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Ascending { get; } = new();
     public BindableReactiveProperty<string?> Authors { get; } = new();
     public BindableReactiveProperty<string?> AutoFitWindow { get; } = new();
+    public BindableReactiveProperty<string?> AutoHideDockedGallery { get; } = new();
     public BindableReactiveProperty<string?> AutoPlayMotionPhotos { get; } = new();
 
     public BindableReactiveProperty<string?> AutoRecognizePanorama { get; } = new();
