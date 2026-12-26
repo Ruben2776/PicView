@@ -28,7 +28,8 @@ public static class SetCursorOnButton
         vm.ClickedButton = ClickedButton.None;
 
         var (control, offset) = Find(window, vm, clicked);
-        if (control is null || Application.Current.DataContext is not CoreViewModel core)
+        if (control is null || Application.Current.DataContext is not CoreViewModel core ||
+            !core.PlatformService.PlacesWindows)
         {
             return;
         }

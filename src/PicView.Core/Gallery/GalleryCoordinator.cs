@@ -1,4 +1,5 @@
 using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 using PicView.Core.MotionPhoto;
 using PicView.Core.Navigation;
 using PicView.Core.Thumbnailing;
@@ -317,7 +318,7 @@ public class GalleryCoordinator : IDisposable
 
     private void SortItems(IReadOnlyList<FileInfo> files)
     {
-        var order = new Dictionary<string, int>(files.Count, StringComparer.OrdinalIgnoreCase);
+        var order = new Dictionary<string, int>(files.Count, FilePaths.Comparer);
         for (var i = 0; i < files.Count; i++)
         {
             order.TryAdd(files[i].FullName, i);
@@ -340,7 +341,7 @@ public class GalleryCoordinator : IDisposable
 
         for (var i = 0; i < a.Count; i++)
         {
-            if (!string.Equals(a[i].FullName, b[i].FullName, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(a[i].FullName, b[i].FullName, FilePaths.Comparison))
             {
                 return false;
             }
@@ -355,7 +356,7 @@ public class GalleryCoordinator : IDisposable
             return false;
         }
 
-        var paths = new HashSet<string>(a.Count, StringComparer.OrdinalIgnoreCase);
+        var paths = new HashSet<string>(a.Count, FilePaths.Comparer);
         foreach (var file in a)
         {
             paths.Add(file.FullName);

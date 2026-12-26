@@ -2,7 +2,7 @@
 <img src="https://d33wubrfki0l68.cloudfront.net/327934f4ff80060e07c17935683ecad27cda8080/ee2bc/assets/images/photoshop_1.png" alt="PicView Logo" height="90">
 </h1>
 
-PicView is a fast, free and fully customizable picture viewer for macOS and Windows 10/11. It supports virtually all image file types, including _(animated)_ `WEBP`, _(animated)_ `GIF`, `SVG`, `AVIF`, `HEIC`, `PSD`, `CBZ` _(Archive)_, `CBR` _(Archive)_, and [many others](#file-support).
+PicView is a fast, free and fully customizable picture viewer for Windows 10/11, macOS and Linux. It supports virtually all image file types, including _(animated)_ `WEBP`, _(animated)_ `GIF`, `SVG`, `AVIF`, `HEIC`, `PSD`, `CBZ` _(Archive)_, `CBR` _(Archive)_, and [many others](#file-support).
 
 Enjoy a clean, free, and fast experience with no annoying pop-ups, and zero tracking. It works out of the box — or you can customize it to your needs.
 
@@ -18,6 +18,7 @@ Enjoy a clean, free, and fast experience with no annoying pop-ups, and zero trac
     </a>
     <img alt="Windows OS" src="https://img.shields.io/badge/OS-Windows%2010/11%2064%20bit-00adef.svg?maxAge=3600&style=flat-square">
     <img alt="macOS" src="https://img.shields.io/badge/OS-macOS-8A2BE2.svg?maxAge=3600&style=flat-square">
+    <img alt="Linux" src="https://img.shields.io/badge/OS-Linux-FCC624.svg?maxAge=3600&style=flat-square">
 </p>
 
 # Downloads
@@ -28,6 +29,8 @@ Enjoy a clean, free, and fast experience with no annoying pop-ups, and zero trac
 [![](https://img.shields.io/badge/macOS-x64-blueviolet?style=flat-square&logo=apple&logoColor=fff)](https://github.com/Ruben2776/PicView/releases/download/5.2.0.1/PicView-5.2.0.1-macOS-x64.dmg)
 
 [Latest releases at PicView.org](https://picview.org/download)
+
+Linux: a `.deb` for Ubuntu 24.04, Debian 13 and newer, and a `.tar.gz` for other distributions. [How to install them](../docs/linux.md#installing)
 
 Scoop:
 ```cmd

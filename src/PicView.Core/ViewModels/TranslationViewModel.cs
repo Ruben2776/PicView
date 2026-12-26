@@ -146,6 +146,7 @@ public class TranslationViewModel
         File.Value = string.Concat(t.File[0].ToString().ToUpper(CultureInfo.CurrentCulture), t.File.AsSpan(1));
         Files.Value = string.Concat(t.Files[0].ToString().ToLower(CultureInfo.CurrentCulture), t.Files.AsSpan(1));
         FileAssociations.Value = t.FileAssociations;
+        FileAssociationsNeedInstall.Value = t.FileAssociationsNeedInstall;
         FileConversion.Value = t.FileConversion;
         FileCopyPath.Value = t.FileCopyPath;
         FileCut.Value = t.Cut;
@@ -472,6 +473,8 @@ public class TranslationViewModel
         WindowManagement.Value = t.WindowManagement;
         WindowMargin.Value = t.WindowMargin;
         WindowScaling.Value = t.WindowScaling;
+        WindowSystem.Value = t.WindowSystem;
+        WindowSystemAppliesNextStart.Value = t.WindowSystemAppliesNextStart;
         Zoom.Value = t.Zoom;
         ZoomIn.Value = t.ZoomIn;
         ZoomOut.Value = t.ZoomOut;
@@ -611,6 +614,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Favorites { get; } = new();
     public BindableReactiveProperty<string?> File { get; } = new();
     public BindableReactiveProperty<string?> FileAssociations { get; } = new();
+    public BindableReactiveProperty<string?> FileAssociationsNeedInstall { get; } = new();
     public BindableReactiveProperty<string?> FileConversion { get; } = new();
     public BindableReactiveProperty<string?> FileCopyPath { get; } = new();
     public BindableReactiveProperty<string?> FileCut { get; } = new();
@@ -937,6 +941,8 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> WindowManagement { get; } = new();
     public BindableReactiveProperty<string?> WindowMargin { get; } = new();
     public BindableReactiveProperty<string?> WindowScaling { get; } = new();
+    public BindableReactiveProperty<string?> WindowSystem { get; } = new();
+    public BindableReactiveProperty<string?> WindowSystemAppliesNextStart { get; } = new();
     public BindableReactiveProperty<string?> Zoom { get; } = new();
     public BindableReactiveProperty<string?> ZoomIn { get; } = new();
     public BindableReactiveProperty<string?> ZoomOut { get; } = new();

@@ -963,6 +963,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Load_InDateOrder_NotFollowing_ListsAFileWithNoDateTakenByItsCreationTime()
     {
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "Linux does not let a program set when a file was created");
         ComposeServices(takenDates: new FakeFileDates());
         CreateDatedFiles();
         // Written before every file was created, which the file manager's date would put first

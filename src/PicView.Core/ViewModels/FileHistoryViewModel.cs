@@ -1,4 +1,5 @@
 using ObservableCollections;
+using PicView.Core.FileHandling;
 using PicView.Core.FileHistory;
 using R3;
 using PicView.Core.Keybindings;
@@ -166,13 +167,13 @@ public class FileHistoryViewModel
     }
 
     private static bool IsCurrent(string path, string? currentPath) =>
-        currentPath is not null && string.Equals(path, currentPath, StringComparison.OrdinalIgnoreCase);
+        currentPath is not null && string.Equals(path, currentPath, FilePaths.Comparison);
 
     private static int IndexOfPath(Entry[] source, string path)
     {
         for (var i = 0; i < source.Length; i++)
         {
-            if (string.Equals(source[i].Path, path, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(source[i].Path, path, FilePaths.Comparison))
             {
                 return i;
             }
@@ -186,7 +187,7 @@ public class FileHistoryViewModel
     {
         for (var i = start; i < list.Count; i++)
         {
-            if (string.Equals(list[i].FilePath.CurrentValue, path, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(list[i].FilePath.CurrentValue, path, FilePaths.Comparison))
             {
                 return i;
             }

@@ -36,7 +36,7 @@ public class FileWatcherService(
     // Maps Directory Path -> (Watch, Subscribers)
     private readonly
         ConcurrentDictionary<string, (IFolderWatch Watch, IDisposable Subscription,
-            List<WeakReference<TabViewModel>> Subscribers)> _watchers = new(StringComparer.OrdinalIgnoreCase);
+            List<WeakReference<TabViewModel>> Subscribers)> _watchers = new(FilePaths.Comparer);
 
     public void Watch(TabViewModel tab, string? directory = null)
     {
@@ -84,8 +84,10 @@ public class FileWatcherService(
                 return;
             }
 
-            var (watch, subscription) = StartWatch(directory);
-            _watchers[directory] = (watch, subscription, [new WeakReference<TabViewModel>(tab)]);
+            if (TryStartWatch(directory) is var (watch, subscription))
+            {
+                _watchers[directory] = (watch, subscription, [new WeakReference<TabViewModel>(tab)]);
+            }
         }
     }
 
@@ -117,9 +119,30 @@ public class FileWatcherService(
                 subscription.Dispose();
                 watch.Dispose();
 
-                var (newWatch, newSubscription) = StartWatch(directory);
-                _watchers[directory] = (newWatch, newSubscription, subscribers);
+                if (TryStartWatch(directory) is var (newWatch, newSubscription))
+                {
+                    _watchers[directory] = (newWatch, newSubscription, subscribers);
+                }
+                else
+                {
+                    _watchers.TryRemove(directory, out _);
+                }
             }
+        }
+    }
+
+    // Null when the system gives no watch, as Linux does once the user's programs have used up theirs. The tabs browse
+    // the folder all the same, and only miss what happens in it
+    private (IFolderWatch Watch, IDisposable Subscription)? TryStartWatch(string directory)
+    {
+        try
+        {
+            return StartWatch(directory);
+        }
+        catch (IOException exception)
+        {
+            DebugHelper.LogDebug(nameof(FileWatcherService), nameof(TryStartWatch), exception);
+            return null;
         }
     }
 

@@ -245,7 +245,7 @@ public sealed class SecondaryWindowOpener(
         var height = window.Bounds.Height > 0 ? window.Bounds.Height : window.Height;
         RememberedPlacement.Remember(properties, new WindowBounds(width, height, window.Position.X,
             window.Position.Y, window.WindowState is WindowState.Maximized,
-            window.WindowState is WindowState.Minimized), window.CanResize);
+            window.WindowState is WindowState.Minimized), window.CanResize, WindowFunctions.PlacesWindows);
     }
 
     private void Show(Window window, WindowOwner owner)

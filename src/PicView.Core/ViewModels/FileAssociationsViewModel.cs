@@ -10,10 +10,16 @@ namespace PicView.Core.ViewModels;
 /// </summary>
 public class FileAssociationsViewModel : IDisposable
 {
-    public FileAssociationsViewModel()
+    private readonly Func<IEnumerable<FileTypeGroup>> _readFileTypes;
+
+    /// <param name="readFileTypes">Gives the file types to choose from, asked again on a reset; null for the common
+    /// ones.</param>
+    public FileAssociationsViewModel(Func<IEnumerable<FileTypeGroup>>? readFileTypes = null)
     {
+        _readFileTypes = readFileTypes ?? FileTypeGroupHelper.GetFileTypes;
+
         // Create file type groups and populate with data
-        FileTypeGroups.AddRange(FileTypeGroupHelper.GetFileTypes());
+        FileTypeGroups.AddRange(_readFileTypes());
 
         // CanExecute as observable
         var canExecute = IsProcessing
@@ -113,7 +119,7 @@ public class FileAssociationsViewModel : IDisposable
 
     private void ResetFileTypesToDefault()
     {
-        var defaultGroups = FileTypeGroupHelper.GetFileTypes();
+        var defaultGroups = _readFileTypes().ToArray();
         var currentGroups = FileTypeGroups.ToArray();
 
         foreach (var group in currentGroups)

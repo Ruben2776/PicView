@@ -1,3 +1,5 @@
+using PicView.Core.FileHandling;
+
 namespace PicView.Core.Thumbnailing;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace PicView.Core.Thumbnailing;
 /// </summary>
 internal sealed class TileThumbnailStore(long budgetInBytes)
 {
-    private readonly Dictionary<string, LinkedListNode<Entry>> _nodes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, LinkedListNode<Entry>> _nodes = new(FilePaths.Comparer);
     private readonly LinkedList<Entry> _order = new(); // first is the most recently used
     private readonly Lock _lock = new();
     private long _bytes;

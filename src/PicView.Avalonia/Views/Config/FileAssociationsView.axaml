@@ -44,7 +44,18 @@
                     Padding="6"
                     Text="{Binding Translation.FileAssociations.Value}"
                     Width="300"
-                    x:Name="KeyBindingsButton" />
+                    x:Name="OpenButton" />
+                <TextBlock
+                    Classes="txt"
+                    HorizontalAlignment="Center"
+                    IsVisible="False"
+                    Margin="0,12,0,0"
+                    MaxWidth="300"
+                    Text="{CompiledBinding Translation.FileAssociationsNeedInstall.Value,
+                                           Mode=OneWay}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap"
+                    x:Name="NeedInstallText" />
             </StackPanel>
         </Border>
     </StackPanel>

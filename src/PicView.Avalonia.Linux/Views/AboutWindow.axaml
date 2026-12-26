@@ -12,7 +12,8 @@
     <Border
         BorderBrush="{DynamicResource WindowBorderColor}"
         BorderThickness="1"
-        CornerRadius="8">
+        CornerRadius="8"
+        x:Name="ParentBorder">
         <Panel>
 
             <DockPanel

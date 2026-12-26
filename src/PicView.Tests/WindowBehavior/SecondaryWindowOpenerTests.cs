@@ -25,6 +25,7 @@ public class SecondaryWindowOpenerTests
 
     public SecondaryWindowOpenerTests()
     {
+        SetDefaults();
         _mainWindow = new TestMainWindow(new NoOpModeAdapter());
         // Avalonia refuses to show a window owned by a window that is not visible yet
         _mainWindow.Show();

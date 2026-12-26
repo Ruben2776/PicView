@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Core.ViewModels;
@@ -14,6 +15,7 @@ public partial class SingleImageResizeWindow : GenericWindow, IToolWindowShell
     {
         DataContext = viewModel;
         InitializeComponent();
+        ThemeManager.ApplyBackdrop(this, ParentBorder);
         Loaded += OnLoaded;
     }
 

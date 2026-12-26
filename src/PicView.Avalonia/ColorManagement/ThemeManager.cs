@@ -10,6 +10,7 @@ using Avalonia.Styling;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.ColorHandling;
 using PicView.Core.ViewModels;
+using R3;
 
 namespace PicView.Avalonia.ColorManagement;
 public static class ThemeManager
@@ -93,6 +94,12 @@ public static class ThemeManager
     public const string BackdropMicaClass = "backdrop-mica";
 
     /// <summary>
+    /// The style class, styled in the Window theme, that paints a window the desktop made see-through in place of the
+    /// material its backdrop asks for (<see cref="LacksItsMaterial"/>).
+    /// </summary>
+    public const string BackdropMissingClass = "backdrop-missing";
+
+    /// <summary>
     /// The style class, styled in the Window theme, that tints the blur light. Windows carry it in the light theme, next
     /// to the class of their backdrop. The glass theme shares the light theme's variant but keeps the dark tint, which
     /// its white text needs.
@@ -105,14 +112,16 @@ public static class ThemeManager
     public static bool HasBackdropEffect => WindowBackdrops.HasEffect(WindowBackdrops.Current);
 
     /// <summary>
-    /// The view each tool window paints its background with, and the tool window background laid over it while the
-    /// window has no backdrop material. Weak, so a closed window is not kept.
+    /// What is painted behind the content of each window that was given a backdrop. Weak, so a closed window is not kept.
     /// </summary>
-    private static readonly ConditionalWeakTable<Window, ToolWindowBackground> ToolWindowBackgrounds = new();
+    private static readonly ConditionalWeakTable<Window, WindowBackground> WindowBackgrounds = new();
 
-    private sealed class ToolWindowBackground(Control view)
+    private sealed class WindowBackground
     {
-        public Control View { get; } = view;
+        /// <summary>
+        /// The view a tool window paints its background with; null for a Main Window.
+        /// </summary>
+        public Control? View { get; set; }
 
         /// <summary>
         /// Takes the tool window background off again, back to whatever the view was given in XAML or code.
@@ -130,13 +139,26 @@ public static class ThemeManager
     /// <remarks>Call after <c>InitializeComponent</c>, on the UI thread.</remarks>
     public static void ApplyBackdrop(Window window, Control view)
     {
-        if (ToolWindowBackgrounds.TryGetValue(window, out var previous))
+        var background = BackgroundOf(window);
+        background.Override?.Dispose();
+        background.Override = null;
+        background.View = view;
+        ApplyBackdrop(window);
+    }
+
+    private static WindowBackground BackgroundOf(Window window)
+    {
+        if (WindowBackgrounds.TryGetValue(window, out var known))
         {
-            previous.Override?.Dispose();
+            return known;
         }
 
-        ToolWindowBackgrounds.AddOrUpdate(window, new ToolWindowBackground(view));
-        ApplyBackdrop(window);
+        var background = new WindowBackground();
+        WindowBackgrounds.Add(window, background);
+        // The backdrop the window really got is known once it has asked the desktop, and told again when that changes
+        window.GetPropertyChangedObservable(TopLevel.ActualTransparencyLevelProperty)
+            .ToObservable().Subscribe(window, static (_, w) => PaintBackground(w));
+        return background;
     }
 
     /// <summary>
@@ -151,24 +173,38 @@ public static class ThemeManager
         window.Classes.Set(BackdropTransparentClass, backdrop == WindowBackdrop.Transparent);
         window.Classes.Set(BackdropMicaClass, backdrop == WindowBackdrop.Mica);
         window.Classes.Set(BackdropLightClass, CurrentTheme is ThemeChoice.Light);
+        PaintBackground(window);
+    }
 
-        if (!ToolWindowBackgrounds.TryGetValue(window, out var background))
-        {
-            return;
-        }
+    private static void PaintBackground(Window window)
+    {
+        var lacksItsMaterial = LacksItsMaterial(window);
+        window.Classes.Set(BackdropMissingClass, lacksItsMaterial);
 
+        var background = BackgroundOf(window);
         background.Override?.Dispose();
         background.Override = null;
-        if (WindowBackdrops.HasEffect(backdrop) || BackgroundPropertyOf(background.View) is not { } property)
+        // Without a material behind it, a tool window needs a background of its own to be readable
+        if (HasBackdropEffect && !lacksItsMaterial ||
+            background.View is not { } view || BackgroundPropertyOf(view) is not { } property)
         {
             return;
         }
 
         // Above the local value, so what the view sets for itself (a theme resource, or the glass or light
         // theme's brush from code) stays underneath and comes back when a backdrop material is chosen again
-        background.Override = background.View.SetValue(property, BackgroundManager.GetToolWindowBg(),
+        background.Override = view.SetValue(property, BackgroundManager.GetToolWindowBg(),
             BindingPriority.Animation);
     }
+
+    /// <summary>
+    /// Whether the desktop gave the window a see-through background in place of the material its backdrop asks for, as
+    /// Linux desktops that do not blur (<see cref="PicView.Core.IPlatform.IPlatformSpecificService.GivesBackdrops"/>).
+    /// </summary>
+    private static bool LacksItsMaterial(Window window) =>
+        HasBackdropEffect &&
+        window.ActualTransparencyLevel == WindowTransparencyLevel.Transparent &&
+        Application.Current?.DataContext is CoreViewModel { PlatformService.GivesBackdrops: false };
 
     private static StyledProperty<IBrush?>? BackgroundPropertyOf(Control control) => control switch
     {

@@ -1,5 +1,6 @@
 
 using System.Runtime.InteropServices;
+using PicView.Core.FileHandling;
 
 namespace PicView.Core.Navigation;
 
@@ -46,7 +47,7 @@ public sealed record FolderChange(
     public static string? PathInRenamedFolder(string path, string oldFolder, string newFolder)
     {
         var prefix = Path.TrimEndingDirectorySeparator(oldFolder) + Path.DirectorySeparatorChar;
-        return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        return path.StartsWith(prefix, FilePaths.Comparison)
             ? Path.Join(newFolder.AsSpan(), path.AsSpan(prefix.Length))
             : null;
     }

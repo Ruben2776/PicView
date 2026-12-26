@@ -107,6 +107,8 @@ public static class SettingsSearchIndex
             t.WindowManagement, "Escape Exit Close");
         Add(SettingKey.EscLeavesFullscreen, t.EscLeavesFullscreen,
             t.WindowManagement, t.Fullscreen, "Escape Exit Restore");
+        Add(SettingKey.WindowSystem, t.WindowSystem,
+            t.Auto, "Linux X11 Wayland XWayland Xorg Display");
 
         // Gallery
         StartCategory(SettingsCategory.Gallery, t.GallerySettings);

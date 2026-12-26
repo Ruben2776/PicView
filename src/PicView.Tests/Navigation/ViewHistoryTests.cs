@@ -30,11 +30,11 @@ public class ViewHistoryTests
     }
 
     [Fact]
-    public void Record_SamePathInAnotherCase_IsARepeat()
+    public void Record_SamePathInAnotherCase_IsARepeatUnlessItIsAnother()
     {
         _history.Record(ViewHistoryEntry.ForFile(@"C:\Pics\A.jpg"));
 
-        Assert.False(_history.Record(ViewHistoryEntry.ForFile(@"c:\pics\a.jpg")));
+        Assert.Equal(OperatingSystem.IsLinux(), _history.Record(ViewHistoryEntry.ForFile(@"c:\pics\a.jpg")));
     }
 
     [Fact]
@@ -514,14 +514,15 @@ public class ViewHistoryTests
     }
 
     [Fact]
-    public void Rename_IgnoresCase_AndNeverMatchesAPathThatOnlyContainsTheOld()
+    public void Rename_TakesCaseAsTheSystemDoes_AndNeverMatchesAPathThatOnlyContainsTheOld()
     {
         _history.Record(ViewHistoryEntry.ForFile(PathOf("A.jpg")));
         _history.Record(ViewHistoryEntry.ForFile(PathOf("a.jpg.bak")));
 
         _history.Rename(PathOf("a.jpg"), PathOf("z.jpg"));
 
-        Assert.Equal(["z.jpg", "a.jpg.bak"], Names());
+        // On Linux A.jpg is another file
+        Assert.Equal([OperatingSystem.IsLinux() ? "A.jpg" : "z.jpg", "a.jpg.bak"], Names());
     }
 
     [Fact]

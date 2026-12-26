@@ -458,6 +458,7 @@ public class MetadataReaderTests
     [Fact]
     public void Read_LockedFile_IsNone()
     {
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "Linux does not stop others from using a file that is open");
         var path = WriteImage(".jpg", MagickFormat.Jpeg);
         try
         {

@@ -2,6 +2,7 @@
 using PicView.Core.BatchResize;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
+using PicView.Core.FileHandling;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -642,7 +643,7 @@ public class ResizeImageViewModel : IDisposable
     // Whether the save wrote another file than the one the tab shows. A copy picked onto that file was written over it
     private static bool IsCopyOfShownImage(TabViewModel tab, ShownFileWrite write, WriteResult result) =>
         result.Outcome is WriteOutcome.Written && write.Destination is WriteDestination.Copy &&
-        !string.Equals(result.WrittenPath, tab.FileInfo.CurrentValue?.FullName, StringComparison.OrdinalIgnoreCase);
+        !string.Equals(result.WrittenPath, tab.FileInfo.CurrentValue?.FullName, FilePaths.Comparison);
 
     // Asks again for a Size Estimate that a save stopped, when the save left the image and settings as they were
     private void RequestMissingEstimate()

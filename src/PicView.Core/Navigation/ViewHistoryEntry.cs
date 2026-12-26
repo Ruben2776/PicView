@@ -1,3 +1,4 @@
+using PicView.Core.FileHandling;
 using PicView.Core.Models;
 
 namespace PicView.Core.Navigation;
@@ -61,7 +62,7 @@ public readonly record struct ViewHistoryEntry(
     public string? FilePath => Kind is ViewHistoryKind.SingleImage ? null : Path;
 
     /// <summary>
-    /// Whether both entries show the same thing. Paths compare ignoring case, as the file list does.
+    /// Whether both entries show the same thing. Paths compare as <see cref="FilePaths"/> does, like the file list.
     /// </summary>
     public bool Matches(in ViewHistoryEntry other)
     {
@@ -74,8 +75,8 @@ public readonly record struct ViewHistoryEntry(
         return Kind switch
         {
             ViewHistoryKind.File => Page == other.Page &&
-                                    string.Equals(Path, other.Path, StringComparison.OrdinalIgnoreCase),
-            ViewHistoryKind.ArchivePage => string.Equals(Path, other.Path, StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(Path, other.Path, FilePaths.Comparison),
+            ViewHistoryKind.ArchivePage => string.Equals(Path, other.Path, FilePaths.Comparison) &&
                                            string.Equals(ArchiveEntry, other.ArchiveEntry, StringComparison.Ordinal),
             // A Single Image is the model it keeps, and a download is also the same one again at the same URL
             ViewHistoryKind.SingleImage => ReferenceEquals(Model, other.Model) ||

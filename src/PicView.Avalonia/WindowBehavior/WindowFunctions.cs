@@ -74,8 +74,16 @@ public static class WindowFunctions
     #region Window Size and Position
 
     /// <summary>
+    /// Whether the window system lets PicView place its windows and tells where they are; see
+    /// <see cref="PicView.Core.IPlatform.IPlatformSpecificService.PlacesWindows"/>.
+    /// </summary>
+    public static bool PlacesWindows =>
+        (Application.Current?.DataContext as CoreViewModel)?.PlatformService?.PlacesWindows ?? true;
+
+    /// <summary>
     /// Remembers the window's size and position in its Window Settings when it is in Normal mode. A window in another
-    /// mode, or one the operating system shows in another state, keeps the last Normal ones.
+    /// mode, or one the operating system shows in another state, keeps the last Normal ones. Where a window cannot tell
+    /// where it is, only its size is remembered.
     /// </summary>
     public static void RememberBounds(Window window)
     {
@@ -99,8 +107,10 @@ public static class WindowFunctions
                 return;
             }
 
-            vm.WindowSettings.Bounds = new NormalBounds(window.Position.X, window.Position.Y, window.Bounds.Width,
-                window.Bounds.Height);
+            var (left, top) = PlacesWindows
+                ? (window.Position.X, window.Position.Y)
+                : (vm.WindowSettings.Bounds.Left, vm.WindowSettings.Bounds.Top);
+            vm.WindowSettings.Bounds = new NormalBounds(left, top, window.Bounds.Width, window.Bounds.Height);
         }
     }
 
@@ -133,8 +143,15 @@ public static class WindowFunctions
             }
 
             var bounds = vm.WindowSettings.Bounds;
-            window.Width = bounds.Width;
-            window.Height = bounds.Height;
+            var (width, height) = (bounds.Width, bounds.Height);
+            if (window.UsableArea is { } area && ScreenSize.IsRealSize(area.Width, area.Height))
+            {
+                width = Math.Min(width, area.Width);
+                height = Math.Min(height, area.Height);
+            }
+
+            window.Width = width;
+            window.Height = height;
             PlaceFromSettings(window);
         }
     }
@@ -217,6 +234,7 @@ public static class WindowFunctions
     /// </summary>
     public static void WindowDragBehavior(MainWindow window, PointerPressedEventArgs e)
     {
+        window.WindowFitter.OnDraggedByUser();
         window.BeginMoveDrag(e);
     }
 

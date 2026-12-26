@@ -18,6 +18,8 @@ public class SvgFallbackTests : IDisposable
 
     private readonly List<string> _tempFiles = [];
 
+    public SvgFallbackTests() => SetDefaults();
+
     public void Dispose()
     {
         foreach (var file in _tempFiles)

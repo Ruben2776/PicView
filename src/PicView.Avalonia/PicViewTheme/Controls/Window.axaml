@@ -15,6 +15,11 @@
             <ControlTemplate>
                 <Panel>
                     <Border IsHitTestVisible="False" Name="PART_TransparencyFallback" />
+                    <Border
+                        Background="{DynamicResource WindowFallbackColor}"
+                        IsHitTestVisible="False"
+                        IsVisible="False"
+                        Name="PART_MissingBackdrop" />
                     <VisualLayerManager>
                         <Panel>
                             <ExperimentalAcrylicBorder IsHitTestVisible="False" Name="PART_AcrylicBorder">
@@ -61,8 +66,13 @@
         <Style Selector="^.backdrop-mica">
             <Setter Property="TransparencyLevelHint" Value="Mica" />
         </Style>
-        <Style Selector="^.backdrop-transparent /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-none /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-mica /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
+        <Style Selector="^.backdrop-transparent /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-none /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-mica /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder, ^.backdrop-missing /template/ ExperimentalAcrylicBorder#PART_AcrylicBorder">
             <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <!--  Set by ThemeManager when the desktop made the window see-through instead of giving it the material asked for  -->
+        <Style Selector="^.backdrop-missing /template/ Border#PART_MissingBackdrop">
+            <Setter Property="IsVisible" Value="True" />
         </Style>
     </ControlTheme>
 </ResourceDictionary>

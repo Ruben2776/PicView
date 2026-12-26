@@ -79,7 +79,7 @@ public class SideBySidePairTests
     }
 
     [Fact]
-    public void IndexOf_DifferentCase_FindsTheFile()
+    public void IndexOf_DifferentCase_FindsTheFileUnlessItIsAnother()
     {
         // Arrange
         var files = new List<FileInfo>
@@ -89,7 +89,8 @@ public class SideBySidePairTests
         };
 
         // Act & Assert
-        Assert.Equal(1, SideBySidePair.IndexOf(files, new FileInfo("/pics/b.JPG")));
+        Assert.Equal(OperatingSystem.IsLinux() ? null : 1,
+            SideBySidePair.IndexOf(files, new FileInfo("/pics/b.JPG")));
     }
 
     [Fact]

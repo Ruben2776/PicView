@@ -1,9 +1,11 @@
 # Linux
 
-Linux support is a preview and mostly untested. The `Release PicView Linux (preview)` workflow is started by hand,
-builds the x64 and arm64 release tarballs and uploads them to the workflow run.
+PicView runs on x64 and arm64 Linux with glibc 2.38 or newer: Ubuntu 24.04, Debian 13, Fedora 39 and anything later.
+It works on Wayland and on X11. It is tested on GNOME.
 
-The `Build PicView Linux` workflow builds packages for every push/PR to `dev` and uploads them as workflow artifacts:
+The `Release PicView Linux` workflow is started by hand, builds the x64 and arm64 packages of a release and uploads them
+to the workflow run. The `Build PicView Linux` workflow runs for every push/PR to `dev`: it runs the tests, builds the
+packages, installs both, starts the installed PicView on X11 and on Wayland, and uploads the packages as workflow artifacts:
 
 | Artifact | Description |
 | --- | --- |
@@ -17,13 +19,13 @@ Requirements: .NET 11 SDK. Native AOT (the default) additionally needs a C toolc
 `gcc`, `binutils`); building a `.deb` needs `dpkg-deb`.
 
 ```bash
-bash Build/Build-Avalonia.Linux.sh --platform x64 --output Build/PicView-v5.3.1-linux-x64
+bash Build/Build-Avalonia.Linux.sh --platform x64 --output Build/PicView-v6.0.0-linux-x64
 ```
 
 This produces:
 
-- `Build/PicView-v5.3.1-linux-x64/` – the publish output (including `install.sh`, `picview.desktop.in`, `icons/`)
-- `Build/PicView-v5.3.1-linux-x64.tar.gz`
+- `Build/PicView-v6.0.0-linux-x64/` – the publish output (including `install.sh`, `picview.desktop.in`, `icons/`)
+- `Build/PicView-v6.0.0-linux-x64.tar.gz`
 - `Build/picview_<version>_amd64.deb`
 
 Options:
@@ -37,47 +39,80 @@ Motion-photo playback uses the optional `picview-ffmpeg` library. Build it for t
 `Build/Build-FFmpegNative.ps1 -Targets linux-x64`; it is picked up from `Build/ffmpeg-native/linux-<platform>/`
 automatically. Without it, motion photos degrade to still images. The CI workflow builds and caches it.
 
+The `.deb` names the libraries PicView opens in `Depends`. PicView opens them by name while it runs, so no tool finds them:
+a new one has to be added to `Build/Build-Avalonia.Linux.sh` by hand. The needed glibc version is read from the built files.
+
 ## Installing
 
-Debian package:
+Debian package, for Ubuntu, Debian and their relatives:
 
 ```bash
-sudo apt install ./picview_5.3.1~development-build_amd64.deb
+sudo apt install ./picview_6.0.0_amd64.deb
 ```
 
-Portable tarball:
+Tarball, for every distribution, installed for the current user:
 
 ```bash
-tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
-./PicView-v5.3.1-development-build-linux-x64/install.sh
-# remove with:
-# ./PicView-v5.3.1-development-build-linux-x64/install.sh --uninstall
+tar -xzf PicView-v6.0.0-linux-x64.tar.gz
+./PicView-v6.0.0-linux-x64/install.sh
 ```
 
-## Status and known limitations
+To update, install the newer package the same way; the settings stay. PicView does not update itself on Linux: **Check for
+updates** opens https://picview.org/download when there is a newer version. To remove it, run `sudo apt remove picview`, or
+`install.sh --uninstall` from the extracted folder.
 
-- Verified on X11 (including under Xvfb); Wayland has not been tested yet.
-- In-app updating is not implemented on Linux yet. When a newer version is found, Check for updates opens
-  https://picview.org/download instead.
-- Desktop integration implemented on Linux:
-  - Delete (move to the freedesktop.org trash, following `XDG_DATA_HOME`) and permanent delete.
-  - **Open with**: lists installed applications that declare the file's MIME type in their `.desktop` entry
-    (found with `xdg-mime` and the XDG application directories) and launches them with the entry's `Exec`
-    command. "Open with default app" uses `xdg-open`.
-  - **File properties**: asks the desktop's file manager to show the item's properties through the
-    `org.freedesktop.FileManager1` D-Bus interface (Nautilus, Nemo, Caja, Dolphin, Thunar, PCManFM and others).
-  - **Set as wallpaper**: GNOME-based desktops (`gsettings`), KDE Plasma, Xfce, LXDE/LXQt and Deepin.
-  - **Set as lock screen**: GNOME, Cinnamon, MATE and Deepin where the desktop exposes it through
-    `gsettings`; other desktops report unsupported.
-  - **Printing**: printers, the default printer and paper sizes are read from CUPS through `libcups.so.2`
-    (PPD `PageSize` options), and jobs are submitted as PDF with `cupsPrintFile`. When `libcups` is missing
-    the Print window still offers Save as PDF.
-  - **Cut** falls back to copying the file, matching macOS. Moving the pointer uses X11 `XWarpPointer`
-    and is a no-op on pure Wayland sessions.
+PicView also runs from the extracted folder without installing. **File associations** needs an installed PicView, since
+the desktop finds a program by its menu entry.
+
+## Settings
+
+The settings are in `~/.config/Ruben2776/PicView/Config` (under `$XDG_CONFIG_HOME` when it is set), or in the `Config`
+folder next to the program when that was chosen in the settings.
+
+## Wayland and X11
+
+PicView uses Wayland when the desktop does. On a Wayland desktop, **Settings > Window > Window system** can make it use X11
+instead, from the next start. Wayland does not let a program place its windows, know where they are, or keep them on top, so
+there:
+
+- **Keep window centered** is not offered, and windows open where the desktop puts them.
+- **Stay on top of other windows** does nothing; the desktop's own window menu may offer it.
+- The pointer is not moved along with the toolbar buttons when the window changes its size.
+
+Where the desktop does not blur what is behind a window, PicView's windows get a solid background. The image window is
+see-through only when **Settings > Appearance > Window background** is set to **Transparent**.
+
+## Desktop integration
+
+- Delete (move to the freedesktop.org trash, following `XDG_DATA_HOME`) and permanent delete.
+- **Open with**: lists installed applications that declare the file's MIME type in their `.desktop` entry
+  (found with `xdg-mime` and the XDG application directories) and launches them with the entry's `Exec`
+  command. "Open with default app" uses `xdg-open`.
+- **File properties**: asks the desktop's file manager to show the item's properties through the
+  `org.freedesktop.FileManager1` D-Bus interface (Nautilus, Nemo, Caja, Dolphin, Thunar, PCManFM and others).
+- **File associations**: chooses the types PicView opens by default, through `xdg-mime` and the user's `mimeapps.list`.
+- **Set as wallpaper**: GNOME, Cinnamon, MATE (`gsettings`) and KDE Plasma take the chosen style (fill, fit, stretch,
+  center, tile); Xfce, LXDE, LXQt and Deepin use their own. An edited or converted picture is kept in
+  `~/.local/share/backgrounds`, so it is still there after a restart.
+- **Set as lock screen**: GNOME, Cinnamon, MATE and Deepin where the desktop exposes it through
+  `gsettings`; other desktops report unsupported.
+- **Printing**: printers, the default printer and paper sizes are read from CUPS through `libcups.so.2`
+  (PPD `PageSize` options), and jobs are submitted as PDF with `cupsPrintFile`. When `libcups` is missing
+  the Print window still offers Save as PDF.
+- **Cut** puts the file on the clipboard with the marks GNOME, Cinnamon, MATE, Xfce and KDE file managers read, so
+  pasting there moves it.
 - **7z and cb7 archives** are extracted with a 7-Zip compatible command line tool found on `PATH` (`7zz`, `7z`
   or `7za`, for example from the `7zip` or `p7zip-full` package). Without one, these archives cannot be opened.
   Other archive formats are read in-app.
-  - **Shell thumbnails**: reads the thumbnails the desktop has already cached following the freedesktop.org
-    thumbnail specification (`$XDG_CACHE_HOME/thumbnails`, validated against the file's URI and modification
-    time). PicView does not generate cache entries itself; missing or stale ones fall back to the built-in decoders.
-- Still stubbed on Linux: taskbar progress and file association registration.
+- **New and deleted pictures** show up while a folder is open. Linux limits how many folder watches a user's programs may
+  have (`fs.inotify.max_user_instances`, often 128). When other programs have used them all, PicView still opens and
+  browses, but shows such changes only after opening the folder again.
+- **Shell thumbnails**: reads the thumbnails the desktop has already cached following the freedesktop.org
+  thumbnail specification (`$XDG_CACHE_HOME/thumbnails`, validated against the file's URI and modification
+  time). PicView does not generate cache entries itself; missing or stale ones fall back to the built-in decoders.
+
+## Not on Linux
+
+- Progress on the taskbar button.
+- Following the file manager's sorting, as no Linux file manager tells it.
+- Updating from inside PicView.

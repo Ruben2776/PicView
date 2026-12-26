@@ -69,10 +69,14 @@ public static class SettingsManager
             Configuration ??= new SettingsConfiguration();
             _settingsFileLoaded = false;
             ConfigFolders.ResolveAtStartup();
-            ConfigFolders.AdoptMissingFiles();
+            if (!OperatingSystem.IsLinux())
+            {
+                ConfigFolders.AdoptMissingFiles();
+            }
 
             var info = new FileInfo(Configuration.FilePath);
-            if (info.Exists && info.Length > 0)
+            var exists = info.Exists && info.Length > 0;
+            if (exists)
             {
                 var bytes = File.ReadAllBytes(info.FullName);
                 var settings = JsonSerializer.Deserialize<AppSettings>(
@@ -84,6 +88,15 @@ public static class SettingsManager
             {
                 // Fallback to defaults if no user config found
                 Settings = GetDefaults();
+            }
+
+            if (OperatingSystem.IsLinux())
+            {
+                KeepInUserFolder(Settings.StartUp!.ConfigLocation);
+            }
+
+            if (!exists)
+            {
                 return false;
             }
         }
@@ -96,6 +109,22 @@ public static class SettingsManager
 
         _settingsFileLoaded = true;
         return true;
+    }
+
+    /// <summary>
+    /// In Auto mode on Linux, moves what an older version or the installer left in the program's folder to the user's.
+    /// Once the settings are read, since only they tell the mode, and before any other config file is.
+    /// </summary>
+    private static void KeepInUserFolder(ConfigLocation mode)
+    {
+        if (mode is ConfigLocation.Auto)
+        {
+            ConfigFolders.MoveToUserFolder(ConfigFolders.LocalDirectory, ConfigFolders.RoamingDirectory);
+            // The user's folder now, unless the settings could not be moved there
+            ConfigFolders.ResolveAtStartup();
+        }
+
+        ConfigFolders.AdoptMissingFiles();
     }
 
     /// <summary>

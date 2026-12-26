@@ -65,7 +65,9 @@ public class ActionListContractTests
             .ToList();
 
         Assert.NotEmpty(constants);
-        Assert.Empty(constants.Where(name => !KeybindCategoryDefinition.ActionNames.Contains(name)));
+        // Linux has no file manager to follow the sorting of, so it does not offer this one
+        string[] notOffered = OperatingSystem.IsLinux() ? [Actions.ToggleFollowSystemSorting] : [];
+        Assert.Equal(notOffered, constants.Where(name => !KeybindCategoryDefinition.ActionNames.Contains(name)));
     }
 
     [Fact]

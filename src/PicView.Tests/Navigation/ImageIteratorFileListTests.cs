@@ -82,6 +82,22 @@ public class ImageIteratorFileListTests : IDisposable
     }
 
     [Fact]
+    public void FilesThatDifferInCase_AreTwoWhereTheSystemHoldsBoth()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Only Linux can hold both in one folder");
+        _iterator.Initialize([File("IMG.jpg"), File("other.jpg")]);
+
+        _iterator.Insert(File("img.jpg"));
+
+        Assert.Equal(3, Names().Length);
+        Assert.Equal("IMG.jpg", CurrentName());
+
+        _iterator.Remove(File("img.jpg").FullName);
+
+        Assert.Equal(["IMG.jpg", "other.jpg"], Names());
+    }
+
+    [Fact]
     public void Remove_BeforeCurrent_CurrentStaysOnSameFile()
     {
         _iterator.Initialize([File("a.jpg"), File("b.jpg"), File("c.jpg")], 2);

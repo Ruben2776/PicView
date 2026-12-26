@@ -1,5 +1,6 @@
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
+using PicView.Core.FileHandling;
 
 namespace PicView.Core.Navigation;
 
@@ -100,7 +101,7 @@ public static class SideBySidePair
             return index;
         }
 
-        index = files.FindIndex(x => x.FullName.Equals(file.FullName, StringComparison.OrdinalIgnoreCase));
+        index = files.FindIndex(x => x.FullName.Equals(file.FullName, FilePaths.Comparison));
         return index >= 0 ? index : null;
     }
 }

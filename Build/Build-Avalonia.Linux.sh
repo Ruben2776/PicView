@@ -15,6 +15,8 @@
 #   --version <version>    Version used for the .deb; defaults to src/Directory.Build.props
 #   --no-aot               Publish without Native AOT (for hosts without a C toolchain/linker)
 set -euo pipefail
+# What is made here gets installed for every user of a system, whatever the builder lets others write
+umask 022
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -148,6 +150,7 @@ cp "$LINUX_DIR/install.sh" "$OUTPUT_DIR/install.sh"
 cp "$LINUX_DIR/picview.desktop.in" "$OUTPUT_DIR/picview.desktop.in"
 cp -R "$LINUX_DIR/icons" "$OUTPUT_DIR/icons"
 chmod +x "$OUTPUT_DIR/PicView" "$OUTPUT_DIR/install.sh"
+chmod -R u+rwX,go+rX,go-w "$OUTPUT_DIR"
 
 # Sanity check: generated desktop entry must be valid
 if command -v desktop-file-validate >/dev/null 2>&1; then
@@ -186,6 +189,20 @@ if command -v dpkg-deb >/dev/null 2>&1; then
         cp "$icon" "$deb_root/usr/share/icons/hicolor/$size/apps/picview.png"
     done
 
+    # The libraries PicView opens by name, which no tool can read from it, so a new one has to be added by hand. ICU has
+    # its version in its name: these are the releases from Ubuntu 24.04 on, and the next ones.
+    depends="libdbus-1-3, libegl1, libfontconfig1, libgl1, libice6"
+    depends="$depends, libicu80 | libicu79 | libicu78 | libicu77 | libicu76 | libicu75 | libicu74"
+    depends="$depends, libsm6, libssl3t64 | libssl3, libwayland-client0, libwayland-cursor0, libwayland-egl1, libx11-6"
+    depends="$depends, libxcursor1, libxext6, libxfixes3, libxi6, libxkbcommon0, libxrandr2"
+    # The oldest glibc the program and its libraries work with
+    glibc="$(find "$deb_root/opt/picview" -type f \( -name PicView -o -name '*.so' \) \
+        -exec grep -aoh 'GLIBC_2\.[0-9]*' {} + | sort -uV | tail -1 | sed 's/GLIBC_//')"
+    if [ -z "$glibc" ]; then
+        echo "error: could not read the needed glibc version from $OUTPUT_DIR" >&2
+        exit 1
+    fi
+
     installed_size="$(du -sk "$deb_root" | cut -f1)"
     cat > "$deb_root/DEBIAN/control" <<EOF
 Package: picview
@@ -195,7 +212,8 @@ Priority: optional
 Architecture: $DEB_ARCH
 Maintainer: Ruben Hyldgaard Negendahl <ruben2776@users.noreply.github.com>
 Installed-Size: $installed_size
-Depends: libc6, libfontconfig1, libice6, libsm6, libx11-6, libxcursor1, libxext6, libxi6, libxrandr2
+Depends: libc6 (>= $glibc), $depends
+Recommends: 7zip | p7zip-full, libcups2t64 | libcups2, xdg-utils
 Homepage: https://github.com/Ruben2776/PicView
 Description: Fast, free and customizable picture viewer
  PicView is a fast, free and fully customizable picture viewer supporting
