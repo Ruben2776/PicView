@@ -89,6 +89,13 @@ public sealed class ToolbarButtonEntry
     public bool IsNavigationArrow { get; init; }
 
     /// <summary>
+    /// The button navigates or rotates, which resizes an AutoFit window, so the cursor is put back on it for the next
+    /// click.
+    /// </summary>
+    public bool KeepsCursor =>
+        Menu is ToolbarMenu.Navigation || Id is ToolbarButtonIds.RotateLeft or ToolbarButtonIds.RotateRight;
+
+    /// <summary>
     /// Whether the button can be pressed in <paramref name="window"/>: its Action is available, or it navigates and
     /// the gallery is expanded, where Previous and Next move its selection and the other arrows show another file. For
     /// a button with its own control the answer is true, and the control decides for itself (One to One greys itself

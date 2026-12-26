@@ -153,7 +153,7 @@ public abstract class MainWindow : Window, IMainWindow
         // The cursor goes back on the button whose click resized the window, once the fitter has placed it
         WindowFitter.Placed
             .Subscribe((Self: this, ViewModel: vm),
-                static (size, state) => SetCursorOnButton.AfterResize(state.Self, state.ViewModel, size.Width),
+                static (_, state) => SetCursorOnButton.AfterResize(state.Self, state.ViewModel),
                 DebugHelper.LogError<(MainWindow Self, MainWindowViewModel ViewModel)>(
                     nameof(MainWindow), nameof(WindowFitter.Placed)))
             .AddTo(Disposables);

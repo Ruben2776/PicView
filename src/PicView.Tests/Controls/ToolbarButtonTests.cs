@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -214,6 +216,41 @@ public sealed class ToolbarButtonTests : IDisposable
         Assert.False(Create("BingMaps").IsRepeatEnabled);
         Assert.Equal("Open in Google Maps", ToolTip.GetTip(Create("GoogleMaps")));
         Assert.Equal("Open in Bing Maps", ToolTip.GetTip(Create("BingMaps")));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ToolbarButtonIds.Previous, true)]
+    [InlineData(ToolbarButtonIds.Next, true)]
+    [InlineData(ToolbarButtonIds.SmallNext, true)]
+    [InlineData("Next10", true)]
+    [InlineData(ToolbarButtonIds.RotateLeft, false)]
+    public void Pressed_NavigationButton_RepeatsAtTheNavigationSpeed(string id, bool navigates)
+    {
+        var (window, _, button) = ShowInOwnWindow(id);
+        try
+        {
+            var before = button.Interval;
+            // Set after the button was made, as the setting may change while it is shown
+            Settings.UIProperties.NavSpeed = 0.5;
+            // No file is open to navigate from
+            button.IsEnabled = true;
+            // Hit testing reads the rendered scene
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            var center = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
+
+            window.MouseDown(center, MouseButton.Left);
+
+            Assert.True(button.IsPressed);
+            Assert.Equal(navigates ? 500 : before, button.Interval);
+        }
+        finally
+        {
+            // Off the button, so it stops repeating without a click
+            window.MouseMove(new Point(-10, -10), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(new Point(-10, -10), MouseButton.Left);
+            window.Close();
+        }
     }
 
     [AvaloniaTheory]

@@ -675,7 +675,7 @@ public class BottomBarEditingTests
     {
         var bar = ShowBar(vm);
         bar.Controller.IsEditingButtons = true;
-        bar.Controller.PreviousButton!.IsEnabled = false;
+        bar.Controller.FindButton(ToolbarButtonIds.Previous)!.IsEnabled = false;
         var first = CenterOf(bar, ToolbarButtonIds.Open);
 
         Drag(bar, CenterOf(bar, ToolbarButtonIds.Previous), new Point(first.X - 10, first.Y));

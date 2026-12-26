@@ -7,10 +7,8 @@ namespace PicView.Core.ViewModels;
 public enum ClickedButton
 {
     None,
-    BottomBarPrevious,
-    BottomBarNext,
-    BottomBarRotateLeft,
-    BottomBarRotateRight,
+    /// <summary>A button of the bottom bar, which remembers which one.</summary>
+    BottomBar,
     HoverbarPrevious,
     HoverbarNext,
     HoverbarRotateLeft,
