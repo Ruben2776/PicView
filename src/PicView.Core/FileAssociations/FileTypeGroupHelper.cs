@@ -40,7 +40,7 @@ public static class FileTypeGroupHelper
                 new FileTypeItem("Raw", [".raw"]),
                 new FileTypeItem("Framed Raster", [".3fr"]),
                 new FileTypeItem("Sony Digital Camera RAW", [".arw"]),
-                new FileTypeItem("Canon Digital Camera RAW", [".cr2, .cr3, .crw"]),
+                new FileTypeItem("Canon Digital Camera RAW", [".cr2", ".cr3", ".crw"]),
                 new FileTypeItem("Kodak Raw", [".dcr", ".kdc"]),
                 new FileTypeItem("Digital Negative RAW", [".dng"]),
                 new FileTypeItem("Epson Raw Image", [".erf"]),
@@ -49,7 +49,6 @@ public static class FileTypeGroupHelper
                 new FileTypeItem("Mamiya Raw Image", [".mef"]),
                 new FileTypeItem("Leaf/Aptus/Mamiya MOS Raw Image", [".mos"]),
                 new FileTypeItem("Minolta Dimage RAW", [".mrw"]),
-                new FileTypeItem("Nikon Raw Image", [".nef"]),
                 new FileTypeItem("Nokia RAW Bitmap", [".nrw"]),
                 new FileTypeItem("Olympus Raw Image", [".orf"]),
                 new FileTypeItem("Pentax Raw Image", [".pef"]),
@@ -57,7 +56,6 @@ public static class FileTypeGroupHelper
                 new FileTypeItem("Sigma Foveon X3", [".x3f"]),
                 new FileTypeItem("Kodak FlashPix Bitmap", [".fpx"]),
                 new FileTypeItem("Kodak PhotoCD Bitmap", [".pcd"]),
-                new FileTypeItem("Kodak Raw", [".dcr"]),
                 new FileTypeItem("Windows Metafile Image", [".wmf", ".emf"])
             ]),
 
@@ -77,7 +75,7 @@ public static class FileTypeGroupHelper
                 new FileTypeItem("Zip", [".zip"], null),
                 new FileTypeItem("Rar", [".rar"], null),
                 new FileTypeItem("Gzip", [".gzip"], null),
-                new FileTypeItem("CDisplay Archived Comic Book", [".cbr, .cbz, .cb7"])
+                new FileTypeItem("CDisplay Archived Comic Book", [".cbr", ".cbz", ".cb7"])
             ], null)
         };
 
