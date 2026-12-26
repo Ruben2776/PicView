@@ -201,6 +201,7 @@ public abstract class MainWindow : Window, IMainWindow
     /// <summary>
     /// Whether the desktop moves this window on its own when it changes size, as X11 window managers push a window that
     /// grows back onto the screen. An AutoFit window then stays around where the user put it, not where it was pushed.
+    /// Such a desktop also moves the window for PicView, and its position is the old one until the desktop has.
     /// </summary>
     public virtual bool DesktopMovesWindows => false;
 

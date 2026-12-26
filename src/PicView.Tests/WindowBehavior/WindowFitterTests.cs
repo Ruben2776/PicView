@@ -1655,6 +1655,75 @@ public class WindowFitterTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void DesktopMovesWindows_TellsLaterThatItMovedTheWindow_PublishesPlacedOnlyThen()
+    {
+        var (fitter, vm, window) = CreateWindowTheDesktopMoves(TimeSpan.FromMinutes(1));
+        using var following = fitter.Follow();
+        ShowImage(vm, 400, 300);
+        MoveByDrag(fitter, window, new PixelPoint(600, 400));
+        var placed = new List<(Size Size, PixelPoint Position)>();
+        using var listening = fitter.Placed.Subscribe(size => placed.Add((size, window.Position)));
+
+        using (var desktop = new DesktopThatAnswersLater(window))
+        {
+            ShowImage(vm, 800, 600);
+            Assert.Equal(new PixelPoint(600, 400), window.Position);
+            Assert.Empty(placed);
+
+            desktop.Answer();
+        }
+
+        Assert.Equal([(new Size(800, 600), new PixelPoint(400, 250))], placed);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DesktopMovesWindows_ResizedAgainBeforeItTellsOfTheMove_PublishesPlacedForTheLastSize()
+    {
+        var (fitter, vm, window) = CreateWindowTheDesktopMoves(TimeSpan.FromMinutes(1));
+        using var following = fitter.Follow();
+        ShowImage(vm, 400, 300);
+        MoveByDrag(fitter, window, new PixelPoint(600, 400));
+        var placed = new List<(Size Size, PixelPoint Position)>();
+        using var listening = fitter.Placed.Subscribe(size => placed.Add((size, window.Position)));
+
+        using (var desktop = new DesktopThatAnswersLater(window))
+        {
+            ShowImage(vm, 800, 600);
+            ShowImage(vm, 600, 400);
+
+            desktop.Answer();
+        }
+
+        Assert.Equal([(new Size(600, 400), new PixelPoint(500, 350))], placed);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task DesktopMovesWindows_WindowGetsThereLongAfter_PublishesNoPlaced()
+    {
+        // As when the desktop did not move it, and the user happens to
+        var (fitter, vm, window) = CreateWindowTheDesktopMoves(TimeSpan.FromMilliseconds(20));
+        using var following = fitter.Follow();
+        ShowImage(vm, 400, 300);
+        MoveByDrag(fitter, window, new PixelPoint(600, 400));
+        var placed = new List<Size>();
+        using var listening = fitter.Placed.Subscribe(placed.Add);
+
+        using (var desktop = new DesktopThatAnswersLater(window))
+        {
+            ShowImage(vm, 800, 600);
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+
+            desktop.Answer();
+        }
+
+        Assert.Equal(new PixelPoint(400, 250), window.Position);
+        Assert.Empty(placed);
+        window.Close();
+    }
+
     // Wayland keeps the top left corner of a window that changes its size, and tells no one where that is
     [AvaloniaFact]
     public void DesktopPlacesWindows_ResizeForAnImage_ShiftsAroundTheCenter()
@@ -1927,6 +1996,46 @@ public class WindowFitterTests
     private sealed class WindowTheDesktopMoves() : TestMainWindow(new NativeStateAdapter())
     {
         public override bool DesktopMovesWindows => true;
+    }
+
+    // Keeps the window where it is, and moves it to each place it was asked for, in order, once told to answer: X11 tells
+    // a window that it moved only after the window manager moved it
+    private sealed class DesktopThatAnswersLater : IDisposable
+    {
+        private readonly Window _window;
+        private readonly PixelPoint _start;
+        private readonly List<PixelPoint> _asked = [];
+        private bool _isAnswering;
+
+        public DesktopThatAnswersLater(Window window)
+        {
+            _window = window;
+            _start = window.Position;
+            window.PositionChanged += OnMoved;
+        }
+
+        public void Answer()
+        {
+            _isAnswering = true;
+            foreach (var position in _asked)
+            {
+                _window.Position = position;
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+
+        public void Dispose() => _window.PositionChanged -= OnMoved;
+
+        private void OnMoved(object? sender, PixelPointEventArgs e)
+        {
+            if (_isAnswering || _window.Position == _start)
+            {
+                return;
+            }
+
+            _asked.Add(_window.Position);
+            _window.Position = _start;
+        }
     }
 
     [AvaloniaFact]
