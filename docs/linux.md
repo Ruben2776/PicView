@@ -67,6 +67,9 @@ tar -xzf PicView-v5.3.1-development-build-linux-x64.tar.gz
   - **File properties**: asks the desktop's file manager to show the item's properties through the
     `org.freedesktop.FileManager1` D-Bus interface (Nautilus, Nemo, Caja, Dolphin, Thunar, PCManFM and others).
   - **Set as wallpaper**: GNOME-based desktops (`gsettings`), KDE Plasma, Xfce, LXDE/LXQt and Deepin.
+    The chosen style (fill, fit, stretch, center, tile) is applied on the GNOME family, Xfce, LXDE/LXQt and
+    Deepin; KDE Plasma keeps the desktop's own fill mode and LXDE/LXQt have no zoom-and-crop mode, so filling
+    scales the image to fit there.
   - **Set as lock screen**: GNOME, Cinnamon, MATE and Deepin where the desktop exposes it through
     `gsettings`; other desktops report unsupported.
   - **Printing**: printers, the default printer and paper sizes are read from CUPS through `libcups.so.2`

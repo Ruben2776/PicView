@@ -1,5 +1,6 @@
 #if LINUX
 using System.Text.Json;
+using PicView.Core.IPlatform;
 using PicView.Core.Linux.FileFunctions;
 using PicView.Core.Linux.Wallpaper;
 
@@ -50,6 +51,48 @@ public class LinuxWallpaperTests
                 "/backdrop/screen0/monitor0/workspace1/last-image"],
             visited);
         Assert.False(LinuxWallpaper.SetXfceProperties(["/a", "/b"], _ => false));
+    }
+
+    [Theory]
+    [InlineData(WallpaperStyle.Fill, "zoom")]
+    [InlineData(WallpaperStyle.Fit, "scaled")]
+    [InlineData(WallpaperStyle.Stretch, "stretched")]
+    [InlineData(WallpaperStyle.Center, "centered")]
+    [InlineData(WallpaperStyle.Tile, "wallpaper")]
+    public void ToGSettingsPictureOptions_MapsEveryStyle(WallpaperStyle style, string expected)
+    {
+        Assert.Equal(expected, LinuxWallpaper.ToGSettingsPictureOptions(style));
+    }
+
+    [Theory]
+    [InlineData(WallpaperStyle.Fill, "fit")]
+    [InlineData(WallpaperStyle.Fit, "fit")]
+    [InlineData(WallpaperStyle.Stretch, "stretch")]
+    [InlineData(WallpaperStyle.Center, "center")]
+    [InlineData(WallpaperStyle.Tile, "tile")]
+    public void ToPcmanfmWallpaperMode_MapsEveryStyle(WallpaperStyle style, string expected)
+    {
+        Assert.Equal(expected, LinuxWallpaper.ToPcmanfmWallpaperMode(style));
+    }
+
+    [Theory]
+    [InlineData(WallpaperStyle.Fill, 5)]
+    [InlineData(WallpaperStyle.Fit, 4)]
+    [InlineData(WallpaperStyle.Stretch, 3)]
+    [InlineData(WallpaperStyle.Center, 1)]
+    [InlineData(WallpaperStyle.Tile, 2)]
+    public void ToXfceImageStyle_MapsEveryStyle(WallpaperStyle style, int expected)
+    {
+        Assert.Equal(expected, LinuxWallpaper.ToXfceImageStyle(style));
+    }
+
+    [Fact]
+    public void ToXfceImageStyleProperty_ReplacesTheLastImageSuffix()
+    {
+        Assert.Equal("/backdrop/screen0/monitor1/workspace0/image-style",
+            LinuxWallpaper.ToXfceImageStyleProperty("/backdrop/screen0/monitor1/workspace0/last-image"));
+        Assert.Equal("/backdrop/screen0/monitor0/workspace0/image-style",
+            LinuxWallpaper.ToXfceImageStyleProperty("/backdrop/screen0/monitor0/workspace0/image-style"));
     }
 
     [Fact]

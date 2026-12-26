@@ -112,7 +112,7 @@ public class App : Application, IPlatformSpecificService
 
     public async Task SetAsWallpaper(string path, WallpaperStyle style)
     {
-        await WallpaperHelper.SetWallpaper(path).ConfigureAwait(false);
+        await WallpaperHelper.SetWallpaper(path, style).ConfigureAwait(false);
     }
 
     public Task<bool> SetAsLockScreen(string path)
