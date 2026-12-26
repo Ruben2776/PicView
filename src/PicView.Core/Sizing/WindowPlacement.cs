@@ -60,8 +60,8 @@ public static class WindowPlacement
 
         var scaling = ScalingOf(screen);
         return new PixelPosition(
-            (int)(position.X + (int)(oldWidth - newWidth) / 2 * scaling),
-            (int)(position.Y + (int)(oldHeight - newHeight) / 2 * scaling));
+            (int)(position.X + (oldWidth - newWidth) / 2 * scaling),
+            (int)(position.Y + (oldHeight - newHeight) / 2 * scaling));
     }
 
     private static PixelPosition ToPixels(ScreenSize screen, double x, double y)
