@@ -68,6 +68,27 @@ public class WindowPlacementTests
     }
 
     [Fact]
+    public void Around_KeepsTheCenter()
+    {
+        // The 600×400 window is 900×600 pixels at 150%
+        Assert.Equal(new PixelPosition(2550, 400), WindowPlacement.Around(RightAt150, 3000, 700, 600, 400));
+    }
+
+    [Theory]
+    [InlineData(100, 100, 0, 0)]
+    [InlineData(1900, 1000, 1120, 440)]
+    public void Around_StaysInTheWorkArea(double centerX, double centerY, int x, int y) =>
+        Assert.Equal(new PixelPosition(x, y), WindowPlacement.Around(Primary, centerX, centerY, 800, 600));
+
+    [Fact]
+    public void Around_LargerThanTheWorkArea_AlignsWithItsTopLeft()
+    {
+        var screen = Primary with { WorkingAreaX = 10, WorkingAreaY = 25 };
+
+        Assert.Equal(new PixelPosition(10, 25), WindowPlacement.Around(screen, 960, 520, 2000, 1100));
+    }
+
+    [Fact]
     public void CenteredVertically_KeepsTheHorizontalCenter()
     {
         Assert.Equal(new PixelPosition(100, 370), WindowPlacement.CenteredVertically(Primary, 300, 400, 300));

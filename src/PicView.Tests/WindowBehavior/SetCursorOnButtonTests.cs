@@ -50,6 +50,18 @@ public class SetCursorOnButtonTests
         });
 
     [AvaloniaFact]
+    public void AfterResize_OnWayland_LeavesCursor() =>
+        WithBar([ToolbarButtonIds.Next], (window, vm, platform) =>
+        {
+            platform.PlacesWindows = false;
+            Click(window, ToolbarButtonIds.Next);
+
+            Resize(window, vm, 500);
+
+            Assert.Empty(platform.CursorPositions);
+        });
+
+    [AvaloniaFact]
     public void AfterResize_AgainWithoutAClick_LeavesCursor() =>
         WithBar([ToolbarButtonIds.Next], (window, vm, platform) =>
         {
@@ -162,6 +174,8 @@ public class SetCursorOnButtonTests
     private sealed class CursorPlatform : TestTabServices.OrdinalPlatform, IPlatformSpecificService
     {
         public List<PixelPoint> CursorPositions { get; } = [];
+
+        public bool PlacesWindows { get; set; } = true;
 
         void IPlatformSpecificService.SetCursorPos(int x, int y) => CursorPositions.Add(new PixelPoint(x, y));
     }

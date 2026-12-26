@@ -47,6 +47,7 @@ public enum SettingKey
     ZoomResizesWindow,
     ConfirmOnEsc,
     EscLeavesFullscreen,
+    WindowSystem,
 
     // Gallery
     GalleryDockPosition,

@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.VisualTree;
 using PicView.Avalonia.Interfaces;
+using PicView.Avalonia.WindowBehavior;
 using PicView.Core.ToolWindows;
 
 namespace PicView.Avalonia.CustomControls;
@@ -16,10 +17,6 @@ namespace PicView.Avalonia.CustomControls;
 public sealed class FloatingToolWindow : Window, IToolWindowShell
 {
     private const double ResizeBorder = 6;
-
-    // Wayland does not let a client place its window, so the drag is left to the system there
-    internal static readonly bool PlacesItself =
-        !(OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is not null);
 
     private readonly Border _frame;
     private bool _hasOpened;
@@ -96,7 +93,8 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
             return;
         }
 
-        if (!PlacesItself)
+        // Wayland does not let a client place its window, so the drag is left to the system there
+        if (!WindowFunctions.PlacesWindows)
         {
             BeginMoveDrag(e);
             return;

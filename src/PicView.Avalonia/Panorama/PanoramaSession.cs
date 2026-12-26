@@ -1,4 +1,5 @@
 using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 using PicView.Core.Models;
 using PicView.Core.Panorama;
 
@@ -108,7 +109,7 @@ internal sealed class PanoramaSession(IPanoramaHost host) : IDisposable
         }
 
         var path = context.Model.FileInfo?.FullName;
-        if (_declinedPath is not null && !string.Equals(path, _declinedPath, StringComparison.OrdinalIgnoreCase))
+        if (_declinedPath is not null && !string.Equals(path, _declinedPath, FilePaths.Comparison))
         {
             _declinedPath = null;
         }

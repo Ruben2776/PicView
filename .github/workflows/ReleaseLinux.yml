@@ -1,11 +1,11 @@
-name: Release PicView Linux (preview)
+name: Release PicView Linux
 run-name: Release build on Linux
 
-# Builds the portable PicView-v<version>-linux-<platform>.tar.gz files for a release, without the
-# version suffix, as ReleaseSignWindows.yaml and NotarizeMacOS.yml do for the other platforms.
-# BuildLinux.yml builds and smoke tests every push to dev; this one only makes the release files.
+# Builds the PicView-v<version>-linux-<platform>.tar.gz and picview_<version>_<architecture>.deb files for a release,
+# without the version suffix, as ReleaseSignWindows.yaml and NotarizeMacOS.yml do for the other platforms.
+# BuildLinux.yml tests, builds and starts every push to dev; this one only makes the release files.
 #
-# The tarballs are uploaded to the workflow run.
+# The files are uploaded to the workflow run.
 on: workflow_dispatch
 
 permissions:
@@ -62,18 +62,27 @@ jobs:
           sudo apt-get install -y nasm make meson ninja-build pkgconf
           pwsh -File "${{ github.workspace }}/Build/Build-FFmpegNative.ps1" -Targets "linux-${{ matrix.platform }}"
 
-      - name: Build the tarball
+      - name: Build the packages
         run: |
           bash "${{ github.workspace }}/Build/Build-Avalonia.Linux.sh" \
             --platform "${{ matrix.platform }}" \
             --output "${{ github.workspace }}/Build/PicView-v${{ steps.get-version.outputs.version }}-linux-${{ matrix.platform }}" \
             --version "${{ steps.get-version.outputs.version }}"
 
-      # archive: false uploads the tarball as it is, instead of inside a zip, and names the artifact after it
+      # archive: false uploads a file as it is, instead of inside a zip, and names the artifact after it. It takes one
+      # file at a time
       - name: Upload the tarball to the workflow run
         uses: actions/upload-artifact@v7
         with:
           archive: false
           if-no-files-found: error
           path: ${{ github.workspace }}/Build/PicView-v${{ steps.get-version.outputs.version }}-linux-${{ matrix.platform }}.tar.gz
+          retention-days: 14
+
+      - name: Upload the .deb to the workflow run
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          if-no-files-found: error
+          path: ${{ github.workspace }}/Build/picview_*.deb
           retention-days: 14

@@ -11,7 +11,7 @@ public class FileAndDirectoryNavigator
     {
         // Look for next archive in the current directory after the current file
         var archives = GetSortedArchivesInDirectory(currentDir, ordering);
-        var idx = archives.FindIndex(a => a.FullName.Equals(currentFilePath, StringComparison.OrdinalIgnoreCase));
+        var idx = archives.FindIndex(a => a.FullName.Equals(currentFilePath, FilePaths.Comparison));
         if (!next)
         {
             return idx switch
@@ -86,7 +86,7 @@ public class FileAndDirectoryNavigator
         {
             var siblings = parent.GetDirectories();
             SortDirectories(siblings, ordering);
-            var index = siblings.FindIndex(d => d.FullName.Equals(path, StringComparison.OrdinalIgnoreCase));
+            var index = siblings.FindIndex(d => d.FullName.Equals(path, FilePaths.Comparison));
 
             for (var i = index + 1; i < siblings.Length; i++)
             {
@@ -130,7 +130,7 @@ public class FileAndDirectoryNavigator
         {
             var siblings = parent.GetDirectories();
             SortDirectories(siblings, ordering);
-            var index = siblings.FindIndex(d => d.FullName.Equals(currentPath, StringComparison.OrdinalIgnoreCase));
+            var index = siblings.FindIndex(d => d.FullName.Equals(currentPath, FilePaths.Comparison));
 
             if (index <= 0)
             {
@@ -246,7 +246,7 @@ public class FileAndDirectoryNavigator
         {
             var siblings = parent.GetDirectories();
             SortDirectories(siblings, ordering);
-            var index = siblings.FindIndex(d => d.FullName.Equals(path, StringComparison.OrdinalIgnoreCase));
+            var index = siblings.FindIndex(d => d.FullName.Equals(path, FilePaths.Comparison));
 
             for (var i = index + 1; i < siblings.Length; i++)
             {
@@ -282,7 +282,7 @@ public class FileAndDirectoryNavigator
         {
             var siblings = parent.GetDirectories();
             SortDirectories(siblings, ordering);
-            var index = siblings.FindIndex(d => d.FullName.Equals(currentPath, StringComparison.OrdinalIgnoreCase));
+            var index = siblings.FindIndex(d => d.FullName.Equals(currentPath, FilePaths.Comparison));
 
             if (index <= 0)
             {

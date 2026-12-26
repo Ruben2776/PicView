@@ -24,9 +24,13 @@ public readonly record struct WindowSizingPlan(
     double? Height,
     bool SettleToContentAfterRender)
 {
-    public static WindowSizingPlan For(WindowMode mode, bool autoFit, bool isShown, Fit fit, ScreenSize screen) =>
-        mode switch
+    /// <param name="desktopGivesSize">Whether the desktop sizes a fullscreen or maximized window itself, as on Linux,
+    /// where limits of PicView's would hold it to a screen it may have left already.</param>
+    public static WindowSizingPlan For(WindowMode mode, bool autoFit, bool isShown, Fit fit, ScreenSize screen,
+        bool desktopGivesSize = false) => mode switch
     {
+        WindowMode.Fullscreen or WindowMode.Maximized when desktopGivesSize =>
+            TakesScreenSize(double.NaN, double.NaN),
         WindowMode.Fullscreen => TakesScreenSize(screen.Width, screen.Height),
         WindowMode.Maximized => TakesScreenSize(screen.WorkingAreaWidth, screen.WorkingAreaHeight),
         // Without AutoFit, which resizing the window by hand turns off, the window keeps the size the user gave it

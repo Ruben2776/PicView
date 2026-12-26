@@ -12,8 +12,7 @@ public static class ConfigFolders
 
     private static string _defaultLocalDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Config");
 
-    private static string _defaultRoamingDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Ruben2776", "PicView", "Config");
+    private static string _defaultRoamingDirectory = UserFolder();
 
     private static readonly Lock ResolveLock = new();
     private static volatile string? _current;
@@ -90,7 +89,8 @@ public static class ConfigFolders
             switch (hasLocal)
             {
                 case true when hasRoaming:
-                    resolved = File.GetLastWriteTimeUtc(roamingSettings) > File.GetLastWriteTimeUtc(localSettings)
+                    // As old as each other when one is a copy of the other: MoveToUserFolder could not delete it
+                    resolved = File.GetLastWriteTimeUtc(roamingSettings) >= File.GetLastWriteTimeUtc(localSettings)
                         ? RoamingDirectory
                         : LocalDirectory;
                     break;
@@ -105,7 +105,7 @@ public static class ConfigFolders
                     }
                     else
                     {
-                        resolved = FileHelper.IsDirectoryWritable(LocalDirectory) ? LocalDirectory : RoamingDirectory;
+                        resolved = FolderFor(ConfigLocation.Auto);
                     }
 
                     break;
@@ -131,7 +131,10 @@ public static class ConfigFolders
         {
             ConfigLocation.Portable => LocalDirectory,
             ConfigLocation.Roaming => RoamingDirectory,
-            _ => FileHelper.IsDirectoryWritable(LocalDirectory) ? LocalDirectory : RoamingDirectory
+            // A Linux program folder is replaced by an update, and shared when it is writable at all
+            _ => !OperatingSystem.IsLinux() && FileHelper.IsDirectoryWritable(LocalDirectory)
+                ? LocalDirectory
+                : RoamingDirectory
         };
     }
 
@@ -257,6 +260,69 @@ public static class ConfigFolders
             }
         }
     }
+
+    /// <summary>
+    /// Moves the known config files from the program's folder to the user's own, where Auto keeps them on Linux. A file
+    /// stays where it is when the user's folder has one with content that is not older. One that cannot be deleted
+    /// from the program's folder still counts as moved, since that folder may be read-only.
+    /// </summary>
+    internal static void MoveToUserFolder(string from, string to)
+    {
+        if (!Directory.Exists(from) || IsSame(from, to))
+        {
+            return;
+        }
+
+        foreach (var name in KnownFileNames)
+        {
+            var source = Path.Combine(from, name);
+            var target = Path.Combine(to, name);
+            // Nothing saves there again
+            AtomicFile.DeleteLeftover(source);
+            try
+            {
+                if (!HasContent(source))
+                {
+                    continue;
+                }
+
+                var written = File.GetLastWriteTimeUtc(source);
+                if (HasContent(target) && File.GetLastWriteTimeUtc(target) >= written)
+                {
+                    continue;
+                }
+
+                Directory.CreateDirectory(to);
+                // Whole or not at all, and as old as it was, so one left behind is never taken for the newer one
+                var temporary = AtomicFile.TempPathFor(target);
+                File.Copy(source, temporary, overwrite: true);
+                File.SetLastWriteTimeUtc(temporary, written);
+                File.Move(temporary, target, overwrite: true);
+            }
+            catch (Exception ex)
+            {
+                DebugHelper.LogDebug(nameof(ConfigFolders), nameof(MoveToUserFolder), ex);
+                continue;
+            }
+
+            try
+            {
+                File.Delete(source);
+            }
+            catch (Exception ex)
+            {
+                DebugHelper.LogDebug(nameof(ConfigFolders), nameof(MoveToUserFolder), ex);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The user's own config folder. Named also when the system's folder for them does not exist yet, as in a new home
+    /// on Linux, where it would otherwise be empty and the settings would end up in the folder PicView was started from.
+    /// </summary>
+    internal static string UserFolder() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData,
+            Environment.SpecialFolderOption.DoNotVerify), "Ruben2776", "PicView", "Config");
 
     internal static void SetCurrent(string directory) => _current = directory;
 

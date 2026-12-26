@@ -8,6 +8,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using PicView.Avalonia.UI;
+using PicView.Avalonia.WindowBehavior;
 using PicView.Core.ToolWindows;
 using R3;
 
@@ -101,7 +102,7 @@ public sealed class ToolWindowDock : Panel
     /// Whether each Docked Tool Window has a Drag Handle, which tears it off its edge. Set before a tool is docked.
     /// Off where the platform places a Floating window itself, which is not possible on Wayland.
     /// </summary>
-    public bool ShowsHandles { get; set; } = FloatingToolWindow.PlacesItself;
+    public bool ShowsHandles { get; set; } = WindowFunctions.PlacesWindows;
 
     /// <summary>
     /// Raised when a drag on a Drag Handle moves far enough to tear its Docked Tool Window off its edge.

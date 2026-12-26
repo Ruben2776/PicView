@@ -1,4 +1,5 @@
 using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
@@ -288,7 +289,7 @@ public sealed class TabFileOrder : IDisposable
         var beside = _tab.SecondaryModel?.FileInfo;
         return partner is { } index
             ? beside is not null &&
-              string.Equals(files[index].FullName, beside.FullName, StringComparison.OrdinalIgnoreCase)
+              string.Equals(files[index].FullName, beside.FullName, FilePaths.Comparison)
             : beside is null;
     }
 

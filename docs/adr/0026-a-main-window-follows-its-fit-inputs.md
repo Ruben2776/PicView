@@ -33,3 +33,4 @@ Before this, the fitter followed eight inputs and 19 sites in 11 files judged "t
 - Updated by ADR-0047: with Zoom Resizes Window on, a zoom changes an AutoFit window's size, and the fitter also follows that setting and the active tab's Zoom Factor.
 - The slideshow was removed (`720437c99`), and with it its Input Mode, its Window Mode changes and its centering. Where this record mentions the slideshow, that describes the code at the time it was written.
 - Superseded in part by ADR-0058: the Screen Margin's write-through is `CoalescedSave.WriteThrough`, not a generic `Follow<T>`, and the Settings window binds the global setting itself, with no `SettingsViewModel.WindowMargin`.
+- Updated by ADR-0061: on Linux the Fit also stays inside `MainWindow.UsableArea`, runs only after the desktop has confirmed a new Window Mode, and on X11 places an AutoFit window around the center it was last settled at instead of where the desktop pushed it.

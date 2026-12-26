@@ -95,6 +95,7 @@ public abstract class MainWindow : Window, IMainWindow
     {
         UIHelper = new UIControlHelper();
         FrameProvider = new AvaloniaRenderingFrameProvider(GetTopLevel(this));
+        OpenPopups.Follow();
         ThemeManager.ApplyBackdrop(this);
         Loaded += OnLoaded;
     }
@@ -190,6 +191,18 @@ public abstract class MainWindow : Window, IMainWindow
     }
 
     #region Platform adapter
+
+    /// <summary>
+    /// The largest size the desktop leaves a window, in device-independent pixels, on a platform that tells it apart
+    /// from the screen's work area; null elsewhere. A window never opens larger, and an AutoFit window stays inside it.
+    /// </summary>
+    public virtual Size? UsableArea => null;
+
+    /// <summary>
+    /// Whether the desktop moves this window on its own when it changes size, as X11 window managers push a window that
+    /// grows back onto the screen. An AutoFit window then stays around where the user put it, not where it was pushed.
+    /// </summary>
+    public virtual bool DesktopMovesWindows => false;
 
     /// <summary>
     /// Creates the provider for this platform's windows.

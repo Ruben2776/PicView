@@ -73,6 +73,7 @@ public class FileOrderingTests : IDisposable
     [Fact]
     public void Sort_ByDate_CreationTimeFallback_OrdersUnreadFilesByCreationTime()
     {
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "Linux does not let a program set when a file was created");
         // a was written before b was created, so the earlier of its times is its write time
         var a = CreateDated("a.txt", 5, 1);
         var b = CreateDated("b.txt", 2, 3);
@@ -112,6 +113,8 @@ public class FileOrderingTests : IDisposable
     [InlineData(SortFilesBy.Name)]
     public void Sort_ByEachField_OrdersByThatField(SortFilesBy field)
     {
+        Assert.SkipWhen(OperatingSystem.IsLinux() && field is SortFilesBy.CreationTime,
+            "Linux does not let a program set when a file was created");
         // The field order (b lowest, then a, then c) differs from the name order (a, b, c), except for Name itself.
         var a = Create(field, "a", 2);
         var b = Create(field, "b", 1);
@@ -251,6 +254,7 @@ public class FileOrderingTests : IDisposable
     [Fact]
     public void Sort_ByDate_GoesByTheEarlierOfCreationAndLastWriteTime()
     {
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "Linux does not let a program set when a file was created");
         // Created on day 1 and written on day 9, as a file edited later is
         var editedLater = CreateDated("a.txt", 1, 9);
         // Created on day 8 and written on day 2, as a file copied here is

@@ -6,6 +6,10 @@ using Avalonia.VisualTree;
 using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.Views.Components;
 using PicView.Core.ColorHandling;
+using PicView.Core.IPlatform;
+using PicView.Core.Models;
+using PicView.Core.ViewModels;
+using PicView.Tests.Navigation;
 
 namespace PicView.Tests.ColorManagement;
 
@@ -79,6 +83,120 @@ public class ThemeManagerBackdropTests
 
         Assert.Same(Brushes.Red, view.Background);
         Assert.DoesNotContain(window.Classes, BackdropClasses.Contains);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Blur_SeeThroughInstead_PaintsTheViewOnlyWhereTheDesktopMayNotBlur(bool givesBackdrops)
+    {
+        var previous = Application.Current!.DataContext;
+        Application.Current.DataContext = new CoreViewModel(new Desktop { GivesBackdrops = givesBackdrops },
+            _ => new ImageModel());
+        try
+        {
+            WindowBackdrops.Write(Settings.Theme, WindowBackdrop.Blur);
+            var view = new Border { Background = Brushes.Red };
+            var window = new Window { Content = view };
+            // As a headless window reports it, and as X11 and Wayland do on a desktop that does not blur
+            Assert.Equal(WindowTransparencyLevel.Transparent, window.ActualTransparencyLevel);
+
+            ThemeManager.ApplyBackdrop(window, view);
+
+            var expected = givesBackdrops
+                ? Colors.Red
+                : ((SolidColorBrush)BackgroundManager.GetToolWindowBg()).Color;
+            Assert.Equal(expected, Assert.IsAssignableFrom<ISolidColorBrush>(view.Background).Color);
+        }
+        finally
+        {
+            Application.Current.DataContext = previous;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Blur_SeeThroughInstead_PaintsTheWindowOnlyWhereTheDesktopMayNotBlur(bool givesBackdrops)
+    {
+        WithDesktop(givesBackdrops, WindowBackdrop.Blur, window =>
+        {
+            Assert.Equal(!givesBackdrops, IsPainted(window));
+            Assert.Equal(givesBackdrops, Part<ExperimentalAcrylicBorder>(window, "PART_AcrylicBorder").IsVisible);
+        });
+    }
+
+    [AvaloniaFact]
+    public void Blur_SolidInstead_LeavesTheWindowToAvaloniasOwnFallback()
+    {
+        // A headless window that asks for a blur is solid once shown
+        WithDesktop(false, WindowBackdrop.Blur, static window => Assert.False(IsPainted(window)), isSeeThrough: false);
+    }
+
+    [AvaloniaFact]
+    public void Transparent_WhereTheDesktopMayNotBlur_StaysSeeThroughAsChosen()
+    {
+        WithDesktop(false, WindowBackdrop.Transparent, static window => Assert.False(IsPainted(window)));
+    }
+
+    [AvaloniaFact]
+    public void ChoosingTransparent_WhereTheDesktopMayNotBlur_TakesThePaintOff()
+    {
+        WithDesktop(false, WindowBackdrop.Blur, static window =>
+        {
+            WindowBackdrops.Write(Settings.Theme, WindowBackdrop.Transparent);
+            ThemeManager.ApplyBackdrop(window);
+
+            Assert.False(IsPainted(window));
+        });
+    }
+
+    /// <summary>
+    /// Runs <paramref name="check"/> on a shown window without a background view, as a Main Window is.
+    /// </summary>
+    private static void WithDesktop(bool givesBackdrops, WindowBackdrop backdrop, Action<Window> check,
+        bool isSeeThrough = true)
+    {
+        var previous = Application.Current!.DataContext;
+        Application.Current.DataContext = new CoreViewModel(new Desktop { GivesBackdrops = givesBackdrops },
+            _ => new ImageModel());
+        WindowBackdrops.Write(Settings.Theme, backdrop);
+        var window = new Window();
+        if (isSeeThrough)
+        {
+            // Whatever the backdrop asks for, as a desktop makes it that does not blur
+            window.TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        }
+
+        ThemeManager.ApplyBackdrop(window);
+        window.Show();
+        try
+        {
+            Assert.Equal(isSeeThrough ? WindowTransparencyLevel.Transparent : WindowTransparencyLevel.None,
+                window.ActualTransparencyLevel);
+            check(window);
+        }
+        finally
+        {
+            window.Close();
+            Application.Current.DataContext = previous;
+        }
+    }
+
+    private static bool IsPainted(Window window)
+    {
+        var paint = Part<Border>(window, "PART_MissingBackdrop");
+        Assert.True(window.TryFindResource("WindowFallbackColor", window.ActualThemeVariant, out var color));
+        Assert.Equal(color, Assert.IsAssignableFrom<ISolidColorBrush>(paint.Background).Color);
+        return paint.IsVisible;
+    }
+
+    private static T Part<T>(Window window, string name) where T : Control =>
+        Assert.Single(window.GetVisualDescendants().OfType<T>(), part => part.Name == name);
+
+    private sealed class Desktop : TestTabServices.OrdinalPlatform, IPlatformSpecificService
+    {
+        public bool GivesBackdrops { get; init; }
     }
 
     [AvaloniaFact]

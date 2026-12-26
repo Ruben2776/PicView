@@ -8,6 +8,24 @@ public interface IPlatformSpecificService
     void StopTaskbarProgress();
     void SetCursorPos(int x, int y);
 
+    /// <summary>
+    /// Whether windows can be placed on the screen and tell where they are, and the pointer can be moved. Not on Wayland,
+    /// where only the desktop does so.
+    /// </summary>
+    bool PlacesWindows => true;
+
+    /// <summary>
+    /// Whether a window can rely on the backdrop it asks for, or on being told that it got none. Not on Linux, where a
+    /// desktop that does not blur gives a see-through window instead.
+    /// </summary>
+    bool GivesBackdrops => true;
+
+    /// <summary>
+    /// Whether the user can choose the window system PicView starts with, as on a Linux desktop with both Wayland and
+    /// X11.
+    /// </summary>
+    bool OffersWindowSystem => false;
+
     int CompareStrings(string str1, string str2);
 
     /// <summary>

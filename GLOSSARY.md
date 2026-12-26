@@ -352,6 +352,10 @@ _Avoid_: Max size, container size
 The part of a window's own screen that the taskbar, dock and menu bar leave free. Each window uses the screen it is on now, so windows on different monitors fit and center independently.
 _Avoid_: Monitor size, screen size, working area
 
+**Window System**:
+What draws PicView's windows on a Linux desktop: X11 or Wayland. PicView uses Wayland when the desktop does, unless the user chose X11 in the settings, which counts from the next start. On Wayland a program cannot place its windows, so remembered positions and Stay Centered need X11.
+_Avoid_: Display server, compositor, backend
+
 **Stay Centered**:
 The setting that keeps an AutoFit window centered in its Work Area as it changes size. With it off, the window keeps its own center as it resizes. It is a Window Setting, so each Main Window has its own; the Settings window edits that of the Active Main Window.
 _Avoid_: Keep centered, center window

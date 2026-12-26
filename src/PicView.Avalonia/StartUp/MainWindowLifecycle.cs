@@ -345,6 +345,8 @@ public sealed class MainWindowLifecycle
             StoreWindowSettings(window);
         }
 
+        // Before the first wait, after which a window that is closing natively is gone
+        OpenPopups.CloseIn(window);
         await Dispatcher.UIThread.InvokeAsync(window.Hide);
         if (remembers)
         {

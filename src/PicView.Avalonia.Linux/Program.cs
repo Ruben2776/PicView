@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using PicView.Avalonia.Linux.WindowImpl;
 using PicView.Core.ProcessHandling;
 
 namespace PicView.Avalonia.Linux;
@@ -7,6 +8,12 @@ namespace PicView.Avalonia.Linux;
 // ReSharper disable once ClassNeverInstantiated.Global
 internal class Program
 {
+    /// <summary>
+    /// Whether there were settings to load, which <see cref="Main"/> does since the window system is one of them. Null when
+    /// the app was started some other way, as by a designer, and has yet to load them.
+    /// </summary>
+    internal static bool? SettingsExist { get; private set; }
+
     // Initialization code. Don't use any Avalonia, third-party APIs or any
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
@@ -19,13 +26,14 @@ internal class Program
             return;
         }
 
+        SettingsExist = LoadSettings();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()
     {
-        return AppBuilder.Configure<App>()
+        var builder = AppBuilder.Configure<App>()
 #if DEBUG
             .LogToTrace()
 #endif
@@ -36,8 +44,15 @@ internal class Program
                 MaxGpuResourceSizeBytes = 256_000_000,
                 UseOpacitySaveLayer = true
             })
-            .UseX11()
-            .UseWaylandWithFallback()
-            .UseHarfBuzz();
+            // Experimental in Avalonia. Without it, the desktop puts its own title bar above the one tool windows draw
+#pragma warning disable AVALONIA_X11_CSD
+            .With(new X11PlatformOptions { EnableDrawnDecorations = true })
+#pragma warning restore AVALONIA_X11_CSD
+            .UseHarfBuzz()
+            .UseX11();
+
+        return UsedWindowSystem.Choose(Settings?.WindowProperties?.WindowSystem ?? default)
+            ? builder
+            : builder.UseWaylandWithFallback();
     }
 }

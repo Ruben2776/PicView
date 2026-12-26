@@ -1,3 +1,4 @@
+using PicView.Core.FileHandling;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
 
@@ -64,7 +65,7 @@ internal sealed class FolderChanges(TabViewModel tab)
         }
 
         var renamed = string.Equals(listed, Path.TrimEndingDirectorySeparator(oldFolder),
-            StringComparison.OrdinalIgnoreCase)
+            FilePaths.Comparison)
             ? newFolder
             : FolderChange.PathInRenamedFolder(listed, oldFolder, newFolder);
         if (renamed is not null)
@@ -85,7 +86,7 @@ internal sealed class FolderChanges(TabViewModel tab)
 
         var subfolder = Path.TrimEndingDirectorySeparator(change.File.FullName) + Path.DirectorySeparatorChar;
         var deleted = iterator.Files
-            .Where(file => file.FullName.StartsWith(subfolder, StringComparison.OrdinalIgnoreCase))
+            .Where(file => file.FullName.StartsWith(subfolder, FilePaths.Comparison))
             .ToArray();
         foreach (var file in deleted)
         {
@@ -198,13 +199,13 @@ internal sealed class FolderChanges(TabViewModel tab)
     }
 
     private static bool IsSamePath(FileInfo a, FileInfo b) =>
-        a.FullName.AsSpan().Equals(b.FullName.AsSpan(), StringComparison.OrdinalIgnoreCase);
+        a.FullName.AsSpan().Equals(b.FullName.AsSpan(), FilePaths.Comparison);
 
     private static bool Contains(Interfaces.IImageIterator iterator, string path)
     {
         foreach (var file in iterator.Files)
         {
-            if (string.Equals(file.FullName, path, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(file.FullName, path, FilePaths.Comparison))
             {
                 return true;
             }

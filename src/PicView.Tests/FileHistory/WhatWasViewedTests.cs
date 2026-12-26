@@ -1,5 +1,6 @@
 using PicView.Core.Config.ConfigFileManagement;
 using PicView.Core.FileHistory;
+using PicView.Tests.FileTests;
 
 namespace PicView.Tests.FileHistory;
 
@@ -223,7 +224,7 @@ public class WhatWasViewedTests : IDisposable
         var oldFolder = Path.Combine(_tempRoot, "old");
         var newFolder = Path.Combine(_tempRoot, "new");
         FileHistoryManager.Initialize(_configPath);
-        FileHistoryManager.StartUpDirectory = oldFolder.ToUpperInvariant();
+        FileHistoryManager.StartUpDirectory = OtherCase.Of(oldFolder);
 
         FileHistoryManager.RenameFolder(oldFolder, newFolder);
 

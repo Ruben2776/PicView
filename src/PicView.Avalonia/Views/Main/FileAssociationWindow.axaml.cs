@@ -11,7 +11,7 @@ using PicView.Core.Localization;
 using PicView.Core.ViewModels;
 using R3;
 
-namespace PicView.Avalonia.Win32.Views;
+namespace PicView.Avalonia.Views.Main;
 
 public partial class FileAssociationWindow : GenericWindow
 {
@@ -21,7 +21,18 @@ public partial class FileAssociationWindow : GenericWindow
     public FileAssociationWindow()
     {
         InitializeComponent();
-        ThemeManager.ApplyBackdrop(this, BackgroundPanel);
+        if (OperatingSystem.IsWindows())
+        {
+            ThemeManager.ApplyBackdrop(this, BackgroundPanel);
+        }
+        else
+        {
+            // Without the frame Windows draws around it, or the administrator rights the shield stands for
+            ParentBorder.BorderThickness = new Thickness(1);
+            ThemeManager.ApplyBackdrop(this, ParentBorder);
+            ApplyButton.Icon = null;
+            UnassociateButton.Icon = null;
+        }
 
         Loaded += delegate
         {
@@ -62,7 +73,7 @@ public partial class FileAssociationWindow : GenericWindow
             return;
         }
 
-        core.AssociationsViewModel ??= new FileAssociationsViewModel();
+        core.AssociationsViewModel ??= new FileAssociationsViewModel(FileAssociationManager.FileTypes);
 
         // Subscribe to changes in the filter text
         Observable.EveryValueChanged(core.AssociationsViewModel, x => x.FilterText.Value)

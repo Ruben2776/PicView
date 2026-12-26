@@ -8,6 +8,7 @@ using PicView.Core.Navigation;
 using PicView.Core.Saving;
 using PicView.Core.Svg;
 using PicView.Core.ViewModels;
+using PicView.Tests.FileTests;
 using PicView.Tests.Navigation;
 using R3;
 using Orientation = PicView.Core.ImageTransformations.Orientation;
@@ -578,7 +579,7 @@ public class ShownFileWriterTests : IDisposable
 
         var result = await new ShownFileWriter(() => null).WriteAsync(tab,
             new ShownFileWrite(WriteSource.SaveSource, new WriteEdits(Width: 2),
-                new WriteDestination.Copy(source.ToUpperInvariant())));
+                new WriteDestination.Copy(OtherCase.Of(source))));
 
         Assert.Equal(WriteOutcome.Written, result.Outcome);
         Assert.NotSame(before, tab.Model);
@@ -678,6 +679,22 @@ public class ShownFileWriterTests : IDisposable
         Assert.Equal(WriteOutcome.Written, result.Outcome);
         Assert.True(File.Exists(newPath));
         Assert.Single(_platform.Deleted);
+    }
+
+    [Fact]
+    public async Task Copy_SameNameOtherCase_IsASecondFile()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Only Linux can hold both in one folder");
+        var source = WriteImage("a.png", MagickColors.Red, 4, 2);
+        var tab = await LoadTabAsync(source);
+        var destination = Path.Combine(_testDirectory, "a.PNG");
+
+        var result = await new ShownFileWriter(() => null).WriteAsync(tab,
+            new ShownFileWrite(WriteSource.SaveSource, new WriteEdits(Width: 2), new WriteDestination.Copy(destination)));
+
+        Assert.Equal(WriteOutcome.Written, result.Outcome);
+        AssertSize(destination, 2, 1);
+        AssertSize(source, 4, 2);
     }
 
     [Fact]

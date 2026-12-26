@@ -26,4 +26,16 @@ public interface IFileAssociationService
     /// <param name="extension">File extension (with or without leading period)</param>
     /// <returns>True if associated, false otherwise</returns>
     Task<bool> IsFileAssociated(string extension);
+
+    /// <summary>
+    /// Whether file types can be chosen. Not on Linux while PicView only runs from an unpacked folder, as the desktop
+    /// opens files with installed applications.
+    /// </summary>
+    bool IsAvailable => true;
+
+    /// <summary>
+    /// The file types to choose from. One is ticked where the user should have it or, when the system tells, where it
+    /// opens in PicView already; null leaves it as it is.
+    /// </summary>
+    IReadOnlyList<FileTypeGroup> FileTypes() => FileTypeGroupHelper.GetFileTypes();
 }

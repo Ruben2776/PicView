@@ -1,4 +1,5 @@
 using PicView.Core.FileHistory;
+using PicView.Tests.FileTests;
 
 namespace PicView.Tests.FileHistory;
 
@@ -113,14 +114,16 @@ public class FileHistoryManagerTests : IDisposable
     }
 
     [Fact]
-    public void Rename_IgnoresCase_AndNeverMatchesAPathThatOnlyContainsTheOld()
+    public void Rename_TakesCaseAsTheSystemDoes_AndNeverMatchesAPathThatOnlyContainsTheOld()
     {
         FileHistoryManager.Add("/Path/A.jpg");
         FileHistoryManager.Add("/path/a.jpg.bak");
 
         FileHistoryManager.Rename("/path/a.jpg", "/path/z.jpg");
 
-        Assert.Equal(["/path/z.jpg", "/path/a.jpg.bak"], FileHistoryManager.AllEntries.Select(e => e.Path));
+        // On Linux /Path/A.jpg is another file
+        Assert.Equal([OperatingSystem.IsLinux() ? "/Path/A.jpg" : "/path/z.jpg", "/path/a.jpg.bak"],
+            FileHistoryManager.AllEntries.Select(e => e.Path));
     }
 
     [Fact]
@@ -191,13 +194,13 @@ public class FileHistoryManagerTests : IDisposable
     }
 
     [Fact]
-    public void Add_SamePathInAnotherCase_DoesNotAddItAgain()
+    public void Add_SamePathInAnotherCase_AddsItOnlyWhereItIsAnotherFile()
     {
         FileHistoryManager.Add(@"C:\Pics\A.jpg");
 
         FileHistoryManager.Add(@"c:\pics\a.jpg");
 
-        Assert.Equal(1, FileHistoryManager.Count);
+        Assert.Equal(OperatingSystem.IsLinux() ? 2 : 1, FileHistoryManager.Count);
     }
 
     [Fact]
@@ -312,7 +315,7 @@ public class FileHistoryManagerTests : IDisposable
     public async Task Initialize_EarlyPathTheFileAlreadyLists_MovesItToTheNewestEnd()
     {
         await SaveFileListingAsync("/path/a.jpg", "/path/b.jpg", "/path/c.jpg");
-        FileHistoryManager.Add("/PATH/A.JPG");
+        FileHistoryManager.Add(OtherCase.Of("/path/a.jpg"));
 
         FileHistoryManager.Initialize(_configPath);
 
@@ -356,7 +359,7 @@ public class FileHistoryManagerTests : IDisposable
         FileHistoryManager.Unload();
         FileHistoryManager.Add("/path/a.jpg");
         FileHistoryManager.Add("/path/b.jpg");
-        FileHistoryManager.Add("/PATH/A.JPG");
+        FileHistoryManager.Add(OtherCase.Of("/path/a.jpg"));
 
         FileHistoryManager.Initialize(_configPath);
 
@@ -429,7 +432,7 @@ public class FileHistoryManagerTests : IDisposable
         FileHistoryManager.Add("/path/a.jpg");
         FileHistoryManager.Add("/path/b.jpg");
 
-        FileHistoryManager.Rename("/PATH/A.JPG", "/path/z.jpg");
+        FileHistoryManager.Rename(OtherCase.Of("/path/a.jpg"), "/path/z.jpg");
         FileHistoryManager.Initialize(_configPath);
 
         Assert.Equal(["/path/z.jpg", "/path/b.jpg"], FileHistoryManager.AllEntries.Select(e => e.Path));
@@ -471,7 +474,7 @@ public class FileHistoryManagerTests : IDisposable
         FileHistoryManager.Add("/path/b.jpg");
         var version = FileHistoryManager.Version;
 
-        FileHistoryManager.Add("/PATH/B.JPG");
+        FileHistoryManager.Add(OtherCase.Of("/path/b.jpg"));
 
         Assert.Equal(version, FileHistoryManager.Version);
     }

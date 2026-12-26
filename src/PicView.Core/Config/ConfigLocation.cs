@@ -5,7 +5,10 @@ namespace PicView.Core.Config;
 /// </summary>
 public enum ConfigLocation
 {
-    /// <summary>Use the folder next to the executable when it is writable, otherwise the roaming folder.</summary>
+    /// <summary>
+    /// Use the folder next to the executable when it is writable, otherwise the roaming folder. On Linux, always the
+    /// roaming folder.
+    /// </summary>
     Auto = 0,
 
     /// <summary>Always use the folder next to the executable.</summary>

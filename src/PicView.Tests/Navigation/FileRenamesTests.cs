@@ -199,10 +199,13 @@ public class FileRenamesTests : IDisposable
     }
 
     [Theory]
-    [InlineData("A.jpg", "b.jpg")]
+    [InlineData("a.jpg", "b.jpg")]
+    [InlineData("A.jpg", null)]
     [InlineData("a.jpg.bak", "a.jpg.bak")]
-    public void Follow_LastFile_FollowsOnlyThePathRenamed_IgnoringCase(string lastFile, string expected)
+    public void Follow_LastFile_FollowsOnlyThePathRenamed(string lastFile, string? expected)
     {
+        // On Linux A.jpg is another file, elsewhere the same one
+        expected ??= OperatingSystem.IsLinux() ? "A.jpg" : "b.jpg";
         FileHistoryManager.LastFile = PathOf(lastFile);
 
         FileRenames.Follow(_core, PathOf("a.jpg"), PathOf("b.jpg"));

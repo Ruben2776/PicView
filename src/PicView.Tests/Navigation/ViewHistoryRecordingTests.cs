@@ -424,12 +424,13 @@ public class ViewHistoryRecordingTests : IDisposable
     }
 
     [Fact]
-    public void UpdateHistory_MarksTheEntryTheActiveTabsViewHistoryIsOn_IgnoringCase()
+    public void UpdateHistory_MarksTheEntryTheActiveTabsViewHistoryIsOn()
     {
         var window = new MainWindowViewModel(null!, null!, null!, null!);
         FileHistoryManager.Add(PathOf("a.jpg"));
         FileHistoryManager.Add(PathOf("b.jpg"));
-        window.WindowTabs.ActiveTab.Value.Display(Model(PathOf("A.JPG")));
+        // Another file on Linux
+        window.WindowTabs.ActiveTab.Value.Display(Model(PathOf(OperatingSystem.IsLinux() ? "a.jpg" : "A.JPG")));
         var history = new FileHistoryViewModel(window);
 
         history.UpdateHistory();

@@ -110,10 +110,13 @@ public static class RememberedPlacement
     /// The size is written only when the window can resize, is not maximized, and the values are finite and positive.
     /// A size in the properties that is not finite is cleared.
     /// </summary>
-    public static void Remember(IWindowProperties properties, WindowBounds bounds, bool canResize)
+    /// <param name="isPositionKnown">False where a window cannot tell where it is, as on Wayland; the properties keep the
+    /// position they have then.</param>
+    public static void Remember(IWindowProperties properties, WindowBounds bounds, bool canResize,
+        bool isPositionKnown = true)
     {
         properties.Maximized = bounds.Maximized;
-        if (!bounds.Minimized)
+        if (!bounds.Minimized && isPositionKnown)
         {
             properties.Top = bounds.Top;
             properties.Left = bounds.Left;

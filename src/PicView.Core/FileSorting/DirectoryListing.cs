@@ -1,3 +1,4 @@
+using PicView.Core.FileHandling;
 using PicView.Core.Navigation.Interfaces;
 
 namespace PicView.Core.FileSorting;
@@ -95,7 +96,7 @@ public sealed class DirectoryListing(
         // A root such as E:\ or / keeps its separator when trimmed, so it is not given a second one
         var full = Path.GetFullPath(directory);
         var prefix = Path.EndsInDirectorySeparator(full) ? full : full + Path.DirectorySeparatorChar;
-        return file.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        return file.FullName.StartsWith(prefix, FilePaths.Comparison);
     }
 
     /// <summary>
@@ -124,7 +125,7 @@ public sealed class DirectoryListing(
             var (files, ordering) = iterator.Snapshot();
             // A tab that left the directory while its list was read has another directory's files
             if (files.Count is 0 ||
-                !string.Equals(other.Order.ListedDirectory.CurrentValue, key, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(other.Order.ListedDirectory.CurrentValue, key, FilePaths.Comparison) ||
                 (file is not null && !Contains(files, file)))
             {
                 continue;

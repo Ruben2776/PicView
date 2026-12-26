@@ -2,8 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.Config;
+using PicView.Core.FileAssociations;
+using PicView.Core.Linux.FileAssociations;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -14,6 +17,9 @@ public partial class SettingsWindow : GenericWindow
     public SettingsWindow(SettingsWindowConfig config)
     {
         InitializeComponent();
+        ThemeManager.ApplyBackdrop(this, ParentBorder);
+        // The File associations page asks it whether PicView is installed
+        FileAssociationManager.Initialize(new LinuxFileAssociationService());
 
         Loaded += delegate
         {

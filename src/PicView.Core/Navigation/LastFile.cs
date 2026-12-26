@@ -1,3 +1,4 @@
+using PicView.Core.FileHandling;
 using PicView.Core.FileHistory;
 using PicView.Core.ViewModels;
 
@@ -45,11 +46,11 @@ public static class LastFile
 
     /// <summary>
     /// Follows a rename: the Last File becomes <paramref name="newPath"/> when it is <paramref name="oldPath"/>. Paths
-    /// compare ignoring case, and a path that only contains the old one is not the old one.
+    /// compare as <see cref="FilePaths"/> does, and a path that only contains the old one is not the old one.
     /// </summary>
     public static void Rename(string oldPath, string newPath)
     {
-        if (string.Equals(FileHistoryManager.LastFile, oldPath, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(FileHistoryManager.LastFile, oldPath, FilePaths.Comparison))
         {
             FileHistoryManager.LastFile = newPath;
         }

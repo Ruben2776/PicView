@@ -1,6 +1,7 @@
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using PicView.Avalonia.Input;
 using PicView.Core.IPlatform;
@@ -235,6 +236,60 @@ public class KeybindRouterTests
 
         Assert.True(closed);
         Assert.DoesNotContain(Actions.Close, _calls);
+    }
+
+    [AvaloniaFact]
+    public async Task Escape_WithAnOpenContextMenu_ClosesOnlyTheMenu()
+    {
+        OpenPopups.Follow();
+        var docked = 1;
+        var (window, target) = ShownWindow();
+        var menu = new ContextMenu { Items = { new MenuItem { Header = "Copy" } } };
+        menu.Open(target);
+        Assert.True(menu.IsOpen);
+        var router = new KeybindRouter(() => _vm, () => _state, () => _keymap, _ => NoContextualActions.Instance,
+            () => null, () => docked-- > 0, () => OpenPopups.CloseMenusIn(window));
+
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+        // Held down, which must not go on to close the tool or the window
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+
+        Assert.False(menu.IsOpen);
+        Assert.Equal(1, docked);
+        Assert.DoesNotContain(Actions.Close, _calls);
+
+        await router.KeyUpAsync(Key.Escape);
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, null);
+        Assert.Equal(0, docked);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Escape_WithAContextMenuOpenInADialog_ClosesTheMenuFirst()
+    {
+        _state = Dialog;
+        var asked = 0;
+        var handler = new RecordingContextualActions();
+        var router = new KeybindRouter(() => _vm, () => _state, () => _keymap, _ => handler, () => null, null,
+            () => asked++ is 0);
+
+        await router.KeyDownAsync(InputDispatch.CancelKeybind, new TextBox());
+
+        Assert.Equal(1, asked);
+        Assert.Empty(handler.Asked);
+    }
+
+    // Headless has no popup windows, so a menu opens in a popup overlay layer, as in RotationContextMenuTests
+    private static (Window Window, Control Target) ShownWindow()
+    {
+        var target = new Border();
+        var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = target };
+        typeof(VisualLayerManager)
+            .GetProperty("EnablePopupOverlayLayer", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(layers, true);
+        var window = new Window { Content = layers };
+        window.Show();
+        return (window, target);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using PicView.Core.ArchiveHandling;
 using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 using PicView.Core.FileSorting;
 using PicView.Core.Models;
 using PicView.Core.Navigation.Interfaces;
@@ -96,7 +97,7 @@ public class ImageIterator(SharedImageCache cache, Thumbnails thumbnails, TabVie
         HashSet<string>? listed = null;
         if (paths.Count > 1)
         {
-            listed = new HashSet<string>(files.Length, StringComparer.OrdinalIgnoreCase);
+            listed = new HashSet<string>(files.Length, FilePaths.Comparer);
             foreach (var listedFile in files)
             {
                 listed.Add(listedFile.FullName);
@@ -179,7 +180,7 @@ public class ImageIterator(SharedImageCache cache, Thumbnails thumbnails, TabVie
     // A file right in the folder, not in a subfolder of it
     private static bool IsInFolder(string path, string folder) =>
         Path.GetDirectoryName(path.AsSpan())
-            .Equals(Path.TrimEndingDirectorySeparator(folder.AsSpan()), StringComparison.OrdinalIgnoreCase);
+            .Equals(Path.TrimEndingDirectorySeparator(folder.AsSpan()), FilePaths.Comparison);
 
     /// <inheritdoc />
     public int Remove(string path)
@@ -401,7 +402,7 @@ public class ImageIterator(SharedImageCache cache, Thumbnails thumbnails, TabVie
         Array.FindIndex(files, x => IsSamePath(x.FullName, path));
 
     private static bool IsSamePath(string a, string b) =>
-        a.AsSpan().Equals(b.AsSpan(), StringComparison.OrdinalIgnoreCase);
+        a.AsSpan().Equals(b.AsSpan(), FilePaths.Comparison);
 
     #endregion
     

@@ -115,6 +115,11 @@ public class WindowProperties
     public bool EscLeavesFullscreen { get; set; } = true;
 
     /// <summary>
+    /// The window system PicView starts with on Linux. Read once, before the first window.
+    /// </summary>
+    public LinuxWindowSystem WindowSystem { get; set; } = LinuxWindowSystem.Automatic;
+
+    /// <summary>
     /// Determines whether the window remains centered on the screen.
     /// </summary>
     /// <remarks>

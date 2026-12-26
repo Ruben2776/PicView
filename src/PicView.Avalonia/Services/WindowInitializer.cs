@@ -11,6 +11,7 @@ using PicView.Avalonia.Views.Main;
 using PicView.Core.Config;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
+using PicView.Core.FileAssociations;
 using PicView.Core.ImageEffects;
 using PicView.Core.IPlatform;
 using PicView.Core.Localization;
@@ -198,6 +199,18 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             CloseOnEscape = false,
             Configure = window => window.DataContext = core
         });
+    }
+
+    /// <summary>
+    /// Opens the Settings window at one of its pages.
+    /// </summary>
+    private async Task ShowSettingsWindow(SettingsCategory category)
+    {
+        await ShowSettingsWindow().ConfigureAwait(false);
+        // After the window has gone back to the page it was closed on
+        await Dispatcher.UIThread.InvokeAsync(
+            () => CurrentCore()?.SettingsViewModel?.NavigateToCategoryCommand.Execute(category),
+            DispatcherPriority.Background);
     }
 
     public async ValueTask ShowSettingsWindow()
@@ -580,8 +593,16 @@ public class WindowInitializer(IWindowProvider provider, MainWindow mainWindow) 
             return;
         }
 
+        core.PlatformService?.InitiateFileAssociationService();
+        if (!FileAssociationManager.IsAvailable)
+        {
+            // Its settings page says what is missing
+            _ = ShowSettingsWindow(SettingsCategory.FileAssociations);
+            return;
+        }
+
         // The view model outlives the window, so reopening only creates the window again
-        core.AssociationsViewModel ??= new FileAssociationsViewModel();
+        core.AssociationsViewModel ??= new FileAssociationsViewModel(FileAssociationManager.FileTypes);
         _ = AppWindows.OpenAsync(SecondaryWindowKind.FileAssociations, new SecondaryWindowSpec(
             factory => factory.CreateFileAssociationsWindow())
         {

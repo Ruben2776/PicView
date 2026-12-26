@@ -129,6 +129,20 @@ public class ExtraSettingsTests
     }
 
     [Fact]
+    public void WindowSystemIndex_Changed_WritesTheRecordAndSavesOnce()
+    {
+        var extra = New().Extra!;
+        Assert.Equal((int)LinuxWindowSystem.Automatic, extra.WindowSystemIndex.Value);
+
+        extra.WindowSystemIndex.Value = (int)LinuxWindowSystem.X11;
+        // As a drop-down without a selection gives
+        extra.WindowSystemIndex.Value = -1;
+
+        Assert.Equal(LinuxWindowSystem.X11, Settings.WindowProperties.WindowSystem);
+        Assert.Equal(1, _saves);
+    }
+
+    [Fact]
     public void ImageScalingIndex_Changed_WritesTheRecordAndSavesOnce()
     {
         Settings.ImageScaling.IsScalingSetToNearestNeighbor = false;

@@ -53,4 +53,32 @@ public readonly record struct ScreenSize
     /// Gets the DPI scaling factor of the screen.
     /// </summary>
     public double Scaling { get; init; }
+
+    /// <summary>
+    /// This screen with a work area no larger than the given one, in device-independent pixels, for a desktop that
+    /// tells how large a window can be but not which part of the screen is free. A size that is not a real one is
+    /// ignored.
+    /// </summary>
+    public ScreenSize LimitedTo(double width, double height) =>
+        IsRealSize(width, height)
+            ? this with
+            {
+                WorkingAreaWidth = Math.Min(WorkingAreaWidth, width),
+                WorkingAreaHeight = Math.Min(WorkingAreaHeight, height)
+            }
+            : this;
+
+    /// <summary>
+    /// A screen of which only the size of the area a window can take is known.
+    /// </summary>
+    public static ScreenSize OfArea(double width, double height) => new()
+    {
+        Width = width, Height = height, WorkingAreaWidth = width, WorkingAreaHeight = height, Scaling = 1
+    };
+
+    /// <summary>
+    /// Whether this is a size a window can have.
+    /// </summary>
+    public static bool IsRealSize(double width, double height) =>
+        width > 0 && height > 0 && double.IsFinite(width) && double.IsFinite(height);
 }

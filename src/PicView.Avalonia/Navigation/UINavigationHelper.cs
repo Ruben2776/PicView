@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 using PicView.Core.FileHistory;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
@@ -108,7 +109,7 @@ public static class UINavigationHelper
                 if (entry.Page >= 0)
                 {
                     if (tab.Model.TiffNavigation is not null &&
-                        string.Equals(tab.Model.FileInfo?.FullName, entry.Path, StringComparison.OrdinalIgnoreCase))
+                        string.Equals(tab.Model.FileInfo?.FullName, entry.Path, FilePaths.Comparison))
                     {
                         // The tab already shows the TIFF, so it only turns to the page
                         tab.ShowPage(entry.Page);

@@ -309,6 +309,191 @@ public class WindowModeSwitcherTests
         Assert.False(Settings.WindowProperties.Fullscreen);
     }
 
+    [AvaloniaFact]
+    public void AdapterThatWaits_ToggleFullscreen_KeepsTheModeAndSizeUntilTheDesktopReportsIt()
+    {
+        var (switcher, adapter, vm, window) = CreateWaitingWindow();
+        var size = window.ClientSize;
+        vm.WindowMaxWidth.Value = vm.WindowMaxHeight.Value = 5000;
+
+        switcher.ToggleFullscreen();
+
+        Assert.Equal([WindowMode.Fullscreen], adapter.Asked);
+        Assert.Equal(WindowMode.Normal, vm.WindowModeState.CurrentValue.Mode);
+        Assert.True(window.IsChangingWindowState);
+        Assert.Equal(SizeToContent.Manual, window.SizeToContent);
+        Assert.Equal(double.NaN, vm.WindowMaxWidth.Value);
+        Assert.Equal(double.NaN, vm.WindowMaxHeight.Value);
+        Assert.Equal(size, window.ClientSize);
+
+        window.WindowState = WindowState.FullScreen;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(WindowMode.Fullscreen, vm.WindowModeState.CurrentValue.Mode);
+        Assert.False(window.IsChangingWindowState);
+        Assert.Equal([WindowMode.Fullscreen], adapter.Asked);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AdapterThatWaits_LeavingFullscreenWithAutoFit_FollowsTheContentOnlyOnceTheDesktopReportsIt()
+    {
+        Settings.WindowProperties.AutoFit = true;
+        var (switcher, _, vm, window) = CreateWaitingWindow();
+        switcher.ToggleFullscreen();
+        window.WindowState = WindowState.FullScreen;
+        Dispatcher.UIThread.RunJobs();
+
+        switcher.ToggleFullscreen();
+
+        Assert.Equal(WindowMode.Fullscreen, vm.WindowModeState.CurrentValue.Mode);
+        Assert.Equal(SizeToContent.Manual, window.SizeToContent);
+
+        window.WindowState = WindowState.Normal;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(WindowMode.Normal, vm.WindowModeState.CurrentValue.Mode);
+        Assert.Equal(SizeToContent.WidthAndHeight, window.SizeToContent);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task AdapterThatWaits_TheDesktopNeverReportsIt_KeepsTheModeTheWindowReallyHas()
+    {
+        Settings.WindowProperties.AutoFit = true;
+        var (switcher, _, vm, window) = CreateWaitingWindow(TimeSpan.FromMilliseconds(20));
+
+        switcher.ToggleFullscreen();
+        await Task.Delay(60, TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(WindowMode.Normal, vm.WindowModeState.CurrentValue.Mode);
+        Assert.False(window.IsChangingWindowState);
+        Assert.Equal(SizeToContent.WidthAndHeight, window.SizeToContent);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task AdapterThatWaits_TheDesktopReportsItLate_StillFollowsIt()
+    {
+        var (switcher, _, vm, window) = CreateWaitingWindow(TimeSpan.FromMilliseconds(20));
+        switcher.ToggleFullscreen();
+        await Task.Delay(60, TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+
+        window.WindowState = WindowState.FullScreen;
+        switcher.OnNativeStateAsync(WindowState.FullScreen);
+
+        Assert.Equal(WindowMode.Fullscreen, vm.WindowModeState.CurrentValue.Mode);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AdapterThatWaits_ToggledTwiceBeforeTheReport_EndsInTheModeAskedForLast()
+    {
+        var (switcher, adapter, vm, window) = CreateWaitingWindow();
+
+        switcher.ToggleFullscreen();
+        switcher.ToggleFullscreen();
+        // The desktop is still busy with the first one, so it is not asked again before it answers
+        Assert.Equal([WindowMode.Fullscreen], adapter.Asked);
+        window.WindowState = WindowState.FullScreen;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal([WindowMode.Fullscreen, WindowMode.Normal], adapter.Asked);
+        window.WindowState = WindowState.Normal;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(WindowMode.Normal, vm.WindowModeState.CurrentValue.Mode);
+        Assert.False(window.IsChangingWindowState);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AdapterThatWaits_TheDesktopPassesThroughAnotherState_StillEndsInTheModeAskedFor()
+    {
+        var (switcher, adapter, vm, window) = CreateWaitingWindow();
+        switcher.ToggleMaximized();
+        window.WindowState = WindowState.Maximized;
+        Dispatcher.UIThread.RunJobs();
+
+        switcher.ToggleFullscreen();
+        window.WindowState = WindowState.Normal;
+        switcher.OnNativeStateAsync(WindowState.Normal);
+        Assert.Equal(WindowMode.Maximized, vm.WindowModeState.CurrentValue.Mode);
+        window.WindowState = WindowState.FullScreen;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(WindowMode.Fullscreen, vm.WindowModeState.CurrentValue.Mode);
+        Assert.Equal([WindowMode.Maximized, WindowMode.Fullscreen], adapter.Asked);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AdapterThatWaits_MaximizedByTheDesktop_FollowsAtOnceAndAsksForNothing()
+    {
+        var (switcher, adapter, vm, window) = CreateWaitingWindow();
+
+        window.WindowState = WindowState.Maximized;
+        switcher.OnNativeStateAsync(WindowState.Maximized);
+
+        Assert.Equal(WindowMode.Maximized, vm.WindowModeState.CurrentValue.Mode);
+        Assert.Empty(adapter.Asked);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AdapterThatWaits_ANormalWindow_RemembersTheBoundsItHadBeforeItAsked()
+    {
+        var (switcher, _, vm, window) = CreateWaitingWindow();
+        window.Position = new PixelPoint(70, 60);
+        var size = window.Bounds.Size;
+
+        switcher.ToggleFullscreen();
+        window.WindowState = WindowState.FullScreen;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new NormalBounds(70, 60, size.Width, size.Height), vm.WindowSettings.Bounds);
+        window.Close();
+    }
+
+    private (WindowModeSwitcher Switcher, WaitingAdapter Adapter, MainWindowViewModel Vm, MainWindow Window)
+        CreateWaitingWindow(TimeSpan? timeout = null)
+    {
+        var adapter = new WaitingAdapter();
+        var window = new TestMainWindow(adapter) { Width = 640, Height = 480 };
+        var vm = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings);
+        window.DataContext = vm;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (new WindowModeSwitcher(window, adapter, timeout), adapter, vm, window);
+    }
+
+    /// <summary>
+    /// A desktop that only takes note of what it is asked; the test reports the state it gives the window.
+    /// </summary>
+    private sealed class WaitingAdapter : IWindowModeAdapter
+    {
+        public List<WindowMode> Asked { get; } = [];
+
+        public bool SkipsInitialNativeState => false;
+
+        public bool WaitsForNativeState => true;
+
+        public void EnterNativeState(MainWindow window, WindowModeState state)
+        {
+            // As WindowModeSwitcher.SetNativeState, which asks for nothing the window already has
+            if (window.WindowState != state.Mode switch
+                {
+                    WindowMode.Fullscreen => WindowState.FullScreen,
+                    WindowMode.Maximized => WindowState.Maximized,
+                    _ => WindowState.Normal
+                })
+            {
+                Asked.Add(state.Mode);
+            }
+        }
+    }
+
     private (WindowModeSwitcher Switcher, RecordingAdapter Adapter, MainWindowViewModel Vm, MainWindow Window)
         CreateWindow()
     {

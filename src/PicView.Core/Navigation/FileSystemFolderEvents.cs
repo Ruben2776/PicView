@@ -1,3 +1,5 @@
+using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 using PicView.Core.Navigation.Interfaces;
 using R3;
 
@@ -25,7 +27,8 @@ public sealed class FileSystemFolderEvents : IFolderEvents
     }
 
     /// <summary>
-    /// Watches the parent of <paramref name="directory"/> for the folder itself, or nothing for a drive's root.
+    /// Watches the parent of <paramref name="directory"/> for the folder itself, or nothing for a drive's root or when the
+    /// system has no watch left for it.
     /// </summary>
     private static FileSystemWatcher? WatchParent(string directory)
     {
@@ -35,12 +38,20 @@ public sealed class FileSystemFolderEvents : IFolderEvents
             return null;
         }
 
-        return new FileSystemWatcher(parent.FullName)
+        try
         {
-            Filter = folder.Name,
-            NotifyFilter = NotifyFilters.DirectoryName,
-            EnableRaisingEvents = true
-        };
+            return new FileSystemWatcher(parent.FullName)
+            {
+                Filter = folder.Name,
+                NotifyFilter = NotifyFilters.DirectoryName,
+                EnableRaisingEvents = true
+            };
+        }
+        catch (IOException exception)
+        {
+            DebugHelper.LogDebug(nameof(FileSystemFolderEvents), nameof(WatchParent), exception);
+            return null;
+        }
     }
 
     private sealed class FolderWatch(FileSystemWatcher watcher, FileSystemWatcher? parentWatcher, string folderPath)
@@ -97,12 +108,12 @@ public sealed class FileSystemFolderEvents : IFolderEvents
                     h => parentWatcher.Renamed += h,
                     h => parentWatcher.Renamed -= h)
                 .Where(e => string.Equals(Path.TrimEndingDirectorySeparator(e.OldFullPath), folderPath,
-                    StringComparison.OrdinalIgnoreCase));
+                    FilePaths.Comparison));
 
         private static bool StaysInParent(RenamedEventArgs e) =>
             string.Equals(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(e.FullPath)),
                 Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(e.OldFullPath)),
-                StringComparison.OrdinalIgnoreCase);
+                FilePaths.Comparison);
 
         public void Dispose()
         {

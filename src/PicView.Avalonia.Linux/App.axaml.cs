@@ -1,17 +1,24 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.Linux.Views;
 using PicView.Avalonia.Linux.WindowImpl;
 using PicView.Avalonia.StartUp;
 using PicView.Core.DebugTools;
+using PicView.Core.FileAssociations;
 using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.Keybindings;
 using PicView.Core.Linux;
 using PicView.Core.Linux.Cursor;
+using PicView.Core.Linux.FileAssociations;
 using PicView.Core.Linux.FileFunctions;
 using PicView.Core.Linux.FileHandling;
 using PicView.Core.Linux.Imaging;
@@ -41,7 +48,12 @@ public class App : Application, IPlatformSpecificService
     public override void OnFrameworkInitializationCompleted()
     {
         base.OnFrameworkInitializationCompleted();
-        var settingsExists = LoadSettings();
+        var settingsExists = Program.SettingsExist ?? LoadSettings();
+        if (!settingsExists)
+        {
+            LinuxFirstStart.ForgetPosition(Settings);
+        }
+
         _coreViewModel = new CoreViewModel(this, static (file, core) => GetImageModel.GetImageModelSync(file, core: core));
         DataContext = _coreViewModel;
 
@@ -51,16 +63,42 @@ public class App : Application, IPlatformSpecificService
 
     #region Interface Implementations
 
-    async Task<bool> IPlatformSpecificService.CutFile(string path)
+    public async Task<bool> CutFile(string path)
     {
-        // Cutting isn't supported on Linux, so copy the file instead, matching macOS
-        if (_coreViewModel?.MainWindows.ActiveWindow.CurrentValue is { } activeWindow)
+        var fullPath = Path.GetFullPath(path);
+        return File.Exists(fullPath) && await Dispatcher.UIThread.InvokeAsync(() => CutToClipboardAsync(fullPath));
+    }
+
+    // Puts the file on the clipboard with the marks that make a file manager move it when pasting
+    private async Task<bool> CutToClipboardAsync(string path)
+    {
+        if (ActiveMainWindow is not { Clipboard: { } clipboard } window)
         {
-            await activeWindow.ActionRunner.Run(Actions.CopyFile).ConfigureAwait(false);
+            return false;
         }
 
+#pragma warning disable MA0004
+        // The clipboard is used on the UI thread
+        if (await window.StorageProvider.TryGetFileFromPathAsync(path) is not { } file)
+        {
+            return false;
+        }
+
+        var item = new DataTransferItem();
+        item.SetFile(file);
+        item.Set(DataFormat.CreateBytesPlatformFormat(CutFileMarks.GnomeFormat), CutFileMarks.Gnome(path));
+        item.Set(DataFormat.CreateBytesPlatformFormat(CutFileMarks.KdeFormat), CutFileMarks.Kde());
+        var transfer = new DataTransfer();
+        transfer.Add(item);
+        await clipboard.SetDataAsync(transfer);
+#pragma warning restore MA0004
         return true;
     }
+
+    private static Window? ActiveMainWindow =>
+        (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows
+        .FirstOrDefault(static window => window is MainWindow &&
+                                         ReferenceEquals(window.DataContext, _coreViewModel?.MainWindows.ActiveWindow.CurrentValue));
 
     public Task<bool> DeleteFile(string path, bool recycle) =>
         Task.Run(() => LinuxFileHelper.DeleteFile(path, recycle));
@@ -81,6 +119,12 @@ public class App : Application, IPlatformSpecificService
     {
         LinuxCursor.SetCursorPos(x, y);
     }
+
+    public bool PlacesWindows => UsedWindowSystem.IsX11;
+
+    public bool GivesBackdrops => false;
+
+    public bool OffersWindowSystem => UsedWindowSystem.IsOffered;
 
     public int CompareStrings(string str1, string str2)
     {
@@ -112,7 +156,7 @@ public class App : Application, IPlatformSpecificService
 
     public async Task SetAsWallpaper(string path, WallpaperStyle style)
     {
-        await WallpaperHelper.SetWallpaper(path).ConfigureAwait(false);
+        await WallpaperHelper.SetWallpaper(path, style).ConfigureAwait(false);
     }
 
     public Task<bool> SetAsLockScreen(string path)
@@ -130,9 +174,8 @@ public class App : Application, IPlatformSpecificService
         return LinuxKeybindings.DefaultKeybindings;
     }
 
-    public void InitiateFileAssociationService()
-    {
-    }
+    public void InitiateFileAssociationService() =>
+        FileAssociationManager.Initialize(new LinuxFileAssociationService());
     /// <summary>
     ///     Returns the desktop's cached thumbnail of the file as BGRA premultiplied pixels, read from the
     ///     freedesktop.org thumbnail cache. Thumbnails are never generated here, so null is returned when

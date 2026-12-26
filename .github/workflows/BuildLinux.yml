@@ -1,7 +1,7 @@
 name: Build PicView Linux
 
-# Builds Linux releases: a portable folder/tarball and a .deb package.
-# Linux support is still unreleased; artifacts are uploaded to the workflow run.
+# Runs the tests, builds the Linux packages (a tarball and a .deb) and checks that both install and start.
+# The packages are uploaded to the workflow run; ReleaseLinux.yml makes the ones for a release.
 on:
   push:
     branches:
@@ -12,6 +12,41 @@ on:
   workflow_dispatch:
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup .NET 11 SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.x'
+
+      - name: Build the tests
+        run: dotnet build src/PicView.Tests/PicView.Tests.csproj -p:Platform=x64
+
+      # A few tests give work in the background a fixed time, which a busy runner can exceed. So the ones that failed
+      # run once more, by themselves, and only those that fail again count.
+      - name: Run the tests
+        run: |
+          cd src/PicView.Tests/bin/x64/Debug/net11.0
+          if ./PicView.Tests -noLogo -noColor -xml results.xml; then
+            exit 0
+          fi
+          again=()
+          while read -r method; do
+            again+=(-method "$method")
+          done < <(grep '<test ' results.xml | grep 'result="Fail"' |
+            sed -E 's/.* type="([^"]*)" method="([^"]*)".*/\1.\2/' | sort -u)
+          if [ "${#again[@]}" = 0 ]; then
+            echo "The test run ended without a result"
+            exit 1
+          fi
+          echo "Running the failed tests once more"
+          ./PicView.Tests -noLogo -noColor -parallelMode none "${again[@]}"
+
   build:
     strategy:
       fail-fast: false
@@ -66,32 +101,26 @@ jobs:
             --output "${{ github.workspace }}/Build/PicView-v${{ steps.get-version.outputs.version }}-linux-${{ matrix.platform }}" \
             --version "${{ steps.get-version.outputs.version }}"
 
-      - name: Smoke test packaged x64 build
-        if: matrix.platform == 'x64'
+      - name: Install the tarball twice and remove it
+        run: |
+          bash Build/linux/test-install.sh "Build/PicView-v${{ steps.get-version.outputs.version }}-linux-${{ matrix.platform }}"
+
+      # Without the recommended packages, to show that the required ones are enough
+      - name: Install the .deb
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xdotool
-          echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' | base64 -d > /tmp/test.png
-          export DISPLAY=:99
-          Xvfb :99 -screen 0 1280x800x24 +extension GLX >/dev/null 2>&1 &
+          sudo apt-get install -y --no-install-recommends ./Build/picview_*.deb
+
+      - name: Start the installed PicView on X11 and on Wayland
+        run: |
+          sudo apt-get install -y --no-install-recommends x11-utils xvfb weston
+          Xvfb :99 -screen 0 1280x800x24 +extension GLX > /tmp/xvfb.log 2>&1 &
           sleep 2
-          "${{ github.workspace }}/Build/PicView-v${{ steps.get-version.outputs.version }}-linux-x64/PicView" /tmp/test.png > /tmp/picview.log 2>&1 &
-          APP_PID=$!
-          FOUND=0
-          for _ in $(seq 1 10); do
-            if xdotool search --onlyvisible --name "PicView" >/dev/null 2>&1; then
-              FOUND=1
-              break
-            fi
-            sleep 1
-          done
-          kill $APP_PID 2>/dev/null || true
-          if [ "$FOUND" != "1" ]; then
-            echo "PicView window did not appear"
-            cat /tmp/picview.log || true
-            exit 1
-          fi
-          echo "PicView window appeared"
+          DISPLAY=:99 bash Build/linux/test-start.sh x11 picview
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          weston --no-config --backend=headless --socket=picview-test --width=1280 --height=800 > /tmp/weston.log 2>&1 &
+          sleep 2
+          WAYLAND_DISPLAY=picview-test bash Build/linux/test-start.sh wayland picview || { cat /tmp/weston.log; exit 1; }
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v7

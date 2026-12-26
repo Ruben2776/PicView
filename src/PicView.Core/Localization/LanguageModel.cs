@@ -183,6 +183,7 @@ public class LanguageModel
     public string? File { get; set; }
     public string? FileAlreadyExists { get; set; }
     public string? FileAssociations { get; set; }
+    public string? FileAssociationsNeedInstall { get; set; }
     public string? FileConversion { get; set; }
     public string? FileCopy { get; set; }
     public string? FileCopyPath { get; set; }
@@ -596,6 +597,8 @@ public class LanguageModel
     public string? WindowManagement { get; set; }
     public string? WindowMargin { get; set; }
     public string? WindowScaling { get; set; }
+    public string? WindowSystem { get; set; }
+    public string? WindowSystemAppliesNextStart { get; set; }
     public string? Zoom { get; set; }
     public string? ZoomIn { get; set; }
     public string? ZoomOut { get; set; }

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using PicView.Avalonia.MotionPhoto;
 
 namespace PicView.Tests.MotionPhoto;
@@ -14,13 +15,18 @@ public class MotionPhotoDecoderTests
     {
         get
         {
-            var ridPath = Path.Combine(AppContext.BaseDirectory, "plugins", "ffmpeg", "win-x64", "picview-ffmpeg.dll");
+            var architecture = RuntimeInformation.ProcessArchitecture is Architecture.Arm64 ? "arm64" : "x64";
+            var (system, library) = OperatingSystem.IsWindows() ? ("win", "picview-ffmpeg.dll")
+                : OperatingSystem.IsMacOS() ? ("osx", "libpicviewffmpeg.dylib")
+                : ("linux", "libpicviewffmpeg.so");
+            var ridPath = Path.Combine(AppContext.BaseDirectory, "plugins", "ffmpeg", $"{system}-{architecture}",
+                library);
             if (File.Exists(ridPath))
             {
                 return ridPath;
             }
 
-            var directPath = Path.Combine(AppContext.BaseDirectory, "plugins", "ffmpeg", "picview-ffmpeg.dll");
+            var directPath = Path.Combine(AppContext.BaseDirectory, "plugins", "ffmpeg", library);
             if (File.Exists(directPath))
             {
                 return directPath;

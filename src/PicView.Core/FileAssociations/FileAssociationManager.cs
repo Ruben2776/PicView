@@ -61,6 +61,12 @@ public static class FileAssociationManager
         return await _service.IsFileAssociated(fileExtension).ConfigureAwait(false);
     }
     
+    /// <inheritdoc cref="IFileAssociationService.IsAvailable"/>
+    public static bool IsAvailable => _service?.IsAvailable ?? true;
+
+    /// <inheritdoc cref="IFileAssociationService.FileTypes"/>
+    public static IReadOnlyList<FileTypeGroup> FileTypes() => _service?.FileTypes() ?? FileTypeGroupHelper.GetFileTypes();
+
     private static bool EnsureInitialized()
     {
         if (_service != null)

@@ -123,7 +123,11 @@
                 x:Name="TopMostToggleButton" />
         </Border>
 
-        <Border Classes="searchBorder" ui:SearchProperties.Key="StayCentered">
+        <Border
+            Classes="searchBorder"
+            IsVisible="{CompiledBinding PlatformService.PlacesWindows, FallbackValue=True}"
+            ui:SearchProperties.Key="StayCentered"
+            x:Name="StayCenteredRow">
             <customControls:TextToggleButton
                 Classes="MenuItemHover settingsToggleButton"
                 IsChecked="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.IsStayingCentered.Value,
@@ -150,6 +154,41 @@
                 Text="{CompiledBinding Translation.EscLeavesFullscreen.Value,
                                        Mode=OneWay}"
                 x:Name="EscLeavesFullscreenToggleButton" />
+        </Border>
+
+        <Border
+            Classes="searchBorder"
+            IsVisible="{CompiledBinding PlatformService.OffersWindowSystem, FallbackValue=False}"
+            ui:SearchProperties.Key="WindowSystem"
+            x:Name="WindowSystemRow">
+            <StackPanel>
+                <TextBlock
+                    Classes="txt bold"
+                    Margin="0,20,0,10"
+                    Text="{CompiledBinding Translation.WindowSystem.Value,
+                                           Mode=OneWay}" />
+                <ComboBox
+                    BorderThickness="1"
+                    FontFamily="/Assets/Fonts/Roboto-Medium.ttf#Roboto"
+                    Foreground="{DynamicResource MainTextColor}"
+                    HorizontalAlignment="Left"
+                    Padding="5,7,0,7"
+                    SelectedIndex="{CompiledBinding GlobalSettings.Extra.WindowSystemIndex.Value,
+                                                    Mode=TwoWay}"
+                    Width="300"
+                    x:Name="WindowSystemBox">
+                    <ComboBoxItem Content="{CompiledBinding Translation.Auto.Value, Mode=OneWay}" Foreground="{DynamicResource MainTextColor}" />
+                    <ComboBoxItem Content="X11" Foreground="{DynamicResource MainTextColor}" />
+                </ComboBox>
+                <TextBlock
+                    Classes="txt"
+                    Foreground="{DynamicResource MainTextColorFaded}"
+                    Margin="0,6,0,10"
+                    MaxWidth="300"
+                    Text="{CompiledBinding Translation.WindowSystemAppliesNextStart.Value,
+                                           Mode=OneWay}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
         </Border>
 
     </StackPanel>

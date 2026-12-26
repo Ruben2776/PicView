@@ -527,7 +527,7 @@ public sealed class TabLoad
     }
 
     private static bool IsModelOf(ImageModel? model, FileInfo file) =>
-        string.Equals(model?.FileInfo?.FullName, file.FullName, StringComparison.OrdinalIgnoreCase);
+        string.Equals(model?.FileInfo?.FullName, file.FullName, FilePaths.Comparison);
 
     /// <summary>
     /// Whether <paramref name="file"/> is an image in the folder of the file the tab shows, which the folder
@@ -535,7 +535,7 @@ public sealed class TabLoad
     /// </summary>
     private bool IsInShownFolder(FileInfo file) =>
         file.FullName.IsSupported() &&
-        string.Equals(file.DirectoryName, _tab.Model?.FileInfo?.DirectoryName, StringComparison.OrdinalIgnoreCase);
+        string.Equals(file.DirectoryName, _tab.Model?.FileInfo?.DirectoryName, FilePaths.Comparison);
 
     // The tab's iterator, made from the services when it has none: a tab that never browsed files, or whose Single
     // Image disposed it

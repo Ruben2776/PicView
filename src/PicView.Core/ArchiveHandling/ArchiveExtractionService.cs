@@ -118,10 +118,10 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
     /// <summary>
     ///     Follows a rename of the archive <paramref name="oldPath" />: the folders extracted from it count as
     ///     <paramref name="newPath" />'s from now on, so the pages a tab shows from them record under the new name. Paths
-    ///     compare ignoring case.
+    ///     compare as <see cref="FilePaths" /> does.
     /// </summary>
     public void RenameArchive(string oldPath, string newPath) =>
-        RenameArchives(archive => string.Equals(archive, oldPath, StringComparison.OrdinalIgnoreCase) ? newPath : null);
+        RenameArchives(archive => string.Equals(archive, oldPath, FilePaths.Comparison) ? newPath : null);
 
     /// <summary>
     ///     Follows a rename of the folder <paramref name="oldFolder" />, as <see cref="RenameArchive" /> does for each
@@ -711,7 +711,7 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
     // Makes an archive that opened the open one, last in the folders, numbered in the order the archives opened
     private void Publish(string folder, string archive, Naming naming)
     {
-        var entryByFile = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var entryByFile = new ConcurrentDictionary<string, string>(FilePaths.Comparer);
         var fileByEntry = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
         foreach (var (entry, file) in naming.FileByEntry)
         {
@@ -742,7 +742,7 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
     {
         for (var i = 0; i < extractions.Length; i++)
         {
-            if (string.Equals(extractions[i].Folder, folder, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(extractions[i].Folder, folder, FilePaths.Comparison))
             {
                 return i;
             }
@@ -771,7 +771,7 @@ internal class ArchiveExtractionService(IArchiveEntryWriter? entryWriter = null)
     {
         var trimmed = Path.TrimEndingDirectorySeparator(folder.AsSpan());
         return path.Length > trimmed.Length + 1
-               && path.AsSpan().StartsWith(trimmed, StringComparison.OrdinalIgnoreCase)
+               && path.AsSpan().StartsWith(trimmed, FilePaths.Comparison)
                && path[trimmed.Length] is '\\' or '/';
     }
 

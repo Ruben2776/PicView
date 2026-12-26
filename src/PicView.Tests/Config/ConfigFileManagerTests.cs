@@ -133,13 +133,14 @@ public class ConfigFileManagerTests : IDisposable
     [Fact]
     public async Task LoadSettings_OnlyATemporaryFileLeftByACrash_IsAFirstRunAndTheNextSaveClearsIt()
     {
-        var path = Path.Combine(_local, ConfigFolders.SettingsFileName);
+        var folder = ConfigFolders.FolderFor(ConfigLocation.Auto);
+        var path = Path.Combine(folder, ConfigFolders.SettingsFileName);
         File.WriteAllText(AtomicFile.TempPathFor(path), "{\"cut off\":");
 
         Assert.False(LoadSettings());
         Assert.True(await SaveSettingsAsync());
 
-        Assert.Equal([path], Directory.GetFiles(_local));
+        Assert.Equal([path], Directory.GetFiles(folder));
         Assert.True(LoadSettings());
     }
 

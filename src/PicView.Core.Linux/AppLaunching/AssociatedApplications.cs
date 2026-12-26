@@ -179,48 +179,12 @@ public static class AssociatedApplications
     public static IReadOnlyList<string> GetApplicationDirectories()
     {
         var directories = new List<string>();
-        var dataDirectories = new List<string>();
-
-        var home = Environment.GetEnvironmentVariable("HOME");
-        if (string.IsNullOrWhiteSpace(home))
-        {
-            home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        }
-
-        if (!string.IsNullOrWhiteSpace(home))
+        if (XdgFolders.Home() is { } home)
         {
             directories.Add(Path.Combine(home, ".local", "share", "flatpak", "exports", "share", "applications"));
         }
 
-        var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
-        if (!string.IsNullOrWhiteSpace(dataHome) && Path.IsPathRooted(dataHome))
-        {
-            dataDirectories.Add(dataHome);
-        }
-        else if (!string.IsNullOrWhiteSpace(home))
-        {
-            dataDirectories.Add(Path.Combine(home, ".local", "share"));
-        }
-
-        var dataDirs = Environment.GetEnvironmentVariable("XDG_DATA_DIRS");
-        if (string.IsNullOrWhiteSpace(dataDirs))
-        {
-            dataDirs = "/usr/local/share:/usr/share";
-        }
-
-        foreach (var directory in dataDirs.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (Path.IsPathRooted(directory))
-            {
-                dataDirectories.Add(directory);
-            }
-        }
-
-        foreach (var directory in dataDirectories)
-        {
-            directories.Add(Path.Combine(directory, "applications"));
-        }
-
+        directories.AddRange(XdgFolders.Data().Select(static folder => Path.Combine(folder, "applications")));
         directories.Add("/var/lib/flatpak/exports/share/applications");
         return directories;
     }

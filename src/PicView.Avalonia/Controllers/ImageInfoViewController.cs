@@ -10,6 +10,7 @@ using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
+using PicView.Core.FileHandling;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -225,7 +226,7 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
 
         var tab = vm.WindowTabs.ActiveTab.Value;
         if (tab.FileInfo.CurrentValue is not { } oldFile ||
-            oldFile.FullName.Equals(newPath, StringComparison.OrdinalIgnoreCase))
+            oldFile.FullName.Equals(newPath, FilePaths.Comparison))
         {
             return;
         }

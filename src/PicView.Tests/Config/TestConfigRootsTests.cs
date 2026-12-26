@@ -11,7 +11,7 @@ public class TestConfigRootsTests
         ConfigFolders.ResetRoots();
 
         Assert.False(ConfigFolders.RoamingDirectory.StartsWith(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), StringComparison.OrdinalIgnoreCase));
+            ConfigFolders.UserFolder(), StringComparison.OrdinalIgnoreCase));
         Assert.False(ConfigFolders.LocalDirectory.StartsWith(
             AppDomain.CurrentDomain.BaseDirectory, StringComparison.OrdinalIgnoreCase));
     }

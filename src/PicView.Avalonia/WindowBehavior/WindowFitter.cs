@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -24,10 +25,17 @@ namespace PicView.Avalonia.WindowBehavior;
 /// the main view's bounds by default.</param>
 /// <param name="screenChanges">Publishes each time the window's scaling or position changes, which may mean it is on
 /// another screen; the window's own events by default.</param>
+/// <param name="desktopMoveTime">How long after a change of the window's size a move counts as the desktop's, in a window
+/// with <see cref="MainWindow.DesktopMovesWindows"/>; <see cref="DefaultDesktopMoveTime"/> by default.</param>
 public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize = null,
     Func<ScreenSize>? readScreen = null, Observable<Size>? contentBounds = null,
-    Observable<Unit>? screenChanges = null) : IDisposable
+    Observable<Unit>? screenChanges = null, TimeSpan? desktopMoveTime = null) : IDisposable
 {
+    /// <summary>
+    /// A desktop answers a change of size within a few milliseconds; the rest is for a busy one.
+    /// </summary>
+    public static readonly TimeSpan DefaultDesktopMoveTime = TimeSpan.FromMilliseconds(500);
+
     // Used when the window is not on any screen yet
     private static readonly ScreenSize NoScreen = new()
     {
@@ -38,7 +46,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         readContentSize ?? (() => window.UIHelper.GetMainView?.Bounds.Size ?? default);
 
     private readonly Func<ScreenSize> _readScreen = readScreen ?? (() =>
-        ScreenOf(window));
+        ScreenOf(window, window.UsableArea));
 
     private readonly Subject<Fitted> _fits = new();
     private readonly Subject<Size> _placed = new();
@@ -58,13 +66,23 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     // pending. Read and written on the UI thread
     private Size? _sizeBeforePlacement;
 
-    // The window's horizontal center in physical pixels the last time it was settled in Normal, natively too, or null
-    // before it was. Kept here since the Window Settings' bounds miss a maximize by the operating system, as Win+Up
-    // does, which leaves Normal before the switcher could store them. Read and written on the UI thread
-    private double? _normalCenterXPixels;
+    // The window's center in physical pixels the last time it was settled in Normal, natively too, or null before it
+    // was. Kept here since the Window Settings' bounds miss a maximize by the operating system, as Win+Up does, which
+    // leaves Normal before the switcher could store them. Where the desktop moves windows on its own, only the user and
+    // PicView settle an AutoFit window. Read and written on the UI thread
+    private (double X, double Y)? _normalCenter;
 
-    // Whether a pending job will record _normalCenterXPixels. Read and written on the UI thread
+    // Whether a pending job will record _normalCenter. Read and written on the UI thread
     private bool _isNormalCenterPending;
+
+    private readonly TimeSpan _desktopMoveTime = desktopMoveTime ?? DefaultDesktopMoveTime;
+
+    // When PicView last asked for another size or the window last changed its size, for telling the desktop's moves from
+    // the user's. Read and written on the UI thread
+    private long _resizedAt;
+
+    // Whether the user started to drag the window after its last change of size. Read and written on the UI thread
+    private bool _isDraggedByUser;
 
     // The active tab whose new image the pending Fit is for; written on the thread that showed it, taken by the Fit
     private TabViewModel? _tabWithNewImage;
@@ -122,9 +140,46 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     /// <param name="top">Keeps it at the top of the work area instead of centering it vertically.</param>
     public void Center(bool top = false)
     {
-        var position = WindowPlacement.Centered(_readScreen(), window.ClientSize.Width, window.ClientSize.Height, top);
+        var screen = _readScreen();
+        var size = window.ClientSize;
+        MoveAndSettle(screen, WindowPlacement.Centered(screen, size.Width, size.Height, top), size);
+    }
+
+    // Where PicView puts the window is its new center, which the desktop's answer would not tell: that move counts as the
+    // desktop's own. Elsewhere the move itself records it
+    private void MoveAndSettle(ScreenSize screen, PixelPosition position, Size size)
+    {
+        if (window.DesktopMovesWindows && window.WindowModeState.Mode is WindowMode.Normal)
+        {
+            _normalCenter = CenterOf(screen, position, size);
+        }
+
         window.Position = new PixelPoint(position.X, position.Y);
     }
+
+    private static (double X, double Y) CenterOf(ScreenSize screen, PixelPosition position, Size size)
+    {
+        var scaling = ScalingOf(screen);
+        return (position.X + size.Width * scaling / 2, position.Y + size.Height * scaling / 2);
+    }
+
+    /// <summary>
+    /// Takes the moves that follow, until the window changes its size again, as the user's own. Call on the UI thread as
+    /// the user starts to drag the window.
+    /// </summary>
+    public void OnDraggedByUser() => _isDraggedByUser = true;
+
+    private void OnResized()
+    {
+        _resizedAt = Stopwatch.GetTimestamp();
+        _isDraggedByUser = false;
+    }
+
+    // Whether where the window is now may be the desktop's doing: it moves a window as it changes its size, and reports
+    // that before or shortly after the new size
+    private bool IsMaybeMovedByDesktop(MainWindowViewModel vm) =>
+        window.DesktopMovesWindows && vm.WindowModeState.CurrentValue.AutoFit && _normalCenter is not null &&
+        !_isDraggedByUser && Stopwatch.GetElapsedTime(_resizedAt) < _desktopMoveTime;
 
     /// <summary>
     /// Moves the window to the origin of its screen, where a fullscreen window sits. Call on the UI thread.
@@ -156,9 +211,11 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             var sizeBefore = _sizeBeforePlacement.GetValueOrDefault();
             _sizeBeforePlacement = null;
             var state = vm.WindowModeState.CurrentValue;
+            // Where the desktop moves windows, it also tells a window its Normal size late, after it was placed at the
+            // one it had in fullscreen, so it is placed again
             if (_isDisposed || !_hasOpened || state.Mode is not WindowMode.Normal ||
-                window.WindowState is not WindowState.Normal || !state.AutoFit || window.IsChangingWindowState ||
-                _placed.IsDisposed)
+                window.WindowState is not WindowState.Normal || !state.AutoFit ||
+                window.IsChangingWindowState && !window.DesktopMovesWindows || _placed.IsDisposed)
             {
                 return;
             }
@@ -180,11 +237,23 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             return false;
         }
 
-        var position = WindowPlacement.AfterResize(_readScreen(), new PixelPosition(window.Position.X, window.Position.Y),
-            oldSize.Width, oldSize.Height, newSize.Width, newSize.Height, vm.WindowSettings.IsStayingCentered.Value);
+        var screen = _readScreen();
+        var isStayingCentered = vm.WindowSettings.IsStayingCentered.Value;
         var prevPos = window.Position;
-        window.Position = new PixelPoint(position.X, position.Y);
-        return window.Position != prevPos;
+        if (window.DesktopMovesWindows && !isStayingCentered && _normalCenter is { } center)
+        {
+            // Its position may be where the desktop pushed it as it grew, so it goes back around where it was settled,
+            // which stays the center also when the window has to sit beside it to fit on the screen
+            var around = WindowPlacement.Around(screen, center.X, center.Y, newSize.Width, newSize.Height);
+            window.Position = new PixelPoint(around.X, around.Y);
+            // The desktop may have moved it there already
+            return true;
+        }
+
+        var position = WindowPlacement.AfterResize(screen, new PixelPosition(prevPos.X, prevPos.Y),
+            oldSize.Width, oldSize.Height, newSize.Width, newSize.Height, isStayingCentered);
+        MoveAndSettle(screen, position, newSize);
+        return window.DesktopMovesWindows || window.Position != prevPos;
     }
 
     /// <summary>
@@ -292,8 +361,11 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             // Only this window's size, as it changes on the UI thread
             window.GetPropertyChangedObservable(Window.ClientSizeProperty).ToObservable()
                 .Subscribe(state, static (change, s) =>
+                {
+                    s.Fitter.OnResized();
                     s.Fitter.PlaceAfterResizeSoon(s.Vm, ((AvaloniaPropertyChangedEventArgs<Size>)change).OldValue
-                        .GetValueOrDefault()), logFollow),
+                        .GetValueOrDefault());
+                }, logFollow),
             // Where it was last settled in Normal, which AutoFit gives back as it returns to Normal
             Observable.Merge(
                     window.GetPropertyChangedObservable(Window.ClientSizeProperty).ToObservable()
@@ -302,9 +374,9 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                         h => window.PositionChanged -= h).Select(static _ => Unit.Default))
                 .Subscribe(state, static (_, s) => s.Fitter.RememberNormalCenterSoon(s.Vm), logFollow),
             // A move within the same screen fits nothing; a drag to another monitor or a scaling change does
-            (screenChanges ?? ScreenChangesOf(window)).Subscribe(this, static (_, fitter) =>
+            (screenChanges ?? ScreenChanges()).Subscribe(this, static (_, fitter) =>
             {
-                if (fitter.IsOnAnotherScreen())
+                if (fitter.IsOnAnotherScreen() && !fitter.IsHeldByScreen())
                 {
                     fitter.FitSoon();
                 }
@@ -334,7 +406,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             // Window Settings' bounds
             var scaling = ScalingOf(_readScreen());
             var bounds = vm.WindowSettings.Bounds;
-            centerX = _normalCenterXPixels is { } pixels ? pixels / scaling
+            centerX = _normalCenter is { } settled ? settled.X / scaling
                 : bounds.Width > 0 ? bounds.Left / scaling + bounds.Width / 2
                 : null;
         }
@@ -361,9 +433,16 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                 return;
             }
 
-            var position = WindowPlacement.CenteredVertically(_readScreen(), centerX ?? CurrentCenterX(),
-                window.ClientSize.Width, window.ClientSize.Height);
-            window.Position = new PixelPoint(position.X, position.Y);
+            var screen = _readScreen();
+            var center = centerX ?? CurrentCenterX();
+            var position = WindowPlacement.CenteredVertically(screen, center, window.ClientSize.Width,
+                window.ClientSize.Height);
+            MoveAndSettle(screen, position, window.ClientSize);
+            if (window.DesktopMovesWindows && _normalCenter is { } placed)
+            {
+                // Its own center, also when it has to sit beside it to fit on the screen
+                _normalCenter = placed with { X = center * ScalingOf(screen) };
+            }
         }, DispatcherPriority.Loaded);
     }
 
@@ -384,12 +463,13 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             _isNormalCenterPending = false;
             if (_isDisposed || !window.IsVisible || window.WindowState is not WindowState.Normal ||
                 window.IsChangingWindowState || vm.WindowModeState.CurrentValue.Mode is not WindowMode.Normal ||
-                window.ClientSize.Width is 0)
+                window.ClientSize.Width is 0 || IsMaybeMovedByDesktop(vm))
             {
                 return;
             }
 
-            _normalCenterXPixels = window.Position.X + window.ClientSize.Width * ScalingOf(_readScreen()) / 2;
+            _normalCenter = CenterOf(_readScreen(), new PixelPosition(window.Position.X, window.Position.Y),
+                window.ClientSize);
         }, DispatcherPriority.Send);
     }
 
@@ -398,12 +478,35 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
 
     private static double ScalingOf(ScreenSize screen) => screen.Scaling > 0 ? screen.Scaling : 1;
 
-    private static Observable<Unit> ScreenChangesOf(MainWindow window) =>
+    // Whether an AutoFit window that the desktop places keeps its size on a screen that is not smaller. One that grew for
+    // it may come to lie mostly on the smaller screen beside it, take its scaling and shrink for it, be back on the
+    // larger one, and grow again without end. The next image fits it to the screen
+    private bool IsHeldByScreen()
+    {
+        if (WindowFunctions.PlacesWindows || window.WindowModeState.FitMode is not FitMode.AutoFit ||
+            _fittedScreen is not { } fitted)
+        {
+            return false;
+        }
+
+        var screen = _readScreen();
+        return screen.WorkingAreaWidth * screen.WorkingAreaHeight >= fitted.WorkingAreaWidth * fitted.WorkingAreaHeight;
+    }
+
+    private Observable<Unit> ScreenChanges() =>
         Observable.Merge(
             Observable.FromEvent<EventHandler, Unit>(onNext => (_, _) => onNext(Unit.Default),
                 h => window.ScalingChanged += h, h => window.ScalingChanged -= h),
             Observable.FromEventHandler<PixelPointEventArgs>(h => window.PositionChanged += h,
-                h => window.PositionChanged -= h).Select(static _ => Unit.Default));
+                h => window.PositionChanged -= h).Select(static _ => Unit.Default),
+            // Wayland does not tell a window that it moved, and names its new screen only after its scaling and size
+            // have changed, which Avalonia raises no event for. Not for an AutoFit window: it reaches onto the screen
+            // beside it as it grows, and is not on that one for it
+            WindowFunctions.PlacesWindows
+                ? Observable.Empty<Unit>()
+                : Observable.EveryValueChanged(this, static fitter => fitter._readScreen(), window.FrameProvider)
+                    .Where(window, static (_, w) => w.WindowModeState.FitMode is not FitMode.AutoFit)
+                    .Select(static _ => Unit.Default));
 
     // A Fixed Window fits its image to the room its content has, so it fits again when the content is laid out at
     // another size. An AutoFit window's content follows the window it sized itself, so it never listens
@@ -595,6 +698,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         _tabsOwingNewImageFit.Add(tab);
         if (!ReferenceEquals(tab, vm.WindowTabs.ActiveTab.CurrentValue) ||
             vm.WindowModeState.CurrentValue.Mode is WindowMode.Minimized ||
+            window.WindowModeSwitcher.IsBetweenModes ||
             PixelSizes.Of(tab, vm.WindowTabs.SharedCache, ShowsPairBeside(tab, vm.WindowSettings)) is not { } sizes)
         {
             return;
@@ -614,7 +718,10 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             ? c.IsSynced.Value
             : settings?.IsSideBySide.CurrentValue ?? WindowSettings.IsSideBySideWithoutWindow(Settings);
 
-    private void FitSoon()
+    /// <summary>
+    /// Fits the window to what it shows, once before the next frame however often it is asked.
+    /// </summary>
+    internal void FitSoon()
     {
         if (Interlocked.Exchange(ref _isFitBeforeFramePending, 1) is 0)
         {
@@ -644,7 +751,8 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
 
         var state = vm.WindowModeState.CurrentValue;
         // Nothing is resized while the window is minimized, and only a Fit that reads the laid-out view needs layout
-        if (state.Mode is WindowMode.Minimized || afterLayout && state.FitMode is not FitMode.FixedWindow)
+        if (state.Mode is WindowMode.Minimized || window.WindowModeSwitcher.IsBetweenModes ||
+            afterLayout && state.FitMode is not FitMode.FixedWindow)
         {
             return;
         }
@@ -799,7 +907,14 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         vm.ViewportHeight.Value = fit.ViewportHeight > 0 ? fit.ViewportHeight : double.NaN;
         vm.WindowGrowthLimit.Value = fit.WindowGrowthLimit;
 
-        Apply(vm, WindowSizingPlan.For(state.Mode, state.AutoFit, window.IsVisible, fit, screen));
+        if (Math.Abs(fit.WindowWidth - window.ClientSize.Width) >= 1 ||
+            Math.Abs(fit.WindowHeight - window.ClientSize.Height) >= 1)
+        {
+            OnResized();
+        }
+
+        Apply(vm, WindowSizingPlan.For(state.Mode, state.AutoFit, window.IsVisible, fit, screen,
+            window.WindowModeSwitcher.WaitsForNativeState));
         var cause = _tabsOwingNewImageFit.Remove(tab) ? FitCause.NewImage : FitCause.Input;
         // A Fit posted before the window disposed its fitter still runs, and must not throw
         if (_fits.IsDisposed)
@@ -850,15 +965,17 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }, DispatcherPriority.Render);
     }
 
-    private static ScreenSize ScreenOf(Window window)
+    private static ScreenSize ScreenOf(Window window, Size? usableArea)
     {
         if (window.Screens?.ScreenFromWindow(window) is not { } screen)
         {
-            return NoScreen;
+            return usableArea is { } known && ScreenSize.IsRealSize(known.Width, known.Height)
+                ? ScreenSize.OfArea(known.Width, known.Height)
+                : NoScreen;
         }
 
         var scaling = screen.Scaling;
-        return new ScreenSize
+        var size = new ScreenSize
         {
             X = screen.Bounds.X / scaling,
             Y = screen.Bounds.Y / scaling,
@@ -870,6 +987,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             WorkingAreaHeight = screen.WorkingArea.Height / scaling,
             Scaling = scaling
         };
+        return usableArea is { } area ? size.LimitedTo(area.Width, area.Height) : size;
     }
 
     private void TellDockTheUnusedSpace(double imageUsedWidth, double unusedScreenWidth)

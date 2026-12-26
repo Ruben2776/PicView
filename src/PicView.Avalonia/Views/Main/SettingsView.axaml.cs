@@ -20,9 +20,9 @@ public partial class SettingsView : UserControl
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
-        if (!OperatingSystem.IsWindows())
+        if (OperatingSystem.IsMacOS())
         {
-            FileAssociationsListBoxItem.IsVisible = FileAssociationsListBoxItem.IsVisible = false;
+            FileAssociationsListBoxItem.IsVisible = false;
             FileAssociationsSection.IsVisible = false;
         }
         

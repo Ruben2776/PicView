@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 
 namespace PicView.Core.FileSorting;
 
@@ -30,7 +31,7 @@ public sealed class FileDates(IFileDateSource? source = null)
 
     // By path, with the last write time the date was read at, so a file written since is read again
     private readonly ConcurrentDictionary<string, (DateTime Written, DateTime Date)> _read =
-        new(StringComparer.OrdinalIgnoreCase);
+        new(FilePaths.Comparer);
 
     /// <summary>
     /// Whether dates can be read here at all.

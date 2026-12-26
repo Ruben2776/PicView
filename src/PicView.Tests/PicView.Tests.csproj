@@ -43,11 +43,18 @@
         <ProjectReference Include="..\PicView.Core.WindowsNT\PicView.Core.WindowsNT.csproj" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
     </ItemGroup>
 
-    <!-- Motion photo decoder tests load the bundled picview-ffmpeg native library when present -->
-    <ItemGroup Condition="'$(Platform)' != 'arm64' and Exists('$(MSBuildThisFileDirectory)..\..\Build\ffmpeg-native\win-x64\picview-ffmpeg.dll')">
-        <None Include="..\..\Build\ffmpeg-native\win-x64\picview-ffmpeg.dll">
+    <!-- Motion photo decoder tests load the bundled picview-ffmpeg native library of this system when present -->
+    <PropertyGroup>
+        <FFmpegArchitecture>x64</FFmpegArchitecture>
+        <FFmpegArchitecture Condition="'$(Platform)' == 'arm64'">arm64</FFmpegArchitecture>
+        <FFmpegLibrary Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-$(FFmpegArchitecture)\picview-ffmpeg.dll</FFmpegLibrary>
+        <FFmpegLibrary Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-$(FFmpegArchitecture)\libpicviewffmpeg.so</FFmpegLibrary>
+        <FFmpegLibrary Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx-$(FFmpegArchitecture)\libpicviewffmpeg.dylib</FFmpegLibrary>
+    </PropertyGroup>
+    <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\Build\ffmpeg-native\$(FFmpegLibrary)')">
+        <None Include="..\..\Build\ffmpeg-native\$(FFmpegLibrary)">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <Link>plugins\ffmpeg\win-x64\picview-ffmpeg.dll</Link>
+            <Link>plugins\ffmpeg\$(FFmpegLibrary)</Link>
         </None>
     </ItemGroup>
 

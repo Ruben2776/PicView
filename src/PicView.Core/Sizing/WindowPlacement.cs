@@ -33,11 +33,24 @@ public static class WindowPlacement
     /// <param name="centerX">The window's horizontal center, in device-independent pixels.</param>
     public static PixelPosition CenteredVertically(ScreenSize screen, double centerX, double width, double height)
     {
-        var x = centerX - width / 2;
-        var maxX = screen.WorkingAreaX + screen.WorkingAreaWidth - width;
-        x = width >= screen.WorkingAreaWidth ? screen.WorkingAreaX : Math.Clamp(x, screen.WorkingAreaX, maxX);
+        var x = Inside(screen.WorkingAreaX, screen.WorkingAreaWidth, centerX - width / 2, width);
         var y = screen.WorkingAreaY + (screen.WorkingAreaHeight - height) / 2;
         return ToPixels(screen, x, y);
+    }
+
+    /// <summary>
+    /// The position of a window of this size around a center, kept inside the screen's work area. One larger than the
+    /// work area aligns with its left or top edge.
+    /// </summary>
+    /// <param name="centerXPixels">The horizontal center, in physical pixels.</param>
+    /// <param name="centerYPixels">The vertical center, in physical pixels.</param>
+    public static PixelPosition Around(ScreenSize screen, double centerXPixels, double centerYPixels, double width,
+        double height)
+    {
+        var scaling = ScalingOf(screen);
+        return ToPixels(screen,
+            Inside(screen.WorkingAreaX, screen.WorkingAreaWidth, centerXPixels / scaling - width / 2, width),
+            Inside(screen.WorkingAreaY, screen.WorkingAreaHeight, centerYPixels / scaling - height / 2, height));
     }
 
     /// <summary>
@@ -63,6 +76,10 @@ public static class WindowPlacement
             (int)(position.X + (int)(oldWidth - newWidth) / 2 * scaling),
             (int)(position.Y + (int)(oldHeight - newHeight) / 2 * scaling));
     }
+
+    // Where something of this length goes to stay inside the area; at its start when it is longer
+    private static double Inside(double areaStart, double areaLength, double start, double length) =>
+        length >= areaLength ? areaStart : Math.Clamp(start, areaStart, areaStart + areaLength - length);
 
     private static PixelPosition ToPixels(ScreenSize screen, double x, double y)
     {
