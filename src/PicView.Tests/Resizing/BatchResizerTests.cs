@@ -108,6 +108,53 @@ public class BatchResizerTests : IDisposable
         Assert.Equal((expectedWidth, expectedHeight), (written.Width, written.Height));
     }
 
+    // The file stores 100x50 and is shown as 50x100, as a phone photo taken upright is
+    [Theory]
+    [InlineData(ResizeMode.None, 0u, 0u, true, 50u, 100u)]
+    [InlineData(ResizeMode.Width, 20u, 0u, true, 20u, 40u)]
+    [InlineData(ResizeMode.Height, 0u, 20u, true, 10u, 20u)]
+    [InlineData(ResizeMode.WidthAndHeight, 20u, 40u, true, 20u, 40u)]
+    [InlineData(ResizeMode.WidthAndHeight, 30u, 40u, false, 30u, 40u)]
+    public async Task RunAsync_WithAnExifTurnedPhoto_ResizesItAsItIsShown(ResizeMode mode, uint width, uint height,
+        bool keepAspectRatio, uint expectedWidth, uint expectedHeight)
+    {
+        var file = CreateTurnedPhoto("photo.jpg");
+        var job = Job([file]) with
+        {
+            Resize = mode,
+            Width = width,
+            Height = height,
+            KeepAspectRatio = keepAspectRatio,
+            Thumbnails = [new BatchThumbnail("small", ThumbnailSize.Width, 10)]
+        };
+
+        await BatchResizer.RunAsync(job, _ => { }, TestContext.Current.CancellationToken);
+
+        Assert.Equal((expectedWidth, expectedHeight), ShownSizeOf(Path.Combine(_output, "photo.jpg")));
+        Assert.Equal((10u, 20u), ShownSizeOf(Path.Combine(_output, "small", "photo.jpg")));
+    }
+
+    [Theory]
+    [InlineData(ConversionTarget.Png, ".png")]
+    [InlineData(ConversionTarget.Jpg, ".jpg")]
+    [InlineData(ConversionTarget.Webp, ".webp")]
+    public async Task RunAsync_ConvertingAnExifTurnedPhoto_TurnsItOnce(ConversionTarget target, string extension)
+    {
+        var file = CreateTurnedPhoto("photo.jpg");
+
+        await BatchResizer.RunAsync(Job([file]) with { Conversion = target }, _ => { },
+            TestContext.Current.CancellationToken);
+
+        using var written = new MagickImage(Path.Combine(_output, "photo" + extension));
+        Assert.Equal((50u, 100u), (written.Width, written.Height));
+        written.AutoOrient();
+        Assert.Equal((50u, 100u), (written.Width, written.Height));
+        // The left half of the stored photo is the top of the shown one
+        using var pixels = written.GetPixels();
+        Assert.True(pixels.GetPixel(25, 10).ToColor()!.R > 200);
+        Assert.True(pixels.GetPixel(25, 90).ToColor()!.R < 50);
+    }
+
     [Fact]
     public async Task RunAsync_WithQuality_WritesAJpegAtThatQuality()
     {
@@ -229,6 +276,13 @@ public class BatchResizerTests : IDisposable
         return (image.Width, image.Height);
     }
 
+    private static (uint Width, uint Height) ShownSizeOf(string path)
+    {
+        using var image = new MagickImage(path);
+        image.AutoOrient();
+        return (image.Width, image.Height);
+    }
+
     private BatchResizeJob Job(IEnumerable<FileInfo> files) => new()
     {
         Files = [.. files],
@@ -249,6 +303,21 @@ public class BatchResizerTests : IDisposable
         using var image = new MagickImage(MagickColors.White, 400, 300);
         image.AddNoise(NoiseType.Random);
         image.Quality = 95;
+        image.Write(path);
+        return new FileInfo(path);
+    }
+
+    // Stored 100x50 with a white left half and a black right half, and an EXIF orientation that turns it right
+    private FileInfo CreateTurnedPhoto(string name)
+    {
+        var path = Path.Combine(_source, name);
+        using var image = new MagickImage(MagickColors.Black, 100, 50);
+        using var white = new MagickImage(MagickColors.White, 50, 50);
+        image.Composite(white, 0, 0, CompositeOperator.Over);
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.Orientation, (ushort)6);
+        image.SetProfile(exif);
+        image.Orientation = Orientation.RightTop;
         image.Write(path);
         return new FileInfo(path);
     }
