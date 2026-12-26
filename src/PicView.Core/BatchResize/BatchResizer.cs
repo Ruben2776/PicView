@@ -64,6 +64,8 @@ public static class BatchResizer
         }
 
         using var source = new MagickImage(file.FullName);
+        // The sizes are for the photo as the viewer shows it, with its EXIF orientation applied
+        source.AutoOrient();
 
         using (var image = source.Clone())
         {
