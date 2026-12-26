@@ -1,6 +1,9 @@
+using Avalonia.Threading;
 using PicView.Avalonia.FileSystem;
+using PicView.Avalonia.UI;
 using PicView.Core.Config;
 using PicView.Core.Keybindings;
+using PicView.Core.Localization;
 using PicView.Core.ViewModels;
 using PrintWindowProperties = PicView.Core.Config.PrintWindowConfig.PrintWindowProperties;
 
@@ -66,8 +69,21 @@ public sealed class PrintJobStarter(
     private async Task SendNowAsync(MainWindowViewModel vm, bool toSaveAsPdf)
     {
         var remembered = await readRemembered().ConfigureAwait(false);
-        await PrintJob.SendNowAsync(vm, systemPrinters, pdfPathPicker(), remembered, toSaveAsPdf)
+        var outcome = await PrintJob.SendNowAsync(vm, systemPrinters, pdfPathPicker(), remembered, toSaveAsPdf)
             .ConfigureAwait(false);
+        if (outcome is not PrintOutcome.Failed)
+        {
+            return;
+        }
+
+        var message = TranslationManager.Translation.UnexpectedError ?? "Error";
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (vm.ToolTip is not null)
+            {
+                TooltipHelper.ShowTooltipMessage(vm, message, center: true, interval: TimeSpan.FromSeconds(4));
+            }
+        });
     }
 
     private static bool HasPrintJob(MainWindowViewModel vm) => vm.Availability.Allows(Actions.Print);
