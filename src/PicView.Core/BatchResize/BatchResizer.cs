@@ -76,20 +76,27 @@ public static class BatchResizer
 
         foreach (var thumbnail in job.Thumbnails)
         {
-            using var image = source.Clone();
-            Resize(image, thumbnail);
-            var folder = Path.Combine(job.OutputFolder, thumbnail.Subfolder);
-            Directory.CreateDirectory(folder);
-            var destination = Path.Combine(folder, name);
-            backup.Save(destination);
-            Write(image, destination, job);
-            report(new BatchLogEntry
+            try
             {
-                FileName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}",
-                OldSize = oldSize,
-                NewSize = SizeOf(destination),
-                IsThumbnail = true
-            });
+                using var image = source.Clone();
+                Resize(image, thumbnail);
+                var folder = Path.Combine(job.OutputFolder, thumbnail.Subfolder);
+                Directory.CreateDirectory(folder);
+                var destination = Path.Combine(folder, name);
+                backup.Save(destination);
+                Write(image, destination, job);
+                report(new BatchLogEntry
+                {
+                    FileName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}",
+                    OldSize = oldSize,
+                    NewSize = SizeOf(destination),
+                    IsThumbnail = true
+                });
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                LogThumbnailFailure(e, thumbnail, logName, oldSize, report);
+            }
         }
     }
 
@@ -110,21 +117,42 @@ public static class BatchResizer
 
         foreach (var thumbnail in job.Thumbnails)
         {
-            using var frames = source.Clone();
-            Resize(frames, thumbnail);
-            var folder = Path.Combine(job.OutputFolder, thumbnail.Subfolder);
-            Directory.CreateDirectory(folder);
-            var destination = Path.Combine(folder, name);
-            backup.Save(destination);
-            Write(frames, destination, job);
-            report(new BatchLogEntry
+            try
             {
-                FileName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}",
-                OldSize = oldSize,
-                NewSize = SizeOf(destination),
-                IsThumbnail = true
-            });
+                using var frames = source.Clone();
+                Resize(frames, thumbnail);
+                var folder = Path.Combine(job.OutputFolder, thumbnail.Subfolder);
+                Directory.CreateDirectory(folder);
+                var destination = Path.Combine(folder, name);
+                backup.Save(destination);
+                Write(frames, destination, job);
+                report(new BatchLogEntry
+                {
+                    FileName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}",
+                    OldSize = oldSize,
+                    NewSize = SizeOf(destination),
+                    IsThumbnail = true
+                });
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                LogThumbnailFailure(e, thumbnail, logName, oldSize, report);
+            }
         }
+    }
+
+    private static void LogThumbnailFailure(Exception exception, BatchThumbnail thumbnail, string logName,
+        string oldSize, Action<BatchLogEntry> report)
+    {
+        DebugHelper.LogDebug(nameof(BatchResizer), nameof(LogThumbnailFailure), exception);
+        report(new BatchLogEntry
+        {
+            FileName = $"{TranslationManager.Translation.Thumbnail}: {Path.Combine(thumbnail.Subfolder, logName)}" +
+                       Environment.NewLine + exception.Message,
+            OldSize = oldSize,
+            NewSize = "--",
+            IsThumbnail = true
+        });
     }
 
     private static bool SupportsAnimation(string outputName, ConversionTarget conversion)
