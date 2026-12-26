@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ImageMagick;
 using PicView.Core.DebugTools;
 using PicView.Core.Exif;
@@ -494,10 +494,9 @@ public class ExifViewModel : IDisposable
 
             UpdateGpsValues(profile);
 
-            var altitude = profile?.GetValue(ExifTag.GPSAltitude)?.Value;
-            // Some cameras write 0/0 when they have no fix. A real zero, at sea level, is 0/1
-            Altitude.Value = altitude is { Denominator: not 0 }
-                ? $"{altitude.Value.ToDouble()} {meter}"
+            var altitude = GpsHelper.GetAltitude(profile);
+            Altitude.Value = altitude.HasValue
+                ? $"{altitude.Value.ToString(CultureInfo.InvariantCulture)} {meter}"
                 : string.Empty;
             var getAuthors = profile?.GetValue(ExifTag.Artist)?.Value;
             Authors.Value = getAuthors ?? string.Empty;
