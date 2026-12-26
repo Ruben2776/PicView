@@ -7,7 +7,7 @@ namespace PicView.Core.Linux.Windows;
 /// user about it, when the request is older than the last thing the user did, and Avalonia dates its requests to the
 /// last key pressed, also after a click.
 /// </summary>
-public static class X11WindowActivation
+public static partial class X11WindowActivation
 {
     private const string LibX11 = "libX11.so.6";
 
@@ -100,36 +100,36 @@ public static class X11WindowActivation
         public nint ActiveWindow;
     }
 
-    [DllImport(LibX11)]
-    private static extern IntPtr XOpenDisplay(IntPtr displayName);
+    [LibraryImport(LibX11)]
+    private static partial IntPtr XOpenDisplay(IntPtr displayName);
 
-    [DllImport(LibX11)]
-    private static extern IntPtr XDefaultRootWindow(IntPtr display);
+    [LibraryImport(LibX11)]
+    private static partial IntPtr XDefaultRootWindow(IntPtr display);
 
-    [DllImport(LibX11, CharSet = CharSet.Ansi)]
-    private static extern nint XInternAtom(IntPtr display, string name, int onlyIfExists);
+    [LibraryImport(LibX11, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint XInternAtom(IntPtr display, string name, int onlyIfExists);
 
-    [DllImport(LibX11)]
-    private static extern IntPtr XCreateSimpleWindow(IntPtr display, IntPtr parent, int x, int y, uint width,
+    [LibraryImport(LibX11)]
+    private static partial IntPtr XCreateSimpleWindow(IntPtr display, IntPtr parent, int x, int y, uint width,
         uint height, uint borderWidth, nuint border, nuint background);
 
-    [DllImport(LibX11)]
-    private static extern int XSelectInput(IntPtr display, IntPtr window, nint mask);
+    [LibraryImport(LibX11)]
+    private static partial int XSelectInput(IntPtr display, IntPtr window, nint mask);
 
-    [DllImport(LibX11)]
-    private static extern int XChangeProperty(IntPtr display, IntPtr window, nint property, nint type, int format,
+    [LibraryImport(LibX11)]
+    private static partial int XChangeProperty(IntPtr display, IntPtr window, nint property, nint type, int format,
         int mode, byte[] data, int count);
 
-    [DllImport(LibX11)]
-    private static extern int XWindowEvent(IntPtr display, IntPtr window, nint mask, out PropertyEvent found);
+    [LibraryImport(LibX11)]
+    private static partial int XWindowEvent(IntPtr display, IntPtr window, nint mask, out PropertyEvent found);
 
-    [DllImport(LibX11)]
-    private static extern int XSendEvent(IntPtr display, IntPtr window, int propagate, nint mask,
+    [LibraryImport(LibX11)]
+    private static partial int XSendEvent(IntPtr display, IntPtr window, int propagate, nint mask,
         ref ClientMessageEvent sent);
 
-    [DllImport(LibX11)]
-    private static extern int XFlush(IntPtr display);
+    [LibraryImport(LibX11)]
+    private static partial int XFlush(IntPtr display);
 
-    [DllImport(LibX11)]
-    private static extern int XCloseDisplay(IntPtr display);
+    [LibraryImport(LibX11)]
+    private static partial int XCloseDisplay(IntPtr display);
 }

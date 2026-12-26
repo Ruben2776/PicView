@@ -93,6 +93,10 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     // the user's. Read and written on the UI thread
     private long _resizedAt;
 
+    // Where the window was moved to after its last change of size and has yet to be, or null when it is there. Read and
+    // written on the UI thread
+    private PixelPoint? _awaitedPosition;
+
     // Whether the user started to drag the window after its last change of size. Read and written on the UI thread
     private bool _isDraggedByUser;
 
@@ -185,6 +189,7 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
     {
         _resizedAt = Stopwatch.GetTimestamp();
         _isDraggedByUser = false;
+        _awaitedPosition = null;
     }
 
     // Whether where the window is now may be the desktop's doing: it moves a window as it changes its size, and reports
@@ -232,12 +237,38 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                 return;
             }
 
-            var newSize = window.ClientSize;
-            if (PlaceAfterResize(vm, sizeBefore, newSize))
+            if (PlaceAfterResize(vm, sizeBefore, window.ClientSize) is { } position)
             {
-                _placed.OnNext(newSize);
+                PublishPlacedOnceAt(position);
             }
         }, DispatcherPriority.Send);
+    }
+
+    // A desktop that moves windows also carries out PicView's own moves, and tells a window only then where it is
+    private void PublishPlacedOnceAt(PixelPoint position)
+    {
+        if (window.DesktopMovesWindows && window.Position != position)
+        {
+            _awaitedPosition = position;
+            return;
+        }
+
+        _placed.OnNext(window.ClientSize);
+    }
+
+    // Not when it gets there long after: the desktop left it where it was, and someone else moved it
+    private void PublishPlacedWhenThere()
+    {
+        if (_isDisposed || _placed.IsDisposed || window.Position != _awaitedPosition)
+        {
+            return;
+        }
+
+        _awaitedPosition = null;
+        if (Stopwatch.GetElapsedTime(_resizedAt) < _desktopMoveTime)
+        {
+            _placed.OnNext(window.ClientSize);
+        }
     }
 
     // Where the desktop places windows, it keeps the top left corner of one that changes its size, and tells no one where
@@ -303,13 +334,13 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         });
     }
 
-    // Centered in its work area with Stay Centered, else on its own center. Whether the window moved; not when either
-    // size is empty
-    private bool PlaceAfterResize(MainWindowViewModel vm, Size oldSize, Size newSize)
+    // Centered in its work area with Stay Centered, else on its own center. Returns where it was moved to, or null when it
+    // was not: when it is there, or either size is empty
+    private PixelPoint? PlaceAfterResize(MainWindowViewModel vm, Size oldSize, Size newSize)
     {
         if (oldSize.Width is 0 || oldSize.Height is 0 || newSize.Width is 0 || newSize.Height is 0)
         {
-            return false;
+            return null;
         }
 
         var screen = _readScreen();
@@ -320,15 +351,16 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             // Its position may be where the desktop pushed it as it grew, so it goes back around where it was settled,
             // which stays the center also when the window has to sit beside it to fit on the screen
             var around = WindowPlacement.Around(screen, center.X, center.Y, newSize.Width, newSize.Height);
-            window.Position = new PixelPoint(around.X, around.Y);
             // The desktop may have moved it there already
-            return true;
+            return window.Position = new PixelPoint(around.X, around.Y);
         }
 
         var position = WindowPlacement.AfterResize(screen, new PixelPosition(prevPos.X, prevPos.Y),
             oldSize.Width, oldSize.Height, newSize.Width, newSize.Height, isStayingCentered);
         MoveAndSettle(screen, position, newSize);
-        return window.DesktopMovesWindows || window.Position != prevPos;
+        return window.DesktopMovesWindows || window.Position != prevPos
+            ? new PixelPoint(position.X, position.Y)
+            : null;
     }
 
     /// <summary>
@@ -458,6 +490,10 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                     Observable.FromEventHandler<PixelPointEventArgs>(h => window.PositionChanged += h,
                         h => window.PositionChanged -= h).Select(static _ => Unit.Default))
                 .Subscribe(state, static (_, s) => s.Fitter.RememberNormalCenterSoon(s.Vm), logFollow),
+            Observable.FromEventHandler<PixelPointEventArgs>(h => window.PositionChanged += h,
+                    h => window.PositionChanged -= h)
+                .Subscribe(this, static (_, fitter) => fitter.PublishPlacedWhenThere(),
+                    DebugHelper.LogError<WindowFitter>(nameof(WindowFitter), nameof(PublishPlacedWhenThere))),
             // A move within the same screen fits nothing; a drag to another monitor or a scaling change does
             (screenChanges ?? ScreenChanges()).Subscribe(this, static (_, fitter) =>
             {
