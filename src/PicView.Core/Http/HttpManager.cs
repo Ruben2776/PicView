@@ -21,10 +21,8 @@ public static class HttpManager
     /// <exception cref="Exception">Thrown when unable to create temp directory</exception>
     public static HttpDownload GetDownloadClient(string url)
     {
-        // Create temp directory
-        var tempPath = TempFileManager.GetNewTempFilePath(url);
         var fileName = GetSafeFileName(url);
-        var downloadPath = Path.Combine(tempPath, fileName);
+        var downloadPath = TempFileManager.GetNewTempFilePath(fileName);
 
         var client = new HttpClientDownloadWithProgress(url, downloadPath);
 
@@ -42,14 +40,10 @@ public static class HttpManager
     /// <returns>Safe filename</returns>
     public static string GetSafeFileName(string url)
     {
-        var fileName = Path.GetFileName(url);
-
-        // Remove query string parameters to avoid file exceptions
-        var index = fileName.IndexOf('?');
-        if (index >= 0)
-        {
-            fileName = fileName[..index];
-        }
+        // Remove query string and fragment before taking the last path segment,
+        // so slashes inside them do not become the filename
+        var end = url.IndexOfAny('?', '#');
+        var fileName = Path.GetFileName(end >= 0 ? url[..end] : url);
 
         // If filename is empty or invalid after processing, use a default name
         if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
