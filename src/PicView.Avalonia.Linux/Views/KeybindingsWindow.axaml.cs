@@ -9,6 +9,7 @@ public partial class KeybindingsWindow : GenericWindow
     {
         InitializeComponent();
         ThemeManager.ApplyBackdrop(this, ParentBorder);
+        WindowEdgeResizing.Attach(this);
         KeyDown += (_, e) => KeybindingsView.Controller?.HandleKeyPressed(e);
     }
 }

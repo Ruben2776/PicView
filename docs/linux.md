@@ -76,6 +76,8 @@ instead, from the next start. Wayland does not let a program place its windows, 
 there:
 
 - **Keep window centered** is not offered, and windows open where the desktop puts them.
+- With **Auto-fit window**, PicView asks the desktop to keep the window around its center as its size changes. GNOME
+  does; KDE Plasma may keep the top left corner instead.
 - **Stay on top of other windows** does nothing; the desktop's own window menu may offer it.
 - The pointer is not moved along with the toolbar buttons when the window changes its size.
 

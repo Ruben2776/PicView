@@ -1,4 +1,6 @@
+using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Services;
@@ -87,6 +89,34 @@ public class AppearanceViewTests
         Assert.False(darkGray.Classes.Contains(Active));
         Assert.Equal((int)BackgroundType.Transparent, Settings.UIProperties.BgColorChoice);
         Assert.False(Settings.UIProperties.IsConstrainBackgroundColorEnabled);
+        window.Close();
+        core.SettingsViewModel.Dispose();
+    }
+
+    // Opened, as the list makes its entries visible when it lays them out
+    [AvaloniaFact]
+    public void Backdrops_Opened_OfferMicaOnlyWhereItIsSupported()
+    {
+        var (core, view, window) = Create();
+        // A headless window has no layer for the list on its own
+        window.Content = null;
+        var layers = new VisualLayerManager { EnableOverlayLayer = true, Child = view };
+        typeof(VisualLayerManager)
+            .GetProperty("EnablePopupOverlayLayer", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(layers, true);
+        window.Content = layers;
+        Dispatcher.UIThread.RunJobs();
+        var backdrops = view.FindControl<ComboBox>("WindowBackdropBox")!;
+
+        backdrops.IsDropDownOpen = true;
+        Dispatcher.UIThread.RunJobs();
+
+        var offered = backdrops.Items.OfType<ComboBoxItem>().Where(static item => item.IsVisible)
+            .Select(static item => item.Name);
+        string[] expected = WindowBackdrops.IsMicaSupported
+            ? ["BackdropNoneBox", "BackdropBlurBox", "BackdropTransparentBox", "BackdropMicaBox"]
+            : ["BackdropNoneBox", "BackdropBlurBox", "BackdropTransparentBox"];
+        Assert.Equal(expected, offered);
         window.Close();
         core.SettingsViewModel.Dispose();
     }

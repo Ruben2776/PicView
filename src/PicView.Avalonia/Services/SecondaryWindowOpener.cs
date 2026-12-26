@@ -283,7 +283,7 @@ public sealed class SecondaryWindowOpener(
         }
         else
         {
-            window.Activate();
+            WindowFunctions.Activate(window);
         }
     }
 }

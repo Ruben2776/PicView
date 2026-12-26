@@ -223,6 +223,7 @@ public class SingleProcessStartTests : IDisposable
         Path.Combine(Path.GetTempPath(), "PicViewSingleProcessStartTests_" + Guid.NewGuid().ToString("N"));
     private readonly List<HandOverListener> _listeners = [];
     private readonly System.Collections.Concurrent.ConcurrentQueue<string?> _received = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string?> _receivedTokens = new();
 
     public SingleProcessStartTests() => Directory.CreateDirectory(_folder);
 
@@ -237,10 +238,10 @@ public class SingleProcessStartTests : IDisposable
     }
 
     // What Main does, with this test's pipe, folder and short waits
-    private bool Start(string[] args, out HandOverListener? listener)
+    private bool Start(string[] args, out HandOverListener? listener, string? activationToken = null)
     {
         var handedOver = SingleProcess.HandOverAtStart(args, _pipe, null, _folder, Patient, Acknowledge, null,
-            out listener);
+            activationToken, out listener);
         if (listener is not null)
         {
             _listeners.Add(listener);
@@ -253,8 +254,9 @@ public class SingleProcessStartTests : IDisposable
     {
         var running = new HandOverListener(_pipe);
         _listeners.Add(running);
-        running.Attach(source =>
+        running.Attach((source, activationToken) =>
         {
+            _receivedTokens.Enqueue(activationToken);
             _received.Enqueue(source);
             return true;
         });
@@ -295,6 +297,17 @@ public class SingleProcessStartTests : IDisposable
         Assert.Null(listener);
         await WaitUntilReceivedAsync(1);
         Assert.Equal([Path.Combine(_folder, "a.jpg")], _received);
+    }
+
+    [Fact]
+    public async Task HandOverAtStart_APicViewRunning_HandsOverTheActivationTokenToo()
+    {
+        RunPicView();
+
+        Assert.True(Start([@"C:\a.jpg"], out _, "token"));
+
+        await WaitUntilReceivedAsync(1);
+        Assert.Equal(["token"], _receivedTokens);
     }
 
     [Fact]

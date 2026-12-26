@@ -16,7 +16,7 @@ public interface IPlatformSpecificService
 
     /// <summary>
     /// Whether a window can rely on the backdrop it asks for, or on being told that it got none. Not on Linux, where a
-    /// desktop that does not blur gives a see-through window instead.
+    /// desktop gives a see-through window instead of a solid one, and of a blurred one when it does not blur.
     /// </summary>
     bool GivesBackdrops => true;
 

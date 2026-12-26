@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.Interfaces;
 using PicView.Core.Config;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
@@ -65,8 +66,34 @@ public static class WindowFunctions
     {
         window.BringIntoView();
         window.WindowState = WindowState.Normal;
-        window.Activate();
+        Activate(window);
         window.Focus();
+    }
+
+    /// <summary>
+    /// Moves a window from wherever it is as its next frame shows, where only the desktop places windows and the platform
+    /// can ask it to (<see cref="IWindowShifter"/>). Call on the UI thread.
+    /// </summary>
+    public static void Shift(Window window, int x, int y) =>
+        ((Application.Current?.DataContext as CoreViewModel)?.PlatformService as IWindowShifter)?.Shift(window, x, y);
+
+    /// <summary>
+    /// Brings a window that is shown already to the front and gives it the keyboard, as its action does when it is
+    /// called again. Call on the UI thread.
+    /// </summary>
+    /// <param name="window">The window.</param>
+    /// <param name="token">What the desktop gave another PicView process to bring a window to the front with, when that
+    /// one asked for this. Only some platforms have one.</param>
+    public static void Activate(Window window, string? token = null)
+    {
+        if ((Application.Current?.DataContext as CoreViewModel)?.PlatformService is IWindowActivator activator)
+        {
+            activator.Activate(window, token);
+        }
+        else
+        {
+            window.Activate();
+        }
     }
 
     #endregion

@@ -30,9 +30,9 @@ public sealed class HandOverListener(string pipeName, string? lockFile = null, A
 
     private readonly Action<string?> _startAlone = startAlone ?? (static source => ProcessHelper.StartNewProcess(source));
     private readonly Lock _lock = new();
-    private readonly List<string?> _held = [];
+    private readonly List<(string? Source, string? ActivationToken)> _held = [];
     private readonly CancellationTokenSource _stopping = new();
-    private Func<string?, bool>? _receive;
+    private Func<string?, string?, bool>? _receive;
     private NamedPipeServerStream? _waiting;
     private FileStream? _lockHeld;
     private bool _stopped;
@@ -118,10 +118,12 @@ public sealed class HandOverListener(string pipeName, string? lockFile = null, A
     /// Gives every hand-over to <paramref name="receive"/> from now on, starting with the ones held so far, in the
     /// order they arrived. It is called on a pool thread, or on the caller's for the held ones, and answers whether
     /// it took the Source, null being a start without one. A Source it does not take goes to a new PicView process.
+    /// The second thing it is given is the token the desktop lets a window come to the front with, or null when none
+    /// was handed over.
     /// </summary>
-    public void Attach(Func<string?, bool> receive)
+    public void Attach(Func<string?, string?, bool> receive)
     {
-        string?[] held;
+        (string? Source, string? ActivationToken)[] held;
         lock (_lock)
         {
             _receive = receive;
@@ -129,9 +131,9 @@ public sealed class HandOverListener(string pipeName, string? lockFile = null, A
             _held.Clear();
         }
 
-        foreach (var source in held)
+        foreach (var (source, activationToken) in held)
         {
-            Give(receive, source);
+            Give(receive, source, activationToken);
         }
     }
 
@@ -155,7 +157,7 @@ public sealed class HandOverListener(string pipeName, string? lockFile = null, A
             IsListening = false;
             waiting = _waiting;
             _waiting = null;
-            held = _held.ToArray();
+            held = _held.Select(static handOver => handOver.Source).ToArray();
             _held.Clear();
         }
 
@@ -297,7 +299,7 @@ public sealed class HandOverListener(string pipeName, string? lockFile = null, A
                 var confirmed = await reader.ReadLineAsync(confirming.Token).ConfigureAwait(false);
                 if (ready && string.Equals(confirmed, HandOverMessage.Confirmed, StringComparison.Ordinal))
                 {
-                    Commit(source);
+                    Commit(source, await ReadActivationTokenAsync(reader).ConfigureAwait(false));
                 }
             }
             catch (Exception e)
@@ -310,6 +312,26 @@ public sealed class HandOverListener(string pipeName, string? lockFile = null, A
         }
     }
 
+    // It comes together with the confirmation, and a PicView without one closes the pipe, so this does not wait. The
+    // Source is confirmed by now and opens whatever happens here
+    private static async Task<string?> ReadActivationTokenAsync(StreamReader reader)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(ExchangeTimeout);
+            return HandOverMessage.ReadActivationToken(await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false));
+        }
+        catch (Exception e)
+        {
+            if (e is not (OperationCanceledException or IOException))
+            {
+                DebugHelper.LogDebug(nameof(HandOverListener), nameof(ReadActivationTokenAsync), e);
+            }
+
+            return null;
+        }
+    }
+
     private bool IsStopped()
     {
         lock (_lock)
@@ -319,9 +341,9 @@ public sealed class HandOverListener(string pipeName, string? lockFile = null, A
     }
 
     // The other PicView has exited by now, so from here the Source is this PicView's to find a place for
-    private void Commit(string? source)
+    private void Commit(string? source, string? activationToken)
     {
-        Func<string?, bool>? receive;
+        Func<string?, string?, bool>? receive;
         lock (_lock)
         {
             if (_stopped)
@@ -330,7 +352,7 @@ public sealed class HandOverListener(string pipeName, string? lockFile = null, A
             }
             else if (_receive is null)
             {
-                _held.Add(source);
+                _held.Add((source, activationToken));
                 return;
             }
             else
@@ -345,15 +367,15 @@ public sealed class HandOverListener(string pipeName, string? lockFile = null, A
             return;
         }
 
-        Give(receive, source);
+        Give(receive, source, activationToken);
     }
 
-    private void Give(Func<string?, bool> receive, string? source)
+    private void Give(Func<string?, string?, bool> receive, string? source, string? activationToken)
     {
         bool taken;
         try
         {
-            taken = receive(source);
+            taken = receive(source, activationToken);
         }
         catch (Exception e)
         {

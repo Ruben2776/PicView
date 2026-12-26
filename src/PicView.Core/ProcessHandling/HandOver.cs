@@ -61,12 +61,14 @@ public static class HandOverReceipt
 /// <summary>
 /// The lines of a hand-over. The starting PicView sends one, <c>new</c> or <c>open</c> and its Source; the running one
 /// answers <c>ready</c> or <c>refused</c>; and the starting one sends <c>confirmed</c> once it has read <c>ready</c>,
-/// after which the Source is the running PicView's to open.
+/// after which the Source is the running PicView's to open. On Linux an <c>activation</c> line with the desktop's token
+/// may follow: a PicView from before there was one has stopped reading by then, so either understands the other.
 /// </summary>
 public static class HandOverMessage
 {
     private const string WithoutSource = "new";
     private const string WithSource = "open ";
+    private const string WithActivationToken = "activation ";
 
     /// <summary>The answer of a PicView that will open the Source once it is confirmed.</summary>
     internal const string Ready = "ready";
@@ -103,6 +105,21 @@ public static class HandOverMessage
         source = line[WithSource.Length..];
         return true;
     }
+
+    /// <summary>
+    /// What the starting PicView sends last: the confirmation, and the desktop's token when there is one that fits in a
+    /// line.
+    /// </summary>
+    internal static string WriteConfirmation(string? activationToken) =>
+        string.IsNullOrWhiteSpace(activationToken) || !CanCarry(activationToken)
+            ? Confirmed + "\n"
+            : Confirmed + "\n" + WithActivationToken + activationToken + "\n";
+
+    /// <returns>The token in the line that came after the confirmation, or null when there is none.</returns>
+    internal static string? ReadActivationToken(string? line) =>
+        line is not null && line.StartsWith(WithActivationToken, StringComparison.Ordinal)
+            ? line[WithActivationToken.Length..]
+            : null;
 
     /// <summary>
     /// The Source as the running PicView can find it: a file or folder given relative to the folder the new PicView was

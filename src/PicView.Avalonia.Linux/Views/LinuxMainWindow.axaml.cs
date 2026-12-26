@@ -35,6 +35,8 @@ public partial class LinuxMainWindow : MainWindow
         SharedMainView = MainView;
         SharedToolDock = ToolDock;
         UIHelper.Initialize(this);
+        // The desktop does not tell a resize by the user apart, and holds an AutoFit window to its limits while it lasts
+        WindowEdgeResizing.Attach(this, WindowModeSwitcher.ResizedByHand);
     }
 
     /// <summary>

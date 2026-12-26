@@ -133,6 +133,16 @@ public class ThemeManagerBackdropTests
         WithDesktop(false, WindowBackdrop.Blur, static window => Assert.False(IsPainted(window)), isSeeThrough: false);
     }
 
+    // X11 and Wayland leave a window see-through that asks for no transparency
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void None_SeeThroughInstead_PaintsTheWindowOnlyWhereTheDesktopMayNotBlur(bool givesBackdrops)
+    {
+        WithDesktop(givesBackdrops, WindowBackdrop.None,
+            window => Assert.Equal(!givesBackdrops, IsPainted(window)));
+    }
+
     [AvaloniaFact]
     public void Transparent_WhereTheDesktopMayNotBlur_StaysSeeThroughAsChosen()
     {

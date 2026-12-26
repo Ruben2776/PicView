@@ -14,6 +14,7 @@ using PicView.Avalonia.Navigation.Services;
 using PicView.Avalonia.Services;
 using PicView.Avalonia.SettingsManagement;
 using PicView.Avalonia.UI;
+using PicView.Avalonia.WindowBehavior;
 using PicView.Core.DebugTools;
 using PicView.Core.FileAssociations;
 using PicView.Core.FileHandling;
@@ -356,11 +357,14 @@ public sealed class AppLifecycle
     /// Takes the Source another PicView process was started with, null when it was started with none, and opens it on
     /// the UI thread. Callable from any thread.
     /// </summary>
+    /// <param name="source">The Source, or null.</param>
+    /// <param name="activationToken">What the desktop gave the other PicView process to bring a window to the front
+    /// with, or null.</param>
     /// <returns>False once App Shutdown has begun. One taken before that and not opened by the time App Shutdown
     /// ends is given to a new PicView process.</returns>
-    internal bool ReceiveHandOver(string? source)
+    internal bool ReceiveHandOver(string? source, string? activationToken = null)
     {
-        var taken = new TakenHandOver(source);
+        var taken = new TakenHandOver(source, activationToken);
         lock (_handOverLock)
         {
             if (_takesNoHandOvers)
@@ -375,7 +379,7 @@ public sealed class AppLifecycle
         return true;
     }
 
-    private sealed record TakenHandOver(string? Source);
+    private sealed record TakenHandOver(string? Source, string? ActivationToken);
 
     private async Task OpenAndLogAsync(TakenHandOver taken)
     {
@@ -390,7 +394,7 @@ public sealed class AppLifecycle
 
         try
         {
-            await OpenHandOverAsync(taken.Source).ConfigureAwait(true);
+            await OpenHandOverAsync(taken.Source, taken.ActivationToken).ConfigureAwait(true);
         }
         catch (Exception e)
         {
@@ -406,11 +410,11 @@ public sealed class AppLifecycle
     /// open, it opens in a new Main Window, opened from the Active Main Window, which shows a Fresh Tab when there is
     /// no Source. One taken just as App Shutdown began goes to a new PicView process instead, so it is not lost.
     /// </summary>
-    internal async Task OpenHandOverAsync(string? source)
+    internal async Task OpenHandOverAsync(string? source, string? activationToken = null)
     {
         if (!_dispatcher.CheckAccess())
         {
-            await _dispatcher.InvokeAsync(() => OpenHandOverAsync(source)).ConfigureAwait(false);
+            await _dispatcher.InvokeAsync(() => OpenHandOverAsync(source, activationToken)).ConfigureAwait(false);
             return;
         }
 
@@ -422,14 +426,14 @@ public sealed class AppLifecycle
                 _startNewProcess(source, false);
                 break;
             case HandOverResponse.OpenInActiveMainWindow:
-                BringToFront(active);
+                BringToFront(active, activationToken);
                 // Need to stop taskbar progress if it's running, otherwise the new one will not be updated
                 _core.PlatformService?.StopTaskbarProgress();
                 // Off the UI thread, as every Source opens
                 await Task.Run(() => SourceOpener.OpenAsync(active!, _core, source!).AsTask()).ConfigureAwait(false);
                 break;
             case HandOverResponse.OpenInNewTab:
-                BringToFront(active!);
+                BringToFront(active!, activationToken);
                 _core.PlatformService?.StopTaskbarProgress();
                 var tabs = active!.ViewModel!.WindowTabs;
                 var tab = OpeningTarget.PrepareNewTab(tabs, mode) ?? tabs.ActiveTab.CurrentValue;
@@ -437,7 +441,7 @@ public sealed class AppLifecycle
                     .ConfigureAwait(false);
                 break;
             case HandOverResponse.ActivateActiveMainWindow:
-                BringToFront(active);
+                BringToFront(active, activationToken);
                 break;
             default:
                 await MainWindows.OpenNewAsync(active, source).ConfigureAwait(false);
@@ -446,10 +450,10 @@ public sealed class AppLifecycle
     }
 
     // A minimized window is shown again first, in the Window Mode it had, or the user would see nothing happen
-    private void BringToFront(MainWindow window)
+    private void BringToFront(MainWindow window, string? activationToken)
     {
         window.WindowModeSwitcher.LeaveMinimized();
-        window.Activate();
+        WindowFunctions.Activate(window, activationToken);
         // Opening reads the active window's view model, and activating may report back later
         _core.MainWindows.ActiveWindow.Value = window.DataContext as MainWindowViewModel;
     }

@@ -13,6 +13,7 @@ public partial class ImageInfoWindow : GenericWindow, IToolWindowShell
         DataContext = viewModel;
         InitializeComponent();
         ThemeManager.ApplyBackdrop(this, ParentBorder);
+        WindowEdgeResizing.Attach(this);
     }
 
     public Control? ToolView

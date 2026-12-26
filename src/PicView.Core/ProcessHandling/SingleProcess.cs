@@ -53,12 +53,15 @@ public static class SingleProcess
     /// <param name="args">The command-line arguments as <c>Main</c> gets them, without the program: the Source, if
     /// any, is the first that is not <see cref="OwnProcessArgument"/>.</param>
     /// <param name="connected">Called with the pipe to the running PicView, before the Source is sent.</param>
+    /// <param name="activationToken">What the desktop gave this PicView to bring a window to the front with, or null.
+    /// It goes to the running PicView with the Source.</param>
     /// <returns>True when a running PicView took the Source and this process should exit.</returns>
-    public static bool HandOverAtStart(IReadOnlyList<string> args, Action<SafePipeHandle>? connected = null)
+    public static bool HandOverAtStart(IReadOnlyList<string> args, Action<SafePipeHandle>? connected = null,
+        string? activationToken = null)
     {
         var handedOver = HandOverAtStart(args, HandOverPipe.Name,
             OperatingSystem.IsWindows() ? null : HandOverPipe.LockFile, Environment.CurrentDirectory,
-            PatientConnectTimeout, AcknowledgeTimeout, connected, out var listener);
+            PatientConnectTimeout, AcknowledgeTimeout, connected, activationToken, out var listener);
         Listener = listener;
         return handedOver;
     }
@@ -70,11 +73,12 @@ public static class SingleProcess
     /// <param name="patientConnectTimeout">How long the second attempt waits for the pipe.</param>
     /// <param name="acknowledgeTimeout">How long each attempt waits for an answer.</param>
     /// <param name="connected">Called with the pipe to the running PicView, before the Source is sent.</param>
+    /// <param name="activationToken">What the running PicView may bring a window to the front with, or null.</param>
     /// <param name="listener">Takes later hand-overs, listening already or still asking to. Null when this process
     /// handed over or takes no part.</param>
     internal static bool HandOverAtStart(IReadOnlyList<string> args, string pipeName, string? lockFile,
         string startedIn, TimeSpan patientConnectTimeout, TimeSpan acknowledgeTimeout,
-        Action<SafePipeHandle>? connected, out HandOverListener? listener)
+        Action<SafePipeHandle>? connected, string? activationToken, out HandOverListener? listener)
     {
         listener = null;
         var source = SourceOf(args);
@@ -89,7 +93,7 @@ public static class SingleProcess
         var starting = new HandOverListener(pipeName, lockFile);
         var kind = Decide(
             patient => handsOver && HandOverSender.TrySendAsync(pipeName, source,
-                    patient ? patientConnectTimeout : TimeSpan.Zero, acknowledgeTimeout, connected)
+                    patient ? patientConnectTimeout : TimeSpan.Zero, acknowledgeTimeout, connected, activationToken)
                 .GetAwaiter().GetResult(),
             starting.TryStart);
         if (kind is AppStartKind.HandedOver)

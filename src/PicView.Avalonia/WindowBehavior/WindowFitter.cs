@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
 using PicView.Core.DebugTools;
@@ -74,6 +75,17 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
 
     // Whether a pending job will record _normalCenter. Read and written on the UI thread
     private bool _isNormalCenterPending;
+
+    // The size the window last had in Normal, natively too, or null before it was: the desktop places a Normal window by
+    // it. Only kept where the desktop places windows. Read and written on the UI thread
+    private Size? _normalSize;
+
+    // The Fits whose layout, which gives the window its new size, has yet to be done, for telling PicView's sizes from
+    // the desktop's. Only counted where the desktop places windows. Read and written on the UI thread
+    private int _fitsBeforeLayout;
+
+    // How far the desktop is to move the window with the next frame. Null when that frame has no shift yet
+    private (int X, int Y)? _nextShift;
 
     private readonly TimeSpan _desktopMoveTime = desktopMoveTime ?? DefaultDesktopMoveTime;
 
@@ -228,6 +240,69 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }, DispatcherPriority.Send);
     }
 
+    // Where the desktop places windows, it keeps the top left corner of one that changes its size, and tells no one where
+    // that is. An AutoFit window that takes the size of a Fit is moved from there as far as its center went, so its
+    // center stays put. Not one the desktop gave another size, as half of the screen: that size came with its place.
+    // Decided as the size changes, not after: the layout that changes it sends the frame that shows it, and the shift
+    // has to go with that. The desktop's new state is known by then, as Wayland tells it before the size
+    private void ShiftAfterResize(MainWindowViewModel vm)
+    {
+        var state = vm.WindowModeState.CurrentValue;
+        if (_isDisposed || !_hasOpened || state.Mode is not WindowMode.Normal ||
+            window.WindowState is not WindowState.Normal || _placed.IsDisposed ||
+            window.ClientSize is not { Width: > 0, Height: > 0 } newSize)
+        {
+            return;
+        }
+
+        var oldSize = _normalSize ?? newSize;
+        _normalSize = newSize;
+        if (!state.AutoFit)
+        {
+            return;
+        }
+
+        if (_fitsBeforeLayout > 0)
+        {
+            // Each half is rounded on its own, so that the way there and the way back are the same
+            var x = (int)(oldSize.Width / 2) - (int)(newSize.Width / 2);
+            var y = (int)(oldSize.Height / 2) - (int)(newSize.Height / 2);
+            if (x is not 0 || y is not 0)
+            {
+                ShiftWithNextFrame(x, y);
+            }
+        }
+
+        _placed.OnNext(newSize);
+    }
+
+    // Several sizes can come before one frame, as when the desktop repeats the one it knows while the window is fitted to
+    // the next image. Of the shifts a frame is told only the last one counts, so they are added up until it leaves
+    private void ShiftWithNextFrame(int x, int y)
+    {
+        if (_nextShift is { } earlier)
+        {
+            _nextShift = (earlier.X + x, earlier.Y + y);
+            return;
+        }
+
+        if (ElementComposition.GetElementVisual(window) is not { } visual)
+        {
+            return;
+        }
+
+        _nextShift = (x, y);
+        visual.Compositor.RequestCompositionUpdate(() =>
+        {
+            var shift = _nextShift.GetValueOrDefault();
+            _nextShift = null;
+            if (!_isDisposed && shift is not (0, 0))
+            {
+                WindowFunctions.Shift(window, shift.X, shift.Y);
+            }
+        });
+    }
+
     // Centered in its work area with Stay Centered, else on its own center. Whether the window moved; not when either
     // size is empty
     private bool PlaceAfterResize(MainWindowViewModel vm, Size oldSize, Size newSize)
@@ -283,14 +358,18 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
         }
 
         // A window followed once it is shown has opened already
-        _hasOpened = window.IsVisible;
+        if (window.IsVisible)
+        {
+            OnOpened();
+        }
+
         var state = (Fitter: this, Vm: vm);
         var logFit = DebugHelper.LogError<WindowFitter>(nameof(WindowFitter), nameof(FitSoon));
         var logFollow = DebugHelper.LogError<(WindowFitter Fitter, MainWindowViewModel Vm)>(
             nameof(WindowFitter), nameof(Follow));
         return Disposable.Combine(
             Observable.FromEventHandler(h => window.Opened += h, h => window.Opened -= h)
-                .Subscribe(this, static (_, fitter) => fitter._hasOpened = true,
+                .Subscribe(this, static (_, fitter) => fitter.OnOpened(),
                     DebugHelper.LogError<WindowFitter>(nameof(WindowFitter), nameof(Follow))),
             FollowEveryTabsImages(vm),
             vm.WindowTabs.ActiveTab.Skip(1).Subscribe(this, static (_, fitter) => fitter.FitSoon(), logFit),
@@ -363,6 +442,12 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                 .Subscribe(state, static (change, s) =>
                 {
                     s.Fitter.OnResized();
+                    if (!WindowFunctions.PlacesWindows)
+                    {
+                        s.Fitter.ShiftAfterResize(s.Vm);
+                        return;
+                    }
+
                     s.Fitter.PlaceAfterResizeSoon(s.Vm, ((AvaloniaPropertyChangedEventArgs<Size>)change).OldValue
                         .GetValueOrDefault());
                 }, logFollow),
@@ -381,6 +466,15 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
                     fitter.FitSoon();
                 }
             }, logFit));
+    }
+
+    private void OnOpened()
+    {
+        _hasOpened = true;
+        if (window.WindowState is WindowState.Normal && window.ClientSize is { Width: > 0, Height: > 0 } size)
+        {
+            _normalSize = size;
+        }
     }
 
     // When AutoFit takes a window over, as it turns on in Normal or as the window returns to Normal from fullscreen or
@@ -911,6 +1005,13 @@ public sealed class WindowFitter(MainWindow window, Func<Size>? readContentSize 
             Math.Abs(fit.WindowHeight - window.ClientSize.Height) >= 1)
         {
             OnResized();
+        }
+
+        if (!WindowFunctions.PlacesWindows)
+        {
+            _fitsBeforeLayout++;
+            // Below the layout and what a Fit leaves for after it
+            Dispatcher.UIThread.Post(() => _fitsBeforeLayout--, DispatcherPriority.Background);
         }
 
         Apply(vm, WindowSizingPlan.For(state.Mode, state.AutoFit, window.IsVisible, fit, screen,

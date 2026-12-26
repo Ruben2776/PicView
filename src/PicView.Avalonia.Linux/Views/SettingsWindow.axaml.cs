@@ -18,6 +18,7 @@ public partial class SettingsWindow : GenericWindow
     {
         InitializeComponent();
         ThemeManager.ApplyBackdrop(this, ParentBorder);
+        WindowEdgeResizing.Attach(this);
         // The File associations page asks it whether PicView is installed
         FileAssociationManager.Initialize(new LinuxFileAssociationService());
 
