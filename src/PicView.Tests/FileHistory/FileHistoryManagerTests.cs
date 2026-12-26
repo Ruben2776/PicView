@@ -201,6 +201,38 @@ public class FileHistoryManagerTests : IDisposable
     }
 
     [Fact]
+    public void Pin_IgnoresCase()
+    {
+        FileHistoryManager.Add(@"C:\Pics\A.jpg");
+
+        FileHistoryManager.Pin(@"c:\pics\a.jpg");
+
+        Assert.True(Assert.Single(FileHistoryManager.AllEntries).IsPinned);
+    }
+
+    [Fact]
+    public void UnPin_IgnoresCase()
+    {
+        FileHistoryManager.Add(@"C:\Pics\A.jpg");
+        FileHistoryManager.Pin(@"C:\Pics\A.jpg");
+
+        FileHistoryManager.UnPin(@"c:\pics\a.jpg");
+
+        Assert.False(Assert.Single(FileHistoryManager.AllEntries).IsPinned);
+    }
+
+    [Fact]
+    public void Remove_IgnoresCase()
+    {
+        FileHistoryManager.Add(@"C:\Pics\A.jpg");
+
+        var removed = FileHistoryManager.Remove(@"c:\pics\a.jpg");
+
+        Assert.True(removed);
+        Assert.Equal(0, FileHistoryManager.Count);
+    }
+
+    [Fact]
     public void Add_NewPathAtTheCap_EvictsTheOldestUnpinnedEntry()
     {
         FileHistoryManager.Add("/path/pinned.jpg");
