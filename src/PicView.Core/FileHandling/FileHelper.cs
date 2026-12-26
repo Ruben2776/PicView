@@ -140,7 +140,7 @@ public static partial class FileHelper
         do
         {
             newFile = Path.Combine(dir, $"{fileNameWithoutExtension}({i++}){extension}");
-        } while (File.Exists(newFile));
+        } while (Path.Exists(newFile));
 
         return newFile;
     }
