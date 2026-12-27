@@ -1,12 +1,17 @@
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using PicView.Avalonia.ImageHandling;
+using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.MacOS.Views;
 using PicView.Avalonia.MacOS.WindowImpl;
 using PicView.Avalonia.StartUp;
+using PicView.Core.DragAndDrop;
 using PicView.Core.FileAssociations;
 using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
@@ -14,8 +19,10 @@ using PicView.Core.Keybindings;
 using PicView.Core.Localization;
 using PicView.Core.MacOS;
 using PicView.Core.MacOS.Cursor;
+using PicView.Core.MacOS.DragAndDrop;
 using PicView.Core.MacOS.FileAssociation;
 using PicView.Core.MacOS.FileFunctions;
+using PicView.Core.MacOS.FileSorting;
 using PicView.Core.MacOS.Imaging;
 using PicView.Core.MacOS.Wallpaper;
 using PicView.Core.ViewModels;
@@ -25,7 +32,7 @@ using ShellThumbnailNative = PicView.Core.MacOS.Imaging.ShellThumbnailNative;
 
 namespace PicView.Avalonia.MacOS;
 
-public class App : Application, IPlatformSpecificService
+public class App : Application, IPlatformSpecificService, IGalleryItemDragger
 {
     private static CoreViewModel? _coreViewModel;
     private AppLifecycle? _app;
@@ -117,7 +124,7 @@ public class App : Application, IPlatformSpecificService
     /// <summary>
     /// How Finder's open windows show a folder (ADR-0050).
     /// </summary>
-    public IFolderOrderSource FolderOrders { get; } = new PicView.Core.MacOS.FileSorting.FinderFolderOrder();
+    public IFolderOrderSource FolderOrders { get; } = new FinderFolderOrder();
 
     public int CompareStrings(string str1, string str2)
     {
@@ -198,5 +205,17 @@ public class App : Application, IPlatformSpecificService
         return MacOSImage.GetPixelsFromNativeImagingComponent(path, out pixelWidth, out pixelHeight);
     }
     
+    public Task<bool> TryDragAsync(Window window, PointerPressedEventArgs press, string path, DragImage? image)
+    {
+        if (window.TryGetPlatformHandle() is not IMacOSTopLevelPlatformHandle handle)
+        {
+            return Task.FromResult(false);
+        }
+
+        // AppKit takes the mouse for the drag, so Avalonia never hears that the button was released
+        press.Pointer.Capture(null);
+        return AppKitDrag.RunAsync(handle.NSView, path, image);
+    }
+
     #endregion
 }

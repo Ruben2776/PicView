@@ -18,8 +18,9 @@ public sealed class MimeTypesTests : IDisposable
     [InlineData("", null)]
     public void For_AnExtension_IsTheTypeWithTheMostWeight(string extension, string? expected)
     {
-        var types = new MimeTypes([Write("system", """
-            # This file was automatically generated
+        // The # is an insertion, as a line that starts with one is read as a directive where LINUX is not defined
+        var types = new MimeTypes([Write("system", $"""
+            {'#'} This file was automatically generated
             50:image/jpeg:*.jpg
             40:image/apng:*.png
             50:image/png:*.png

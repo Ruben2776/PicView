@@ -7,18 +7,20 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Linux.Views;
 using PicView.Avalonia.Linux.WindowImpl;
 using PicView.Avalonia.StartUp;
 using PicView.Core.DebugTools;
+using PicView.Core.DragAndDrop;
 using PicView.Core.FileAssociations;
 using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
-using PicView.Core.Keybindings;
 using PicView.Core.Linux;
 using PicView.Core.Linux.Cursor;
+using PicView.Core.Linux.DragAndDrop;
 using PicView.Core.Linux.FileAssociations;
 using PicView.Core.Linux.FileFunctions;
 using PicView.Core.Linux.FileHandling;
@@ -34,7 +36,7 @@ using SkiaSharp;
 namespace PicView.Avalonia.Linux;
 
 
-public class App : Application, IPlatformSpecificService, IWindowActivator, IWindowShifter
+public class App : Application, IPlatformSpecificService, IWindowActivator, IWindowShifter, IGalleryItemDragger
 {
     private static CoreViewModel? _coreViewModel;
 
@@ -134,6 +136,27 @@ public class App : Application, IPlatformSpecificService, IWindowActivator, IWin
             surface.Offset(x, y);
         }
     }, withNextFrame: true);
+
+    // Wayland takes an image made for a whole scaling, and makes it smaller itself
+    public double ImageScalingFor(Window window) =>
+        UsedWindowSystem.IsX11 ? window.RenderScaling : Math.Ceiling(window.RenderScaling);
+
+    public async Task<bool> TryDragAsync(Window window, PointerPressedEventArgs press, string path, DragImage? image)
+    {
+        if (image is null)
+        {
+            return false;
+        }
+
+        if (!UsedWindowSystem.IsX11)
+        {
+            return await WaylandFileDrag.TryRunAsync(window, press, path, image).ConfigureAwait(true);
+        }
+
+        using var shown = X11DragImage.Show(image);
+        await GalleryItemDrag.DragWithoutImageAsync(window, press, path).ConfigureAwait(true);
+        return true;
+    }
 
     public void Activate(Window window, string? token)
     {

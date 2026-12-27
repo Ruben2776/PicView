@@ -18,6 +18,7 @@ internal static class WaylandSurface
     private const string Proxy = "Avalonia.Wayland.Server.Persistent.WXdgShellSurfaceProxy, Avalonia.Wayland";
     private const string ShellSurface = "Avalonia.Wayland.Server.Persistent.IWXdgShellSurface, Avalonia.Wayland";
     private const string Surface = "Avalonia.Wayland.Server.Persistent.WSurface, Avalonia.Wayland";
+    private const string Globals = "Avalonia.Wayland.Server.Transient.WaylandGlobals, Avalonia.Wayland";
 
     /// <summary>
     /// Runs <paramref name="use"/> with the surface of <paramref name="window"/> on Avalonia's Wayland thread, the only
@@ -25,28 +26,52 @@ internal static class WaylandSurface
     /// </summary>
     /// <param name="withNextFrame">Whether it runs as the window's next frame is taken over, so that what it asks of
     /// the surface shows together with that frame. Otherwise it runs as soon as it can.</param>
-    public static void Use(Window window, Action<WlSurface> use, bool withNextFrame = false)
+    public static void Use(Window window, Action<WlSurface> use, bool withNextFrame = false) =>
+        Post(window, target =>
+        {
+            if (GetWlSurface(target) is { IsDisposed: false } surface)
+            {
+                use(surface);
+            }
+        }, withNextFrame);
+
+    /// <summary>
+    /// As <see cref="Use"/>, with what the desktop gave Avalonia as well. Both are null when the window lost its surface
+    /// before it ran.
+    /// </summary>
+    /// <returns>Whether <paramref name="use"/> will run.</returns>
+    public static bool UseWithGlobals(Window window, Action<WlSurface?, WaylandGlobals?> use) =>
+        Post(window, target =>
+        {
+            if (GetWlSurface(target) is { IsDisposed: false } surface && GetGlobals(target) is { } globals)
+            {
+                use(surface, new WaylandGlobals(globals));
+            }
+            else
+            {
+                use(null, null);
+            }
+        }, withNextFrame: false);
+
+    private static bool Post(Window window, Action<object> use, bool withNextFrame)
     {
         if (UsedWindowSystem.IsX11 || window.PlatformImpl is not { } impl)
         {
-            return;
+            return false;
         }
 
         try
         {
             if (GetProxy(impl) is not { } proxy || GetTarget(proxy) is not { } target)
             {
-                return;
+                return false;
             }
 
             void Run()
             {
                 try
                 {
-                    if (GetWlSurface(target) is { IsDisposed: false } surface)
-                    {
-                        use(surface);
-                    }
+                    use(target);
                 }
                 catch (Exception e)
                 {
@@ -64,10 +89,13 @@ internal static class WaylandSurface
             {
                 PostOob(client, Run);
             }
+
+            return true;
         }
         catch (Exception e) when (e is MissingMemberException or TypeLoadException or InvalidCastException)
         {
             DebugHelper.LogDebug(nameof(WaylandSurface), nameof(Use), e);
+            return false;
         }
     }
 
@@ -85,6 +113,10 @@ internal static class WaylandSurface
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_WlSurface")]
     private static extern WlSurface? GetWlSurface([UnsafeAccessorType(Surface)] object surface);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Globals")]
+    [return: UnsafeAccessorType(Globals)]
+    private static extern object? GetGlobals([UnsafeAccessorType(Surface)] object surface);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "PostOob")]
     private static extern void PostOob([UnsafeAccessorType(Client)] object client, Action action);

@@ -103,6 +103,8 @@ see-through only when **Settings > Appearance > Window background** is set to **
   the Print window still offers Save as PDF.
 - **Cut** puts the file on the clipboard with the marks GNOME, Cinnamon, MATE, Xfce and KDE file managers read, so
   pasting there moves it.
+- **Dragging a gallery item** to a file manager copies its file there. On X11 PicView draws the image at the pointer itself,
+  which needs a compositor; without one only the cursor shows.
 - **7z and cb7 archives** are extracted with a 7-Zip compatible command line tool found on `PATH` (`7zz`, `7z`
   or `7za`, for example from the `7zip` or `p7zip-full` package). Without one, these archives cannot be opened.
   Other archive formats are read in-app.
