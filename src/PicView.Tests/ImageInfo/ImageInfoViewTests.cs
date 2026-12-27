@@ -1,6 +1,8 @@
 using System.Reflection;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using ImageMagick;
@@ -176,6 +178,131 @@ public class ImageInfoViewTests : IDisposable
         {
             Close(window, vm);
         }
+    }
+
+    [AvaloniaFact]
+    public void ResetCrosses_ShowOnlyWhileTheSizeDiffersFromTheImages()
+    {
+        var vm = CreateViewModel();
+        vm.WindowTabs.ActiveTab.CurrentValue.Display(ImageToResize("a.jpg", 640, 480));
+        var (view, window) = ShowWithSize(vm, 640);
+        try
+        {
+            Assert.False(view.ResetPixelWidthButton.IsVisible);
+            Assert.False(view.ResetPixelHeightButton.IsVisible);
+            var boxHeight = view.PixelWidthTextBox.Bounds.Height;
+
+            TypeWidth(view, "320");
+
+            Assert.Equal("240", view.PixelHeightTextBox.Text);
+            Assert.True(view.ResetPixelWidthButton.IsEffectivelyVisible);
+            Assert.True(view.ResetPixelHeightButton.IsEffectivelyVisible);
+            Assert.Equal(TranslationManager.Translation.Reset, ToolTip.GetTip(view.ResetPixelWidthButton));
+            Assert.Equal(TranslationManager.Translation.Reset, ToolTip.GetTip(view.ResetPixelHeightButton));
+
+            // Right-aligned in the vertical center, without making the box taller
+            var box = view.PixelWidthTextBox;
+            var button = view.ResetPixelWidthButton;
+            var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), box)!.Value;
+            Assert.Equal(boxHeight, box.Bounds.Height);
+            Assert.Equal(box.Bounds.Height / 2, center.Y, precision: 0);
+            Assert.InRange(center.X, box.Bounds.Width - 25, box.Bounds.Width);
+
+            TypeWidth(view, "640");
+
+            Assert.False(view.ResetPixelWidthButton.IsVisible);
+            Assert.False(view.ResetPixelHeightButton.IsVisible);
+        }
+        finally
+        {
+            Close(window, vm);
+        }
+    }
+
+    // The two sizes follow each other, so either cross puts both back
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClickingAResetCross_PutsTheImagesSizeBack(bool isWidth)
+    {
+        var vm = CreateViewModel();
+        vm.WindowTabs.ActiveTab.CurrentValue.Display(ImageToResize("a.jpg", 640, 480));
+        var (view, window) = ShowWithSize(vm, 640);
+        try
+        {
+            Assert.True(WaitFor(() => vm.Exif!.PrintSizeCm.Value is not null));
+            var printSize = vm.Exif!.PrintSizeCm.Value;
+            TypeWidth(view, "320");
+            Assert.NotEqual(printSize, vm.Exif.PrintSizeCm.Value);
+
+            var button = isWidth ? view.ResetPixelWidthButton : view.ResetPixelHeightButton;
+            var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("640", view.PixelWidthTextBox.Text);
+            Assert.Equal("480", view.PixelHeightTextBox.Text);
+            Assert.Equal(printSize, vm.Exif.PrintSizeCm.Value);
+            Assert.False(view.ResetPixelWidthButton.IsVisible);
+            Assert.False(view.ResetPixelHeightButton.IsVisible);
+        }
+        finally
+        {
+            Close(window, vm);
+        }
+    }
+
+    // As after a resize: the size typed is now the image's own, though the text of the boxes did not change
+    [AvaloniaFact]
+    public void ResetCrosses_HideWhenTheImageTakesTheTypedSize()
+    {
+        var vm = CreateViewModel();
+        var tab = vm.WindowTabs.ActiveTab.CurrentValue;
+        tab.Display(ImageToResize("a.jpg", 640, 480));
+        var (view, window) = ShowWithSize(vm, 640);
+        try
+        {
+            TypeWidth(view, "320");
+            Assert.True(view.ResetPixelWidthButton.IsVisible);
+
+            tab.Display(ImageToResize("b.jpg", 320, 240));
+
+            Assert.True(WaitFor(() => !view.ResetPixelWidthButton.IsVisible && !view.ResetPixelHeightButton.IsVisible));
+            Assert.Equal("320", view.PixelWidthTextBox.Text);
+        }
+        finally
+        {
+            Close(window, vm);
+        }
+    }
+
+    private static (ImageInfoView View, Window Window) ShowWithSize(MainWindowViewModel vm, uint width)
+    {
+        vm.Translation.UpdateLanguage();
+        var view = new ImageInfoView { DataContext = vm };
+        var window = new Window { Content = view, Width = 700, Height = 900 };
+        window.Show();
+        Assert.True(WaitFor(() => vm.Exif!.PixelWidth.Value == width && view.PixelWidthTextBox.Text == width.ToString()));
+        return (view, window);
+    }
+
+    // With an image in the model, without which the size boxes are disabled, and a DPI, without which there is no print size
+    private ImageModel ImageToResize(string name, uint width, uint height)
+    {
+        var model = Image(name, width, height);
+        model.Image = new object();
+        using var image = new MagickImage(model.FileInfo!.FullName);
+        image.Density = new Density(300, 300, DensityUnit.PixelsPerInch);
+        image.Write(model.FileInfo.FullName);
+        return model;
+    }
+
+    private static void TypeWidth(ImageInfoView view, string text)
+    {
+        view.PixelWidthTextBox.Text = text;
+        view.PixelWidthTextBox.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.D0 });
+        Dispatcher.UIThread.RunJobs();
     }
 
     [AvaloniaFact]
