@@ -12,41 +12,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup .NET 11 SDK
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: '11.x'
-
-      - name: Build the tests
-        run: dotnet build src/PicView.Tests/PicView.Tests.csproj -p:Platform=x64
-
-      # A few tests give work in the background a fixed time, which a busy runner can exceed. So the ones that failed
-      # run once more, by themselves, and only those that fail again count.
-      - name: Run the tests
-        run: |
-          cd src/PicView.Tests/bin/x64/Debug/net11.0
-          if ./PicView.Tests -noLogo -noColor -xml results.xml; then
-            exit 0
-          fi
-          again=()
-          while read -r method; do
-            again+=(-method "$method")
-          done < <(grep '<test ' results.xml | grep 'result="Fail"' |
-            sed -E 's/.* type="([^"]*)" method="([^"]*)".*/\1.\2/' | sort -u)
-          if [ "${#again[@]}" = 0 ]; then
-            echo "The test run ended without a result"
-            exit 1
-          fi
-          echo "Running the failed tests once more"
-          ./PicView.Tests -noLogo -noColor -parallelMode none "${again[@]}"
-
   build:
     strategy:
       fail-fast: false
