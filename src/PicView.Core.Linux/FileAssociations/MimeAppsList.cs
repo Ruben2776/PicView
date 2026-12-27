@@ -87,7 +87,7 @@ public static class MimeAppsList
         var trimmed = line.Trim();
         if (trimmed.StartsWith('['))
         {
-            isInDefaults = trimmed.SequenceEqual(DefaultsSection);
+            isInDefaults = trimmed is DefaultsSection;
             return false;
         }
 

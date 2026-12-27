@@ -1,11 +1,10 @@
+using System.Diagnostics;
 using PicView.Core.DebugTools;
 
 namespace PicView.Core.Linux.FileFunctions;
 
 public static class FileExplorer
 {
-    private const int DbusTimeoutMs = 5000;
-
     /// <summary>
     /// Opens the file manager with the file selected, through the freedesktop
     /// <c>org.freedesktop.FileManager1.ShowItems</c> D-Bus call (Nautilus, Dolphin, Nemo, Caja, Thunar...).
@@ -36,11 +35,11 @@ public static class FileExplorer
         RunDetached("xdg-open", [folder]);
     }
 
-    private static bool RunDetached(string fileName, string[] args)
+    private static void RunDetached(string fileName, string[] args)
     {
         try
         {
-            var startInfo = new System.Diagnostics.ProcessStartInfo(fileName)
+            var startInfo = new ProcessStartInfo(fileName)
             {
                 UseShellExecute = false
             };
@@ -49,14 +48,14 @@ public static class FileExplorer
                 startInfo.ArgumentList.Add(arg);
             }
 
-            using var process = System.Diagnostics.Process.Start(startInfo);
-            return process is not null;
+            using var process = Process.Start(startInfo);
+            return;
         }
         catch (Exception ex)
         {
             // Not installed: the caller has no further fallback
             DebugHelper.LogDebug(nameof(FileExplorer), fileName, ex);
-            return false;
+            return;
         }
     }
 }
