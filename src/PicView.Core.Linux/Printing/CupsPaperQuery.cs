@@ -4,7 +4,7 @@ using PicView.Core.Printing;
 
 namespace PicView.Core.Linux.Printing;
 
-public class CupsPaperQuery
+public static class CupsPaperQuery
 {
     /// <summary>
     ///     Returns the page sizes declared in the printer's PPD that PicView can lay out,
