@@ -267,6 +267,65 @@ public class NavigableViewTests
             Assert.Equal(GalleryMode.Docked, tab.Gallery.ShownMode.Value);
         });
 
+    [AvaloniaFact]
+    public void AutoHideDockedGallery_DraggedOutOfTheStrip_FadesOnceLetGo()
+        => WithDraggableAutoHiddenStrip((window, nav, inStrip) =>
+        {
+            var outside = new Point(inStrip.X - 30, window.Height + 50);
+
+            window.MouseDown(inStrip, global::Avalonia.Input.MouseButton.Left);
+            window.MouseMove(inStrip + new Vector(-30, 0), RawInputModifiers.LeftMouseButton);
+            window.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+            Settle(window);
+            Assert.False(nav.GalleryLayout.IsPointerOver);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            Assert.True(nav.GalleryView.IsHitTestVisible);
+
+            window.MouseUp(outside, global::Avalonia.Input.MouseButton.Left);
+            Settle(window);
+            Assert.Equal(0, nav.GalleryView.Opacity);
+            Assert.False(nav.GalleryView.IsHitTestVisible);
+
+            window.MouseMove(inStrip);
+            Settle(window);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            Assert.True(nav.GalleryView.IsHitTestVisible);
+        });
+
+    // The pointer has left the strip by the move that starts the drag
+    [AvaloniaFact]
+    public void AutoHideDockedGallery_FlickedOutOfTheStrip_StaysShown()
+        => WithDraggableAutoHiddenStrip((window, nav, inStrip) =>
+        {
+            var outside = new Point(inStrip.X - 30, window.Height + 50);
+
+            window.MouseDown(inStrip, global::Avalonia.Input.MouseButton.Left);
+            window.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+            Settle(window);
+
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            Assert.True(nav.GalleryView.IsHitTestVisible);
+        });
+
+    [AvaloniaFact]
+    public void AutoHideDockedGallery_LetGoOverTheStrip_StaysShown()
+        => WithDraggableAutoHiddenStrip((window, nav, inStrip) =>
+        {
+            var letGo = inStrip + new Vector(-30, 0);
+
+            window.MouseDown(inStrip, global::Avalonia.Input.MouseButton.Left);
+            window.MouseMove(letGo, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(letGo, global::Avalonia.Input.MouseButton.Left);
+            Settle(window);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            Assert.True(nav.GalleryView.IsHitTestVisible);
+
+            window.MouseMove(new Point(200, 30));
+            Settle(window);
+            Assert.Equal(0, nav.GalleryView.Opacity);
+            Assert.False(nav.GalleryView.IsHitTestVisible);
+        });
+
     [AvaloniaTheory]
     [InlineData(GalleryDockPosition.Bottom)]
     [InlineData(GalleryDockPosition.Top)]
@@ -532,6 +591,26 @@ public class NavigableViewTests
         Settle(window);
         return (nav, Assert.IsType<ImageViewer>(ViewerOf(tab)));
     }
+
+    // A docked strip that hides itself and scrolls by dragging, shown by the pointer at the point given
+    private static void WithDraggableAutoHiddenStrip(Action<TestMainWindow, NavigableView, Point> test)
+        => WithWindow((window, vm, tab) =>
+        {
+            Settings.Animation!.DisableFadeAnimation = true;
+            Settings.Gallery.GalleryMouseBehavior = GalleryMouseBehavior.DragToScroll;
+            tab.Gallery.Initialize(vm.GallerySettings);
+            vm.GallerySettings.AutoHideDockedGallery.Value = true;
+            tab.Gallery.Switcher.Start(docked: true);
+            var (nav, _) = ShowIn(window, tab);
+            var inStrip = BoundsIn(nav, nav.GalleryView).Center;
+            window.MouseMove(inStrip);
+            Settle(window);
+            Assert.Equal(1, nav.GalleryView.Opacity);
+            // Hit testing reads the rendered scene, so the shown strip is rendered before it is pressed
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+
+            test(window, nav, inStrip);
+        });
 
     private static Rect BoundsIn(Visual root, Control control) =>
         new(control.TranslatePoint(default, root)!.Value, control.Bounds.Size);

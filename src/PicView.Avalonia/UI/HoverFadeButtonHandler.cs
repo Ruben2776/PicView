@@ -19,6 +19,7 @@ public class HoverFadeButtonHandler : IDisposable
     private readonly Func<PointerEventArgs, bool>? _inOverlayZone;
     private CancellationTokenSource? _fadeCts;
     private bool _isInZone;
+    private bool _isKeptShown;
 
     /// <summary>
     ///     Initializes the hover fade logic for a button or button group.
@@ -66,6 +67,24 @@ public class HoverFadeButtonHandler : IDisposable
         overlay.IsHitTestVisible = false;
     }
 
+    /// <summary>
+    ///     Keeps the overlay shown wherever the pointer goes, as while it is dragged. Once let go, it hides if the
+    ///     pointer has left the tracking area, since no move may follow to decide it.
+    /// </summary>
+    internal void KeepShown(bool keep)
+    {
+        _isKeptShown = keep;
+        if (keep)
+        {
+            // The pointer may have left already, as in a fast flick
+            SetInZone(true);
+        }
+        else if (_trackingArea?.IsPointerOver is false)
+        {
+            SetInZone(false);
+        }
+    }
+
     private void OnTrackingAreaPointerMoved(object? sender, PointerEventArgs e)
     {
         var isInZone = _mainButton.IsEffectivelyVisible && (_inOverlayZone?.Invoke(e) ??
@@ -77,7 +96,7 @@ public class HoverFadeButtonHandler : IDisposable
 
     private void SetInZone(bool isInZone)
     {
-        if (isInZone == _isInZone)
+        if (isInZone == _isInZone || (!isInZone && _isKeptShown))
         {
             return;
         }

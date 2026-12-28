@@ -35,6 +35,12 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
         InitializeComponent();
         GalleryView.Initialize(tab);
         GalleryView.AppearanceApplied += ApplyGalleryPlacement;
+        // A gallery view made without the app's view model has no items control
+        if (GalleryView.GalleryItemsControl is { } items)
+        {
+            // A drag easily leaves the strip, which must not fade away under the hand
+            items.DragScrollHoldingChanged += isHolding => _galleryFade?.KeepShown(isHolding);
+        }
         Loaded += OnLoaded;
     }
 
