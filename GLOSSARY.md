@@ -247,7 +247,7 @@ Dragging a Gallery Item out of PicView with the left mouse button, which gives t
 _Avoid_: File drag, drag to desktop, drag to Explorer, drag preview (that shows a file dragged into PicView)
 
 **Gallery Mouse Behavior**:
-An App Setting for what the left mouse button does on Gallery Items. Click to drag image, the default, opens an item with a click, on the release in the Docked Gallery and Grid and on the press in Masonry and Rows, and dragging one is a Gallery Item Drag. No image dragging opens an item on the press, and nothing can be dragged out. Drag to scroll the gallery scrolls the gallery as it is dragged, gliding on after a flick, and opens an item on a double-click, while a single click does nothing; nothing can be dragged out, and the gallery shows no scrollbar, so a Docked Gallery is thinner by the scrollbar's size. Finger and pen don't follow it: they scroll and tap as usual in all three options.
+An App Setting for what the left mouse button does on Gallery Items. Click to drag image, the default, opens an item with a click, on the release in the Docked Gallery and Grid and on the press in Masonry and Rows, and dragging one is a Gallery Item Drag, except in Masonry and Rows, which have no drag. No image dragging opens an item on the press, and nothing can be dragged out. Drag to scroll the gallery scrolls the gallery as it is dragged, gliding on after a flick, and opens an item on a double-click, while a single click does nothing; nothing can be dragged out, and the gallery shows no scrollbar, so a Docked Gallery is thinner by the scrollbar's size. Finger and pen don't follow it: they scroll and tap as usual in all three options.
 _Avoid_: Gallery click mode, pan mode
 
 **Thumbnail Stretch**:
