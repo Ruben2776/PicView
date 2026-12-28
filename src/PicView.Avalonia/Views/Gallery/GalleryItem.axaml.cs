@@ -15,6 +15,7 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Gallery;
 using PicView.Core.DebugTools;
+using PicView.Core.Gallery;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Views.Gallery;
@@ -485,15 +486,35 @@ public partial class GalleryItem : NavigateAbleItem
             return;
         }
 
-        if (viewer.ItemsPanelRoot is VirtualizingGallery panel && NavigateAbleItemsViewer.ShowsTiles(panel))
+        // A finger or a pen scrolls the gallery whatever the mouse does, and a key held at the press is for something
+        // else, such as Shift, which moves the window
+        var isMouse = e.Pointer.Type is PointerType.Mouse;
+        var behavior = isMouse
+            ? GalleryMouseBehaviors.Validate(Settings.Gallery.GalleryMouseBehavior)
+            : GalleryMouseBehavior.DragImage;
+        var noKeyHeld = e.KeyModifiers is KeyModifiers.None;
+
+        if (behavior is GalleryMouseBehavior.DragToScroll)
+        {
+            // The press may become a drag that scrolls the gallery, so only a double-click opens the item. Any other
+            // press leaves the highlight alone, as it belongs to the keyboard
+            if (viewer.DragScroll?.PressItem(vm, e.ClickCount) is true)
+            {
+                Open(viewer, index);
+            }
+
+            return;
+        }
+
+        if ((viewer.ItemsPanelRoot is VirtualizingGallery panel && NavigateAbleItemsViewer.ShowsTiles(panel)) ||
+            (behavior is GalleryMouseBehavior.NoDragging && noKeyHeld))
         {
             Open(viewer, index);
             return;
         }
 
-        // Opened on release, as the press may become a drag. A key held at the press is for something else, such as
-        // Shift, which moves the window, and a finger or a pen scrolls the gallery
-        var canDrag = e.Pointer.Type is PointerType.Mouse && e.KeyModifiers is KeyModifiers.None;
+        // Opened on release, as the press may become a drag
+        var canDrag = isMouse && noKeyHeld && behavior is GalleryMouseBehavior.DragImage;
         _press = new ItemPress(e, vm, e.GetPosition(null), viewer.SelectedItemIndex, canDrag);
         viewer.SelectedItemIndex = index;
     }

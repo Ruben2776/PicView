@@ -54,7 +54,9 @@ public class GalleryAnimationControl : UserControl, IDisposable
         var scale = LayoutHelper.GetLayoutScale(this);
         var margin = LayoutHelper.RoundLayoutThickness(ToThickness(expanded.Margin), scale);
         var border = LayoutHelper.RoundLayoutThickness(ToThickness(expanded.Border), scale);
-        var scrollBar = LayoutHelper.RoundLayoutSizeUp(new Size(SizeDefaults.VerticalScrollbarSize, 0), scale).Width;
+        var scrollBar = expanded.HidesScrollBar
+            ? 0
+            : LayoutHelper.RoundLayoutSizeUp(new Size(SizeDefaults.VerticalScrollbarSize, 0), scale).Width;
         return Math.Max(0,
             _parentControl.Bounds.Width - border.Left - border.Right - scrollBar - margin.Left - margin.Right);
     }
@@ -284,11 +286,11 @@ public class GalleryAnimationControl : UserControl, IDisposable
 
         if (appearance.ScrollsHorizontally)
         {
-            _viewer?.SetHorizontalScrolling();
+            _viewer?.SetHorizontalScrolling(appearance.HidesScrollBar);
         }
         else
         {
-            _viewer?.SetVerticalScrolling();
+            _viewer?.SetVerticalScrolling(appearance.HidesScrollBar);
         }
 
         IsVisible = true;

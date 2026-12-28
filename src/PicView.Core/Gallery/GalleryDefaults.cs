@@ -60,8 +60,16 @@ public static class GalleryDefaults
     /// </summary>
     public const int TileSharpenDelayMilliseconds = 150;
 
-    /// <summary>Width of a gallery docked left or right: items, a side border and the vertical scrollbar.</summary>
-    public static double GetDockedGalleryWidth(double itemSize) => itemSize + BorderSideThickness + SizeDefaults.VerticalScrollbarSize;
-    /// <summary>Height of a gallery docked top or bottom: items, the top/bottom border and the horizontal scrollbar.</summary>
-    public static double GetDockedGalleryHeight(double itemSize) => itemSize + BorderTopAndBottomThickness + SizeDefaults.HorizontalScrollbarSize;
+    /// <summary>
+    /// Width of a gallery docked left or right: items, a side border and the vertical scrollbar, unless it is hidden.
+    /// </summary>
+    public static double GetDockedGalleryWidth(double itemSize, bool hidesScrollBar = false) =>
+        itemSize + BorderSideThickness + (hidesScrollBar ? 0 : SizeDefaults.VerticalScrollbarSize);
+
+    /// <summary>
+    /// Height of a gallery docked top or bottom: items, the top/bottom border and the horizontal scrollbar, unless it is
+    /// hidden.
+    /// </summary>
+    public static double GetDockedGalleryHeight(double itemSize, bool hidesScrollBar = false) =>
+        itemSize + BorderTopAndBottomThickness + (hidesScrollBar ? 0 : SizeDefaults.HorizontalScrollbarSize);
 }

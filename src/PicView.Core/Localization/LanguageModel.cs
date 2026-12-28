@@ -75,6 +75,7 @@ public class LanguageModel
     public string? Clarity { get; set; }
     public string? Clear { get; set; }
     public string? ClearEffects { get; set; }
+    public string? ClickToDragImage { get; set; }
     public string? ClipboardImage { get; set; }
     public string? Close { get; set; }
     public string? CloseApp { get; set; }
@@ -163,6 +164,7 @@ public class LanguageModel
     public string? Dpi { get; set; }
     public string? DragFileTo { get; set; }
     public string? DragImage { get; set; }
+    public string? DragToScrollGallery { get; set; }
     public string? DropToLoad { get; set; }
     public string? DuplicateFile { get; set; }
     public string? Edit { get; set; }
@@ -229,6 +231,7 @@ public class LanguageModel
     public string? FullPath { get; set; }
     public string? Fullscreen { get; set; }
     public string? GalleryDisplayMode { get; set; }
+    public string? GalleryMouseBehavior { get; set; }
     public string? GalleryMouseWheel { get; set; }
     public string? GallerySettings { get; set; }
     public string? Gamma { get; set; }
@@ -337,6 +340,7 @@ public class LanguageModel
     public string? NoChange { get; set; }
     public string? NoConversion { get; set; }
     public string? NoImage { get; set; }
+    public string? NoImageDragging { get; set; }
     public string? NoImages { get; set; }
     public string? NoLocation { get; set; }
     public string? None { get; set; }

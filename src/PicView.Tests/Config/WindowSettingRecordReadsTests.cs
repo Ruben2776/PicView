@@ -33,7 +33,8 @@ public partial class WindowSettingRecordReadsTests
     // existingSettings, record, loaded, appSettings, ...); \b keeps a window's own `WindowSettings.Gallery.DockPosition`
     // (an ObservableValue on the view model) and a tab's `Gallery` view model out, since "WindowSettings" has no word
     // boundary before "Settings". The group also holds App Settings that stay on the record (ItemSpacing,
-    // LineSpacing, ShowMotionPhotoBadges, GalleryMouseWheelBehavior, HideGalleryAtFileCount), which are not listed.
+    // LineSpacing, ShowMotionPhotoBadges, GalleryMouseWheelBehavior, GalleryMouseBehavior, HideGalleryAtFileCount),
+    // which are not listed.
     // Not seen: the group held in a local first (var g = Settings.Gallery; g.DockPosition), a receiver with a name
     // not listed here, the group and its property split across lines, or a property pattern (is { DockPosition: ... }).
     [GeneratedRegex(@"\b(Settings|settings|record|existingSettings|appSettings|AppSettings|loaded|config|appConfig)[!?]?\.Gallery[!?]?\.(DockPosition|DockedGalleryStretchMode|ExpandedGalleryStretchMode|ExpandedGalleryDisplayMode|RowsWasLastUsedDisplayMode|DockedGalleryItemSize|ExpandedGalleryItemSize|IsGalleryDocked)\b")]

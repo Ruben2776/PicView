@@ -406,6 +406,46 @@ public class GalleryViewModelTests
     }
 
     [Fact]
+    public void MouseBehavior_Changed_PublishesOnlyForDragToScroll()
+    {
+        var shared = new GallerySharedSettingsViewModel(TestSave.None());
+        using var gallery = new GalleryViewModel();
+        gallery.Initialize(shared);
+        gallery.Switcher.Start(true);
+        var published = 0;
+        using var subscription = gallery.Appearance.AsObservable().Skip(1).Subscribe(_ => published++);
+
+        shared.GalleryMouseBehaviorIndex.Value = (int)GalleryMouseBehavior.NoDragging;
+
+        Assert.Equal(0, published);
+        Assert.False(gallery.Appearance.Value.HidesScrollBar);
+
+        shared.GalleryMouseBehaviorIndex.Value = (int)GalleryMouseBehavior.DragToScroll;
+
+        Assert.Equal(1, published);
+        Assert.True(gallery.Appearance.Value.HidesScrollBar);
+
+        // What a combo box writes while it has no selection
+        shared.GalleryMouseBehaviorIndex.Value = -1;
+
+        Assert.Equal(1, published);
+        Assert.True(gallery.Appearance.Value.HidesScrollBar);
+    }
+
+    [Fact]
+    public void Appearance_StoredDragToScroll_AppliesBeforeAndAfterInitialize()
+    {
+        Settings.Gallery.GalleryMouseBehavior = GalleryMouseBehavior.DragToScroll;
+        using var gallery = new GalleryViewModel();
+
+        gallery.Switcher.Start(true);
+        Assert.True(gallery.Appearance.Value.HidesScrollBar);
+
+        gallery.Initialize(new GallerySharedSettingsViewModel(TestSave.None()));
+        Assert.True(gallery.Appearance.Value.HidesScrollBar);
+    }
+
+    [Fact]
     public void Gallery_WithoutAWindow_UsesTheRecordsLook()
     {
         Settings.Gallery.DockedGalleryStretchMode = GalleryStretchMode.FillSquare;
