@@ -114,12 +114,13 @@ internal sealed class ShownGalleryHarness : IDisposable
             var viewer = view.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl")!;
             await TabViewsHarness.WaitUntilAsync(() =>
             {
-                window.InvalidateVisual();
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                Dispatcher.UIThread.RunJobs();
+                Render();
                 return viewer.ItemCount == fileCount &&
                        viewer.ItemsPanelRoot is VirtualizingGallery { RealizedItems.Count: >= 3 };
             });
+
+            // The items may only be laid out by now, and a press finds what was rendered
+            Render();
 
             var panel = (VirtualizingGallery)viewer.ItemsPanelRoot!;
             await test(new ShownGallery(window, tab, viewer, panel, panel.FindAncestorOfType<ScrollViewer>()!, files,
@@ -129,6 +130,13 @@ internal sealed class ShownGalleryHarness : IDisposable
         {
             window.Close();
             application.DataContext = previous;
+        }
+
+        void Render()
+        {
+            window.InvalidateVisual();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
         }
     }
 

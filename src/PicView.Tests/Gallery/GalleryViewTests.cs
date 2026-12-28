@@ -459,6 +459,38 @@ public class GalleryViewTests
         });
     }
 
+    [AvaloniaTheory]
+    [InlineData(GalleryDockPosition.Top)]
+    [InlineData(GalleryDockPosition.Bottom)]
+    [InlineData(GalleryDockPosition.Left)]
+    [InlineData(GalleryDockPosition.Right)]
+    public void DragToScroll_SwitchedBackToDragImage_ShowsTheBarAndItsRoomAgain(GalleryDockPosition dock)
+    {
+        WithShownDockedGallery((core, window, view, panel) =>
+        {
+            var horizontal = dock is GalleryDockPosition.Top or GalleryDockPosition.Bottom;
+            WindowGalleryOf(view).DockPosition.Value = dock;
+            RenderFrame(window);
+            var scrollViewer = panel.FindAncestorOfType<ScrollViewer>()!;
+            (ScrollBarVisibility Bar, double Thickness) Strip() => horizontal
+                ? (scrollViewer.HorizontalScrollBarVisibility, view.Bounds.Height)
+                : (scrollViewer.VerticalScrollBarVisibility, view.Bounds.Width);
+
+            var before = Strip();
+            Assert.Equal(ScrollBarVisibility.Visible, before.Bar);
+
+            core.GallerySettings.GalleryMouseBehaviorIndex.Value = (int)GalleryMouseBehavior.DragToScroll;
+            RenderFrame(window);
+            Assert.Equal(ScrollBarVisibility.Hidden, Strip().Bar);
+            Assert.True(Strip().Thickness < before.Thickness);
+
+            core.GallerySettings.GalleryMouseBehaviorIndex.Value = (int)GalleryMouseBehavior.DragImage;
+            RenderFrame(window);
+
+            Assert.Equal(before, Strip());
+        });
+    }
+
     [AvaloniaFact]
     public void DisplayModeChanged_WhileExpanded_ReappliesWithoutAnAnimation()
     {

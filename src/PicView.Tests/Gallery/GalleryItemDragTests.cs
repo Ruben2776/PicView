@@ -322,14 +322,21 @@ public sealed class GalleryItemDragTests : IDisposable
         return WithGalleryAsync(expanded: false, GalleryDisplayMode.Grid, async shown =>
         {
             var item = shown.ItemAt(1);
+            var point = shown.CenterOf(1);
             var touch = new Pointer(7, PointerType.Touch, isPrimary: true);
 
-            item.RaiseEvent(new PointerPressedEventArgs(item, touch, shown.Window, shown.CenterOf(1), 0,
+            item.RaiseEvent(new PointerPressedEventArgs(item, touch, shown.Window, point, 0,
                 new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
                 KeyModifiers.None));
             await SettleAsync();
 
             Assert.Equal(0, shown.Tab.NavigationIndex.Value);
+
+            item.RaiseEvent(new PointerReleasedEventArgs(item, touch, shown.Window, point, 0,
+                new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
+                KeyModifiers.None, MouseButton.Left));
+
+            await TabViewsHarness.WaitUntilAsync(() => shown.Tab.NavigationIndex.Value == 1);
         });
     }
 

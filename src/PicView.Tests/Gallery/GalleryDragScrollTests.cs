@@ -737,6 +737,7 @@ public sealed class GalleryDragScrollTests : IDisposable
         // Follows every release too
         public void LoseCapture() => _pointer.Capture(null);
 
+        // Internal methods of Avalonia 12.2.2, which an update can rename or remove, and then these tests break
         [UnsafeAccessor(UnsafeAccessorKind.Method)]
         private static extern void PointerMovedInternal(GestureRecognizer recognizer, PointerEventArgs e);
 

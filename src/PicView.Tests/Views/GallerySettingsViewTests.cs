@@ -24,8 +24,8 @@ namespace PicView.Tests.Views;
 
 /// <summary>
 /// The Settings window's gallery page shows and edits the Active Main Window's gallery look, and follows when another
-/// Main Window becomes active. Auto-hide, item spacing, line spacing, mouse
-/// behavior and motion photo badges stay shared.
+/// Main Window becomes active. Auto-hide, item spacing, line spacing, mouse behavior and motion photo badges stay
+/// shared.
 /// </summary>
 [Collection("Sequential")]
 public class GallerySettingsViewTests
