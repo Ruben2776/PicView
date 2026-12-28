@@ -243,8 +243,12 @@ The thumbnails a tab's gallery shows: one for each file the tab browses, always 
 _Avoid_: Thumbnails list, gallery list
 
 **Gallery Item Drag**:
-Dragging a Gallery Item out of PicView with the left mouse button, which gives the folder or app it is dropped on a copy of the item's file as it is on disk, without edits that are not saved. The item's image follows the pointer, see-through. Items can be dragged in the Docked Gallery and in the Expanded Gallery's Grid; Masonry and Rows have no drag. It takes one item at a time and never moves the file, and no Main Window reacts to it, not even one it is dropped on.
+Dragging a Gallery Item out of PicView with the left mouse button, which gives the folder or app it is dropped on a copy of the item's file as it is on disk, without edits that are not saved. The item's image follows the pointer, see-through. Items can be dragged in the Docked Gallery and in the Expanded Gallery's Grid, and only while the Gallery Mouse Behavior is Click to drag image; Masonry and Rows have no drag. It takes one item at a time and never moves the file, and no Main Window reacts to it, not even one it is dropped on.
 _Avoid_: File drag, drag to desktop, drag to Explorer, drag preview (that shows a file dragged into PicView)
+
+**Gallery Mouse Behavior**:
+An App Setting for what the left mouse button does on Gallery Items. Click to drag image, the default, opens an item with a click, on the release in the Docked Gallery and Grid and on the press in Masonry and Rows, and dragging one is a Gallery Item Drag. No image dragging opens an item on the press, and nothing can be dragged out. Drag to scroll the gallery scrolls the gallery as it is dragged, gliding on after a flick, and opens an item on a double-click; nothing can be dragged out, and the gallery shows no scrollbar, so a Docked Gallery is thinner by its size. Finger and pen don't follow it: in all three they scroll and tap, and the highlight belongs to the keyboard.
+_Avoid_: Gallery click mode, pan mode
 
 **Thumbnail Stretch**:
 How a gallery's thumbnails are shaped and filled. Uniform shows each whole image in its own proportions, Uniform to Fill fills the thumbnail and crops what spills over, Square shows the whole image inside a square, and Fill Square fills a square and crops what spills over. The Docked Gallery and the Expanded Gallery each have their own. It is a Window Setting, so each Main Window has its own two.
