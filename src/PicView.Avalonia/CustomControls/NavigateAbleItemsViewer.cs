@@ -235,17 +235,21 @@ public class NavigateAbleItemsViewer : ItemsControl
 
     #region Scrolling & Viewport Logic
 
-    public void SetVerticalScrolling()
+    public void SetVerticalScrolling(bool hidesScrollBar = false)
     {
         _scrollViewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-        _scrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Visible;
+        _scrollViewer.VerticalScrollBarVisibility = VisibilityOfScrollingBar(hidesScrollBar);
     }
     
-    public void SetHorizontalScrolling()
+    public void SetHorizontalScrolling(bool hidesScrollBar = false)
     {
-        _scrollViewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Visible;
+        _scrollViewer.HorizontalScrollBarVisibility = VisibilityOfScrollingBar(hidesScrollBar);
         _scrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
     }
+
+    // Hidden, unlike Disabled, still scrolls
+    private static ScrollBarVisibility VisibilityOfScrollingBar(bool hidesScrollBar) =>
+        hidesScrollBar ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Visible;
 
     /// <summary>
     ///     A center request: the panel centers the current item in its next layout, and in every layout after that

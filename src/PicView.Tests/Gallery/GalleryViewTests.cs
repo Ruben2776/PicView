@@ -406,6 +406,59 @@ public class GalleryViewTests
         }, renderScaling);
     }
 
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    public void GetExpandedWrapWidth_ScrollBarHidden_EqualsThePanelsWidth(double renderScaling)
+    {
+        Settings.Gallery.GalleryMouseBehavior = GalleryMouseBehavior.DragToScroll;
+        WithShownExpandedGallery(GalleryDisplayMode.Masonry, (_, _, view, panel) =>
+        {
+            var appearance = ((TabViewModel)view.DataContext!).Gallery.Appearance.Value;
+            var scrollViewer = panel.FindAncestorOfType<ScrollViewer>()!;
+            Assert.Equal(ScrollBarVisibility.Hidden, scrollViewer.VerticalScrollBarVisibility);
+            Assert.True(panel.Bounds.Width > 0);
+            Assert.Equal(panel.Bounds.Width, view.GetExpandedWrapWidth(appearance), 1e-6);
+        }, renderScaling);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(GalleryDockPosition.Top, 22)]
+    [InlineData(GalleryDockPosition.Bottom, 22)]
+    [InlineData(GalleryDockPosition.Left, 30)]
+    [InlineData(GalleryDockPosition.Right, 30)]
+    public void DragToScroll_Docked_HidesTheBarAndKeepsTheItemsSize(GalleryDockPosition dock, double scrollBar)
+    {
+        WithShownDockedGallery((core, window, view, panel) =>
+        {
+            var horizontal = dock is GalleryDockPosition.Top or GalleryDockPosition.Bottom;
+            WindowGalleryOf(view).DockPosition.Value = dock;
+            RenderFrame(window);
+            double Extent() => horizontal ? view.Height : view.Width;
+            double ItemThickness()
+            {
+                var item = panel.RealizedItems[0].Element!;
+                return horizontal ? item.Bounds.Height : item.Bounds.Width;
+            }
+
+            var extent = Extent();
+            var thickness = ItemThickness();
+            Assert.True(thickness > 0);
+
+            core.GallerySettings.GalleryMouseBehaviorIndex.Value = (int)GalleryMouseBehavior.DragToScroll;
+            RenderFrame(window);
+
+            var scrollViewer = panel.FindAncestorOfType<ScrollViewer>()!;
+            Assert.Equal(extent - scrollBar, Extent());
+            Assert.Equal(ScrollBarVisibility.Hidden,
+                horizontal
+                    ? scrollViewer.HorizontalScrollBarVisibility
+                    : scrollViewer.VerticalScrollBarVisibility);
+            Assert.Equal(thickness, ItemThickness());
+        });
+    }
+
     [AvaloniaFact]
     public void DisplayModeChanged_WhileExpanded_ReappliesWithoutAnAnimation()
     {

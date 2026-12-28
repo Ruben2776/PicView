@@ -62,6 +62,24 @@ public class DockedGalleryWindowFitTests
         });
     }
 
+    [AvaloniaTheory]
+    [InlineData(GalleryDockPosition.Bottom, 0, 22)]
+    [InlineData(GalleryDockPosition.Left, 30, 0)]
+    public void DragToScroll_AutoFitWindow_TakesNoRoomForTheBar(GalleryDockPosition dock, double narrower,
+        double lower)
+    {
+        Settings.Gallery.DockPosition = dock;
+        WithDockedGallery((window, vm) =>
+        {
+            var before = WindowMaxSize(vm);
+
+            vm.GallerySettings.GalleryMouseBehaviorIndex.Value = (int)GalleryMouseBehavior.DragToScroll;
+            RenderFrame(window);
+
+            Assert.Equal(new Size(before.Width - narrower, before.Height - lower), WindowMaxSize(vm));
+        });
+    }
+
     // The gallery view loads its XAML only when the application's DataContext is a CoreViewModel
     private static void WithDockedGallery(Action<MainWindow, MainWindowViewModel> test)
     {

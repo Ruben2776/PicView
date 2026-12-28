@@ -348,13 +348,11 @@ public class AutoScrollViewer : ScrollViewer
     /// <returns>The scroll direction.</returns>
     private CanScrollDirection CanScroll()
     {
-        if (Extent.Height > Viewport.Height && VerticalScrollBarVisibility != ScrollBarVisibility.Disabled &&
-            VerticalScrollBarVisibility != ScrollBarVisibility.Hidden)
+        if (Extent.Height > Viewport.Height && VerticalScrollBarVisibility != ScrollBarVisibility.Disabled)
         {
             return CanScrollDirection.Vertical;
         }
-        if (Extent.Width > Viewport.Width && HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled &&
-            HorizontalScrollBarVisibility != ScrollBarVisibility.Hidden)
+        if (Extent.Width > Viewport.Width && HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled)
         {
             return CanScrollDirection.Horizontal;
         }
