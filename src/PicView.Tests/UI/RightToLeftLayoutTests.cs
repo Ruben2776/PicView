@@ -2,25 +2,22 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Chrome;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.LogicalTree;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.MacOS.Views;
-using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.Menu;
+using PicView.Avalonia.Views.UC.Buttons;
 using PicView.Avalonia.Views.UC.Previews;
 using PicView.Core.Config;
 using PicView.Core.Gallery;
@@ -42,7 +39,6 @@ using PrintPreviewView = PicView.Avalonia.Views.Main.PrintPreviewView;
 using SettingsView = PicView.Avalonia.Views.Main.SettingsView;
 using ZipIcon = PicView.Avalonia.Views.UC.Decorations.ZipIcon;
 using CropControl = PicView.Avalonia.Views.UC.Interactable.CropControl;
-using FileThumbnailToolTip = PicView.Avalonia.Views.UC.Decorations.FileThumbnailToolTip;
 using ImageInfoView = PicView.Avalonia.Views.Main.ImageInfoView;
 using NavigationDialog = PicView.Avalonia.Views.UC.PopUps.NavigationDialog;
 using MainView = PicView.Avalonia.Views.Main.MainView;
@@ -576,6 +572,17 @@ public class RightToLeftLayoutTests
         Assert.True(MiddleOf(preview.WindowButtons, window) < MiddleOf(preview.Frame, window));
         Assert.False(IsMirrored(preview.HoverBar, window));
     }));
+
+    [AvaloniaFact]
+    public void HoverBarPreview_ShowsTheHoverBarAsItIs() => RightToLeft(() =>
+    {
+        var preview = new HoverBarPreview();
+        Show(preview, window =>
+        {
+            Assert.True(MiddleOf(preview.Buttons, window) < MiddleOf(preview.Slider, window));
+            Assert.False(IsMirrored(preview.Bar, window));
+        });
+    });
 
     [AvaloniaFact]
     public void Previews_OfMacOS_ShowTheWindowButtonsAtTheLeft() => RightToLeft(() =>

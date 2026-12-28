@@ -5,15 +5,6 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <UserControl.Resources>
-        <!--
-            The window's two pieces, cut apart along the line from its top-left corner to its right edge at 92
-            (y = 0.3172x), with a gap 8 wide: the smaller piece above the line and the bigger one below, each 4 from
-            it, which is 4.2 up or down across a line this steep. The window's own coordinates, as the line's
-        -->
-        <StreamGeometry x:Key="SplitClip">M10.09,-1 L291,-1 L291,88.1 Z M-1,3.88 L291,96.5 L291,111 L-1,111 Z</StreamGeometry>
-    </UserControl.Resources>
-
     <!--  The window's size, so the window and the line's canvas share one origin however much room the preview gets  -->
     <Panel Height="110" Width="290">
         <Border
@@ -77,7 +68,7 @@
                                     <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
                                         <Path
                                             Data="{StaticResource MinimizeGeometry}"
-                                            Fill="{DynamicResource MainTextColor}"
+                                            Fill="{DynamicResource TitleBarForeground}"
                                             Height="1"
                                             Stretch="Fill"
                                             Width="6" />
@@ -85,7 +76,7 @@
                                     <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
                                         <Path
                                             Data="{StaticResource FullscreenGeometry}"
-                                            Fill="{DynamicResource MainTextColor}"
+                                            Fill="{DynamicResource TitleBarForeground}"
                                             Height="6"
                                             Stretch="Uniform"
                                             Width="6" />
@@ -93,7 +84,7 @@
                                     <Border Background="{DynamicResource PopUpBackgroundColor}" Width="14">
                                         <Path
                                             Data="{StaticResource CloseGeometry}"
-                                            Fill="{DynamicResource MainTextColor}"
+                                            Fill="{DynamicResource TitleBarForeground}"
                                             Height="5"
                                             Stretch="Uniform"
                                             Width="5" />
@@ -102,7 +93,7 @@
                                 <Border Background="{DynamicResource PopUpBackgroundColor}" x:Name="AltTitle">
                                     <!--  The title, a bar in place of text, so it reads the same in every language  -->
                                     <Border
-                                        Background="{DynamicResource MainTextColor}"
+                                        Background="{DynamicResource TitleBarForeground}"
                                         CornerRadius="2"
                                         Height="3"
                                         Opacity="0.6"
@@ -123,10 +114,10 @@
                         VerticalAlignment="Center"
                         Width="15"
                         x:Name="ArrowLeft">
-                        <Polygon
-                            Fill="{DynamicResource MainTextColor}"
+                        <Path
+                            Data="{StaticResource FilledArrowLeftGeometry}"
+                            Fill="{DynamicResource TitleBarForeground}"
                             Height="10"
-                            Points="352,128.4 319.7,96 160,256 160,256 160,256 319.7,416 352,383.6 224.7,256"
                             Stretch="Uniform"
                             Width="6" />
                     </Border>
@@ -140,10 +131,10 @@
                         VerticalAlignment="Center"
                         Width="15"
                         x:Name="ArrowRight">
-                        <Polygon
-                            Fill="{DynamicResource MainTextColor}"
+                        <Path
+                            Data="{StaticResource FilledArrowRightGeometry}"
+                            Fill="{DynamicResource TitleBarForeground}"
                             Height="10"
-                            Points="160,128.4 192.3,96 352,256 352,256 352,256 192.3,416 160,383.6 287.3,256"
                             Stretch="Uniform"
                             Width="6" />
                     </Border>
@@ -154,10 +145,10 @@
                         BorderBrush="{DynamicResource HoverBarBorderColor}"
                         BorderThickness="1"
                         CornerRadius="3"
-                        Height="14"
+                        Height="16"
                         Margin="0,0,0,8"
                         VerticalAlignment="Bottom"
-                        Width="200"
+                        Width="235"
                         x:Name="HoverBar">
                         <DockPanel Margin="5,0">
                             <StackPanel
@@ -166,50 +157,49 @@
                                 Spacing="6"
                                 VerticalAlignment="Center">
                                 <Image
-                                    Height="7"
+                                    Height="8"
                                     Source="{StaticResource OpenFolderImage}"
                                     Width="8" />
                                 <Image
-                                    Height="7"
+                                    Height="8"
                                     Source="{StaticResource ZoomOutImage}"
                                     Width="8" />
                                 <Image
-                                    Height="7"
+                                    Height="8"
                                     Source="{StaticResource ZoomImage}"
                                     Width="8" />
                                 <Path
                                     Data="{StaticResource RotateRightGeometry}"
-                                    Fill="{DynamicResource MainTextColor}"
-                                    Height="7"
+                                    Fill="{DynamicResource TitleBarForeground}"
+                                    Height="8"
                                     Stretch="Uniform"
-                                    Width="7" />
+                                    Width="8" />
                                 <Path
                                     Data="{StaticResource RotateLeftGeometry}"
-                                    Fill="{DynamicResource MainTextColor}"
-                                    Height="7"
+                                    Fill="{DynamicResource TitleBarForeground}"
+                                    Height="8"
                                     Stretch="Uniform"
-                                    Width="7" />
-                                <Polygon
+                                    Width="8" />
+                                <Path
+                                    Data="{StaticResource FilledArrowLeftGeometry}"
                                     Fill="{DynamicResource MainTextColor}"
-                                    Height="6"
-                                    Margin="4,0,0,0"
-                                    Points="1,0 1,2 0,1"
-                                    Stretch="Fill"
-                                    Width="5" />
-                                <Polygon
+                                    Height="8"
+                                    Stretch="Uniform"
+                                    Width="15" />
+                                <Path
+                                    Data="{StaticResource FilledArrowRightGeometry}"
                                     Fill="{DynamicResource MainTextColor}"
-                                    Height="6"
-                                    Points="0,0 0,2 1,1"
-                                    Stretch="Fill"
-                                    Width="5" />
+                                    Height="8"
+                                    Stretch="Uniform"
+                                    Width="15" />
                             </StackPanel>
 
                             <!--  The slider  -->
                             <Panel Margin="8,0,0,0" VerticalAlignment="Center">
                                 <Border
                                     Background="{DynamicResource MainTextColor}"
-                                    CornerRadius="2"
-                                    Height="4"
+                                    CornerRadius="4"
+                                    Height="8"
                                     Opacity="0.3" />
                                 <Ellipse
                                     Fill="{DynamicResource MainTextColor}"

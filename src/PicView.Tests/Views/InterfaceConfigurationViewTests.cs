@@ -1,13 +1,13 @@
-using PicView.Core.Config;
-using PicView.Avalonia.Views.UC.Previews;
-using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Config;
+using PicView.Avalonia.Views.UC.Previews;
+using PicView.Core.Config;
+using PicView.Core.Keybindings;
 using PicView.Core.Models;
 using PicView.Core.ViewModels;
-using PicView.Core.Keybindings;
 using PicView.Tests.Config;
 
 namespace PicView.Tests.Views;
@@ -37,8 +37,6 @@ public class InterfaceConfigurationViewTests
         t.ShowUI.Value = "show ui";
         t.HideBottomToolbar.Value = "hide bottom";
         t.ShowBottomToolbar.Value = "show bottom";
-        t.HideHoverNavigationBar.Value = "hide hover";
-        t.ShowHoverNavigationBar.Value = "show hover";
         var a = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         var b = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(a);
@@ -54,10 +52,11 @@ public class InterfaceConfigurationViewTests
         var bottomBar = view.FindControl<TextIconButton>("ShowBottomToolbarButton")!;
         var hideUi = view.FindControl<Button>("HideUIButton")!;
         var showUi = view.FindControl<Button>("ShowUIButton")!;
-        var hoverBar = view.FindControl<TextIconButton>("ToggleHoverButton")!;
+        var hideHoverBar = view.FindControl<Button>("HideHoverBarButton")!;
+        var showHoverBar = view.FindControl<Button>("ShowHoverBarButton")!;
 
         Assert.Equal("show bottom", bottomBar.Text);
-        Assert.Equal("show hover", hoverBar.Text);
+        AssertCurrent(hideHoverBar, showHoverBar);
         Assert.Contains("current", hideUi.Classes);
         Assert.False(hideUi.IsEnabled);
         Assert.DoesNotContain("current", showUi.Classes);
@@ -66,7 +65,7 @@ public class InterfaceConfigurationViewTests
         core.MainWindows.ActiveWindow.Value = b;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("hide bottom", bottomBar.Text);
-        Assert.Equal("hide hover", hoverBar.Text);
+        AssertCurrent(showHoverBar, hideHoverBar);
         Assert.DoesNotContain("current", hideUi.Classes);
         Assert.True(hideUi.IsEnabled);
         Assert.Contains("current", showUi.Classes);
@@ -79,7 +78,7 @@ public class InterfaceConfigurationViewTests
 
         core.MainWindows.ActiveWindow.Value = a;
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("show hover", hoverBar.Text);
+        AssertCurrent(hideHoverBar, showHoverBar);
         Assert.False(a.WindowSettings.ShowInterface.Value);
         Assert.False(a.WindowSettings.ShowBottomBar.Value);
         Assert.False(a.WindowSettings.ShowHoverBar.Value);
@@ -99,8 +98,6 @@ public class InterfaceConfigurationViewTests
         var t = core.Translation;
         t.HideBottomToolbar.Value = "hide bottom";
         t.ShowBottomToolbar.Value = "show bottom";
-        t.HideHoverNavigationBar.Value = "hide hover";
-        t.ShowHoverNavigationBar.Value = "show hover";
         var a = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         var b = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(a);
@@ -117,7 +114,8 @@ public class InterfaceConfigurationViewTests
         var bottomBar = view.FindControl<TextIconButton>("ShowBottomToolbarButton")!;
         var hideUi = view.FindControl<Button>("HideUIButton")!;
         var showUi = view.FindControl<Button>("ShowUIButton")!;
-        var hoverBar = view.FindControl<TextIconButton>("ToggleHoverButton")!;
+        var hideHoverBar = view.FindControl<Button>("HideHoverBarButton")!;
+        var showHoverBar = view.FindControl<Button>("ShowHoverBarButton")!;
         Assert.Equal("show bottom", bottomBar.Text);
 
         // As CloseAsync does: the closing window's settings are disposed, and the Active Main Window re-pointed
@@ -127,14 +125,14 @@ public class InterfaceConfigurationViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("hide bottom", bottomBar.Text);
-        Assert.Equal("hide hover", hoverBar.Text);
+        AssertCurrent(showHoverBar, hideHoverBar);
 
         // The last one closes: nothing is active, and the controls do nothing
         b.WindowSettings.Dispose();
         core.MainWindows.MainWindows.Remove(b);
         core.MainWindows.ActiveWindow.Value = null;
         Dispatcher.UIThread.RunJobs();
-        foreach (var button in new Button[] { bottomBar, hideUi, showUi, hoverBar })
+        foreach (var button in new[] { bottomBar, hideUi, showUi, hideHoverBar, showHoverBar })
         {
             var exception = Record.Exception(() =>
             {
@@ -283,6 +281,57 @@ public class InterfaceConfigurationViewTests
             window.Close();
             core.SettingsViewModel.Dispose();
         }
+    }
+
+    [AvaloniaFact]
+    public void ShowHoverBar_EachButtonShowsItsPreviewAndLabel_AndTheCurrentStateIsMarked()
+    {
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
+        var main = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
+        core.MainWindows.MainWindows.Add(main);
+        main.WindowSettings.ShowHoverBar.Value = true;
+        core.MainWindows.ActiveWindow.Value = main;
+        core.Translation.ShowHoverNavigationBar.Value = "show hover";
+        core.Translation.HideHoverNavigationBar.Value = "hide hover";
+        var view = new InterfaceConfigurationView { DataContext = core };
+        var window = new Window { Width = 900, Height = 900, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            var show = view.FindControl<Button>("ShowHoverBarButton")!;
+            var hide = view.FindControl<Button>("HideHoverBarButton")!;
+            Assert.False(show.GetVisualDescendants().OfType<HoverBarPreview>().Single().IsCrossedOut);
+            Assert.True(hide.GetVisualDescendants().OfType<HoverBarPreview>().Single().IsCrossedOut);
+            Assert.Equal("show hover", Label(show));
+            Assert.Equal("hide hover", Label(hide));
+            AssertCurrent(show, hide);
+
+            // Both toggle the window's hover bar, which the window's own action runs
+            Assert.Equal(Actions.ToggleHoverBar, show.CommandParameter);
+            Assert.Equal(Actions.ToggleHoverBar, hide.CommandParameter);
+            Assert.Same(main.RunActionCommand, show.Command);
+            Assert.Same(main.RunActionCommand, hide.Command);
+
+            main.WindowSettings.ShowHoverBar.Value = false;
+            Dispatcher.UIThread.RunJobs();
+
+            AssertCurrent(hide, show);
+        }
+        finally
+        {
+            window.Close();
+            main.WindowSettings.Dispose();
+        }
+    }
+
+    /// <summary>The current choice is marked and can't be clicked; the other one can.</summary>
+    private static void AssertCurrent(Button current, Button other)
+    {
+        Assert.Contains("current", current.Classes);
+        Assert.False(current.IsEnabled);
+        Assert.DoesNotContain("current", other.Classes);
+        Assert.True(other.IsEnabled);
     }
 
     private static string? Label(Button button) =>

@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia.Threading;
 using PicView.Avalonia.Views.UC.Previews;
 
@@ -7,7 +6,7 @@ namespace PicView.Tests.Views;
 
 /// <summary>
 /// The mini windows of the Interface settings: the buttons that fade in on mouse hover, crossed out when disabled;
-/// the interface shown; and no interface.
+/// the interface shown; and no interface. And the hover bar alone, crossed out when hidden.
 /// </summary>
 [Collection("Sequential")]
 public class InterfacePreviewsTests
@@ -62,6 +61,31 @@ public class InterfacePreviewsTests
     }
 
     [AvaloniaFact]
+    public void HoverBar_ByDefault_ShowsTheBarWhole()
+    {
+        var preview = new HoverBarPreview();
+
+        Assert.False(preview.IsCrossedOut);
+        Assert.False(preview.FindControl<Control>("Cut")!.IsVisible);
+        Assert.Null(preview.FindControl<Border>("Bar")!.Clip);
+    }
+
+    [AvaloniaFact]
+    public void HoverBar_CrossedOut_CutsTheBarApart()
+    {
+        var preview = new HoverBarPreview { IsCrossedOut = true };
+
+        Assert.True(preview.FindControl<Control>("Bar")!.IsVisible);
+        Assert.True(preview.FindControl<Control>("Cut")!.IsVisible);
+        Assert.NotNull(preview.FindControl<Border>("Bar")!.Clip);
+
+        preview.IsCrossedOut = false;
+
+        Assert.False(preview.FindControl<Control>("Cut")!.IsVisible);
+        Assert.Null(preview.FindControl<Border>("Bar")!.Clip);
+    }
+
+    [AvaloniaFact]
     public void Interface_WinLook_ShowsTheWindowButtons()
     {
         var preview = new InterfacePreview { IsMacLook = false };
@@ -85,7 +109,8 @@ public class InterfacePreviewsTests
         var fade = new FadeButtonsPreview { IsCrossedOut = true };
         var shown = new InterfacePreview();
         var blank = new BlankPreview();
-        var window = new Window { Content = new StackPanel { Children = { fade, shown, blank } } };
+        var hoverBar = new HoverBarPreview { IsCrossedOut = true };
+        var window = new Window { Content = new StackPanel { Children = { fade, shown, blank, hoverBar } } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         try
@@ -96,6 +121,8 @@ public class InterfacePreviewsTests
             Assert.NotNull(shown.FindControl<Border>("BottomBar")!.Background);
             Assert.NotNull(blank.FindControl<Border>("Frame")!.Background);
             Assert.NotNull(blank.FindControl<Image>("Logo")!.Source);
+            Assert.NotNull(hoverBar.FindControl<Border>("Bar")!.Background);
+            Assert.NotNull(hoverBar.FindControl<Border>("Cut")!.Background);
         }
         finally
         {

@@ -1,5 +1,5 @@
 using PicView.Core.Config;
-using PicView.Core.FileSorting;
+using PicView.Core.Gallery;
 using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
 using R3;
@@ -114,12 +114,12 @@ public class WindowSettingsTests
         var record = GetDefaults();
         record.Gallery = null;
         using var settings = WindowSettings.FromRecord(GetDefaults());
-        settings.Gallery.DockPosition.Value = Core.Gallery.GalleryDockPosition.Left;
+        settings.Gallery.DockPosition.Value = GalleryDockPosition.Left;
         settings.Gallery.StartsDocked.Value = true;
 
         settings.Store(record, default);
 
-        Assert.Equal(Core.Gallery.GalleryDockPosition.Left, record.Gallery!.DockPosition);
+        Assert.Equal(GalleryDockPosition.Left, record.Gallery!.DockPosition);
         Assert.True(record.Gallery.IsGalleryDocked);
     }
 
@@ -127,14 +127,14 @@ public class WindowSettingsTests
     public void CopyFor_CopiesTheGalleryValues()
     {
         using var opener = WindowSettings.FromRecord(GetDefaults());
-        opener.Gallery.DockPosition.Value = Core.Gallery.GalleryDockPosition.Top;
+        opener.Gallery.DockPosition.Value = GalleryDockPosition.Top;
         opener.Gallery.StartsDocked.Value = true;
 
         using var copy = opener.CopyFor(default);
-        Assert.Equal(Core.Gallery.GalleryDockPosition.Top, copy.Gallery.DockPosition.Value);
+        Assert.Equal(GalleryDockPosition.Top, copy.Gallery.DockPosition.Value);
         Assert.True(copy.Gallery.StartsDocked.Value);
-        copy.Gallery.DockPosition.Value = Core.Gallery.GalleryDockPosition.Right;
-        Assert.Equal(Core.Gallery.GalleryDockPosition.Top, opener.Gallery.DockPosition.Value);
+        copy.Gallery.DockPosition.Value = GalleryDockPosition.Right;
+        Assert.Equal(GalleryDockPosition.Top, opener.Gallery.DockPosition.Value);
 
         opener.Dispose();
         Assert.True(opener.Gallery.IsDisposed);
@@ -343,7 +343,6 @@ public class WindowSettingsTests
             "Scrolling" => new TextCase(settings, static s => s.IsScrollingEnabled, static s => s.ScrollingText, t.ScrollEnabled, t.ScrollDisabled),
             "Interface" => new TextCase(settings, static s => s.ShowInterface, static s => s.InterfaceText, t.HideUI, t.ShowUI),
             "BottomBar" => new TextCase(settings, static s => s.ShowBottomBar, static s => s.BottomBarText, t.HideBottomToolbar, t.ShowBottomToolbar),
-            "HoverBar" => new TextCase(settings, static s => s.ShowHoverBar, static s => s.HoverBarText, t.HideHoverNavigationBar, t.ShowHoverNavigationBar),
             _ => throw new ArgumentOutOfRangeException(nameof(name))
         };
     }
@@ -353,7 +352,6 @@ public class WindowSettingsTests
     [InlineData("Scrolling")]
     [InlineData("Interface")]
     [InlineData("BottomBar")]
-    [InlineData("HoverBar")]
     public void Texts_FollowTheSettingAndTheLanguage(string name)
     {
         var translations = new TranslationViewModel();
@@ -384,7 +382,6 @@ public class WindowSettingsTests
         Assert.Null(settings.ScrollingText.Value);
         Assert.Null(settings.InterfaceText.Value);
         Assert.Null(settings.BottomBarText.Value);
-        Assert.Null(settings.HoverBarText.Value);
     }
 
     [Fact]

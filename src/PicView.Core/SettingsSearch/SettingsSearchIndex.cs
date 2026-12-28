@@ -57,7 +57,7 @@ public static class SettingsSearchIndex
         Add(SettingKey.FadeInButtons, t.ShowFadeInButtonsOnHover,
             t.DisableFadeInButtonsOnHover, "Interface UI Buttons Fade");
         Add(SettingKey.HoverNavigationBar, t.ShowHoverNavigationBar,
-            "Interface UI Hover Navigation");
+            t.HideHoverNavigationBar, "Interface UI Hover Navigation");
         Add(SettingKey.CustomizeToolbar, t.CustomizeToolbarButtons,
             "Interface UI Toolbar Buttons Customize Customise Add Rearrange Reorder Toolbox", t.Edit, t.Remove);
         Add(SettingKey.TitlebarStyle, t.TitlebarStyle,
