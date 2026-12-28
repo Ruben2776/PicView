@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using PicView.Avalonia.Gallery;
 using PicView.Avalonia.Views.Gallery;
 using PicView.Core.DebugTools;
 using PicView.Core.Gallery;
@@ -65,6 +66,16 @@ public class NavigateAbleItemsViewer : ItemsControl
         set => SetValue(PartnerItemIndexProperty, value);
     }
 
+    /// <summary>
+    /// Scrolls the gallery with the left mouse button, or null until the scroll viewer has its template.
+    /// </summary>
+    internal GalleryDragScrollRecognizer? DragScroll { get; private set; }
+
+    /// <summary>
+    /// Tells true when a drag starts to scroll the gallery and false when it ends.
+    /// </summary>
+    internal event Action<bool>? DragScrollHoldingChanged;
+
     // Whether the item at the index is shown: the current item, or its partner
     private bool IsCurrentItem(int index) => index >= 0 && (index == CurrentItemIndex || index == PartnerItemIndex);
 
@@ -81,7 +92,30 @@ public class NavigateAbleItemsViewer : ItemsControl
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
+        if (_scrollViewer is not null)
+        {
+            _scrollViewer.TemplateApplied -= OnScrollViewerTemplateApplied;
+        }
+
         _scrollViewer = e.NameScope.Find<AutoScrollViewer>("PART_ScrollViewer");
+        if (_scrollViewer is not null)
+        {
+            _scrollViewer.TemplateApplied += OnScrollViewerTemplateApplied;
+        }
+    }
+
+    // On the presenter, which is pressed in the gaps between the items too, and which scroll events bubble up from
+    private void OnScrollViewerTemplateApplied(object? sender, TemplateAppliedEventArgs e)
+    {
+        DragScroll?.StopGlide();
+        DragScroll = null;
+        if (e.NameScope.Find<ScrollContentPresenter>("PART_ContentPresenter") is not { } presenter)
+        {
+            return;
+        }
+
+        DragScroll = new GalleryDragScrollRecognizer(isHolding => DragScrollHoldingChanged?.Invoke(isHolding));
+        presenter.GestureRecognizers.Add(DragScroll);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -126,6 +160,7 @@ public class NavigateAbleItemsViewer : ItemsControl
         _badgesSubscription = null;
         TileRestTimer.Stop();
         CancelTileSharpening();
+        DragScroll?.StopGlide();
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
@@ -268,7 +303,12 @@ public class NavigateAbleItemsViewer : ItemsControl
         }
     }
 
-    private void CenterCurrentItem() => (ItemsPanelRoot as VirtualizingGallery)?.CenterCurrentItem();
+    private void CenterCurrentItem()
+    {
+        // It would scroll the item away again
+        DragScroll?.StopGlide();
+        (ItemsPanelRoot as VirtualizingGallery)?.CenterCurrentItem();
+    }
 
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
@@ -276,6 +316,9 @@ public class NavigateAbleItemsViewer : ItemsControl
         {
             return;
         }
+
+        // The wheel takes over, so the two don't add up
+        DragScroll?.StopGlide();
 
         switch (Settings.Gallery.GalleryMouseWheelBehavior)
         {
@@ -422,6 +465,8 @@ public class NavigateAbleItemsViewer : ItemsControl
         {
             return;
         }
+
+        DragScroll?.StopGlide();
 
         if (ContainerFromIndex(index) is { } container)
         {

@@ -494,8 +494,20 @@ public partial class GalleryItem : NavigateAbleItem
             : GalleryMouseBehavior.DragImage;
         var noKeyHeld = e.KeyModifiers is KeyModifiers.None;
 
-        if (viewer.ItemsPanelRoot is VirtualizingGallery panel && NavigateAbleItemsViewer.ShowsTiles(panel) ||
-            behavior is GalleryMouseBehavior.NoDragging && noKeyHeld)
+        if (behavior is GalleryMouseBehavior.DragToScroll)
+        {
+            // The press may become a drag that scrolls the gallery, so only a double-click opens the item. Any other
+            // press leaves the highlight alone, as it belongs to the keyboard
+            if (viewer.DragScroll?.PressItem(vm, e.ClickCount) is true)
+            {
+                Open(viewer, index);
+            }
+
+            return;
+        }
+
+        if ((viewer.ItemsPanelRoot is VirtualizingGallery panel && NavigateAbleItemsViewer.ShowsTiles(panel)) ||
+            (behavior is GalleryMouseBehavior.NoDragging && noKeyHeld))
         {
             Open(viewer, index);
             return;

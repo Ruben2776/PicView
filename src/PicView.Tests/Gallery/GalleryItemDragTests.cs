@@ -1,30 +1,18 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
-using Avalonia.Threading;
-using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
-using PicView.Avalonia.Interfaces;
-using PicView.Avalonia.Views.Gallery;
 using PicView.Avalonia.Views.Main;
 using PicView.Avalonia.Views.UC.Decorations;
-using PicView.Core.DragAndDrop;
 using PicView.Core.Gallery;
-using PicView.Core.Localization;
-using PicView.Core.Models;
-using PicView.Core.Navigation;
-using PicView.Core.Sizing;
 using PicView.Core.ViewModels;
-using PicView.Tests.Navigation;
 using PicView.Tests.UI;
-using PicView.Tests.WindowBehavior;
-using R3;
+using static PicView.Tests.Gallery.ShownGalleryHarness;
 
 namespace PicView.Tests.Gallery;
 
@@ -34,16 +22,9 @@ namespace PicView.Tests.Gallery;
 [Collection("Sequential")]
 public sealed class GalleryItemDragTests : IDisposable
 {
-    private readonly string _directory = Directory.CreateTempSubdirectory("PicViewGalleryItemDrag").FullName;
+    private readonly ShownGalleryHarness _harness = new();
 
-    public GalleryItemDragTests()
-    {
-        ObservableSystem.DefaultFrameProvider = new MockFrameProvider();
-        SetDefaults();
-        TranslationManager.LoadLanguage("en");
-    }
-
-    public void Dispose() => Directory.Delete(_directory, recursive: true);
+    public void Dispose() => _harness.Dispose();
 
     [AvaloniaTheory]
     [InlineData(false)]
@@ -352,138 +333,6 @@ public sealed class GalleryItemDragTests : IDisposable
         });
     }
 
-    private static async Task SettleAsync()
-    {
-        Dispatcher.UIThread.RunJobs();
-        await Task.Delay(30, TestContext.Current.CancellationToken);
-        Dispatcher.UIThread.RunJobs();
-    }
-
-    /// <summary>
-    /// A shown window whose tab browses three real files at the first of them, with its gallery shown.
-    /// </summary>
-    private async Task WithGalleryAsync(bool expanded, GalleryDisplayMode displayMode, Func<ShownGallery, Task> test)
-    {
-        Settings.Gallery.DockPosition = GalleryDockPosition.Bottom;
-        Settings.Gallery.ExpandedGalleryDisplayMode = displayMode;
-        var files = new[] { "a.jpg", "b.jpg", "c.jpg" }.Select(name =>
-        {
-            var path = Path.Combine(_directory, name);
-            File.WriteAllBytes(path, [1]);
-            return new FileInfo(path);
-        }).ToArray();
-
-        var dragger = new DraggingPlatform();
-        var core = new CoreViewModel(dragger, static file => new ImageModel { FileInfo = file },
-            saveSettings: static () => ValueTask.FromResult(true));
-        var cache = new SharedImageCache(static file => new ImageModel { FileInfo = file });
-        core.InitializeNavigation(TestTabServices.For(cache, platform: dragger), new NavigationService());
-        var window = new TestMainWindow(new NoOpModeAdapter());
-        var vm = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
-        window.DataContext = vm;
-        var tab = vm.WindowTabs.ActiveTab.Value;
-        var application = Application.Current!;
-        var previous = application.DataContext;
-        application.DataContext = core;
-        try
-        {
-            tab.Gallery.Initialize(core.GallerySettings);
-            tab.Initialize();
-            if (expanded)
-            {
-                tab.Gallery.Switcher.ToggleExpanded();
-                tab.Gallery.Switcher.SetHidden(true);
-            }
-            else
-            {
-                tab.Gallery.Switcher.Start(docked: true);
-            }
-
-            var view = new GalleryView { DataContext = tab };
-            view.Initialize(tab);
-            window.Content = new DockPanel { Children = { view } };
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            tab.Gallery.Switcher.SetHidden(false);
-            tab.ImageIterator.Initialize([.. files]);
-
-            var viewer = view.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl")!;
-            await TabViewsHarness.WaitUntilAsync(() =>
-            {
-                window.InvalidateVisual();
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                Dispatcher.UIThread.RunJobs();
-                return viewer.ItemsPanelRoot is VirtualizingGallery { RealizedItems.Count: 3 };
-            });
-
-            await test(new ShownGallery(window, tab, (VirtualizingGallery)viewer.ItemsPanelRoot!, files, dragger));
-        }
-        finally
-        {
-            window.Close();
-            application.DataContext = previous;
-        }
-    }
-
-    private sealed record ShownGallery(TestMainWindow Window, TabViewModel Tab, VirtualizingGallery Panel,
-        FileInfo[] Files, DraggingPlatform Dragger)
-    {
-        public GalleryItem ItemAt(int index) => Assert.IsType<GalleryItem>(
-            Assert.IsType<ContentPresenter>(Panel.RealizedItems.Single(x => x.Index == index).Element).Child);
-
-        public Point CenterOf(int index)
-        {
-            var item = ItemAt(index);
-            return item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), Window)!.Value;
-        }
-
-        public Task DragAsync(int index, Vector by, RawInputModifiers keys = RawInputModifiers.None) =>
-            DragAsync(CenterOf(index), by, keys);
-
-        public async Task DragAsync(Point from, Vector by, RawInputModifiers keys = RawInputModifiers.None)
-        {
-            Window.MouseDown(from, MouseButton.Left, keys);
-            Window.MouseMove(from + by, RawInputModifiers.LeftMouseButton | keys);
-            await SettleAsync();
-            Window.MouseUp(from + by, MouseButton.Left, keys);
-            await SettleAsync();
-        }
-    }
-
-    /// <summary>A platform that notes the drags it is asked for, which end at once unless one is held.</summary>
-    private sealed class DraggingPlatform : TestTabServices.OrdinalPlatform, IGalleryItemDragger
-    {
-        private TaskCompletionSource? _held;
-
-        public List<(string Path, DragImage? Image)> Drags { get; } = [];
-
-        public TaskCompletionSource HoldNext() => _held = new TaskCompletionSource();
-
-        public async Task<bool> TryDragAsync(Window window, PointerPressedEventArgs press, string path,
-            DragImage? image)
-        {
-            Drags.Add((path, image));
-            if (_held is { } held)
-            {
-                await held.Task;
-            }
-
-            return true;
-        }
-    }
-
-    private sealed class NoOpModeAdapter : IWindowModeAdapter
-    {
-        public bool SkipsInitialNativeState => false;
-
-        public void EnterNativeState(MainWindow window, WindowModeState state)
-        {
-        }
-    }
-
-    private sealed class MockFrameProvider : FrameProvider
-    {
-        public override long GetFrameCount() => 0;
-        public override void Register(IFrameRunnerWorkItem callback) => callback.MoveNext(0);
-    }
+    private Task WithGalleryAsync(bool expanded, GalleryDisplayMode displayMode, Func<ShownGallery, Task> test) =>
+        _harness.WithGalleryAsync(expanded, displayMode, test);
 }
