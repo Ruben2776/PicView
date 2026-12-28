@@ -13,7 +13,7 @@ using R3;
 
 namespace PicView.Avalonia.Views.Gallery;
 
-public partial class GalleryView : GalleryAnimationControl, IDisposable
+public partial class GalleryView : GalleryAnimationControl
 {
     private readonly AvaloniaList<GalleryItemViewModel> _galleryItems = [];
     private DisposableBag _disposables;
@@ -269,10 +269,11 @@ public partial class GalleryView : GalleryAnimationControl, IDisposable
     /// Stops following the tab's gallery, as when the tab's navigable view that holds this view is disposed. The tab
     /// outlives its views, so it would keep this view in step with it otherwise.
     /// </summary>
-    public void Dispose()
+    public override void Dispose()
     {
         _isDisposed = true;
         _disposables.Dispose();
+        base.Dispose();
         GC.SuppressFinalize(this);
     } 
 }

@@ -180,6 +180,89 @@ public class GalleryViewTests
         });
     }
 
+    // The tab and its gallery live on in the other window, which shows them in a view of its own
+    [AvaloniaFact]
+    public void MovedToAnotherWindow_ViewLeftBehind_StopsFollowingTheGallery()
+        => WithLoadedNavigableView((window, vm, tab, view) =>
+        {
+            vm.WindowTabs.CreateTab();
+            var other = new TestMainWindow(new NoOpModeAdapter());
+            var otherVm = new MainWindowViewModel(vm.Core, vm.Core.Translation, vm.Core.AppSettings,
+                vm.Core.GallerySettings);
+            other.DataContext = otherVm;
+            otherVm.WindowTabs.SetViewFactory(new TabViews(other));
+            var applied = ModesAppliedBy(view);
+
+            Assert.True(vm.WindowTabs.MoveTab(tab, otherVm.WindowTabs));
+            window.Content = null;
+            TabViewsHarness.Settle(window);
+            otherVm.WindowSettings.Gallery.DockedGalleryItemSize.Value = 120;
+            TabViewsHarness.Settle(window);
+            tab.Gallery.Switcher.ToggleExpanded();
+            TabViewsHarness.Settle(window);
+
+            Assert.Equal(120, otherVm.WindowSettings.Gallery.DockedGalleryItemSize.Value);
+            Assert.Equal(GalleryMode.Expanded, tab.Gallery.ShownMode.Value);
+            Assert.Empty(applied);
+            other.Close();
+        });
+
+    // A tab can be closed or moved before the window has laid out its view
+    [AvaloniaFact]
+    public void DisposedBeforeItLoads_DoesNotFollowTheGalleryOnceLoaded()
+        => TabViewsHarness.WithWindow((window, vm, tab) =>
+        {
+            Settings.Animation!.DisableGalleryAnimation = true;
+            var nav = DockedNavigableView(vm, tab);
+            var applied = ModesAppliedBy(nav.GalleryView);
+            nav.Dispose();
+
+            window.Content = nav;
+            TabViewsHarness.Settle(window);
+            Assert.True(nav.GalleryView.IsLoaded);
+            tab.Gallery.Switcher.ToggleExpanded();
+            TabViewsHarness.Settle(window);
+
+            Assert.Empty(applied);
+        });
+
+    // Closing to docked applies the docked look once the tween ends
+    [AvaloniaFact]
+    public void DisposedDuringAnAnimation_AppliesNothingMore()
+        => WithShownExpandedGallery(GalleryDisplayMode.Grid, (_, window, view, _) =>
+        {
+            ((TabViewModel)view.DataContext!).Gallery.Switcher.ToggleExpanded();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(view.IsInAnimation);
+            var applied = ModesAppliedBy(view);
+
+            view.Dispose();
+            WaitForAnimation(window, view);
+
+            Assert.Empty(applied);
+        });
+
+    // Selecting another tab only detaches the view, which is kept for when its tab is selected again
+    [AvaloniaFact]
+    public void Detached_StillFollowsItsTabsGallery()
+        => WithLoadedNavigableView((window, _, tab, view) =>
+        {
+            var nav = window.Content;
+            var applied = ModesAppliedBy(view);
+
+            window.Content = null;
+            TabViewsHarness.Settle(window);
+            tab.Gallery.Switcher.ToggleExpanded();
+            TabViewsHarness.Settle(window);
+            Assert.Equal([GalleryMode.Expanded], applied);
+
+            window.Content = nav;
+            TabViewsHarness.Settle(window);
+            tab.Gallery.Switcher.ToggleExpanded();
+            TabViewsHarness.Settle(window);
+            Assert.Equal([GalleryMode.Expanded, GalleryMode.Docked], applied);
+        });
+
     [AvaloniaFact]
     public void CroppedAndBack_NavigableView_StillFollowsItsTabsGallery()
     {
@@ -766,6 +849,36 @@ public class GalleryViewTests
             var nav = (NavigableView)tab.CurrentView.Value!;
             test(tab, nav, nav.GalleryView.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl")!);
         });
+
+    // The navigable view of a tab that shows an image, loaded in the window with its gallery docked and not animated
+    private static void WithLoadedNavigableView(
+        Action<TestMainWindow, MainWindowViewModel, TabViewModel, GalleryView> test) =>
+        TabViewsHarness.WithWindow((window, vm, tab) =>
+        {
+            Settings.Animation!.DisableGalleryAnimation = true;
+            var nav = DockedNavigableView(vm, tab);
+            window.Content = nav;
+            TabViewsHarness.Settle(window);
+            Assert.True(nav.GalleryView.IsLoaded);
+
+            test(window, vm, tab, nav.GalleryView);
+        });
+
+    private static NavigableView DockedNavigableView(MainWindowViewModel vm, TabViewModel tab)
+    {
+        tab.Display(TabViewsHarness.BitmapModel("a.jpg"));
+        tab.Gallery.Initialize(vm.GallerySettings);
+        tab.Gallery.Switcher.Start(docked: true);
+        return Assert.IsType<NavigableView>(TabViewsHarness.ViewOf(tab));
+    }
+
+    // The mode of each appearance the view applies from here on
+    private static List<GalleryMode> ModesAppliedBy(GalleryView view)
+    {
+        var applied = new List<GalleryMode>();
+        view.AppearanceApplied += appearance => applied.Add(appearance.Mode);
+        return applied;
+    }
 
     private static void WithTab(Func<MainWindowViewModel, TabViewModel> tabOf,
         Action<TabViewModel, MainWindowViewModel> test) =>

@@ -17,7 +17,7 @@ namespace PicView.Avalonia.CustomControls;
 /// Shows the Gallery Appearance of its tab's gallery, and animates from one to the next when the tab's switcher says
 /// to. It works out nothing about the look itself: <see cref="GalleryViewModel.Appearance"/> does.
 /// </summary>
-public class GalleryAnimationControl : UserControl
+public class GalleryAnimationControl : UserControl, IDisposable
 {
     #region Fields and Properties
 
@@ -116,7 +116,7 @@ public class GalleryAnimationControl : UserControl
         tab.Gallery.Switcher.Changes
             .ObserveOnUIThreadDispatcher()
             .SubscribeAwait(this,
-                static async (change, self, _) => await self.OnGalleryModeChanged(change).ConfigureAwait(true),
+                static async (change, self, ct) => await self.OnGalleryModeChanged(change, ct).ConfigureAwait(true),
                 DebugHelper.LogError<GalleryAnimationControl>(
                     nameof(GalleryAnimationControl), nameof(OnGalleryModeChanged)),
                 AwaitOperation.Drop)
@@ -145,11 +145,12 @@ public class GalleryAnimationControl : UserControl
     /// Shows a change the tab's switcher published, animated or not as it says. A change that arrives during an
     /// animation is caught up without animation once the animation ends, as is any other change to the appearance.
     /// </summary>
-    private async ValueTask OnGalleryModeChanged(GalleryModeChange change)
+    /// <param name="ct">Canceled when the control is disposed, which ends an animation where it is.</param>
+    private async ValueTask OnGalleryModeChanged(GalleryModeChange change, CancellationToken ct)
     {
         while (true)
         {
-            if (IsInAnimation || TabViewModel is not { } tab)
+            if (ct.IsCancellationRequested || IsInAnimation || TabViewModel is not { } tab)
             {
                 return;
             }
@@ -164,7 +165,7 @@ public class GalleryAnimationControl : UserControl
                 if (!togglingOverlay && change.Animate && !Settings.Animation!.DisableGalleryAnimation &&
                     GalleryTransition.For(from.Mode, to.Mode) is { } transition)
                 {
-                    await Animate(from, to, transition).ConfigureAwait(true);
+                    await Animate(from, to, transition, ct).ConfigureAwait(true);
                 }
                 else
                 {
@@ -349,7 +350,8 @@ public class GalleryAnimationControl : UserControl
     /// <summary>
     /// Animates from <paramref name="from"/> to <paramref name="to"/> as <paramref name="transition"/> says.
     /// </summary>
-    private async Task Animate(GalleryAppearance from, GalleryAppearance to, GalleryTransition transition)
+    private async Task Animate(GalleryAppearance from, GalleryAppearance to, GalleryTransition transition,
+        CancellationToken ct)
     {
         // 1. The new look, unless it comes at the end
         if (to.IsShown && !transition.AppliesLookAtEnd)
@@ -393,8 +395,8 @@ public class GalleryAnimationControl : UserControl
             Width = startWidth;
             Height = startHeight;
             tween = Task.WhenAll(
-                AnimationsHelper.WidthAnimation(startWidth, endWidth, transition.Speed).RunAsync(this),
-                AnimationsHelper.HeightAnimation(startHeight, endHeight, transition.Speed).RunAsync(this));
+                AnimationsHelper.WidthAnimation(startWidth, endWidth, transition.Speed).RunAsync(this, ct),
+                AnimationsHelper.HeightAnimation(startHeight, endHeight, transition.Speed).RunAsync(this, ct));
         }
         else
         {
@@ -411,11 +413,15 @@ public class GalleryAnimationControl : UserControl
             }
 
             tween = tweensHeight
-                ? AnimationsHelper.HeightAnimation(startHeight, endHeight, transition.Speed).RunAsync(this)
-                : AnimationsHelper.WidthAnimation(startWidth, endWidth, transition.Speed).RunAsync(this);
+                ? AnimationsHelper.HeightAnimation(startHeight, endHeight, transition.Speed).RunAsync(this, ct)
+                : AnimationsHelper.WidthAnimation(startWidth, endWidth, transition.Speed).RunAsync(this, ct);
         }
 
         await tween.ConfigureAwait(true);
+        if (ct.IsCancellationRequested)
+        {
+            return;
+        }
 
         // 4. The final extent
         SetExtent(to);
@@ -466,6 +472,16 @@ public class GalleryAnimationControl : UserControl
         base.OnDetachedFromVisualTree(e);
 
         _parentControl?.SizeChanged -= ParentSizeChanged;
+    }
+
+    /// <summary>
+    /// Stops following the tab's gallery, which outlives this control. A control disposed before it loads never starts.
+    /// </summary>
+    public virtual void Dispose()
+    {
+        Loaded -= OnControlLoaded;
+        _disposables.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     #endregion
