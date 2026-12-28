@@ -314,17 +314,79 @@
 
         <!--  Show or hide the bottom toolbar  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="BottomToolbar">
-            <customControls:TextIconButton
-                Classes="MenuItemHover settingsTextIconButton"
-                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
-                CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
-                Icon="{StaticResource Panel-Bottom}"
-                IconHeight="18"
-                IconMargin="10,0,10,0"
-                IconWidth="18"
-                Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.BottomBarText.Value,
-                                       Mode=OneWay}"
-                x:Name="ShowBottomToolbarButton" />
+            <StackPanel>
+
+                <StackPanel Orientation="Horizontal">
+                    <Image
+                        Height="18"
+                        Source="{StaticResource Panel-Bottom}"
+                        Width="18" />
+                    <TextBlock
+                        Classes="txt bold"
+                        Margin="5,10,0,10"
+                        Text="{CompiledBinding Translation.ShowBottomToolbar.Value,
+                                               Mode=OneWay}" />
+                </StackPanel>
+
+                <!--  Show bottom toolbar  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                      FallbackValue=False}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                FallbackValue=False}"
+                    x:Name="ShowBottomToolbarButton">
+                    <StackPanel>
+                        <previews:BottomBarPreview />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Classes="txt"
+                                Margin="5,10,0,10"
+                                Text="{CompiledBinding Translation.ShowBottomToolbar.Value,
+                                                       Mode=OneWay}" />
+                            <Image
+                                Height="12"
+                                IsVisible="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                            FallbackValue=False}"
+                                Margin="10,0,0,2"
+                                Source="{StaticResource CheckmarkImage}"
+                                Width="12" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+
+                <!--  Hide bottom toolbar  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                      FallbackValue=False}"
+                    ClipToBounds="False"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+                    IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                FallbackValue=False}"
+                    x:Name="HideBottomToolbarButton">
+                    <StackPanel>
+                        <previews:BottomBarPreview IsCrossedOut="True" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Classes="txt"
+                                Margin="5,10,0,10"
+                                Text="{CompiledBinding Translation.HideBottomToolbar.Value,
+                                                       Mode=OneWay}" />
+                            <Image
+                                Height="12"
+                                IsVisible="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                            FallbackValue=False}"
+                                Margin="10,0,0,2"
+                                Source="{StaticResource CheckmarkImage}"
+                                Width="12" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Border>
 
         <!--  Customize thw bottom toolbar  -->

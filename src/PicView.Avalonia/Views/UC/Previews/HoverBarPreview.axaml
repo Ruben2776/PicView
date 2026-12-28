@@ -5,6 +5,15 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <UserControl.Resources>
+        <!--
+            The hover bar's two pieces, cut apart along a line through its middle that falls 9° to the right
+            (y = 13 + 0.1584(x - 145)), with a gap 8 wide: the piece above the line and the one below, each 4 from it.
+            The bar's own coordinates, 12 below the line's
+        -->
+        <StreamGeometry x:Key="SplitClip">M82.2,-1 L291,-1 L291,27 L258.95,27 Z M-1,-1 L31.05,-1 L207.8,27 L-1,27 Z</StreamGeometry>
+    </UserControl.Resources>
+
     <UserControl.Styles>
         <Style Selector="Border.cell">
             <Setter Property="BorderBrush" Value="{DynamicResource HoverBarBorderColor}" />

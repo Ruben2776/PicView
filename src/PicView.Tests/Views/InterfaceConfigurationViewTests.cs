@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Views.Config;
 using PicView.Avalonia.Views.UC.Previews;
 using PicView.Core.Config;
@@ -35,8 +34,6 @@ public class InterfaceConfigurationViewTests
         var t = core.Translation;
         t.HideUI.Value = "hide ui";
         t.ShowUI.Value = "show ui";
-        t.HideBottomToolbar.Value = "hide bottom";
-        t.ShowBottomToolbar.Value = "show bottom";
         var a = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         var b = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(a);
@@ -49,13 +46,14 @@ public class InterfaceConfigurationViewTests
         var window = new Window { Width = 900, Height = 600, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        var bottomBar = view.FindControl<TextIconButton>("ShowBottomToolbarButton")!;
+        var hideBottomBar = view.FindControl<Button>("HideBottomToolbarButton")!;
+        var showBottomBar = view.FindControl<Button>("ShowBottomToolbarButton")!;
         var hideUi = view.FindControl<Button>("HideUIButton")!;
         var showUi = view.FindControl<Button>("ShowUIButton")!;
         var hideHoverBar = view.FindControl<Button>("HideHoverBarButton")!;
         var showHoverBar = view.FindControl<Button>("ShowHoverBarButton")!;
 
-        Assert.Equal("show bottom", bottomBar.Text);
+        AssertCurrent(hideBottomBar, showBottomBar);
         AssertCurrent(hideHoverBar, showHoverBar);
         Assert.Contains("current", hideUi.Classes);
         Assert.False(hideUi.IsEnabled);
@@ -64,7 +62,7 @@ public class InterfaceConfigurationViewTests
 
         core.MainWindows.ActiveWindow.Value = b;
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("hide bottom", bottomBar.Text);
+        AssertCurrent(showBottomBar, hideBottomBar);
         AssertCurrent(showHoverBar, hideHoverBar);
         Assert.DoesNotContain("current", hideUi.Classes);
         Assert.True(hideUi.IsEnabled);
@@ -74,7 +72,7 @@ public class InterfaceConfigurationViewTests
         // A change in the active window shows at once
         b.WindowSettings.ShowBottomBar.Value = false;
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("show bottom", bottomBar.Text);
+        AssertCurrent(hideBottomBar, showBottomBar);
 
         core.MainWindows.ActiveWindow.Value = a;
         Dispatcher.UIThread.RunJobs();
@@ -96,8 +94,6 @@ public class InterfaceConfigurationViewTests
     {
         var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
         var t = core.Translation;
-        t.HideBottomToolbar.Value = "hide bottom";
-        t.ShowBottomToolbar.Value = "show bottom";
         var a = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         var b = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
         core.MainWindows.MainWindows.Add(a);
@@ -111,12 +107,13 @@ public class InterfaceConfigurationViewTests
         var window = new Window { Width = 900, Height = 600, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        var bottomBar = view.FindControl<TextIconButton>("ShowBottomToolbarButton")!;
+        var hideBottomBar = view.FindControl<Button>("HideBottomToolbarButton")!;
+        var showBottomBar = view.FindControl<Button>("ShowBottomToolbarButton")!;
         var hideUi = view.FindControl<Button>("HideUIButton")!;
         var showUi = view.FindControl<Button>("ShowUIButton")!;
         var hideHoverBar = view.FindControl<Button>("HideHoverBarButton")!;
         var showHoverBar = view.FindControl<Button>("ShowHoverBarButton")!;
-        Assert.Equal("show bottom", bottomBar.Text);
+        AssertCurrent(hideBottomBar, showBottomBar);
 
         // As CloseAsync does: the closing window's settings are disposed, and the Active Main Window re-pointed
         a.WindowSettings.Dispose();
@@ -124,7 +121,7 @@ public class InterfaceConfigurationViewTests
         core.MainWindows.ActiveWindow.Value = b;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal("hide bottom", bottomBar.Text);
+        AssertCurrent(showBottomBar, hideBottomBar);
         AssertCurrent(showHoverBar, hideHoverBar);
 
         // The last one closes: nothing is active, and the controls do nothing
@@ -132,7 +129,7 @@ public class InterfaceConfigurationViewTests
         core.MainWindows.MainWindows.Remove(b);
         core.MainWindows.ActiveWindow.Value = null;
         Dispatcher.UIThread.RunJobs();
-        foreach (var button in new[] { bottomBar, hideUi, showUi, hideHoverBar, showHoverBar })
+        foreach (var button in new[] { hideBottomBar, showBottomBar, hideUi, showUi, hideHoverBar, showHoverBar })
         {
             var exception = Record.Exception(() =>
             {
@@ -169,9 +166,9 @@ public class InterfaceConfigurationViewTests
             Assert.DoesNotContain("current", simple.Classes);
             Assert.True(simple.IsEnabled);
 
-            // Each button shows only its preview, with no label
-            Assert.Equal(TitlebarStyle.Standard, Assert.IsType<TitlebarPreview>(standard.Content).TitlebarStyle);
-            Assert.Equal(TitlebarStyle.Simple, Assert.IsType<TitlebarPreview>(simple.Content).TitlebarStyle);
+            // Each button shows its preview, with no label
+            Assert.Equal(TitlebarStyle.Standard, standard.GetVisualDescendants().OfType<TitlebarPreview>().Single().TitlebarStyle);
+            Assert.Equal(TitlebarStyle.Simple, simple.GetVisualDescendants().OfType<TitlebarPreview>().Single().TitlebarStyle);
             Assert.Empty(simple.GetVisualDescendants().OfType<TextBlock>());
 
             simple.Command!.Execute(simple.CommandParameter);
@@ -314,6 +311,48 @@ public class InterfaceConfigurationViewTests
             Assert.Same(main.RunActionCommand, hide.Command);
 
             main.WindowSettings.ShowHoverBar.Value = false;
+            Dispatcher.UIThread.RunJobs();
+
+            AssertCurrent(hide, show);
+        }
+        finally
+        {
+            window.Close();
+            main.WindowSettings.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ShowBottomToolbar_EachButtonShowsItsPreviewAndLabel_AndTheCurrentStateIsMarked()
+    {
+        var core = new CoreViewModel(null, _ => new ImageModel(), GlobalSettingsAccess.Active(StartedSettings.New()));
+        var main = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings);
+        core.MainWindows.MainWindows.Add(main);
+        main.WindowSettings.ShowBottomBar.Value = true;
+        core.MainWindows.ActiveWindow.Value = main;
+        core.Translation.ShowBottomToolbar.Value = "show bottom";
+        core.Translation.HideBottomToolbar.Value = "hide bottom";
+        var view = new InterfaceConfigurationView { DataContext = core };
+        var window = new Window { Width = 900, Height = 900, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            var show = view.FindControl<Button>("ShowBottomToolbarButton")!;
+            var hide = view.FindControl<Button>("HideBottomToolbarButton")!;
+            Assert.False(show.GetVisualDescendants().OfType<BottomBarPreview>().Single().IsCrossedOut);
+            Assert.True(hide.GetVisualDescendants().OfType<BottomBarPreview>().Single().IsCrossedOut);
+            Assert.Equal("show bottom", Label(show));
+            Assert.Equal("hide bottom", Label(hide));
+            AssertCurrent(show, hide);
+
+            // Both toggle the window's bottom toolbar, which the window's own action runs
+            Assert.Equal(Actions.ToggleBottomToolbar, show.CommandParameter);
+            Assert.Equal(Actions.ToggleBottomToolbar, hide.CommandParameter);
+            Assert.Same(main.RunActionCommand, show.Command);
+            Assert.Same(main.RunActionCommand, hide.Command);
+
+            main.WindowSettings.ShowBottomBar.Value = false;
             Dispatcher.UIThread.RunJobs();
 
             AssertCurrent(hide, show);

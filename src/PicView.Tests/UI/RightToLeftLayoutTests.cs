@@ -585,6 +585,18 @@ public class RightToLeftLayoutTests
     });
 
     [AvaloniaFact]
+    public void BottomBarPreview_ShowsTheBottomBarAsItIs() => RightToLeft(() =>
+    {
+        var preview = new BottomBarPreview();
+        Show(preview, window =>
+        {
+            var buttons = preview.Buttons.Children;
+            Assert.True(MiddleOf(buttons[0], window) < MiddleOf(buttons[^1], window));
+            Assert.All(buttons, b => Assert.All(IconsOf((Button)b), icon => Assert.False(IsMirrored(icon, window))));
+        });
+    });
+
+    [AvaloniaFact]
     public void Previews_OfMacOS_ShowTheWindowButtonsAtTheLeft() => RightToLeft(() =>
     {
         var fade = new FadeButtonsPreview { IsMacLook = true };

@@ -5,6 +5,15 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <UserControl.Resources>
+        <!--
+            The window's two pieces, cut apart along the line from its left edge at 4.87 to its right edge at 96.9
+            (y = 4.87 + 0.3172x), with a gap 8 wide: the smaller piece above the line and the bigger one below, each 4
+            from it, which is 4.2 up or down across a line this steep. The window's own coordinates, as the line's
+        -->
+        <StreamGeometry x:Key="SplitClip">M-1,-1 L291,-1 L291,92.98 L-1,0.35 Z M-1,8.75 L291,101.38 L291,111 L-1,111 Z</StreamGeometry>
+    </UserControl.Resources>
+
     <!--  The window's size, so the window and the line's canvas share one origin however much room the preview gets  -->
     <Panel Height="110" Width="290">
         <Border
@@ -234,9 +243,9 @@
         </Border>
 
         <!--
-            The line through the gap, when the fade-in buttons are disabled: 320 long, 8 longer than the window at both
-            ends, centered on the gap's middle at (145,46) and turned 17.6° to lie along it. Whole numbers, so layout
-            rounding doesn't move it. On a canvas, so the ends past the window don't widen the layout
+            The line through the gap, when the fade-in buttons are disabled: 310 long, its middle at (147,51.5), and
+            turned 17.6° to lie along the gap. Whole numbers, so layout rounding doesn't move it. On a canvas, so the
+            ends past the window don't widen the layout
         -->
         <Canvas>
             <Border

@@ -51,7 +51,7 @@ public static class SettingsSearchIndex
         // Interface
         StartCategory(SettingsCategory.Interface, t.InterfaceConfiguration);
         Add(SettingKey.BottomToolbar, t.ShowBottomToolbar,
-            "Interface UI Toolbar");
+            t.HideBottomToolbar, "Interface UI Toolbar");
         Add(SettingKey.ShowInterface, t.ShowUI,
             t.HideUI, "Interface UI Hidden");
         Add(SettingKey.FadeInButtons, t.ShowFadeInButtonsOnHover,
