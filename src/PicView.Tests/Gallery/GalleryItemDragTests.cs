@@ -284,6 +284,74 @@ public sealed class GalleryItemDragTests : IDisposable
             await TabViewsHarness.WaitUntilAsync(() => !GalleryItemDrag.IsRunning);
         });
 
+    [AvaloniaTheory]
+    [InlineData(false, GalleryDisplayMode.Grid)]
+    [InlineData(true, GalleryDisplayMode.Grid)]
+    [InlineData(true, GalleryDisplayMode.Masonry)]
+    [InlineData(true, GalleryDisplayMode.Rows)]
+    public Task NoDragging_Press_OpensTheItemAtOnce(bool expanded, GalleryDisplayMode displayMode)
+    {
+        Settings.Gallery.GalleryMouseBehavior = GalleryMouseBehavior.NoDragging;
+        return WithGalleryAsync(expanded, displayMode, async shown =>
+        {
+            shown.Window.MouseDown(shown.CenterOf(1), MouseButton.Left);
+
+            await TabViewsHarness.WaitUntilAsync(() => shown.Tab.NavigationIndex.Value == 1);
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task NoDragging_PressMoved_DragsNoFile(bool expanded)
+    {
+        Settings.Gallery.GalleryMouseBehavior = GalleryMouseBehavior.NoDragging;
+        return WithGalleryAsync(expanded, GalleryDisplayMode.Grid, async shown =>
+        {
+            await shown.DragAsync(1, new Vector(30, 0));
+
+            Assert.Empty(shown.Dragger.Drags);
+        });
+    }
+
+    // Such as Shift, which moves the window
+    [AvaloniaFact]
+    public Task NoDragging_KeyHeldAtThePress_OpensOnRelease()
+    {
+        Settings.Gallery.GalleryMouseBehavior = GalleryMouseBehavior.NoDragging;
+        return WithGalleryAsync(expanded: false, GalleryDisplayMode.Grid, async shown =>
+        {
+            var point = shown.CenterOf(1);
+
+            shown.Window.MouseDown(point, MouseButton.Left, RawInputModifiers.Control);
+            await SettleAsync();
+
+            Assert.Equal(0, shown.Tab.NavigationIndex.Value);
+
+            shown.Window.MouseUp(point, MouseButton.Left, RawInputModifiers.Control);
+
+            await TabViewsHarness.WaitUntilAsync(() => shown.Tab.NavigationIndex.Value == 1);
+        });
+    }
+
+    [AvaloniaFact]
+    public Task NoDragging_TouchPress_WaitsForTheRelease()
+    {
+        Settings.Gallery.GalleryMouseBehavior = GalleryMouseBehavior.NoDragging;
+        return WithGalleryAsync(expanded: false, GalleryDisplayMode.Grid, async shown =>
+        {
+            var item = shown.ItemAt(1);
+            var touch = new Pointer(7, PointerType.Touch, isPrimary: true);
+
+            item.RaiseEvent(new PointerPressedEventArgs(item, touch, shown.Window, shown.CenterOf(1), 0,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+                KeyModifiers.None));
+            await SettleAsync();
+
+            Assert.Equal(0, shown.Tab.NavigationIndex.Value);
+        });
+    }
+
     private static async Task SettleAsync()
     {
         Dispatcher.UIThread.RunJobs();
