@@ -17,8 +17,8 @@ using static PicView.Tests.Gallery.ShownGalleryHarness;
 namespace PicView.Tests.Gallery;
 
 /// <summary>
-/// Drag to scroll: the left mouse button scrolls the gallery, which glides on when it is let go while moving, and only
-/// a double-click opens an item.
+/// Drag to scroll: the left mouse button scrolls the gallery, which glides on when it is let go while moving, and a
+/// click opens an item on the release, unless that press scrolled the gallery or stopped its glide.
 /// </summary>
 [Collection("Sequential")]
 public sealed class GalleryDragScrollTests : IDisposable
@@ -117,23 +117,22 @@ public sealed class GalleryDragScrollTests : IDisposable
             return Task.CompletedTask;
         });
 
+    // It belongs to the keyboard until an item is opened
     [AvaloniaFact]
-    public Task ClickOrDrag_LeavesTheHighlight() =>
+    public Task PressOrDrag_LeavesTheHighlight() =>
         WithGalleryAsync(expanded: false, GalleryDisplayMode.Grid, async shown =>
         {
             var highlight = shown.Tab.Gallery.SelectedGalleryItemIndex;
             highlight.Value = 2;
-            var clicked = shown.CenterOf(1);
+            var pressed = shown.CenterOf(1);
 
-            shown.Window.MouseDown(clicked, MouseButton.Left);
+            shown.Window.MouseDown(pressed, MouseButton.Left);
             await SettleAsync();
             Assert.Equal(2, highlight.Value);
 
-            shown.Window.MouseUp(clicked, MouseButton.Left);
+            shown.Window.MouseMove(pressed + new Vector(-45, 0), RawInputModifiers.LeftMouseButton);
+            shown.Window.MouseUp(pressed + new Vector(-45, 0), MouseButton.Left);
             await SettleAsync();
-            Assert.Equal(2, highlight.Value);
-
-            await shown.DragAsync(3, new Vector(-45, 0));
 
             Assert.True(OffsetOf(shown) > 0);
             Assert.Equal(2, highlight.Value);
@@ -141,7 +140,7 @@ public sealed class GalleryDragScrollTests : IDisposable
 
     [AvaloniaTheory]
     [MemberData(nameof(Everywhere))]
-    public Task SinglePress_OpensNothing(bool expanded, GalleryDisplayMode displayMode) =>
+    public Task Click_OpensOnRelease(bool expanded, GalleryDisplayMode displayMode) =>
         WithGalleryAsync(expanded, displayMode, async shown =>
         {
             var opened = NoteOpenedItems(shown);
@@ -149,45 +148,31 @@ public sealed class GalleryDragScrollTests : IDisposable
 
             shown.Window.MouseDown(point, MouseButton.Left);
             await SettleAsync();
-            shown.Window.MouseUp(point, MouseButton.Left);
-            await SettleAsync();
 
             Assert.Empty(opened);
             Assert.Equal(0, shown.Tab.NavigationIndex.Value);
-            Assert.Equal(expanded, shown.Tab.Gallery.IsGalleryExpanded.Value);
-        });
 
-    [AvaloniaTheory]
-    [MemberData(nameof(Everywhere))]
-    public Task DoublePress_OpensOnTheSecondPress(bool expanded, GalleryDisplayMode displayMode) =>
-        WithGalleryAsync(expanded, displayMode, async shown =>
-        {
-            var point = shown.CenterOf(1);
-
-            shown.Window.MouseDown(point, MouseButton.Left);
             shown.Window.MouseUp(point, MouseButton.Left);
-            shown.Window.MouseDown(point, MouseButton.Left);
 
             await TabViewsHarness.WaitUntilAsync(() => shown.Tab.NavigationIndex.Value == 1);
         });
 
     [AvaloniaFact]
-    public Task DoublePress_AfterMovingThreePixels_Opens() =>
+    public Task Click_AfterMovingThreePixels_Opens() =>
         WithGalleryAsync(expanded: false, GalleryDisplayMode.Grid, async shown =>
         {
             var point = shown.CenterOf(1);
 
             shown.Window.MouseDown(point, MouseButton.Left);
             shown.Window.MouseMove(point + new Vector(-3, 0), RawInputModifiers.LeftMouseButton);
-            shown.Window.MouseMove(point, RawInputModifiers.LeftMouseButton);
-            shown.Window.MouseUp(point, MouseButton.Left);
-            shown.Window.MouseDown(point, MouseButton.Left);
+            shown.Window.MouseUp(point + new Vector(-3, 0), MouseButton.Left);
 
             await TabViewsHarness.WaitUntilAsync(() => shown.Tab.NavigationIndex.Value == 1);
         });
 
+    // As when the wheel scrolls while the button is held
     [AvaloniaFact]
-    public Task DoublePress_OnTwoItems_OpensNothing() =>
+    public Task Release_OverAnotherItem_OpensNothing() =>
         WithGalleryAsync(expanded: false, GalleryDisplayMode.Grid, async shown =>
         {
             var opened = NoteOpenedItems(shown);
@@ -196,11 +181,10 @@ public sealed class GalleryDragScrollTests : IDisposable
             var toTheNextItem = shown.CenterOf(2).X - point.X;
 
             mouse.Press(point, 1000);
-            mouse.Release(point, 1050);
             shown.Scroller.Offset = new Vector(toTheNextItem, 0);
             Render(shown);
             Assert.Same(shown.ItemAt(2), HitAt(shown, point).FindAncestorOfType<GalleryItem>(includeSelf: true));
-            mouse.Press(point, 1150, clickCount: 2);
+            mouse.Release(point, 1050);
             await SettleAsync();
 
             Assert.Empty(opened);
@@ -208,7 +192,7 @@ public sealed class GalleryDragScrollTests : IDisposable
         });
 
     [AvaloniaFact]
-    public Task DoublePress_FirstOneScrolled_OpensNothing() =>
+    public Task Drag_BackToWhereItStarted_OpensNothingUntilTheNextClick() =>
         WithGalleryAsync(expanded: false, GalleryDisplayMode.Grid, async shown =>
         {
             var opened = NoteOpenedItems(shown);
@@ -218,42 +202,19 @@ public sealed class GalleryDragScrollTests : IDisposable
             mouse.Press(point, 1000);
             mouse.Move(point + new Vector(-30, 0), 1010);
             mouse.Move(point, 1020);
-            // Held still, so no glide is left for the second press to stop
+            // Held still, so no glide is left for the next press to stop
             mouse.Release(point, 1080);
             Render(shown);
-            Assert.False(Recognizer(shown).IsGliding);
-            mouse.Press(point, 1150, clickCount: 2);
             await SettleAsync();
 
+            Assert.False(Recognizer(shown).IsGliding);
             Assert.Empty(opened);
             Assert.Equal(0, shown.Tab.NavigationIndex.Value);
-        });
 
-    // The gallery centers the item it opened, and the hand often still moves
-    [AvaloniaFact]
-    public Task SecondPress_HeldAndMoved_DoesNotScroll() =>
-        WithGalleryAsync(expanded: false, GalleryDisplayMode.Grid, async shown =>
-        {
-            var scrolls = 0;
-            shown.Scroller.AddHandler(InputElement.ScrollGestureEvent, (_, _) => scrolls++, RoutingStrategies.Bubble,
-                handledEventsToo: true);
-            var mouse = new TimedMouse(shown);
-            var point = shown.CenterOf(1);
+            mouse.Press(point, 1150);
+            mouse.Release(point, 1200);
 
-            mouse.Press(point, 1000);
-            mouse.Release(point, 1050);
-            mouse.Press(point, 1150, clickCount: 2);
-            mouse.Move(point + new Vector(-45, 0), 1160);
-            mouse.Release(point + new Vector(-45, 0), 1170);
-
-            Assert.Equal(0, scrolls);
             await TabViewsHarness.WaitUntilAsync(() => shown.Tab.NavigationIndex.Value == 1);
-
-            // Only the held press is left out
-            mouse.Press(point, 2000);
-            mouse.Move(point + new Vector(-45, 0), 2010);
-
-            Assert.Equal(1, scrolls);
         });
 
     [AvaloniaFact]
@@ -460,14 +421,13 @@ public sealed class GalleryDragScrollTests : IDisposable
             mouse.Press(point, 2000);
             Assert.False(Recognizer(shown).IsGliding);
             mouse.Release(point, 2050);
-            mouse.Press(point, 2150, clickCount: 2);
-            mouse.Release(point, 2200);
             await SettleAsync();
 
             Assert.Empty(opened);
             Assert.Equal(0, shown.Tab.NavigationIndex.Value);
 
-            mouse.Press(point, 2300, clickCount: 3);
+            mouse.Press(point, 2150);
+            mouse.Release(point, 2200);
 
             await TabViewsHarness.WaitUntilAsync(() => shown.Tab.NavigationIndex.Value == index);
         });
@@ -684,8 +644,8 @@ public sealed class GalleryDragScrollTests : IDisposable
     }
 
     /// <summary>
-    /// A left mouse button whose events carry the time and click count the test gives them, so the speed of a drag
-    /// doesn't depend on that of the machine. They go where Avalonia's mouse sends them: to what was pressed, and only
+    /// A left mouse button whose events carry the time the test gives them, so the speed of a drag doesn't depend on
+    /// that of the machine. They go where Avalonia's mouse sends them: to what was pressed, and only
     /// to the recognizer once that has taken the pointer.
     /// </summary>
     private sealed class TimedMouse(ShownGallery shown)
@@ -693,13 +653,13 @@ public sealed class GalleryDragScrollTests : IDisposable
         private readonly Pointer _pointer = new(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
         private InputElement? _pressed;
 
-        public void Press(Point at, ulong time, int clickCount = 1)
+        public void Press(Point at, ulong time)
         {
             _pressed = Assert.IsType<InputElement>(HitAt(shown, at), exactMatch: false);
             _pointer.Capture(_pressed);
             _pressed.RaiseEvent(new PointerPressedEventArgs(_pressed, _pointer, shown.Window, at, time,
                 new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
-                KeyModifiers.None, clickCount));
+                KeyModifiers.None));
         }
 
         public void Move(Point to, ulong time)

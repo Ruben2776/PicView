@@ -5,7 +5,6 @@ using Avalonia.Input;
 using Avalonia.Input.GestureRecognizers;
 using PicView.Avalonia.DragAndDrop;
 using PicView.Core.Gallery;
-using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Gallery;
 
@@ -28,12 +27,6 @@ internal sealed class GalleryDragScrollRecognizer(Action<bool> onHolding) : Gest
     private bool _isScrolling;
     private int _scrollId;
 
-    // The item a second press opens
-    private GalleryItemViewModel? _firstPressed;
-
-    // Whether the press on its way here has just opened an item
-    private bool _hasOpenedItem;
-
     private GalleryGlide _glide;
     private TimeSpan? _glideStart;
     private Vector _glidedDistance;
@@ -44,28 +37,14 @@ internal sealed class GalleryDragScrollRecognizer(Action<bool> onHolding) : Gest
     // Kept, so a frame allocates no delegate
     private Action<TimeSpan> FrameHandler => field ??= OnFrame;
 
+    /// <summary>
+    /// Whether the gallery glides on after a drag. An item is told of a press before the recognizer is, so it still
+    /// sees the glide that the press stops.
+    /// </summary>
     public bool IsGliding { get; private set; }
 
     /// <summary>Asks for an animation frame: the top level's, unless a test gives its own.</summary>
     internal Action<Action<TimeSpan>>? FrameRequester { get; set; }
-
-    /// <summary>
-    /// Tells of a left mouse press on an item, before the recognizer gets the press itself.
-    /// </summary>
-    /// <returns>True when it is the second press of a double-click, which opens the item.</returns>
-    public bool PressItem(GalleryItemViewModel item, int clickCount)
-    {
-        if (IsGliding)
-        {
-            // This press only stops the glide
-            _firstPressed = null;
-            return false;
-        }
-
-        _hasOpenedItem = clickCount > 1 && ReferenceEquals(item, _firstPressed);
-        _firstPressed = _hasOpenedItem ? null : item;
-        return _hasOpenedItem;
-    }
 
     public void StopGlide()
     {
@@ -82,10 +61,7 @@ internal sealed class GalleryDragScrollRecognizer(Action<bool> onHolding) : Gest
     {
         StopGlide();
 
-        // The gallery centers an item it opened, and a hand that still moves must not scroll it away
-        var hasOpenedItem = _hasOpenedItem;
-        _hasOpenedItem = false;
-        if (hasOpenedItem || e.Pointer.Type is not PointerType.Mouse || !e.Properties.IsLeftButtonPressed ||
+        if (e.Pointer.Type is not PointerType.Mouse || !e.Properties.IsLeftButtonPressed ||
             e.KeyModifiers is not KeyModifiers.None ||
             GalleryMouseBehaviors.Validate(Settings.Gallery.GalleryMouseBehavior) is not
                 GalleryMouseBehavior.DragToScroll)
@@ -153,7 +129,6 @@ internal sealed class GalleryDragScrollRecognizer(Action<bool> onHolding) : Gest
             Math.Clamp(moved.X, -GalleryItemDrag.StartDistance, GalleryItemDrag.StartDistance),
             Math.Clamp(moved.Y, -GalleryItemDrag.StartDistance, GalleryItemDrag.StartDistance));
         _isScrolling = true;
-        _firstPressed = null;
         _scrollId = ScrollGestureEventArgs.GetNextFreeId();
         Capture(pointer);
         onHolding(true);

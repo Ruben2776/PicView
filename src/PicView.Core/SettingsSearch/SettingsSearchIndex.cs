@@ -138,7 +138,7 @@ public static class SettingsSearchIndex
         Add(SettingKey.DockedGalleryThumbnailStretch, t.DockedGalleryThumbnailStretch,
             t.Uniform, t.UniformToFill, t.Square, t.FillSquare);
         Add(SettingKey.GalleryMouseBehavior, t.GalleryMouseBehavior,
-            t.ClickToDragImage, t.NoImageDragging, t.DragToScrollGallery, t.Mouse, t.MouseDrag, t.DoubleClick,
+            t.ClickToDragImage, t.NoImageDragging, t.DragToScrollGallery, t.Mouse, t.MouseDrag,
             "Drag Drop Pan Swipe Flick Click Scrollbar");
         Add(SettingKey.GalleryMouseWheel, t.GalleryMouseWheel,
             t.Mouse, t.MouseWheel, t.Scroll);

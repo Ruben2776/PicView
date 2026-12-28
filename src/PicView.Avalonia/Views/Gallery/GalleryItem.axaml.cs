@@ -46,7 +46,7 @@ public partial class GalleryItem : NavigateAbleItem
     private Border? _ring;
     private string? _ringBrushKey;
     private GalleryItemFileDetails? _fileDetails;
-    // The left press on a Docked Gallery or Grid item, until it opens the item or becomes a drag
+    // The left press on an item that opens on release, until it opens the item or becomes a drag
     private ItemPress? _press;
 
     static GalleryItem()
@@ -496,11 +496,11 @@ public partial class GalleryItem : NavigateAbleItem
 
         if (behavior is GalleryMouseBehavior.DragToScroll)
         {
-            // The press may become a drag that scrolls the gallery, so only a double-click opens the item. Any other
-            // press leaves the highlight alone, as it belongs to the keyboard
-            if (viewer.DragScroll?.PressItem(vm, e.ClickCount) is true)
+            // Opened on release, as the press may become a drag that scrolls the gallery, which then takes the pointer.
+            // A press that stops a glide is no click. The highlight is left alone, as it belongs to the keyboard
+            if (viewer.DragScroll is not { IsGliding: true })
             {
-                Open(viewer, index);
+                _press = new ItemPress(e, vm, e.GetPosition(null), SelectedBefore: null, CanDrag: false);
             }
 
             return;
@@ -584,10 +584,11 @@ public partial class GalleryItem : NavigateAbleItem
         }
 
         _press = null;
-        if (this.FindLogicalAncestorOfType<NavigateAbleItemsViewer>() is { } viewer &&
+        if (press.SelectedBefore is { } selectedBefore &&
+            this.FindLogicalAncestorOfType<NavigateAbleItemsViewer>() is { } viewer &&
             viewer.SelectedItemIndex == IndexIn(viewer))
         {
-            viewer.SelectedItemIndex = press.SelectedBefore;
+            viewer.SelectedItemIndex = selectedBefore;
         }
     }
 
@@ -613,8 +614,10 @@ public partial class GalleryItem : NavigateAbleItem
     /// <param name="Args">The press itself, which a drag needs.</param>
     /// <param name="Item">The item pressed. The control may show another one by the time the button is released.</param>
     /// <param name="Position">Where it was pressed, in the window.</param>
-    /// <param name="SelectedBefore">The index that was selected before the press.</param>
+    /// <param name="SelectedBefore">
+    /// The index that was selected before the press, or null when the press left the selection alone.
+    /// </param>
     /// <param name="CanDrag">Whether moving the pointer drags the item.</param>
     private sealed record ItemPress(PointerPressedEventArgs Args, GalleryItemViewModel Item, Point Position,
-        int SelectedBefore, bool CanDrag);
+        int? SelectedBefore, bool CanDrag);
 }
