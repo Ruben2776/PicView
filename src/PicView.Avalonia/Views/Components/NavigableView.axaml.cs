@@ -271,6 +271,8 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
         ContentPanel.RemoveHandler(PinchEvent, OnContentMagnify);
         GalleryView.AppearanceApplied -= ApplyGalleryPlacement;
         _galleryFade?.Dispose();
+        // A drag of the strip can outlast the view, and still tells when it is let go
+        _galleryFade = null;
         GalleryView.Dispose();
         _disposables.Dispose();
         _barPosition?.Dispose();

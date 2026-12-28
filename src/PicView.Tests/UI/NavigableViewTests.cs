@@ -326,6 +326,27 @@ public class NavigableViewTests
             Assert.False(nav.GalleryView.IsHitTestVisible);
         });
 
+    // The keyboard can close the tab while the mouse still holds its strip
+    [AvaloniaFact]
+    public void AutoHideDockedGallery_LetGoAfterTheTabWasClosed_DoesNotThrow()
+        => WithDraggableAutoHiddenStrip((window, nav, inStrip) =>
+        {
+            var letGo = inStrip + new Vector(-30, 0);
+            var tab = Assert.IsType<TabViewModel>(nav.DataContext);
+            var tabs = tab.ParentWindowContext.WindowTabs;
+            window.MouseDown(inStrip, global::Avalonia.Input.MouseButton.Left);
+            window.MouseMove(letGo, RawInputModifiers.LeftMouseButton);
+
+            // The last tab can't be closed
+            tabs.CreateTab();
+            tabs.CloseTab(tab);
+            window.Content = null;
+            Settle(window);
+            Assert.DoesNotContain(tab, tabs.Tabs.Value);
+
+            Assert.Null(Record.Exception(() => window.MouseUp(letGo, global::Avalonia.Input.MouseButton.Left)));
+        });
+
     [AvaloniaTheory]
     [InlineData(GalleryDockPosition.Bottom)]
     [InlineData(GalleryDockPosition.Top)]
