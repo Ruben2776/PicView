@@ -62,6 +62,7 @@ public enum SettingKey
     GalleryDisplayMode,
     GridThumbnailStretch,
     DockedGalleryThumbnailStretch,
+    GalleryMouseBehavior,
     GalleryMouseWheel,
 
     // Navigation

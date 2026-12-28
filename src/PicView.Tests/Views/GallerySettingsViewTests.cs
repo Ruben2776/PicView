@@ -24,7 +24,8 @@ namespace PicView.Tests.Views;
 
 /// <summary>
 /// The Settings window's gallery page shows and edits the Active Main Window's gallery look, and follows when another
-/// Main Window becomes active. Auto-hide, item spacing, line spacing and motion photo badges stay shared.
+/// Main Window becomes active. Auto-hide, item spacing, line spacing, mouse
+/// behavior and motion photo badges stay shared.
 /// </summary>
 [Collection("Sequential")]
 public class GallerySettingsViewTests
@@ -409,6 +410,34 @@ public class GallerySettingsViewTests
             Assert.InRange(page.Saves(), 1, 3);
             Assert.Equal(a, LookOf(page.A));
             Assert.Equal(b, LookOf(page.B));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Page_MouseBehavior_IsShownWrittenAndSaved()
+    {
+        var page = Show();
+        try
+        {
+            var comboBox = page.View.FindControl<ComboBox>("GalleryMouseBehaviorComboBox")!;
+            Assert.Equal(3, comboBox.ItemCount);
+            Assert.Equal(0, comboBox.SelectedIndex);
+
+            comboBox.SelectedIndex = 2;
+            Dispatcher.UIThread.RunJobs();
+            await page.Core.SettingsSave.Saving;
+
+            Assert.Equal(GalleryMouseBehavior.DragToScroll, Settings.Gallery.GalleryMouseBehavior);
+            Assert.Equal(1, page.Saves());
+
+            page.Core.GallerySettings.GalleryMouseBehaviorIndex.Value = 1;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(1, comboBox.SelectedIndex);
         }
         finally
         {
