@@ -68,8 +68,25 @@ public class GalleryAnimationControl : UserControl
         Loaded += OnControlLoaded;
     }
 
+    /// <summary>
+    /// Follows the parent's size while the control is shown. The control is kept and attached again each time its tab
+    /// is selected, unlike the set-up in <see cref="OnControlLoaded"/>, which is done once. Attached comes before the
+    /// layout, so the parent reports the size it has by then, and before Loaded, so a tab already expanded when its
+    /// view loads fills the parent.
+    /// </summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+
+        _parentControl = Parent as Control;
+        _parentControl?.SizeChanged += ParentSizeChanged;
+    }
+
     private void OnControlLoaded(object? sender, RoutedEventArgs e)
     {
+        // The subscriptions last while the control is detached, so they are made on the first load only
+        Loaded -= OnControlLoaded;
+
         _viewer = this.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl");
 
         if (_viewer?.ItemsPanelRoot is VirtualizingGallery panel)
@@ -83,10 +100,6 @@ public class GalleryAnimationControl : UserControl
 
         IsVisible = false; // Don't take up space initially
         Width = Height = 0; // Make sure it has no size before animation
-
-        // Before the subscriptions, so a tab already expanded when its view loads fills the parent
-        _parentControl = Parent as Control;
-        _parentControl.SizeChanged += ParentSizeChanged;
 
         SetupSubscriptions();
     }
@@ -448,16 +461,11 @@ public class GalleryAnimationControl : UserControl
 
     #region Cleanup
 
-    protected override void OnUnloaded(RoutedEventArgs e)
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        base.OnUnloaded(e);
+        base.OnDetachedFromVisualTree(e);
 
-        if (_parentControl != null)
-        {
-            _parentControl.SizeChanged -= ParentSizeChanged;
-        }
-
-        Loaded -= OnControlLoaded;
+        _parentControl?.SizeChanged -= ParentSizeChanged;
     }
 
     #endregion

@@ -357,6 +357,51 @@ public class NavigableViewTests
             Assert.Equal(nav.Bounds.Size, nav.Slot.Bounds.Size);
         });
 
+    // A gallery docked at the bottom or top takes the view's height, and one at the left or right its width
+    [AvaloniaTheory]
+    [InlineData(GalleryDockPosition.Bottom)]
+    [InlineData(GalleryDockPosition.Left)]
+    public void ExpandedGallery_WindowResized_FillsTheView(GalleryDockPosition edge)
+        => WithExpandedGallery(edge, (window, _, _, nav) =>
+        {
+            Resize(window, 1100, 750);
+
+            Assert.Equal(1100, nav.Bounds.Width);
+            Assert.Equal(nav.Bounds.Size, nav.GalleryView.Bounds.Size);
+        });
+
+    [AvaloniaTheory]
+    [InlineData(GalleryDockPosition.Bottom)]
+    [InlineData(GalleryDockPosition.Left)]
+    public void ExpandedGallery_WindowResizedAfterItsTabIsSelectedAgain_FillsTheView(GalleryDockPosition edge)
+        => WithExpandedGallery(edge, (window, main, tab, nav) =>
+        {
+            ShowAnotherTab(window, tab, nav);
+            SelectAgain(window, main, tab, nav);
+            // The tab strip came with the second tab, so the view is less high than it was
+            Assert.Equal(nav.Bounds.Size, nav.GalleryView.Bounds.Size);
+
+            Resize(window, 1100, 750);
+
+            Assert.Equal(1100, nav.Bounds.Width);
+            Assert.Equal(nav.Bounds.Size, nav.GalleryView.Bounds.Size);
+        });
+
+    [AvaloniaTheory]
+    [InlineData(GalleryDockPosition.Bottom)]
+    [InlineData(GalleryDockPosition.Left)]
+    public void ExpandedGallery_WindowResizedWhileAnotherTabIsShown_FillsTheView(GalleryDockPosition edge)
+        => WithExpandedGallery(edge, (window, main, tab, nav) =>
+        {
+            ShowAnotherTab(window, tab, nav);
+            Resize(window, 1100, 750);
+
+            SelectAgain(window, main, tab, nav);
+
+            Assert.Equal(1100, nav.Bounds.Width);
+            Assert.Equal(nav.Bounds.Size, nav.GalleryView.Bounds.Size);
+        });
+
     [AvaloniaFact]
     public void HoverBar_FollowsWhetherTheGalleryShortcutShows()
         => WithWindow((window, _, tab) =>
@@ -553,6 +598,51 @@ public class NavigableViewTests
                 Keymaps.Replace(previous);
             }
         });
+
+    // The tab's Expanded Gallery in a real Main View, whose tab control can show another tab
+    private static void WithExpandedGallery(GalleryDockPosition edge,
+        Action<TestMainWindow, MainView, TabViewModel, NavigableView> test)
+        => WithWindow((window, vm, tab) =>
+        {
+            Settings.Animation!.DisableGalleryAnimation = true;
+            window.ViewModel = vm;
+            vm.WindowSettings.Gallery.DockPosition.Value = edge;
+            var main = new MainView();
+            window.Content = main;
+            tab.Display(BitmapModel("a.jpg"));
+            tab.Gallery.Initialize(vm.GallerySettings);
+            tab.Gallery.Switcher.Start(docked: true);
+            Resize(window, 800, 600);
+            tab.Gallery.Switcher.ToggleExpanded();
+            Settle(window);
+            var nav = Assert.IsType<NavigableView>(ViewOf(tab));
+            Assert.Equal(GalleryMode.Expanded, tab.Gallery.ShownMode.Value);
+            Assert.Equal(nav.Bounds.Size, nav.GalleryView.Bounds.Size);
+
+            test(window, main, tab, nav);
+        });
+
+    private static void ShowAnotherTab(TestMainWindow window, TabViewModel tab, NavigableView nav)
+    {
+        tab.ParentWindowContext.WindowTabs.CreateTab().Display(BitmapModel("b.jpg"));
+        Settle(window);
+        Assert.False(nav.IsAttachedToVisualTree());
+    }
+
+    private static void SelectAgain(TestMainWindow window, MainView main, TabViewModel tab, NavigableView nav)
+    {
+        main.MainTabControl.SelectedItem = tab;
+        Settle(window);
+        Assert.Same(nav, ViewOf(tab));
+        Assert.True(nav.IsAttachedToVisualTree());
+    }
+
+    private static void Resize(TestMainWindow window, double width, double height)
+    {
+        window.Width = width;
+        window.Height = height;
+        Settle(window);
+    }
 
     // Raised on the control, so it routes through its ancestors as a wheel over it does. Returns whether it was used
     private static bool WheelUpOver(Control control) => WheelOver(control, 1);
