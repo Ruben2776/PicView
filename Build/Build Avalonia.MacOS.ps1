@@ -39,6 +39,9 @@ if ($packageNodes) {
 # Save the updated .csproj file
 $coreCsproj.Save($coreProjectPath)
 
+# Magick.NET 15 dropped Intel macOS, so the x64 build stays on 14.x
+$magickLegacy = if ($Platform -eq "x64") { "true" } else { "false" }
+
 # Motion photo native library: build picview-ffmpeg when its dylib is missing,
 # so dotnet publish picks it up and it is bundled below. One-time prerequisites:
 # brew install zig nasm make
@@ -75,6 +78,7 @@ dotnet publish $avaloniaProjectPath `
     --configuration Release `
     -p:UseAppHost=true `
     -p:PublishSingleFile=false `
+    -p:MagickLegacy=$magickLegacy `
     --output $tempBuildPath
 
 # Create .app bundle structure
@@ -119,6 +123,33 @@ Get-ChildItem -Path $macOSPath -Filter "*.pdb" -Recurse | Remove-Item -Force
 
 # Remove temporary build directory
 Remove-Item -Path $tempBuildPath -Recurse -Force
+
+Get-ChildItem -Path $macOSPath -Filter "*.dSYM" -Directory -Recurse | Remove-Item -Recurse -Force
+
+# NuGet's macOS native libraries are universal; keep only this bundle's architecture.
+$lipoArch = if ($Platform -eq "arm64") { "arm64" } else { "x86_64" }
+Get-ChildItem -Path $macOSPath -File -Recurse |
+    Where-Object { $_.Extension -in @(".dylib", ".so", "") } |
+    ForEach-Object {
+        $archs = @((& lipo -archs $_.FullName 2>$null) -split "\s+" | Where-Object { $_ })
+        if ($LASTEXITCODE -eq 0 -and $archs.Count -gt 1 -and $archs -contains $lipoArch) {
+            & lipo -thin $lipoArch $_.FullName -output "$($_.FullName).thin"
+            if ($LASTEXITCODE -ne 0) { throw "lipo -thin failed for $($_.FullName)" }
+            Move-Item -Force "$($_.FullName).thin" $_.FullName
+        }
+    }
+
+# Strip local symbols and re-sign ad-hoc (stripping invalidates the signature).
+$strippedLibraries = @(
+    Get-ChildItem -Path $macOSPath -Filter "Magick.Native-Q8-*.dylib" -File
+    Get-Item -Path (Join-Path $macOSPath "plugins/ffmpeg/osx-$Platform/libpicviewffmpeg.dylib") -ErrorAction SilentlyContinue
+)
+foreach ($library in $strippedLibraries) {
+    & strip -x $library.FullName
+    if ($LASTEXITCODE -ne 0) { throw "strip failed for $($library.FullName)" }
+    & codesign --force --sign - $library.FullName
+    if ($LASTEXITCODE -ne 0) { throw "codesign failed for $($library.FullName)" }
+}
 
 # Set executable permissions on all binaries and dylibs
 Get-ChildItem -Path $macOSPath -Recurse | ForEach-Object {

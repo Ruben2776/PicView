@@ -211,6 +211,33 @@ jobs:
           Remove-Item -Path $tempBuildPath -Recurse -Force
           Get-ChildItem -Path $platformOutput | Where-Object { $_.Name -ne "PicView.app" } | Remove-Item -Recurse -Force
 
+          Get-ChildItem -Path $macOSPath -Filter "*.dSYM" -Directory -Recurse | Remove-Item -Recurse -Force
+
+          # NuGet's macOS native libraries are universal; keep only this bundle's architecture.
+          $lipoArch = if ($platform -eq "arm64") { "arm64" } else { "x86_64" }
+          Get-ChildItem -Path $macOSPath -File -Recurse |
+              Where-Object { $_.Extension -in @(".dylib", ".so", "") } |
+              ForEach-Object {
+                  $archs = @((& lipo -archs $_.FullName 2>$null) -split "\s+" | Where-Object { $_ })
+                  if ($LASTEXITCODE -eq 0 -and $archs.Count -gt 1 -and $archs -contains $lipoArch) {
+                      & lipo -thin $lipoArch $_.FullName -output "$($_.FullName).thin"
+                      if ($LASTEXITCODE -ne 0) { throw "lipo -thin failed for $($_.FullName)" }
+                      Move-Item -Force "$($_.FullName).thin" $_.FullName
+                  }
+              }
+
+          # Strip local symbols and re-sign ad-hoc (stripping invalidates the signature).
+          $strippedLibraries = @(
+              Get-ChildItem -Path $macOSPath -Filter "Magick.Native-Q8-*.dylib" -File
+              Get-Item -Path (Join-Path $macOSPath "plugins/ffmpeg/osx-$platform/libpicviewffmpeg.dylib") -ErrorAction SilentlyContinue
+          )
+          foreach ($library in $strippedLibraries) {
+              & strip -x $library.FullName
+              if ($LASTEXITCODE -ne 0) { throw "strip failed for $($library.FullName)" }
+              & codesign --force --sign - $library.FullName
+              if ($LASTEXITCODE -ne 0) { throw "codesign failed for $($library.FullName)" }
+          }
+
           Get-ChildItem -Path $macOSPath -File -Recurse | ForEach-Object {
               if ($_.Extension -in @('.dylib', '') -or $_.Name -eq 'PicView.Avalonia.MacOS' -or $_.Name -eq 'PicView') {
                   & chmod +x $_.FullName
