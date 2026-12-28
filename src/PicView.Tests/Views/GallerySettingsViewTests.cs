@@ -776,6 +776,50 @@ public class GallerySettingsViewTests
         }
     }
 
+    // The names of the preview buttons that show a checkmark
+    private static string[] CheckedButtons(Page page)
+    {
+        var checkmark = page.View.FindResource("CheckmarkImage");
+        Assert.NotNull(checkmark);
+        return page.View.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.Classes.Contains("galleryDockButton") && button.GetVisualDescendants()
+                .OfType<Image>().Single(image => ReferenceEquals(image.Source, checkmark)).IsVisible)
+            .Select(static button => button.Name!)
+            .ToArray();
+    }
+
+    [AvaloniaFact]
+    public void Checkmarks_ShowOnTheCurrentChoicesOnly_AndFollowTheActiveWindow()
+    {
+        var page = Show();
+        try
+        {
+            // The gallery is not docked, so no dock position is current
+            Assert.Equal(["DisplayModeGridButton", "GridStretchSquareButton", "DockedStretchUniformButton"],
+                CheckedButtons(page));
+
+            ShowDockedAt(page.A, GalleryDockPosition.Left);
+            Click(page.DisplayModeButton(GalleryDisplayMode.Masonry));
+            Click(page.DockedStretchButton(GalleryStretchMode.Square));
+            Assert.Equal(
+            [
+                "ShowLeftDockedGalleryButton", "DisplayModeMasonryButton", "GridStretchSquareButton",
+                "DockedStretchSquareButton"
+            ], CheckedButtons(page));
+
+            page.Activate(page.B);
+            Assert.Equal(["DisplayModeRowsButton", "GridStretchUniformToFillButton", "DockedStretchFillSquareButton"],
+                CheckedButtons(page));
+
+            page.Activate(null);
+            Assert.Empty(CheckedButtons(page));
+        }
+        finally
+        {
+            page.Window.Close();
+        }
+    }
+
     // A brush that shows: a solid color that is not fully transparent
     private static bool IsVisible(IBrush? brush) => brush is ISolidColorBrush { Color.A: > 0 };
 
