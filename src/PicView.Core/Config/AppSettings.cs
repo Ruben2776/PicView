@@ -386,6 +386,11 @@ public class Gallery
     public GalleryMouseWheel GalleryMouseWheelBehavior { get; set; } = GalleryMouseWheel.Scroll;
 
     /// <summary>
+    /// What the left mouse button does in the gallery.
+    /// </summary>
+    public GalleryMouseBehavior GalleryMouseBehavior { get; set; } = GalleryMouseBehavior.DragImage;
+
+    /// <summary>
     /// The number of files at which a tab hides its gallery: a tab whose file list has this many files or more shows
     /// no gallery and loads no Gallery Items, without changing its Gallery Mode. 0 or less is no limit. Not shown in
     /// the Settings window; it is set in the settings file.

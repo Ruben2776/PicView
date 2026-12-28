@@ -1,11 +1,12 @@
 using PicView.Core.Config;
+using PicView.Core.Gallery;
 using PicView.Core.ViewModels;
 
 namespace PicView.Tests.Gallery;
 
 /// <summary>
-/// The shared settings cover auto-hide, item and line spacing and motion photo badges. The look,
-/// which belongs to each Main Window, is pinned by WindowGallerySettingsTests.
+/// The shared settings cover auto-hide, item and line spacing, motion photo badges and the gallery mouse behavior.
+/// The look, which belongs to each Main Window, is pinned by WindowGallerySettingsTests.
 /// </summary>
 [Collection("Sequential")]
 public class GallerySharedSettingsViewModelTests
@@ -60,17 +61,53 @@ public class GallerySharedSettingsViewModelTests
     }
 
     [Fact]
+    public void MouseBehavior_DefaultsToDragImage_SavesChangesAndReadsBack()
+    {
+        var shared = Create();
+        Assert.Equal(0, shared.GalleryMouseBehaviorIndex.Value);
+
+        shared.GalleryMouseBehaviorIndex.Value = 2;
+
+        Assert.Equal(GalleryMouseBehavior.DragToScroll, Settings.Gallery.GalleryMouseBehavior);
+        Assert.Equal(2, Unstarted().GalleryMouseBehaviorIndex.Value);
+        Assert.Equal(1, _saves);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public void MouseBehavior_NoChoice_IsNeitherWrittenNorSaved(int index)
+    {
+        var shared = Create();
+
+        shared.GalleryMouseBehaviorIndex.Value = index;
+
+        Assert.Equal(GalleryMouseBehavior.DragImage, Settings.Gallery.GalleryMouseBehavior);
+        Assert.Equal(0, _saves);
+    }
+
+    [Fact]
+    public void MouseBehavior_UnknownStoredValue_ReadsAsDragImage()
+    {
+        Settings.Gallery.GalleryMouseBehavior = (GalleryMouseBehavior)7;
+
+        Assert.Equal(0, Create().GalleryMouseBehaviorIndex.Value);
+    }
+
+    [Fact]
     public void AnySetting_ChangedBeforeStart_WritesAndSavesNothing()
     {
         var shared = Unstarted();
         object Stored() => (Settings.Gallery.ItemSpacing, Settings.Gallery.LineSpacing,
-            Settings.Gallery.ShowMotionPhotoBadges, Settings.Gallery.AutoHideDockedGallery);
+            Settings.Gallery.ShowMotionPhotoBadges, Settings.Gallery.AutoHideDockedGallery,
+            Settings.Gallery.GalleryMouseBehavior);
         var before = Stored();
 
         shared.AutoHideDockedGallery.Value = true;
         shared.GalleryItemSpacing.Value = 12;
         shared.GalleryLineSpacing.Value = 9;
         shared.ShowMotionPhotoBadges.Value = !Settings.Gallery.ShowMotionPhotoBadges;
+        shared.GalleryMouseBehaviorIndex.Value = 2;
 
         Assert.Equal(before, Stored());
         Assert.Equal(0, _saves);
