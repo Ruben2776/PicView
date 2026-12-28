@@ -108,6 +108,30 @@ public class GalleryGlideTests
         Assert.Equal(new Vector(2000, 0), speed.AtRelease(50));
     }
 
+    // Windows times the moves in steps of about 16 ms, however often the mouse reports
+    [Theory]
+    [InlineData(8000)]
+    [InlineData(125)]
+    public void AtRelease_TimesThatStep_IsTheSpeedAtEveryPollingRate(int movesPerSecond)
+    {
+        const double pixelsPerSecond = 1500;
+        const int step = 16;
+        const int milliseconds = 400;
+        var speed = new GalleryDragSpeed();
+        speed.Restart(default, 0);
+        ulong timestamp = 0;
+        for (var i = 1; i <= milliseconds * movesPerSecond / 1000; i++)
+        {
+            timestamp = (ulong)(i * 1000 / movesPerSecond / step * step);
+            speed.Add(new Point(i * pixelsPerSecond / movesPerSecond, 0), timestamp);
+        }
+
+        var result = speed.AtRelease(timestamp);
+
+        Assert.Equal(pixelsPerSecond, result.X, pixelsPerSecond * 0.2);
+        Assert.Equal(0, result.Y);
+    }
+
     [Fact]
     public void Restart_ForgetsTheLastDrag()
     {
@@ -134,8 +158,8 @@ public class GalleryGlideTests
     {
         var glide = new GalleryGlide(new Vector(1000, 0));
 
-        Assert.False(glide.IsOverAt(2.7));
-        Assert.True(glide.IsOverAt(2.9));
+        Assert.False(glide.IsOverAt(2.0));
+        Assert.True(glide.IsOverAt(2.1));
     }
 
     private static GalleryDragSpeed SteadyDrag() => Drag((0, 0), (10, 10), (20, 20));

@@ -134,7 +134,7 @@ internal sealed class GalleryDragScrollRecognizer(Action<bool> onHolding) : Gest
         if (ReferenceEquals(e.Pointer, _pointer))
         {
             // Pulling the items one way scrolls the other way
-            EndDrag(-_speed.AtRelease(e.Timestamp));
+            EndDrag(-SpeedAlongTheGallery(e.Timestamp));
         }
     }
 
@@ -174,7 +174,6 @@ internal sealed class GalleryDragScrollRecognizer(Action<bool> onHolding) : Gest
         _isScrolling = false;
         onHolding(false);
 
-        speed = AlongTheGallery(speed);
         if (speed == default)
         {
             EndScroll();
@@ -189,8 +188,8 @@ internal sealed class GalleryDragScrollRecognizer(Action<bool> onHolding) : Gest
     }
 
     // A flick across the gallery moves nothing, and gliding on from it would only take the next click
-    private Vector AlongTheGallery(Vector speed) => Target is ScrollContentPresenter presenter
-        ? new Vector(presenter.CanHorizontallyScroll ? speed.X : 0, presenter.CanVerticallyScroll ? speed.Y : 0)
+    private Vector SpeedAlongTheGallery(ulong timestamp) => Target is ScrollContentPresenter presenter
+        ? _speed.AtRelease(timestamp, presenter.CanHorizontallyScroll, presenter.CanVerticallyScroll)
         : default;
 
     private void RequestFrame()

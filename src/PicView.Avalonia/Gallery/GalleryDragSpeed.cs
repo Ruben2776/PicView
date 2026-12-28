@@ -32,15 +32,27 @@ internal sealed class GalleryDragSpeed
 
     public void Add(Point position, ulong timestamp)
     {
+        // Windows times the moves in steps of about 16 ms, and a fast mouse sends more of them in a step than the ring
+        // holds. With a slot for each, the samples would all have the same time, and no speed could be told from them
+        if (_count > 0 && _samples[_newest].Timestamp == timestamp)
+        {
+            _samples[_newest].Position = position;
+            return;
+        }
+
         _newest = (_newest + 1) % _samples.Length;
         _samples[_newest] = (position, timestamp);
         _count = Math.Min(_count + 1, _samples.Length);
     }
 
     /// <summary>
-    /// The speed in pixels per second, in the pointer's direction.
+    /// The speed in pixels per second, in the pointer's direction. A way that doesn't count is left out before the
+    /// speed is judged, so a drag that was only fast that way is too slow.
     /// </summary>
-    public Vector AtRelease(ulong timestamp)
+    /// <param name="timestamp">When the drag was let go.</param>
+    /// <param name="horizontal">Whether the speed sideways counts.</param>
+    /// <param name="vertical">Whether the speed up and down counts.</param>
+    public Vector AtRelease(ulong timestamp, bool horizontal = true, bool vertical = true)
     {
         var newest = _samples[_newest];
         if (Elapsed(newest.Timestamp, timestamp) > LongestRest)
@@ -66,7 +78,8 @@ internal sealed class GalleryDragSpeed
             return default;
         }
 
-        Vector distance = newest.Position - oldest.Position;
+        Vector moved = newest.Position - oldest.Position;
+        var distance = new Vector(horizontal ? moved.X : 0, vertical ? moved.Y : 0);
         var speed = distance * 1000 / milliseconds;
         var length = speed.Length;
         if (length < SlowestSpeed)

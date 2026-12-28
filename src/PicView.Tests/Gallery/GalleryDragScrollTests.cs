@@ -413,13 +413,16 @@ public sealed class GalleryDragScrollTests : IDisposable
         });
 
     // As when an image was meant to be dragged out: the next click must not go to stopping a glide no one can see
-    [AvaloniaFact]
-    public Task Release_WhileMovingAcrossTheGallery_DoesNotGlide() =>
+    [AvaloniaTheory]
+    [InlineData(0)]
+    // Fast enough as a whole, but not along the gallery
+    [InlineData(-0.3)]
+    public Task Release_WhileMovingAcrossTheGallery_DoesNotGlide(double along) =>
         WithGalleryAsync(expanded: false, GalleryDisplayMode.Grid, shown =>
         {
             _ = new TestFrames(shown);
 
-            Flick(shown, new Vector(0, -20));
+            Flick(shown, new Vector(along, -20));
 
             Assert.False(Recognizer(shown).IsGliding);
             return Task.CompletedTask;

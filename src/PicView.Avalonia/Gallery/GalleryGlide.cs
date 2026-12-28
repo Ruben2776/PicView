@@ -5,12 +5,13 @@ namespace PicView.Avalonia.Gallery;
 
 /// <summary>
 /// The motion after a drag is let go at a speed in pixels per second: it slows down as a finger's scroll does in
-/// Avalonia.
+/// Avalonia, but ends sooner.
 /// </summary>
 internal readonly struct GalleryGlide(Vector speed)
 {
-    // The pixels per second at which Avalonia ends a finger's scroll
-    private const double StoppingSpeed = 5;
+    // In pixels per second. Avalonia ends a finger's scroll at 5, long after the gallery looks at rest. A press during a
+    // glide only stops it, and someone who sees the gallery at rest expects a click to count
+    private const double StoppingSpeed = 20;
 
     /// <summary>
     /// The total distance since the start. It is worked out from the time alone, so the frame rate doesn't matter.
