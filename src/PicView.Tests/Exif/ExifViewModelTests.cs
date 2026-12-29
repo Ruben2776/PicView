@@ -227,6 +227,48 @@ public class ExifViewModelTests
         }
     }
 
+    [Fact]
+    public async Task CommitAsync_GpsAltitudeBelowSeaLevel_ShowsNegativeMeters()
+    {
+        var path = WriteJpeg(_ => { });
+        try
+        {
+            using var viewModel = Show(path);
+
+            viewModel.Altitude.Value = "-12.5";
+            var written = await viewModel.CommitAsync(f => GpsHelper.AddAltitude(f, "-12.5"));
+
+            Assert.True(written);
+            Assert.Equal("-12.5 Meter", viewModel.Altitude.Value);
+            using var image = new MagickImage(path);
+            Assert.Equal(-12.5, GpsHelper.GetAltitude(image.GetExifProfile())!.Value, 3);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task CommitAsync_MalformedGpsCoordinate_ShowsTheFilesValueAgain()
+    {
+        var path = WriteJpeg(_ => { });
+        try
+        {
+            using var viewModel = Show(path);
+
+            viewModel.Latitude.Value = "not a coordinate";
+            var written = await viewModel.CommitAsync(f => GpsHelper.AddLatitude(f, "not a coordinate"));
+
+            Assert.False(written);
+            Assert.Equal(string.Empty, viewModel.Latitude.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static string WriteJpeg(Action<ExifProfile> fill, IColorProfile? colorProfile = null)
     {
         TranslationManager.LoadLanguage("en");
