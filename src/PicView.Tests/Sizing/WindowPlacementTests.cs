@@ -59,6 +59,25 @@ public class WindowPlacementTests
     }
 
     [Fact]
+    public void AfterResize_WithoutStayCentered_OddShrinkAt150Percent_KeepsTheHalfPixelInTheCenter()
+    {
+        // 3 DIP is 4.5 px at 150%, so the corner moves by 2.25 px; the half pixel must not be lost before scaling
+        var position = WindowPlacement.AfterResize(RightAt150, new PixelPosition(2000, 100), 803, 603, 800, 600,
+            keepCentered: false);
+
+        Assert.Equal(new PixelPosition(2002, 102), position);
+    }
+
+    [Fact]
+    public void AfterResize_WithoutStayCentered_OddGrowthAt150Percent_KeepsTheHalfPixelInTheCenter()
+    {
+        var position = WindowPlacement.AfterResize(RightAt150, new PixelPosition(2000, 100), 800, 600, 803, 603,
+            keepCentered: false);
+
+        Assert.Equal(new PixelPosition(1997, 97), position);
+    }
+
+    [Fact]
     public void AfterResize_WithStayCentered_CentersTheNewSizeInTheWorkArea()
     {
         var position = WindowPlacement.AfterResize(Primary, new PixelPosition(10, 10), 800, 600, 1000, 700,
