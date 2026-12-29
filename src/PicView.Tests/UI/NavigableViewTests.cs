@@ -133,6 +133,56 @@ public class NavigableViewTests
             Assert.True(viewer.ZoomPanControl.Scale > 1);
         });
 
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    [InlineData(0.25)]
+    public void Wheel_HorizontalDelta_PansWithoutZooming(double deltaX)
+        => WithWheelZoom((nav, viewer) =>
+        {
+            var zoom = viewer.ZoomPanControl;
+            zoom.SetScaleImmediate(2);
+            var x = zoom.TranslateX;
+            var y = zoom.TranslateY;
+
+            Assert.True(WheelOver(nav.ContentPanel, 0, deltaX));
+
+            Assert.Equal(2, zoom.Scale);
+            Assert.Equal(x + deltaX * 50, zoom.TranslateX);
+            Assert.Equal(y, zoom.TranslateY);
+        });
+
+    [AvaloniaFact]
+    public void Wheel_HorizontalDelta_LeavesAnUnzoomedImageToTheScrollViewer()
+        => WithWheelZoom((nav, viewer) =>
+        {
+            Assert.False(WheelOver(nav.ContentPanel, 0, 1));
+            Assert.Equal(1, viewer.ZoomPanControl.Scale);
+        });
+
+    [AvaloniaFact]
+    public void Wheel_HorizontalDelta_DoesNotPanThroughAMenu()
+        => WithWindow((window, vm, tab) =>
+        {
+            var (nav, viewer) = ShowIn(window, tab);
+            vm.TopTitlebarViewModel.OpenMenu();
+            Settle(window);
+            Assert.Equal(InputMode.Dialog, InputModes.StateOf(window).Resolve());
+            viewer.ZoomPanControl.SetScaleImmediate(2);
+            var x = viewer.ZoomPanControl.TranslateX;
+
+            Assert.False(WheelOver(nav.ContentPanel, 0, 1));
+            Assert.Equal(x, viewer.ZoomPanControl.TranslateX);
+        });
+
+    [AvaloniaFact]
+    public void Wheel_DiagonalDelta_StillUsesTheVerticalBinding()
+        => WithWheelZoom((nav, viewer) =>
+        {
+            Assert.True(WheelOver(nav.ContentPanel, 1, 0.25));
+            Assert.True(viewer.ZoomPanControl.Scale > 1);
+        });
+
     [AvaloniaFact]
     public void Wheel_OverTheGallery_LeavesTheViewer()
         => WithWheelZoom((nav, viewer) =>
@@ -681,12 +731,15 @@ public class NavigableViewTests
     private static Rect BoundsIn(Visual root, Control control) =>
         new(control.TranslatePoint(default, root)!.Value, control.Bounds.Size);
 
-    // Wheel up zooms in, as Ctrl+wheel does by default
+    // Both wheel directions zoom, as Ctrl+wheel does by default
     private static void WithWheelZoom(Action<NavigableView, ImageViewer> test)
-        => WithWindow((window, _, tab) =>
+        => WithWindow((window, vm, tab) =>
         {
+            vm.ImageWidth.Value = vm.ScrollViewerWidth.Value = vm.ViewportWidth.Value = 480;
+            vm.ImageHeight.Value = vm.ScrollViewerHeight.Value = vm.ViewportHeight.Value = 320;
             var previous = Keymaps.Current;
-            Keymaps.Replace(Keymap.Empty.Assign(new Keybind(MouseButton.WheelUp), "ZoomIn"));
+            Keymaps.Replace(Keymap.Empty.Assign(new Keybind(MouseButton.WheelUp), "ZoomIn")
+                .Assign(new Keybind(MouseButton.WheelDown), "ZoomOut"));
             try
             {
                 var (nav, viewer) = ShowIn(window, tab);
@@ -747,11 +800,11 @@ public class NavigableViewTests
     // Raised on the control, so it routes through its ancestors as a wheel over it does. Returns whether it was used
     private static bool WheelUpOver(Control control) => WheelOver(control, 1);
 
-    private static bool WheelOver(Control control, double deltaY)
+    private static bool WheelOver(Control control, double deltaY, double deltaX = 0)
     {
         var e = new PointerWheelEventArgs(control, new Pointer(0, PointerType.Mouse, true),
             (Visual)TopLevel.GetTopLevel(control)!, default, (ulong)Environment.TickCount64,
-            new PointerPointProperties(), KeyModifiers.None, new Vector(0, deltaY));
+            new PointerPointProperties(), KeyModifiers.None, new Vector(deltaX, deltaY));
         control.RaiseEvent(e);
         Dispatcher.UIThread.RunJobs();
         return e.Handled;

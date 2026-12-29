@@ -226,6 +226,8 @@ public partial class ComparisonViewer : UserControl, INavigableContent, IDisposa
     // Measured on the zoom control the wheel zooms: the one under the pointer while synced
     Point INavigableContent.ZoomPointer(PointerEventArgs e) => e.GetPosition(ZoomTarget());
 
+    bool INavigableContent.PanWithWheel(double deltaX) => ZoomTarget().PanWithWheel(deltaX);
+
     void INavigableContent.Magnify(PointerDeltaEventArgs e) =>
         ZoomTarget().ZoomWithPointerWheelCore(e.Delta.Y > 0, e.GetPosition(ZoomTarget()));
 

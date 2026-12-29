@@ -442,6 +442,8 @@ public partial class ImageViewer : UserControl, IDisposable, INavigableContent, 
 
     Point INavigableContent.ZoomPointer(PointerEventArgs e) => e.GetPosition(ZoomPanControl);
 
+    bool INavigableContent.PanWithWheel(double deltaX) => ZoomPanControl.PanWithWheel(deltaX);
+
     ZoomPreviewer? INavigableContent.ZoomPreview => ZoomPreview;
 
     Control? INavigableContent.DockedBar => null;

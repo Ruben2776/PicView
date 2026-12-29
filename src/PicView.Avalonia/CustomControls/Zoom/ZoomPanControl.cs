@@ -478,6 +478,19 @@ public class ZoomPanControl : Decorator
         UpdateChildTransform();
     }
 
+    internal bool PanWithWheel(double deltaX)
+    {
+        if (IsAligning || (Math.Abs(Scale) <= 1.0001 && !IsUnrestricted))
+        {
+            return false;
+        }
+
+        // As in the compare bar, a notch scrolls 50 logical pixels. The image moves opposite the scroll offset.
+        const double wheelStep = 50;
+        SetConstrainedTranslation(TranslateX + deltaX * wheelStep, TranslateY);
+        return true;
+    }
+
     /// <summary>
     /// Sets translation values and ensures they are constrained to bounds.
     /// This method should be used by external controls (like <see cref="Views.Components.ZoomPreviewer"/>) to ensure consistent behavior.
