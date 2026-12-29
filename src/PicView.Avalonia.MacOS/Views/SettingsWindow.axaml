@@ -19,7 +19,11 @@
         PointerPressed="MoveWindow"
         x:Name="MainBorder">
         <DockPanel>
-            <DockPanel Background="{DynamicResource TitleBarBackgroundColor}" DockPanel.Dock="Top">
+            <!--  Left to right in every language: macOS keeps its window buttons at the left  -->
+            <DockPanel
+                Background="{DynamicResource TitleBarBackgroundColor}"
+                DockPanel.Dock="Top"
+                FlowDirection="LeftToRight">
 
                 <!--  Rectangle to reserve space for traffic lights buttons  -->
                 <Rectangle DockPanel.Dock="Left" Width="72" />
@@ -44,6 +48,7 @@
                     Classes="WindowToolButtonHover"
                     Command="{CompiledBinding SettingsViewModel.GoBackCommand}"
                     Data="{StaticResource ArrowLeftGeometry}"
+                    IsIconDirectional="True"
                     DockPanel.Dock="Left"
                     Foreground="{DynamicResource MainTextColor}"
                     Height="{StaticResource TopBorderHeight}"
@@ -59,6 +64,7 @@
                     Classes="WindowToolButtonHover"
                     Command="{CompiledBinding SettingsViewModel.GoForwardCommand}"
                     Data="{StaticResource ArrowRightGeometry}"
+                    IsIconDirectional="True"
                     DockPanel.Dock="Left"
                     Foreground="{DynamicResource MainTextColor}"
                     HorizontalAlignment="Left"

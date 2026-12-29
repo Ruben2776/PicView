@@ -1,0 +1,155 @@
+<!--  Not clipped, so the line that cuts the hover bar apart can run past it  -->
+<UserControl
+    ClipToBounds="False"
+    x:Class="PicView.Avalonia.Views.UC.Previews.HoverBarPreview"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <!--
+            The hover bar's two pieces, cut apart along a line through its middle that falls 9° to the right
+            (y = 13 + 0.1584(x - 145)), with a gap 8 wide: the piece above the line and the one below, each 4 from it.
+            The bar's own coordinates, 12 below the line's
+        -->
+        <StreamGeometry x:Key="SplitClip">M82.2,-1 L291,-1 L291,27 L258.95,27 Z M-1,-1 L31.05,-1 L207.8,27 L-1,27 Z</StreamGeometry>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Border.cell">
+            <Setter Property="BorderBrush" Value="{DynamicResource HoverBarBorderColor}" />
+            <Setter Property="BorderThickness" Value="0,0,1,0" />
+        </Style>
+    </UserControl.Styles>
+
+    <!--
+        Higher than the bar, for the line through it. As in the window, the bar is not mirrored in a right-to-left
+        interface
+    -->
+    <Panel
+        FlowDirection="LeftToRight"
+        Height="50"
+        Width="290">
+        <Border
+            Background="{DynamicResource HoverBarBackgroundColor}"
+            BorderBrush="{DynamicResource HoverBarBorderColor}"
+            BorderThickness="1"
+            CornerRadius="5"
+            Height="26"
+            VerticalAlignment="Center"
+            x:Name="Bar">
+            <DockPanel>
+                <!--  The hover bar's buttons, in its order  -->
+                <StackPanel
+                    DockPanel.Dock="Left"
+                    Orientation="Horizontal"
+                    x:Name="Buttons">
+                    <Border Classes="cell" Width="20">
+                        <Image
+                            Height="10"
+                            Source="{StaticResource OpenFolderImage}"
+                            Width="12" />
+                    </Border>
+                    <Border Classes="cell" Width="20">
+                        <Image
+                            Height="10"
+                            Source="{StaticResource ZoomOutImage}"
+                            Width="12" />
+                    </Border>
+                    <Border Classes="cell" Width="20">
+                        <Image
+                            Height="10"
+                            Source="{StaticResource ZoomImage}"
+                            Width="12" />
+                    </Border>
+                    <Border Classes="cell" Width="20">
+                        <Path
+                            Data="{StaticResource RotateRightGeometry}"
+                            Fill="{DynamicResource MainTextColor}"
+                            Height="9"
+                            Stretch="Uniform"
+                            Width="9" />
+                    </Border>
+                    <Border Classes="cell" Width="20">
+                        <Path
+                            Data="{StaticResource RotateLeftGeometry}"
+                            Fill="{DynamicResource MainTextColor}"
+                            Height="9"
+                            Stretch="Uniform"
+                            Width="9" />
+                    </Border>
+                    <Border Classes="cell" Width="20">
+                        <Path
+                            Data="{StaticResource FlipGeometry}"
+                            Fill="{DynamicResource MainTextColor}"
+                            Height="10"
+                            Stretch="Uniform"
+                            Width="10" />
+                    </Border>
+                    <Border Classes="cell" Width="20">
+                        <Image
+                            Height="10"
+                            Source="{StaticResource UpImage}"
+                            Width="10" />
+                    </Border>
+                    <Border Classes="cell" Width="20">
+                        <Image
+                            Height="10"
+                            Source="{StaticResource CogImage}"
+                            Width="10" />
+                    </Border>
+                    <Border Classes="cell" Width="30">
+                        <Path
+                            Data="{StaticResource FilledArrowLeftGeometry}"
+                            Fill="{DynamicResource MainTextColor}"
+                            Height="10"
+                            Stretch="Uniform"
+                            Width="10" />
+                    </Border>
+                    <Border Classes="cell" Width="30">
+                        <Path
+                            Data="{StaticResource FilledArrowRightGeometry}"
+                            Fill="{DynamicResource MainTextColor}"
+                            Height="10"
+                            Stretch="Uniform"
+                            Width="10" />
+                    </Border>
+                </StackPanel>
+
+                <!--  The file slider  -->
+                <Panel
+                    Margin="8,0"
+                    VerticalAlignment="Center"
+                    x:Name="Slider">
+                    <Border
+                        Background="{DynamicResource HoverBarTrackColor}"
+                        CornerRadius="4"
+                        Height="12" />
+                    <Ellipse
+                        Fill="{DynamicResource HoverBarThumbColor}"
+                        Height="9"
+                        HorizontalAlignment="Center"
+                        Width="9" />
+                </Panel>
+            </DockPanel>
+        </Border>
+
+        <!--
+            The line through the gap, when the hover bar is hidden: 304 long, centered on the bar's middle at (145,25)
+            and turned 9° to lie along the gap. On a canvas, so the ends past the bar don't widen the layout
+        -->
+        <Canvas>
+            <Border
+                Background="{DynamicResource MainTextColor}"
+                Canvas.Left="-7"
+                Canvas.Top="24"
+                CornerRadius="1"
+                Height="2"
+                Width="304"
+                x:Name="Cut">
+                <Border.RenderTransform>
+                    <RotateTransform Angle="9" />
+                </Border.RenderTransform>
+            </Border>
+        </Canvas>
+    </Panel>
+</UserControl>

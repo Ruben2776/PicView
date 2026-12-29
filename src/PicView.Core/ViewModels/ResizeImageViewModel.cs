@@ -2,6 +2,7 @@
 using PicView.Core.BatchResize;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
+using PicView.Core.FileHandling;
 using PicView.Core.ImageDecoding;
 using PicView.Core.Localization;
 using PicView.Core.Models;
@@ -625,7 +626,7 @@ public class ResizeImageViewModel : IDisposable
         {
             // Nothing else shows it: the tab keeps the image it had, and the tool the size typed
             _showMessage(TranslationManager.Translation.FileSaved + Environment.NewLine +
-                         Path.GetFileName(result.WrittenPath));
+                         LeftToRightText.Isolate(Path.GetFileName(result.WrittenPath) ?? string.Empty));
         }
 
         RequestMissingEstimate();
@@ -642,7 +643,7 @@ public class ResizeImageViewModel : IDisposable
     // Whether the save wrote another file than the one the tab shows. A copy picked onto that file was written over it
     private static bool IsCopyOfShownImage(TabViewModel tab, ShownFileWrite write, WriteResult result) =>
         result.Outcome is WriteOutcome.Written && write.Destination is WriteDestination.Copy &&
-        !string.Equals(result.WrittenPath, tab.FileInfo.CurrentValue?.FullName, StringComparison.OrdinalIgnoreCase);
+        !string.Equals(result.WrittenPath, tab.FileInfo.CurrentValue?.FullName, FilePaths.Comparison);
 
     // Asks again for a Size Estimate that a save stopped, when the save left the image and settings as they were
     private void RequestMissingEstimate()
@@ -657,7 +658,8 @@ public class ResizeImageViewModel : IDisposable
     private static string? MessageFor(WriteResult result, WriteDestination destination) => result.Outcome switch
     {
         WriteOutcome.NameTaken when destination is WriteDestination.Replace replace =>
-            TranslationManager.Translation.FileAlreadyExists + Environment.NewLine + Path.GetFileName(replace.NewPath),
+            TranslationManager.Translation.FileAlreadyExists + Environment.NewLine +
+            LeftToRightText.Isolate(Path.GetFileName(replace.NewPath)),
         WriteOutcome.SvgHasNoSize => TranslationManager.Translation.SvgWithoutSizeNotSaved ?? string.Empty,
         WriteOutcome.Failed or WriteOutcome.SvgNotRasterized =>
             TranslationManager.Translation.UnexpectedError ?? string.Empty,

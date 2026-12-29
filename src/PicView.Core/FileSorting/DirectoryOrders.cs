@@ -1,5 +1,6 @@
 using PicView.Core.Config;
 using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -23,7 +24,7 @@ public sealed class DirectoryOrders(IFolderOrderSource? fileManager = null, Time
     private Task? _unanswered;
 
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Entry> _entries = new(FilePaths.Comparer);
     private readonly Subject<Unit> _changed = new();
 
     private sealed class Entry(FileOrder order)
@@ -91,7 +92,7 @@ public sealed class DirectoryOrders(IFolderOrderSource? fileManager = null, Time
         var key = KeyOf(directory);
         lock (_gate)
         {
-            if (previous is not null && !string.Equals(previous, key, StringComparison.OrdinalIgnoreCase))
+            if (previous is not null && !string.Equals(previous, key, FilePaths.Comparison))
             {
                 Remove(tab, previous);
             }

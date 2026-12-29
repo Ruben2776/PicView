@@ -1,16 +1,23 @@
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using PicView.Avalonia.ImageHandling;
+using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.StartUp;
 using PicView.Avalonia.Win32.WindowImpl;
+using PicView.Core.DragAndDrop;
 using PicView.Core.FileAssociations;
 using PicView.Core.FileSorting;
 using PicView.Core.IPlatform;
 using PicView.Core.ProcessHandling;
 using PicView.Core.ViewModels;
 using PicView.Core.WindowsNT;
+using PicView.Core.WindowsNT.DragAndDrop;
 using PicView.Core.WindowsNT.FileAssociation;
 using PicView.Core.WindowsNT.FileHandling;
+using PicView.Core.WindowsNT.FileSorting;
 using PicView.Core.WindowsNT.Imaging;
 using PicView.Core.WindowsNT.Lockscreen;
 using PicView.Core.WindowsNT.Taskbar;
@@ -18,7 +25,7 @@ using PicView.Core.WindowsNT.Wallpaper;
 
 namespace PicView.Avalonia.Win32;
 
-public class App : Application, IPlatformSpecificService
+public class App : Application, IPlatformSpecificService, IGalleryItemDragger
 {
     private static CoreViewModel? _coreViewModel;
     private TaskbarProgress? _taskbarProgress;
@@ -105,12 +112,12 @@ public class App : Application, IPlatformSpecificService
     /// <summary>
     /// How Windows Explorer's open windows show a folder (ADR-0050).
     /// </summary>
-    public IFolderOrderSource FolderOrders { get; } = new PicView.Core.WindowsNT.FileSorting.ExplorerFolderOrder();
+    public IFolderOrderSource FolderOrders { get; } = new ExplorerFolderOrder();
 
     /// <summary>
     /// The date Windows Explorer shows for a file in its Date column (ADR-0051).
     /// </summary>
-    public IFileDateSource FileDates { get; } = new PicView.Core.WindowsNT.FileSorting.ShellFileDates();
+    public IFileDateSource FileDates { get; } = new ShellFileDates();
 
     public int CompareStrings(string str1, string str2)
     {
@@ -175,6 +182,16 @@ public class App : Application, IPlatformSpecificService
     public byte[]? GetPixelsFromNativeImagingComponent(string path, out int pixelWidth, out int pixelHeight)
     {
         return Win32Image.GetPixelsFromNativeImagingComponent(path, out pixelWidth, out pixelHeight);
+    }
+
+    public async Task<bool> TryDragAsync(Window window, PointerPressedEventArgs press, string path, DragImage? image)
+    {
+        // The shell takes the mouse for the drag, so Avalonia never hears that the button was released
+        press.Pointer.Capture(null);
+        // The shell returns only when the drag has ended. Avalonia finishes with the move that started it first, or it
+        // would go on with that after the drag, as if the pointer were still there, and open the item's tooltip
+        return await Dispatcher.UIThread.InvokeAsync(
+            () => ShellDrag.Run(window.TryGetPlatformHandle()?.Handle ?? 0, path, image), DispatcherPriority.Input);
     }
 
     #endregion

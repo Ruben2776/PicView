@@ -51,6 +51,7 @@
                     <customControls:IconButton
                         Classes="WindowToolButtonHover"
                         Data="{StaticResource ArrowLeftGeometry}"
+                        IsIconDirectional="True"
                         Foreground="{DynamicResource MainTextColor}"
                         IconHeight="12"
                         IconWidth="12"
@@ -67,6 +68,7 @@
                     <customControls:IconButton
                         Classes="WindowToolButtonHover"
                         Data="{StaticResource ArrowRightGeometry}"
+                        IsIconDirectional="True"
                         Foreground="{DynamicResource MainTextColor}"
                         IconHeight="12"
                         IconWidth="12"

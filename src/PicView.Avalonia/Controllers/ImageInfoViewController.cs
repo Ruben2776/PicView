@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -10,6 +11,7 @@ using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Main;
 using PicView.Core.DebugTools;
 using PicView.Core.Extensions;
+using PicView.Core.FileHandling;
 using PicView.Core.ViewModels;
 using R3;
 
@@ -38,6 +40,8 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
             view.PixelHeightTextBox.KeyDown += OnPixelHeightKeyDown;
             view.PixelWidthTextBox.KeyUp += OnPixelWidthKeyUp;
             view.PixelHeightTextBox.KeyUp += OnPixelHeightKeyUp;
+            view.ResetPixelWidthButton.Click += OnResetPixelSizeClick;
+            view.ResetPixelHeightButton.Click += OnResetPixelSizeClick;
             view.SizeChanged += OnSizeChanged;
             view.FileNameTextBox.KeyDown += OnFileNameKeyDown;
             view.FullPathTextBox.KeyDown += OnFullPathKeyDown;
@@ -149,6 +153,21 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
         AdjustAspectRatio(view.PixelHeightTextBox);
     }
 
+    // Both boxes, since they keep the aspect ratio: one size put back is both put back
+    private void OnResetPixelSizeClick(object? sender, RoutedEventArgs e)
+    {
+        if (view.DataContext is not MainWindowViewModel { Exif: { } exif, InfoWindow: { } infoWindow })
+        {
+            return;
+        }
+
+        var width = exif.PixelWidth.CurrentValue;
+        var height = exif.PixelHeight.CurrentValue;
+        view.PixelWidthTextBox.Text = width.ToString(CultureInfo.CurrentCulture);
+        view.PixelHeightTextBox.Text = height.ToString(CultureInfo.CurrentCulture);
+        infoWindow.UpdatePrintSizes(width, height);
+    }
+
     private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         if (view.DataContext is MainWindowViewModel vm)
@@ -225,7 +244,7 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
 
         var tab = vm.WindowTabs.ActiveTab.Value;
         if (tab.FileInfo.CurrentValue is not { } oldFile ||
-            oldFile.FullName.Equals(newPath, StringComparison.OrdinalIgnoreCase))
+            oldFile.FullName.Equals(newPath, FilePaths.Comparison))
         {
             return;
         }
@@ -316,6 +335,8 @@ public class ImageInfoViewController(ImageInfoView view) : IDisposable
         view.PixelHeightTextBox.KeyDown -= OnPixelHeightKeyDown;
         view.PixelWidthTextBox.KeyUp -= OnPixelWidthKeyUp;
         view.PixelHeightTextBox.KeyUp -= OnPixelHeightKeyUp;
+        view.ResetPixelWidthButton.Click -= OnResetPixelSizeClick;
+        view.ResetPixelHeightButton.Click -= OnResetPixelSizeClick;
         view.SizeChanged -= OnSizeChanged;
         view.FileNameTextBox.KeyDown -= OnFileNameKeyDown;
         view.FullPathTextBox.KeyDown -= OnFullPathKeyDown;

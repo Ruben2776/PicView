@@ -202,12 +202,6 @@ public class SettingsViewModel : IDisposable
         PendingScrollOffset = null;
         return true;
     }
-
-    // Appearance
-    /// <summary>
-    /// Whether the Mica backdrop is offered: Windows 11 and later.
-    /// </summary>
-    public bool IsMicaSupported => WindowBackdrops.IsMicaSupported;
     
     // Language
     public BindableReactiveProperty<List<LanguageItem>> AvailableLanguages { get; } = new();

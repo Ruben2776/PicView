@@ -1,3 +1,5 @@
+using PicView.Core.FileHandling;
+
 namespace PicView.Core.Thumbnailing;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace PicView.Core.Thumbnailing;
 /// </summary>
 internal sealed class ThumbnailStore
 {
-    private readonly Dictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Entry> _entries = new(FilePaths.Comparer);
     private readonly Dictionary<uint, HashSet<string>> _pathsByOwner = new();
     private readonly Lock _lock = new();
 

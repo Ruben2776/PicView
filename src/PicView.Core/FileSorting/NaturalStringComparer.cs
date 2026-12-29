@@ -25,19 +25,19 @@ public static class NaturalStringComparer
             return 1;
         }
 
-        int i = 0;
-        int j = 0;
+        var i = 0;
+        var j = 0;
         while (i < a.Length && j < b.Length)
         {
             if (char.IsDigit(a[i]) && char.IsDigit(b[j]))
             {
-                int startA = i;
+                var startA = i;
                 while (i < a.Length && char.IsDigit(a[i]))
                 {
                     i++;
                 }
 
-                int startB = j;
+                var startB = j;
                 while (j < b.Length && char.IsDigit(b[j]))
                 {
                     j++;
@@ -47,13 +47,13 @@ public static class NaturalStringComparer
                 // (fewer digits == smaller), then digit by digit.
                 var numA = a.AsSpan(startA, i - startA).TrimStart('0');
                 var numB = b.AsSpan(startB, j - startB).TrimStart('0');
-                int lengthCompare = numA.Length.CompareTo(numB.Length);
+                var lengthCompare = numA.Length.CompareTo(numB.Length);
                 if (lengthCompare != 0)
                 {
                     return lengthCompare;
                 }
 
-                for (int k = 0; k < numA.Length; k++)
+                for (var k = 0; k < numA.Length; k++)
                 {
                     if (numA[k] != numB[k])
                     {
@@ -65,11 +65,11 @@ public static class NaturalStringComparer
             }
             else
             {
-                char ca = a[i];
-                char cb = b[j];
+                var ca = a[i];
+                var cb = b[j];
 
                 // Case-insensitive comparison first, matching StrCmpLogicalW.
-                int caseCompare = char.ToLowerInvariant(ca).CompareTo(char.ToLowerInvariant(cb));
+                var caseCompare = char.ToLowerInvariant(ca).CompareTo(char.ToLowerInvariant(cb));
                 if (caseCompare != 0)
                 {
                     return caseCompare;
@@ -90,7 +90,7 @@ public static class NaturalStringComparer
             return -1;
         }
 
-        int finalLengthCompare = a.Length.CompareTo(b.Length);
+        var finalLengthCompare = a.Length.CompareTo(b.Length);
         return finalLengthCompare != 0 ? finalLengthCompare : string.CompareOrdinal(a, b);
     }
 }

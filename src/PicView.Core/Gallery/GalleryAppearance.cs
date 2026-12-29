@@ -24,7 +24,9 @@ public readonly record struct GalleryAppearanceInputs(
     GalleryStretchMode DockedStretch,
     GalleryStretchMode ExpandedStretch,
     double ItemSpacing,
-    GalleryDisplayMode ExpandedDisplayMode = GalleryDisplayMode.Grid);
+    GalleryDisplayMode ExpandedDisplayMode = GalleryDisplayMode.Grid,
+    bool AutoHideDockedGallery = false,
+    bool HidesScrollBar = false);
 
 /// <summary>
 ///     How a gallery looks in a given mode and dock position. <see cref="Extent" /> is the docked thickness,
@@ -51,6 +53,18 @@ public readonly record struct GalleryAppearance(
     /// </summary>
     public double DockedExtent { get; init; }
 
+    /// <summary>Whether the docked strip overlays the image, including the strip an Expanded Gallery returns to.</summary>
+    public bool AutoHideDockedGallery { get; init; }
+
+    /// <summary>
+    ///     Whether the gallery shows no scrollbar, so the docked strip has no room for one. False when closed, so closed
+    ///     records stay equal.
+    /// </summary>
+    public bool HidesScrollBar { get; init; }
+
+    /// <summary>Only the docked strip fades over the viewer. An Expanded Gallery stays interactive throughout.</summary>
+    public bool IsOverlay => Mode is GalleryMode.Docked && AutoHideDockedGallery;
+
     /// <summary>
     ///     Whether the gallery scrolls sideways, which only a gallery docked at the top or the bottom does. The Expanded
     ///     Gallery scrolls down in every display mode.
@@ -69,7 +83,7 @@ public readonly record struct GalleryAppearance(
         {
             case GalleryMode.Docked:
                 var horizontal = dock is GalleryDockPosition.Top or GalleryDockPosition.Bottom;
-                var dockedExtent = DockedExtentFor(dock, inputs.DockedItemSize);
+                var dockedExtent = DockedExtentFor(dock, inputs);
                 var border = dock switch
                 {
                     GalleryDockPosition.Top => new GalleryInsets(0, 0, 0, 1),
@@ -89,7 +103,9 @@ public readonly record struct GalleryAppearance(
                     border,
                     dockedExtent)
                 {
-                    DockedExtent = dockedExtent
+                    DockedExtent = dockedExtent,
+                    AutoHideDockedGallery = inputs.AutoHideDockedGallery,
+                    HidesScrollBar = inputs.HidesScrollBar
                 };
             case GalleryMode.Expanded:
                 var displayMode = GalleryDisplayModes.Validate(inputs.ExpandedDisplayMode);
@@ -106,7 +122,9 @@ public readonly record struct GalleryAppearance(
                     GalleryInsets.Zero,
                     double.NaN)
                 {
-                    DockedExtent = DockedExtentFor(dock, inputs.DockedItemSize),
+                    DockedExtent = DockedExtentFor(dock, inputs),
+                    AutoHideDockedGallery = inputs.AutoHideDockedGallery,
+                    HidesScrollBar = inputs.HidesScrollBar,
                     DisplayMode = displayMode
                 };
             default:
@@ -124,10 +142,10 @@ public readonly record struct GalleryAppearance(
         }
     }
 
-    private static double DockedExtentFor(GalleryDockPosition dock, double dockedItemSize) =>
+    private static double DockedExtentFor(GalleryDockPosition dock, GalleryAppearanceInputs inputs) =>
         dock is GalleryDockPosition.Top or GalleryDockPosition.Bottom
-            ? GalleryDefaults.GetDockedGalleryHeight(dockedItemSize)
-            : GalleryDefaults.GetDockedGalleryWidth(dockedItemSize);
+            ? GalleryDefaults.GetDockedGalleryHeight(inputs.DockedItemSize, inputs.HidesScrollBar)
+            : GalleryDefaults.GetDockedGalleryWidth(inputs.DockedItemSize, inputs.HidesScrollBar);
 
     private static double ItemWidthFor(GalleryStretchMode stretch, double itemHeight)
     {

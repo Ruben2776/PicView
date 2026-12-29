@@ -47,11 +47,13 @@ public enum SettingKey
     ZoomResizesWindow,
     ConfirmOnEsc,
     EscLeavesFullscreen,
+    WindowSystem,
 
     // Gallery
     GalleryDockPosition,
     ShowDockedGallery,
     HideDockedGallery,
+    AutoHideDockedGallery,
     MotionPhotoBadges,
     DockedGalleryItemSize,
     ExpandedGalleryItemSize,
@@ -60,6 +62,7 @@ public enum SettingKey
     GalleryDisplayMode,
     GridThumbnailStretch,
     DockedGalleryThumbnailStretch,
+    GalleryMouseBehavior,
     GalleryMouseWheel,
 
     // Navigation

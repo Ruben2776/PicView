@@ -480,7 +480,6 @@
                         Content="{CompiledBinding Translation.Mica.Value,
                                                   Mode=OneWay}"
                         Foreground="{DynamicResource MainTextColor}"
-                        IsVisible="{CompiledBinding SettingsViewModel.IsMicaSupported}"
                         x:Name="BackdropMicaBox" />
                 </ComboBox>
             </StackPanel>

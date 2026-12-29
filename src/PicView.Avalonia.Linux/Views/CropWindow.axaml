@@ -86,8 +86,7 @@
                 <TextBlock
                     x:Name="TitleText"
                     Height="28"
-                    Padding="30,0,0,0"
-                    Classes="txt"
+                    Classes="txt windowTitle"
                     Foreground="{DynamicResource MainTextColor}"
                     LineHeight="28"
                     Text="{Binding Translation.Crop.Value, Mode=OneWay}"

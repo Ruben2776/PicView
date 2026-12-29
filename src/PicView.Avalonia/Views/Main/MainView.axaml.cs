@@ -1,14 +1,12 @@
-﻿using System.ComponentModel;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using PicView.Avalonia.Crop;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
-using PicView.Avalonia.Input;
 using PicView.Avalonia.UI;
 using PicView.Avalonia.Views.Menu;
 using PicView.Avalonia.WindowBehavior;
@@ -35,12 +33,7 @@ public partial class MainView : UserControl
 
         if (OperatingSystem.IsMacOS())
         {
-            // Move alt hover to left side on macOS and switch button order
-            DockPanel.SetDock(AltClose, Dock.Left);
-            DockPanel.SetDock(AltMinimize, Dock.Left);
-            DockPanel.SetDock(AltRestore, Dock.Left);
-            DockPanel.SetDock(AltTitleBorder, Dock.Right);
-            AltTitleBorder.BorderThickness = new Thickness(1,0,0,1);
+            MoveAltButtonsToTheLeft();
         }
         
         if (!Settings.Theme.Dark)
@@ -71,12 +64,32 @@ public partial class MainView : UserControl
             {
                 return;
             }
-            // The buttons sit below the tab strip while it shows
-            mainWindow.Disposables.Add(vm.WindowTabs.IsTabStripShown.Subscribe(this, static (shown, self) =>
-                Dispatcher.UIThread.Post(() => self.AltButtonsPanel.Margin =
-                    shown ? new Thickness(0, SizeDefaults.TabHeight, 0, 0) : new Thickness(0)),
-                DebugHelper.LogError<MainView>(nameof(MainView), nameof(AltButtonsPanel))));
+            // The transparent area around the title buttons must leave the gallery edge reachable.
+            mainWindow.Disposables.Add(vm.WindowTabs.ActiveTab
+                .Select(static tab => tab.Gallery.Appearance.AsObservable()).Switch()
+                .CombineLatest(vm.WindowTabs.IsTabStripShown, static (gallery, tabs) =>
+                {
+                    var inset = GalleryDockPanel.OverlayInset(gallery);
+                    return new Thickness(inset.Left, inset.Top + (tabs ? SizeDefaults.TabHeight : 0), inset.Right, 0);
+                })
+                .DistinctUntilChanged()
+                .ObserveOnUIThreadDispatcher()
+                .Subscribe(this, static (margin, self) => self.AltButtonsPanel.Margin = margin,
+                    DebugHelper.LogError<MainView>(nameof(MainView), nameof(AltButtonsPanel))));
         };
+    }
+
+    /// <summary>
+    /// Puts the buttons shown while the interface is hidden at the left, where macOS has its window buttons.
+    /// </summary>
+    internal void MoveAltButtonsToTheLeft()
+    {
+        DockPanel.SetDock(AltClose, Dock.Left);
+        DockPanel.SetDock(AltMinimize, Dock.Left);
+        DockPanel.SetDock(AltRestore, Dock.Left);
+        DockPanel.SetDock(AltTitleBorder, Dock.Right);
+        AltTitleBorder.BorderThickness = new Thickness(1,0,0,1);
+        AltButtonHolder.FlowDirection = FlowDirection.LeftToRight;
     }
 
     private void MainTabControlOnSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -157,9 +170,10 @@ public partial class MainView : UserControl
 
     /// <summary>
     /// Enables only the tab menu's items that would close a tab: the last tab, the first tab's left and the last tab's
-    /// right have nothing to close.
+    /// right have nothing to close. Names the sides as the tabs are seen. Run once the menu is open, since a menu has no
+    /// tab yet when it opens for the first time.
     /// </summary>
-    private void TabContextMenuOpening(object? sender, CancelEventArgs e)
+    private void TabContextMenuOpened(object? sender, RoutedEventArgs e)
     {
         if (sender is not ContextMenu { DataContext: TabViewModel tab } menu)
         {
@@ -170,7 +184,7 @@ public partial class MainView : UserControl
         var index = tabs.IndexOf(tab);
         if (index < 0)
         {
-            e.Cancel = true;
+            menu.Close();
             return;
         }
 
@@ -178,8 +192,8 @@ public partial class MainView : UserControl
         {
             tabs.Count > 1, // Close
             tabs.Count > 1, // Close other tabs
-            index > 0, // Close tabs to the left
-            index < tabs.Count - 1 // Close tabs to the right
+            index > 0, // Close the tabs before it
+            index < tabs.Count - 1 // Close the tabs after it
         };
         for (var i = 0; i < menu.Items.Count && i < enabled.Length; i++)
         {
@@ -187,6 +201,15 @@ public partial class MainView : UserControl
             {
                 item.IsEnabled = enabled[i];
             }
+        }
+
+        // The tabs before it are to its left, or to its right in a right to left interface
+        if (menu.Items is [_, _, MenuItem before, MenuItem after, ..])
+        {
+            var translation = tab.ParentWindowContext.Translation;
+            var isRightToLeft = FlowDirection is FlowDirection.RightToLeft;
+            before.Header = (isRightToLeft ? translation.CloseTabsToTheRight : translation.CloseTabsToTheLeft).Value;
+            after.Header = (isRightToLeft ? translation.CloseTabsToTheLeft : translation.CloseTabsToTheRight).Value;
         }
     }
 

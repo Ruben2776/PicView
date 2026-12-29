@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -66,6 +67,17 @@ public partial class ToolbarButton : ToggleIconButton
     /// The text beside the icon, null for an entry without one.
     /// </summary>
     internal TextBlock? StepText { get; }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        if (Entry.Menu is ToolbarMenu.Navigation)
+        {
+            // Read at each press, as the setting may change while the button is shown
+            UIHelper.SetButtonInterval(this);
+        }
+
+        base.OnPointerPressed(e);
+    }
 
     private static string HoverClassOf(ToolbarButtonEntry entry)
     {

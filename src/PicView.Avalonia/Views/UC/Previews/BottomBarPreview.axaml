@@ -1,0 +1,115 @@
+<!--  Not clipped, so the line that cuts the bottom toolbar apart can run past it  -->
+<UserControl
+    ClipToBounds="False"
+    x:Class="PicView.Avalonia.Views.UC.Previews.BottomBarPreview"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:customControls="clr-namespace:PicView.Avalonia.CustomControls"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <!--
+            The toolbar's two pieces, cut apart along a line through its middle that falls 9° to the right
+            (y = 13 + 0.1584(x - 145)), with a gap 8 wide: the piece above the line and the one below, each 4 from it.
+            The bar's own coordinates, 12 below the line's
+        -->
+        <StreamGeometry x:Key="SplitClip">M82.2,-1 L291,-1 L291,27 L258.95,27 Z M-1,-1 L31.05,-1 L207.8,27 L-1,27 Z</StreamGeometry>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!--
+            BottomBar's IconButtons, scaled down, which color their icons with their foreground. An IconButton is styled
+            as a RepeatButton. They take no input: the preview is one button
+        -->
+        <Style Selector="RepeatButton.tool, RepeatButton.nav">
+            <Setter Property="BorderBrush" Value="{DynamicResource BottomBarButtonBorderColor}" />
+            <Setter Property="BorderThickness" Value="1,0,0,0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="{DynamicResource BottomBarForegroundColor}" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+        </Style>
+        <Style Selector="RepeatButton.tool">
+            <Setter Property="Background" Value="{DynamicResource BottomBarToolBtnBackground}" />
+            <Setter Property="customControls:IconButton.IconHeight" Value="10" />
+            <Setter Property="customControls:IconButton.IconWidth" Value="10" />
+            <Setter Property="Width" Value="21" />
+        </Style>
+        <Style Selector="RepeatButton.nav">
+            <Setter Property="Background" Value="{DynamicResource BottomBarNavBtnBackground}" />
+            <Setter Property="customControls:IconButton.IconHeight" Value="10" />
+            <Setter Property="customControls:IconButton.IconWidth" Value="15" />
+            <Setter Property="Width" Value="42" />
+        </Style>
+        <!--  The last button closes the row  -->
+        <Style Selector="RepeatButton.tool:nth-last-child(1)">
+            <Setter Property="BorderThickness" Value="1,0" />
+        </Style>
+    </UserControl.Styles>
+
+    <!--
+        Higher than the bar, for the line through it. As in the window, the bar is not mirrored in a right-to-left
+        interface
+    -->
+    <Panel
+        FlowDirection="LeftToRight"
+        Height="50"
+        Width="290">
+        <Border
+            Background="{DynamicResource BottomBarBackgroundColor}"
+            BorderBrush="{DynamicResource BottomBarBorderColor}"
+            BorderThickness="1"
+            Height="26"
+            VerticalAlignment="Center"
+            x:Name="Bar">
+            <Panel>
+                <!--  The toolbar's default layout  -->
+                <StackPanel
+                    HorizontalAlignment="Center"
+                    Orientation="Horizontal"
+                    x:Name="Buttons">
+                    <customControls:IconButton Classes="tool" Icon="{StaticResource OpenFolderImage}" />
+                    <customControls:IconButton Classes="tool" Icon="{StaticResource ZoomOutImage}" />
+                    <customControls:IconButton Classes="tool" Icon="{StaticResource ZoomInImage}" />
+                    <customControls:IconButton Classes="tool" Icon="{StaticResource RefreshCcwOff}" />
+                    <customControls:IconButton Classes="nav" Data="{StaticResource FilledArrowLeftGeometry}" />
+                    <customControls:IconButton Classes="nav" Data="{StaticResource FilledArrowRightGeometry}" />
+                    <customControls:IconButton Classes="tool" Icon="{StaticResource RotateCcwImage}" />
+                    <customControls:IconButton Classes="tool" Icon="{StaticResource RotateCwImage}" />
+                    <customControls:IconButton Classes="tool" Icon="{StaticResource RepeatImage}" />
+                    <customControls:IconButton Classes="tool" Icon="{StaticResource CogImage}" />
+                </StackPanel>
+
+                <!--  The resize grip  -->
+                <Path
+                    Data="{StaticResource GripGeometry}"
+                    Fill="{DynamicResource BottomBarForegroundColor}"
+                    Height="7"
+                    HorizontalAlignment="Right"
+                    Margin="0,0,2,1"
+                    Opacity=".7"
+                    Stretch="Fill"
+                    VerticalAlignment="Bottom"
+                    Width="7" />
+            </Panel>
+        </Border>
+
+        <!--
+            The line through the gap, when the bottom toolbar is hidden: 304 long, centered on the bar's middle at
+            (145,25) and turned 9° to lie along the gap. On a canvas, so the ends past the bar don't widen the layout
+        -->
+        <Canvas>
+            <Border
+                Background="{DynamicResource MainTextColor}"
+                Canvas.Left="-7"
+                Canvas.Top="24"
+                CornerRadius="1"
+                Height="2"
+                Width="304"
+                x:Name="Cut">
+                <Border.RenderTransform>
+                    <RotateTransform Angle="9" />
+                </Border.RenderTransform>
+            </Border>
+        </Canvas>
+    </Panel>
+</UserControl>

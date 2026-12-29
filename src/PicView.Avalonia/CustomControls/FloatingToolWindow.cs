@@ -1,10 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.VisualTree;
 using PicView.Avalonia.Interfaces;
+using PicView.Avalonia.WindowBehavior;
 using PicView.Core.ToolWindows;
 
 namespace PicView.Avalonia.CustomControls;
@@ -15,12 +15,6 @@ namespace PicView.Avalonia.CustomControls;
 /// </summary>
 public sealed class FloatingToolWindow : Window, IToolWindowShell
 {
-    private const double ResizeBorder = 6;
-
-    // Wayland does not let a client place its window, so the drag is left to the system there
-    internal static readonly bool PlacesItself =
-        !(OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is not null);
-
     private readonly Border _frame;
     private bool _hasOpened;
     private bool _isMoving;
@@ -53,8 +47,7 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
         };
         Content = _frame;
 
-        AddHandler(PointerPressedEvent, OnPressedAtBorder, RoutingStrategies.Tunnel);
-        AddHandler(PointerMovedEvent, OnMovedOverBorder, RoutingStrategies.Tunnel);
+        WindowEdgeResizing.Attach(this);
         PointerPressed += OnBackgroundPressed;
         PointerMoved += OnBackgroundMoved;
         PointerReleased += OnBackgroundReleased;
@@ -96,7 +89,8 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
             return;
         }
 
-        if (!PlacesItself)
+        // Wayland does not let a client place its window, so the drag is left to the system there
+        if (!WindowFunctions.PlacesWindows)
         {
             BeginMoveDrag(e);
             return;
@@ -152,58 +146,4 @@ public sealed class FloatingToolWindow : Window, IToolWindowShell
     // Holding Ctrl, or Cmd on macOS, keeps the window floating where it is dropped
     internal static bool SuppressesDock(KeyModifiers modifiers) =>
         modifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
-
-    private void OnPressedAtBorder(object? sender, PointerPressedEventArgs e)
-    {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || EdgeAt(e.GetPosition(this)) is not { } edge)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        BeginResizeDrag(edge, e);
-    }
-
-    private void OnMovedOverBorder(object? sender, PointerEventArgs e)
-    {
-        if (!CanResize)
-        {
-            return;
-        }
-
-        Cursor = EdgeAt(e.GetPosition(this)) switch
-        {
-            WindowEdge.West or WindowEdge.East => new Cursor(StandardCursorType.SizeWestEast),
-            WindowEdge.North or WindowEdge.South => new Cursor(StandardCursorType.SizeNorthSouth),
-            WindowEdge.NorthWest or WindowEdge.SouthEast => new Cursor(StandardCursorType.TopLeftCorner),
-            WindowEdge.NorthEast or WindowEdge.SouthWest => new Cursor(StandardCursorType.TopRightCorner),
-            _ => Cursor.Default
-        };
-    }
-
-    // The edge or corner of the window the point is at, or null when it is inside or the tool cannot resize
-    private WindowEdge? EdgeAt(Point point)
-    {
-        if (!CanResize)
-        {
-            return null;
-        }
-
-        var left = point.X < ResizeBorder;
-        var right = point.X >= Bounds.Width - ResizeBorder;
-        var top = point.Y < ResizeBorder;
-        var bottom = point.Y >= Bounds.Height - ResizeBorder;
-        return (left, right, top, bottom) switch
-        {
-            (true, _, true, _) => WindowEdge.NorthWest,
-            (_, true, true, _) => WindowEdge.NorthEast,
-            (true, _, _, true) => WindowEdge.SouthWest,
-            (_, true, _, true) => WindowEdge.SouthEast,
-            (true, _, _, _) => WindowEdge.West,
-            (_, true, _, _) => WindowEdge.East,
-            (_, _, true, _) => WindowEdge.North,
-            (_, _, _, true) => WindowEdge.South,
-            _ => null
-        };
-    }
 }

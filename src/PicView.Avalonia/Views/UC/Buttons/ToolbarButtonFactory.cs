@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using PicView.Avalonia.Views.Menu;
 using PicView.Core.Config;
 
@@ -33,6 +34,8 @@ public static class ToolbarButtonFactory
             _ => (Button)new ToolbarButton(entry)
         };
         button.SetValue(EntryProperty, entry);
+        // As in the bottom bar, wherever it is shown: the picker, a drag ghost or the overflow menu (ADR-0060)
+        button.FlowDirection = FlowDirection.LeftToRight;
         UseMenu(button, entry.Menu);
         return button;
     }

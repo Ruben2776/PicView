@@ -17,7 +17,7 @@ namespace PicView.Avalonia.CustomControls;
 /// Shows the Gallery Appearance of its tab's gallery, and animates from one to the next when the tab's switcher says
 /// to. It works out nothing about the look itself: <see cref="GalleryViewModel.Appearance"/> does.
 /// </summary>
-public class GalleryAnimationControl : UserControl
+public class GalleryAnimationControl : UserControl, IDisposable
 {
     #region Fields and Properties
 
@@ -32,6 +32,9 @@ public class GalleryAnimationControl : UserControl
     /// The appearance this control shows. It starts closed, which is all a default record says.
     /// </summary>
     private GalleryAppearance _applied;
+
+    /// <summary>The look actually on screen. When contracting, the gallery stays expanded until the tween ends.</summary>
+    internal event Action<GalleryAppearance>? AppearanceApplied;
 
     public bool IsInAnimation { get; private set; }
 
@@ -51,7 +54,9 @@ public class GalleryAnimationControl : UserControl
         var scale = LayoutHelper.GetLayoutScale(this);
         var margin = LayoutHelper.RoundLayoutThickness(ToThickness(expanded.Margin), scale);
         var border = LayoutHelper.RoundLayoutThickness(ToThickness(expanded.Border), scale);
-        var scrollBar = LayoutHelper.RoundLayoutSizeUp(new Size(SizeDefaults.VerticalScrollbarSize, 0), scale).Width;
+        var scrollBar = expanded.HidesScrollBar
+            ? 0
+            : LayoutHelper.RoundLayoutSizeUp(new Size(SizeDefaults.VerticalScrollbarSize, 0), scale).Width;
         return Math.Max(0,
             _parentControl.Bounds.Width - border.Left - border.Right - scrollBar - margin.Left - margin.Right);
     }
@@ -65,8 +70,25 @@ public class GalleryAnimationControl : UserControl
         Loaded += OnControlLoaded;
     }
 
+    /// <summary>
+    /// Follows the parent's size while the control is shown. The control is kept and attached again each time its tab
+    /// is selected, unlike the set-up in <see cref="OnControlLoaded"/>, which is done once. Attached comes before the
+    /// layout, so the parent reports the size it has by then, and before Loaded, so a tab already expanded when its
+    /// view loads fills the parent.
+    /// </summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+
+        _parentControl = Parent as Control;
+        _parentControl?.SizeChanged += ParentSizeChanged;
+    }
+
     private void OnControlLoaded(object? sender, RoutedEventArgs e)
     {
+        // The subscriptions last while the control is detached, so they are made on the first load only
+        Loaded -= OnControlLoaded;
+
         _viewer = this.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl");
 
         if (_viewer?.ItemsPanelRoot is VirtualizingGallery panel)
@@ -80,10 +102,6 @@ public class GalleryAnimationControl : UserControl
 
         IsVisible = false; // Don't take up space initially
         Width = Height = 0; // Make sure it has no size before animation
-
-        // Before the subscriptions, so a tab already expanded when its view loads fills the parent
-        _parentControl = Parent as Control;
-        _parentControl.SizeChanged += ParentSizeChanged;
 
         SetupSubscriptions();
     }
@@ -100,7 +118,7 @@ public class GalleryAnimationControl : UserControl
         tab.Gallery.Switcher.Changes
             .ObserveOnUIThreadDispatcher()
             .SubscribeAwait(this,
-                static async (change, self, _) => await self.OnGalleryModeChanged(change).ConfigureAwait(true),
+                static async (change, self, ct) => await self.OnGalleryModeChanged(change, ct).ConfigureAwait(true),
                 DebugHelper.LogError<GalleryAnimationControl>(
                     nameof(GalleryAnimationControl), nameof(OnGalleryModeChanged)),
                 AwaitOperation.Drop)
@@ -129,11 +147,12 @@ public class GalleryAnimationControl : UserControl
     /// Shows a change the tab's switcher published, animated or not as it says. A change that arrives during an
     /// animation is caught up without animation once the animation ends, as is any other change to the appearance.
     /// </summary>
-    private async ValueTask OnGalleryModeChanged(GalleryModeChange change)
+    /// <param name="ct">Canceled when the control is disposed, which ends an animation where it is.</param>
+    private async ValueTask OnGalleryModeChanged(GalleryModeChange change, CancellationToken ct)
     {
         while (true)
         {
-            if (IsInAnimation || TabViewModel is not { } tab)
+            if (ct.IsCancellationRequested || IsInAnimation || TabViewModel is not { } tab)
             {
                 return;
             }
@@ -143,10 +162,12 @@ public class GalleryAnimationControl : UserControl
             try
             {
                 IsInAnimation = true;
-                if (change.Animate && !Settings.Animation!.DisableGalleryAnimation &&
+                // A hidden overlay has no opening or closing slide. Expanding it still uses the normal transition.
+                var togglingOverlay = from.IsOverlay && !to.IsShown || !from.IsShown && to.IsOverlay;
+                if (!togglingOverlay && change.Animate && !Settings.Animation!.DisableGalleryAnimation &&
                     GalleryTransition.For(from.Mode, to.Mode) is { } transition)
                 {
-                    await Animate(from, to, transition).ConfigureAwait(true);
+                    await Animate(from, to, transition, ct).ConfigureAwait(true);
                 }
                 else
                 {
@@ -227,6 +248,7 @@ public class GalleryAnimationControl : UserControl
         {
             IsVisible = false;
             _applied = appearance;
+            AppearanceApplied?.Invoke(appearance);
             return;
         }
 
@@ -260,25 +282,20 @@ public class GalleryAnimationControl : UserControl
         Classes.Set("dockLeft", docked && appearance.Dock is GalleryDockPosition.Left);
         Classes.Set("dockRight", docked && appearance.Dock is GalleryDockPosition.Right);
         BorderThickness = ToThickness(appearance.Border);
-        DockPanel.SetDock(this, appearance.Dock switch
-        {
-            GalleryDockPosition.Top => Dock.Top,
-            GalleryDockPosition.Left => Dock.Left,
-            GalleryDockPosition.Right => Dock.Right,
-            _ => Dock.Bottom
-        });
+        DockPanel.SetDock(this, GalleryDockPanel.GalleryDock(appearance.Dock));
 
         if (appearance.ScrollsHorizontally)
         {
-            _viewer?.SetHorizontalScrolling();
+            _viewer?.SetHorizontalScrolling(appearance.HidesScrollBar);
         }
         else
         {
-            _viewer?.SetVerticalScrolling();
+            _viewer?.SetVerticalScrolling(appearance.HidesScrollBar);
         }
 
         IsVisible = true;
         _applied = appearance;
+        AppearanceApplied?.Invoke(appearance);
     }
 
     /// <summary>
@@ -335,7 +352,8 @@ public class GalleryAnimationControl : UserControl
     /// <summary>
     /// Animates from <paramref name="from"/> to <paramref name="to"/> as <paramref name="transition"/> says.
     /// </summary>
-    private async Task Animate(GalleryAppearance from, GalleryAppearance to, GalleryTransition transition)
+    private async Task Animate(GalleryAppearance from, GalleryAppearance to, GalleryTransition transition,
+        CancellationToken ct)
     {
         // 1. The new look, unless it comes at the end
         if (to.IsShown && !transition.AppliesLookAtEnd)
@@ -379,8 +397,8 @@ public class GalleryAnimationControl : UserControl
             Width = startWidth;
             Height = startHeight;
             tween = Task.WhenAll(
-                AnimationsHelper.WidthAnimation(startWidth, endWidth, transition.Speed).RunAsync(this),
-                AnimationsHelper.HeightAnimation(startHeight, endHeight, transition.Speed).RunAsync(this));
+                AnimationsHelper.WidthAnimation(startWidth, endWidth, transition.Speed).RunAsync(this, ct),
+                AnimationsHelper.HeightAnimation(startHeight, endHeight, transition.Speed).RunAsync(this, ct));
         }
         else
         {
@@ -397,11 +415,15 @@ public class GalleryAnimationControl : UserControl
             }
 
             tween = tweensHeight
-                ? AnimationsHelper.HeightAnimation(startHeight, endHeight, transition.Speed).RunAsync(this)
-                : AnimationsHelper.WidthAnimation(startWidth, endWidth, transition.Speed).RunAsync(this);
+                ? AnimationsHelper.HeightAnimation(startHeight, endHeight, transition.Speed).RunAsync(this, ct)
+                : AnimationsHelper.WidthAnimation(startWidth, endWidth, transition.Speed).RunAsync(this, ct);
         }
 
         await tween.ConfigureAwait(true);
+        if (ct.IsCancellationRequested)
+        {
+            return;
+        }
 
         // 4. The final extent
         SetExtent(to);
@@ -447,16 +469,21 @@ public class GalleryAnimationControl : UserControl
 
     #region Cleanup
 
-    protected override void OnUnloaded(RoutedEventArgs e)
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        base.OnUnloaded(e);
+        base.OnDetachedFromVisualTree(e);
 
-        if (_parentControl != null)
-        {
-            _parentControl.SizeChanged -= ParentSizeChanged;
-        }
+        _parentControl?.SizeChanged -= ParentSizeChanged;
+    }
 
+    /// <summary>
+    /// Stops following the tab's gallery, which outlives this control. A control disposed before it loads never starts.
+    /// </summary>
+    public virtual void Dispose()
+    {
         Loaded -= OnControlLoaded;
+        _disposables.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     #endregion

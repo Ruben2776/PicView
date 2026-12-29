@@ -23,11 +23,15 @@ public class GallerySharedSettingsViewModel
     {
         _coalescedSave = save;
 
+        AutoHideDockedGallery = new BindableReactiveProperty<bool>(Settings.Gallery.AutoHideDockedGallery);
+        GalleryMouseBehaviorIndex = new BindableReactiveProperty<int>(
+            (int)GalleryMouseBehaviors.Validate(Settings.Gallery.GalleryMouseBehavior));
         GalleryItemSpacing = new BindableReactiveProperty<double>(Settings.Gallery.ItemSpacing);
         GalleryLineSpacing = new BindableReactiveProperty<double>(Settings.Gallery.LineSpacing);
         ShowMotionPhotoBadges = new BindableReactiveProperty<bool>(Settings.Gallery.ShowMotionPhotoBadges);
     }
 
+    public BindableReactiveProperty<bool> AutoHideDockedGallery { get; }
     public BindableReactiveProperty<bool> ShowMotionPhotoBadges { get; }
 
     /// <summary>The largest Docked Gallery item size, the limit of a window's docked item size slider.</summary>
@@ -49,6 +53,9 @@ public class GallerySharedSettingsViewModel
     public BindableReactiveProperty<double> GalleryItemSpacing { get; }
     public BindableReactiveProperty<double> GalleryLineSpacing { get; }
 
+    /// <summary>The number of the chosen <see cref="GalleryMouseBehavior"/>, for the drop-down that picks it.</summary>
+    public BindableReactiveProperty<int> GalleryMouseBehaviorIndex { get; }
+
     /// <summary>
     /// Starts the write-throughs of the gallery settings. Idempotent and safe from any thread; a concurrent caller
     /// returns only after the subscriptions exist.
@@ -63,6 +70,11 @@ public class GallerySharedSettingsViewModel
             }
 
             // The write-throughs subscribe first, so a later subscriber that reads the record sees the new value (ADR-0020)
+            _coalescedSave.WriteThrough(AutoHideDockedGallery, static value => Settings.Gallery.AutoHideDockedGallery = value);
+            _coalescedSave.WriteChoiceThrough(GalleryMouseBehaviorIndex,
+                static value => Settings.Gallery.GalleryMouseBehavior = (GalleryMouseBehavior)value,
+                GalleryMouseBehaviors.IsChoice);
+
             GalleryItemSpacing.Skip(1).Subscribe(this, static (spacing, self) =>
             {
                 // A spacing below the minimum is not accepted: the slider is put back on the accepted one

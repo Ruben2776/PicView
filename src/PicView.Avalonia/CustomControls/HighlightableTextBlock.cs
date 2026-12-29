@@ -10,6 +10,11 @@ public class HighlightableTextBlock : Control
     protected override Type StyleKeyOverride => typeof(TextBlock);
 
     /// <summary>
+    /// Text is drawn in its own direction, so it is not mirrored with the layout, as in <see cref="TextBlock"/>.
+    /// </summary>
+    protected override bool BypassFlowDirectionPolicies => true;
+
+    /// <summary>
     /// Defines the Text property.
     /// </summary>
     public static readonly StyledProperty<string?> TextProperty =
@@ -68,7 +73,8 @@ public class HighlightableTextBlock : Control
             FontFamilyProperty,
             FontSizeProperty,
             FontStyleProperty,
-            FontWeightProperty);
+            FontWeightProperty,
+            FlowDirectionProperty);
 
         // Properties that affect the size of the control should trigger a remeasure.
         AffectsMeasure<HighlightableTextBlock>(
@@ -153,14 +159,7 @@ public class HighlightableTextBlock : Control
             return;
         }
 
-        // Create the FormattedText object
-        var formattedText = new FormattedText(
-            text,
-            CultureInfo.CurrentCulture,
-            CultureInfo.CurrentCulture.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-            new Typeface(FontFamily, FontStyle, FontWeight),
-            FontSize,
-            Foreground);
+        var formattedText = CreateFormattedText(text);
 
         // 1. Apply the default foreground color to the entire text
         if (Foreground != null)
@@ -179,9 +178,14 @@ public class HighlightableTextBlock : Control
             formattedText.SetForegroundBrush(highlightBrush, start, length);
         }
 
-        // Draw the formatted text to the screen
-        context.DrawText(formattedText, new Point(0, 0));
+        // Right to left text starts at the right edge
+        var x = FlowDirection is FlowDirection.RightToLeft ? Bounds.Width - formattedText.Width : 0;
+        context.DrawText(formattedText, new Point(x, 0));
     }
+
+    private FormattedText CreateFormattedText(string text) =>
+        new(text, CultureInfo.CurrentCulture, FlowDirection, new Typeface(FontFamily, FontStyle, FontWeight), FontSize,
+            Foreground);
 
     /// <summary>
     /// Measures the desired size of the control.
@@ -194,13 +198,7 @@ public class HighlightableTextBlock : Control
             return new Size();
         }
 
-        var formattedText = new FormattedText(
-            text,
-            CultureInfo.CurrentCulture,
-            CultureInfo.CurrentCulture.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-            new Typeface(FontFamily, FontStyle, FontWeight),
-            FontSize,
-            Foreground);
+        var formattedText = CreateFormattedText(text);
 
         return new Size(formattedText.Width, formattedText.Height);
     }

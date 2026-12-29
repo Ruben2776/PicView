@@ -188,14 +188,14 @@ public class TabShownStateTests
     }
 
     [Fact]
-    public void UpdateShownFile_PathDifferingOnlyInCase_Matches()
+    public void UpdateShownFile_PathDifferingOnlyInCase_MatchesUnlessItIsAnother()
     {
         var model = Model("a.JPG");
         _tab.Display(model);
 
         var matched = _tab.UpdateShownFile(model.FileInfo!.FullName.ToLowerInvariant(), new FileInfo("a.jpg"));
 
-        Assert.True(matched);
+        Assert.Equal(!OperatingSystem.IsLinux(), matched);
     }
 
     [Fact]

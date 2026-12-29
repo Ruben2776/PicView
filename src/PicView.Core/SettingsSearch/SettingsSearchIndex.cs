@@ -51,13 +51,13 @@ public static class SettingsSearchIndex
         // Interface
         StartCategory(SettingsCategory.Interface, t.InterfaceConfiguration);
         Add(SettingKey.BottomToolbar, t.ShowBottomToolbar,
-            "Interface UI Toolbar");
+            t.HideBottomToolbar, "Interface UI Toolbar");
         Add(SettingKey.ShowInterface, t.ShowUI,
             t.HideUI, "Interface UI Hidden");
         Add(SettingKey.FadeInButtons, t.ShowFadeInButtonsOnHover,
             t.DisableFadeInButtonsOnHover, "Interface UI Buttons Fade");
         Add(SettingKey.HoverNavigationBar, t.ShowHoverNavigationBar,
-            "Interface UI Hover Navigation");
+            t.HideHoverNavigationBar, "Interface UI Hover Navigation");
         Add(SettingKey.CustomizeToolbar, t.CustomizeToolbarButtons,
             "Interface UI Toolbar Buttons Customize Customise Add Rearrange Reorder Toolbox", t.Edit, t.Remove);
         Add(SettingKey.TitlebarStyle, t.TitlebarStyle,
@@ -107,6 +107,8 @@ public static class SettingsSearchIndex
             t.WindowManagement, "Escape Exit Close");
         Add(SettingKey.EscLeavesFullscreen, t.EscLeavesFullscreen,
             t.WindowManagement, t.Fullscreen, "Escape Exit Restore");
+        Add(SettingKey.WindowSystem, t.WindowSystem,
+            t.Auto, "Linux X11 Wayland XWayland Xorg Display");
 
         // Gallery
         StartCategory(SettingsCategory.Gallery, t.GallerySettings);
@@ -117,6 +119,8 @@ public static class SettingsSearchIndex
             t.ShowDockedGalleryWhenUiIsHidden, "Show Open Docked Dock Strip");
         Add(SettingKey.HideDockedGallery, t.HideDockedGallery,
             t.Close, "Hide Close Remove Docked Dock Strip");
+        Add(SettingKey.AutoHideDockedGallery, t.AutoHideDockedGallery,
+            "Auto Hide Autohide Docked Gallery Hover Fade Overlay");
         Add(SettingKey.MotionPhotoBadges, t.ShowMotionPhotoBadges,
             t.MotionPhoto, "Badge Live Photo");
         Add(SettingKey.DockedGalleryItemSize, t.DockedGalleryItemSize,
@@ -133,6 +137,9 @@ public static class SettingsSearchIndex
             t.Grid, t.Uniform, t.UniformToFill, t.Square, t.FillSquare);
         Add(SettingKey.DockedGalleryThumbnailStretch, t.DockedGalleryThumbnailStretch,
             t.Uniform, t.UniformToFill, t.Square, t.FillSquare);
+        Add(SettingKey.GalleryMouseBehavior, t.GalleryMouseBehavior,
+            t.ClickToDragImage, t.NoImageDragging, t.DragToScrollGallery, t.Mouse, t.MouseDrag,
+            "Drag Drop Pan Swipe Flick Click Scrollbar");
         Add(SettingKey.GalleryMouseWheel, t.GalleryMouseWheel,
             t.Mouse, t.MouseWheel, t.Scroll);
 

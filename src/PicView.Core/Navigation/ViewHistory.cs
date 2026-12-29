@@ -1,3 +1,5 @@
+using PicView.Core.FileHandling;
+
 namespace PicView.Core.Navigation;
 
 /// <summary>
@@ -251,12 +253,12 @@ public sealed class ViewHistory(Func<string, bool>? fileExists = null)
 
     /// <summary>
     /// Renames the entries for the file <paramref name="oldPath"/> to <paramref name="newPath"/>, which includes every page
-    /// of a multi-page TIFF, and every page of an archive when the file is the archive. Paths compare ignoring case, and a
+    /// of a multi-page TIFF, and every page of an archive when the file is the archive. Paths compare as <see cref="FilePaths"/> does, and a
     /// path that only contains the old one is not the old one. If that leaves two neighbors for the same thing, they merge,
     /// so the cursor stays on the merged entry and the entries after it are kept.
     /// </summary>
     public void Rename(string oldPath, string newPath) =>
-        RenameMatching(path => string.Equals(path, oldPath, StringComparison.OrdinalIgnoreCase) ? newPath : null);
+        RenameMatching(path => string.Equals(path, oldPath, FilePaths.Comparison) ? newPath : null);
 
     /// <summary>
     /// Moves the entries for the files in <paramref name="oldFolder"/>, subfolders included, to

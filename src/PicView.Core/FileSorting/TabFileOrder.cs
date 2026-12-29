@@ -1,4 +1,5 @@
 using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 using PicView.Core.Models;
 using PicView.Core.Navigation;
 using PicView.Core.Navigation.Interfaces;
@@ -104,6 +105,9 @@ public sealed class TabFileOrder : IDisposable
     private bool _isPairCheckRequested;
     private bool _isRedateRequested;
 
+    // Ends with the next request, so a run that shows a pair hears it while the pair decodes
+    private TaskCompletionSource _askedAgain = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>
     /// The re-sort that runs now, or the last one, which ends once the tab's files are in its directory's File Order.
     /// Their dates may still be read after it, and sort them again; <see cref="Settled"/> waits for those too.
@@ -146,8 +150,8 @@ public sealed class TabFileOrder : IDisposable
     /// Sorts the files the tab browses into its directory's File Order in memory, off the caller's thread, keeping the
     /// Shown File; with a pair shown, the pair at its new place is shown, without a Load. A tab without files changes
     /// nothing, as its next load lists in that order. A tab showing a Single Image sorts its files and shows nothing
-    /// again. Asked again while a re-sort runs, that run sorts once more when it ends, so any number of changes
-    /// meanwhile end in the latest order.
+    /// again. Asked again while a re-sort runs, that run sorts once more without waiting for a pair it shows to decode,
+    /// so any number of changes meanwhile end in the latest order.
     /// </summary>
     /// <param name="reshuffle">Whether files already in a Random order are shuffled again.</param>
     /// <returns>The run, which ends once the files are in the order.</returns>
@@ -165,6 +169,7 @@ public sealed class TabFileOrder : IDisposable
             _isReshuffleRequested |= reshuffle;
             _isPairCheckRequested |= checksPair;
             _isRedateRequested |= redate;
+            _askedAgain.TrySetResult();
             if (!_isResortRunning)
             {
                 _isResortRunning = true;
@@ -201,6 +206,7 @@ public sealed class TabFileOrder : IDisposable
                 _isPairCheckRequested = false;
                 redate = _isRedateRequested;
                 _isRedateRequested = false;
+                _askedAgain = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
 
             try
@@ -230,7 +236,7 @@ public sealed class TabFileOrder : IDisposable
             if (checksPair && _tab.SingleImageType is SingleImageType.None && _tab.PairSettings().ShowsPair &&
                 !IsShowingPairAt(iterator))
             {
-                await iterator.ReloadAsync(clearCache: false).ConfigureAwait(false);
+                await ShowPairAsync(iterator).ConfigureAwait(false);
             }
 
             return;
@@ -252,8 +258,7 @@ public sealed class TabFileOrder : IDisposable
 
         if (_tab.PairSettings().ShowsPair && !IsShowingPairAt(iterator))
         {
-            // As turning Side-by-Side on: the shown file is iterated to again, which shows the pair that holds it
-            await iterator.ReloadAsync(clearCache: false).ConfigureAwait(false);
+            await ShowPairAsync(iterator).ConfigureAwait(false);
             return;
         }
 
@@ -263,6 +268,18 @@ public sealed class TabFileOrder : IDisposable
         if (_tab.Services is { } services && index >= 0 && index < files.Count)
         {
             services.Cache.Preload(_tab.Id, files[index], false, _tab.GetTabCancellation().Token);
+        }
+    }
+
+    // As turning Side-by-Side on: the shown file is iterated to again, which shows the pair that holds it. A re-sort
+    // asked for meanwhile does not wait for the pair to decode: this pair still shows when it is there, unless that
+    // re-sort gave the shown file another one
+    private async Task ShowPairAsync(IImageIterator iterator)
+    {
+        var showing = iterator.ReloadAsync(clearCache: false).AsTask();
+        if (await Task.WhenAny(showing, _askedAgain.Task).ConfigureAwait(false) == showing)
+        {
+            await showing.ConfigureAwait(false);
         }
     }
 
@@ -288,7 +305,7 @@ public sealed class TabFileOrder : IDisposable
         var beside = _tab.SecondaryModel?.FileInfo;
         return partner is { } index
             ? beside is not null &&
-              string.Equals(files[index].FullName, beside.FullName, StringComparison.OrdinalIgnoreCase)
+              string.Equals(files[index].FullName, beside.FullName, FilePaths.Comparison)
             : beside is null;
     }
 

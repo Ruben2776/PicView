@@ -23,6 +23,7 @@
             x:Name="Thumb" />
         <TextBlock
             Classes="txt"
+            FlowDirection="LeftToRight"
             Foreground="{DynamicResource ContextMenuForegroundColor}"
             Text="{CompiledBinding FilePath}" />
     </StackPanel>

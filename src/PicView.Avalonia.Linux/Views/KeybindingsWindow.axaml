@@ -72,9 +72,8 @@
 
                 <TextBlock
                     x:Name="TitleText"
-                    Padding="30,0,0,0"
                     Background="{DynamicResource WindowTitleBackgroundColor}"
-                    Classes="txt"
+                    Classes="txt windowTitle"
                     Foreground="{DynamicResource MainTextColor}"
                     LineHeight="28"
                     Text="{CompiledBinding Translation.ApplicationShortcuts.Value,

@@ -67,10 +67,9 @@
 
             <TextBlock
                 Background="{DynamicResource WindowTitleBackgroundColor}"
-                Classes="txt"
+                Classes="txt windowTitle"
                 Foreground="{DynamicResource MainTextColor}"
                 LineHeight="28"
-                Padding="30,0,0,0"
                 Text="{CompiledBinding Translation.ApplicationShortcuts.Value,
                                        Mode=OneWay}"
                 TextAlignment="Center"

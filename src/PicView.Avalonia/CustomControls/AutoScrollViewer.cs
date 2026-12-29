@@ -5,7 +5,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using PicView.Avalonia.UI;
 using PicView.Core.DebugTools;
 using R3;
@@ -45,7 +44,9 @@ public class AutoScrollViewer : ScrollViewer
     protected override Type StyleKeyOverride => typeof(AutoScrollViewer);
 
     private readonly Subject<bool> _autoScrollingSubject = new();
-    private DisposableBag _disposables;
+
+    // The window the viewer is shown in, followed while attached
+    private Window? _window;
 
     /// <summary>
     /// Defines the <see cref="CanScrollUp"/> property.
@@ -235,18 +236,10 @@ public class AutoScrollViewer : ScrollViewer
                         break;
                 }
             }, DebugHelper.LogError<(AutoScrollViewer Self, Views.UC.Decorations.AutoScrollSign? Sign)>(
-                nameof(AutoScrollViewer), nameof(OnApplyTemplate)))
-            .AddTo(ref _disposables);
+                nameof(AutoScrollViewer), nameof(OnApplyTemplate)));
 
         // Handle all types of focus loss events to end auto-scrolling
         LostFocus += (_, _) => IsAutoScrolling = false;
-        // End auto-scrolling when parent window loses focus
-        var parentWindow = this.GetVisualAncestors().OfType<Window>().FirstOrDefault();
-        if (parentWindow != null)
-        {
-            parentWindow.Deactivated += (_, _) => IsAutoScrolling = false;
-        }
-
         ScrollChanged += (_, _) => _autoScrollingSubject.OnNext(IsAutoScrolling);
     }
 
@@ -304,8 +297,7 @@ public class AutoScrollViewer : ScrollViewer
         Observable.Interval(TimeSpan.FromMilliseconds(16))
             .TakeUntil(_autoScrollingSubject.Where(isScrolling => !isScrolling))
             .Subscribe(this, static (_, self) => self.PerformAutoScroll(),
-                DebugHelper.LogError<AutoScrollViewer>(nameof(AutoScrollViewer), nameof(PerformAutoScroll)))
-            .AddTo(ref _disposables);
+                DebugHelper.LogError<AutoScrollViewer>(nameof(AutoScrollViewer), nameof(PerformAutoScroll)));
     }
 
     /// <summary>
@@ -348,13 +340,11 @@ public class AutoScrollViewer : ScrollViewer
     /// <returns>The scroll direction.</returns>
     private CanScrollDirection CanScroll()
     {
-        if (Extent.Height > Viewport.Height && VerticalScrollBarVisibility != ScrollBarVisibility.Disabled &&
-            VerticalScrollBarVisibility != ScrollBarVisibility.Hidden)
+        if (Extent.Height > Viewport.Height && VerticalScrollBarVisibility != ScrollBarVisibility.Disabled)
         {
             return CanScrollDirection.Vertical;
         }
-        if (Extent.Width > Viewport.Width && HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled &&
-            HorizontalScrollBarVisibility != ScrollBarVisibility.Hidden)
+        if (Extent.Width > Viewport.Width && HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled)
         {
             return CanScrollDirection.Horizontal;
         }
@@ -362,12 +352,28 @@ public class AutoScrollViewer : ScrollViewer
     }
 
     /// <summary>
-    /// Disposes of the disposables when the control is detached from the visual tree.
+    /// Follows the window the viewer is shown in, to end auto-scrolling when it loses focus.
+    /// </summary>
+    /// <param name="e">The event data.</param>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _window = TopLevel.GetTopLevel(this) as Window;
+        _window?.Deactivated += OnWindowDeactivated;
+    }
+
+    /// <summary>
+    /// Ends auto-scrolling and lets go of the window. The viewer can be shown again, as when its tab is selected again,
+    /// without its template being applied again, so what that set up is kept.
     /// </summary>
     /// <param name="e">The event data.</param>
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        _disposables.Dispose();
+        _window?.Deactivated -= OnWindowDeactivated;
+        _window = null;
+        IsAutoScrolling = false;
     }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => IsAutoScrolling = false;
 }

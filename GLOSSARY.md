@@ -83,6 +83,10 @@ _Avoid_: Pinned, attached, side panel
 Which of a Main Window's bars show, their heights, and whether the hover bar may show. Derived from the window's own three interface settings and its Window Mode: fullscreen hides every bar; otherwise the titlebar follows the interface setting, the bottom bar shows only when the interface shows and its setting is on, and the hover bar may show when its setting is on and no bottom bar shows. The window derives it; nothing sets it.
 _Avoid_: UI shown, hidden UI, toggle UI (as a state)
 
+**Interface Direction**:
+The direction the interface is laid out in, that of PicView's language: right to left in Hebrew, Arabic and Persian. The image, the gallery, the bottom bar, the hover bar and the sides a Tool Window docks at keep their real sides.
+_Avoid_: mirroring, RTL mode
+
 **Toolbar Button**:
 Something the bottom bar can show, described by one catalog entry and saved in the layout by its id.
 _Avoid_: Tool, toolbar item
@@ -224,8 +228,11 @@ The number of files at which a tab hides its gallery: a tab whose file list has 
 _Avoid_: Gallery threshold, max gallery size, `HideGalleryAtFileCount` (in prose)
 
 **Docked Gallery**:
-The strip of thumbnails along one edge of a Main Window, top, bottom, left or right, beside the image.
+The strip of thumbnails along one edge of a **Main Window**, top, bottom, left or right. It sits beside the image unless **Auto-hide Docked Gallery** is on.
 _Avoid_: Bottom gallery, gallery bar
+
+**Auto-hide Docked Gallery**:
+An **App Setting**, off by default, that shows the **Docked Gallery** over the image while the pointer is near its edge. The strip takes no **Reserved Space** and fading it out leaves the tab's **Gallery Mode** unchanged.
 
 **Expanded Gallery**:
 The gallery filling the Main Window in place of the image. While it is shown, the window is in the Gallery Input Mode, which gives the arrows, `Confirm` and `Cancel` their gallery meanings.
@@ -234,6 +241,14 @@ _Avoid_: Full gallery, fullscreen gallery
 **Gallery Items**:
 The thumbnails a tab's gallery shows: one for each file the tab browses, always in the order of its file list. They change only when that list changes, which a re-sort does too, or when the tab enters a Main Window whose gallery look needs taller thumbnails than they were loaded at, which loads them again at the new height, once. A tab keeps them while it shows a Single Image, and a gallery that is closed when its tab moves to another folder drops them and loads the new folder when it opens.
 _Avoid_: Thumbnails list, gallery list
+
+**Gallery Item Drag**:
+Dragging a Gallery Item out of PicView with the left mouse button, which gives the folder or app it is dropped on a copy of the item's file as it is on disk, without edits that are not saved. The item's image follows the pointer, see-through. Items can be dragged in the Docked Gallery and in the Expanded Gallery's Grid, and only while the Gallery Mouse Behavior is Click to drag image; Masonry and Rows have no drag. It takes one item at a time and never moves the file, and no Main Window reacts to it, not even one it is dropped on.
+_Avoid_: File drag, drag to desktop, drag to Explorer, drag preview (that shows a file dragged into PicView)
+
+**Gallery Mouse Behavior**:
+An App Setting for what the left mouse button does on Gallery Items. Click to drag image, the default, opens an item with a click, on the release in the Docked Gallery and Grid and on the press in Masonry and Rows, and dragging one is a Gallery Item Drag, except in Masonry and Rows, which have no drag. No image dragging opens an item on the press, and nothing can be dragged out. Drag to scroll the gallery scrolls the gallery as it is dragged, gliding on after a flick, and opens an item with a click, on the release, unless that press scrolled the gallery or stopped its glide; nothing can be dragged out, and the gallery shows no scrollbar, so a Docked Gallery is thinner by the scrollbar's size. Finger and pen don't follow it: they scroll and tap as usual in all three options.
+_Avoid_: Gallery click mode, pan mode
 
 **Thumbnail Stretch**:
 How a gallery's thumbnails are shaped and filled. Uniform shows each whole image in its own proportions, Uniform to Fill fills the thumbnail and crops what spills over, Square shows the whole image inside a square, and Fill Square fills a square and crops what spills over. The Docked Gallery and the Expanded Gallery each have their own. It is a Window Setting, so each Main Window has its own two.
@@ -330,11 +345,11 @@ The setting that lets an image scale past its native pixel size to fill the Avai
 _Avoid_: Stretch, upscale
 
 **Reserved Space**:
-The parts of the window that are not the image: titlebar, tab strip, bottom bar, a Docked Gallery and every Docked Tool Window. It is taken away before the image is fitted. The tab strip is part of it only while the window has two or more tabs, so the window is fitted again whenever the strip shows or hides, with AutoFit on or off.
+The room set aside before fitting the image for the titlebar, tab strip, bottom bar, every **Docked** **Tool Window** and the **Docked Gallery** when **Auto-hide Docked Gallery** is off. The tab strip is part of it only while the window has two or more tabs, so the window is fitted again whenever the strip shows or hides, with **AutoFit** on or off.
 _Avoid_: UI size, chrome, container
 
 **Unused Space**:
-The width a Main Window has beyond what the image uses when its width is not limited: the image at the scale its height gives it, with the scrollbar and a Docked Gallery at the side. With AutoFit, the width of the Work Area, less the Screen Margin, beyond the window AutoFit would size with no Docked Tool Window. A Docked Tool Window with a docked width takes it.
+The width a Main Window has beyond what the image uses when its width is not limited, including the scrollbar and any **Reserved Space** for a **Docked Gallery** at the side. With AutoFit, the width of the Work Area, less the Screen Margin, beyond the window AutoFit would size with no Docked Tool Window. A Docked Tool Window with a docked width takes it.
 _Avoid_: Free space, empty space, leftover width
 
 **Available Area**:
@@ -344,6 +359,10 @@ _Avoid_: Max size, container size
 **Work Area**:
 The part of a window's own screen that the taskbar, dock and menu bar leave free. Each window uses the screen it is on now, so windows on different monitors fit and center independently.
 _Avoid_: Monitor size, screen size, working area
+
+**Window System**:
+What draws PicView's windows on a Linux desktop: X11 or Wayland. PicView uses Wayland when the desktop does, unless the user chose X11 in the settings, which counts from the next start. On Wayland a program cannot place its windows, so remembered positions and Stay Centered need X11.
+_Avoid_: Display server, compositor, backend
 
 **Stay Centered**:
 The setting that keeps an AutoFit window centered in its Work Area as it changes size. With it off, the window keeps its own center as it resizes. It is a Window Setting, so each Main Window has its own; the Settings window edits that of the Active Main Window.

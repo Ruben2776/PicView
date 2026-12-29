@@ -9,7 +9,6 @@ using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.ImageHandling;
 using PicView.Avalonia.Navigation;
 using PicView.Core.Config;
-using PicView.Core.DebugTools;
 using PicView.Core.FileHandling;
 using PicView.Core.Navigation;
 using PicView.Core.Sizing;
@@ -30,6 +29,11 @@ public static class DragAndDropManager
 
     public static async ValueTask Drop(DragEventArgs e, MainWindow mainWindow)
     {
+        if (GalleryItemDrag.IsRunning)
+        {
+            return;
+        }
+
         RemoveDragDropView(mainWindow);
 
         var files = e.DataTransfer.TryGetFiles();
@@ -85,6 +89,12 @@ public static class DragAndDropManager
 
     public static async ValueTask DragEnter(DragEventArgs e, MainWindow mainWindow)
     {
+        // An item dragged out of a gallery is for other programs, so no Main Window reacts to it
+        if (GalleryItemDrag.IsRunning)
+        {
+            return;
+        }
+
         var files = e.DataTransfer.TryGetFiles();
         if (files is not null)
         {

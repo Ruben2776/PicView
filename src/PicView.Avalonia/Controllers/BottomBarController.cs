@@ -104,10 +104,11 @@ public class BottomBarController(BottomBar view) : IDisposable
         UpdateGripSpace();
     }
 
-    internal Button? PreviousButton => FindButton(ToolbarButtonIds.Previous);
-    internal Button? NextButton => FindButton(ToolbarButtonIds.Next);
-    internal Button? RotateLeftButton => FindButton(ToolbarButtonIds.RotateLeft);
-    internal Button? RotateRightButton => FindButton(ToolbarButtonIds.RotateRight);
+    /// <summary>
+    /// The button last clicked whose <see cref="ToolbarButtonEntry.KeepsCursor"/> is set, for
+    /// <see cref="ClickedButton.BottomBar"/>. It may since have been removed or moved to the overflow menu.
+    /// </summary>
+    internal Button? LastClickedButton { get; private set; }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e) => MoveWindow(e);
 
@@ -184,13 +185,25 @@ public class BottomBarController(BottomBar view) : IDisposable
 
     /// <summary>
     /// Keeps the buttons from running their commands while they are being edited, whether clicked, pressed with the
-    /// keyboard or repeated.
+    /// keyboard or repeated. Otherwise remembers a button that keeps the cursor, before its command runs.
     /// </summary>
     private void OnButtonClick(object? sender, RoutedEventArgs e)
     {
-        if (_isEditingButtons && !ReferenceEquals(e.Source, view.OverflowButton))
+        if (_isEditingButtons)
         {
-            e.Handled = true;
+            if (!ReferenceEquals(e.Source, view.OverflowButton))
+            {
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        if (e.Source is Button button && ToolbarButtonFactory.EntryOf(button) is { KeepsCursor: true } &&
+            view.DataContext is MainWindowViewModel vm)
+        {
+            LastClickedButton = button;
+            vm.ClickedButton = ClickedButton.BottomBar;
         }
     }
 

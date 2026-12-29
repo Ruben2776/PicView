@@ -83,6 +83,9 @@ public sealed class ExtraSettings
     public BindableReactiveProperty<int> ImageScalingIndex { get; } =
         new(Settings.ImageScaling.IsScalingSetToNearestNeighbor ? 1 : 0);
 
+    /// <summary>The window system PicView starts with on Linux, the index of <see cref="LinuxWindowSystem"/>.</summary>
+    public BindableReactiveProperty<int> WindowSystemIndex { get; } = new((int)Settings.WindowProperties.WindowSystem);
+
     /// <summary>The code of the language.</summary>
     public BindableReactiveProperty<string> UserLanguage { get; } =
         new(Settings.UIProperties.UserLanguage, StringComparer.OrdinalIgnoreCase);
@@ -134,6 +137,9 @@ public sealed class ExtraSettings
         save.WriteChoiceThrough(WindowBackdropIndex,
             value => WindowBackdrops.Write(Settings.Theme, (WindowBackdrop)value),
             static value => Enum.IsDefined((WindowBackdrop)value));
+        save.WriteChoiceThrough(WindowSystemIndex,
+            value => Settings.WindowProperties.WindowSystem = (LinuxWindowSystem)value,
+            static value => Enum.IsDefined((LinuxWindowSystem)value));
         // A color picked by hand is kept, not matched to the system accent again on the next start
         save.WriteThrough(ColorThemeIndex, value =>
         {

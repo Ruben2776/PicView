@@ -14,6 +14,12 @@ public static class ImageTitleFormatter
     private const int NormalZoomLevel = 100;
     private const int NoZoomLevel = 0;
     private const string AppNameSuffix = " - " + StringExtensions.AppName;
+
+    /// <summary>
+    /// What comes before an image's size. After a Hebrew or Arabic word the width would be ordered with that word,
+    /// apart from the height, as in "x 300 400". A left-to-right mark, which is invisible, keeps the size together.
+    /// </summary>
+    private static string SizeStart => TranslationManager.IsRightToLeft ? " (\u200E" : " (";
     
     /// <summary>
     /// Generates window title strings based on provided image and display-related metadata.
@@ -40,7 +46,7 @@ public static class ImageTitleFormatter
         sb.Append(info.FileCount);
         sb.Append(' ');
         sb.Append(info.FileCount == 1 ? TranslationManager.Translation?.File : TranslationManager.Translation?.Files);
-        sb.Append(" (");
+        sb.Append(SizeStart);
         sb.Append(info.Width);
         sb.Append(" x ");
         sb.Append(info.Height);
@@ -55,14 +61,15 @@ public static class ImageTitleFormatter
 
         var details = sb.AsSpan();
         var name = info.FileInfo.Name;
-        var baseTitle = string.Concat(displayName, details);
-        var fullTitle = string.Concat(displayName, details, AppNameSuffix);
+        var shownName = LeftToRightText.Isolate(displayName);
+        var baseTitle = string.Concat(shownName, details);
+        var fullTitle = string.Concat(shownName, details, AppNameSuffix);
 
         // The full-path title is the base title with the name replaced by the path. When the title starts with the
         // name and the details do not hold it too, that is the path followed by the details, with nothing to search
         var filePathTitle = string.Equals(displayName, name, StringComparison.Ordinal) &&
                             !details.Contains(name, StringComparison.Ordinal)
-            ? string.Concat(info.FileInfo.FullName, details)
+            ? string.Concat(LeftToRightText.Isolate(info.FileInfo.FullName), details)
             : baseTitle.Replace(name, info.FileInfo.FullName);
 
         return new WindowTitles
@@ -86,10 +93,10 @@ public static class ImageTitleFormatter
         using var sb = ZString.CreateStringBuilder(true);
 
         // First image details
-        var firstName = first.FileInfo.Name;
-        var secondName = second.FileInfo.Name;
+        var firstName = LeftToRightText.Isolate(first.FileInfo.Name);
+        var secondName = LeftToRightText.Isolate(second.FileInfo.Name);
         sb.Append(firstName);
-        sb.Append(" (");
+        sb.Append(SizeStart);
         sb.Append(first.Width);
         sb.Append(" x ");
         sb.Append(first.Height);
@@ -103,7 +110,7 @@ public static class ImageTitleFormatter
         // Second image details
         var secondNameStart = sb.Length;
         sb.Append(secondName);
-        sb.Append(" (");
+        sb.Append(SizeStart);
         sb.Append(second.Width);
         sb.Append(" x ");
         sb.Append(second.Height);
@@ -134,9 +141,9 @@ public static class ImageTitleFormatter
         // The full-path title is the base title with each name swapped for its path. The names sit where they were
         // appended, so the title is put together around them in one go, with nothing to search for
         var filePathTitle = string.Concat(
-            first.FileInfo.FullName,
+            LeftToRightText.Isolate(first.FileInfo.FullName),
             title[firstName.Length..secondNameStart],
-            second.FileInfo.FullName,
+            LeftToRightText.Isolate(second.FileInfo.FullName),
             title[(secondNameStart + secondName.Length)..]);
 
         return new WindowTitles
@@ -167,8 +174,8 @@ public static class ImageTitleFormatter
         using var sb = ZString.CreateStringBuilder(true);
 
         // Build the base title (common parts)
-        sb.Append(name);
-        sb.Append(" (");
+        sb.Append(LeftToRightText.Isolate(name));
+        sb.Append(SizeStart);
         sb.Append(width);
         sb.Append(" x ");
         sb.Append(height);

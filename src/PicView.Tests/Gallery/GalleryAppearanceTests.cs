@@ -58,6 +58,22 @@ public class GalleryAppearanceTests
             GalleryAppearance.For(GalleryMode.Docked, GalleryDockPosition.Left, inputs).Extent);
     }
 
+    [Theory]
+    [InlineData(GalleryDockPosition.Top, 80 + 2)]
+    [InlineData(GalleryDockPosition.Bottom, 80 + 2)]
+    [InlineData(GalleryDockPosition.Left, 80 + 1)]
+    [InlineData(GalleryDockPosition.Right, 80 + 1)]
+    public void For_ScrollBarHidden_TheStripHasNoRoomForIt(GalleryDockPosition dock, double extent)
+    {
+        var inputs = Inputs with { HidesScrollBar = true };
+
+        Assert.Equal(extent, GalleryAppearance.For(GalleryMode.Docked, dock, inputs).Extent);
+        Assert.Equal(extent, GalleryAppearance.For(GalleryMode.Expanded, dock, inputs).DockedExtent);
+        Assert.True(GalleryAppearance.For(GalleryMode.Expanded, dock, inputs).HidesScrollBar);
+        Assert.Equal(GalleryAppearance.For(GalleryMode.Closed, dock, Inputs),
+            GalleryAppearance.For(GalleryMode.Closed, dock, inputs));
+    }
+
     [Fact]
     public void For_Expanded_FillsTheParent()
     {

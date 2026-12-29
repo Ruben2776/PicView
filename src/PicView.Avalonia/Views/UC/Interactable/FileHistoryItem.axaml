@@ -104,11 +104,12 @@
                     <TextBlock
                         Classes="txt txtHover"
                         IsVisible="{Binding !IsPinned.Value}"
-                        Padding="5,0,2,0"
+                        Margin="5,0,2,0"
                         Text="{Binding Index.Value}" />
                     <TextBlock
                         Classes="txt txtHover"
-                        Padding="5,0,0,0"
+                        FlowDirection="LeftToRight"
+                        Margin="5,0,0,0"
                         Text="{Binding FileName.Value}" />
                 </StackPanel>
             </Button>

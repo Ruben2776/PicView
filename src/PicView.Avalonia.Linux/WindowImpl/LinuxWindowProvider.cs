@@ -5,6 +5,7 @@ using PicView.Avalonia.Linux.PlatformUpdate;
 using PicView.Avalonia.Linux.Printing;
 using PicView.Avalonia.Linux.Views;
 using PicView.Avalonia.Printing;
+using PicView.Avalonia.Views.Main;
 using PicView.Core.Config;
 using PicView.Core.Update;
 using PicView.Core.ViewModels;
@@ -21,7 +22,7 @@ public class LinuxWindowProvider : IWindowProvider
 
     public Window CreateBatchResizeWindow() => new BatchResizeWindow();
     
-    public Window CreateFileAssociationsWindow() => null!;
+    public Window CreateFileAssociationsWindow() => new FileAssociationWindow();
 
 
     public Window CreateCropWindow(MainWindowViewModel vm) => new CropWindow(vm);

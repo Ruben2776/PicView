@@ -180,6 +180,89 @@ public class GalleryViewTests
         });
     }
 
+    // The tab and its gallery live on in the other window, which shows them in a view of its own
+    [AvaloniaFact]
+    public void MovedToAnotherWindow_ViewLeftBehind_StopsFollowingTheGallery()
+        => WithLoadedNavigableView((window, vm, tab, view) =>
+        {
+            vm.WindowTabs.CreateTab();
+            var other = new TestMainWindow(new NoOpModeAdapter());
+            var otherVm = new MainWindowViewModel(vm.Core, vm.Core.Translation, vm.Core.AppSettings,
+                vm.Core.GallerySettings);
+            other.DataContext = otherVm;
+            otherVm.WindowTabs.SetViewFactory(new TabViews(other));
+            var applied = ModesAppliedBy(view);
+
+            Assert.True(vm.WindowTabs.MoveTab(tab, otherVm.WindowTabs));
+            window.Content = null;
+            TabViewsHarness.Settle(window);
+            otherVm.WindowSettings.Gallery.DockedGalleryItemSize.Value = 120;
+            TabViewsHarness.Settle(window);
+            tab.Gallery.Switcher.ToggleExpanded();
+            TabViewsHarness.Settle(window);
+
+            Assert.Equal(120, otherVm.WindowSettings.Gallery.DockedGalleryItemSize.Value);
+            Assert.Equal(GalleryMode.Expanded, tab.Gallery.ShownMode.Value);
+            Assert.Empty(applied);
+            other.Close();
+        });
+
+    // A tab can be closed or moved before the window has laid out its view
+    [AvaloniaFact]
+    public void DisposedBeforeItLoads_DoesNotFollowTheGalleryOnceLoaded()
+        => TabViewsHarness.WithWindow((window, vm, tab) =>
+        {
+            Settings.Animation!.DisableGalleryAnimation = true;
+            var nav = DockedNavigableView(vm, tab);
+            var applied = ModesAppliedBy(nav.GalleryView);
+            nav.Dispose();
+
+            window.Content = nav;
+            TabViewsHarness.Settle(window);
+            Assert.True(nav.GalleryView.IsLoaded);
+            tab.Gallery.Switcher.ToggleExpanded();
+            TabViewsHarness.Settle(window);
+
+            Assert.Empty(applied);
+        });
+
+    // Closing to docked applies the docked look once the tween ends
+    [AvaloniaFact]
+    public void DisposedDuringAnAnimation_AppliesNothingMore()
+        => WithShownExpandedGallery(GalleryDisplayMode.Grid, (_, window, view, _) =>
+        {
+            ((TabViewModel)view.DataContext!).Gallery.Switcher.ToggleExpanded();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(view.IsInAnimation);
+            var applied = ModesAppliedBy(view);
+
+            view.Dispose();
+            WaitForAnimation(window, view);
+
+            Assert.Empty(applied);
+        });
+
+    // Selecting another tab only detaches the view, which is kept for when its tab is selected again
+    [AvaloniaFact]
+    public void Detached_StillFollowsItsTabsGallery()
+        => WithLoadedNavigableView((window, _, tab, view) =>
+        {
+            var nav = window.Content;
+            var applied = ModesAppliedBy(view);
+
+            window.Content = null;
+            TabViewsHarness.Settle(window);
+            tab.Gallery.Switcher.ToggleExpanded();
+            TabViewsHarness.Settle(window);
+            Assert.Equal([GalleryMode.Expanded], applied);
+
+            window.Content = nav;
+            TabViewsHarness.Settle(window);
+            tab.Gallery.Switcher.ToggleExpanded();
+            TabViewsHarness.Settle(window);
+            Assert.Equal([GalleryMode.Expanded, GalleryMode.Docked], applied);
+        });
+
     [AvaloniaFact]
     public void CroppedAndBack_NavigableView_StillFollowsItsTabsGallery()
     {
@@ -404,6 +487,91 @@ public class GalleryViewTests
             Assert.True(panel.Bounds.Width > 0);
             Assert.Equal(panel.Bounds.Width, view.GetExpandedWrapWidth(appearance), 1e-6);
         }, renderScaling);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    public void GetExpandedWrapWidth_ScrollBarHidden_EqualsThePanelsWidth(double renderScaling)
+    {
+        Settings.Gallery.GalleryMouseBehavior = GalleryMouseBehavior.DragToScroll;
+        WithShownExpandedGallery(GalleryDisplayMode.Masonry, (_, _, view, panel) =>
+        {
+            var appearance = ((TabViewModel)view.DataContext!).Gallery.Appearance.Value;
+            var scrollViewer = panel.FindAncestorOfType<ScrollViewer>()!;
+            Assert.Equal(ScrollBarVisibility.Hidden, scrollViewer.VerticalScrollBarVisibility);
+            Assert.True(panel.Bounds.Width > 0);
+            Assert.Equal(panel.Bounds.Width, view.GetExpandedWrapWidth(appearance), 1e-6);
+        }, renderScaling);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(GalleryDockPosition.Top, 22)]
+    [InlineData(GalleryDockPosition.Bottom, 22)]
+    [InlineData(GalleryDockPosition.Left, 30)]
+    [InlineData(GalleryDockPosition.Right, 30)]
+    public void DragToScroll_Docked_HidesTheBarAndKeepsTheItemsSize(GalleryDockPosition dock, double scrollBar)
+    {
+        WithShownDockedGallery((core, window, view, panel) =>
+        {
+            var horizontal = dock is GalleryDockPosition.Top or GalleryDockPosition.Bottom;
+            WindowGalleryOf(view).DockPosition.Value = dock;
+            RenderFrame(window);
+            double Extent() => horizontal ? view.Height : view.Width;
+            double ItemThickness()
+            {
+                var item = panel.RealizedItems[0].Element!;
+                return horizontal ? item.Bounds.Height : item.Bounds.Width;
+            }
+
+            var extent = Extent();
+            var thickness = ItemThickness();
+            Assert.True(thickness > 0);
+
+            core.GallerySettings.GalleryMouseBehaviorIndex.Value = (int)GalleryMouseBehavior.DragToScroll;
+            RenderFrame(window);
+
+            var scrollViewer = panel.FindAncestorOfType<ScrollViewer>()!;
+            Assert.Equal(extent - scrollBar, Extent());
+            Assert.Equal(ScrollBarVisibility.Hidden,
+                horizontal
+                    ? scrollViewer.HorizontalScrollBarVisibility
+                    : scrollViewer.VerticalScrollBarVisibility);
+            Assert.Equal(thickness, ItemThickness());
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(GalleryDockPosition.Top)]
+    [InlineData(GalleryDockPosition.Bottom)]
+    [InlineData(GalleryDockPosition.Left)]
+    [InlineData(GalleryDockPosition.Right)]
+    public void DragToScroll_SwitchedBackToDragImage_ShowsTheBarAndItsRoomAgain(GalleryDockPosition dock)
+    {
+        WithShownDockedGallery((core, window, view, panel) =>
+        {
+            var horizontal = dock is GalleryDockPosition.Top or GalleryDockPosition.Bottom;
+            WindowGalleryOf(view).DockPosition.Value = dock;
+            RenderFrame(window);
+            var scrollViewer = panel.FindAncestorOfType<ScrollViewer>()!;
+            (ScrollBarVisibility Bar, double Thickness) Strip() => horizontal
+                ? (scrollViewer.HorizontalScrollBarVisibility, view.Bounds.Height)
+                : (scrollViewer.VerticalScrollBarVisibility, view.Bounds.Width);
+
+            var before = Strip();
+            Assert.Equal(ScrollBarVisibility.Visible, before.Bar);
+
+            core.GallerySettings.GalleryMouseBehaviorIndex.Value = (int)GalleryMouseBehavior.DragToScroll;
+            RenderFrame(window);
+            Assert.Equal(ScrollBarVisibility.Hidden, Strip().Bar);
+            Assert.True(Strip().Thickness < before.Thickness);
+
+            core.GallerySettings.GalleryMouseBehaviorIndex.Value = (int)GalleryMouseBehavior.DragImage;
+            RenderFrame(window);
+
+            Assert.Equal(before, Strip());
+        });
     }
 
     [AvaloniaFact]
@@ -766,6 +934,36 @@ public class GalleryViewTests
             var nav = (NavigableView)tab.CurrentView.Value!;
             test(tab, nav, nav.GalleryView.FindControl<NavigateAbleItemsViewer>("GalleryItemsControl")!);
         });
+
+    // The navigable view of a tab that shows an image, loaded in the window with its gallery docked and not animated
+    private static void WithLoadedNavigableView(
+        Action<TestMainWindow, MainWindowViewModel, TabViewModel, GalleryView> test) =>
+        TabViewsHarness.WithWindow((window, vm, tab) =>
+        {
+            Settings.Animation!.DisableGalleryAnimation = true;
+            var nav = DockedNavigableView(vm, tab);
+            window.Content = nav;
+            TabViewsHarness.Settle(window);
+            Assert.True(nav.GalleryView.IsLoaded);
+
+            test(window, vm, tab, nav.GalleryView);
+        });
+
+    private static NavigableView DockedNavigableView(MainWindowViewModel vm, TabViewModel tab)
+    {
+        tab.Display(TabViewsHarness.BitmapModel("a.jpg"));
+        tab.Gallery.Initialize(vm.GallerySettings);
+        tab.Gallery.Switcher.Start(docked: true);
+        return Assert.IsType<NavigableView>(TabViewsHarness.ViewOf(tab));
+    }
+
+    // The mode of each appearance the view applies from here on
+    private static List<GalleryMode> ModesAppliedBy(GalleryView view)
+    {
+        var applied = new List<GalleryMode>();
+        view.AppearanceApplied += appearance => applied.Add(appearance.Mode);
+        return applied;
+    }
 
     private static void WithTab(Func<MainWindowViewModel, TabViewModel> tabOf,
         Action<TabViewModel, MainWindowViewModel> test) =>

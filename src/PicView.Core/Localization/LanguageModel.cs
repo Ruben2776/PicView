@@ -44,6 +44,7 @@ public class LanguageModel
     public string? Authors { get; set; }
     public string? Auto { get; set; }
     public string? AutoFitWindow { get; set; }
+    public string? AutoHideDockedGallery { get; set; }
     public string? AutoPlayMotionPhotos { get; set; }
 
     /// <summary>Whether a GPano 360° panorama is opened as a sphere without being asked.</summary>
@@ -74,6 +75,7 @@ public class LanguageModel
     public string? Clarity { get; set; }
     public string? Clear { get; set; }
     public string? ClearEffects { get; set; }
+    public string? ClickToDragImage { get; set; }
     public string? ClipboardImage { get; set; }
     public string? Close { get; set; }
     public string? CloseApp { get; set; }
@@ -162,6 +164,7 @@ public class LanguageModel
     public string? Dpi { get; set; }
     public string? DragFileTo { get; set; }
     public string? DragImage { get; set; }
+    public string? DragToScrollGallery { get; set; }
     public string? DropToLoad { get; set; }
     public string? DuplicateFile { get; set; }
     public string? Edit { get; set; }
@@ -182,6 +185,7 @@ public class LanguageModel
     public string? File { get; set; }
     public string? FileAlreadyExists { get; set; }
     public string? FileAssociations { get; set; }
+    public string? FileAssociationsNeedInstall { get; set; }
     public string? FileConversion { get; set; }
     public string? FileCopy { get; set; }
     public string? FileCopyPath { get; set; }
@@ -227,6 +231,7 @@ public class LanguageModel
     public string? FullPath { get; set; }
     public string? Fullscreen { get; set; }
     public string? GalleryDisplayMode { get; set; }
+    public string? GalleryMouseBehavior { get; set; }
     public string? GalleryMouseWheel { get; set; }
     public string? GallerySettings { get; set; }
     public string? Gamma { get; set; }
@@ -335,6 +340,7 @@ public class LanguageModel
     public string? NoChange { get; set; }
     public string? NoConversion { get; set; }
     public string? NoImage { get; set; }
+    public string? NoImageDragging { get; set; }
     public string? NoImages { get; set; }
     public string? NoLocation { get; set; }
     public string? None { get; set; }
@@ -595,6 +601,8 @@ public class LanguageModel
     public string? WindowManagement { get; set; }
     public string? WindowMargin { get; set; }
     public string? WindowScaling { get; set; }
+    public string? WindowSystem { get; set; }
+    public string? WindowSystemAppliesNextStart { get; set; }
     public string? Zoom { get; set; }
     public string? ZoomIn { get; set; }
     public string? ZoomOut { get; set; }

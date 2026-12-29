@@ -7,7 +7,7 @@
 - **Platforms**: `x64` and `arm64` only — all projects specify `<Platforms>x64;arm64</Platforms>`.
 - **AOT**: The project is configured for Native AOT (`PublishAot`, `Trimming=full`, `IsAotCompatible`). Keep code AOT-compatible (no reflection-heavy patterns).
 - **Directory.Build.props** (solution root) sets shared properties: `Nullable=enable`, and version info.
-- **Linux W.I.P** Linux version has not been released nor tested yet.
+- **Linux**: supported on X11 and Wayland. [docs/linux.md](docs/linux.md) has the packages, what they need and what differs on Wayland. `PicView.Avalonia.Linux` cannot be referenced by the tests, so logic that needs a test goes in `PicView.Core.Linux` or the shared projects.
 
 ### Building the test project only (recommended on Windows)
 

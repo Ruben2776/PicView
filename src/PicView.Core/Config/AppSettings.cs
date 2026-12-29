@@ -115,6 +115,11 @@ public class WindowProperties
     public bool EscLeavesFullscreen { get; set; } = true;
 
     /// <summary>
+    /// The window system PicView starts with on Linux. Read once, before the first window.
+    /// </summary>
+    public LinuxWindowSystem WindowSystem { get; set; } = LinuxWindowSystem.Automatic;
+
+    /// <summary>
     /// Determines whether the window remains centered on the screen.
     /// </summary>
     /// <remarks>
@@ -335,6 +340,9 @@ public class Gallery
     /// </summary>
     public bool IsGalleryDocked { get; set; } = false;
 
+    /// <summary>Show the Docked Gallery over the image only while the pointer is near its edge.</summary>
+    public bool AutoHideDockedGallery { get; set; } = false;
+
     /// <summary>
     /// The edge every Docked Gallery sits at.
     /// </summary>
@@ -376,6 +384,11 @@ public class Gallery
     public double LineSpacing { get; set; } = 20;
 
     public GalleryMouseWheel GalleryMouseWheelBehavior { get; set; } = GalleryMouseWheel.Scroll;
+
+    /// <summary>
+    /// What the left mouse button does in the gallery.
+    /// </summary>
+    public GalleryMouseBehavior GalleryMouseBehavior { get; set; } = GalleryMouseBehavior.DragImage;
 
     /// <summary>
     /// The number of files at which a tab hides its gallery: a tab whose file list has this many files or more shows

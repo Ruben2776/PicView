@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Core.ViewModels;
@@ -11,6 +12,8 @@ public partial class ImageInfoWindow : GenericWindow, IToolWindowShell
     {
         DataContext = viewModel;
         InitializeComponent();
+        ThemeManager.ApplyBackdrop(this, ParentBorder);
+        WindowEdgeResizing.Attach(this);
     }
 
     public Control? ToolView

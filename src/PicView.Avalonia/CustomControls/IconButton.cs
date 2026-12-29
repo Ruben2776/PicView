@@ -50,6 +50,12 @@ public class IconButton : Button
     public static readonly StyledProperty<Thickness> IconMarginProperty =
         AvaloniaProperty.Register<IconButton, Thickness>(nameof(IconMargin));
 
+    /// <summary>
+    /// Defines the <see cref="IsIconDirectional"/> property.
+    /// </summary>
+    public static readonly StyledProperty<bool> IsIconDirectionalProperty =
+        AvaloniaProperty.Register<IconButton, bool>(nameof(IsIconDirectional));
+
     // --- Internal Controls & State ---
 
     private readonly Image _iconImage;
@@ -133,6 +139,17 @@ public class IconButton : Button
         set => SetValue(IconMarginProperty, value);
     }
 
+    /// <summary>
+    /// Gets or sets whether the icon points where the button goes in the interface, as the Back arrow of the settings
+    /// does, so it is mirrored in a right to left interface. Any other icon looks the same in every language: a turning
+    /// arrow, a logo, and the arrows to the next and previous image, which match the arrow keys.
+    /// </summary>
+    public bool IsIconDirectional
+    {
+        get => GetValue(IsIconDirectionalProperty);
+        set => SetValue(IsIconDirectionalProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -162,6 +179,10 @@ public class IconButton : Button
             _iconImage.Margin = IconMargin;
             _pathIcon.Margin = IconMargin;
         }
+        else if (change.Property == IsIconDirectionalProperty || change.Property == FlowDirectionProperty)
+        {
+            MirrorIcon();
+        }
         else if (change.Property == IsPressedProperty && !change.GetNewValue<bool>())
         {
             StopTimer();
@@ -183,6 +204,18 @@ public class IconButton : Button
 
         _iconImage.IsVisible = hasDrawing;
         _pathIcon.IsVisible = !hasDrawing && hasPath;
+    }
+
+    /// <summary>
+    /// Shows the icon as its mirror image when it is directional and the interface is right to left, else as it is.
+    /// </summary>
+    private void MirrorIcon()
+    {
+        // Layout mirrors every shape and no image, so the image is mirrored here, and the shape is kept from it
+        _iconImage.RenderTransform = IsIconDirectional && FlowDirection is FlowDirection.RightToLeft
+            ? new ScaleTransform(-1, 1)
+            : null;
+        _pathIcon.FlowDirection = IsIconDirectional ? FlowDirection : FlowDirection.LeftToRight;
     }
 
     private static DrawingImage? CreateLocalIconCopy(DrawingImage? sourceIcon)

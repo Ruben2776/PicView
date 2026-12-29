@@ -2,6 +2,7 @@ using PicView.Core.Animation;
 using PicView.Core.ArchiveHandling;
 using PicView.Core.Config;
 using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 using PicView.Core.FileHistory;
 using PicView.Core.FileSorting;
 using PicView.Core.Gallery;
@@ -532,7 +533,7 @@ public class TabViewModel : IDisposable
 
         if (primary.TiffNavigation is { } tiff
             && primary.FileInfo is { } file
-            && string.Equals(file.FullName, request.FilePath, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(file.FullName, request.FilePath, FilePaths.Comparison)
             && request.Page >= 0 && request.Page < tiff.PageCount)
         {
             SetPage(primary, tiff, request.Page);
@@ -693,7 +694,7 @@ public class TabViewModel : IDisposable
     }
 
     private static bool IsFileAt(ImageModel? model, string path) =>
-        model?.FileInfo is { } file && string.Equals(file.FullName, path, StringComparison.OrdinalIgnoreCase);
+        model?.FileInfo is { } file && string.Equals(file.FullName, path, FilePaths.Comparison);
 
     /// <summary>
     /// Where the archive page <paramref name="entry"/> is in the tab's files, so a step Back or Forward moves to it
@@ -705,7 +706,7 @@ public class TabViewModel : IDisposable
     {
         if (entry is not { Kind: ViewHistoryKind.ArchivePage, Path: { } archive, ArchiveEntry: { } archiveEntry }
             || Archives.OpenArchive is not { } openArchive
-            || !string.Equals(openArchive, archive, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(openArchive, archive, FilePaths.Comparison)
             || Archives.ExtractedPathOf(archiveEntry) is not { } extracted
             || ImageIterator is not { } iterator)
         {

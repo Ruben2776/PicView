@@ -41,6 +41,42 @@ public class ConfigLocationSwitchTests : IDisposable
         File.WriteAllText(Path.Combine(_local, "Languages", "en.json"), "{\"lang\":\"en\"}");
         ConfigFolders.SetCurrent(_local);
         LoadSettings();
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        // Loading moved them to the user's folder, while most tests here switch away from the program's
+        ClearFiles(_roaming);
+        Seed(_local);
+        ConfigFolders.SetCurrent(_local);
+    }
+
+    /// <summary>
+    /// Loads the settings from the folder Auto keeps them in: the program's, or on Linux the user's.
+    /// </summary>
+    private string LoadAuto()
+    {
+        LoadSettings();
+        var folder = OperatingSystem.IsLinux() ? _roaming : _local;
+        Assert.Equal(folder, ConfigFolders.Current);
+        return folder;
+    }
+
+    /// <summary>
+    /// Keeps the settings in the program's folder as they load, which takes Portable on Linux.
+    /// </summary>
+    private void StayInProgramFolder()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var settings = GetDefaults();
+        settings.StartUp!.ConfigLocation = ConfigLocation.Portable;
+        File.WriteAllText(Path.Combine(_local, ConfigFolders.SettingsFileName),
+            JsonSerializer.Serialize(settings, SettingsGenerationContext.Default.AppSettings));
     }
 
     public void Dispose()
@@ -234,6 +270,7 @@ public class ConfigLocationSwitchTests : IDisposable
     public async Task SetConfigLocationAsync_MoveFails_ReturnsMoveIncompleteAndUsesNewFolder()
     {
         if (OperatingSystem.IsMacOS()) { return; }
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "Linux does not stop others from using a file that is open");
 
         ConfigLocationChange result;
         using (new FileStream(Path.Combine(_local, "FileHistory.json"), FileMode.Open, FileAccess.Read,
@@ -511,22 +548,24 @@ public class ConfigLocationSwitchTests : IDisposable
     public async Task ResetDefaultsAsync_AutoMode_DeletesSettingsFile()
     {
         if (OperatingSystem.IsMacOS()) { return; }
+        var folder = LoadAuto();
 
         await ResetDefaultsAsync();
 
-        Assert.False(File.Exists(Path.Combine(_local, ConfigFolders.SettingsFileName)));
+        Assert.False(File.Exists(Path.Combine(folder, ConfigFolders.SettingsFileName)));
     }
 
     [Fact]
     public async Task ResetDefaultsAsync_AutoModeWithATemporaryFileLeftByACrash_DeletesItToo()
     {
         if (OperatingSystem.IsMacOS()) { return; }
-        var settings = Path.Combine(_local, ConfigFolders.SettingsFileName);
+        var folder = LoadAuto();
+        var settings = Path.Combine(folder, ConfigFolders.SettingsFileName);
         File.Copy(settings, AtomicFile.TempPathFor(settings));
 
         await ResetDefaultsAsync();
 
-        Assert.DoesNotContain(Directory.GetFiles(_local),
+        Assert.DoesNotContain(Directory.GetFiles(folder),
             file => Path.GetFileName(file).StartsWith(ConfigFolders.SettingsFileName, StringComparison.Ordinal));
         Assert.False(LoadSettings());
     }
@@ -535,15 +574,16 @@ public class ConfigLocationSwitchTests : IDisposable
     public async Task ResetDefaultsAsync_AutoModeWithStaleOtherCopy_WritesDefaultsInsteadOfDeleting()
     {
         if (OperatingSystem.IsMacOS()) { return; }
-        var stale = Path.Combine(_roaming, ConfigFolders.SettingsFileName);
+        var folder = LoadAuto();
+        var stale = Path.Combine(ConfigFolders.OtherFolder, ConfigFolders.SettingsFileName);
         File.WriteAllText(stale, JsonSerializer.Serialize(GetDefaults(), SettingsGenerationContext.Default.AppSettings));
         File.SetLastWriteTimeUtc(stale, DateTime.UtcNow.AddDays(-1));
-        File.SetLastWriteTimeUtc(Path.Combine(_local, ConfigFolders.SettingsFileName), DateTime.UtcNow.AddHours(-1));
+        File.SetLastWriteTimeUtc(Path.Combine(folder, ConfigFolders.SettingsFileName), DateTime.UtcNow.AddHours(-1));
 
         await ResetDefaultsAsync();
 
-        Assert.True(File.Exists(Path.Combine(_local, ConfigFolders.SettingsFileName)));
-        Assert.Equal(_local, ConfigFolders.ResolveAtStartup());
+        Assert.True(File.Exists(Path.Combine(folder, ConfigFolders.SettingsFileName)));
+        Assert.Equal(folder, ConfigFolders.ResolveAtStartup());
     }
 
     [Fact]
@@ -551,6 +591,7 @@ public class ConfigLocationSwitchTests : IDisposable
     {
         // Auto picks the writable local folder for a new file, so deleting the roaming one would strand the rest
         if (OperatingSystem.IsMacOS()) { return; }
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "On Linux Auto picks the roaming folder for a new file too");
         ClearFiles(_local);
         Seed(_roaming);
         LoadSettings();
@@ -589,7 +630,8 @@ public class ConfigLocationSwitchTests : IDisposable
         foreach (var name in new[] { "keybindings.json", "Favorites.json", "FileHistory.json" })
         {
             Assert.Equal(ContentFor(name), File.ReadAllText(Path.Combine(_roaming, name)));
-            Assert.Equal(ContentFor(name), File.ReadAllText(Path.Combine(_local, name)));
+            // Linux moves them, since Auto never goes back to the program's folder there
+            Assert.Equal(!OperatingSystem.IsLinux(), File.Exists(Path.Combine(_local, name)));
         }
 
         Assert.False(File.Exists(Path.Combine(_roaming, "ResizeWindow.json")));
@@ -600,6 +642,7 @@ public class ConfigLocationSwitchTests : IDisposable
     {
         if (OperatingSystem.IsMacOS()) { return; }
         File.WriteAllText(Path.Combine(_roaming, "keybindings.json"), "{\"other\":1}");
+        StayInProgramFolder();
 
         LoadSettings();
 
@@ -614,6 +657,7 @@ public class ConfigLocationSwitchTests : IDisposable
         if (OperatingSystem.IsMacOS()) { return; }
         File.Delete(Path.Combine(_local, "Favorites.json"));
         File.WriteAllText(Path.Combine(_roaming, "Favorites.json"), "");
+        StayInProgramFolder();
 
         LoadSettings();
 

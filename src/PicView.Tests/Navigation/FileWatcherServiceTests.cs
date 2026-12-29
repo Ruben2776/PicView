@@ -9,6 +9,7 @@ using PicView.Core.Navigation.Interfaces;
 using PicView.Core.Navigation.Tiff;
 using PicView.Core.Thumbnailing;
 using PicView.Core.ViewModels;
+using PicView.Tests.FileTests;
 using PicView.Tests.Input;
 using R3;
 
@@ -68,6 +69,35 @@ public class FileWatcherServiceTests : IDisposable
     }
 
     [Fact]
+    public void Watch_TheSystemHasNoWatchLeft_LeavesTheFolderUnwatchedUntilItHas()
+    {
+        // As Linux, which gives all of a user's programs 128 together by default
+        var tab = CreateTab(_testDirectory);
+        _folderEvents.HasNoneLeft = true;
+
+        _service.Watch(tab);
+        var isWatchingWithout = _service.IsWatching(tab, _testDirectory);
+        _folderEvents.HasNoneLeft = false;
+        _service.Watch(tab);
+
+        Assert.False(isWatchingWithout);
+        Assert.True(_service.IsWatching(tab, _testDirectory));
+    }
+
+    [Fact]
+    public void RestartWatches_TheSystemHasNoWatchLeft_StopsWatching()
+    {
+        var tab = CreateTab(_testDirectory);
+        var watch = Watch(tab);
+        _folderEvents.HasNoneLeft = true;
+
+        _service.RestartWatches();
+
+        Assert.True(watch.IsDisposed);
+        Assert.False(_service.IsWatching(tab, _testDirectory));
+    }
+
+    [Fact]
     public void IsWatching_IsTrueOnlyForTheFolderTheTabWatches_UntilItStops()
     {
         var watching = CreateTab(_testDirectory);
@@ -76,7 +106,7 @@ public class FileWatcherServiceTests : IDisposable
 
         Assert.True(_service.IsWatching(watching, _testDirectory));
         Assert.True(_service.IsWatching(watching, _testDirectory + Path.DirectorySeparatorChar));
-        Assert.True(_service.IsWatching(watching, _testDirectory.ToUpperInvariant()));
+        Assert.True(_service.IsWatching(watching, OtherCase.Of(_testDirectory)));
         Assert.False(_service.IsWatching(other, _testDirectory));
         Assert.False(_service.IsWatching(watching, Path.Combine(_testDirectory, "sub")));
         Assert.False(_service.IsWatching(watching, ""));
@@ -1007,9 +1037,15 @@ public class FileWatcherServiceTests : IDisposable
     private sealed class FakeFolderEvents : IFolderEvents
     {
         public List<FakeFolderWatch> Watches { get; } = [];
+        public bool HasNoneLeft { get; set; }
 
         public IFolderWatch Watch(string directory, bool includeSubdirectories)
         {
+            if (HasNoneLeft)
+            {
+                throw new IOException("The configured user limit has been reached");
+            }
+
             var watch = new FakeFolderWatch(directory, includeSubdirectories);
             Watches.Add(watch);
             return watch;

@@ -47,7 +47,17 @@
                     CommandParameter="{x:Static config:TitlebarStyle.Standard}"
                     IsEnabled="{CompiledBinding GlobalSettings.IsSimpleTitlebar.Value}"
                     x:Name="StandardTitlebarButton">
-                    <previews:TitlebarPreview TitlebarStyle="{x:Static config:TitlebarStyle.Standard}" />
+                    <StackPanel>
+                        <previews:TitlebarPreview TitlebarStyle="{x:Static config:TitlebarStyle.Standard}" />
+                        <Image
+                            Height="12"
+                            HorizontalAlignment="Left"
+                            IsVisible="{CompiledBinding !GlobalSettings.IsSimpleTitlebar.Value,
+                                                        FallbackValue=False}"
+                            Margin="5,5,0,0"
+                            Source="{StaticResource CheckmarkImage}"
+                            Width="12" />
+                    </StackPanel>
                 </Button>
 
                 <Button
@@ -57,7 +67,17 @@
                     CommandParameter="{x:Static config:TitlebarStyle.Simple}"
                     IsEnabled="{CompiledBinding !GlobalSettings.IsSimpleTitlebar.Value}"
                     x:Name="SimpleTitlebarButton">
-                    <previews:TitlebarPreview TitlebarStyle="{x:Static config:TitlebarStyle.Simple}" />
+                    <StackPanel>
+                        <previews:TitlebarPreview TitlebarStyle="{x:Static config:TitlebarStyle.Simple}" />
+                        <Image
+                            Height="12"
+                            HorizontalAlignment="Left"
+                            IsVisible="{CompiledBinding GlobalSettings.IsSimpleTitlebar.Value,
+                                                        FallbackValue=False}"
+                            Margin="5,5,0,0"
+                            Source="{StaticResource CheckmarkImage}"
+                            Width="12" />
+                    </StackPanel>
                 </Button>
             </StackPanel>
         </Border>
@@ -78,6 +98,7 @@
                                                Mode=OneWay}" />
                 </StackPanel>
 
+                <!--  Enable fade buttons  -->
                 <Button
                     Classes="galleryDockButton"
                     Classes.current="{CompiledBinding GlobalSettings.ShowFadeButtons.Value}"
@@ -89,15 +110,24 @@
                     </Button.CommandParameter>
                     <StackPanel>
                         <previews:FadeButtonsPreview />
-                        <TextBlock
-                            Classes="txt"
-                            Margin="5,10,0,10"
-                            Text="{CompiledBinding Translation.ShowFadeInButtonsOnHover.Value,
-                                                   Mode=OneWay}" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Classes="txt"
+                                Margin="5,10,0,10"
+                                Text="{CompiledBinding Translation.ShowFadeInButtonsOnHover.Value,
+                                                       Mode=OneWay}" />
+                            <Image
+                                Height="12"
+                                IsVisible="{CompiledBinding GlobalSettings.ShowFadeButtons.Value,
+                                                            FallbackValue=False}"
+                                Margin="10,0,0,2"
+                                Source="{StaticResource CheckmarkImage}"
+                                Width="12" />
+                        </StackPanel>
                     </StackPanel>
                 </Button>
 
-                <!--  Not clipped, so the line that cuts its preview apart can run past it  -->
+                <!--  Disable fade buttons  -->
                 <Button
                     Classes="galleryDockButton"
                     Classes.current="{CompiledBinding !GlobalSettings.ShowFadeButtons.Value}"
@@ -110,11 +140,20 @@
                     </Button.CommandParameter>
                     <StackPanel>
                         <previews:FadeButtonsPreview IsCrossedOut="True" />
-                        <TextBlock
-                            Classes="txt"
-                            Margin="5,10,0,10"
-                            Text="{CompiledBinding Translation.DisableFadeInButtonsOnHover.Value,
-                                                   Mode=OneWay}" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Classes="txt"
+                                Margin="5,10,0,10"
+                                Text="{CompiledBinding Translation.DisableFadeInButtonsOnHover.Value,
+                                                       Mode=OneWay}" />
+                            <Image
+                                Height="12"
+                                IsVisible="{CompiledBinding !GlobalSettings.ShowFadeButtons.Value,
+                                                            FallbackValue=False}"
+                                Margin="10,0,0,2"
+                                Source="{StaticResource CheckmarkImage}"
+                                Width="12" />
+                        </StackPanel>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -136,7 +175,7 @@
                                                Mode=OneWay}" />
                 </StackPanel>
 
-                <!--  Both toggle the Active Main Window's interface; only the one not current is enabled  -->
+                <!--  Show UI  -->
                 <Button
                     Classes="galleryDockButton"
                     Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.IsUIShown.Value,
@@ -148,14 +187,24 @@
                     x:Name="ShowUIButton">
                     <StackPanel>
                         <previews:InterfacePreview />
-                        <TextBlock
-                            Classes="txt"
-                            Margin="5,10,0,10"
-                            Text="{CompiledBinding Translation.ShowUI.Value,
-                                                   Mode=OneWay}" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Classes="txt"
+                                Margin="5,10,0,10"
+                                Text="{CompiledBinding Translation.ShowUI.Value,
+                                                       Mode=OneWay}" />
+                            <Image
+                                Height="12"
+                                IsVisible="{CompiledBinding MainWindows.ActiveWindow.Value.IsUIShown.Value,
+                                                            FallbackValue=False}"
+                                Margin="10,0,0,2"
+                                Source="{StaticResource CheckmarkImage}"
+                                Width="12" />
+                        </StackPanel>
                     </StackPanel>
                 </Button>
 
+                <!--  Hide UI  -->
                 <Button
                     Classes="galleryDockButton"
                     Classes.current="{CompiledBinding !MainWindows.ActiveWindow.Value.IsUIShown.Value,
@@ -167,11 +216,20 @@
                     x:Name="HideUIButton">
                     <StackPanel>
                         <previews:BlankPreview />
-                        <TextBlock
-                            Classes="txt"
-                            Margin="5,10,0,10"
-                            Text="{CompiledBinding Translation.HideUI.Value,
-                                                   Mode=OneWay}" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Classes="txt"
+                                Margin="5,10,0,10"
+                                Text="{CompiledBinding Translation.HideUI.Value,
+                                                       Mode=OneWay}" />
+                            <Image
+                                Height="12"
+                                IsVisible="{CompiledBinding !MainWindows.ActiveWindow.Value.IsUIShown.Value,
+                                                            FallbackValue=False}"
+                                Margin="10,0,0,2"
+                                Source="{StaticResource CheckmarkImage}"
+                                Width="12" />
+                        </StackPanel>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -179,32 +237,156 @@
 
         <!--  Show or hide hover bar  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="HoverNavigationBar">
-            <customControls:TextIconButton
-                Classes="MenuItemHover settingsTextIconButton"
-                Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
-                CommandParameter="{x:Static keybindings:Actions.ToggleHoverBar}"
-                Icon="{StaticResource CursorImage}"
-                IconHeight="18"
-                IconMargin="10,0,10,0"
-                IconWidth="18"
-                Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.HoverBarText.Value,
-                                       Mode=OneWay}"
-                x:Name="ToggleHoverButton" />
+            <StackPanel>
+
+                <StackPanel Orientation="Horizontal">
+                    <Image
+                        Height="18"
+                        Source="{StaticResource CursorImage}"
+                        Width="18" />
+                    <TextBlock
+                        Classes="txt bold"
+                        Margin="5,10,0,10"
+                        Text="{CompiledBinding Translation.ShowHoverNavigationBar.Value,
+                                               Mode=OneWay}" />
+                </StackPanel>
+
+                <!--  Show hoverbar  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.ShowHoverBar.Value,
+                                                      FallbackValue=False}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleHoverBar}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.ShowHoverBar.Value,
+                                                FallbackValue=False}"
+                    x:Name="ShowHoverBarButton">
+                    <StackPanel>
+                        <previews:HoverBarPreview />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Classes="txt"
+                                Margin="5,10,0,10"
+                                Text="{CompiledBinding Translation.ShowHoverNavigationBar.Value,
+                                                       Mode=OneWay}" />
+                            <Image
+                                Height="12"
+                                IsVisible="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.ShowHoverBar.Value,
+                                                            FallbackValue=False}"
+                                Margin="10,0,0,2"
+                                Source="{StaticResource CheckmarkImage}"
+                                Width="12" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+
+                <!--  Hide Hoverbar  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.ShowHoverBar.Value,
+                                                      FallbackValue=False}"
+                    ClipToBounds="False"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleHoverBar}"
+                    IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.ShowHoverBar.Value,
+                                                FallbackValue=False}"
+                    x:Name="HideHoverBarButton">
+                    <StackPanel>
+                        <previews:HoverBarPreview IsCrossedOut="True" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Classes="txt"
+                                Margin="5,10,0,10"
+                                Text="{CompiledBinding Translation.HideHoverNavigationBar.Value,
+                                                       Mode=OneWay}" />
+                            <Image
+                                Height="12"
+                                IsVisible="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.ShowHoverBar.Value,
+                                                            FallbackValue=False}"
+                                Margin="10,0,0,2"
+                                Source="{StaticResource CheckmarkImage}"
+                                Width="12" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Border>
 
         <!--  Show or hide the bottom toolbar  -->
         <Border Classes="searchBorder" ui:SearchProperties.Key="BottomToolbar">
-            <customControls:TextIconButton
-                Classes="MenuItemHover settingsTextIconButton"
-                Command="{Binding MainWindows.ActiveWindow.Value.RunActionCommand}"
-                CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
-                Icon="{StaticResource Panel-Bottom}"
-                IconHeight="18"
-                IconMargin="10,0,10,0"
-                IconWidth="18"
-                Text="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.BottomBarText.Value,
-                                       Mode=OneWay}"
-                x:Name="ShowBottomToolbarButton" />
+            <StackPanel>
+
+                <StackPanel Orientation="Horizontal">
+                    <Image
+                        Height="18"
+                        Source="{StaticResource Panel-Bottom}"
+                        Width="18" />
+                    <TextBlock
+                        Classes="txt bold"
+                        Margin="5,10,0,10"
+                        Text="{CompiledBinding Translation.ShowBottomToolbar.Value,
+                                               Mode=OneWay}" />
+                </StackPanel>
+
+                <!--  Show bottom toolbar  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                      FallbackValue=False}"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+                    IsEnabled="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                FallbackValue=False}"
+                    x:Name="ShowBottomToolbarButton">
+                    <StackPanel>
+                        <previews:BottomBarPreview />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Classes="txt"
+                                Margin="5,10,0,10"
+                                Text="{CompiledBinding Translation.ShowBottomToolbar.Value,
+                                                       Mode=OneWay}" />
+                            <Image
+                                Height="12"
+                                IsVisible="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                            FallbackValue=False}"
+                                Margin="10,0,0,2"
+                                Source="{StaticResource CheckmarkImage}"
+                                Width="12" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+
+                <!--  Hide bottom toolbar  -->
+                <Button
+                    Classes="galleryDockButton"
+                    Classes.current="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                      FallbackValue=False}"
+                    ClipToBounds="False"
+                    Command="{CompiledBinding MainWindows.ActiveWindow.Value.RunActionCommand}"
+                    CommandParameter="{x:Static keybindings:Actions.ToggleBottomToolbar}"
+                    IsEnabled="{CompiledBinding MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                FallbackValue=False}"
+                    x:Name="HideBottomToolbarButton">
+                    <StackPanel>
+                        <previews:BottomBarPreview IsCrossedOut="True" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Classes="txt"
+                                Margin="5,10,0,10"
+                                Text="{CompiledBinding Translation.HideBottomToolbar.Value,
+                                                       Mode=OneWay}" />
+                            <Image
+                                Height="12"
+                                IsVisible="{CompiledBinding !MainWindows.ActiveWindow.Value.WindowSettings.ShowBottomBar.Value,
+                                                            FallbackValue=False}"
+                                Margin="10,0,0,2"
+                                Source="{StaticResource CheckmarkImage}"
+                                Width="12" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Border>
 
         <!--  Customize thw bottom toolbar  -->

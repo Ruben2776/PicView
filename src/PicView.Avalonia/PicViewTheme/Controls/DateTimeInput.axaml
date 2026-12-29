@@ -18,8 +18,12 @@
                     MinHeight="35"
                     Name="border"
                     Padding="{TemplateBinding Padding}">
-                    <!--  This is the panel where the text boxes will be dynamically added  -->
+                    <!--
+                        This is the panel where the text boxes will be dynamically added. Dates and times are written left to
+                        right in right to left languages too
+                    -->
                     <DockPanel
+                        FlowDirection="LeftToRight"
                         HorizontalAlignment="Left"
                         Name="PART_Container"
                         VerticalAlignment="Center" />

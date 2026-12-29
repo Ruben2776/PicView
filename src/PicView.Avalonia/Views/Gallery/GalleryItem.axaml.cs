@@ -12,8 +12,10 @@ using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PicView.Avalonia.CustomControls;
+using PicView.Avalonia.DragAndDrop;
 using PicView.Avalonia.Gallery;
 using PicView.Core.DebugTools;
+using PicView.Core.Gallery;
 using PicView.Core.ViewModels;
 
 namespace PicView.Avalonia.Views.Gallery;
@@ -44,6 +46,8 @@ public partial class GalleryItem : NavigateAbleItem
     private Border? _ring;
     private string? _ringBrushKey;
     private GalleryItemFileDetails? _fileDetails;
+    // The left press on an item that opens on release, until it opens the item or becomes a drag
+    private ItemPress? _press;
 
     static GalleryItem()
     {
@@ -471,25 +475,129 @@ public partial class GalleryItem : NavigateAbleItem
         }
 
         var viewer = this.FindLogicalAncestorOfType<NavigateAbleItemsViewer>();
-        if (viewer is null)
+        if (viewer is null || DataContext is not GalleryItemViewModel vm)
         {
             return;
         }
 
-        var container = this.FindLogicalAncestorOfType<ContentPresenter>();
-        if (container is null)
-        {
-            return;
-        }
-
-        var index = viewer.IndexFromContainer(container);
+        var index = IndexIn(viewer);
         if (index == -1)
         {
             return;
         }
 
+        // A finger or a pen scrolls the gallery whatever the mouse does, and a key held at the press is for something
+        // else, such as Shift, which moves the window
+        var isMouse = e.Pointer.Type is PointerType.Mouse;
+        var behavior = isMouse
+            ? GalleryMouseBehaviors.Validate(Settings.Gallery.GalleryMouseBehavior)
+            : GalleryMouseBehavior.DragImage;
+        var noKeyHeld = e.KeyModifiers is KeyModifiers.None;
+
+        if (behavior is GalleryMouseBehavior.DragToScroll)
+        {
+            // Opened on release, as the press may become a drag that scrolls the gallery, which then takes the pointer.
+            // A press that stops a glide is no click. The highlight is left alone, as it belongs to the keyboard
+            if (viewer.DragScroll is not { IsGliding: true })
+            {
+                _press = new ItemPress(e, vm, e.GetPosition(null), SelectedBefore: null, CanDrag: false);
+            }
+
+            return;
+        }
+
+        if ((viewer.ItemsPanelRoot is VirtualizingGallery panel && NavigateAbleItemsViewer.ShowsTiles(panel)) ||
+            (behavior is GalleryMouseBehavior.NoDragging && noKeyHeld))
+        {
+            Open(viewer, index);
+            return;
+        }
+
+        // Opened on release, as the press may become a drag
+        var canDrag = isMouse && noKeyHeld && behavior is GalleryMouseBehavior.DragImage;
+        _press = new ItemPress(e, vm, e.GetPosition(null), viewer.SelectedItemIndex, canDrag);
         viewer.SelectedItemIndex = index;
-        
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_press is not { CanDrag: true } press || !ReferenceEquals(press.Args.Pointer, e.Pointer))
+        {
+            return;
+        }
+
+        if (!e.Properties.IsLeftButtonPressed || !ReferenceEquals(DataContext, press.Item))
+        {
+            CancelPress();
+            return;
+        }
+
+        var moved = e.GetPosition(null) - press.Position;
+        if (Math.Abs(moved.X) < GalleryItemDrag.StartDistance && Math.Abs(moved.Y) < GalleryItemDrag.StartDistance)
+        {
+            return;
+        }
+
+        CancelPress();
+        if (press.Item.FileInfo is { } file && TopLevel.GetTopLevel(this) is Window window)
+        {
+            _ = GalleryItemDrag.RunAsync(window, press.Args, file.FullName, GalleryImage);
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (_press is not { } press || !ReferenceEquals(press.Args.Pointer, e.Pointer) ||
+            e.InitialPressMouseButton is not MouseButton.Left)
+        {
+            return;
+        }
+
+        // Its index is looked up again, as files may have come or gone since the press
+        if (new Rect(Bounds.Size).Contains(e.GetPosition(this)) && ReferenceEquals(DataContext, press.Item) &&
+            this.FindLogicalAncestorOfType<NavigateAbleItemsViewer>() is { } viewer &&
+            IndexIn(viewer) is var index and not -1)
+        {
+            _press = null;
+            Open(viewer, index);
+            return;
+        }
+
+        CancelPress();
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        // A finger that starts to scroll the gallery takes the press, as does moving the window
+        CancelPress();
+    }
+
+    // Forgets the press and gives the selection back that it took
+    private void CancelPress()
+    {
+        if (_press is not { } press)
+        {
+            return;
+        }
+
+        _press = null;
+        if (press.SelectedBefore is { } selectedBefore &&
+            this.FindLogicalAncestorOfType<NavigateAbleItemsViewer>() is { } viewer &&
+            viewer.SelectedItemIndex == IndexIn(viewer))
+        {
+            viewer.SelectedItemIndex = selectedBefore;
+        }
+    }
+
+    private int IndexIn(NavigateAbleItemsViewer viewer) =>
+        this.FindLogicalAncestorOfType<ContentPresenter>() is { } container ? viewer.IndexFromContainer(container) : -1;
+
+    private static void Open(NavigateAbleItemsViewer viewer, int index)
+    {
+        viewer.SelectedItemIndex = index;
         if (viewer.DataContext is TabViewModel tab)
         {
             _ = GalleryHelper.GalleryClick(tab.ParentWindowContext).ConfigureAwait(false);
@@ -501,4 +609,15 @@ public partial class GalleryItem : NavigateAbleItem
         base.OnDetachedFromLogicalTree(e);
         ReleaseContextMenu();
     }
+
+    /// <summary>A left press that has not opened the item yet.</summary>
+    /// <param name="Args">The press itself, which a drag needs.</param>
+    /// <param name="Item">The item pressed. The control may show another one by the time the button is released.</param>
+    /// <param name="Position">Where it was pressed, in the window.</param>
+    /// <param name="SelectedBefore">
+    /// The index that was selected before the press, or null when the press left the selection alone.
+    /// </param>
+    /// <param name="CanDrag">Whether moving the pointer drags the item.</param>
+    private sealed record ItemPress(PointerPressedEventArgs Args, GalleryItemViewModel Item, Point Position,
+        int? SelectedBefore, bool CanDrag);
 }

@@ -15,8 +15,10 @@
         CornerRadius="8">
         <Panel>
 
+            <!--  Left to right in every language: macOS keeps its window buttons at the left  -->
             <DockPanel
                 Background="{DynamicResource TitleBarBackgroundColor}"
+                FlowDirection="LeftToRight"
                 Height="{StaticResource TopBorderHeight}"
                 PointerPressed="MoveWindow"
                 VerticalAlignment="Top">

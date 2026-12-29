@@ -28,6 +28,7 @@
                             AcceptsReturn="False"
                             Background="Transparent"
                             BorderThickness="0"
+                            FlowDirection="LeftToRight"
                             HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                             InnerLeftContent="{Binding InnerLeftContent, RelativeSource={RelativeSource TemplatedParent}}"
                             InnerRightContent="{Binding InnerRightContent, RelativeSource={RelativeSource TemplatedParent}}"
@@ -46,5 +47,10 @@
                 </DataValidationErrors>
             </ControlTemplate>
         </Setter>
+
+        <!--  The number itself is left to right, or a minus would come after it. It still starts at the right  -->
+        <Style Selector="^[FlowDirection=RightToLeft]">
+            <Setter Property="TextAlignment" Value="Right" />
+        </Style>
     </ControlTheme>
 </ResourceDictionary>

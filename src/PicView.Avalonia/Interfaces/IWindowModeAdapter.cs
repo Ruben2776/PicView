@@ -15,6 +15,12 @@ public interface IWindowModeAdapter
     bool SkipsInitialNativeState { get; }
 
     /// <summary>
+    /// Whether the desktop answers a request for a native state later, and gives the window its size then. The switcher
+    /// then leaves the window's size alone until the window reports the state, and changes its Window Mode after that.
+    /// </summary>
+    bool WaitsForNativeState => false;
+
+    /// <summary>
     /// Puts the window in the native state of the mode of <paramref name="state"/>. Never called with Minimized.
     /// </summary>
     void EnterNativeState(MainWindow window, WindowModeState state);

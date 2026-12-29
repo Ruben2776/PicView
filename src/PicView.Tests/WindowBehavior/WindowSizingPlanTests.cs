@@ -51,6 +51,18 @@ public class WindowSizingPlanTests
     [Theory]
     [InlineData(WindowMode.Fullscreen)]
     [InlineData(WindowMode.Maximized)]
+    public void For_FullscreenOrMaximizedWhereTheDesktopGivesTheSize_HasNoLimit(WindowMode mode)
+    {
+        var plan = WindowSizingPlan.For(mode, true, true, Fit, Screen, desktopGivesSize: true);
+
+        Assert.Equal(SizeToContent.Manual, plan.SizeToContent);
+        Assert.True(double.IsNaN(plan.MaxWidth) && double.IsNaN(plan.MaxHeight));
+        Assert.True(plan.Width is double.NaN && plan.Height is double.NaN);
+    }
+
+    [Theory]
+    [InlineData(WindowMode.Fullscreen)]
+    [InlineData(WindowMode.Maximized)]
     public void For_FullscreenOrMaximized_ClearsAnExplicitSize(WindowMode mode)
     {
         var plan = Plan(mode, autoFit: true);

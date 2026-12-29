@@ -50,7 +50,6 @@ public sealed class WindowSettings : IDisposable
         ScrollingText = TextOf(IsScrollingEnabled, translations?.ScrollEnabled, translations?.ScrollDisabled);
         InterfaceText = TextOf(ShowInterface, translations?.HideUI, translations?.ShowUI);
         BottomBarText = TextOf(ShowBottomBar, translations?.HideBottomToolbar, translations?.ShowBottomToolbar);
-        HoverBarText = TextOf(ShowHoverBar, translations?.HideHoverNavigationBar, translations?.ShowHoverNavigationBar);
 
         IsTopMost = new BindableReactiveProperty<bool>(isTopMost);
         IsStayingCentered = new BindableReactiveProperty<bool>(isStayingCentered);
@@ -109,8 +108,6 @@ public sealed class WindowSettings : IDisposable
     public IReadOnlyBindableReactiveProperty<string?> InterfaceText { get; }
 
     public IReadOnlyBindableReactiveProperty<string?> BottomBarText { get; }
-
-    public IReadOnlyBindableReactiveProperty<string?> HoverBarText { get; }
 
     public BindableReactiveProperty<bool> IsStayingCentered { get; }
 
@@ -258,6 +255,5 @@ public sealed class WindowSettings : IDisposable
         ScrollingText.Dispose();
         InterfaceText.Dispose();
         BottomBarText.Dispose();
-        HoverBarText.Dispose();
     }
 }

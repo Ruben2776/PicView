@@ -95,6 +95,7 @@ public abstract class MainWindow : Window, IMainWindow
     {
         UIHelper = new UIControlHelper();
         FrameProvider = new AvaloniaRenderingFrameProvider(GetTopLevel(this));
+        OpenPopups.Follow();
         ThemeManager.ApplyBackdrop(this);
         Loaded += OnLoaded;
     }
@@ -153,7 +154,7 @@ public abstract class MainWindow : Window, IMainWindow
         // The cursor goes back on the button whose click resized the window, once the fitter has placed it
         WindowFitter.Placed
             .Subscribe((Self: this, ViewModel: vm),
-                static (size, state) => SetCursorOnButton.AfterResize(state.Self, state.ViewModel, size.Width),
+                static (_, state) => SetCursorOnButton.AfterResize(state.Self, state.ViewModel),
                 DebugHelper.LogError<(MainWindow Self, MainWindowViewModel ViewModel)>(
                     nameof(MainWindow), nameof(WindowFitter.Placed)))
             .AddTo(Disposables);
@@ -190,6 +191,19 @@ public abstract class MainWindow : Window, IMainWindow
     }
 
     #region Platform adapter
+
+    /// <summary>
+    /// The largest size the desktop leaves a window, in device-independent pixels, on a platform that tells it apart
+    /// from the screen's work area; null elsewhere. A window never opens larger, and an AutoFit window stays inside it.
+    /// </summary>
+    public virtual Size? UsableArea => null;
+
+    /// <summary>
+    /// Whether the desktop moves this window on its own when it changes size, as X11 window managers push a window that
+    /// grows back onto the screen. An AutoFit window then stays around where the user put it, not where it was pushed.
+    /// Such a desktop also moves the window for PicView, and its position is the old one until the desktop has.
+    /// </summary>
+    public virtual bool DesktopMovesWindows => false;
 
     /// <summary>
     /// Creates the provider for this platform's windows.

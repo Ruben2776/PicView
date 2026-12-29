@@ -27,3 +27,4 @@ Before this, a window was placed twice, by different rules: its platform constru
 - This completes ADR-0007's openers. It decides only how a floating window is placed and remembered, not who owns it. Tool Windows may later dock or float, so ownership stays as ADR-0007 has it, and `SecondaryWindowPlacement` is a floating window's placement, not a statement about where a Tool Window lives.
 - The File Associations window keeps its own `Closing` handler, which disposes a view model rather than placing the window. `ToggleTopMost` is not changed.
 - The opener and its spec keep their `Secondary` names, although the glossary avoids that word. Renaming them is not this decision.
+- Updated by ADR-0061: on Wayland, where PicView cannot place a window, a remembered position is neither saved nor applied. The remembered size is.

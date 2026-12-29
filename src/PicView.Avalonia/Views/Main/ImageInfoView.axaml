@@ -435,6 +435,7 @@
                                                         FallbackValue=0}" />
                             <customControls:FuncTextBox
                                 Classes="TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull},
                                                             FallbackValue=False}"
@@ -464,6 +465,7 @@
                                                         FallbackValue=0}" />
                             <customControls:FuncTextBox
                                 Classes="TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull},
                                                             FallbackValue=False}"
@@ -495,6 +497,7 @@
                                                         FallbackValue='0'}" />
                             <customControls:FuncTextBox
                                 Classes="TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsEnabled="{CompiledBinding WindowTabs.ActiveTab.Value.FileInfo.Value,
                                                             Converter={x:Static ObjectConverters.IsNotNull},
                                                             FallbackValue=False}"
@@ -521,16 +524,40 @@
                                 Text="{CompiledBinding Translation.Width.Value,
                                                        Mode=OneWay}"
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
-                            <customControls:NumTextBox
-                                Classes="TStyle x"
-                                IsEnabled="{CompiledBinding Availability.CanSave.Value,
-                                                            Mode=OneWay}"
-                                Text="{CompiledBinding Exif.PixelWidth.Value,
-                                                       Mode=OneWay}"
-                                ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
-                                                              Mode=OneWay}"
-                                Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"
-                                x:Name="PixelWidthTextBox" />
+                            <Panel>
+                                <customControls:NumTextBox
+                                    Classes="TStyle x"
+                                    IsEnabled="{CompiledBinding Availability.CanSave.Value,
+                                                                Mode=OneWay}"
+                                    Text="{CompiledBinding Exif.PixelWidth.Value,
+                                                           Mode=OneWay}"
+                                    ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
+                                                                  Mode=OneWay}"
+                                    Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"
+                                    x:Name="PixelWidthTextBox" />
+                                <Button
+                                    Background="Transparent"
+                                    Classes="MenuItemHover"
+                                    Cursor="Arrow"
+                                    HorizontalAlignment="Right"
+                                    Margin="0,1,1,2"
+                                    ToolTip.Tip="{CompiledBinding Translation.Reset.Value,
+                                                                  Mode=OneWay}"
+                                    Width="30"
+                                    x:Name="ResetPixelWidthButton">
+                                    <Button.IsVisible>
+                                        <MultiBinding Converter="{x:Static converters:IsOtherPixelSizeConverter.Instance}">
+                                            <CompiledBindingExtension Path="#PixelWidthTextBox.Text" />
+                                            <CompiledBindingExtension Path="Exif.PixelWidth.Value" />
+                                        </MultiBinding>
+                                    </Button.IsVisible>
+                                    <PathIcon
+                                        Data="{StaticResource CrossMarkGeometry}"
+                                        Foreground="{DynamicResource MainTextColorFaded}"
+                                        Height="10"
+                                        Width="10" />
+                                </Button>
+                            </Panel>
                             <customControls:CopyButton
                                 Classes="ToolButtonHover ToolWindowBorderStyle"
                                 CopyText="{CompiledBinding Exif.PixelWidth.Value,
@@ -550,16 +577,40 @@
                                 Text="{CompiledBinding Translation.Height.Value,
                                                        Mode=OneWay}"
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
-                            <customControls:NumTextBox
-                                Classes="TStyle x"
-                                IsEnabled="{CompiledBinding Availability.CanSave.Value,
-                                                            Mode=OneWay}"
-                                Text="{CompiledBinding Exif.PixelHeight.Value,
-                                                       Mode=OneWay}"
-                                ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
-                                                              Mode=OneWay}"
-                                Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"
-                                x:Name="PixelHeightTextBox" />
+                            <Panel>
+                                <customControls:NumTextBox
+                                    Classes="TStyle x"
+                                    IsEnabled="{CompiledBinding Availability.CanSave.Value,
+                                                                Mode=OneWay}"
+                                    Text="{CompiledBinding Exif.PixelHeight.Value,
+                                                           Mode=OneWay}"
+                                    ToolTip.Tip="{CompiledBinding Translation.SizeTooltip.Value,
+                                                                  Mode=OneWay}"
+                                    Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"
+                                    x:Name="PixelHeightTextBox" />
+                                <Button
+                                    Background="Transparent"
+                                    Classes="MenuItemHover"
+                                    Cursor="Arrow"
+                                    HorizontalAlignment="Right"
+                                    Margin="0,1,1,2"
+                                    ToolTip.Tip="{CompiledBinding Translation.Reset.Value,
+                                                                  Mode=OneWay}"
+                                    Width="30"
+                                    x:Name="ResetPixelHeightButton">
+                                    <Button.IsVisible>
+                                        <MultiBinding Converter="{x:Static converters:IsOtherPixelSizeConverter.Instance}">
+                                            <CompiledBindingExtension Path="#PixelHeightTextBox.Text" />
+                                            <CompiledBindingExtension Path="Exif.PixelHeight.Value" />
+                                        </MultiBinding>
+                                    </Button.IsVisible>
+                                    <PathIcon
+                                        Data="{StaticResource CrossMarkGeometry}"
+                                        Foreground="{DynamicResource MainTextColorFaded}"
+                                        Height="10"
+                                        Width="10" />
+                                </Button>
+                            </Panel>
                             <customControls:CopyButton
                                 Classes="ToolButtonHover ToolWindowBorderStyle"
                                 CopyText="{CompiledBinding Exif.PixelHeight.Value,
@@ -610,10 +661,12 @@
                                 x:Name="ResolutionTextBlock" />
                             <customControls:FuncTextBox
                                 Classes=" TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsReadOnly="True"
                                 Text="{CompiledBinding Exif.Resolution.Value,
                                                        Mode=OneWay}"
-                                Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}" />
+                                Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"
+                                x:Name="ResolutionTextBox" />
                             <customControls:CopyButton
                                 Classes="ToolButtonHover ToolWindowBorderStyle"
                                 CopyText="{CompiledBinding Exif.Resolution.Value,
@@ -635,6 +688,7 @@
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
                             <customControls:FuncTextBox
                                 Classes=" TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsReadOnly="True"
                                 Text="{CompiledBinding Exif.PrintSizeCm.Value,
                                                        Mode=OneWay}"
@@ -661,6 +715,7 @@
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
                             <customControls:FuncTextBox
                                 Classes=" TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsReadOnly="True"
                                 Text="{CompiledBinding Exif.PrintSizeInch.Value,
                                                        Mode=OneWay,
@@ -811,6 +866,7 @@
                                 Width="{CompiledBinding InfoWindow.TextWidth}" />
                             <customControls:FuncTextBox
                                 Classes="TStyle x"
+                                FlowDirection="LeftToRight"
                                 IsReadOnly="True"
                                 Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"
                                 x:Name="FileSizeBox" />
@@ -933,6 +989,7 @@
                                 Width="{CompiledBinding InfoWindow.HalfLineWidth.Value,
                                                         FallbackValue=0}" />
                             <Path
+                                Classes="notMirrored"
                                 Data="{StaticResource AtGeometry}"
                                 Fill="{DynamicResource MainTextColor}"
                                 Stretch="Uniform" />
@@ -1212,6 +1269,7 @@
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetLatitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
+                                    FlowDirection="LeftToRight"
                                     IsReadOnly="True"
                                     Text="{CompiledBinding Exif.Latitude.Value,
                                                            Mode=TwoWay}"
@@ -1241,6 +1299,7 @@
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetLongitudeCommand}"
                                     CommandParameter="{Binding $self.Text}"
+                                    FlowDirection="LeftToRight"
                                     IsReadOnly="True"
                                     Text="{CompiledBinding Exif.Longitude.Value,
                                                            Mode=TwoWay}"
@@ -1295,6 +1354,7 @@
                                     Margin="117,0,15,0"
                                     x:Name="GoogleLinkButton">
                                     <Path
+                                        Classes="notMirrored"
                                         Data="{StaticResource GoogleGeometry}"
                                         Fill="{DynamicResource MainTextColor}"
                                         Height="20"
@@ -1307,6 +1367,7 @@
                                                               Mode=OneWay}"
                                     x:Name="BingLinkButton">
                                     <Path
+                                        Classes="notMirrored"
                                         Data="{StaticResource BingGeometry}"
                                         Fill="{DynamicResource MainTextColor}"
                                         Height="20"
@@ -1687,6 +1748,7 @@
                                 Margin="0,0,7,0"
                                 Width="{CompiledBinding InfoWindow.HalfLineWidth.Value}" />
                             <Path
+                                Classes="notMirrored"
                                 Data="{StaticResource ImageInfoGeometry}"
                                 Fill="{DynamicResource MainTextColor}"
                                 Stretch="Uniform" />
@@ -1820,6 +1882,7 @@
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetExposureBiasCommand}"
                                     CommandParameter="{Binding $self.Text}"
+                                    FlowDirection="LeftToRight"
                                     Text="{CompiledBinding Exif.ExposureBias.Value,
                                                            Mode=TwoWay}"
                                     Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"
@@ -2271,6 +2334,7 @@
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetBrightnessCommand}"
                                     CommandParameter="{Binding $self.Text}"
+                                    FlowDirection="LeftToRight"
                                     Text="{CompiledBinding Exif.Brightness.Value,
                                                            Mode=TwoWay}"
                                     Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"
@@ -2357,6 +2421,7 @@
                                     Classes=" TStyle x"
                                     Command="{CompiledBinding Exif.SetLensModelCommand}"
                                     CommandParameter="{Binding $self.Text}"
+                                    FlowDirection="LeftToRight"
                                     Text="{CompiledBinding Exif.LensModel.Value,
                                                            Mode=TwoWay}"
                                     Width="{CompiledBinding InfoWindow.TextBoxWidth.Value}"

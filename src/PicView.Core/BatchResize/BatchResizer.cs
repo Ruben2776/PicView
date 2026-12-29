@@ -74,7 +74,7 @@ public static class BatchResizer
             report(new BatchLogEntry { FileName = logName, OldSize = oldSize, NewSize = SizeOf(destination) });
         }
 
-        foreach (var thumbnail in job.Thumbnails)
+        WriteThumbnails(job, name, logName, oldSize, report, (thumbnail, destination) =>
         {
             try
             {
@@ -115,7 +115,7 @@ public static class BatchResizer
             report(new BatchLogEntry { FileName = logName, OldSize = oldSize, NewSize = SizeOf(destination) });
         }
 
-        foreach (var thumbnail in job.Thumbnails)
+        WriteThumbnails(job, name, logName, oldSize, report, (thumbnail, destination) =>
         {
             try
             {

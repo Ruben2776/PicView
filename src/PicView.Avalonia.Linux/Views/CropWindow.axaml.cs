@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using PicView.Avalonia.ColorManagement;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.Interfaces;
 using PicView.Core.ViewModels;
@@ -11,6 +12,7 @@ public partial class CropWindow : GenericWindow, IToolWindowShell
     {
         DataContext = vm;
         InitializeComponent();
+        ThemeManager.ApplyBackdrop(this, ParentBorder);
         WindowMenuButton.Click += (_, _) => ToolView?.ContextMenu?.Open();
     }
 

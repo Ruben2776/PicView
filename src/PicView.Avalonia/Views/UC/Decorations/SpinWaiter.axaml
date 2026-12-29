@@ -1,4 +1,6 @@
+<!--  Turns clockwise in every language  -->
 <UserControl
+    FlowDirection="LeftToRight"
     x:Class="PicView.Avalonia.Views.UC.Decorations.SpinWaiter"
     xmlns="https://github.com/avaloniaui"
     xmlns:decorations="clr-namespace:PicView.Avalonia.Views.UC.Decorations"

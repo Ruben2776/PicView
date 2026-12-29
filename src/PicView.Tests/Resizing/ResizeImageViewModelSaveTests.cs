@@ -321,6 +321,49 @@ public class ResizeImageViewModelSaveTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveImage_NameTakenInARightToLeftLanguage_KeepsTheNameInOrder()
+    {
+        var path = WriteImage("1.png", 4, 2);
+        WriteImage("1.webp", 3, 3);
+        var (_, resizeVm, _) = await CreateAsync(path);
+        AskFor(resizeVm, 2, 1);
+        // WebP
+        resizeVm.SelectedConversionIndex.Value = 3;
+        TranslationManager.LoadLanguage("he");
+        try
+        {
+            await resizeVm.SaveImage();
+        }
+        finally
+        {
+            TranslationManager.LoadLanguage("en");
+        }
+
+        // Without the marks around it, which are invisible, the name would read "webp.1"
+        Assert.EndsWith(Environment.NewLine + "\u20661.webp\u2069", Assert.Single(_tool.Messages), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SaveImageAs_DockedInARightToLeftLanguage_KeepsTheNameInOrder()
+    {
+        var (_, resizeVm, _) = await CreateAsync(WriteImage("a.png", 8, 4));
+        resizeVm.State.Value = ToolWindowState.DockedLeft;
+        resizeVm.DesiredPixelWidth.Value = "4";
+        _tool.PickedPath = Path.Combine(_testDirectory, "1.png");
+        TranslationManager.LoadLanguage("he");
+        try
+        {
+            await resizeVm.SaveImageAs();
+        }
+        finally
+        {
+            TranslationManager.LoadLanguage("en");
+        }
+
+        Assert.EndsWith(Environment.NewLine + "\u20661.png\u2069", Assert.Single(_tool.Messages), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task SaveImage_TabSwitchedDuringWrite_ShowsInTheWritingTab()
     {
         var path = WriteImage("a.png", 4, 2);

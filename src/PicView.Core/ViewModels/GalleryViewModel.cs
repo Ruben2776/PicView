@@ -24,8 +24,7 @@ public class GalleryViewModel : IDisposable
     private bool _isInitialized;
 
     /// <summary>
-    /// Follows the shown mode and the look with the record's item spacing until <see cref="Initialize"/> brings the
-    /// shared one.
+    /// Follows the shown mode and the look with the stored gallery settings until <see cref="Initialize"/>.
     /// </summary>
     private IDisposable? _appearanceBeforeInitialize;
 
@@ -38,7 +37,8 @@ public class GalleryViewModel : IDisposable
         // A gallery with no window, as a test makes, keeps this look
         _look = new ReactiveProperty<GalleryLook>(WindowGallerySettings.LookWithoutWindow(Settings?.Gallery));
         _appearance = new BindableReactiveProperty<GalleryAppearance>(ComputeAppearance(
-            ShownMode.Value, _look.Value, Settings.Gallery.ItemSpacing));
+            ShownMode.Value, _look.Value, Settings.Gallery.ItemSpacing, Settings.Gallery.AutoHideDockedGallery,
+            GalleryMouseBehaviors.HidesScrollBar(Settings.Gallery.GalleryMouseBehavior)));
         Appearance = _appearance;
 
         // Derived from the switcher before Initialize, so a tab started docked shows it from the start
@@ -54,7 +54,9 @@ public class GalleryViewModel : IDisposable
         // A tab can start docked, and its view can load, before Initialize: the appearance follows the mode and the
         // window's look anyway
         _appearanceBeforeInitialize = Switcher.ShownMode.CombineLatest(_look,
-                static (mode, look) => ComputeAppearance(mode, look, Settings.Gallery.ItemSpacing))
+                static (mode, look) => ComputeAppearance(mode, look, Settings.Gallery.ItemSpacing,
+                    Settings.Gallery.AutoHideDockedGallery,
+                    GalleryMouseBehaviors.HidesScrollBar(Settings.Gallery.GalleryMouseBehavior)))
             .Subscribe(PublishAppearance, DebugHelper.LogError(nameof(GalleryViewModel), nameof(ShownMode)));
     }
 
@@ -144,7 +146,7 @@ public class GalleryViewModel : IDisposable
     internal void RaiseSizesChanged() => _sizesChanged.OnNext(Unit.Default);
 
     /// <summary>
-    /// Takes the shared item and line spacing and subscribes the gallery's commands, once: a tab that changes window
+    /// Takes the shared settings and subscribes the gallery's commands, once: a tab that changes window
     /// keeps them, as the look follows the window through <see cref="FollowLook"/>.
     /// </summary>
     public void Initialize(GallerySharedSettingsViewModel shared)
@@ -156,7 +158,7 @@ public class GalleryViewModel : IDisposable
 
         _isInitialized = true;
 
-        // The combine below takes over, with the shared spacing
+        // The combine below takes over with the live settings
         _appearanceBeforeInitialize?.Dispose();
         _appearanceBeforeInitialize = null;
 
@@ -168,7 +170,13 @@ public class GalleryViewModel : IDisposable
                 Switcher.ShownMode,
                 _look,
                 shared.GalleryItemSpacing.Select(GalleryDefaults.AcceptedItemSpacing),
-                static (mode, look, spacing) => ComputeAppearance(mode, look, spacing))
+                shared.AutoHideDockedGallery,
+                // A combo box writes -1 while it has no selection, which changes nothing
+                shared.GalleryMouseBehaviorIndex
+                    .Where(GalleryMouseBehaviors.IsChoice)
+                    .Select(static index => GalleryMouseBehaviors.HidesScrollBar((GalleryMouseBehavior)index)),
+                static (mode, look, spacing, autoHide, hidesScrollBar) =>
+                    ComputeAppearance(mode, look, spacing, autoHide, hidesScrollBar))
             .Subscribe(PublishAppearance, DebugHelper.LogError(nameof(GalleryViewModel), nameof(Initialize)))
             .AddTo(ref _disposables);
 
@@ -204,11 +212,12 @@ public class GalleryViewModel : IDisposable
             .AddTo(ref _disposables);
     }
 
-    private static GalleryAppearance ComputeAppearance(GalleryMode mode, GalleryLook look, double spacing)
+    private static GalleryAppearance ComputeAppearance(GalleryMode mode, GalleryLook look, double spacing, bool autoHide,
+        bool hidesScrollBar)
     {
         return GalleryAppearance.For(mode, look.Dock, new GalleryAppearanceInputs(
             look.DockedItemSize, look.ExpandedItemSize, look.DockedStretch, look.ExpandedStretch, spacing,
-            look.ExpandedDisplayMode));
+            look.ExpandedDisplayMode, autoHide, hidesScrollBar));
     }
 
     // While the switcher moves the edge for the Closed gallery it docks, the edge alone is not published: the dock

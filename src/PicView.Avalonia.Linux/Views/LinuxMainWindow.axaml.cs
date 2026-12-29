@@ -23,6 +23,8 @@ public partial class LinuxMainWindow : MainWindow
             return;
         }
 
+        // Before the view is made, which asks for it
+        UsedWindowSystem.ReadFrom(this);
         var mainWindowViewModel = new MainWindowViewModel(core, core.Translation, core.AppSettings, core.GallerySettings, firstTab, windowSettings);
         DataContext = mainWindowViewModel;
 
@@ -33,7 +35,17 @@ public partial class LinuxMainWindow : MainWindow
         SharedMainView = MainView;
         SharedToolDock = ToolDock;
         UIHelper.Initialize(this);
+        // The desktop does not tell a resize by the user apart, and holds an AutoFit window to its limits while it lasts
+        WindowEdgeResizing.Attach(this, WindowModeSwitcher.ResizedByHand);
     }
+
+    /// <summary>
+    /// What the desktop tells the window system. Avalonia reports no work area of its own on Wayland, where the whole
+    /// screen counts as free, panels included.
+    /// </summary>
+    public override Size? UsableArea => PlatformImpl?.MaxAutoSizeHint;
+
+    public override bool DesktopMovesWindows => true;
 
     protected override Decorator TitleBarHost => TitlebarHost;
 

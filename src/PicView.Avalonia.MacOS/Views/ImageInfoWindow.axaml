@@ -16,9 +16,11 @@
     xmlns:viewModels="clr-namespace:PicView.Core.ViewModels;assembly=PicView.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel PointerPressed="MoveWindow">
+        <!--  Left to right in every language: macOS keeps its window buttons at the left  -->
         <DockPanel
             Background="{DynamicResource TitleBarBackgroundColor}"
             DockPanel.Dock="Top"
+            FlowDirection="LeftToRight"
             Height="{StaticResource TopBorderHeight}"
             LastChildFill="True"
             x:Name="WindowBorder">

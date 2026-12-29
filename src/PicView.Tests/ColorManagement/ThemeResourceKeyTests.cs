@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using PicView.Avalonia.UI;
 
 namespace PicView.Tests.ColorManagement;
 
@@ -24,6 +25,8 @@ public partial class ThemeResourceKeyTests
         var axaml = ReadSources("*.axaml").Select(x => (x.File, Text: Comment().Replace(x.Text, string.Empty))).ToList();
         var defined = axaml.SelectMany(x => Defined().Matches(x.Text)).Select(m => m.Groups[1].Value)
             .ToHashSet(StringComparer.Ordinal);
+        // Set in code, when the language is right to left
+        defined.Add(InterfaceDirection.ResourceKey);
 
         var used = axaml.SelectMany(x => UsedInAxaml().Matches(x.Text).Select(m => (x.File, Key: m.Groups[1].Value)))
             .Concat(ReadSources("*.cs")

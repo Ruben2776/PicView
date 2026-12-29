@@ -13,6 +13,12 @@ public static class GalleryDocking
     /// <param name="returnsToDocked">Whether the gallery is docked, or expanded and gives back docked when it closes.</param>
     public static (double Width, double Height) ReservedBy(GalleryAppearance appearance, bool returnsToDocked = false)
     {
+        // The overlay never changes the Fit, even when expanding and returning to the strip.
+        if (appearance.AutoHideDockedGallery)
+        {
+            return (0, 0);
+        }
+
         var extent = appearance switch
         {
             { Mode: GalleryMode.Docked, IsShown: true } => appearance.Extent,

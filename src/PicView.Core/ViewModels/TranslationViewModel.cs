@@ -49,6 +49,7 @@ public class TranslationViewModel
         Ascending.Value = t.Ascending;
         Authors.Value = t.Authors;
         AutoFitWindow.Value = t.AutoFitWindow;
+        AutoHideDockedGallery.Value = t.AutoHideDockedGallery;
         AutoPlayMotionPhotos.Value = t.AutoPlayMotionPhotos;
         AutoRecognizePanorama.Value = t.AutoRecognizePanorama;
         AutoRotate.Value = t.AutoRotate;
@@ -83,6 +84,7 @@ public class TranslationViewModel
         Clarity.Value = t.Clarity;
         Clear.Value = t.Clear;
         ClearEffects.Value = t.ClearEffects;
+        ClickToDragImage.Value = t.ClickToDragImage;
         Close.Value = t.Close;
         CloseGallery.Value = t.CloseGallery;
         CloseOtherTabs.Value = t.CloseOtherTabs;
@@ -131,6 +133,7 @@ public class TranslationViewModel
         DisableMenuAnimation.Value = t.DisableMenuAnimation;
         DoubleClick.Value = t.DoubleClick;
         Downloading.Value = t.Downloading;
+        DragToScrollGallery.Value = t.DragToScrollGallery;
         DuplicateFile.Value = t.DuplicateFile;
         Edit.Value = t.Edit;
         Effects.Value = t.Effects;
@@ -145,6 +148,7 @@ public class TranslationViewModel
         File.Value = string.Concat(t.File[0].ToString().ToUpper(CultureInfo.CurrentCulture), t.File.AsSpan(1));
         Files.Value = string.Concat(t.Files[0].ToString().ToLower(CultureInfo.CurrentCulture), t.Files.AsSpan(1));
         FileAssociations.Value = t.FileAssociations;
+        FileAssociationsNeedInstall.Value = t.FileAssociationsNeedInstall;
         FileConversion.Value = t.FileConversion;
         FileCopyPath.Value = t.FileCopyPath;
         FileCut.Value = t.Cut;
@@ -173,6 +177,7 @@ public class TranslationViewModel
         Fullscreen.Value = t.Fullscreen;
         FullPath.Value = t.FullPath;
         GalleryDisplayMode.Value = t.GalleryDisplayMode;
+        GalleryMouseBehavior.Value = t.GalleryMouseBehavior;
         GalleryMouseWheel.Value = t.GalleryMouseWheel;
         GallerySettings.Value = t.GallerySettings;
         Gamma.Value = t.Gamma;
@@ -259,6 +264,7 @@ public class TranslationViewModel
         NextFrame.Value = t.NextFrame;
         NextImage.Value = t.NextImage;
         NoConversion.Value = t.NoConversion;
+        NoImageDragging.Value = t.NoImageDragging;
         None.Value = t.None;
         NoResize.Value = t.NoResize;
         Normal.Value = t.Normal;
@@ -471,6 +477,8 @@ public class TranslationViewModel
         WindowManagement.Value = t.WindowManagement;
         WindowMargin.Value = t.WindowMargin;
         WindowScaling.Value = t.WindowScaling;
+        WindowSystem.Value = t.WindowSystem;
+        WindowSystemAppliesNextStart.Value = t.WindowSystemAppliesNextStart;
         Zoom.Value = t.Zoom;
         ZoomIn.Value = t.ZoomIn;
         ZoomOut.Value = t.ZoomOut;
@@ -513,6 +521,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Ascending { get; } = new();
     public BindableReactiveProperty<string?> Authors { get; } = new();
     public BindableReactiveProperty<string?> AutoFitWindow { get; } = new();
+    public BindableReactiveProperty<string?> AutoHideDockedGallery { get; } = new();
     public BindableReactiveProperty<string?> AutoPlayMotionPhotos { get; } = new();
 
     public BindableReactiveProperty<string?> AutoRecognizePanorama { get; } = new();
@@ -548,6 +557,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Clarity { get; } = new();
     public BindableReactiveProperty<string?> Clear { get; } = new();
     public BindableReactiveProperty<string?> ClearEffects { get; } = new();
+    public BindableReactiveProperty<string?> ClickToDragImage { get; } = new();
     public BindableReactiveProperty<string?> Close { get; } = new();
     public BindableReactiveProperty<string?> CloseGallery { get; } = new();
     public BindableReactiveProperty<string?> CloseOtherTabs { get; } = new();
@@ -596,6 +606,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> DisableMenuAnimation { get; } = new();
     public BindableReactiveProperty<string?> DoubleClick { get; } = new();
     public BindableReactiveProperty<string?> Downloading { get; } = new();
+    public BindableReactiveProperty<string?> DragToScrollGallery { get; } = new();
     public BindableReactiveProperty<string?> DuplicateFile { get; } = new();
     public BindableReactiveProperty<string?> Edit { get; } = new();
     public BindableReactiveProperty<string?> Effects { get; } = new();
@@ -609,6 +620,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Favorites { get; } = new();
     public BindableReactiveProperty<string?> File { get; } = new();
     public BindableReactiveProperty<string?> FileAssociations { get; } = new();
+    public BindableReactiveProperty<string?> FileAssociationsNeedInstall { get; } = new();
     public BindableReactiveProperty<string?> FileConversion { get; } = new();
     public BindableReactiveProperty<string?> FileCopyPath { get; } = new();
     public BindableReactiveProperty<string?> FileCut { get; } = new();
@@ -638,6 +650,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> FullPath { get; } = new();
     public BindableReactiveProperty<string?> Fullscreen { get; } = new();
     public BindableReactiveProperty<string?> GalleryDisplayMode { get; } = new();
+    public BindableReactiveProperty<string?> GalleryMouseBehavior { get; } = new();
     public BindableReactiveProperty<string?> GalleryMouseWheel { get; } = new();
     public BindableReactiveProperty<string?> GallerySettings { get; } = new();
     public BindableReactiveProperty<string?> Gamma { get; } = new();
@@ -724,6 +737,7 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> NextFrame { get; } = new();
     public BindableReactiveProperty<string?> NextImage { get; } = new();
     public BindableReactiveProperty<string?> NoConversion { get; } = new();
+    public BindableReactiveProperty<string?> NoImageDragging { get; } = new();
     public BindableReactiveProperty<string?> None { get; } = new();
     public BindableReactiveProperty<string?> NoResize { get; } = new();
     public BindableReactiveProperty<string?> Normal { get; } = new();
@@ -935,6 +949,8 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> WindowManagement { get; } = new();
     public BindableReactiveProperty<string?> WindowMargin { get; } = new();
     public BindableReactiveProperty<string?> WindowScaling { get; } = new();
+    public BindableReactiveProperty<string?> WindowSystem { get; } = new();
+    public BindableReactiveProperty<string?> WindowSystemAppliesNextStart { get; } = new();
     public BindableReactiveProperty<string?> Zoom { get; } = new();
     public BindableReactiveProperty<string?> ZoomIn { get; } = new();
     public BindableReactiveProperty<string?> ZoomOut { get; } = new();

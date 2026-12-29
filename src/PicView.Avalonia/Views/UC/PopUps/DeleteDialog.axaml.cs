@@ -16,7 +16,7 @@ public partial class DeleteDialog : AnimatedPopUp
         Loaded += delegate
         {
             PromptText.Text = prompt;
-            PromptFileName.Text = Path.GetFileName(file) + "?";
+            PromptFileName.Text = LeftToRightText.Isolate(Path.GetFileName(file)) + "?";
             CancelButton.Click += async delegate { await AnimatedClosing().ConfigureAwait(true); };
             ConfirmButton.Click += async delegate
             {

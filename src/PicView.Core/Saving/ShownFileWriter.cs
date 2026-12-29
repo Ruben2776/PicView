@@ -240,7 +240,7 @@ public sealed class ShownFileWriter
     // A copy onto the shown file is a write over itself, so the tab shows it again
     private static ShownFileWrite OverItselfWhenOntoTheShownFile(ShownFileWrite job, FileInfo? file) =>
         job.Destination is WriteDestination.Copy copy && file is not null &&
-        string.Equals(Path.GetFullPath(copy.Path), file.FullName, StringComparison.OrdinalIgnoreCase)
+        FilePaths.AreOneFile(Path.GetFullPath(copy.Path), file.FullName)
             ? job with { Destination = new WriteDestination.OverItself() }
             : job;
 
@@ -367,11 +367,11 @@ public sealed class ShownFileWriter
     }
 
     // Moves the tab's histories to the new file and shows it, then removes the original, unless the new file is the
-    // original apart from letter case: it is the file itself
+    // original apart from letter case on a drive that ignores it: it is the file itself
     private async ValueTask FollowUpReplaceAsync(TabViewModel tab, WriteResult result, string original,
         string newPath)
     {
-        var sameFile = string.Equals(original, newPath, StringComparison.OrdinalIgnoreCase);
+        var sameFile = FilePaths.AreOneFile(original, newPath);
         try
         {
             if (!string.Equals(original, newPath, StringComparison.Ordinal))

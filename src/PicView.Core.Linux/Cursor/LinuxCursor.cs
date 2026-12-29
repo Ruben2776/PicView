@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace PicView.Core.Linux.Cursor;
 
-public class LinuxCursor
+public partial class LinuxCursor
 {
     private const string LibX11 = "libX11.so.6";
 
@@ -48,19 +48,19 @@ public class LinuxCursor
         }
     }
 
-    [DllImport(LibX11, EntryPoint = "XOpenDisplay", SetLastError = false)]
-    private static extern IntPtr XOpenDisplay(IntPtr displayName);
+    [LibraryImport(LibX11)]
+    private static partial IntPtr XOpenDisplay(IntPtr displayName);
 
-    [DllImport(LibX11, EntryPoint = "XDefaultRootWindow", SetLastError = false)]
-    private static extern IntPtr XDefaultRootWindow(IntPtr display);
+    [LibraryImport(LibX11)]
+    private static partial IntPtr XDefaultRootWindow(IntPtr display);
 
-    [DllImport(LibX11, EntryPoint = "XWarpPointer", SetLastError = false)]
-    private static extern int XWarpPointer(IntPtr display, IntPtr sourceWindow, IntPtr destinationWindow,
+    [LibraryImport(LibX11)]
+    private static partial int XWarpPointer(IntPtr display, IntPtr sourceWindow, IntPtr destinationWindow,
         int sourceX, int sourceY, uint sourceWidth, uint sourceHeight, int destinationX, int destinationY);
 
-    [DllImport(LibX11, EntryPoint = "XFlush", SetLastError = false)]
-    private static extern int XFlush(IntPtr display);
+    [LibraryImport(LibX11)]
+    private static partial int XFlush(IntPtr display);
 
-    [DllImport(LibX11, EntryPoint = "XCloseDisplay", SetLastError = false)]
-    private static extern int XCloseDisplay(IntPtr display);
+    [LibraryImport(LibX11)]
+    private static partial int XCloseDisplay(IntPtr display);
 }

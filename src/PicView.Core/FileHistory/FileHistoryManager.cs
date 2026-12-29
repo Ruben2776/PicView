@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using PicView.Core.Config.ConfigFileManagement;
 using PicView.Core.DebugTools;
+using PicView.Core.FileHandling;
 using PicView.Core.Navigation;
 
 namespace PicView.Core.FileHistory;
@@ -367,7 +368,7 @@ public static class FileHistoryManager
         for (var i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
-            if (string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(entry.Path, path, FilePaths.Comparison))
             {
                 // Entries are ordered by when each was last viewed, so this one goes last. Paging through the newest
                 // one again, as a reload does, changes nothing
@@ -427,7 +428,7 @@ public static class FileHistoryManager
         var kept = path;
         for (var i = 0; i < EarlyPaths.Count; i++)
         {
-            if (string.Equals(EarlyPaths[i], path, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(EarlyPaths[i], path, FilePaths.Comparison))
             {
                 kept = EarlyPaths[i];
                 EarlyPaths.RemoveAt(i);
@@ -484,7 +485,8 @@ public static class FileHistoryManager
 
     /// <summary>
     ///     Renames a file in the history. The entry keeps its place and its pin. If the new path is already listed, the two
-    ///     entries become one, in the newer place and pinned if either was. Paths compare ignoring case, and a path that
+    ///     entries become one, in the newer place and pinned if either was. Paths compare as
+    ///     <see cref="FilePaths" /> does, and a path that
     ///     only contains the old one is not the old one.
     /// </summary>
     public static void Rename(string oldPath, string newPath)
@@ -494,7 +496,7 @@ public static class FileHistoryManager
             return;
         }
 
-        RenameMatching(path => string.Equals(path, oldPath, StringComparison.OrdinalIgnoreCase) ? newPath : null);
+        RenameMatching(path => string.Equals(path, oldPath, FilePaths.Comparison) ? newPath : null);
     }
 
     /// <summary>
@@ -510,7 +512,7 @@ public static class FileHistoryManager
 
         RenameMatching(path =>
             string.Equals(Path.TrimEndingDirectorySeparator(path), Path.TrimEndingDirectorySeparator(oldFolder),
-                StringComparison.OrdinalIgnoreCase)
+                FilePaths.Comparison)
                 ? newFolder
                 : FolderChange.PathInRenamedFolder(path, oldFolder, newFolder));
     }
@@ -608,7 +610,7 @@ public static class FileHistoryManager
     {
         for (var i = 0; i < entries.Count; i++)
         {
-            if (i != except && string.Equals(entries[i].Path, path, StringComparison.OrdinalIgnoreCase))
+            if (i != except && string.Equals(entries[i].Path, path, FilePaths.Comparison))
             {
                 return i;
             }

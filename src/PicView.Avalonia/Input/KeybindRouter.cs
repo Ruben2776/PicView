@@ -21,6 +21,7 @@ public sealed class KeybindRouter
     private readonly Func<MainWindowViewModel, IContextualActionHandler> _contextualActions;
     private readonly Func<Window?> _newestSecondaryWindow;
     private readonly Func<bool> _closeDockedTools;
+    private readonly Func<bool> _closeContextMenu;
 
     private readonly HashSet<Key> _ignoredUntilReleased = [];
     private IContextualActionHandler? _contextualActionHandler;
@@ -33,7 +34,8 @@ public sealed class KeybindRouter
         () => Keymaps.Current,
         vm => new ContextualActionHandler(window, vm),
         () => window.MainWindowInitializer.NewestOpenWindow,
-        () => window.MainWindowInitializer.ToolWindows.CloseDockedOnEscape())
+        () => window.MainWindowInitializer.ToolWindows.CloseDockedOnEscape(),
+        () => OpenPopups.CloseMenusIn(window))
     {
     }
 
@@ -41,13 +43,16 @@ public sealed class KeybindRouter
     /// still open, which Escape closes once no Docked Tool Window is left.</param>
     /// <param name="closeDockedTools">Closes this window's Docked Tool Windows that Escape closes, and says whether it
     /// closed any; Escape asks it before the secondary windows. None when null.</param>
+    /// <param name="closeContextMenu">Closes this window's open context menu, and says whether there was one; Escape asks
+    /// it before anything else, in every Input Mode. None when null.</param>
     internal KeybindRouter(
         Func<MainWindowViewModel?> viewModel,
         Func<InputModeState> inputMode,
         Func<Keymap> keymap,
         Func<MainWindowViewModel, IContextualActionHandler> contextualActions,
         Func<Window?> newestSecondaryWindow,
-        Func<bool>? closeDockedTools = null)
+        Func<bool>? closeDockedTools = null,
+        Func<bool>? closeContextMenu = null)
     {
         _viewModel = viewModel;
         _inputMode = inputMode;
@@ -55,6 +60,7 @@ public sealed class KeybindRouter
         _contextualActions = contextualActions;
         _newestSecondaryWindow = newestSecondaryWindow;
         _closeDockedTools = closeDockedTools ?? (static () => false);
+        _closeContextMenu = closeContextMenu ?? (static () => false);
     }
 
     /// <summary>
@@ -88,6 +94,13 @@ public sealed class KeybindRouter
 
         _keyDownCount = previous.Key == keybind.Key ? _keyDownCount + 1 : 1;
         IsKeyHeldDown = _keyDownCount > 1;
+
+        // Escape is still held once the menu is gone, and would go on to close what is under it
+        if (keybind == InputDispatch.CancelKeybind && _closeContextMenu())
+        {
+            IgnoreUntilReleased(keybind.Key);
+            return;
+        }
 
         var state = _inputMode();
         // A text box or Keybind box in a dialog keeps the keys it edits with, such as a Confirm bound to a letter

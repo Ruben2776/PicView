@@ -207,7 +207,7 @@ public class TabFileOrderTests : TabFixture
         var window = CreateWindow();
         window.WindowSettings.IsSideBySide.Value = true;
         var tab = window.WindowTabs.ActiveTab.Value;
-        await OpenAsync(tab, "a.jpg");
+        await OpenAsync(tab, "a.jpg").WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
         Assert.Equal("b.jpg", tab.SecondaryModel?.FileInfo?.Name);
         var iterator = tab.ImageIterator!;
         var partner = HoldDecode("d.jpg");
@@ -215,8 +215,10 @@ public class TabFileOrderTests : TabFixture
         // A Next to c and d, which makes c current before its pair shows
         var step = iterator.NavigateAsync(NavigateTo.Next, SkipAmount.One, new CancellationTokenSource()).AsTask();
         Assert.Equal("c.jpg", ListedAtShownIndex(tab));
-        await window.WindowTabs.SortAsync(SortFilesBy.FileSize);
-        await tab.Order.Sorted;
+        // The load's check of the pair it showed may run only now and wait for d, which must not hold up the sort
+        await window.WindowTabs.SortAsync(SortFilesBy.FileSize).AsTask()
+            .WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        await tab.Order.Sorted.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
         partner.SetResult(new ImageModel { FileInfo = new FileInfo(PathOf("d.jpg")) });
         await step.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
 
@@ -224,6 +226,36 @@ public class TabFileOrderTests : TabFixture
         Assert.Equal(iterator.Files[iterator.CurrentIndex].Name, tab.Model?.FileInfo?.Name);
         Assert.Equal(iterator.Files[iterator.SecondaryCurrentIndex].Name, tab.SecondaryModel?.FileInfo?.Name);
         Assert.Equal("c.jpg", tab.Model?.FileInfo?.Name);
+        Assert.Equal("a.jpg", tab.SecondaryModel?.FileInfo?.Name);
+    }
+
+    [Fact]
+    public async Task Sort_SideBySide_AskedAgainWhileTheNewPairDecodes_SortsWithoutWaitingForIt()
+    {
+        Settings.Navigation.PositiveIterations = 0;
+        Settings.Navigation.NegativeIterations = 0;
+        ComposeServices();
+        CreateFiles(("a.jpg", 10), ("b.jpg", 20), ("c.jpg", 5), ("d.jpg", 30));
+        var window = CreateWindow();
+        window.WindowSettings.IsSideBySide.Value = true;
+        var tab = window.WindowTabs.ActiveTab.Value;
+        await OpenAsync(tab, "a.jpg").WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        await tab.Order.Sorted.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        await window.WindowTabs.SortAsync(SortFilesBy.FileSize).AsTask()
+            .WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        // By size descending d, b, a, c, so a shows beside c, whose decode is slow
+        var partner = HoldDecode("c.jpg");
+        var descending = window.WindowTabs.SortAsync(ascending: false).AsTask();
+        await DecodeRequestedOf("c.jpg").Task.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+
+        // By name descending d, c, b, a, so the last file a shows in the pair b, a
+        await window.WindowTabs.SortAsync(SortFilesBy.Name).AsTask()
+            .WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        partner.SetResult(new ImageModel { FileInfo = new FileInfo(PathOf("c.jpg")) });
+        await descending.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["d.jpg", "c.jpg", "b.jpg", "a.jpg"], NamesOf(tab));
+        Assert.Equal("b.jpg", tab.Model?.FileInfo?.Name);
         Assert.Equal("a.jpg", tab.SecondaryModel?.FileInfo?.Name);
     }
 
@@ -963,6 +995,7 @@ public class TabFileOrderTests : TabFixture
     [Fact]
     public async Task Load_InDateOrder_NotFollowing_ListsAFileWithNoDateTakenByItsCreationTime()
     {
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "Linux does not let a program set when a file was created");
         ComposeServices(takenDates: new FakeFileDates());
         CreateDatedFiles();
         // Written before every file was created, which the file manager's date would put first

@@ -1,0 +1,13 @@
+# Text files are stored with Unix line endings, whatever the system they were edited on
+* text=auto
+
+# These run or are read on Linux, so they keep Unix line endings in every checkout
+*.sh       text eol=lf
+*.in       text eol=lf
+*.desktop  text eol=lf
+
+*.png   binary
+*.ico   binary
+*.icns  binary
+*.ttf   binary
+*.mp4   binary

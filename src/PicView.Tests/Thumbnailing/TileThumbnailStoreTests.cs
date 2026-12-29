@@ -1,4 +1,5 @@
 using PicView.Core.Thumbnailing;
+using PicView.Tests.FileTests;
 
 namespace PicView.Tests.Thumbnailing;
 
@@ -49,7 +50,7 @@ public class TileThumbnailStoreTests
     public void Add_SamePath_ReplacesAndCountsOnlyTheNewBytes()
     {
         _store.Add("a", "A", 100, 100);
-        _store.Add("A", "A2", 200, 150);
+        _store.Add(OtherCase.Of("a"), "A2", 200, 150);
 
         Assert.True(_store.TryGet("a", out var kept, out var height));
         Assert.Equal("A2", kept);
@@ -101,10 +102,11 @@ public class TileThumbnailStoreTests
     }
 
     [Theory]
-    [InlineData("a")]
-    [InlineData("A")]
-    public void Move_OntoItself_KeepsTheOneEntry(string newPath)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Move_OntoItself_KeepsTheOneEntry(bool inAnotherCase)
     {
+        var newPath = inAnotherCase ? OtherCase.Of("a") : "a";
         _store.Add("a", "A", 100, 100);
 
         _store.Move("a", newPath);

@@ -7,8 +7,9 @@ public partial class WindowSettingRecordReadsTests
     [GeneratedRegex(@"\bWindowProperties\b")]
     private static partial Regex WindowPropertiesWord();
 
-    // The two properties that stay app-wide and are still read from the record.
-    [GeneratedRegex(@"\bWindowProperties[!?]?\.(Margin|EscLeavesFullscreen)\b")]
+    // The three properties that stay app-wide and are still read from the record. The window system is chosen before
+    // there is a window.
+    [GeneratedRegex(@"\bWindowProperties[!?]?\.(Margin|EscLeavesFullscreen|WindowSystem)\b")]
     private static partial Regex AppWideRead();
 
     // A mention of the record's Sorting group; its two members that are not the Default File Order
@@ -32,20 +33,23 @@ public partial class WindowSettingRecordReadsTests
     // existingSettings, record, loaded, appSettings, ...); \b keeps a window's own `WindowSettings.Gallery.DockPosition`
     // (an ObservableValue on the view model) and a tab's `Gallery` view model out, since "WindowSettings" has no word
     // boundary before "Settings". The group also holds App Settings that stay on the record (ItemSpacing,
-    // LineSpacing, ShowMotionPhotoBadges, GalleryMouseWheelBehavior, HideGalleryAtFileCount), which are not listed.
+    // LineSpacing, ShowMotionPhotoBadges, GalleryMouseWheelBehavior, GalleryMouseBehavior, HideGalleryAtFileCount),
+    // which are not listed.
     // Not seen: the group held in a local first (var g = Settings.Gallery; g.DockPosition), a receiver with a name
     // not listed here, the group and its property split across lines, or a property pattern (is { DockPosition: ... }).
     [GeneratedRegex(@"\b(Settings|settings|record|existingSettings|appSettings|AppSettings|loaded|config|appConfig)[!?]?\.Gallery[!?]?\.(DockPosition|DockedGalleryStretchMode|ExpandedGalleryStretchMode|ExpandedGalleryDisplayMode|RowsWasLastUsedDisplayMode|DockedGalleryItemSize|ExpandedGalleryItemSize|IsGalleryDocked)\b")]
     private static partial Regex MovedGalleryRead();
 
     // Exempt because they read WindowSettings itself or a tool window's own remembered placement (a different
-    // WindowProperties); a new entry needs the same reason. Paths are relative to src.
+    // WindowProperties), or write the settings a first start begins with, before there is a window; a new entry needs
+    // the same reason. Paths are relative to src.
     private static readonly string[] AllowedFiles =
     [
         @"PicView.Core/ViewModels/WindowSettings.cs",
         @"PicView.Core/Config/AppSettings.cs",
         @"PicView.Core/Config/SettingsManager.cs",
         @"PicView.Core/Config/RememberedWindowConfig.cs",
+        @"PicView.Core.Linux/LinuxFirstStart.cs",
         @"PicView.Avalonia/Services/WindowInitializer.cs",
         @"PicView.Avalonia/Printing/PrintJobStarter.cs",
         @"PicView.Avalonia.Win32/Views/SettingsWindow.axaml.cs",
@@ -137,6 +141,7 @@ public partial class WindowSettingRecordReadsTests
     [InlineData("_ = Settings.WindowProperties!.AutoFit;", true)]
     [InlineData("var m = Settings.WindowProperties.Margin;", false)]
     [InlineData("if (Settings.WindowProperties?.EscLeavesFullscreen == true)", false)]
+    [InlineData("var s = Settings?.WindowProperties?.WindowSystem;", false)]
     [InlineData("config.WindowProperties!.LastTab = 1;", true)]
     [InlineData("appConfig.WindowProperties!.TopMost = true;", true)]
     [InlineData("IWindowProperties x;", false)]
