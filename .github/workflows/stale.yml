@@ -6,6 +6,10 @@ on:
 jobs:
   stale:
     runs-on: ubuntu-latest
+    permissions:
+      actions: write # the saved state of an unfinished run
+      issues: write
+      pull-requests: write
     steps:
       - uses: actions/stale@v10
         with:

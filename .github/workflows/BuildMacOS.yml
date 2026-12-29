@@ -8,6 +8,9 @@ on:
     branches:
       - dev
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-latest
@@ -16,6 +19,8 @@ jobs:
       # Step 1: Checkout the code
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Step 2: Setup .NET 11 SDK
       - name: Setup .NET 11 SDK

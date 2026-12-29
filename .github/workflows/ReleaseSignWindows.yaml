@@ -3,6 +3,11 @@ run-name: workflow release signing with SignPath
 
 on: workflow_dispatch
 
+# actions: read lets the SignPath action read the job details and download the unsigned artifact
+permissions:
+  actions: read
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
@@ -11,6 +16,8 @@ jobs:
       # Step 1: Checkout the code
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Step 2: Setup .NET 11 SDK
       - name: Setup .NET 11 SDK
