@@ -97,7 +97,7 @@ public static class BatchResizer
             {
                 LogThumbnailFailure(e, thumbnail, logName, oldSize, report);
             }
-        }
+        });
     }
 
     private static void ResizeAnimatedFile(BatchResizeJob job, FileInfo file, string name, string logName,
@@ -138,7 +138,7 @@ public static class BatchResizer
             {
                 LogThumbnailFailure(e, thumbnail, logName, oldSize, report);
             }
-        }
+        });
     }
 
     private static void LogThumbnailFailure(Exception exception, BatchThumbnail thumbnail, string logName,
