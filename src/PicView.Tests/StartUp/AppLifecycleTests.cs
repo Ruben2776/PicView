@@ -3201,7 +3201,9 @@ public class AppLifecycleTests : IAsyncDisposable
     [AvaloniaFact]
     public async Task PasteText_SvgMarkup_ShowsItAsATempFileSingleImageTitledSvgImage()
     {
-        TranslationManager.LoadLanguage("en");
+        // Startup loads the saved language on a worker. Use English both before and after it runs.
+        Settings.UIProperties.UserLanguage = "en";
+        TranslationManager.LoadLanguage(Settings.UIProperties.UserLanguage);
         var app = CreateApp();
         await app.StartAsync(settingsExists: true, []);
         var window = app.MainWindows.Open[0];
