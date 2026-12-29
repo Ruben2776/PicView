@@ -22,3 +22,12 @@ If you have any questions, you are welcome create an [issue](https://github.com/
 
 Code should be optimized for readability and reusability, whereever possible.
 In order to sanitize coding standards, please use the [C# Coding Conventions](https://docs.microsoft.com/en-us/dotnet/csharp/programming-guide/inside-a-program/coding-conventions).
+
+## Workflows
+
+The actions used in `.github/workflows` are locked to exact commits in `actions.lock`, and a job fails when it uses an action the file does not list. After adding or changing a `uses:` line, refresh the file with this GitHub CLI extension and commit both:
+
+```
+gh extension install github/gh-actions-lock
+gh actions-lock
+```
