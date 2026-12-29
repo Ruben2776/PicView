@@ -19,13 +19,13 @@ jobs:
     steps:
       # Step 1: Checkout the code
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       # Step 2: Setup .NET 11 SDK
       - name: Setup .NET 11 SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: '11.x'
 
@@ -39,21 +39,21 @@ jobs:
       # minutes, cache hits are instant.
       - name: Cache picview-ffmpeg (win-x64)
         id: cache-ffmpeg-win-x64
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: Build/ffmpeg-native/win-x64
           key: picview-ffmpeg-win-x64-${{ hashFiles('Build/Build-FFmpegNative.ps1', 'Build/ffmpeg/**', 'Native/ffmpeg/**') }}
 
       - name: Cache picview-ffmpeg (win-arm64)
         id: cache-ffmpeg-win-arm64
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: Build/ffmpeg-native/win-arm64
           key: picview-ffmpeg-win-arm64-${{ hashFiles('Build/Build-FFmpegNative.ps1', 'Build/ffmpeg/**', 'Native/ffmpeg/**') }}
 
       - name: Setup zig
         if: steps.cache-ffmpeg-win-x64.outputs.cache-hit != 'true' || steps.cache-ffmpeg-win-arm64.outputs.cache-hit != 'true'
-        uses: goto-bus-stop/setup-zig@v2
+        uses: goto-bus-stop/setup-zig@v2.2.1
         with:
           version: 0.15.1
 
@@ -77,7 +77,7 @@ jobs:
 
       # Step 5 (x64): Upload the x64 zip file as an artifact
       - name: Upload the x64 artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: PicView-v${{steps.get-version.outputs.version}}-win-x64
           path: ${{ github.workspace }}/Build/PicView-v${{steps.get-version.outputs.version}}-win-x64/
@@ -107,7 +107,7 @@ jobs:
 
       # Step 8 (x64): Upload Inno Setup Installer for x64 as an artifact
       - name: Upload Inno Setup Installer (x64)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: PicView-${{steps.get-version.outputs.version}}-installer-x64
           path: ${{ github.workspace }}\Build\install\PicView-v${{steps.get-version.outputs.version}}-win-x64.exe
@@ -121,7 +121,7 @@ jobs:
 
       # Step 10 (arm64): Upload the arm64 zip file as an artifact
       - name: Upload the arm64 artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v6.0.0
         with:
           name: PicView-v${{steps.get-version.outputs.version}}-win-arm64
           path: ${{ github.workspace }}/Build/PicView-v${{steps.get-version.outputs.version}}-win-arm64/
@@ -145,7 +145,7 @@ jobs:
 
       # Step 12 (arm64): Upload Inno Setup Installer for arm64 as an artifact
       - name: Upload Inno Setup Installer (arm64)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: PicView-${{steps.get-version.outputs.version}}-installer-arm64
           path: ${{ github.workspace }}\Build\install\PicView-v${{steps.get-version.outputs.version}}-win-arm64.exe
