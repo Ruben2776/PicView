@@ -40,6 +40,11 @@ public interface INavigableContent : IZoomScrollTarget
     Point ZoomPointer(PointerEventArgs e);
 
     /// <summary>
+    /// Pans the image under the pointer by a horizontal wheel delta, if it can be panned.
+    /// </summary>
+    bool PanWithWheel(double deltaX);
+
+    /// <summary>
     /// Zooms for a touchpad magnify or a pinch, which the navigable view routes here from anywhere over its content.
     /// </summary>
     void Magnify(PointerDeltaEventArgs e);

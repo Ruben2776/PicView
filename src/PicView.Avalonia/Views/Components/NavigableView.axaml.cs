@@ -219,7 +219,8 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
 
         // The sphere turns the wheel into the width of its view, whatever the Keybinds and the window's scrolling say,
         // unless the expanded gallery or a dialog over it takes the wheel. The mode is the one the Keybinds go by
-        if (InputModes.StateOf(mainWindow).Resolve() is InputMode.Panorama)
+        var mode = InputModes.StateOf(mainWindow).Resolve();
+        if (mode is InputMode.Panorama)
         {
             // By the wheel's delta, not a step per event: a precision touchpad or a high-resolution wheel sends a
             // fraction of a notch at a time. A sideways swipe has no vertical delta, and is no zoom either way
@@ -229,6 +230,14 @@ public partial class NavigableView : UserControl, IZoomScrollTarget, IDisposable
             }
 
             e.Handled = true;
+            return;
+        }
+
+        // A wheel tilt has no vertical delta, so it must not run the Wheel Down action.
+        if (e.Delta.Y is 0)
+        {
+            e.Handled = e.Delta.X is not 0 && mode is (InputMode.Normal or InputMode.AnimatedImage or InputMode.MotionPhoto) &&
+                        viewer.PanWithWheel(e.Delta.X);
             return;
         }
 
