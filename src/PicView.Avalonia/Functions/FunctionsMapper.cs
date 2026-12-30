@@ -238,6 +238,8 @@ public class FunctionsMapper : IActionRunner
             // Tabs
             Actions.NewTab => NewTab,
             Actions.CloseTab => CloseTab,
+            Actions.NextTab => NextTab,
+            Actions.PrevTab => PrevTab,
 
             // Misc
             Actions.ChangeBackground => ChangeBackground,
@@ -967,6 +969,18 @@ public class FunctionsMapper : IActionRunner
     private ValueTask CloseTab()
     {
         _vm.WindowTabs.CloseTab();
+        return ValueTask.CompletedTask;
+    }
+
+    private ValueTask NextTab()
+    {
+        _vm.WindowTabs.SelectNextTab();
+        return ValueTask.CompletedTask;
+    }
+
+    private ValueTask PrevTab()
+    {
+        _vm.WindowTabs.SelectPreviousTab();
         return ValueTask.CompletedTask;
     }
 

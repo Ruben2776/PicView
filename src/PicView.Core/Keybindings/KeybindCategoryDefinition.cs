@@ -283,7 +283,9 @@ public static class KeybindCategoryDefinition
     public static List<(string FunctionName, string DisplayName)> GetTabManagementEntries(LanguageModel t) =>
     [
         (Actions.NewTab, t.NewTab ?? string.Empty),
-        (Actions.CloseTab, t.CloseTab ?? string.Empty)
+        (Actions.CloseTab, t.CloseTab ?? string.Empty),
+        (Actions.NextTab, t.NextTab ?? string.Empty),
+        (Actions.PrevTab, t.PrevTab ?? string.Empty)
     ];
 
     public static List<(string FunctionName, string DisplayName)> GetToolWindowsEntries(LanguageModel t) =>

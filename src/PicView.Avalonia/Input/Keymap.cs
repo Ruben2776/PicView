@@ -381,12 +381,24 @@ public sealed class Keymap : IEquatable<Keymap>
     /// the ordinary layer leaves them free. A Keybind the user gave another Action keeps it.
     /// </summary>
     /// <returns>This keymap when nothing needs adding.</returns>
-    public Keymap WithPanoramaKeybind(Keymap defaults)
+    public Keymap WithPanoramaKeybind(Keymap defaults) =>
+        WithDefaultKeybindsOf(defaults, static action => action is Actions.Panorama);
+
+    /// <summary>
+    /// Migrates a keymap from before the Next tab and Previous tab Actions: their Keybinds in
+    /// <paramref name="defaults"/> are added where the ordinary layer leaves them free. A Keybind the user gave another
+    /// Action keeps it.
+    /// </summary>
+    /// <returns>This keymap when nothing needs adding.</returns>
+    public Keymap WithTabKeybinds(Keymap defaults) =>
+        WithDefaultKeybindsOf(defaults, static action => action is Actions.NextTab or Actions.PrevTab);
+
+    private Keymap WithDefaultKeybindsOf(Keymap defaults, Func<string, bool> isAdded)
     {
         Dictionary<Keybind, string>? actions = null;
         foreach (var (keybind, action) in defaults._actions)
         {
-            if (string.Equals(action, Actions.Panorama, StringComparison.Ordinal) && !_actions.ContainsKey(keybind))
+            if (isAdded(action) && !_actions.ContainsKey(keybind))
             {
                 actions ??= new Dictionary<Keybind, string>(_actions);
                 actions[keybind] = action;

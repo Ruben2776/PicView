@@ -280,6 +280,28 @@ public class TabOverviewViewModel
         ActiveTab.Value = tab;
         ActiveTab.Value.IsSelected = true;
     }
+
+    /// <summary>
+    /// Selects the tab after the active one, or the first when the last is active.
+    /// </summary>
+    public void SelectNextTab() => SelectTabBeside(1);
+
+    /// <summary>
+    /// Selects the tab before the active one, or the last when the first is active.
+    /// </summary>
+    public void SelectPreviousTab() => SelectTabBeside(-1);
+
+    private void SelectTabBeside(int step)
+    {
+        var tabs = Tabs.Value;
+        var index = tabs.IndexOf(ActiveTab.Value);
+        if (index < 0 || tabs.Count <= 1)
+        {
+            return;
+        }
+
+        SelectTab(tabs[(index + step + tabs.Count) % tabs.Count]);
+    }
     
     public void CloseTab()
     {

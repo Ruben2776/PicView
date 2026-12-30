@@ -68,6 +68,15 @@ public sealed class KeybindRouter
     /// </summary>
     public bool IsKeyHeldDown { get; private set; }
 
+    /// <summary>
+    /// Whether <paramref name="keybind"/> is Tab, with or without modifiers, and runs an Action. It must not also move
+    /// the focus then, which Avalonia does for Tab with any modifiers.
+    /// </summary>
+    /// <param name="focused">The window's focused element, which may keep the key for itself.</param>
+    public bool TakesTabFromFocus(Keybind keybind, IInputElement? focused) =>
+        keybind.Key is Key.Tab && !FocusedInput.OwnsKeybind(focused, keybind) &&
+        _keymap().Resolve(keybind, _inputMode().Resolve()).Value is not null;
+
     /// <param name="focused">The window's focused element, which may keep the key for itself in a dialog.</param>
     public async ValueTask KeyDownAsync(Keybind keybind, IInputElement? focused)
     {

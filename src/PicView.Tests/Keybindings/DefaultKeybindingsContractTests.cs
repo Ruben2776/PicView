@@ -72,6 +72,16 @@ public class DefaultKeybindingsContractTests
     }
 
     [Theory]
+    [InlineData(KeyModifiers.Control, "NextTab")]
+    [InlineData(KeyModifiers.Control | KeyModifiers.Shift, "PrevTab")]
+    public void DefaultKeybindings_CtrlTab_SwitchesTabs(KeyModifiers modifiers, string expectedAction)
+    {
+        var keymap = Keymap.FromJson(null, DefaultKeybindings);
+
+        Assert.Equal(KeymapResolution.Action(expectedAction), keymap.Resolve(new Keybind(Key.Tab, modifiers)));
+    }
+
+    [Theory]
     [InlineData(Key.D0, "ResetZoom")]
     [InlineData(Key.D1, "ZoomTo50")]
     [InlineData(Key.D2, "ZoomTo100")]

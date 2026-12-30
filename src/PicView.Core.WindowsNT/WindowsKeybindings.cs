@@ -81,6 +81,8 @@ public static class WindowsKeybindings
                                                "Ctrl+PageDown": "PrevArchive",
                                                "Ctrl+T": "NewTab",
                                                "Ctrl+W": "CloseTab",
+                                               "Ctrl+Tab": "NextTab",
+                                               "Ctrl+Shift+Tab": "PrevTab",
                                                "XButton2": "FileHistoryNext",
                                                "XButton1": "FileHistoryPrev",
                                                "WheelUp": "Prev",

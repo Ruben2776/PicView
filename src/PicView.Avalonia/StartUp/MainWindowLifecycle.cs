@@ -568,6 +568,11 @@ public sealed class MainWindowLifecycle
                 return;
             }
 
+            if (window.KeybindRouter.TakesTabFromFocus(keybind, focused))
+            {
+                e.Handled = true;
+            }
+
             await window.KeybindRouter.KeyDownAsync(keybind, focused).ConfigureAwait(false);
         }
     }

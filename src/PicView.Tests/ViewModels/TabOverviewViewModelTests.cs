@@ -37,6 +37,43 @@ public class TabOverviewViewModelTests
         Assert.All([before, after, clamped], tab => Assert.NotNull(tab.Views));
     }
 
+    [Fact]
+    public void SelectNextTabAndSelectPreviousTab_GoThroughTheTabsAndWrapAround()
+    {
+        var tabs = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings).WindowTabs;
+        var first = tabs.ActiveTab.Value;
+        var second = tabs.InsertTab(1);
+        var third = tabs.InsertTab(2);
+
+        List<TabViewModel> next = [], previous = [];
+        for (var i = 0; i < 3; i++)
+        {
+            tabs.SelectNextTab();
+            next.Add(tabs.ActiveTab.Value);
+        }
+
+        for (var i = 0; i < 3; i++)
+        {
+            tabs.SelectPreviousTab();
+            previous.Add(tabs.ActiveTab.Value);
+        }
+
+        Assert.Equal([second, third, first], next);
+        Assert.Equal([third, second, first], previous);
+    }
+
+    [Fact]
+    public void SelectNextTabAndSelectPreviousTab_OnlyOneTab_KeepIt()
+    {
+        var tabs = new MainWindowViewModel(_core, _core.Translation, _core.AppSettings, _core.GallerySettings).WindowTabs;
+        var only = tabs.ActiveTab.Value;
+
+        tabs.SelectNextTab();
+        Assert.Same(only, tabs.ActiveTab.Value);
+        tabs.SelectPreviousTab();
+        Assert.Same(only, tabs.ActiveTab.Value);
+    }
+
     private sealed class NoViews : ITabViewFactory
     {
         public ITabViews Attach(TabViewModel tab) => new Views();

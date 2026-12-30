@@ -373,6 +373,39 @@ public class KeymapTests
         Assert.Same(keymap, keymap.WithPanoramaKeybind(keymap));
     }
 
+    private static readonly Keybind CtrlTab = new(Key.Tab, KeyModifiers.Control);
+    private static readonly Keybind CtrlShiftTab = new(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift);
+
+    private const string DefaultsWithTabs = """
+                                            {
+                                              "Ctrl+W": "CloseTab",
+                                              "Ctrl+Tab": "NextTab",
+                                              "Ctrl+Shift+Tab": "PrevTab"
+                                            }
+                                            """;
+
+    [Fact]
+    public void WithTabKeybinds_FileFromBefore_GainsOnlyTheTabSwitchingKeybinds()
+    {
+        var keymap = Keymap.FromJson("""{ "X": "Close" }""", DefaultsWithTabs)
+            .WithTabKeybinds(Keymap.FromJson(null, DefaultsWithTabs));
+
+        Assert.Equal(KeymapResolution.Action("NextTab"), keymap.Resolve(CtrlTab));
+        Assert.Equal(KeymapResolution.Action("PrevTab"), keymap.Resolve(CtrlShiftTab));
+        Assert.Equal(KeymapResolution.Action("Close"), keymap.Resolve(new Keybind(Key.X)));
+        Assert.Empty(keymap.KeybindsFor("CloseTab"));
+    }
+
+    [Fact]
+    public void WithTabKeybinds_KeyAlreadyTaken_KeepsItsAction()
+    {
+        var keymap = Keymap.FromJson("""{ "Ctrl+Tab": "Next" }""", DefaultsWithTabs)
+            .WithTabKeybinds(Keymap.FromJson(null, DefaultsWithTabs));
+
+        Assert.Equal(KeymapResolution.Action("Next"), keymap.Resolve(CtrlTab));
+        Assert.Equal(KeymapResolution.Action("PrevTab"), keymap.Resolve(CtrlShiftTab));
+    }
+
     [Fact]
     public void WithAnimationKeybinds_FileFromBefore_GainsTheDefaultKeybinds()
     {
