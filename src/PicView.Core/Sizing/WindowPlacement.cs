@@ -73,8 +73,8 @@ public static class WindowPlacement
 
         var scaling = ScalingOf(screen);
         return new PixelPosition(
-            (int)(position.X + (int)(oldWidth - newWidth) / 2 * scaling),
-            (int)(position.Y + (int)(oldHeight - newHeight) / 2 * scaling));
+            (int)(position.X + (oldWidth - newWidth) / 2 * scaling),
+            (int)(position.Y + (oldHeight - newHeight) / 2 * scaling));
     }
 
     // Where something of this length goes to stay inside the area; at its start when it is longer
