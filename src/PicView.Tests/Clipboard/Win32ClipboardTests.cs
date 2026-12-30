@@ -115,6 +115,75 @@ public class Win32ClipboardTests
     });
 
     [Fact]
+    public void SetImage_WithoutPixelsSizeOrPng_ReturnsFalse()
+    {
+        Assert.False(Win32Clipboard.SetImage(IntPtr.Zero, 1, 1, [1]));
+        Assert.False(Win32Clipboard.SetImage(1, 0, 1, [1]));
+        Assert.False(Win32Clipboard.SetImage(1, 1, 0, [1]));
+        Assert.False(Win32Clipboard.SetImage(1, 1, 1, []));
+    }
+
+    [Fact]
+    public void SetImage_SetsPngAndDibFormats() => PrivateClipboard.Run(() =>
+    {
+        const uint CF_BITMAP = 2;
+        const uint CF_DIB = 8;
+        const uint CF_DIBV5 = 17;
+        byte[] png = [1, 2, 3, 4, 5];
+        // Two pixels wide and three high, so swapped sides and a flipped image show
+        int[] pixels = [0x11223344, 0x55667788, 1, 2, 3, 4];
+        var pinned = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        try
+        {
+            Assert.True(Win32Clipboard.SetImage(pinned.AddrOfPinnedObject(), 2, 3, png));
+        }
+        finally
+        {
+            pinned.Free();
+        }
+
+        Assert.True(OpenClipboard(IntPtr.Zero));
+        try
+        {
+            Assert.Equal(png, ReadClipboard(RegisterClipboardFormat("PNG"), png.Length));
+            Assert.Equal(png, ReadClipboard(RegisterClipboardFormat("image/png"), png.Length));
+
+            const int headerSize = 124;
+            var dib = ReadClipboard(CF_DIBV5, headerSize + pixels.Length * sizeof(int));
+            Assert.Equal(headerSize, BitConverter.ToInt32(dib, 0));
+            Assert.Equal(2, BitConverter.ToInt32(dib, 4));
+            Assert.Equal(-3, BitConverter.ToInt32(dib, 8));
+            Assert.Equal(pixels, MemoryMarshal.Cast<byte, int>(dib.AsSpan(headerSize)).ToArray());
+
+            // Made by Windows
+            Assert.NotEqual(IntPtr.Zero, GetClipboardData(CF_DIB));
+            Assert.NotEqual(IntPtr.Zero, GetClipboardData(CF_BITMAP));
+        }
+        finally
+        {
+            CloseClipboard();
+        }
+    });
+
+    private static byte[] ReadClipboard(uint format, int length)
+    {
+        var handle = GetClipboardData(format);
+        Assert.NotEqual(IntPtr.Zero, handle);
+        var data = GlobalLock(handle);
+        Assert.NotEqual(IntPtr.Zero, data);
+        try
+        {
+            var bytes = new byte[length];
+            Marshal.Copy(data, bytes, 0, length);
+            return bytes;
+        }
+        finally
+        {
+            GlobalUnlock(handle);
+        }
+    }
+
+    [Fact]
     public void CutFiles_WithMultipleFiles_SetsAllFilesInHdrop() => PrivateClipboard.Run(() =>
     {
         var tempFile1 = Path.GetTempFileName();

@@ -44,6 +44,7 @@ using PicView.Core.Svg;
 using PicView.Core.Titles;
 using PicView.Core.Update;
 using PicView.Core.ViewModels;
+using PicView.Tests.Clipboard;
 using PicView.Tests.FileHistory;
 using PicView.Tests.Navigation;
 using PicView.Tests.WindowBehavior;
@@ -2120,6 +2121,26 @@ public class AppLifecycleTests : IAsyncDisposable
         await app.MainWindows.CloseAsync(main);
 
         Assert.False(effects.IsVisible);
+        Assert.Equal(1, _exits);
+    }
+
+    [AvaloniaFact]
+    public async Task CloseAsync_LastMainWindow_KeepsWhatWasCopiedBeforeItsTabsAreCleanedUp()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var main = app.MainWindows.Open[0];
+        var vm = ViewModelOf(main);
+        var clipboard = FlushRecordingClipboard.Create(main.Clipboard!, out var flushes);
+        var isOpenAtFlush = false;
+        flushes.Flushing = () => isOpenAtFlush = _core.MainWindows.MainWindows.Contains(vm) && _exits == 0;
+        main.ClipboardCopyService = new ClipboardCopyService(clipboard);
+        Assert.True(await main.ClipboardCopyService.CopyTextAsync("copied"));
+
+        await app.MainWindows.CloseAsync(main);
+
+        Assert.Equal(1, flushes.Count);
+        Assert.True(isOpenAtFlush);
         Assert.Equal(1, _exits);
     }
 

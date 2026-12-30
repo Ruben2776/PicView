@@ -24,8 +24,22 @@ public class ClipboardCopyServiceTests
         SetDefaults();
     }
 
+    private class RecordingImageClipboard : IImageClipboard
+    {
+        public PixelSize? Size { get; private set; }
+        public byte[] Png { get; private set; } = [];
+
+        public bool SetImage(IntPtr bgra, int width, int height, ReadOnlySpan<byte> png)
+        {
+            Size = new PixelSize(width, height);
+            Png = png.ToArray();
+            return true;
+        }
+    }
+
     private class TestPlatformService : IPlatformSpecificService
     {
+        public IImageClipboard? ImageClipboard { get; init; }
         public bool CutFileResult { get; set; } = true;
         public string? LastCutFilePath { get; private set; }
 
@@ -109,6 +123,67 @@ public class ClipboardCopyServiceTests
 
         Assert.False(result);
         Assert.False(copiedInvoked);
+    }
+
+    [AvaloniaFact]
+    public async Task KeepCopiedDataAsync_AfterCopyingText_FlushesTheClipboard()
+    {
+        var clipboard = FlushRecordingClipboard.Create(new Window().Clipboard!, out var flushes);
+        var images = new RecordingImageClipboard();
+        var service = new ClipboardCopyService(clipboard, platformService: new TestPlatformService { ImageClipboard = images });
+        Assert.True(await service.CopyTextAsync("copied"));
+
+        await await service.KeepCopiedDataAsync();
+
+        Assert.Equal(1, flushes.Count);
+        Assert.Null(images.Size);
+    }
+
+    [AvaloniaFact]
+    public async Task KeepCopiedDataAsync_AfterCopyingAnImage_KeepsItThoughItIsDisposedMeanwhile()
+    {
+        var clipboard = FlushRecordingClipboard.Create(new Window().Clipboard!, out var flushes);
+        var images = new RecordingImageClipboard();
+        var service = new ClipboardCopyService(clipboard, platformService: new TestPlatformService { ImageClipboard = images });
+        var bitmap = CreateBitmap(4, 3);
+        Assert.True(await service.CopyImageAsync(bitmap));
+
+        var keeping = await service.KeepCopiedDataAsync();
+        bitmap.Dispose();
+        await keeping;
+
+        Assert.Equal(new PixelSize(4, 3), images.Size);
+        using var png = new Bitmap(new MemoryStream(images.Png));
+        Assert.Equal(new PixelSize(4, 3), png.PixelSize);
+        Assert.Equal(0, flushes.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task KeepCopiedDataAsync_SomethingElseCopiedMeanwhile_LeavesIt()
+    {
+        var clipboard = new Window().Clipboard!;
+        var images = new RecordingImageClipboard();
+        var service = new ClipboardCopyService(clipboard, platformService: new TestPlatformService { ImageClipboard = images });
+        Assert.True(await service.CopyImageAsync(CreateBitmap(4, 3)));
+
+        // The rest waits for the UI thread, which this test holds until the text is copied
+        var keeping = await service.KeepCopiedDataAsync();
+        Assert.True(await service.CopyTextAsync("newer"));
+        await keeping;
+
+        Assert.Null(images.Size);
+        Assert.Equal("newer", await clipboard.TryGetTextAsync());
+    }
+
+    [AvaloniaFact]
+    public async Task KeepCopiedDataAsync_WithNothingCopied_LeavesTheClipboardAlone()
+    {
+        var clipboard = FlushRecordingClipboard.Create(new Window().Clipboard!, out var flushes);
+        await clipboard.ClearAsync();
+
+        await await new ClipboardCopyService(clipboard).KeepCopiedDataAsync();
+
+        Assert.Equal(0, flushes.Count);
     }
 
     [AvaloniaFact]
