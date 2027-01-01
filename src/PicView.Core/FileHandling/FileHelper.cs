@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Globalization;
+using System.Text.RegularExpressions;
 using PicView.Core.DebugTools;
 
 namespace PicView.Core.FileHandling;
@@ -122,14 +123,14 @@ public static partial class FileHelper
         var i = 1;
 
         // Check if the original filename already contains parentheses
-        if (fileNameWithoutExtension.Contains('(') && fileNameWithoutExtension.EndsWith(')'))
+        if (fileNameWithoutExtension.Contains('(', StringComparison.Ordinal) && fileNameWithoutExtension.EndsWith(')', StringComparison.Ordinal))
         {
             // Extract the number from the existing parentheses
-            var lastParenIndex = fileNameWithoutExtension.LastIndexOf('(');
+            var lastParenIndex = fileNameWithoutExtension.LastIndexOf('(', StringComparison.Ordinal);
             var numberStr = fileNameWithoutExtension.Substring(lastParenIndex + 1,
                 fileNameWithoutExtension.Length - lastParenIndex - 2);
 
-            if (int.TryParse(numberStr, System.Globalization.CultureInfo.CurrentCulture, out var existingNumber))
+            if (int.TryParse(numberStr, CultureInfo.CurrentCulture, out var existingNumber))
             {
                 i = existingNumber + 1;
                 fileNameWithoutExtension = fileNameWithoutExtension[..lastParenIndex].TrimEnd();
@@ -139,8 +140,8 @@ public static partial class FileHelper
         // Generate a new filename with an incremented number inside parentheses
         do
         {
-            newFile = Path.Combine(dir, $"{fileNameWithoutExtension}({i++}){extension}");
-        } while (File.Exists(newFile));
+            newFile = Path.Combine(dir, string.Create(CultureInfo.InvariantCulture, $"{fileNameWithoutExtension}({i++}){extension}"));
+        } while (Path.Exists(newFile));
 
         return newFile;
     }
