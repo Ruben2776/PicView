@@ -4,6 +4,8 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -14,6 +16,7 @@ using ImageMagick;
 using PicView.Avalonia.Clipboard;
 using PicView.Avalonia.CustomControls;
 using PicView.Avalonia.DragAndDrop;
+using PicView.Avalonia.Input;
 using PicView.Avalonia.Interfaces;
 using PicView.Avalonia.Navigation;
 using PicView.Avalonia.Printing;
@@ -2188,6 +2191,47 @@ public class AppLifecycleTests : IAsyncDisposable
         Assert.Equal(0, exitsWhileOpen);
         Assert.True(_exits == 1, $"App Shutdown ran {_exits} times within {WaitLimit.TotalSeconds}s; expected once");
         Assert.Null(_core.BatchResize);
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlTabAndCtrlShiftTab_InAMainWindow_SwitchTabsAndLeaveTheFocus()
+    {
+        var app = CreateApp();
+        await app.StartAsync(settingsExists: true, []);
+        var main = app.MainWindows.Open[0];
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        var tabs = ViewModelOf(main).WindowTabs;
+        var first = tabs.ActiveTab.Value;
+        var second = tabs.InsertTab(1);
+        var keymap = Keymaps.Current;
+        var focused = new Button { Focusable = true };
+        var other = new Button { Focusable = true };
+        main.Content = new StackPanel { Children = { focused, other } };
+        Dispatcher.UIThread.RunJobs();
+        focused.Focus();
+        Assert.True(focused.IsFocused);
+        try
+        {
+            Keymaps.Replace(Keymap.Empty
+                .Assign(new Keybind(Key.Tab, KeyModifiers.Control), Actions.NextTab)
+                .Assign(new Keybind(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), Actions.PrevTab));
+
+            main.KeyPress(Key.Tab, RawInputModifiers.Control, PhysicalKey.Tab, null);
+            Assert.Same(second, tabs.ActiveTab.Value);
+            Assert.True(focused.IsFocused);
+            main.KeyPress(Key.Tab, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.Tab, null);
+            Assert.Same(first, tabs.ActiveTab.Value);
+            Assert.True(focused.IsFocused);
+
+            // Tab alone still moves the focus
+            main.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.Same(first, tabs.ActiveTab.Value);
+            Assert.True(other.IsFocused);
+        }
+        finally
+        {
+            Keymaps.Replace(keymap);
+        }
     }
 
     [AvaloniaFact]

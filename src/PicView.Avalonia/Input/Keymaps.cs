@@ -30,6 +30,11 @@ public static class Keymaps
     /// </summary>
     private const double PanoramaKeybindVersion = 3.4;
 
+    /// <summary>
+    /// The settings version that added the Next tab and Previous tab Actions.
+    /// </summary>
+    private const double TabKeybindsVersion = 3.5;
+
     private static Keymap _current = Keymap.Empty;
 
     /// <summary>
@@ -70,6 +75,12 @@ public static class Keymaps
         {
             // Keybindings files from before a 360 photo could be opened as a sphere gain the default Keybind
             keymap = keymap.WithPanoramaKeybind(Defaults(platform));
+        }
+
+        if (bytes is not null && LoadedSettingsVersion < TabKeybindsVersion)
+        {
+            // Keybindings files from before the tabs could be switched between gain the default Keybinds
+            keymap = keymap.WithTabKeybinds(Defaults(platform));
         }
 
         Replace(keymap);

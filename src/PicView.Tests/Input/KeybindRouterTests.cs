@@ -98,6 +98,22 @@ public class KeybindRouterTests
     }
 
     [Fact]
+    public void TakesTabFromFocus_OnlyWhenTheTabKeybindRunsAnAction()
+    {
+        var ctrlTab = new Keybind(Key.Tab, KeyModifiers.Control);
+        _keymap = _keymap.Assign(ctrlTab, "NextTab");
+        var router = Router();
+
+        Assert.True(router.TakesTabFromFocus(ctrlTab, null));
+        Assert.False(router.TakesTabFromFocus(new Keybind(Key.Tab), null));
+        Assert.False(router.TakesTabFromFocus(new Keybind(Key.Right), null));
+
+        // A dialog blocks the Action, so its controls keep Tab
+        _state = new InputModeState(IsDialogOpen: true);
+        Assert.False(router.TakesTabFromFocus(ctrlTab, null));
+    }
+
+    [Fact]
     public async Task KeyUp_StopsHeldNavigation()
     {
         var router = Router();

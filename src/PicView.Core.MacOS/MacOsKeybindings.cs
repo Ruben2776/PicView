@@ -76,6 +76,8 @@ public static class MacOsKeybindings
                                                 "Cmd+F": "Search",
                                                 "Cmd+T": "NewTab",
                                                 "Cmd+W": "CloseTab",
+                                                "Ctrl+Tab": "NextTab",
+                                                "Ctrl+Shift+Tab": "PrevTab",
                                                 "Ctrl+Cmd+Right": "NextArchive",
                                                 "Ctrl+Cmd+Left": "PrevArchive",
                                                 "XButton2": "FileHistoryNext",

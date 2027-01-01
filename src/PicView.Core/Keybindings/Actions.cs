@@ -121,6 +121,8 @@ public static class Actions
     // Tabs
     public const string NewTab = nameof(NewTab);
     public const string CloseTab = nameof(CloseTab);
+    public const string NextTab = nameof(NextTab);
+    public const string PrevTab = nameof(PrevTab);
     public const string CloseImage = nameof(CloseImage);
 
     // Tool and app windows

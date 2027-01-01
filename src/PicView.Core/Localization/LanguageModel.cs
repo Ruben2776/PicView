@@ -337,6 +337,7 @@ public class LanguageModel
     public string? NextFolder { get; set; }
     public string? NextFrame { get; set; }
     public string? NextImage { get; set; }
+    public string? NextTab { get; set; }
     public string? NoChange { get; set; }
     public string? NoConversion { get; set; }
     public string? NoImage { get; set; }
@@ -404,6 +405,7 @@ public class LanguageModel
     public string? PrevFolder { get; set; }
     public string? PrevFrame { get; set; }
     public string? PrevImage { get; set; }
+    public string? PrevTab { get; set; }
     public string? PreviousFileInHistory { get; set; }
     public string? Print { get; set; }
     public string? Printer { get; set; }
