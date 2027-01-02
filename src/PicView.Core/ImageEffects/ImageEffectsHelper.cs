@@ -80,7 +80,7 @@ public static class ImageEffectsHelper
 
         if (c.BlurLevel > 0) img.Blur(0, c.BlurLevel);
         if (c.Sharpen > 0) ApplySharpen(img, c.Sharpen);
-        if (c.Vignette > 0) ApplySafeVignette(img);
+        if (c.Vignette > 0) ApplySafeVignette(img, c.Vignette);
 
         if (c.SketchStrokeWidth > 0) img.Charcoal(c.SketchStrokeWidth, 3);
         if (c.PosterizeLevel > 0) img.Posterize(c.PosterizeLevel);
@@ -262,9 +262,10 @@ public static class ImageEffectsHelper
         img.UnsharpMask(0, 0.6 + amt / 100.0, 1.0, 0.02);
     }
 
-    private static void ApplySafeVignette(MagickImage img)
+    private static void ApplySafeVignette(MagickImage img, double amount)
     {
-        using var mask = new MagickImage("radial-gradient:white-black", new MagickReadSettings
+        var strength = Math.Clamp(amount, 0, 100) / 100.0;
+        using var mask = new MagickImage("radial-gradient:black-white", new MagickReadSettings
         {
             Width = img.Width,
             Height = img.Height
@@ -273,6 +274,7 @@ public static class ImageEffectsHelper
         using var overlay = new MagickImage(MagickColors.Black, img.Width, img.Height);
         overlay.Alpha(AlphaAction.On);
         overlay.Composite(mask, CompositeOperator.CopyAlpha);
+        overlay.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, strength);
         img.Composite(overlay, CompositeOperator.Multiply);
     }
 
