@@ -29,6 +29,7 @@ public static class Keymaps
     /// The settings version that added the Panorama Action.
     /// </summary>
     private const double PanoramaKeybindVersion = 3.4;
+    private const double DockedGalleryKeybindVersion = 3.5;
 
     private static Keymap _current = Keymap.Empty;
 
@@ -70,6 +71,11 @@ public static class Keymaps
         {
             // Keybindings files from before a 360 photo could be opened as a sphere gain the default Keybind
             keymap = keymap.WithPanoramaKeybind(Defaults(platform));
+        }
+
+        if (bytes is not null && LoadedSettingsVersion < DockedGalleryKeybindVersion)
+        {
+            keymap = keymap.WithDockedGalleryKeybind(Defaults(platform));
         }
 
         Replace(keymap);

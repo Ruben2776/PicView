@@ -178,9 +178,10 @@ public class LanguageAndSettingsUnitTest
     }
 
     [Fact]
-    public void LanguageFiles_GalleryDisplayModeKeys_HaveText()
+    public void LanguageFiles_GalleryKeys_HaveText()
     {
-        string[] keys = ["GalleryDisplayMode", "Grid", "Masonry", "Rows", "ToggleGalleryDisplayMode"];
+        string[] keys = ["GalleryDisplayMode", "Grid", "Masonry", "Rows", "ToggleGalleryDisplayMode",
+            "ToggleImageGallery", "ToggleDockedGallery"];
 
         foreach (var language in TranslationManager.GetLanguages())
         {

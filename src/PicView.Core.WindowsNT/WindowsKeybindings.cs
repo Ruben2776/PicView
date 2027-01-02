@@ -35,6 +35,7 @@ public static class WindowsKeybindings
                                                "Shift+D": "NextFolder",
                                                "F": "Flip",
                                                "G": "ToggleGallery",
+                                               "Shift+G": "ToggleDockedGallery",
                                                "J": "ResizeWindow",
                                                "K": "KeybindingsWindow",
                                                "L": "ToggleLooping",

@@ -6,6 +6,16 @@ namespace PicView.Tests.Keybindings;
 
 public class KeybindCategoryDefinitionTests
 {
+    [Fact]
+    public void InterfaceConfiguration_ListsBothGalleryToggles()
+    {
+        var language = TranslationManager.GetLanguageModel(new CultureInfo("en-US"));
+        var entries = KeybindCategoryDefinition.GetInterfaceConfigurationEntries(language);
+
+        Assert.Contains((Actions.ToggleGallery, "Show or hide image gallery"), entries);
+        Assert.Contains((Actions.ToggleDockedGallery, "Show or hide docked gallery"), entries);
+    }
+
     [Theory]
     [InlineData(Actions.ZoomTo50)]
     [InlineData(Actions.ZoomTo100)]

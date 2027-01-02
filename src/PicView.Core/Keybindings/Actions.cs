@@ -73,6 +73,7 @@ public static class Actions
     // Interface
     public const string ToggleInterface = nameof(ToggleInterface);
     public const string ToggleGallery = nameof(ToggleGallery);
+    public const string ToggleDockedGallery = nameof(ToggleDockedGallery);
     public const string OpenCloseDockedGallery = nameof(OpenCloseDockedGallery);
     public const string ToggleBottomToolbar = nameof(ToggleBottomToolbar);
     public const string ToggleHoverBar = nameof(ToggleHoverBar);

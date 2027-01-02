@@ -381,12 +381,22 @@ public sealed class Keymap : IEquatable<Keymap>
     /// the ordinary layer leaves them free. A Keybind the user gave another Action keeps it.
     /// </summary>
     /// <returns>This keymap when nothing needs adding.</returns>
-    public Keymap WithPanoramaKeybind(Keymap defaults)
+    public Keymap WithPanoramaKeybind(Keymap defaults) =>
+        WithDefaultKeybinds(defaults, Actions.Panorama, allowContextualOverlap: true);
+
+    /// <summary>
+    /// Adds the docked gallery shortcut only when neither layer already uses it.
+    /// </summary>
+    public Keymap WithDockedGalleryKeybind(Keymap defaults) =>
+        WithDefaultKeybinds(defaults, Actions.ToggleDockedGallery, allowContextualOverlap: false);
+
+    private Keymap WithDefaultKeybinds(Keymap defaults, string target, bool allowContextualOverlap)
     {
         Dictionary<Keybind, string>? actions = null;
         foreach (var (keybind, action) in defaults._actions)
         {
-            if (string.Equals(action, Actions.Panorama, StringComparison.Ordinal) && !_actions.ContainsKey(keybind))
+            if (string.Equals(action, target, StringComparison.Ordinal) && !_actions.ContainsKey(keybind) &&
+                (allowContextualOverlap || !_contextual.ContainsKey(keybind)))
             {
                 actions ??= new Dictionary<Keybind, string>(_actions);
                 actions[keybind] = action;

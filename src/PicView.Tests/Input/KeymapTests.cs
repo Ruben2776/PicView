@@ -373,6 +373,31 @@ public class KeymapTests
         Assert.Same(keymap, keymap.WithPanoramaKeybind(keymap));
     }
 
+    private const string DefaultsWithDockedGallery = """{ "Shift+G": "ToggleDockedGallery" }""";
+
+    [Fact]
+    public void WithDockedGalleryKeybind_FreeShortcut_AddsDefaultOnce()
+    {
+        var defaults = Keymap.FromJson(null, DefaultsWithDockedGallery);
+        var original = Keymap.FromJson("""{ "G": "Crop" }""", DefaultsWithDockedGallery);
+        var upgraded = original.WithDockedGalleryKeybind(defaults);
+
+        Assert.Equal(KeymapResolution.Action("ToggleDockedGallery"), upgraded.Resolve(new Keybind(Key.G, KeyModifiers.Shift)));
+        Assert.Equal(KeymapResolution.Action("Crop"), upgraded.Resolve(new Keybind(Key.G)));
+        Assert.Same(upgraded, upgraded.WithDockedGalleryKeybind(defaults));
+    }
+
+    [Theory]
+    [InlineData("""{ "Shift+G": "Print" }""")]
+    [InlineData("""{ "Contextual": { "Shift+G": "PlayPause" } }""")]
+    public void WithDockedGalleryKeybind_ShortcutTaken_LeavesKeymapUnchanged(string json)
+    {
+        var original = Keymap.FromJson(json, DefaultsWithDockedGallery);
+        var defaults = Keymap.FromJson(null, DefaultsWithDockedGallery);
+
+        Assert.Same(original, original.WithDockedGalleryKeybind(defaults));
+    }
+
     [Fact]
     public void WithAnimationKeybinds_FileFromBefore_GainsTheDefaultKeybinds()
     {

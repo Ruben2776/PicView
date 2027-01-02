@@ -40,6 +40,7 @@ public static class MacOsKeybindings
                                                 "Cmd+Up": "ScrollToTop",
                                                 "Cmd+Down": "ScrollToBottom",
                                                 "G": "ToggleGallery",
+                                                "Shift+G": "ToggleDockedGallery",
                                                 "F": "Flip",
                                                 "L": "ToggleLooping",
                                                 "C": "Crop",

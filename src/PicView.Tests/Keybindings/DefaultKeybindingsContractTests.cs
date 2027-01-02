@@ -15,6 +15,16 @@ public class DefaultKeybindingsContractTests
 #endif
 
     [Fact]
+    public void DefaultKeybindings_GalleryShortcuts_TargetSeparateModes()
+    {
+        var keymap = Keymap.FromJson(null, DefaultKeybindings);
+
+        Assert.Equal(KeymapResolution.Action(Actions.ToggleGallery), keymap.Resolve(new Keybind(Key.G)));
+        Assert.Equal(KeymapResolution.Action(Actions.ToggleDockedGallery),
+            keymap.Resolve(new Keybind(Key.G, KeyModifiers.Shift)));
+    }
+
+    [Fact]
     public void DefaultKeybindings_AllActionsCanonicalizeToKnownActions()
     {
         using var defaults = JsonDocument.Parse(DefaultKeybindings,

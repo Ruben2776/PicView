@@ -556,8 +556,10 @@ public class LanguageModel
     public string? Tint { get; set; }
     public string? Title { get; set; }
     public string? ToggleBackgroundColor { get; set; }
+    public string? ToggleDockedGallery { get; set; }
     public string? ToggleFullscreen { get; set; }
     public string? ToggleGalleryDisplayMode { get; set; }
+    public string? ToggleImageGallery { get; set; }
     public string? ToggleLooping { get; set; }
     public string? ToggleScroll { get; set; }
     public string? ToggleTaskbarProgress { get; set; }

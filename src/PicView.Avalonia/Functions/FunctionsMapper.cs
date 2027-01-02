@@ -135,6 +135,7 @@ public class FunctionsMapper : IActionRunner
             Actions.ToggleScroll => ToggleScroll,
             Actions.ToggleLooping => ToggleLooping,
             Actions.ToggleGallery => ToggleGallery,
+            Actions.ToggleDockedGallery => ToggleDockedGallery,
 
             // Scale Window
             Actions.AutoFitWindow => AutoFitWindow,
@@ -436,6 +437,7 @@ public class FunctionsMapper : IActionRunner
     }
 
     private ValueTask OpenCloseDockedGallery() => _vm.WindowTabs.ActiveTab.CurrentValue.Gallery.Switcher.Contract();
+    private ValueTask ToggleDockedGallery() => _vm.WindowTabs.ActiveTab.CurrentValue.Gallery.Switcher.ToggleDocked();
 
     #endregion
     

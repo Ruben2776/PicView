@@ -441,8 +441,10 @@ public class TranslationViewModel
         Tile.Value = t.Tile;
         Tint.Value = t.Tint;
         Title.Value = t.Title;
+        ToggleDockedGallery.Value = t.ToggleDockedGallery;
         ToggleFullscreen.Value = t.ToggleFullscreen;
         ToggleGalleryDisplayMode.Value = t.ToggleGalleryDisplayMode;
+        ToggleImageGallery.Value = t.ToggleImageGallery;
         ToggleLooping.Value = t.ToggleLooping;
         ToggleScroll.Value = t.ToggleScroll;
         ToggleTaskbarProgress.Value = t.ToggleTaskbarProgress;
@@ -913,8 +915,10 @@ public class TranslationViewModel
     public BindableReactiveProperty<string?> Tile { get; } = new();
     public BindableReactiveProperty<string?> Tint { get; } = new();
     public BindableReactiveProperty<string?> Title { get; } = new();
+    public BindableReactiveProperty<string?> ToggleDockedGallery { get; } = new();
     public BindableReactiveProperty<string?> ToggleFullscreen { get; } = new();
     public BindableReactiveProperty<string?> ToggleGalleryDisplayMode { get; } = new();
+    public BindableReactiveProperty<string?> ToggleImageGallery { get; } = new();
     public BindableReactiveProperty<string?> ToggleLooping { get; } = new();
     public BindableReactiveProperty<string?> ToggleScroll { get; } = new();
     public BindableReactiveProperty<string?> ToggleTaskbarProgress { get; } = new();
