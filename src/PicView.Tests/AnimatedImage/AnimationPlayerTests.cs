@@ -355,6 +355,29 @@ public class AnimationPlayerTests
     }
 
     [AvaloniaFact]
+    public void Open_LeavesNoHandleOnTheFile()
+    {
+        var path = CreateAnimatedGif();
+        try
+        {
+            using var player = AnimationPlayer.Open(new AnimationPlayback(new FileInfo(path), ImageType.AnimatedGif));
+
+            // Opening without sharing fails while any handle to the file is still open. A handle kept by the
+            // playback would keep the desktop from moving the file to the Recycle Bin while it plays.
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+            }
+
+            File.Delete(path);
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [AvaloniaFact]
     public void Open_NotAnImage_ThrowsAndReleasesTheFile()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".gif");
