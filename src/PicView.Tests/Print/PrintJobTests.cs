@@ -361,6 +361,28 @@ public class PrintJobTests : IDisposable
         Assert.Equal(PrintOutcome.Failed, outcome);
         Assert.Equal(0, _closeCount);
         Assert.False(_preview.IsProcessing.Value);
+        Assert.True(_preview.HasError.Value);
+        Assert.False(string.IsNullOrEmpty(_preview.ErrorMessage.Value));
+    }
+
+    [AvaloniaFact]
+    public void SendAsync_FailedThenRetry_ClearsErrorWhileSending()
+    {
+        ShowRedBlueImage();
+        var printers = new FakeSystemPrinters { PrintResult = FakeSystemPrinters.CompletedWith(false) };
+        var job = Open(printers);
+        RunWithDispatcher(job.Loaded);
+        Assert.Equal(PrintOutcome.Failed, RunWithDispatcher(job.SendAsync()));
+        Assert.True(_preview.HasError.Value);
+
+        printers.PrintResult = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sending = job.SendAsync();
+        WaitUntil(() => printers.Sent.Count == 2);
+
+        Assert.False(_preview.HasError.Value);
+        Assert.Null(_preview.ErrorMessage.Value);
+        printers.PrintResult.SetResult(true);
+        Assert.Equal(PrintOutcome.Sent, RunWithDispatcher(sending));
     }
 
     [AvaloniaFact]
@@ -379,6 +401,7 @@ public class PrintJobTests : IDisposable
         Assert.Equal("Clipboard image.pdf", pathPicker.SuggestedName);
         Assert.Equal(0, _closeCount);
         Assert.False(_preview.IsProcessing.Value);
+        Assert.False(_preview.HasError.Value);
     }
 
     [AvaloniaFact]

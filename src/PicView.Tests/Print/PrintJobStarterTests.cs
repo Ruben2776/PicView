@@ -153,6 +153,32 @@ public class PrintJobStarterTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void PrintAsync_PreviewOff_PrinterRefuses_ShowsErrorMessage()
+    {
+        Settings.UIProperties.ShowPrintPreview = false;
+        _printers.PrintResult = FakeSystemPrinters.CompletedWith(false);
+        _vm.ToolTip = new ToolTipViewModel();
+
+        RunWithDispatcher(CreateStarter(new PrintWindowProperties { PrinterName = "Office printer" }).PrintAsync(_vm));
+
+        Assert.Single(_printers.Sent);
+        Assert.True(_vm.ToolTip.ToolTipMessageCentered.Value);
+        Assert.False(string.IsNullOrEmpty(_vm.ToolTip.ToolTipMessageSource.Value));
+    }
+
+    [AvaloniaFact]
+    public void SaveAsPdfAsync_Cancelled_DoesNotShowErrorMessage()
+    {
+        _vm.ToolTip = new ToolTipViewModel();
+
+        RunWithDispatcher(CreateStarter(new PrintWindowProperties { PrinterName = Printer.SaveAsPdfId },
+            new StubSavePathPicker(null)).SaveAsPdfAsync(_vm));
+
+        Assert.Empty(_printers.Sent);
+        Assert.Null(_vm.ToolTip.ToolTipMessageSource.Value);
+    }
+
+    [AvaloniaFact]
     public void PrintAndSaveAsPdf_SideBySide_DoNothing()
     {
         _vm.WindowSettings.IsSideBySide.Value = true;

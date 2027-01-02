@@ -2,6 +2,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using PicView.Avalonia.FileSystem;
 using PicView.Core.DebugTools;
+using PicView.Core.Localization;
 using PicView.Core.Printing;
 using PicView.Core.ViewModels;
 using R3;
@@ -95,6 +96,7 @@ public sealed class PrintJob : IDisposable
     /// </summary>
     public async Task<PrintOutcome> SendAsync()
     {
+        await SetErrorAsync(null).ConfigureAwait(false);
         await SetProcessingAsync(true).ConfigureAwait(false);
         var outcome = await Task.Run(SendPageAsync).ConfigureAwait(false);
         if (outcome is PrintOutcome.Sent && _closeWindow is { } closeWindow)
@@ -104,6 +106,11 @@ public sealed class PrintJob : IDisposable
         }
 
         await SetProcessingAsync(false).ConfigureAwait(false);
+        if (outcome is PrintOutcome.Failed)
+        {
+            await SetErrorAsync(TranslationManager.Translation.UnexpectedError ?? "Error").ConfigureAwait(false);
+        }
+
         return outcome;
     }
 
@@ -452,13 +459,11 @@ public sealed class PrintJob : IDisposable
                 }
             }
 
-            // TODO: Tell the user that the Print Job could not be sent. For now it is only logged.
             DebugHelper.LogDebug(nameof(PrintJob), nameof(SendPageAsync), $"{printer.Id} did not take the job");
             return PrintOutcome.Failed;
         }
         catch (Exception e)
         {
-            // TODO: Tell the user that the Print Job could not be sent. For now it is only logged.
             DebugHelper.LogDebug(nameof(PrintJob), nameof(SendPageAsync), e);
             return PrintOutcome.Failed;
         }
@@ -476,6 +481,23 @@ public sealed class PrintJob : IDisposable
             if (!_disposed.IsCancellationRequested)
             {
                 _preview.IsProcessing.Value = isProcessing;
+            }
+        });
+    }
+
+    private async Task SetErrorAsync(string? message)
+    {
+        if (_preview is null)
+        {
+            return;
+        }
+
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (!_disposed.IsCancellationRequested)
+            {
+                _preview.ErrorMessage.Value = message;
+                _preview.HasError.Value = !string.IsNullOrEmpty(message);
             }
         });
     }

@@ -27,6 +27,16 @@
                 Spacing="12"
                 x:Name="SettingsPanel">
 
+                <!--  Print failed message  -->
+                <TextBlock
+                    Classes="txt"
+                    Foreground="Red"
+                    IsVisible="{CompiledBinding PrintPreview.HasError.Value,
+                                                Mode=OneWay}"
+                    Text="{CompiledBinding PrintPreview.ErrorMessage.Value,
+                                           Mode=OneWay}"
+                    TextWrapping="Wrap" />
+
                 <!--  Printer  -->
                 <TextBlock
                     Classes="txt bold"
