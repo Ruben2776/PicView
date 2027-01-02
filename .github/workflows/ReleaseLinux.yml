@@ -28,10 +28,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET 11 SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: '11.x'
 
@@ -44,14 +46,14 @@ jobs:
       # Shares its cache with BuildLinux.yml; a full build takes roughly ten minutes.
       - name: Cache picview-ffmpeg (linux-${{ matrix.platform }})
         id: cache-ffmpeg
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: Build/ffmpeg-native/linux-${{ matrix.platform }}
           key: picview-ffmpeg-linux-${{ matrix.platform }}-${{ hashFiles('Build/Build-FFmpegNative.ps1', 'Build/ffmpeg/**', 'Native/ffmpeg/**') }}
 
       - name: Setup zig
         if: steps.cache-ffmpeg.outputs.cache-hit != 'true'
-        uses: goto-bus-stop/setup-zig@v2
+        uses: goto-bus-stop/setup-zig@v2.2.1
         with:
           version: 0.15.1
 
@@ -72,7 +74,7 @@ jobs:
       # archive: false uploads a file as it is, instead of inside a zip, and names the artifact after it. It takes one
       # file at a time
       - name: Upload the tarball to the workflow run
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           archive: false
           if-no-files-found: error
@@ -80,7 +82,7 @@ jobs:
           retention-days: 14
 
       - name: Upload the .deb to the workflow run
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           archive: false
           if-no-files-found: error

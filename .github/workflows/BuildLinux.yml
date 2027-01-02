@@ -11,6 +11,9 @@ on:
       - dev
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     strategy:
@@ -26,10 +29,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup .NET 11 SDK
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v5.4.0
         with:
           dotnet-version: '11.x'
 
@@ -41,14 +46,14 @@ jobs:
       # Outputs are cached; a full build takes roughly ten minutes, cache hits are instant.
       - name: Cache picview-ffmpeg (linux-${{ matrix.platform }})
         id: cache-ffmpeg
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: Build/ffmpeg-native/linux-${{ matrix.platform }}
           key: picview-ffmpeg-linux-${{ matrix.platform }}-${{ hashFiles('Build/Build-FFmpegNative.ps1', 'Build/ffmpeg/**', 'Native/ffmpeg/**') }}
 
       - name: Setup zig
         if: steps.cache-ffmpeg.outputs.cache-hit != 'true'
-        uses: goto-bus-stop/setup-zig@v2
+        uses: goto-bus-stop/setup-zig@v2.2.1
         with:
           version: 0.15.1
 
@@ -88,7 +93,7 @@ jobs:
           WAYLAND_DISPLAY=picview-test bash Build/linux/test-start.sh wayland picview || { cat /tmp/weston.log; exit 1; }
 
       - name: Upload Linux artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: PicView-v${{ steps.get-version.outputs.version }}-linux-${{ matrix.platform }}
           path: |

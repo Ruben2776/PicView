@@ -3,6 +3,11 @@ run-name: workflow release signing with SignPath
 
 on: workflow_dispatch
 
+# actions: read lets the SignPath action read the job details and download the unsigned artifact
+permissions:
+  actions: read
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
@@ -10,11 +15,13 @@ jobs:
     steps:
       # Step 1: Checkout the code
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       # Step 2: Setup .NET 11 SDK
       - name: Setup .NET 11 SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: '11.x'
 
@@ -28,21 +35,21 @@ jobs:
       # minutes, cache hits are instant.
       - name: Cache picview-ffmpeg (win-x64)
         id: cache-ffmpeg-win-x64
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: Build/ffmpeg-native/win-x64
           key: picview-ffmpeg-win-x64-${{ hashFiles('Build/Build-FFmpegNative.ps1', 'Build/ffmpeg/**', 'Native/ffmpeg/**') }}
 
       - name: Cache picview-ffmpeg (win-arm64)
         id: cache-ffmpeg-win-arm64
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: Build/ffmpeg-native/win-arm64
           key: picview-ffmpeg-win-arm64-${{ hashFiles('Build/Build-FFmpegNative.ps1', 'Build/ffmpeg/**', 'Native/ffmpeg/**') }}
 
       - name: Setup zig
         if: steps.cache-ffmpeg-win-x64.outputs.cache-hit != 'true' || steps.cache-ffmpeg-win-arm64.outputs.cache-hit != 'true'
-        uses: goto-bus-stop/setup-zig@v2
+        uses: goto-bus-stop/setup-zig@v2.2.1
         with:
           version: 0.15.1
 
@@ -118,7 +125,7 @@ jobs:
       # Step 10: Upload unsigned artifact
       - name: upload-unsigned-artifact
         id: upload-unsigned-artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: "PicView-${{steps.get-version.outputs.file-version}}-unsigned"
           if-no-files-found: error
@@ -143,7 +150,7 @@ jobs:
 
       # Step 12: Upload signed binaries
       - name: upload-signed-artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: "PicView-${{steps.get-version.outputs.version}}-signed"
           path: "PicView-${{steps.get-version.outputs.version}}-signed"

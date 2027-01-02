@@ -3,6 +3,9 @@ run-name: workflow release signing and notarization on macOS
 
 on: workflow_dispatch
 
+permissions:
+  contents: read
+
 jobs:
   build-and-notarize:
     runs-on: macos-latest
@@ -26,11 +29,13 @@ jobs:
     steps:
       # Step 1: Checkout the code
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
 
       # Step 2: Setup .NET 11 SDK
       - name: Setup .NET 11 SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: '11.x'
 
@@ -43,14 +48,14 @@ jobs:
       # Step 4: Restore or build picview-ffmpeg (osx-<platform>)
       - name: Cache picview-ffmpeg (osx-${{ matrix.platform }})
         id: cache-ffmpeg
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: Build/ffmpeg-native/osx-${{ matrix.platform }}
           key: picview-ffmpeg-osx-${{ matrix.platform }}-${{ hashFiles('Build/Build-FFmpegNative.ps1', 'Build/ffmpeg/**', 'Native/ffmpeg/**') }}
 
       - name: Setup zig
         if: steps.cache-ffmpeg.outputs.cache-hit != 'true'
-        uses: goto-bus-stop/setup-zig@v2
+        uses: goto-bus-stop/setup-zig@v2.2.1
         with:
           version: 0.15.1
 
@@ -406,7 +411,7 @@ jobs:
       # symlinks and extended attributes its signature and stapled ticket depend on.)
       # archive: false names the artifact after the file and ignores 'name'.
       - name: Upload notarized ${{ matrix.platform }} DMG
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           archive: false
           if-no-files-found: error
