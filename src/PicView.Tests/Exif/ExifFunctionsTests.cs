@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using ImageMagick;
 using ImageMagick.Drawing;
@@ -189,9 +188,24 @@ public class ExifFunctionsTests : IDisposable
         var profile = ReadProfile(fileInfo);
         Assert.NotNull(profile);
         
-        var dateString = date.ToString(CultureInfo.InvariantCulture);
-        Assert.Equal(dateString, profile.GetValue(ExifTag.DateTime)?.Value);
-        Assert.Equal(dateString, profile.GetValue(ExifTag.DateTimeOriginal)?.Value);
+        Assert.Equal("2023:01:01 12:00:00", profile.GetValue(ExifTag.DateTime)?.Value);
+        Assert.Equal("2023:01:01 12:00:00", profile.GetValue(ExifTag.DateTimeOriginal)?.Value);
+    }
+
+    [Fact]
+    public async Task SetDateTaken_PadsSingleDigitFields_AndRoundTrips()
+    {
+        var fileInfo = CreateImage(MagickFormat.Jpeg);
+        var date = new DateTime(2023, 1, 2, 3, 4, 5);
+
+        var actual = await ExifWriter.SetDateTaken(fileInfo, date);
+
+        Assert.True(actual);
+        var profile = ReadProfile(fileInfo);
+        Assert.NotNull(profile);
+        Assert.Equal("2023:01:02 03:04:05", profile.GetValue(ExifTag.DateTime)?.Value);
+        Assert.Equal("2023:01:02 03:04:05", profile.GetValue(ExifTag.DateTimeOriginal)?.Value);
+        Assert.Equal(date, ExifReader.GetDateTaken(profile));
     }
 
     [Fact]

@@ -10,6 +10,8 @@ namespace PicView.Core.Exif;
 /// </summary>
 public static class ExifWriter
 {
+    private const string ExifDateFormat = "yyyy:MM:dd HH:mm:ss";
+
     /// <summary>
     /// Whether PicView can write the Exif of a file of this format. TIFF (ImageMagick drops its Exif on re-encode),
     /// HEIC, HEIF, DNG, camera RAW, AVIF, JPEG XL, GIF and BMP are read-only. So is an animated PNG or WebP, which the
@@ -77,8 +79,8 @@ public static class ExifWriter
             }
 
             var profile = magickImage.GetExifProfile() ?? new ExifProfile();
-            profile.SetValue(ExifTag.DateTime, value.ToString(CultureInfo.InvariantCulture));
-            profile.SetValue(ExifTag.DateTimeOriginal, value.ToString(CultureInfo.InvariantCulture));
+            profile.SetValue(ExifTag.DateTime, value.ToString(ExifDateFormat, CultureInfo.InvariantCulture));
+            profile.SetValue(ExifTag.DateTimeOriginal, value.ToString(ExifDateFormat, CultureInfo.InvariantCulture));
             magickImage.SetProfile(profile);
             return true;
         }, nameof(ExifWriter), nameof(SetDateTaken));
