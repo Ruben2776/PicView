@@ -42,6 +42,7 @@
 
   <PropertyGroup>
     <MagickCopyNativeMacOS>true</MagickCopyNativeMacOS>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
 
 

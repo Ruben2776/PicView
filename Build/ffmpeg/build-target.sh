@@ -54,7 +54,7 @@ case $TARGET in
     if [ "$(uname)" = "Darwin" ]; then
       # Apple hosts link natively (zig cc rejects -exported_symbols_list)
       LINK_CMD=(cc -arch x86_64 -dynamiclib)
-      LINK_EXTRA=(-lm -lpthread "-Wl,-install_name,@rpath/libpicviewffmpeg.dylib" -Wl,-exported_symbols_list,exports.lst)
+      LINK_EXTRA=(-lm -lpthread "-Wl,-install_name,@rpath/libpicviewffmpeg.dylib" -Wl,-exported_symbols_list,exports.lst -Wl,-x)
     else
       LINK_CMD=(zig cc --target=x86_64-macos.11.0 -shared)
       LINK_EXTRA=(-lm -lpthread -Wl,-s "-Wl,-install_name,@rpath/libpicviewffmpeg.dylib" -Wl,-exported_symbols_list,exports.lst)
@@ -66,7 +66,7 @@ case $TARGET in
     if [ "$(uname)" = "Darwin" ]; then
       # Apple hosts link natively (zig cc rejects -exported_symbols_list)
       LINK_CMD=(cc -arch arm64 -dynamiclib)
-      LINK_EXTRA=(-lm -lpthread "-Wl,-install_name,@rpath/libpicviewffmpeg.dylib" -Wl,-exported_symbols_list,exports.lst)
+      LINK_EXTRA=(-lm -lpthread "-Wl,-install_name,@rpath/libpicviewffmpeg.dylib" -Wl,-exported_symbols_list,exports.lst -Wl,-x)
     else
       LINK_CMD=(zig cc --target=aarch64-macos.11.0 -shared)
       LINK_EXTRA=(-lm -lpthread -Wl,-s "-Wl,-install_name,@rpath/libpicviewffmpeg.dylib" -Wl,-exported_symbols_list,exports.lst)
