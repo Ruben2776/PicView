@@ -46,34 +46,37 @@ public static class AspectRatioHelper
             }
             else
             {
-                if (!uint.TryParse(widthTextBox.Text, out var width) ||
-                    !uint.TryParse(heightTextBox.Text, out var height))
+                // The box being edited decides the other one; invalid text is only trimmed in that box
+                var editedTextBox = isWidth ? widthTextBox : heightTextBox;
+                var text = editedTextBox.Text ?? string.Empty;
+                if (!uint.TryParse(text, out var value))
                 {
                     // Invalid input, delete last character
                     // TODO: Find a more user friendly solution
-                    if (isWidth && widthTextBox.Text.Length > 1)
+                    if (text.Length <= 1)
                     {
-                        widthTextBox.Text = widthTextBox.Text[..^1];
+                        return;
                     }
-                    else if (heightTextBox.Text.Length > 1)
+
+                    text = text[..^1];
+                    editedTextBox.Text = text;
+                    if (!uint.TryParse(text, out value))
                     {
-                        heightTextBox.Text = heightTextBox.Text[..^1];
+                        return;
                     }
+                }
+
+                if (isWidth)
+                {
+                    // Clamp the calculated value to prevent overflow
+                    var newHeight = (uint)Math.Clamp(Math.Round(value / aspectRatio), uint.MinValue, uint.MaxValue);
+                    heightTextBox.Text = newHeight.ToString(CultureInfo.CurrentCulture);
                 }
                 else
                 {
-                    if (isWidth)
-                    {
-                        // Clamp the calculated value to prevent overflow
-                        var newHeight = (uint)Math.Clamp(Math.Round(width / aspectRatio), uint.MinValue, uint.MaxValue);
-                        heightTextBox.Text = newHeight.ToString(CultureInfo.CurrentCulture);
-                    }
-                    else
-                    {
-                        // Clamp the calculated value to prevent overflow
-                        var newWidth = (uint)Math.Clamp(Math.Round(height * aspectRatio), uint.MinValue, uint.MaxValue);
-                        widthTextBox.Text = newWidth.ToString(CultureInfo.CurrentCulture);
-                    }
+                    // Clamp the calculated value to prevent overflow
+                    var newWidth = (uint)Math.Clamp(Math.Round(value * aspectRatio), uint.MinValue, uint.MaxValue);
+                    widthTextBox.Text = newWidth.ToString(CultureInfo.CurrentCulture);
                 }
             }
         }
