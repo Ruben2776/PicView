@@ -8,6 +8,10 @@ namespace PicView.Core.WindowsNT.FileHandling;
 public static partial class Win32Clipboard
 {
     private const uint CF_HDROP = 15;
+    private const uint CF_DIBV5 = 17;
+    private const uint BI_BITFIELDS = 3;
+    private const uint LCS_sRGB = 0x73524742;
+    private const uint LCS_GM_ABS_COLORIMETRIC = 8;
     private const uint GMEM_MOVEABLE = 0x0002;
     private const uint GMEM_ZEROINIT = 0x0040;
     private const uint DROPEFFECT_MOVE = 2;
@@ -61,6 +65,35 @@ public static partial class Win32Clipboard
         public int ptY;
         public int fNC;
         public int fWide;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct BITMAPV5HEADER
+    {
+        public uint bV5Size;
+        public int bV5Width;
+        public int bV5Height;
+        public ushort bV5Planes;
+        public ushort bV5BitCount;
+        public uint bV5Compression;
+        public uint bV5SizeImage;
+        public int bV5XPelsPerMeter;
+        public int bV5YPelsPerMeter;
+        public uint bV5ClrUsed;
+        public uint bV5ClrImportant;
+        public uint bV5RedMask;
+        public uint bV5GreenMask;
+        public uint bV5BlueMask;
+        public uint bV5AlphaMask;
+        public uint bV5CSType;
+        public fixed int bV5Endpoints[9];
+        public uint bV5GammaRed;
+        public uint bV5GammaGreen;
+        public uint bV5GammaBlue;
+        public uint bV5Intent;
+        public uint bV5ProfileData;
+        public uint bV5ProfileSize;
+        public uint bV5Reserved;
     }
 
     #endregion
@@ -191,6 +224,141 @@ public static partial class Win32Clipboard
                 GlobalFree(hDropEffect);
             }
         }
+    }
+
+    /// <summary>
+    /// Replaces what the Windows clipboard holds with an image, as CF_DIBV5, "PNG" and "image/png". Windows makes
+    /// CF_DIB and CF_BITMAP from the first.
+    /// </summary>
+    /// <param name="bgra">The pixels, 4 bytes each and top row first, with no padding between the rows.</param>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels.</param>
+    /// <param name="png">The same image as a PNG file.</param>
+    /// <returns>True if every format was placed on the clipboard; otherwise, false.</returns>
+    public static bool SetImage(IntPtr bgra, int width, int height, ReadOnlySpan<byte> png)
+    {
+        if (bgra == IntPtr.Zero || width <= 0 || height <= 0 || png.IsEmpty)
+        {
+            return false;
+        }
+
+        // Made before the clipboard is opened, since no other program can use it meanwhile
+        Span<(uint Format, IntPtr Handle)> items =
+        [
+            (CF_DIBV5, CreateDibV5Handle(bgra, width, height)),
+            (RegisterClipboardFormat("PNG"), CreateBytesHandle(png)),
+            (RegisterClipboardFormat("image/png"), CreateBytesHandle(png))
+        ];
+
+        var isOpen = false;
+        try
+        {
+            foreach (var (format, handle) in items)
+            {
+                if (format == 0 || handle == IntPtr.Zero)
+                {
+                    return false;
+                }
+            }
+
+            isOpen = TryOpenClipboard();
+            if (!isOpen || !EmptyClipboard())
+            {
+                return false;
+            }
+
+            foreach (ref var item in items)
+            {
+                if (SetClipboardData(item.Format, item.Handle) == IntPtr.Zero)
+                {
+                    return false;
+                }
+
+                // Now owned by the system
+                item.Handle = IntPtr.Zero;
+            }
+
+            return true;
+        }
+        finally
+        {
+            if (isOpen)
+            {
+                CloseClipboard();
+            }
+
+            foreach (var (_, handle) in items)
+            {
+                if (handle != IntPtr.Zero)
+                {
+                    GlobalFree(handle);
+                }
+            }
+        }
+    }
+
+    private static unsafe IntPtr CreateDibV5Handle(IntPtr bgra, int width, int height)
+    {
+        var headerSize = (uint)sizeof(BITMAPV5HEADER);
+        var pixelBytes = (long)width * height * 4;
+        if (pixelBytes > uint.MaxValue)
+        {
+            return IntPtr.Zero;
+        }
+
+        var hMem = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, (nuint)(headerSize + pixelBytes));
+        if (hMem == IntPtr.Zero)
+        {
+            return IntPtr.Zero;
+        }
+
+        var pMem = (byte*)GlobalLock(hMem);
+        if (pMem is null)
+        {
+            GlobalFree(hMem);
+            return IntPtr.Zero;
+        }
+
+        *(BITMAPV5HEADER*)pMem = new BITMAPV5HEADER
+        {
+            bV5Size = headerSize,
+            bV5Width = width,
+            // Negative, since the top row comes first
+            bV5Height = -height,
+            bV5Planes = 1,
+            bV5BitCount = 32,
+            bV5Compression = BI_BITFIELDS,
+            bV5SizeImage = (uint)pixelBytes,
+            bV5RedMask = 0x00ff0000,
+            bV5GreenMask = 0x0000ff00,
+            bV5BlueMask = 0x000000ff,
+            bV5AlphaMask = 0xff000000,
+            bV5CSType = LCS_sRGB,
+            bV5Intent = LCS_GM_ABS_COLORIMETRIC
+        };
+        Buffer.MemoryCopy((void*)bgra, pMem + headerSize, pixelBytes, pixelBytes);
+        GlobalUnlock(hMem);
+        return hMem;
+    }
+
+    private static unsafe IntPtr CreateBytesHandle(ReadOnlySpan<byte> bytes)
+    {
+        var hMem = GlobalAlloc(GMEM_MOVEABLE, (nuint)bytes.Length);
+        if (hMem == IntPtr.Zero)
+        {
+            return IntPtr.Zero;
+        }
+
+        var pMem = GlobalLock(hMem);
+        if (pMem == IntPtr.Zero)
+        {
+            GlobalFree(hMem);
+            return IntPtr.Zero;
+        }
+
+        bytes.CopyTo(new Span<byte>((void*)pMem, bytes.Length));
+        GlobalUnlock(hMem);
+        return hMem;
     }
 
     private static bool TryOpenClipboard()

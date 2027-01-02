@@ -74,6 +74,12 @@ public interface IPlatformSpecificService
     Task<bool> CutFile(string path);
 
     /// <summary>
+    /// Puts a copied image on the clipboard so that it outlives PicView. Null on a platform where only the clipboard
+    /// of the window system is used.
+    /// </summary>
+    IImageClipboard? ImageClipboard => null;
+
+    /// <summary>
     /// Gets an OS-level thumbnail as raw BGRA pixel data, which the OS makes if it has none yet.
     /// Implemented on Windows, macOS and Linux (the freedesktop.org thumbnail cache, which is only read and never
     /// generated here), returns null on unsupported platforms or on failure.

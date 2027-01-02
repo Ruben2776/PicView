@@ -1,5 +1,8 @@
+using System.IO.Compression;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using PicView.Avalonia.ImageTransformations;
@@ -78,6 +81,86 @@ public class ClipboardCopyService(
             DebugHelper.LogDebug(nameof(ClipboardCopyService), nameof(CopyImageAsync), ex);
             return false;
         }
+    }
+
+    /// <summary>
+    /// Keeps what PicView copied last on the clipboard after PicView has exited. Until then it is only read from
+    /// PicView when it is pasted, so call this before the copied image is disposed. Does nothing when something else
+    /// was copied since. Must be called on the UI thread.
+    /// </summary>
+    /// <returns>Completes once the copied image may be disposed, with the rest of the work: a large image takes seconds
+    /// to encode, which happens off the UI thread. PicView must not exit before that has completed too.</returns>
+    public async Task<Task> KeepCopiedDataAsync()
+    {
+        if (clipboard is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+#pragma warning disable MA0004
+            // Continuations stay on the UI thread, which the clipboard must be used on
+            if (await clipboard.TryGetInProcessDataAsync() is not { } copied)
+            {
+                return Task.CompletedTask;
+            }
+
+            if (platformService?.ImageClipboard is { } imageClipboard && await copied.TryGetBitmapAsync() is { } bitmap)
+            {
+                return KeepImageAsync(imageClipboard, copied, CopyOf(bitmap));
+            }
+
+            // Only does something on Windows, where it would also encode an image, twice and on the UI thread
+            await clipboard.FlushAsync();
+#pragma warning restore MA0004
+        }
+        catch (Exception ex)
+        {
+            DebugHelper.LogDebug(nameof(ClipboardCopyService), nameof(KeepCopiedDataAsync), ex);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task KeepImageAsync(IImageClipboard imageClipboard, IAsyncDataTransfer copied, WriteableBitmap image)
+    {
+        try
+        {
+            using (image)
+            {
+                using var png = new MemoryStream();
+#pragma warning disable MA0004
+                // Continuations stay on the UI thread, which the clipboard must be used on
+                await Task.Run(() => image.Save(png, new PngBitmapEncoderOptions { CompressionLevel = CompressionLevel.Fastest }));
+
+                // Something else may have been copied meanwhile, which must stay
+                if (!ReferenceEquals(await clipboard!.TryGetInProcessDataAsync(), copied))
+                {
+                    return;
+                }
+
+                await Task.Run(() =>
+                {
+                    using var pixels = image.Lock();
+                    imageClipboard.SetImage(pixels.Address, pixels.Size.Width, pixels.Size.Height,
+                        png.GetBuffer().AsSpan(0, (int)png.Length));
+                });
+#pragma warning restore MA0004
+            }
+        }
+        catch (Exception ex)
+        {
+            DebugHelper.LogDebug(nameof(ClipboardCopyService), nameof(KeepImageAsync), ex);
+        }
+    }
+
+    private static WriteableBitmap CopyOf(Bitmap bitmap)
+    {
+        var copy = new WriteableBitmap(bitmap.PixelSize, bitmap.Dpi, PixelFormat.Bgra8888, bitmap.AlphaFormat);
+        using var pixels = copy.Lock();
+        bitmap.CopyPixels(pixels);
+        return copy;
     }
 
     public Task<bool> CopyImageAsync(TabViewModel tab)

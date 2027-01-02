@@ -59,7 +59,7 @@ public abstract class MainWindow : Window, IMainWindow
     public ToolWindowDock? SharedToolDock { get; set; }
     public AvaloniaRenderingFrameProvider FrameProvider { get; set; }
     public UIControlHelper UIHelper { get; }
-    public ClipboardCopyService? ClipboardCopyService { get; private set; }
+    public ClipboardCopyService? ClipboardCopyService { get; internal set; }
     public ClipboardPasteService? ClipboardPasteService { get; private set; }
 
     /// <summary>

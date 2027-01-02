@@ -61,6 +61,8 @@ public class App : Application, IPlatformSpecificService, IGalleryItemDragger
     
     public async Task<bool> CutFile(string filePath) =>
         await Task.Run(() => Win32Clipboard.CutFile(filePath)).ConfigureAwait(false);
+
+    public IImageClipboard? ImageClipboard { get; } = new Win32ImageClipboard();
     
     public Task<bool> DeleteFile(string path, bool recycle) =>
         Task.Run(() => WinFileHelper.DeleteFile(path, recycle));

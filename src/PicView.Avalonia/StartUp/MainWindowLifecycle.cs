@@ -352,6 +352,10 @@ public sealed class MainWindowLifecycle
         {
             RememberFile(window);
         }
+        // Before the tabs let go of their images, since a copied one is only read when it is pasted
+        var keepingCopied = window.ClipboardCopyService is { } copyService
+            ? await copyService.KeepCopiedDataAsync().ConfigureAwait(true)
+            : Task.CompletedTask;
         // On macOS most Tool Windows have no owner, so they would outlive their Main Window
         window.MainWindowInitializer.CloseToolWindows();
         vm.WindowTabs.TearDown();
@@ -379,6 +383,8 @@ public sealed class MainWindowLifecycle
             window.Close();
         }
 
+        // Only now that this window is no longer open, so a file opened meanwhile gets a new one
+        await keepingCopied.ConfigureAwait(true);
         if (_open.Count == 0 && !_app.IsShuttingDown)
         {
             await _app.ShutdownIfNothingIsOpenAsync().ConfigureAwait(true);
